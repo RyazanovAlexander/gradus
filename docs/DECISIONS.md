@@ -1,0 +1,207 @@
+# Decision log
+
+Each entry: what was decided, why, and what was rejected. Rejected options are
+listed on purpose, so that they are not reintroduced without a new reason.
+
+Status values: **Accepted** (decided by the owner), **Proposed** (suggested
+during design, not yet confirmed), **Deferred** (to be decided later).
+
+All entries date from the design session of 2026-12-06.
+
+---
+
+## 1. Courses are generated dynamically — Accepted
+
+**Decision.** Nothing is written in advance. Theory, tasks and checks are
+generated per learner, on the fly.
+
+**Why.** It is impossible to pre-write and review a course for every subject
+and every version of every tool, and tokens should not be spent on courses
+nobody takes. Dynamic generation is the point of the product.
+
+**Rejected.** A static, curated lesson plan. A hand-curated base graph that the
+model may not change. A repository of pre-validated tasks.
+
+## 2. The LLM owns the route — Accepted
+
+**Decision.** A base graph exists, but the LLM restructures it as it learns the
+learner's actual competence: shorter when things are easy, extra nodes when
+they are hard.
+
+**Why.** The route must fit a specific learner and their current skills.
+
+**Rejected.** Deterministic node selection in code with the LLM limited to
+scoring attempts.
+
+## 3. No rigid frames for the LLM — Accepted
+
+**Decision.** Code does not impose pedagogical rules. The model works out how
+to build the course from its context and the learner's data.
+
+**Why.** Models keep improving; hard-coded pedagogy would cap what a better
+model can do.
+
+**Consequence.** Code is responsible for state, safety and execution. The model
+is responsible for pedagogy.
+
+## 4. LLM mistakes are tolerated — Accepted
+
+**Decision.** The LLM will make mistakes and that is acceptable. They will
+become rarer as models improve.
+
+**Why.** For most subjects there is no alternative verifier anyway.
+
+## 5. The LLM decides how to verify — Accepted
+
+**Decision.** The LLM chooses the verification method, guided by the teacher
+prompt or by the learner's request.
+
+**Why.** A hard-coded pipeline (generate tests, run reference solution, run a
+broken variant) fits only code. Letting the model choose is universal.
+
+**Rejected.** A fixed verification pipeline in code.
+
+## 6. Give the model an execution tool and tell it to prefer execution — Proposed
+
+**Decision.** The model gets a `run` tool. The teacher prompt says: if the
+answer can be checked by execution, execute it rather than judge the text.
+Each verdict is marked `executed` or `judged`.
+
+**Why.** "The model chooses the method" is different from "the model judges by
+eye". Without the tool it has nothing to choose from; without the prompt line
+it often takes the shortcut. A false "correct" on code with a race or a leak is
+the one mistake the learner cannot detect.
+
+## 7. LLM is called only on explicit triggers — Accepted
+
+**Decision.** For now the LLM is called when the learner finishes a task. It is
+not called on save, on a timer, or on small actions.
+
+**Proposed addition.** A second trigger: the learner asks a question or says
+they are stuck. Without it, on-the-fly questions (which create side nodes in
+the graph) have no entry point.
+
+**Rejected.** A file watcher that sends an event envelope to the LLM on every
+save, with debounce and deduplication.
+
+## 8. Single-user, local, no server — Accepted
+
+**Decision.** The whole application runs on the learner's machine. The only
+external dependency is the learner's own LLM API key.
+
+**Why.** It removes hosting cost, sandboxing of other people's code, session
+orchestration and authentication.
+
+**Rejected for now.** Multi-user mode, a teacher catalog with a launcher and a
+reverse proxy, cloud-hosted sessions.
+
+## 9. No teacher Docker image for now — Accepted
+
+**Decision.** A teacher is a folder with a prompt, not a Docker image or dev
+container. The subject's toolchain is installed on the machine.
+
+**Why.** With a single local user and one subject, an image adds build and
+distribution work and no value yet.
+
+**Not rejected, only postponed.** Packaged environments may return when there
+are several subjects with different toolchains or third-party teachers.
+
+## 10. UI is a local web panel next to the editor — Accepted
+
+**Decision.** The local process serves a web panel. It sits next to any editor.
+Tabs: Lesson, Dialog, Route. Buttons: Check, Question / stuck, Skip. The panel
+shows a route (done, current, next few, queued side branches), not the whole
+graph. State lives in files in the working folder and the panel only renders
+them.
+
+**Why.** It works with any editor and any subject, including subjects with no
+code. Because the panel only renders files, it can be replaced without touching
+the engine.
+
+**Rejected.** A VS Code extension (ties the product to one editor and does not
+fit non-code subjects). A terminal-only interface as the main UI.
+
+## 11. No fixed repetition schedule — Accepted
+
+**Decision.** There is no spaced-repetition requirement. Revisiting happens
+through prerequisite dependencies, or when the LLM decides, or when the learner
+asks.
+
+**Why.** In hierarchical subjects higher-level skills depend on lower-level
+ones, so repetition happens organically.
+
+**Rejected.** Fixed expanding intervals computed in code. Defining "mastered"
+as passing a delayed check.
+
+**Proposed addition.** Store the date of the last successful use of each node
+and pass it into the context. It is data for the model's decision, not a rule.
+It matters most for leaf nodes that nothing else builds on, and for
+non-hierarchical subjects.
+
+## 12. Journal as source of truth, graph as projection — Proposed
+
+**Decision.** Keep a raw append-only journal (code, test output, time, hints,
+verdicts, graph operations). The model changes the graph by emitting operations
+with a reason; code applies and logs them. Mastery is derived, not stored as the
+primary fact.
+
+**Why.** A better model can re-evaluate the whole history later, so today's
+mistakes are reversible. The route stays explainable and can be rolled back.
+The model's freedom to restructure is not reduced.
+
+**Rejected.** The model returning a complete new graph state on each call.
+
+## 13. Log intermediate test runs locally — Proposed
+
+**Decision.** The local process records each test run without calling the LLM.
+The summary goes to the model when a trigger fires.
+
+**Why.** With only the final code, the model cannot tell a first-try solution
+from a fifteenth attempt, and that is the main signal for reshaping the route.
+
+## 14. Command allowlist for execution — Proposed
+
+**Decision.** `run` accepts only commands listed in the teacher config.
+`write_file` writes only inside `workspace/`.
+
+**Why.** Without a container the model executes commands on the learner's own
+machine. This is a safety boundary and does not limit how the model builds the
+course.
+
+## 15. Own agent loop, Go, htmx — Proposed
+
+**Decision.** One Go binary; `net/http`, `html/template`, `embed`, SSE; htmx
+without a build step; an own tool-use loop over a provider SDK behind a
+`Provider` interface; model output through tool calls only; state in files.
+
+**Why.** One agent and about six tools do not need multi-agent orchestration,
+sessions or cloud deployment, which is what Eino and ADK Go mainly add. Their
+session and memory layers would compete with the journal as a second source of
+truth. A framework saves a couple of hundred lines once and adds a permanent
+dependency on a changing API.
+
+**Considered.** Eino (strong at graph orchestration and provider adapters; still
+0.x). ADK Go (sessions, memory, multi-agent, debug web UI; Gemini-native, other
+models through OpenAI-compatible endpoints). Community Go ports of the Claude
+Agent SDK (they wrap the Claude Code CLI, which breaks "only an API key").
+
+**Open.** The owner has not yet confirmed: own loop vs framework, first
+provider, htmx vs SPA.
+
+## 16. Starting level — Deferred
+
+How the tutor determines what the learner already knows is not decided.
+
+## 17. iPad — Deferred
+
+The main scenario is a desktop or laptop. iPad conflicts with "no server" for
+subjects that need a local toolchain and will be thought through later.
+
+## 18. Repository — Accepted
+
+**Decision.** Personal repository named `gradus` (after "Gradus ad Parnassum",
+step by step to mastery), not under any brand. SHA-1 object format.
+
+**Why SHA-1.** GitHub's SHA-256 repositories were a three-day-old preview at
+creation time, the choice cannot be changed afterwards, and Go tooling support
+was unverified.

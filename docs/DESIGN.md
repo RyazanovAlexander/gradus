@@ -1,0 +1,206 @@
+# gradus — design
+
+Status: design agreed on 2026-12-06. No code yet.
+
+Items marked **(proposed)** were suggested during design and not yet confirmed
+by the owner. Treat them as the default direction, not as settled. Everything
+else is decided. The reasoning and the rejected alternatives are in
+[DECISIONS.md](DECISIONS.md).
+
+## Goal
+
+A local, single-user application in which an LLM leads a learner through a
+subject in short iterations: a little theory, hands-on practice, a check, and
+then a reshaped route.
+
+The first subject is concurrency in Go. The owner is the first learner. The
+design must not be specific to Go or to code: the same engine should later
+teach other subjects.
+
+## Principles
+
+1. **Nothing is written in advance.** Theory, tasks and checks are generated on
+   the fly for the specific learner. There is no static lesson plan.
+2. **The learner does the work by hand.** The LLM is a mentor, not an executor.
+3. **The LLM builds the course.** A base skill graph exists, but the LLM
+   restructures it as it learns what the learner can do. Code does not impose
+   pedagogical rules on the model (no fixed repetition schedule, no fixed task
+   format).
+4. **Bet on models improving.** LLM mistakes are tolerated today. The harness
+   stays thin so that a better model gives a better tutor without a rewrite.
+5. **Local and single-user.** Everything runs on the learner's machine. The only
+   thing that leaves it is the LLM API call, made with the learner's own key.
+   There is no server.
+
+## Core loop
+
+1. The LLM picks a node of the graph and produces a short piece of theory and a
+   task.
+2. The learner solves the task in their own editor. The LLM is not called while
+   they work.
+3. The learner presses a button in the panel. The LLM decides how to verify the
+   solution, based on the teacher prompt or on what the learner asked for, and
+   gives a verdict.
+4. The LLM updates its picture of the learner's skills and reshapes the graph:
+   it compresses the route when things are easy, and adds intermediate or side
+   nodes when things are hard or when the learner asked a question.
+
+Triggers for an LLM call:
+
+- The learner finished a task ("Check").
+- The learner asked a question or is stuck **(proposed)**.
+
+The LLM is never called on file save or on a timer.
+
+## Architecture
+
+Four layers, all on the learner's machine except the LLM API.
+
+```
+1 · Learner
+    Web panel (localhost)                Editor (any)
+    Lesson · Dialog · Route              the learner edits files in workspace/
+        |
+        |  buttons down, SSE up
+        v
+2 · Core (one Go process)
+    HTTP server and session  -->  Agent loop  -->  LLM client  <-->  LLM API
+                                      |                             (learner's key,
+                                      |  calls                       the only part
+                                      v                              off the machine)
+3 · Tools and context
+    State writes                 Context assembly          Execution and files
+    verdict, graph_ops, lesson   teacher prompt, state,    run, read_file, write_file
+        |                        journal, solution             |
+        |  append                     ^                        |  executes
+        v                             |  reads                 v
+4 · Disk
+    state/                       teacher/                  workspace/ and toolchain
+    journal.jsonl, graph.json,   prompt.md, teacher.yaml   task, tests, solution
+    lesson.md                                              go test -race, go vet
+```
+
+The agent loop is the only place where the model runs.
+
+### Layer 1 · Learner
+
+- **Web panel** served by the local process on localhost and opened next to the
+  editor. Three tabs: Lesson (theory and task), Dialog, Route. Three buttons:
+  Check, Question / stuck, Skip. Only the buttons call the LLM.
+- **Route, not the full graph.** The panel shows what is done, the current node,
+  the next two or three nodes and the queue of side branches. The far future
+  will be rebuilt anyway, so it is not drawn.
+- **Editor**: any. The learner edits files in `workspace/`. There is no editor
+  extension.
+- For subjects without code, the panel also holds the working area (a text
+  editor).
+
+### Layer 2 · Core
+
+- **HTTP server and session**: serves the panel, receives button presses,
+  streams updates over SSE, renders the state files.
+- **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
+  is a short agent run with tools, not a single API request.
+- **LLM client**: a `Provider` interface with one adapter at the start
+  **(proposed)**.
+
+### Layer 3 · Tools and context
+
+- **Context assembly** (done by the core before the call, not a tool): teacher
+  prompt, current state, journal, the learner's solution.
+- **Execution and files**: `run`, `read_file`, `write_file`. `run` accepts only
+  the commands listed in `teacher.yaml`; `write_file` writes only inside
+  `workspace/` **(proposed)**. Without a container the model executes commands
+  directly on the learner's machine, so this is a safety boundary, not a
+  pedagogical one.
+- **State writes**: `verdict`, `graph_ops`, `lesson`. The model's output goes
+  only through tool calls, not through free-form JSON **(proposed)**.
+
+### Layer 4 · Disk
+
+- `teacher/` — the "teacher" is a folder: `prompt.md` (base graph, practices,
+  pedagogy, how to verify) and `teacher.yaml` (allowed commands, paths)
+  **(proposed for `teacher.yaml`)**.
+- `state/` — `journal.jsonl` (append-only log of everything that happened),
+  `graph.json` and `lesson.md` (projections the panel renders).
+- `workspace/` — the current task: statement, tests, the learner's solution.
+- The subject's toolchain is installed on the machine (for Go: `go test -race`,
+  `go vet`).
+
+## State **(proposed, except that state lives in files)**
+
+- **The journal is the source of truth.** It stores raw evidence: code, test
+  output, time, hints, verdicts. Mastery scores are derived from it. A better
+  model can later re-evaluate the whole history, which makes today's LLM
+  mistakes reversible.
+- **The graph is a projection of the journal.** The model does not return a new
+  graph. It emits operations (`add_node`, `skip`, `reorder`,
+  `adjust_difficulty`) with a reason; code applies them and appends them to the
+  log. The model restructures freely, and it stays possible to see why the
+  learner ended up at a node and to roll back.
+- **Each verdict records how it was reached**: `executed` (tests or commands
+  ran) or `judged` (the model assessed the text). Judged verdicts are the ones
+  to trust less and to re-evaluate later.
+- **Each node carries the date of its last successful use**, passed into the
+  context. This is data, not a rule: the model has no sense of time, and
+  without the date it cannot decide whether something needs revisiting.
+- **Intermediate test runs are logged locally without calling the LLM**, so the
+  model can tell "solved first try" from "solved on the fifteenth attempt".
+
+## Verification
+
+The LLM decides how to verify. Three things make that work:
+
+1. An execution tool, so the model can run `go test -race`, an SQL query or a
+   script itself.
+2. A line in the teacher prompt: if the answer can be checked by execution,
+   execute it instead of judging the text **(proposed)**.
+3. The `executed` / `judged` mark on each verdict **(proposed)**.
+
+Where nothing can be executed (history, philosophy), nobody verifies the model
+and its mistakes are accepted. The cheap mitigation is asking the model for
+sources the learner can spot-check.
+
+## Repetition
+
+There is no fixed repetition schedule. In hierarchical subjects, later skills
+depend on earlier ones, so earlier material is revisited naturally. Explicit
+repetition happens when the LLM decides it is needed or when the learner asks.
+
+## Stack **(proposed; three choices are open, see below)**
+
+| Layer | Choice | Alternative and when it is better |
+|---|---|---|
+| Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
+| HTTP and panel | `net/http`, `html/template`, `embed`, SSE | — |
+| Frontend | htmx without a build step, goldmark for Markdown, chroma for code highlighting | Svelte or React, if an interactive graph or an in-panel editor is needed |
+| Agent loop | Own loop on top of the provider SDK | Eino or ADK Go |
+| LLM client | `Provider` interface, one adapter at the start | A second adapter for an OpenAI-compatible API, which also opens local models |
+| Model output | Tool calls only (`verdict`, `graph_ops`, `lesson`) | Free-form JSON with parsing: more fragile and provider-dependent |
+| Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
+| State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
+| Teacher | `prompt.md` and `teacher.yaml` | — |
+
+## Out of scope for now
+
+- A server, multiple users, a catalog of teachers with an orchestrator.
+- Teacher Docker images or dev containers.
+- iPad. The main scenario is a desktop or laptop.
+- Calling the LLM on every save or on small actions.
+
+## Open questions
+
+1. **Agent loop: own, or Eino / ADK Go?** The recommendation is an own loop.
+   Eino is worth it only for its provider adapters if several providers are
+   needed from day one; ADK Go only if the first provider is Gemini.
+2. **Which LLM provider first?**
+3. **htmx or an SPA?** The recommendation is htmx while the route is a list and
+   not an interactive graph.
+4. **Starting level.** How the tutor determines what the learner already knows.
+   Deferred. A proposal exists (two or three free-text questions, then two to
+   four diagnostic tasks by binary search over the base graph, with everything
+   below the found level marked "presumed mastered"), but it is not agreed.
+5. **The LLM call contract.** Exactly what goes into the context, the tool
+   schemas, and what the model returns. Not written yet.
+6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
+   Deferred.
