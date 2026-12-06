@@ -41,12 +41,19 @@ fmt:
     {{ no_module }}
     golangci-lint fmt ./...
 
-# Fails on what the linters of .golangci.yml report and on code its formatters would rewrite.
+# Fails on what the linters of .golangci.yml report and on code its formatters would rewrite, and
+# on a go.mod whose modules Dependabot does not raise.
 # Lint the Go code and check its formatting.
 ci-lint:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
+    # Dependabot takes the Go modules only once there is a go.mod, so the entry is added with the
+    # first Go code, and nothing else would notice it missing.
+    if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?gomod"?[[:space:]]*$' .github/dependabot.yml; then
+        echo "ci-lint: there is a go.mod, and .github/dependabot.yml has no package-ecosystem gomod: add it, for the directory /." >&2
+        exit 1
+    fi
     golangci-lint config verify
     golangci-lint run ./...
 

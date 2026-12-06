@@ -65,7 +65,7 @@ toolchain stage itself is built on every run.
 | SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
 | CodeQL | alerts of code scanning | the Security tab; `gh api 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'` |
 | OpenSSF Scorecard | the security practices of the repository itself: pinned dependencies, token permissions, branch protection | the same alerts; its badge |
-| Dependabot | pull requests that raise the actions, the base image and the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
+| Dependabot | pull requests that raise the actions, the base image and, from the first Go code, the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
 
 SonarCloud, CodeQL and Scorecard judge code that is already merged or already
 pushed, so their findings arrive after a task. Step 7 of "Finishing a task"
@@ -89,7 +89,7 @@ Each version has one home, and is raised there.
 | govulncheck, go-licenses | the justfile; `go run` fetches them at that version, checked by the Go checksum database | by hand |
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |
 | Actions | the workflows, by SHA with the version beside it | Dependabot |
-| Go modules | `go.mod` | Dependabot |
+| Go modules | `go.mod` | Dependabot, once its entry is added with the first Go code |
 
 CodeQL builds the Go code with the Go of the Dockerfile: `codeql.yml` reads
 `GO_VERSION` and `GO_SHA256_AMD64` from it, so raising Go there raises it
@@ -99,6 +99,9 @@ everywhere.
 
 - `go.mod` is at the root of the repository: the checks and CodeQL run in the
   root's module.
+- `.github/dependabot.yml` gets the ecosystem `gomod` for the directory `/`,
+  with the schedule and the cooldown of the others; `ci-lint` fails until it
+  has it.
 - The README gets the badge of the Go version, which reads `go.mod`:
   `[![Go version](https://img.shields.io/github/go-mod/go-version/RyazanovAlexander/gradus)](go.mod)`.
 
@@ -113,6 +116,8 @@ owner, not by a file here.
   analysis.
 - **Code scanning** stays on advanced setup: with the default setup on, GitHub
   disables `codeql.yml`.
+- **Private vulnerability reporting** is on: [SECURITY.md](../SECURITY.md)
+  sends a report there.
 - **A ruleset of `main`** requires a pull request and the checks `Secrets`,
   `Go`, `Dev container`, `analyze (actions)`, `analyze (go)` and, once it has
   come on a pull request, `codecov/patch`.

@@ -8,6 +8,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    groups:
+      # init, analyze and upload-sarif are one action, and CodeQL refuses a run whose steps are at
+      # different versions of it: raised one pull request each, none of them could pass.
+      codeql-action:
+        patterns: ["github/codeql-action/*"]
 
   # The base image of the dev container, by tag and digest. What the Dockerfile downloads by an ARG
   # and a sha256 — Go, just, golangci-lint, Node.js, gh, gopls, Claude Code — Dependabot does not
@@ -19,11 +24,5 @@ updates:
     cooldown:
       default-days: 3
 
-  # The Go modules the binary is built from. Until the first Go code there is no go.mod, and
-  # Dependabot reports that it found none.
-  - package-ecosystem: gomod
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
+  # The Go modules come with the first Go code: without a go.mod a run of Dependabot for them
+  # fails. Once go.mod exists, ci-lint fails until the ecosystem gomod is here, for the directory /.
