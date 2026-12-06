@@ -68,7 +68,7 @@ toolchain stage itself is built on every run.
 | Dependabot | pull requests that raise the actions, the base image and, from the first Go code, the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
 
 SonarCloud, CodeQL and Scorecard judge code that is already merged or already
-pushed, so their findings arrive after a task. Step 7 of "Finishing a task"
+pushed, so their findings arrive after a task. Step 8 of "Finishing a task"
 closes them before the next task starts.
 
 Scorecard also judges what no change of code closes: the age of the

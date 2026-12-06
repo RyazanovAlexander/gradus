@@ -194,6 +194,11 @@ CI runs the checks inside the stage of the same image that holds their tools.
 How quality is held — the checks, CI, the review that ends every task — is
 in [QUALITY.md](QUALITY.md) and in `AGENTS.md`, "Finishing a task".
 
+The work is planned in files of the repository: [RUN.md](../RUN.md) holds the
+rules of a task and the current epic, split into tasks of one review each;
+`run/` holds the epics for later, the tasks outside an epic and what was put
+off; a done task moves to an archive under `docs/plan/`.
+
 ## Out of scope for now
 
 - A server, multiple users, a catalog of teachers with an orchestrator.
