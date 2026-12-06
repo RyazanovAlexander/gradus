@@ -1,0 +1,2 @@
+# What ci-test writes, for CI to send to Codecov.
+/coverage/

@@ -1,0 +1,22 @@
+# golangci-lint: `just ci-lint` runs the linters and checks the formatting, and `just fmt` formats.
+# `golangci-lint config verify` checks this file.
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck and unused.
+  default: standard
+  enable:
+    - errorlint # %w and errors.Is or errors.As, not == and %v
+    - misspell
+    - nolintlint # a //nolint without a reason is a silent exception
+    - unconvert
+  settings:
+    # By default nolintlint asks for neither: a bare //nolint would pass.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

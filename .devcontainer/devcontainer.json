@@ -3,7 +3,9 @@
 {
     "name": "gradus",
     "build": {
-        "dockerfile": "Dockerfile"
+        "dockerfile": "Dockerfile",
+        // The full environment, not the toolchain stage on its own.
+        "target": "devcontainer"
     },
     "remoteUser": "vscode",
     // Runs on the host before the container starts: gives it a network whose MTU is the host's
@@ -34,8 +36,8 @@
             "settings": {
                 "files.eol": "\n",
                 "files.insertFinalNewline": true,
-                // The image installs gopls at an exact version and no other Go tool: the
-                // extension neither updates it nor asks for a linter that is not there.
+                // The image installs the Go tools at exact versions, and the extension does not
+                // update them. Linting is `just ci-lint`, by .golangci.yml, not the extension's.
                 "go.toolsManagement.autoUpdate": false,
                 "go.toolsManagement.checkForUpdates": "off",
                 "go.lintOnSave": "off"

@@ -209,8 +209,11 @@ was unverified.
 ## 19. The project is developed in a dev container — Accepted
 
 **Decision.** The repository has a `.devcontainer/` with only what development
-needs: Go, gopls, Claude Code, the GitHub CLI, and Node.js because Claude Code
-is installed from npm. Versions are pinned.
+needs, in two stages of one image. `toolchain` holds what the checks run with:
+Go, just and golangci-lint; CI builds this stage alone (entry 20).
+`devcontainer` adds what a person works with: gopls, Claude Code, the GitHub
+CLI, and Node.js because Claude Code is installed from npm. Versions are
+pinned.
 
 **Why.** The owner's other projects are developed this way; the environment is
 reproducible and the coding agent works inside it rather than on the host.
@@ -224,6 +227,35 @@ Go installed in the image.
 **Not a sandbox.** The container does not replace the command allowlist of
 entry 14.
 
-**Rejected.** Copying the multi-repository setup this one is modelled on (build
-stages for CI, buf, just, Codex, shared volumes, a submodule): there is one
-repository and no CI yet.
+**Rejected.** Copying the multi-repository setup this one is modelled on (buf,
+Codex, shared volumes, a submodule, a separate stage for releases): there is
+one repository.
+
+**Came back.** A build stage for CI and just were first rejected with the rest,
+for the reason "no CI yet". Entry 20 brought CI and the checks it runs, so the
+reason no longer held: the stage is what CI runs the checks in, and just is
+what runs them.
+
+## 20. Quality is held by local checks, CI and a review after every task — Accepted
+
+**Decision.** Every task ends with `just check` green and one round of
+`/code-review high`; the steps are in `AGENTS.md`, "Finishing a task". The
+checks are recipes of the `justfile` — golangci-lint, the tests with the race
+detector and their coverage, govulncheck, go-licenses — and CI runs the same
+recipes in the toolchain stage of the dev container's image. Beside them CI
+runs gitleaks, CodeQL and OpenSSF Scorecard; Codecov holds 90 % of the changed
+lines; SonarCloud analyses merged code; Dependabot raises the pins. The tools
+and where their results are read are in `docs/QUALITY.md`.
+
+**Why.** The code is written mostly by coding agents. A fixed end of every
+task, checked by programs, is what keeps the review the owner does small. It
+is set up before the first line of code so that no code predates it.
+
+**Not a dependency of the harness.** These are development tools: none of them
+is built into the binary or needed by a learner.
+
+**Rejected.** Calling NovaTrail's shared workflows, which this setup is
+modelled on: the repository stands under no brand (entry 18) and would follow
+another project's releases. Its checks that have nothing to hold here: the
+documents check, DCO sign-off, signed releases, bit-for-bit builds across
+targets. A required coverage of the whole project: only changed lines are held.

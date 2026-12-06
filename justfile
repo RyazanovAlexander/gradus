@@ -1,0 +1,79 @@
+# The checks of gradus. The ci- recipes are what CI runs, one step each, in the toolchain stage of
+# .devcontainer/Dockerfile, which pins Go, just and golangci-lint; in the dev container they run
+# with the same tools. docs/QUALITY.md says what each one is for.
+
+# The tools only the checks need, at exact versions. Each is a Go program run straight from its
+# module, so nothing is installed for it and go.mod gains no require: the Go module proxy serves
+# that version, and the Go checksum database vouches for it and for every module it is built from,
+# as a sha256 written here would. Dependabot does not see them, so they are raised by hand.
+GOVULNCHECK := "golang.org/x/vuln/cmd/govulncheck@v1.9.0"
+GO_LICENSES := "github.com/google/go-licenses/v2@v2.0.1"
+
+# The licenses gradus may be built from: the ASF's Category A, as SPDX identifiers. gradus is
+# Apache-2.0, and these are the ones that put no condition on it beyond their notice.
+ALLOWED_LICENSES := "0BSD,Apache-2.0,BlueOak-1.0.0,BSD-2-Clause,BSD-3-Clause,CC0-1.0,ISC,MIT,MIT-0,Unlicense"
+
+# Until the first Go code there is no module, and a Go check has nothing to check. The checks run
+# in the module at the root: Go code without a go.mod there — a module moved into a folder, a
+# go.work, a go.mod lost in a merge — would be checked by none of them, so it fails every one.
+no_module := '''
+if [ ! -f go.mod ]; then
+    if [ -n "$(find . -path ./.git -prune -o -type f \( -name "*.go" -o -name go.mod -o -name go.work \) -print -quit)" ]; then
+        echo "Go code without a go.mod at the root: the checks run in the root's module and would check none of it." >&2
+        exit 1
+    fi
+    echo "no Go code yet: nothing to check"
+    exit 0
+fi
+'''
+
+# List the recipes.
+default:
+    @just --list
+
+# Run every check, as CI does. A task ends with this green.
+check: ci-lint ci-test ci-vuln ci-licenses
+
+# Format the Go code, by the formatters of .golangci.yml.
+fmt:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    golangci-lint fmt ./...
+
+# Fails on what the linters of .golangci.yml report and on code its formatters would rewrite.
+# Lint the Go code and check its formatting.
+ci-lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    golangci-lint config verify
+    golangci-lint run ./...
+
+# The coverage goes into coverage/go.out, one Go profile, which CI sends to Codecov. Every test
+# counts for every package of the module, -coverpkg=./...: a test that drives the loop through
+# several packages covers their lines where they are, and a package no test runs is in the profile
+# too, its statements at zero.
+# Run the tests, with the race detector, and write their coverage.
+ci-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    mkdir -p coverage
+    go test -race -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage/go.out ./...
+
+# govulncheck reports a known vulnerability only where the code reaches the vulnerable symbol.
+# Check the code and its dependencies, Go's standard library too, for known vulnerabilities.
+ci-vuln:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    go run {{ GOVULNCHECK }} ./...
+
+# Fails if a package the binary is built from carries a license outside ALLOWED_LICENSES.
+# Check the licenses of what the binary is built from.
+ci-licenses:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    go run {{ GO_LICENSES }} check ./... --allowed_licenses="{{ ALLOWED_LICENSES }}"

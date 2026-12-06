@@ -184,10 +184,15 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 ## Development environment
 
 The project itself is developed in a dev container (`.devcontainer/`): Go,
-gopls, Claude Code and the GitHub CLI at pinned versions. It is the
+the tools of the checks, gopls, Claude Code and the GitHub CLI at pinned
+versions. It is the
 developer's environment, not part of the product: a learner needs no
 container. When gradus runs inside it, the container is the learner's machine
 and its Go is the subject's toolchain.
+
+CI runs the checks inside the stage of the same image that holds their tools.
+How quality is held — the checks, CI, the review that ends every task — is
+in [QUALITY.md](QUALITY.md) and in `AGENTS.md`, "Finishing a task".
 
 ## Out of scope for now
 
