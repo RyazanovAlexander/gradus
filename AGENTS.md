@@ -6,7 +6,7 @@
 subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
-There is no code yet. The design is in `docs/`.
+There is no code yet. The design is in `docs/`, the work plan in `RUN.md`.
 
 ## Read first
 
@@ -15,6 +15,9 @@ There is no code yet. The design is in `docs/`.
 2. `docs/DECISIONS.md` — what was decided, why, and what was rejected.
 3. `docs/QUALITY.md` — the checks, CI and the services behind the badges: what
    each one holds and where its result is read.
+4. `RUN.md` — the work plan: the rules of a task, the current epic and its
+   tasks. The files of `run/` and the archives `docs/plan/` are not read
+   whole: `RUN.md` says what a task takes from them.
 
 ## Rules
 
@@ -63,11 +66,14 @@ Every task ends the same way, whatever its size.
    change — a typo, a comment, a raised version — may skip the review.
    `/code-review` is a Claude Code command: an agent that cannot run it stops
    and asks the owner to run it.
-5. **Do not commit or push** unless the owner says so: the owner reviews first.
-6. **Report** to the owner, shortly, in the language the owner writes in: what
+5. **Close the task in the plan.** A task of `RUN.md` or of `run/TASKS.md` is
+   closed there and its body moves to the archive, in the same change:
+   `RUN.md`, rule 6. What it leaves open goes where rule 3 there says.
+6. **Do not commit or push** unless the owner says so: the owner reviews first.
+7. **Report** to the owner, shortly, in the language the owner writes in: what
    was done, which files, how to check it, what the review found or why there
    was none, what is still open.
-7. **Before the next task, close the findings on the previous one.** SonarCloud
+8. **Before the next task, close the findings on the previous one.** SonarCloud
    sees merged code: its verdict is in
    [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus).
    CodeQL and Scorecard:

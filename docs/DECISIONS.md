@@ -259,3 +259,32 @@ modelled on: the repository stands under no brand (entry 18) and would follow
 another project's releases. Its checks that have nothing to hold here: the
 documents check, DCO sign-off, signed releases, bit-for-bit builds across
 targets. A required coverage of the whole project: only changed lines are held.
+
+## 21. The work is planned in files: epics, tasks of one review, debt — Accepted
+
+**Decision.** The plan is `RUN.md` at the root and the files of `run/`.
+`RUN.md` holds the rules of a task and the current epic: its description, its
+table of tasks and their bodies. `run/EPICS.md` holds the epics for later,
+`run/TASKS.md` the open tasks outside an epic, `run/DEBT.md` what was put off
+on purpose, with its risk and when to return. A task is sized to one review by
+the owner, about 30–60 minutes of reading, and runs in a session of its own.
+When it is done, its body moves to an archive under `docs/plan/`, so the plan
+holds only what is open. Numbers of tasks, epics and rows of the debt are
+never reused. The rules and the tables of `run/` are in English; the current
+epic with its table, the bodies of the tasks and the archives are in Russian,
+because the owner writes them and reads them line by line.
+
+**Why.** The reason of entry 20: the code is written mostly by coding agents,
+and the owner reviews it. A task of one review keeps each review small. A plan
+that holds only what is open keeps small what a session reads before it
+starts. A number that is never reused lets one search find a task.
+
+**Rejected.** A file of questions to the owner, `run/QUESTIONS.md` in the
+setup this one is modelled on: the owner's decision. What it would hold has a
+place already: "Open questions" of `docs/DESIGN.md`, an entry here with the
+status Proposed or Deferred, the report that ends a task. The parts of that
+setup that belong to NovaTrail's platform: citations of a shared
+specification, the hook that holds a session to one task, an orchestrator that
+runs an epic, measurements of the sessions. A program that checks the numbers
+and the links of the plan: the documents check is rejected in entry 20, and
+the rules that open each file hold them.
