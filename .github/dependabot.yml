@@ -1,0 +1,29 @@
+version: 2
+
+updates:
+  # The actions of the workflows, pinned by SHA with the version beside it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+
+  # The base image of the dev container, by tag and digest. What the Dockerfile downloads by an ARG
+  # and a sha256 — Go, just, golangci-lint, Node.js, gh, gopls, Claude Code — Dependabot does not
+  # see: those are raised by hand, and so are the tools the justfile runs by `go run`.
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+
+  # The Go modules the binary is built from. Until the first Go code there is no go.mod, and
+  # Dependabot reports that it found none.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3

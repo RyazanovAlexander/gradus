@@ -13,6 +13,8 @@ There is no code yet. The design is in `docs/`.
 1. `docs/DESIGN.md` — goal, principles, core loop, architecture, stack, open
    questions.
 2. `docs/DECISIONS.md` — what was decided, why, and what was rejected.
+3. `docs/QUALITY.md` — the checks, CI and the services behind the badges: what
+   each one holds and where its result is read.
 
 ## Rules
 
@@ -34,6 +36,51 @@ There is no code yet. The design is in `docs/`.
 - **Keep the execution boundary.** Commands the model runs must come from the
   teacher's allowlist; file writes stay inside `workspace/`.
 - **Ask before adding a dependency.** The harness is meant to stay thin.
+- **Exact versions only.** No `latest`, floating tags or ranges. Images are
+  pinned by tag and digest, actions by SHA with the version beside it, a
+  downloaded archive by version and a sha256 written beside it. A tool that Go
+  or npm fetches at an exact version — `go install` or `go run` of
+  `module@version`, `npm install` of `package@version` — needs no sha256 here:
+  the Go checksum database and the registry's hash vouch for it.
+- **No secrets in the repository.** The learner's API key comes from the
+  environment, never from a committed file.
+
+## Finishing a task
+
+Every task ends the same way, whatever its size.
+
+1. **Work in the dev container.** It has the tools of the checks at the
+   versions CI uses. A session outside it says so in its report and names every
+   check it could not run.
+2. **Code comes with its tests.** A change of behaviour adds or changes tests
+   in the same change. A bug fix starts with a test that fails without the fix.
+   Codecov holds a pull request to 90 % of its changed lines.
+3. **Run `just check`** and end with it green: lint and formatting, the tests
+   with the race detector, known vulnerabilities, licenses. What can run
+   locally runs first: CI confirms, it does not find.
+4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
+   it; after the fixes run `just check` again and end with it green. A small
+   change — a typo, a comment, a raised version — may skip the review.
+   `/code-review` is a Claude Code command: an agent that cannot run it stops
+   and asks the owner to run it.
+5. **Do not commit or push** unless the owner says so: the owner reviews first.
+6. **Report** to the owner, shortly, in the language the owner writes in: what
+   was done, which files, how to check it, what the review found or why there
+   was none, what is still open.
+7. **Before the next task, close the findings on the previous one.** SonarCloud
+   sees merged code: its verdict is in
+   [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus).
+   CodeQL and Scorecard:
+   `gh api --paginate 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'`.
+   Fix in code first. "False positive" is the last resort, with the reason in
+   words. Never skip a finding silently. Report these fixes apart from the
+   task, so that the owner can commit them separately.
+
+   Some findings no change of code closes: Scorecard also judges the
+   repository itself — its age, how many people review, a badge it has not
+   applied for. Do not fix around such a finding and do not dismiss it: name
+   it in the report once, with the reason, and go on. The owner dismisses it on
+   GitHub, and a dismissed alert is no longer open.
 
 ## When a decision changes
 

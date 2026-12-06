@@ -1,0 +1,20 @@
+# What Codecov does with the coverage of the tests, which the coverage job of ci.yml uploads: the
+# Go profile ci-test writes to coverage/go.out. A Go profile names a file by its import path, which
+# Codecov cuts down to the path in the repository by a default rule of its own.
+
+coverage:
+  status:
+    # New and changed lines are covered at 90 % at least. A pull request that changes no line of
+    # the report, the documents alone, passes as "Coverage not affected".
+    patch:
+      default:
+        target: 90%
+    # The coverage of the whole only informs: the badge shows it, and no merge waits for it.
+    project:
+      default:
+        informational: true
+
+# A comment only when the coverage changes, with the diff and the files.
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true
