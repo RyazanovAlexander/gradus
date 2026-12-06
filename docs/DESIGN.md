@@ -181,10 +181,18 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 | State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml` | — |
 
+## Development environment
+
+The project itself is developed in a dev container (`.devcontainer/`): Go,
+gopls, Claude Code and the GitHub CLI at pinned versions. It is the
+developer's environment, not part of the product: a learner needs no
+container. When gradus runs inside it, the container is the learner's machine
+and its Go is the subject's toolchain.
+
 ## Out of scope for now
 
 - A server, multiple users, a catalog of teachers with an orchestrator.
-- Teacher Docker images or dev containers.
+- Teacher Docker images or teacher dev containers.
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 

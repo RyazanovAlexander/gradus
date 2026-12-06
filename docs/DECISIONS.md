@@ -205,3 +205,25 @@ step by step to mastery), not under any brand. SHA-1 object format.
 **Why SHA-1.** GitHub's SHA-256 repositories were a three-day-old preview at
 creation time, the choice cannot be changed afterwards, and Go tooling support
 was unverified.
+
+## 19. The project is developed in a dev container — Accepted
+
+**Decision.** The repository has a `.devcontainer/` with only what development
+needs: Go, gopls, Claude Code, the GitHub CLI, and Node.js because Claude Code
+is installed from npm. Versions are pinned.
+
+**Why.** The owner's other projects are developed this way; the environment is
+reproducible and the coding agent works inside it rather than on the host.
+
+**Not a change to entry 9.** That entry is about how a teacher is packaged for
+a learner, and still stands: a teacher is a folder, and the product needs no
+container. This container is the developer's environment only. When gradus
+runs inside it, it is "the learner's machine": the subject's toolchain is the
+Go installed in the image.
+
+**Not a sandbox.** The container does not replace the command allowlist of
+entry 14.
+
+**Rejected.** Copying the multi-repository setup this one is modelled on (build
+stages for CI, buf, just, Codex, shared volumes, a submodule): there is one
+repository and no CI yet.

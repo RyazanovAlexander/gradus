@@ -1,0 +1,112 @@
+# Development container for gradus.
+# Exact versions only: the base image is pinned by digest, every tool below by an ARG default.
+# Anything a builder understands: no heredocs, no RUN --mount, no TARGETARCH — architecture is
+# detected at RUN time via dpkg instead, so any host that has Docker can build this.
+
+FROM mcr.microsoft.com/devcontainers/base:3.0.14-noble@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+# Go builds the core, and is the toolchain of the first subject too: the teacher runs
+# `go test -race` and `go vet` on the learner's solutions. The race detector needs cgo, and the
+# base image already has gcc.
+ARG GO_VERSION=1.27.4
+# Node.js LTS is here for one reason: Claude Code is installed from the npm registry.
+ARG NODE_VERSION=24.21.0
+# The GitHub CLI: pull requests and the runs of the checks live only on github.com and are
+# invisible from inside a container otherwise.
+ARG GH_VERSION=2.101.0
+# Each archive's sha256 per architecture, as its publisher lists it: go.dev/dl for Go,
+# SHASUMS256.txt of the Node release, gh_<version>_checksums.txt of the gh release. A sum written
+# here keeps a download from being swapped, and is raised with its version.
+ARG GO_SHA256_AMD64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+ARG GO_SHA256_ARM64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+ARG NODE_SHA256_AMD64=6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
+ARG NODE_SHA256_ARM64=724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5
+ARG GH_SHA256_AMD64=9bca2d1c16825f109907a23307628a2f0698fbf99662b73a5cf0b020293072b8
+ARG GH_SHA256_ARM64=b57e8063f18862647c9d22727c32e9da1b963f8bf9db648fe123a6975695640f
+
+# One helper fetches every archive, so each is retried the same way and checked against its sum
+# before anything unpacks it. --retry-all-errors is the point: a plain --retry does not repeat a
+# transfer that dies partway, the failure a small tunnel MTU produces. An archive still short fails
+# its sum.
+RUN arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) node_arch=x64; \
+            go_sha256="$GO_SHA256_AMD64"; node_sha256="$NODE_SHA256_AMD64"; gh_sha256="$GH_SHA256_AMD64" ;; \
+        arm64) node_arch=arm64; \
+            go_sha256="$GO_SHA256_ARM64"; node_sha256="$NODE_SHA256_ARM64"; gh_sha256="$GH_SHA256_ARM64" ;; \
+        *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    workdir="$(mktemp -d)"; \
+    fetch() { \
+        local url="$1" out="$2" sha256="$3"; \
+        curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+            -o "$out" "$url"; \
+        echo "${sha256}  ${out}" | sha256sum --check --strict -; \
+    }; \
+    \
+    echo "go ${GO_VERSION}"; \
+    fetch "https://go.dev/dl/go${GO_VERSION}.linux-${arch}.tar.gz" \
+        "$workdir/go-${GO_VERSION}-${arch}.tar.gz" "$go_sha256"; \
+    tar -C /usr/local -xzf "$workdir/go-${GO_VERSION}-${arch}.tar.gz"; \
+    /usr/local/go/bin/go version; \
+    \
+    echo "node ${NODE_VERSION}"; \
+    mkdir -p /usr/local/node; \
+    fetch "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" \
+        "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz" "$node_sha256"; \
+    tar -C /usr/local/node --strip-components=1 -xzf "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz"; \
+    \
+    echo "gh ${GH_VERSION}"; \
+    fetch "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" \
+        "$workdir/gh-${GH_VERSION}-${arch}.tar.gz" "$gh_sha256"; \
+    tar -C "$workdir" --strip-components=2 \
+        -xzf "$workdir/gh-${GH_VERSION}-${arch}.tar.gz" \
+        "gh_${GH_VERSION}_linux_${arch}/bin/gh"; \
+    install -m 0755 "$workdir/gh" /usr/local/bin/gh; \
+    \
+    rm -rf "$workdir"
+
+# GOTOOLCHAIN=local: the Go above runs every go command, and none downloads another Go because a
+# go.mod asks for a newer one: a go.mod that does fails, which is the signal to raise GO_VERSION.
+ENV PATH="/usr/local/node/bin:/usr/local/go/bin:/home/vscode/.local/bin:${PATH}" \
+    GOTOOLCHAIN=local
+
+# gopls is the language server that the Go extension in devcontainer.json starts. `go install` at
+# an exact version takes the dependencies that version's own go.mod names and checks every module
+# against the Go checksum database. The built gopls must name GOPLS_VERSION exactly. Everything
+# the step writes stays in one folder the same layer removes: go clean takes the module cache,
+# whose files the go command makes read-only, and the build cache, and XDG_CONFIG_HOME keeps the
+# telemetry counters of go and gopls there too.
+ARG GOPLS_VERSION=0.24.0
+
+RUN echo "gopls ${GOPLS_VERSION}"; \
+    build="$(mktemp -d)"; \
+    export GOPATH="$build" GOCACHE="$build/cache" XDG_CONFIG_HOME="$build/config"; \
+    GOBIN=/usr/local/bin go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"; \
+    gopls version | grep -xF "golang.org/x/tools/gopls v${GOPLS_VERSION}"; \
+    go clean -cache -modcache; \
+    rm -rf "$build"
+
+# Claude Code CLI. The VS Code extension in devcontainer.json must have the same version.
+ARG CLAUDE_CODE_VERSION=2.1.331
+
+# Claude Code comes from the registry at an exact version, not from an installer script off the
+# network: npm checks the archive against the hash the registry publishes, and no install script
+# runs. The one step the package needs, install.cjs, which puts the native binary of its platform
+# package in place of the stub it ships, runs by name afterwards; without it `claude` is a stub
+# that says the binary is not installed and exits 1. install.cjs exits 0 even when the binary is
+# missing, so claude --version stops the build on the stub. npm's cache under root's home goes in
+# the same layer: the container runs as vscode.
+RUN echo "claude code ${CLAUDE_CODE_VERSION}" \
+    && npm install -g --ignore-scripts "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+    && node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs" \
+    && claude --version \
+    && npm cache clean --force
+
+# The dirs the named volumes are mounted over are created here so the volumes inherit vscode
+# ownership — a dir Docker makes for a mount belongs to root, and VS Code Server could not write
+# to its own home — and the image is left as that user: nothing in it needs root once it is built.
+USER vscode
+RUN mkdir -p /home/vscode/.claude /home/vscode/.config/gh /home/vscode/.vscode-server/extensions
