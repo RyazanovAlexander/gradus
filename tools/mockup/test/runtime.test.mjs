@@ -42,6 +42,16 @@ test('parse splits a text into strings and holes', () => {
     assert.deepEqual(parse('{{a.b}}'), [{ path: 'a.b' }]);
     assert.deepEqual(parse('a {{b}} c {{ d }}'), ['a ', { path: 'b' }, ' c ', { path: 'd' }]);
     assert.deepEqual(parse('{{a}}{{b}}!'), [{ path: 'a' }, { path: 'b' }, '!']);
+    assert.deepEqual(parse('{{ \t a.b \n }}'), [{ path: 'a.b' }]);
+});
+
+// A hole that is opened and never closed, after long white space, is read in linear time: a pattern
+// that backtracks over the spaces took seconds here.
+test('parse reads an unclosed hole after long white space at once', () => {
+    const text = `{{${' '.repeat(2000)}x`;
+    const started = performance.now();
+    assert.equal(parse(text), null);
+    assert.ok(performance.now() - started < 500, `parse took ${Math.round(performance.now() - started)} ms`);
 });
 
 test('lookup reads literals and dotted paths', () => {

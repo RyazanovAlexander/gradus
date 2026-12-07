@@ -20,7 +20,9 @@
 (function (root) {
     'use strict';
 
-    const HOLE = /\{\{\s*([^{}]*?)\s*\}\}/g;
+    // What stands between the braces is trimmed by parse, not by the pattern: white space matched on
+    // both sides of the path would be tried in every split, in time that grows with its cube.
+    const HOLE = /\{\{([^{}]*)\}\}/g;
 
     // The text of a text node or of an attribute as its parts: plain strings and holes, each
     // { path }. null when the text has no hole.
@@ -33,7 +35,7 @@
             if (match.index > last) {
                 parts.push(text.slice(last, match.index));
             }
-            parts.push({ path: match[1] });
+            parts.push({ path: match[1].trim() });
             last = match.index + match[0].length;
         }
         if (!found) {
@@ -292,15 +294,20 @@
 
     // The class Component of the screen's script. The script is the file's own text, of the
     // repository, and it is run as the canvas's runtime runs it.
+    //
+    // Running code made from text is what this runtime is for, so SonarCloud's rule against it,
+    // javascript:S1523, is silenced on these two lines: the text is a screen of draft/mockup/, which
+    // serve.mjs gives from that folder alone and to this machine alone (DECISIONS.md, entry 23). No
+    // text from elsewhere reaches it.
     function component(script) {
         if (!script) {
             return class extends DCLogic {};
         }
-        const make = new Function(
+        const make = new Function( // NOSONAR: the screen's own script, see above
             'DCLogic',
             script.textContent + '\nreturn typeof Component === "function" ? Component : null;',
         );
-        const found = make(DCLogic);
+        const found = make(DCLogic); // NOSONAR: the screen's own script, see above
         if (!found) {
             throw new Error('the script of the screen declares no class Component');
         }

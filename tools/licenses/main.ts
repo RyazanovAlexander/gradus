@@ -88,7 +88,11 @@ function notice(root: string): string {
         if (files.length === 0) {
             throw new Error(`${pkg.path} has no license file, and NOTICE needs its text`);
         }
-        const texts = files.sort().map((file) => readFileSync(join(root, pkg.path, file), 'utf8'));
+        // By the code units of the names, as sort() without a function would: the order of NOTICE
+        // does not depend on the locale.
+        const texts = files
+            .sort((a, b) => Number(a > b) - Number(a < b))
+            .map((file) => readFileSync(join(root, pkg.path, file), 'utf8'));
         return { pkg, texts };
     });
     return renderNotice(packages);
