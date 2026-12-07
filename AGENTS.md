@@ -6,7 +6,8 @@
 subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
-There is no code yet. The design is in `docs/`, the work plan in `RUN.md`.
+There is no code yet. The design is in `docs/`, the work plan in `RUN.md`, the
+interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 
@@ -18,6 +19,10 @@ There is no code yet. The design is in `docs/`, the work plan in `RUN.md`.
 4. `RUN.md` — the work plan: the rules of a task, the current epic and its
    tasks. The files of `run/` and the archives `docs/plan/` are not read
    whole: `RUN.md` says what a task takes from them.
+5. `draft/mockup/README.md` — the interface mockup: its screens, what the
+   owner decided with it, and where the documents above still differ from it.
+   A task that meets such a difference stops and asks. The files of the
+   canvas beside it, `*.dc.html`, are read only by a task on the interface.
 
 ## Rules
 
@@ -59,7 +64,8 @@ Every task ends the same way, whatever its size.
    in the same change. A bug fix starts with a test that fails without the fix.
    Codecov holds a pull request to 90 % of its changed lines.
 3. **Run `just check`** and end with it green: lint and formatting, the tests
-   with the race detector, known vulnerabilities, licenses. What can run
+   with the race detector, known vulnerabilities, licenses, and the tests of
+   the mockup's runtime. What can run
    locally runs first: CI confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small

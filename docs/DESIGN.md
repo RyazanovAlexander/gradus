@@ -7,6 +7,13 @@ by the owner. Treat them as the default direction, not as settled. Everything
 else is decided. The reasoning and the rejected alternatives are in
 [DECISIONS.md](DECISIONS.md).
 
+Later the same day the owner agreed an interface mockup,
+[draft/mockup/](../draft/mockup/README.md), and decided with it things this
+document does not hold yet: a goal and a finish, kits, a container, an IDE in
+the browser. Its README lists the places found where this document differs
+from it; a place it missed counts the same. Until this document and the
+decision log take those in, such a place is not built from.
+
 ## Goal
 
 A local, single-user application in which an LLM leads a learner through a
@@ -222,3 +229,9 @@ off; a done task moves to an archive under `docs/plan/`.
    schemas, and what the model returns. Not written yet.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
+7. **What the interface mockup leaves open.** The start screen, a course
+   deleted or archived, a course whose goal is not confirmed, the widgets, the
+   mark of where a fact came from, context, more than one kit, the IDE in the
+   browser, the image, and what is not drawn. Each with its options is in
+   [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
+   comes first, speed or proof, is entry 22 of the decision log.

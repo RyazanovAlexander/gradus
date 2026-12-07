@@ -23,7 +23,7 @@ What can run locally runs first: CI confirms, it does not find.
 ## Local checks
 
 The recipes of the [justfile](../justfile). `just check` runs the four `ci-`
-recipes; `just fmt` formats the code.
+recipes and then `mockup-test`, below the table; `just fmt` formats the code.
 
 | Recipe | What it runs | It fails when |
 |---|---|---|
@@ -38,6 +38,17 @@ Until the first Go code there is no `go.mod`, and each recipe says that it has
 nothing to check and passes. The checks run in the module at the root: Go
 code without a `go.mod` there fails every recipe, and the Go analysis of
 CodeQL, rather than passing unchecked.
+
+**In `check` and not in CI: the mockup's runtime.** `tools/mockup/` is the one
+code that is not Go: a server and a runtime, in JavaScript with no package,
+that draw the interface mockup of `draft/mockup/` in a browser (`just
+mockup`). `just mockup-test` runs their tests by Node's own test runner, and
+`just check` runs it after the four `ci-` recipes. Node is in the dev
+container and not in the toolchain stage, and CI calls the `ci-` recipes one
+by one, so CI does not run these tests; CodeQL does not read JavaScript here,
+and Codecov sees no coverage of it. Where there is no Node the recipe fails
+rather than passing with nothing run. Whether CI should run it is entry 23 of
+[DECISIONS.md](DECISIONS.md).
 
 ## CI
 
@@ -62,7 +73,7 @@ toolchain stage itself is built on every run.
 | Service | What it holds | Where its result is read |
 |---|---|---|
 | Codecov | the status `codecov/patch`: at least 90 % of a pull request's changed lines are covered ([.github/codecov.yml](../.github/codecov.yml)); the coverage of the whole only informs | the pull request; the Coverage badge |
-| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
+| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication; [.sonarcloud.properties](../.sonarcloud.properties) leaves out `draft/`, the files of a design canvas | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
 | CodeQL | alerts of code scanning | the Security tab; `gh api 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'` |
 | OpenSSF Scorecard | the security practices of the repository itself: pinned dependencies, token permissions, branch protection | the same alerts; its badge |
 | Dependabot | pull requests that raise the actions, the base image and, from the first Go code, the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |

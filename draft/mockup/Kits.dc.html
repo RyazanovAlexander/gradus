@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Каталог наборов</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Разделы" style="flex: 0 0 64px; box-sizing: border-box; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="position: relative; margin-bottom: 8px">
+<button type="button" aria-label="Открыть панель" aria-expanded="false" onClick="{{ toggle }}" onMouseEnter="{{ onToggle }}" onMouseLeave="{{ off }}" onFocus="{{ onToggle }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgToggle}}; color: #ECEEF1; cursor: pointer"><sc-if value="{{ logoShown }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg></sc-if><sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16 M11.5 8 L13.5 10 L11.5 12"></path></svg></sc-if></button>
+<sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Открыть панель</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="CourseList.dc.html" aria-label="Мои курсы" onMouseEnter="{{ onCourses }}" onMouseLeave="{{ off }}" onFocus="{{ onCourses }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgCourses}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg></a>
+<sc-if value="{{ tipCourses }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Мои курсы</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="Kits.dc.html" aria-label="Наборы" aria-current="page" onMouseEnter="{{ onKits }}" onMouseLeave="{{ off }}" onFocus="{{ onKits }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: #23272E; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg></a>
+<sc-if value="{{ tipKits }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Наборы</div>
+</sc-if>
+</div>
+</nav>
+</sc-if>
+<sc-if value="{{ sideOpen }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Разделы" style="flex: 1 1 280px; max-width: 320px; box-sizing: border-box; padding: 16px 12px; background: #181B20; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px; padding-left: 10px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg>
+<div style="flex-grow: 1; font-size: 20px; line-height: 28px; font-weight: 600">gradus</div>
+<button type="button" aria-label="Свернуть панель" aria-expanded="true" onClick="{{ toggle }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #23272E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="CourseList.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg><span>Мои курсы</span></a>
+<a href="Kits.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: #23272E; color: #ECEEF1; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg><span>Наборы</span></a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 0 12px">
+<div style="font-size: 13px; color: #A3ABB6">Недавние</div>
+<div style="font-size: 14px; line-height: 20px; color: #A3ABB6">Курсы появятся здесь, когда вы создадите первый.</div>
+</div>
+</nav>
+</sc-if>
+<main style="flex: 999 1 320px; min-width: 0; box-sizing: border-box; padding: 40px 24px; display: flex; flex-direction: column; align-items: center">
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">Наборы</h1>
+<div style="max-width: 640px; color: #A3ABB6">Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px">
+<article style="border-radius: 16px; overflow: hidden; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column">
+<div aria-hidden="true" style="height: 150px; display: flex; align-items: center; justify-content: center; background: #23272E; color: #F2B866; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 56px; line-height: 64px; font-weight: 500">go</div>
+<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Go</h2>
+<div style="color: #A3ABB6">Язык Go и его инструменты. Решения тьютор проверяет запуском, а не на глаз.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; line-height: 18px">
+<span style="padding: 4px 10px; border-radius: 12px; background: #23272E">go test с детектором гонок</span>
+<span style="padding: 4px 10px; border-radius: 12px; background: #23272E">go vet</span>
+<span style="padding: 4px 10px; border-radius: 12px; background: #23272E">IDE в браузере</span>
+</div>
+<a href="Start.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; background: #F2B866; color: #0F1114; font-weight: 600; text-decoration: none">Новый курс на этом наборе</a>
+</div>
+</article>
+</div></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { open: false, tip: null };
+renderVals() {
+const s = this.state;
+const hover = '#23272E';
+const on = (k) => () => this.setState({ tip: k });
+const bg = (k) => (s.tip === k ? hover : 'transparent');
+return {
+railOpen: !s.open,
+sideOpen: s.open,
+toggle: () => this.setState({ open: !this.state.open, tip: null }),
+tipToggle: s.tip === 'toggle',
+logoShown: s.tip !== 'toggle',
+tipNew: s.tip === 'new',
+tipCourses: s.tip === 'courses',
+tipKits: s.tip === 'kits',
+onToggle: on('toggle'),
+onNew: on('new'),
+onCourses: on('courses'),
+onKits: on('kits'),
+off: () => this.setState({ tip: null }),
+bgToggle: bg('toggle'),
+bgNew: bg('new'),
+bgCourses: bg('courses')
+};
+}
+}
+</script>
+</body>
+</html>

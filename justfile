@@ -31,8 +31,8 @@ fi
 default:
     @just --list
 
-# Run every check, as CI does. A task ends with this green.
-check: ci-lint ci-test ci-vuln ci-licenses
+# Run every check: the four CI runs and the tests of the mockup. A task ends with this green.
+check: ci-lint ci-test ci-vuln ci-licenses mockup-test
 
 # Format the Go code, by the formatters of .golangci.yml.
 fmt:
@@ -84,3 +84,23 @@ ci-licenses:
     set -euo pipefail
     {{ no_module }}
     go run {{ GO_LICENSES }} check ./... --allowed_licenses="{{ ALLOWED_LICENSES }}"
+
+# The interface mockup of draft/mockup/ is drawn by gradus's own runtime, tools/mockup/, written
+# for Node with no package. The dev container has Node; the toolchain stage of the image, which CI
+# runs the ci- recipes in, has not. So `check`, which a task ends with in the dev container, runs
+# the mockup's tests, and CI, which calls the ci- recipes one by one, does not.
+# Serve the interface mockup to a browser on 127.0.0.1, port 8157 or --port N.
+[positional-arguments]
+mockup *args:
+    node {{ quote(justfile_directory() / "tools/mockup/serve.mjs") }} "$@"
+
+# Fails where there is no Node, rather than passing with the tests not run.
+# Run the tests of the mockup's server and runtime.
+mockup-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v node > /dev/null; then
+        echo "mockup-test: there is no Node here: the tests of tools/mockup/ run in the dev container." >&2
+        exit 1
+    fi
+    node --test 'tools/mockup/test/*.test.mjs'

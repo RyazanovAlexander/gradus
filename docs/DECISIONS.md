@@ -8,6 +8,15 @@ during design, not yet confirmed), **Deferred** (to be decided later).
 
 All entries date from the design session of 2026-12-06.
 
+**In question since the interface mockup.** Later the same day the owner
+agreed an interface mockup and decided with it things that put entries 2, 5,
+6, 7, 8, 9, 10, 12, 14, 15, 16 and 19 in question. What was decided, and each
+difference by entry, is in
+[draft/mockup/README.md](../draft/mockup/README.md), "What the owner decided"
+and "Where the documents differ". The entries below are not amended yet: an
+entry on that list reads as it stood before the mockup, and a task that
+rests on it stops and asks.
+
 ---
 
 ## 1. Courses are generated dynamically — Accepted
@@ -288,3 +297,50 @@ specification, the hook that holds a session to one task, an orchestrator that
 runs an epic, measurements of the sessions. A program that checks the numbers
 and the links of the plan: the documents check is rejected in entry 20, and
 the rules that open each file hold them.
+
+## 22. Speed or proof when the two clash — Deferred
+
+Which comes first is not decided: the shortest way to the goal, or proof by
+doing at every step. The case that raises it: a learner says "I know this,
+skip it".
+
+**Why deferred.** The owner will decide it when the detail is worked
+through; on 2026-12-06 it was not yet clear.
+
+**What stands meanwhile.** The interface mockup gives a node two different
+states, «со слов» — the learner said so — and «подтверждено делом» — the
+learner did it and it was checked — so a skipped node is neither blocked nor
+counted as proven. What is left is whether a course may reach its finish with
+nodes «со слов»: [draft/mockup/README.md](../draft/mockup/README.md), "What
+is open".
+
+**Suggested, not confirmed.** Proof first, with a skip replaced by a short
+check: for an interview a false "I know" costs more than ten minutes.
+
+## 23. The mockup is opened by gradus's own runtime, tested in `check` and not in CI — Proposed
+
+**Decision.** The interface mockup of `draft/mockup/` is opened in a browser by
+`just mockup`: a server and a runtime of gradus's own in `tools/mockup/`,
+JavaScript for Node with no package. The server gives the runtime at the
+address each file of the canvas loads its own runtime from, so the files stay
+as published. Their tests, `just mockup-test`, are part of `just check`,
+which a task ends with in the dev container. CI does not run them: it calls
+the `ci-` recipes one by one, in an image without Node.
+
+**Why.** The owner looks at the mockup's pages and mechanics from the
+repository, without the design canvas. The canvas's runtime cannot be kept
+here: it is not gradus's, and its license is unknown. Node is already in the
+dev container, for Claude Code (entry 19), so nothing is installed for it.
+
+**Not the product.** `tools/mockup/` draws a draft. Nothing of it is built
+into gradus, and the stack of entry 15 is not chosen by it.
+
+**Open.** The owner has not confirmed that these tests stay outside CI. To
+run them there, Node goes into the toolchain stage of the image, at a pinned
+version (entry 19), and CodeQL takes JavaScript too (entry 20).
+
+**Rejected.** A copy of the canvas's runtime. A server and tests in Go: the
+runtime runs in the browser and is JavaScript either way, and the first
+`go.mod` of the repository would be a tool for a draft. A package for a
+document to test on, such as jsdom: the tests use a small document of their
+own.

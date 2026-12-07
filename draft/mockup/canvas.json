@@ -1,0 +1,98 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Course.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "5 · Урок: IDE и чат",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "CourseHome.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "title": "4 · Страница курса: граф и «Продолжить урок»",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "CourseList.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Мои курсы: список созданных",
+      "w": 1440,
+      "x": 1520,
+      "y": 1400
+    },
+    "Courses.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "2 · Мои курсы (пусто) и диалог нового курса",
+      "w": 1440,
+      "x": 0,
+      "y": 1400
+    },
+    "Kits.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Каталог наборов",
+      "w": 1440,
+      "x": -1520,
+      "y": 1020
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1340,
+      "is_interactive": true,
+      "title": "3 · Чат курса: уточнение деталей",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Start.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "1 · Начальный экран",
+      "w": 1440,
+      "x": -1520,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-06T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "title": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "gradus: путь ученика",
+      "w": 240,
+      "x": -1520,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Course.dc.html",
+    "Start.dc.html",
+    "Kits.dc.html",
+    "Courses.dc.html",
+    "CourseList.dc.html",
+    "CourseHome.dc.html"
+  ],
+  "pages": [],
+  "title": "gradus — макет интерфейса"
+}

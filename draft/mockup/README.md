@@ -1,0 +1,440 @@
+# The interface mockup
+
+A mockup of the learner's interface, agreed by the owner on 2026-12-06: from
+the list of courses and the creation of a course to a lesson in the IDE. It is
+the look and the flow of the screens. What a screen sends, stores and runs is
+for the documents to say.
+
+This README is the brief for the work that follows the mockup. It covers:
+
+- the files, how to read them and how to open them in a browser;
+- the flow and each screen, with its words as they are drawn;
+- what the owner decided while the mockup was drawn;
+- where the documents differ from it;
+- what is open.
+
+**Where the mockup and the documents differ, nothing is built from either.**
+The mockup is the later word of the owner, and
+[docs/DECISIONS.md](../../docs/DECISIONS.md) and
+[docs/DESIGN.md](../../docs/DESIGN.md) are what a task is held to. A task that
+meets one of the differences below stops and asks ([RUN.md](../../RUN.md),
+rule 3) until a change of the two documents takes the difference in.
+
+The topics, the tutor's words, the task and the code on the screens are an
+example of what a model might choose for one learner. They are not pedagogy
+to build into code ([AGENTS.md](../../AGENTS.md), "Do not hard-code
+pedagogy").
+
+## The files
+
+The sources of the claude.ai Design canvas
+[gradus — макет интерфейса](https://claude.ai/artifact/3k4sTe8Tnks9zBW3FxWhCy),
+its 20th version, `1796595870-0886`, as published on 2026-12-06. The canvas is
+private to the owner. The interface text is in Russian. The data is synthetic:
+the courses, the learner's answers, the lesson and its code are made up.
+
+| File | Its board on the canvas | What it draws |
+|---|---|---|
+| `Courses.dc.html` | 2 · Мои курсы (пусто) и диалог нового курса | «Мои курсы» with no course yet, and the dialog «Новый курс» open over it |
+| `CourseList.dc.html` | Мои курсы: список созданных | «Мои курсы» with three courses, one pinned, its menu open |
+| `Main.dc.html` | 3 · Чат курса: уточнение деталей | the chat of a course just created, with the tutor's two widgets |
+| `CourseHome.dc.html` | 4 · Страница курса: граф и «Продолжить урок» | the page of a course: the lesson to continue and the graph of topics |
+| `Course.dc.html` | 5 · Урок: IDE и чат | a lesson: the IDE and the chat with the tutor |
+| `Kits.dc.html` | Каталог наборов | «Наборы», the catalogue of kits, with one kit |
+| `Start.dc.html` | 1 · Начальный экран | an earlier start screen: one field and three ready requests. Only a leftover button of `Kits.dc.html` leads to it now, see "What is open" |
+| `canvas.json` | — | the boards, their titles and places on the canvas, and its one note, in Russian |
+
+Each `*.dc.html` is one screen. Its markup is in `<x-dc>`, its styles inline
+but for the few rules of the helmet's `<style>`: the colours of links and of
+placeholders. Its state and behaviour are in the class `Component` of the
+script after it: what a screen draws is the values of its `renderVals`.
+
+The files stay as published. Four things in them are left over from earlier
+drafts and decide nothing:
+
+- the scripts of several screens still compute values for a button «Новый
+  курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
+- the button «Новый курс на этом наборе» of `Kits.dc.html` leads to
+  `Start.dc.html`. It was drawn before the dialog, when a course began from
+  the start screen; see "What is open";
+- «Мои курсы» is two files, one for each state. The rail of
+  `Courses.dc.html` leads to itself; the rail of every other screen leads to
+  `CourseList.dc.html`;
+- every card of `CourseList.dc.html` leads to `CourseHome.dc.html`, the card
+  of a course whose goal is not confirmed too.
+
+The canvas's own runtime, `support.js`, is not here: it is not gradus's, and
+its license is unknown. A browser alone therefore draws none of these files.
+gradus's own runtime, [tools/mockup/](../../tools/mockup/runtime.js), draws
+them instead: see "How to open it". The helmets link Inter, and JetBrains Mono
+where code is drawn, from Google Fonts; that is the canvas's convenience, not
+a choice for the product, which makes no network call but the agreed ones.
+
+## How to open it
+
+```
+just mockup              # in the dev container; --port N, 8157 by default
+```
+
+It prints the address, `http://127.0.0.1:8157/`. VS Code forwards the port, so
+the address opens in the browser of the machine the editor runs on. The first
+page lists the screens; a screen is its file, `/CourseList.dc.html`. Inside a
+screen everything works as it does on the canvas in Play: the links between
+the screens, the rail's tooltips and its panel, the dialog and its menu, the
+scales, the course's menu and the switch «Чат». A reload shows the files as
+they are now.
+
+How it is made:
+
+- [serve.mjs](../../tools/mockup/serve.mjs) listens on 127.0.0.1 alone, takes
+  no package and serves the screens, `canvas.json` and nothing else. At
+  `/support.js`, the script every screen names in its head, it gives gradus's
+  runtime.
+- [runtime.js](../../tools/mockup/runtime.js) does what these files use of
+  the canvas's runtime and nothing more: `{{ path }}` in text and attributes,
+  the handlers `on…="{{ handler }}"`, `<sc-if>`, `<helmet>`, and the class
+  `Component` with its state and `renderVals`. Another tag `sc-*` or `dc-*`
+  is an error shown in the page, so that a newer file is not drawn silently
+  wrong.
+- A screen's fonts are the one thing a browser takes from the network; without
+  it the next font of each list is used.
+
+`just mockup-test` runs the tests of both, and `just check` runs it too. It
+needs Node, which the dev container has and CI's image has not, so CI does
+not run it ([docs/QUALITY.md](../../docs/QUALITY.md)).
+
+One thing differs from the canvas for the eye: a node of a screen that stays
+on the page is updated in place, and what a hidden block held is made anew
+when it is shown again — a field in it is empty again.
+
+## The flow
+
+1. «Мои курсы» → the button «Новый курс» → the dialog «Новый курс».
+2. «Создать курс» → the course's chat, where the tutor asks what it needs.
+3. «Подтвердить и построить маршрут» → the course's page.
+4. «Продолжить урок» → the lesson. Its arrow leads back to the course's page.
+
+A card of «Мои курсы» opens the course's page. Where the card of a course
+whose goal is not confirmed yet should lead is open. «Мои курсы» and «Наборы»
+are reached from every screen by the rail.
+
+## The screens
+
+### The rail and the panel
+
+On the left of every screen is a rail 64 px wide, with icons and no text:
+
+- the application's icon, three amber steps. Under the pointer or the
+  keyboard focus it becomes the icon of a panel, with the tooltip «Открыть
+  панель», and a click opens the panel;
+- «Мои курсы»;
+- «Наборы».
+
+Each icon shows its name as a tooltip on hover and on focus. The open panel
+holds the name «gradus», the button «Свернуть панель», the same two items with
+their text, and the list «Недавние» of courses.
+
+The rail has no item to create a course, no search, no settings and no
+profile. The owner removed «Новый курс» from it as redundant; the rest was
+never agreed, and gradus has no accounts.
+
+### «Мои курсы», with no course — `Courses.dc.html`
+
+The title, then one block: the heading «Курс — это разговор с тьютором и
+маршрут к вашей цели», a line under it, four points and the button «Новый
+курс». The points:
+
+- «Маршрут под вашу цель: тьютор перестраивает его по вашим результатам и
+  вопросам»;
+- «Короткая теория и сразу практика в IDE»;
+- «Решения проверяются запуском, а не на глаз»;
+- «Курс и среда работают на вашей машине».
+
+### The dialog «Новый курс» — `Courses.dc.html`
+
+Opened by «Новый курс», over the dimmed page:
+
+- «Название»;
+- «Что и зачем хотите изучить?», optional;
+- «Контекст», optional: the button «+» opens a menu of «Добавить
+  репозиторий», «Загрузить файлы» and «Загрузить папку». The line under the
+  heading says what it is for: «Материалы, которые тьютор учтёт при
+  построении курса: описание вакансии, ваш код, конспекты»;
+- «Отмена» and «Создать курс», with the line «Детали тьютор уточнит в чате
+  курса».
+
+The learner does not choose a kit here. The dialog takes context, not a kit:
+the owner corrected a draft that had it the other way.
+
+### «Мои курсы», with courses — `CourseList.dc.html`
+
+- At the top: the title, a search, a sorting and the button «Новый курс».
+- Two sections, «Закреплённые» and «Остальные», the courses as cards in two
+  columns.
+- A card: an icon, the course's name and a second line, «Вы здесь: «…»» with
+  the current topic, or «Цель уточняется в чате» for a course whose goal is
+  not confirmed yet.
+- A pinned card has two buttons, «…» and the pin. The menu of «…»: «Открыть в
+  новой вкладке», «Открепить», «Настройки», «В архив», «Удалить».
+
+### The course's chat — `Main.dc.html`
+
+One column of messages under the course's name, with the field «Напишите
+тьютору» at the bottom. The learner's messages are bubbles on the right; the
+tutor's are plain text on the left. The tutor asks through **widgets**, cards
+in the stream of the chat:
+
+- **«Насколько уверенно вы владеете темами»** — six topics, each with a scale
+  of five steps: «не знаком», «слышал», «пользуюсь с подсказкой», «пользуюсь
+  уверенно», «объясню другому». The tutor's message before it says that the
+  answers go to the journal marked «со слов». Once sent, the widget stays in
+  the stream with «Ответы отправлены» and the button «Изменить ответы».
+- **«Цель курса»**, marked «черновик» — «Предмет», «Зачем», «Срок и время»,
+  «Набор» and «Финиш: что вы будете уметь», three abilities. Its buttons are
+  «Подтвердить и построить маршрут» and «Изменить»; its last line says the
+  goal can change during the course, as the route does.
+
+Over the field are two ready replies: «Хватит вопросов, давайте задачу» and
+«Указать срок собеседования».
+
+### The course's page — `CourseHome.dc.html`
+
+- The link «Мои курсы», the course's name and its goal.
+- The block «Вы остановились на уроке»: the lesson's name, the task in work
+  and the button «Продолжить урок».
+- «Маршрут»: a line of counts, «Подтверждено делом: 3 · со слов: 1 · впереди:
+  2 узла и 2 крупные темы», a legend of the states and the graph.
+
+The graph runs from top to bottom. Two chains of topics end in one finish:
+
+- «Горутины и планировщик» → «sync: Mutex, WaitGroup» → «Модель памяти и
+  гонки данных» → «Проектирование под ограничения»;
+- «Каналы и select» → «context и отмена» → «Утечки горутин» → «Паттерны
+  конкурентности»;
+- «Паттерны конкурентности» → «Проектирование под ограничения»;
+- both last topics → «Финиш: готов к собеседованию на Staff»;
+- «sync.Cond» stands beside «sync: Mutex, WaitGroup», which it was added
+  from.
+
+The progress is counts, not a percentage: the far topics are not split into
+nodes yet, so a percentage would claim a precision the route does not have.
+
+### The states of a node
+
+| On the node | In the legend | Look | What it says |
+|---|---|---|---|
+| подтверждено делом | подтверждено делом | filled amber `#F2B866`, a check | the learner did it, and it was checked |
+| со слов, не проверено | со слов, не проверено | a dashed amber border | the learner said so; nothing checked it |
+| вы здесь | текущий | an amber border of 3 px on `#2E2616` | the current node |
+| не начат | не начат | `#181B20` with a border `#6B7480` | a node ahead |
+| добавлен: найден пробел | добавлен по вопросу или пробелу | `#17202E` with a border `#8DB8FF`, a plus | the tutor added it after a question or a gap |
+| крупная тема | крупная тема | a dashed border `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
+
+The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
+
+### A lesson — `Course.dc.html`
+
+- **The top line**: an arrow back to the course's page, the course's name,
+  the lesson's name and the switch «Чат», which hides and shows the chat.
+- **The IDE**, the main area: the files of the task (`task.md`, `counter.go`,
+  `counter_test.go`), the editor with its tabs, and a terminal with the
+  output of `go test -race ./...`. It is drawn as a placeholder for an IDE in
+  the browser, not as a copy of one.
+- **The chat**, on the right, the same conversation as at the course's
+  creation:
+  - the tutor's message that it changed the route and why: «Добавил в маршрут
+    узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие
+    горутины через time.Sleep»;
+  - the widget of the lesson: «Теория», «Задача» and the buttons «Проверить»
+    and «Пропустить»;
+  - a question of the learner and the tutor's answer;
+  - the ready replies «Я застрял» and «Это я знаю», and the field.
+
+The lesson has no graph: by the owner's word, the graph is on the course's
+page alone.
+
+### «Наборы» — `Kits.dc.html`
+
+The title, a line that says what a kit is — «Набор — готовая среда для
+предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор
+строит поверх набора» — and the kits as tiles. There is one: «Go», with what
+it holds, «go test с детектором гонок», «go vet» and «IDE в браузере», and the
+button «Новый курс на этом наборе». The button is a leftover: by what the
+owner decided, the model chooses the kit. Whether it stays is open.
+
+### The look
+
+- A dark theme: the page `#0F1114`, the panel and the cards `#181B20`, a
+  hovered or current item `#23272E`, borders `#2F353E`.
+- Text `#ECEEF1`, secondary text `#A3ABB6`.
+- One accent, amber `#F2B866`, with dark text on it; light blue `#8DB8FF` for
+  what the tutor added; `#FF9B8F` for «Удалить» and a failed test.
+- Inter for the interface, JetBrains Mono for code.
+- Every target is at least 44 × 44 px, and every control is a real `button`,
+  `a`, `input` or `textarea` with its label.
+- The screens are fluid, drawn at 1440 px wide. No narrower width was looked
+  at.
+
+The arrangement of the parts follows interfaces the owner showed as samples;
+the colours, the icon and the words are gradus's own.
+
+## What the owner decided
+
+Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
+[docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far only what was put
+off, as entry 22, and a note that names the entries the rest puts in
+question.
+
+**The product**
+
+- **The value**: gradus brings one person from their present level to their
+  goal by the shortest way, and at every step checks by doing that the skill
+  is there. Three parts: a route for this learner and this goal; the tool
+  holds the route, not the learner; proof instead of a feeling.
+- **A request is a subject and a goal**, and the product has a finish. The
+  example, the first one to serve: a course of concurrency in Go from the
+  basics to an advanced level, to pass an interview for Staff Golang.
+- **The finish is written down and confirmed** by the learner: what they will
+  be able to do. The mockup shows it as the widget «Цель курса». The earlier
+  word for it, «договор», is not used.
+- **The model decides how to learn what the learner knows**, as it decides
+  the rest of the pedagogy: gradus gives it a light contract, and a later
+  model may find a better way. The tutor asks in the chat, through widgets.
+- **The whole graph to the finish is shown**, its far part as large topics.
+  It is an approximate way, which the tutor rebuilds; the learner changes it
+  by asking the tutor, not by hand.
+
+**Kits**
+
+- **A kit («набор») is for a subject area; the course is the model's.** A kit
+  is what stays the same for an area: the image with the toolchain and the
+  IDE, the tutor's prompt, the commands it may run. One kit serves many
+  courses.
+- **Everything runs in the kit's container**: the core, the toolchain and the
+  IDE. The binary is in the container.
+- **A course's state is a folder on the learner's machine**, mounted into the
+  container.
+- **The registry of kits is a list in a file.** The model chooses a kit by
+  the request, and the learner confirms it.
+- **The first version has one kit, `go`**, with the IDE in the browser. A dev
+  container is the format the kit's environment is described in; opening a
+  kit in the learner's own editor is for later.
+- **No program of gradus on the learner's machine yet**: the container is
+  started by one `docker run`. A CLI comes when it is needed.
+
+**The interface**
+
+- A rail of icons with tooltips, which opens into a panel; the application's
+  icon opens it.
+- A course is created by the dialog — a name, what and why, context — and its
+  details are settled in the chat.
+- «Мои курсы» lists the courses; a course opens its page, with the graph from
+  top to bottom, the progress and «Продолжить урок».
+- The lesson is the IDE with a chat that can be hidden, and no graph.
+- The catalogue of kits is named «Наборы».
+
+**Put off by the owner**: which comes first when the two clash, speed or
+proof — for instance when a learner says "I know this, skip it". It is entry
+22 of the decision log, Deferred.
+
+## Where the documents differ
+
+The table is what was found, not a proof that nothing else differs. A task
+that meets a conflict between the mockup and a document that is not in it
+stops and asks just the same, and the conflict is added here.
+
+| The mockup and what was decided with it | The documents | Touches |
+|---|---|---|
+| Everything runs in a container of the kit, whose image holds the toolchain and the IDE | "A teacher is a folder", no image; "a learner needs no container" | entries 9 and 19; DESIGN, principle 5, the diagram of "Architecture", "Layer 4 · Disk", "Stack" (Execution, Teacher), "Development environment", "Out of scope for now" (teacher Docker images) |
+| The IDE is in the browser, part of the kit | Any editor, beside the panel; no editor of gradus's own | entry 10; DESIGN, "Core loop", step 2, and "Layer 1 · Learner" |
+| A rail, pages, a chat with widgets, a page of the course | A panel of three tabs, Lesson, Dialog and Route, and three buttons, Check, Question / stuck and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
+| The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
+| A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
+| The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
+| A request has a goal, and a course has a finish | A subject alone; no finish | DESIGN, "Goal" and "Core loop" |
+| Several courses, each a folder | One `state/` and one `workspace/` | DESIGN, "Layer 4 · Disk" |
+| A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entry 12; DESIGN, "State" |
+| The learner gives context: files, a folder, a repository | Nothing | new |
+| The image is pulled, and a repository may be cloned | "The only network call is to the LLM API" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
+| The tutor answers the creation of a course, a message of the chat, a widget sent, «Проверить» and «Пропустить» | Called when the learner finishes a task; a question or "stuck" is proposed; "Only the buttons call the LLM" | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
+| The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside `workspace/`" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
+| The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
+| The model decides how to learn the starting level; the mockup shows scales, marked «со слов» | Deferred | entry 16; DESIGN, open question 4 |
+| A graph, widgets and a chat in the page | htmx "while the route is a list and not an interactive graph" | entry 15; DESIGN, "Stack" (Frontend) and open question 3 |
+| The IDE of the kit | "hands-on practice in your own editor" | [README.md](../../README.md) |
+
+A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
+and `judged` of entry 6. The verdict's mark says how one answer was checked.
+The node's state says where what gradus knows about the learner came from.
+Both stay.
+
+No call on a save or on a timer appears anywhere in the mockup: that part of
+entry 7 holds.
+
+## What is open
+
+1. **`Start.dc.html` and the button of a kit.** Nothing of the agreed flow
+   leads to the start screen since «Новый курс» left the rail, and its field
+   repeats the dialog. The one button that still leads there, «Новый курс на
+   этом наборе» of «Наборы», lets the learner choose a kit, while the owner
+   decided that the model chooses it.
+   - Recommendation: drop both; the first screen is «Мои курсы», and «Наборы»
+     only shows what kits there are.
+2. **Speed or proof.** Put off by the owner: entry 22 of
+   [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
+   gives it a place: a skipped node is not blocked and is not proven.
+   - What is left to decide: whether a course may reach its finish with such
+     nodes.
+3. **A course that is deleted or archived.** The menu of a course has «В
+   архив» and «Удалить», and a course's folder holds its journal, which is
+   never deleted.
+   - What is left to decide: what each of the two does to the folder and its
+     journal, or whether «Удалить» stays at all.
+4. **A course whose goal is not confirmed.** It has no route and no lesson
+   yet, so its card should open its chat, not its page. The course's page
+   also has no way back to the chat the course began in.
+5. **The widgets.** What the tutor may show in the chat.
+   - Options: (a) a set of primitives the model combines — a scale, a choice,
+     free text, a task in the workspace; (b) any HTML the model writes.
+   - Recommendation: (a). A page that can run commands should not run a
+     script a model wrote, and answers of one shape go into the journal as
+     they are.
+6. **Where what gradus knows came from.** The mockup marks «со слов» and
+   «подтверждено делом». The contract of the model's call
+   ([DESIGN.md](../../docs/DESIGN.md), open question 5) does not hold the
+   mark yet.
+7. **Context.** Where the files and the folder are kept, what the tutor does
+   with them, and how a repository is taken: a clone is a network call.
+8. **More than one kit.** The model chooses the kit and the learner confirms
+   it in «Цель курса». The list of courses then cannot live inside one kit's
+   container, and a program on the learner's machine comes back.
+9. **The IDE in the browser.** Not checked: which server to take, whether it
+   stands in one page with the chat, and whether Go's extension is to be had
+   outside Microsoft's marketplace.
+10. **The image.** Built for amd64 and arm64, published, and raised with its
+    versions: a release, which gradus does not have.
+11. **A card's second line** in «Мои курсы» is the current topic. The sample
+    the owner showed had the time of the last change.
+12. **Not drawn:**
+    - the verdict after «Проверить»;
+    - the finish: how the tutor confirms that the goal is reached;
+    - the dialog with context added;
+    - «Настройки», the archive, the search and the sorting;
+    - a load, an error and a failed call of the model;
+    - a width below 1440 px;
+    - a light theme.
+
+## Where the work falls
+
+A sketch for the plan. The owner chooses the order.
+
+- **The documents first.** `docs/DECISIONS.md` and `docs/DESIGN.md` take in
+  what the owner decided, entry by entry, with what was rejected kept; the
+  table above is the list. Until then nothing here is built.
+- **The kit `go`**: the image with the toolchain and the IDE, its description
+  as a dev container, the tutor's prompt, the commands it may run.
+- **The core**: the journal and the courses' folders, the agent loop, the
+  model's contract with its widgets and the mark of where a fact came from,
+  the choice of a kit.
+- **The interface**: the rail, «Мои курсы», the dialog, the chat with its
+  widgets, the course's page with the graph, the lesson, «Наборы».

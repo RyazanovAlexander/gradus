@@ -1,0 +1,3 @@
+# draft/ holds the files of a design canvas as they were published (draft/mockup/README.md). They
+# are not gradus's code, so GitHub does not count them into the repository's languages.
+draft/** linguist-documentation
