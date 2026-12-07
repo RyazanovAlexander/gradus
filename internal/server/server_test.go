@@ -5,12 +5,19 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path"
+	"regexp"
 	"strconv"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/web"
 )
 
 func TestListenOnLoopbackOnly(t *testing.T) {
@@ -61,20 +68,27 @@ func TestListenRefusesAPortOutOfRange(t *testing.T) {
 // get sends a request with the method to the path of the handler, at the host.
 func get(t *testing.T, method, host, path string) *http.Response {
 	t.Helper()
+	return getFrom(t, Handler(), method, host, path)
+}
+
+func getFrom(t *testing.T, handler http.Handler, method, host, path string) *http.Response {
+	t.Helper()
 	request := httptest.NewRequest(method, path, nil)
 	request.Host = host
 	recorder := httptest.NewRecorder()
-	Handler().ServeHTTP(recorder, request)
+	handler.ServeHTTP(recorder, request)
 	return recorder.Result()
 }
 
-func TestThePageIsServedAtTheRoot(t *testing.T) {
-	response := get(t, http.MethodGet, "127.0.0.1:8158", "/")
+// served checks that the answer is 200 with the type and the headers of every answer, and returns
+// its body.
+func served(t *testing.T, response *http.Response, contentType string) []byte {
+	t.Helper()
 	if response.StatusCode != http.StatusOK {
-		t.Fatalf("GET / is %d, want 200", response.StatusCode)
+		t.Fatalf("the answer is %d, want 200", response.StatusCode)
 	}
-	if got := response.Header.Get("Content-Type"); got != "text/html; charset=utf-8" {
-		t.Errorf("Content-Type is %q", got)
+	if got := response.Header.Get("Content-Type"); got != contentType {
+		t.Errorf("Content-Type is %q, want %q", got, contentType)
 	}
 	for name, want := range headers {
 		if got := response.Header.Get(name); got != want {
@@ -85,8 +99,102 @@ func TestThePageIsServedAtTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(body, page) || !bytes.HasPrefix(body, []byte("<!doctype html>")) {
-		t.Errorf("the body is not the embedded page:\n%s", body)
+	return body
+}
+
+func TestThePageOfTheBuildIsServedAtTheRoot(t *testing.T) {
+	want, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/"), "text/html; charset=utf-8")
+	if !bytes.Equal(body, want) || !bytes.HasPrefix(bytes.ToLower(body), []byte("<!doctype html>")) {
+		t.Errorf("the body is not the page of the build:\n%s", body)
+	}
+}
+
+// The addresses the page of the build loads, as Vite writes them: src="/assets/…" or
+// href="/assets/…".
+var assetLink = regexp.MustCompile(`(?:src|href)="(/assets/[^"]+)"`)
+
+func TestEveryFileThePageLoadsIsServed(t *testing.T) {
+	page, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := assetLink.FindAllSubmatch(page, -1)
+	if len(links) == 0 {
+		t.Fatalf("the page of the build loads nothing from /assets/:\n%s", page)
+	}
+	for _, link := range links {
+		address := string(link[1])
+		want, err := fs.ReadFile(web.Dist(), strings.TrimPrefix(address, "/"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", address), contentTypes[path.Ext(address)])
+		if !bytes.Equal(body, want) {
+			t.Errorf("GET %s is not the file of the build", address)
+		}
+	}
+}
+
+// Each file of the build is one the server gives: index.html, or a file of a known type right in
+// assets/. A build that grows a file of another kind fails here, not in the browser.
+func TestEveryFileOfTheBuildCanBeServed(t *testing.T) {
+	err := fs.WalkDir(web.Dist(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || name == "index.html" {
+			return err
+		}
+		dir, file := path.Split(name)
+		if _, known := contentTypes[path.Ext(file)]; dir != "assets/" || !known {
+			t.Errorf("the build has %s, which the server does not give", name)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
+	files := fstest.MapFS{
+		"index.html":       {Data: []byte("<!doctype html>")},
+		"assets/a.js":      {Data: []byte("a")},
+		"assets/a.css":     {Data: []byte("a")},
+		"assets/a.svg":     {Data: []byte("<svg/>")},
+		"assets/notes.txt": {Data: []byte("notes")},
+		"assets/sub/b.js":  {Data: []byte("b")},
+		"secret.js":        {Data: []byte("secret")},
+	}
+	handler := handler(files)
+	for address, contentType := range map[string]string{
+		"/assets/a.js":  "text/javascript; charset=utf-8",
+		"/assets/a.css": "text/css; charset=utf-8",
+		"/assets/a.svg": "image/svg+xml",
+	} {
+		_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", address), contentType)
+	}
+	for _, address := range []string{
+		"/assets/notes.txt",
+		"/assets/missing.js",
+		"/assets/",
+		"/assets/sub/b.js",
+		"/assets/sub%2Fb.js",
+		"/assets/..%2Fsecret.js",
+		"/assets/%2e%2e%2fsecret.js",
+		"/secret.js",
+	} {
+		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", address); response.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s is %d, want 404", address, response.StatusCode)
+		}
+	}
+}
+
+func TestABuildWithoutAPageIsNotFoundAtTheRoot(t *testing.T) {
+	response := getFrom(t, handler(fstest.MapFS{}), http.MethodGet, "127.0.0.1:8158", "/")
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("GET / is %d, want 404", response.StatusCode)
 	}
 }
 
@@ -126,20 +234,23 @@ func TestAnotherMethodIsNotAllowed(t *testing.T) {
 
 func TestOnlyALoopbackHostIsAnswered(t *testing.T) {
 	cases := map[string]int{
-		"127.0.0.1:8158":   http.StatusOK,
-		"127.0.0.1":        http.StatusOK,
-		"localhost:8158":   http.StatusOK,
-		"localhost:9000":   http.StatusOK, // the editor forwarded the port to another one
-		"LocalHost:8158":   http.StatusOK,
-		"localhost.:8158":  http.StatusOK,
-		"[::1]:8158":       http.StatusOK,
-		"[::1]":            http.StatusOK,
-		"127.1.2.3:8158":   http.StatusOK,
-		"example.com:8158": http.StatusMisdirectedRequest,
-		"example.com":      http.StatusMisdirectedRequest,
-		"localhost.evil":   http.StatusMisdirectedRequest,
-		"192.168.1.10":     http.StatusMisdirectedRequest,
-		"":                 http.StatusMisdirectedRequest,
+		"127.0.0.1:8158":          http.StatusOK,
+		"127.0.0.1":               http.StatusOK,
+		"localhost:8158":          http.StatusOK,
+		"localhost:9000":          http.StatusOK, // the editor forwarded the port to another one
+		"LocalHost:8158":          http.StatusOK,
+		"localhost.:8158":         http.StatusOK,
+		"[::1]:8158":              http.StatusOK,
+		"[::1]":                   http.StatusOK,
+		"127.1.2.3:8158":          http.StatusOK,
+		"127.0.0.1:x":             http.StatusOK, // the port is not read, as by the mockup's server
+		"[::ffff:127.0.0.1]:8158": http.StatusOK,
+		"[::1%lo]:8158":           http.StatusMisdirectedRequest,
+		"example.com:8158":        http.StatusMisdirectedRequest,
+		"example.com":             http.StatusMisdirectedRequest,
+		"localhost.evil":          http.StatusMisdirectedRequest,
+		"192.168.1.10":            http.StatusMisdirectedRequest,
+		"":                        http.StatusMisdirectedRequest,
 	}
 	for host, want := range cases {
 		if got := get(t, http.MethodGet, host, "/").StatusCode; got != want {

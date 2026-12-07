@@ -32,3 +32,21 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+
+  # The npm packages of package.json at the root, at the exact versions of package-lock.json.
+  # ci-web-lint fails where there is a package.json and this entry is missing.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      # Vitest's packages move together, and Vitest runs on Vite, which it names in its own
+      # dependencies: raised apart, a pull request would test with two Vites.
+      vitest:
+        patterns: ["vitest", "@vitest/*", "vite", "@vitejs/plugin-react"]
+      # react-dom works only with the react of its own version, and the types follow them: raised
+      # one pull request each, none of them could pass.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]

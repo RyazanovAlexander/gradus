@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { MOCKUP, PORT, RUNTIME, createServer, port, respond, screens } from '../serve.mjs';
+import { MOCKUP, PORT, RUNTIME, createServer, isLoopbackHost, port, respond, screens } from '../serve.mjs';
 
 const SERVE = fileURLToPath(new URL('../serve.mjs', import.meta.url));
 
@@ -143,6 +144,61 @@ test('the server answers GET and HEAD, with nothing kept by the browser', async 
     assert.equal(post.status, 405);
 
     assert.equal((await fetch(`${base}/README.md`)).status, 404);
+});
+
+// A GET of a screen at the server's port with the Host header given: fetch would send its own.
+function getAt(port, host) {
+    return new Promise((resolve, reject) => {
+        const request = http.get({ host: '127.0.0.1', port, path: '/One.dc.html', headers: { host } }, (response) => {
+            response.resume();
+            response.once('end', () => resolve(response.statusCode));
+        });
+        request.once('error', reject);
+    });
+}
+
+test('only a request addressed to this machine by its name is answered', async (t) => {
+    const server = createServer(await fixture(t));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    const { port } = server.address();
+
+    // A page of another site whose name an attacker points at 127.0.0.1 sends its own name. The
+    // editor may forward the port to another one, so any port of a loopback name is answered.
+    const cases = {
+        [`127.0.0.1:${port}`]: 200,
+        '127.0.0.1': 200,
+        [`localhost:${port}`]: 200,
+        'localhost:9000': 200,
+        'LocalHost:8157': 200,
+        'localhost.:8157': 200,
+        '[::1]:8157': 200,
+        '[::1]': 200,
+        '127.1.2.3:8157': 200,
+        'example.com:8157': 421,
+        'example.com': 421,
+        'localhost.evil': 421,
+        '127.0.0.1.evil.com': 421,
+        '192.168.1.10': 421,
+        '[::2]': 421,
+        '[::1%lo]:8157': 421,
+        '127.0.0.1:x': 200,
+        '[::ffff:127.0.0.1]:8157': 200,
+        '[::ffff:10.0.0.1]': 421,
+    };
+    for (const [host, want] of Object.entries(cases)) {
+        assert.equal(await getAt(port, host), want, `Host: ${host}`);
+    }
+});
+
+test('isLoopbackHost reads every spelling of a loopback name, and nothing else', () => {
+    for (const host of ['::1', '[0:0::1]:8157', '[::1]:', 'localhost:', '127.255.255.255', '127.0.0.1:x', '[::ffff:7f00:1]']) {
+        assert.equal(isLoopbackHost(host), true, host);
+    }
+    // No header at all, an empty one, a name with more than one colon, an address with a zone.
+    for (const host of [undefined, '', 'a:b:c', '[::1', '::2', '128.0.0.1', '[::1%lo]', '::1%25lo', '[::ffff:808:808]']) {
+        assert.equal(isLoopbackHost(host), false, String(host));
+    }
 });
 
 test('a folder that cannot be read is an error of the server, not a crash', async (t) => {

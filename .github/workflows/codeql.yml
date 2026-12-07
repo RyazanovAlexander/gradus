@@ -1,5 +1,6 @@
-# CodeQL, as advanced setup, over the workflows — language actions — and the Go code. The default
-# setup of code scanning stays off: with it on, GitHub disables a workflow like this one.
+# CodeQL, as advanced setup, over the workflows — language actions —, the Go code and the
+# JavaScript and TypeScript: the interface and the mockup's runtime. The default setup of code
+# scanning stays off: with it on, GitHub disables a workflow like this one.
 #
 # A green analysis says that CodeQL ran, not that it found nothing: what it found is an alert of
 # code scanning, and holds a merge only through a ruleset.
@@ -28,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, go]
+        language: [actions, go, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +78,15 @@ jobs:
           echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
           GOTOOLCHAIN=local "$RUNNER_TEMP/go/bin/go" version
 
+      # The binary embeds the build of the interface, web/dist/, which is not in the repository, and
+      # Go does not compile without it. CodeQL analyses the Go code, not the build, so an empty page
+      # stands in for it here rather than Node and the packages.
+      - name: A stand-in for the build of the interface
+        if: steps.code.outputs.analyze == 'true' && matrix.language == 'go'
+        run: |
+          mkdir -p web/dist
+          printf '<!doctype html>\n' > web/dist/index.html
+
       # tools: linked takes the bundle this commit of the action ships with; without it, GitHub's
       # flags choose the bundle at run time.
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -86,6 +96,12 @@ jobs:
           tools: linked
           build-mode: ${{ matrix.language == 'go' && 'autobuild' || 'none' }}
           queries: security-extended
+          # draft/ holds the files of a design canvas as they were published, scripts inline:
+          # not gradus's code (draft/mockup/README.md). web/dist/ is a build, not a source.
+          config: |
+            paths-ignore:
+              - draft
+              - web/dist
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: steps.code.outputs.analyze == 'true'

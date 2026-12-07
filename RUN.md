@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T09**, raised here by whoever
+was not done. The next free one: of a task — **T10**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -189,7 +189,8 @@ questions»; [docs/DECISIONS.md](docs/DECISIONS.md): записи 10, 15, 19, 20
 - Стек со шагом сборки фронтенда или с Node в тестах меняет toolchain stage
   и CI (записи 19, 20, 23). Тогда T03 может перерасти одно ревью: разделить
   его до начала (правило 4). Сбылось: T01 выбрала SPA (запись 24), и T03
-  разделена на T03, T07 и T08 до начала.
+  разделена на T03, T07 и T08 до начала. При планировании T07 из неё
+  выделена T09: проверка лицензий npm и NOTICE.
 - Снимкам нужен браузер в dev container, а это крупная зависимость. Если
   владелец её не примет, T06 уходит в `[?]`, и с макетом сверяет глаз
   владельца. Снят: браузер принят записью 24 для всех тестов экранов, его
@@ -200,8 +201,9 @@ questions»; [docs/DECISIONS.md](docs/DECISIONS.md): записи 10, 15, 19, 20
 | [x] | T01 | Стек интерфейса: сравнить варианты по всему макету, записать решение | агент, читаю я | да | — |
 | [x] | T02 | Документы: снять расхождения с макетом, которые касаются начального экрана | агент, читаю я | да | — |
 | [x] | T03 | Первый Go-код: модуль, бинарник, сервер на 127.0.0.1 | агент | — | T01 |
-| [ ] | T07 | Фронтенд: Node в toolchain, пакеты, сборка, проверки и CI | агент | да | T03 |
-| [ ] | T08 | Браузер в образе и тесты экранов в Chromium | агент | да | T07 |
+| [x] | T07 | Фронтенд: Node в toolchain, пакеты, сборка, проверки и CI | агент | да | T03 |
+| [ ] | T09 | Лицензии npm: проверка package-lock.json, licenses.json, NOTICE | агент | — | T07 |
+| [ ] | T08 | Браузер в образе и тесты экранов в Chromium | агент | да | T07, T09 |
 | [ ] | T04 | Каркас страницы: полоса значков, подсказки, панель | агент | да | T02, T08 |
 | [ ] | T05 | Начальный экран: заголовок, поле запроса, примеры | агент | — | T04 |
 | [ ] | T06 | Сверка с макетом снимками браузером | я + агент | да | T05 |
@@ -218,62 +220,55 @@ questions»; [docs/DECISIONS.md](docs/DECISIONS.md): записи 10, 15, 19, 20
   toolchain stage, пакеты npm, сборку, свои проверки, CI и браузер в образе —
   вместе это больше одного ревью (правило 4). T07 — всё, что работает без
   браузера; T08 — браузер, потому что он меняет образ сильнее всего.
+- T09 отделена от T07 при её планировании: проверка лицензий npm — свой код
+  со своими тестами, и вместе T07 выходила больше одного ревью. T09 до T08:
+  T08 добавляет в `licenses.json` исключение браузера.
 - T04 после T08: каркас тестируют в Chromium.
 - T04 отдельно от T05: полоса и панель общие для всех экранов макета. Своё
   ревью делает их каркасом, который возьмут следующие экраны, а T05 остаётся
   маленькой.
 - T06 последняя: сравнивать можно только готовый экран.
 
-#### T07. Фронтенд: Node в toolchain, пакеты, сборка, проверки
+#### T09. Лицензии npm: проверка package-lock.json, licenses.json, NOTICE
 
-**Цель.** SPA из записи 24 собирается, проверяется и встраивается в бинарник;
-CI гоняет её проверки, как Go-проверки. Браузера ещё нет: тесты — в Node.
+**Цель.** Лицензии npm-пакетов проверяются, как go-licenses проверяет Go
+(запись 24): пакет с лицензией вне `ALLOWED_LICENSES` роняет `just check` и
+CI, если он не назван исключением с причиной. То, что попадает в бинарник из
+npm, перечислено в NOTICE.
 
 **Сделать.**
 
-- Node 24.21.0 — в toolchain stage .devcontainer/Dockerfile: ARG и sha256
-  переезжают из `devcontainer`; там остаются gh, gopls, Claude Code.
-- `package.json` и `package-lock.json` с точными версиями записи 24 — без
-  `playwright` и `@vitest/browser-playwright` (это T08); `.npmrc` с
-  `save-exact=true` и `ignore-scripts=true`.
-- `vite.config.ts` (сервер разработки на 127.0.0.1, `build.cssMinify:
-  'esbuild'`), `tsconfig`, `biome.json`, `vitest.config.ts` с проектом Node.
-- Оболочка на React вместо заглушки T03: сборка Vite ложится туда, откуда её
-  берёт `embed`, и бинарник отдаёт её с верным Content-Type.
-- Рецепты just: Biome и `tsc --noEmit`; Vitest в Node с покрытием
-  `coverage/lcov.info`; `npm audit --omit=dev`; проверка лицензий
-  `package-lock.json` против `ALLOWED_LICENSES` с `licenses.json` — исключение
-  `lightningcss` с причиной записи 24; NOTICE того, что попадает в бинарник
-  из npm. Всё — в `just check`.
-- CI: ci.yml гоняет новые рецепты и `mockup-test` в toolchain stage, шлёт
-  lcov в Codecov рядом с `go.out`; codeql.yml — язык
-  `javascript-typescript`; .github/dependabot.yml — экосистема npm, cooldown
-  как у остальных, группа для vitest, `@vitest/*`, vite и
-  `@vitejs/plugin-react`.
-- .gitignore: `node_modules/`, сборка, покрытие. .sonarcloud.properties — если
-  что-то из этого он должен пропускать.
-- docs/QUALITY.md: «Local checks», «CI», «Versions» — новые рецепты, Node в
-  toolchain stage, npm в Dependabot; абзац «In `check` and not in CI»
-  переписать. AGENTS.md, «Finishing a task», шаг 3 — если меняется состав
-  `just check`.
-- Тесты: проверки лицензий — разрешённая, исключённая, запрещённая,
-  выражение с OR; оболочки — в Node; Go — сборка отдаётся из `embed`.
+- Проверка лицензий `package-lock.json` против `ALLOWED_LICENSES` justfile,
+  с исключениями из `licenses.json`. Проверяются все пакеты lock-файла,
+  включая devDependencies. У каждого исключения — имя, лицензия и причина:
+  если лицензия пакета изменилась, исключение больше не действует.
+  Выражения SPDX: OR — достаточно одной разрешённой, AND — нужны все, скобки.
+  Пакет без лицензии — ошибка. Проверка — на TypeScript, который Node 24
+  исполняет сам, без пакетов; её тесты — в Vitest, с покрытием в lcov.
+- `licenses.json`: исключение `lightningcss` с причиной записи 24. Это сам
+  `lightningcss` и его платформенные пакеты `lightningcss-*`, все MPL-2.0.
+- NOTICE того, что попадает в бинарник из npm: `dependencies` из
+  `package.json` и их зависимости, сейчас react, react-dom, scheduler.
+  Рецепт собирает его из lock-файла и текстов лицензий пакетов в NOTICE в
+  корне; проверка падает, если закоммиченный NOTICE устарел.
+- Рецепт just в `just check` и шаг в CI, рядом с `ci-licenses`.
+- Тесты: разрешённая, исключённая, запрещённая лицензия, выражение с OR и с
+  AND, нет лицензии, исключение с другой лицензией, устаревший NOTICE.
+- docs/QUALITY.md: «Local checks» (абзац «Not yet»), «CI». DECISIONS.md:
+  в записи 20 — что проверка лицензий пришла.
 
-**Как проверить.** `just check` зелёный; запуск бинарника, оболочка в
-браузере; на PR зелёные CI, CodeQL обоих языков и `codecov/patch`.
+**Как проверить.** `just check` зелёный; пакет с запрещённой лицензией в
+lock-файле роняет проверку; на PR зелёные Checks и `codecov/patch`.
 
-**Разделы.** DECISIONS.md: записи 19, 20, 23, 24; QUALITY.md; AGENTS.md:
-«Exact versions only», «Ask before adding a dependency», «Finishing a task»;
-justfile: `ALLOWED_LICENSES`.
+**Разделы.** DECISIONS.md: записи 20, 24; QUALITY.md: «Local checks»;
+justfile: `ALLOWED_LICENSES`; AGENTS.md: «Ask before adding a dependency».
 
-**Не делать.** Браузер и тесты в нём — T08. Полосу и экран — T04, T05.
-Пакеты сверх записи 24.
+**Не делать.** Исключение Chrome Headless Shell — T08. Пакеты для разбора
+SPDX: разбор свой.
 
-**Решить при планировании.** Раскладка папок фронтенда. Как Go-проверки и
-CodeQL видят `embed`, когда сборки ещё нет: заглушка в репозитории или
-сборка до них. Имена рецептов и их место среди `ci-`. Где живёт проверка
-лицензий и на чём она написана. Как собирается NOTICE. Если задача выходит
-больше одного ревью — предложить деление до начала.
+**Почему.** Отделена от T07 при её планировании (решение владельца
+2026-12-07): это свой код со своими тестами, и вместе T07 выходила больше
+одного ревью.
 
 #### T08. Браузер в образе и тесты экранов в Chromium
 

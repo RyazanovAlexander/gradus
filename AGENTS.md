@@ -7,10 +7,12 @@ subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
-`internal/server` its HTTP server on 127.0.0.1, which serves a stub page
-(`just run`). `tools/mockup/` holds the runtime that opens the mockup, with
-its tests. The design is in `docs/`, the work plan in `RUN.md`, the interface
-mockup the owner agreed in `draft/mockup/`.
+`internal/server` its HTTP server on 127.0.0.1, which serves the interface
+from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
+into `web/dist/`, which the Go package `web` embeds; for now it is a shell.
+`tools/mockup/` holds the runtime that opens the mockup, with its tests. The
+design is in `docs/`, the work plan in `RUN.md`, the interface mockup the
+owner agreed in `draft/mockup/`.
 
 ## Read first
 
@@ -66,9 +68,10 @@ Every task ends the same way, whatever its size.
 2. **Code comes with its tests.** A change of behaviour adds or changes tests
    in the same change. A bug fix starts with a test that fails without the fix.
    Codecov holds a pull request to 90 % of its changed lines.
-3. **Run `just check`** and end with it green: lint and formatting, the tests
-   with the race detector, known vulnerabilities, licenses, and the tests of
-   the mockup's runtime. What can run
+3. **Run `just check`** and end with it green: the build of the interface;
+   for Go and for the interface, lint and formatting, the tests — Go's with
+   the race detector — and known vulnerabilities; the licenses of the Go
+   packages; and the tests of the mockup's runtime. What can run
    locally runs first: CI confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small

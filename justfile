@@ -1,6 +1,6 @@
 # The checks of gradus. The ci- recipes are what CI runs, one step each, in the toolchain stage of
-# .devcontainer/Dockerfile, which pins Go, just and golangci-lint; in the dev container they run
-# with the same tools. docs/QUALITY.md says what each one is for.
+# .devcontainer/Dockerfile, which pins Go, just, golangci-lint and Node; in the dev container they
+# run with the same tools. docs/QUALITY.md says what each one is for.
 
 # The tools only the checks need, at exact versions. Each is a Go program run straight from its
 # module, so nothing is installed for it and go.mod gains no require: the Go module proxy serves
@@ -27,27 +27,83 @@ if [ ! -f go.mod ]; then
 fi
 '''
 
+# The binary embeds the build of the interface, web/dist/, which is not in the repository: without
+# it no Go package that serves the interface compiles. A check says so rather than failing on it.
+no_build := '''
+if [ ! -f web/dist/index.html ]; then
+    echo "there is no build of the interface in web/dist/, which the binary embeds: run just ci-build first." >&2
+    exit 1
+fi
+'''
+
+# The checks of the interface run the npm packages that ci-build installs, from node_modules/ and
+# nowhere else: npx would download a package it does not find.
+no_packages := '''
+if [ ! -d node_modules ]; then
+    echo "the npm packages are not installed: run just ci-build first." >&2
+    exit 1
+fi
+'''
+
+# A recipe that needs Node fails where there is none, rather than passing with nothing run.
+no_node := '''
+if ! command -v node > /dev/null; then
+    echo "there is no Node here: the checks run in the dev container or in the toolchain stage of its image." >&2
+    exit 1
+fi
+'''
+
 # List the recipes.
 default:
     @just --list
 
-# Run every check: the four CI runs and the tests of the mockup. A task ends with this green.
-check: ci-lint ci-test ci-vuln ci-licenses mockup-test
+# Run every check, as CI runs them: the build first, which the Go checks need, then the checks of
+# Go, of the interface and of the mockup's runtime. A task ends with this green.
+check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test
 
-# gradus as the working tree has it, built by `go run`: nothing is installed. It listens on
-# 127.0.0.1 and not on the port of `just mockup`, so the two run side by side; the editor forwards
-# the port to the browser on the host. Ctrl+C stops it.
+# gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
+# is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
+# by side; the editor forwards the port to the browser on the host. Ctrl+C stops it.
 # Run gradus on 127.0.0.1, port 8158 or -port N.
 [positional-arguments]
-run *args:
+run *args: build
     go run ./cmd/gradus "$@"
 
-# Format the Go code, by the formatters of .golangci.yml.
+# The packages already in node_modules/ are taken as they are: `npm ci` runs only where there are
+# none, so a run of gradus neither needs the network nor reinstalls them. ci-build always installs.
+# Build the interface into web/dist/, installing the npm packages if there are none.
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    if [ ! -d node_modules ]; then
+        npm ci --no-audit --no-fund
+    fi
+    node_modules/.bin/vite build
+
+# Format the code: Go by the formatters of .golangci.yml, the interface by Biome, biome.json, once
+# the npm packages are installed.
 fmt:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -d node_modules ]; then
+        node_modules/.bin/biome check --write .
+    else
+        echo "the npm packages are not installed, so the interface is not formatted: run just ci-build first." >&2
+    fi
     {{ no_module }}
     golangci-lint fmt ./...
+
+# npm ci installs exactly what package-lock.json names, checked against the registry's hashes, and
+# runs no package's script (.npmrc). Vite then writes the build into web/dist/, which package web
+# embeds into the binary.
+# Install the npm packages and build the interface.
+ci-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    npm ci --no-audit --no-fund
+    node_modules/.bin/vite build
 
 # Fails on what the linters of .golangci.yml report and on code its formatters would rewrite, and
 # on a go.mod whose modules Dependabot does not raise.
@@ -56,6 +112,7 @@ ci-lint:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
+    {{ no_build }}
     # Without its entry Dependabot raises none of the Go modules, and nothing else would notice.
     if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?gomod"?[[:space:]]*$' .github/dependabot.yml; then
         echo "ci-lint: there is a go.mod, and .github/dependabot.yml has no package-ecosystem gomod: add it, for the directory /." >&2
@@ -73,6 +130,7 @@ ci-test:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
+    {{ no_build }}
     mkdir -p coverage
     go test -race -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage/go.out ./...
 
@@ -82,6 +140,7 @@ ci-vuln:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
+    {{ no_build }}
     go run {{ GOVULNCHECK }} ./...
 
 # Fails if a package the binary is built from carries a license outside ALLOWED_LICENSES.
@@ -90,24 +149,55 @@ ci-licenses:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
+    {{ no_build }}
     go run {{ GO_LICENSES }} check ./... --allowed_licenses="{{ ALLOWED_LICENSES }}"
 
+# Biome by biome.json lints the interface and fails on a file it would format otherwise, a warning
+# too; tsc checks its types by tsconfig.json and writes nothing. Fails as well where there is a
+# package.json and Dependabot does not raise its packages.
+# Lint the interface, check its formatting and its types.
+ci-web-lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_packages }}
+    # Without its entry Dependabot raises none of the npm packages, and nothing else would notice.
+    if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?npm"?[[:space:]]*$' .github/dependabot.yml; then
+        echo "ci-web-lint: there is a package.json, and .github/dependabot.yml has no package-ecosystem npm: add it, for the directory /." >&2
+        exit 1
+    fi
+    node_modules/.bin/biome ci --error-on-warnings .
+    node_modules/.bin/tsc --noEmit -p .
+
+# Vitest by vitest.config.ts. The coverage goes into coverage/lcov.info, which CI sends to Codecov
+# beside coverage/go.out.
+# Run the tests of the interface and write their coverage.
+ci-web-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_packages }}
+    mkdir -p coverage
+    node_modules/.bin/vitest run --coverage
+
+# What the binary is built from, the dependencies of package.json; the tools of development, its
+# devDependencies, are not built into it.
+# Check the npm packages the binary is built from for known vulnerabilities.
+ci-web-vuln:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    npm audit --omit=dev
+
 # The interface mockup of draft/mockup/ is drawn by gradus's own runtime, tools/mockup/, written
-# for Node with no package. The dev container has Node; the toolchain stage of the image, which CI
-# runs the ci- recipes in, has not. So `check`, which a task ends with in the dev container, runs
-# the mockup's tests, and CI, which calls the ci- recipes one by one, does not.
+# for Node with no package.
 # Serve the interface mockup to a browser on 127.0.0.1, port 8157 or --port N.
 [positional-arguments]
 mockup *args:
     node {{ quote(justfile_directory() / "tools/mockup/serve.mjs") }} "$@"
 
-# Fails where there is no Node, rather than passing with the tests not run.
+# Node's own test runner: the mockup's runtime takes no package, so its tests need no build.
 # Run the tests of the mockup's server and runtime.
 mockup-test:
     #!/usr/bin/env bash
     set -euo pipefail
-    if ! command -v node > /dev/null; then
-        echo "mockup-test: there is no Node here: the tests of tools/mockup/ run in the dev container." >&2
-        exit 1
-    fi
+    {{ no_node }}
     node --test 'tools/mockup/test/*.test.mjs'

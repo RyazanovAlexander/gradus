@@ -254,8 +254,8 @@ entry 14.
 **Amended by entry 24.** The toolchain stage is to hold Node too, and the
 browser the screens are tested in, so that CI runs the checks of the
 interface there; the `devcontainer` stage keeps gopls, Claude Code and the
-GitHub CLI. Until the change that moves them, the image is as this entry
-says.
+GitHub CLI. Node moved on 2026-12-07; the browser is still to come, and until
+the change that brings it the image holds none.
 
 **Rejected.** Copying the multi-repository setup this one is modelled on (buf,
 Codex, shared volumes, a submodule, a separate stage for releases): there is
@@ -287,8 +287,9 @@ is built into the binary or needed by a learner.
 **Amended by entry 24.** The interface is to bring checks of its own: Biome,
 `tsc`, Vitest with its coverage in lcov, `npm audit` and a check of the
 licenses of `package-lock.json`; CodeQL is to analyse JavaScript and
-TypeScript too. They come with the change that brings the interface's
-packages; until then the checks are those above.
+TypeScript too. They came on 2026-12-07 with the interface's packages, all
+but the check of the licenses of `package-lock.json`, which is still to come:
+until then go-licenses checks Go alone.
 
 **Rejected.** Calling NovaTrail's shared workflows, which this setup is
 modelled on: the repository stands under no brand (entry 18) and would follow
@@ -365,8 +366,8 @@ into gradus, and the stack of entries 15 and 24 is not chosen by it.
 **Was open, answered on 2026-12-07 by entry 24.** Whether these tests stay
 outside CI: they do not. Node goes into the toolchain stage of the image, at
 a pinned version (entry 19), CI runs `mockup-test` there, and CodeQL reads
-this JavaScript (entry 20). Until the change that does it, CI does not run
-them, as above.
+this JavaScript (entry 20). Done on 2026-12-07: the paragraph above, that CI
+does not run them, no longer holds.
 
 **Rejected.** A copy of the canvas's runtime. A server and tests in Go: the
 runtime runs in the browser and is JavaScript either way, and the first
@@ -404,6 +405,11 @@ The versions when this was decided, 2026-12-07: React 19.3.1, TypeScript
 2.6.10, Vitest 5.1.2, Testing Library for React 16.3.3 and its DOM part
 10.4.2, `playwright` 1.65.2, Node.js 24.21.0. The change that installs them
 pins exact versions in `package-lock.json`.
+
+**Added by the owner on 2026-12-07:** `@types/react` 19.3.3 and
+`@types/react-dom` 19.3.0 (MIT), the types of React for `tsc`. React ships
+none, and without them `tsc --noEmit` fails on every import of it. Tools of
+development: nothing of them is built into the binary.
 
 How it is held, by the same rules as the Go code (entries 19 and 20):
 

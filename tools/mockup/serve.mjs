@@ -6,11 +6,13 @@
 //   /canvas.json      the canvas's index
 //   /support.js       gradus's own runtime, runtime.js, which every screen names in its head
 //
-// It listens on 127.0.0.1 alone, takes no package and serves these files and nothing else.
+// It listens on 127.0.0.1 alone, answers only a request addressed to this machine by its name,
+// takes no package and serves these files and nothing else.
 
 import http from 'node:http';
 import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -115,10 +117,46 @@ export async function respond(url, { dir = MOCKUP, runtime = RUNTIME } = {}) {
     }
 }
 
+// Whether the Host header names this machine: localhost, in any case and with the dot of the root
+// at its end, or a loopback address, with any port, since the editor may forward the port to
+// another one. A page of another site whose name an attacker points at 127.0.0.1 sends its own
+// name. The rule is that of the server of gradus, internal/server, and their tests share cases.
+// Like net.SplitHostPort and net.ParseIP of Go, the port is not read, and an address with a zone,
+// ::1%lo, is no address.
+export function isLoopbackHost(host = '') {
+    let name = host;
+    const bracketed = /^\[([^\]]*)\](?::[^:]*)?$/.exec(name);
+    if (bracketed) {
+        name = bracketed[1];
+    } else if (/^[^:]*:[^:]*$/.test(name)) {
+        name = name.slice(0, name.indexOf(':'));
+    }
+    if (name.replace(/\.$/, '').toLowerCase() === 'localhost') {
+        return true;
+    }
+    if (net.isIPv4(name)) {
+        return name.startsWith('127.');
+    }
+    if (!net.isIPv6(name) || name.includes('%')) {
+        return false;
+    }
+    // An IPv6 address has more than one spelling: the URL parser writes it in its shortest. ::1 is
+    // loopback, and so is 127.0.0.0/8 written as IPv6, ::ffff:7fxx:xxxx.
+    let shortest;
+    try {
+        shortest = new URL(`http://[${name}]/`).hostname;
+    } catch {
+        return false;
+    }
+    return shortest === '[::1]' || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(shortest);
+}
+
 export function createServer(options) {
     return http.createServer(async (request, response) => {
         let answer;
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
+        if (!isLoopbackHost(request.headers.host)) {
+            answer = { status: 421, type: TEXT, body: 'this server answers only at 127.0.0.1 or localhost\n' };
+        } else if (request.method !== 'GET' && request.method !== 'HEAD') {
             answer = { status: 405, type: TEXT, body: 'method not allowed\n' };
         } else {
             try {

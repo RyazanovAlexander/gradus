@@ -3,8 +3,9 @@
 # Anything a builder understands: no heredocs, no RUN --mount, no TARGETARCH — architecture is
 # detected at RUN time via dpkg instead, so any host that has Docker can build this.
 #
-# `toolchain` holds Go, just and golangci-lint: what the checks of the justfile run with. CI builds
-# this stage alone and runs the checks inside it, so they run with the same tools there and here.
+# `toolchain` holds Go, just, golangci-lint and Node: what the checks of the justfile run with. CI
+# builds this stage alone and runs the checks inside it, so they run with the same tools there and
+# here.
 # `devcontainer` adds what a person works with, and devcontainer.json names it as its target.
 
 # -- toolchain: what the checks run with --------------------------------------
@@ -22,15 +23,21 @@ ARG JUST_VERSION=1.58.0
 # golangci-lint runs the linters and formatters of .golangci.yml. It is under GPL-3.0, which is
 # fine for a tool that never ships.
 ARG GOLANGCI_LINT_VERSION=2.15.0
+# Node.js LTS builds the interface and runs its checks (DECISIONS.md, entry 24), the tests of the
+# mockup's runtime, and Claude Code, which the devcontainer stage installs from the npm registry.
+# Node is needed to build and check gradus, not to run it.
+ARG NODE_VERSION=24.21.0
 # Each archive's sha256 per architecture, as its publisher lists it: go.dev/dl for Go, SHA256SUMS
-# of just's release, the checksums.txt of golangci-lint's. A sum written here keeps a download from
-# being swapped, and is raised with its version.
+# of just's release, the checksums.txt of golangci-lint's, SHASUMS256.txt of the Node release. A
+# sum written here keeps a download from being swapped, and is raised with its version.
 ARG GO_SHA256_AMD64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 ARG GO_SHA256_ARM64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
 ARG JUST_SHA256_AMD64=4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d
 ARG JUST_SHA256_ARM64=748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df
 ARG GOLANGCI_LINT_SHA256_AMD64=9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea
 ARG GOLANGCI_LINT_SHA256_ARM64=b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998
+ARG NODE_SHA256_AMD64=6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
+ARG NODE_SHA256_ARM64=724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5
 
 # One helper fetches every archive, so each is retried the same way and checked against its sum
 # before anything unpacks it. --retry-all-errors is the point: a plain --retry does not repeat a
@@ -38,10 +45,12 @@ ARG GOLANGCI_LINT_SHA256_ARM64=b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c
 # its sum.
 RUN arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
-        amd64) gnu_arch=x86_64; go_sha256="$GO_SHA256_AMD64"; just_sha256="$JUST_SHA256_AMD64"; \
-            golangci_lint_sha256="$GOLANGCI_LINT_SHA256_AMD64" ;; \
-        arm64) gnu_arch=aarch64; go_sha256="$GO_SHA256_ARM64"; just_sha256="$JUST_SHA256_ARM64"; \
-            golangci_lint_sha256="$GOLANGCI_LINT_SHA256_ARM64" ;; \
+        amd64) gnu_arch=x86_64; node_arch=x64; \
+            go_sha256="$GO_SHA256_AMD64"; just_sha256="$JUST_SHA256_AMD64"; \
+            golangci_lint_sha256="$GOLANGCI_LINT_SHA256_AMD64"; node_sha256="$NODE_SHA256_AMD64" ;; \
+        arm64) gnu_arch=aarch64; node_arch=arm64; \
+            go_sha256="$GO_SHA256_ARM64"; just_sha256="$JUST_SHA256_ARM64"; \
+            golangci_lint_sha256="$GOLANGCI_LINT_SHA256_ARM64"; node_sha256="$NODE_SHA256_ARM64" ;; \
         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
     workdir="$(mktemp -d)"; \
@@ -72,14 +81,20 @@ RUN arch="$(dpkg --print-architecture)"; \
         "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${arch}/golangci-lint"; \
     install -m 0755 "$workdir/golangci-lint" /usr/local/bin/golangci-lint; \
     \
+    echo "node ${NODE_VERSION}"; \
+    mkdir -p /usr/local/node; \
+    fetch "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" \
+        "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz" "$node_sha256"; \
+    tar -C /usr/local/node --strip-components=1 -xzf "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz"; \
+    \
     rm -rf "$workdir"
 
 # GOTOOLCHAIN=local: the Go above runs every go command, and none downloads another Go because a
 # go.mod asks for a newer one: a go.mod that does fails, which is the signal to raise GO_VERSION.
-ENV PATH="/usr/local/go/bin:${PATH}" \
+ENV PATH="/usr/local/go/bin:/usr/local/node/bin:${PATH}" \
     GOTOOLCHAIN=local
 
-RUN golangci-lint version
+RUN golangci-lint version && node --version | grep -xF "v${NODE_VERSION}"
 
 # -- devcontainer: the toolchain, plus what a person works with ---------------
 
@@ -87,42 +102,27 @@ FROM toolchain AS devcontainer
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# Node.js LTS is here for one reason: Claude Code is installed from the npm registry.
-ARG NODE_VERSION=24.21.0
 # The GitHub CLI: pull requests, the runs of the checks and their alerts live only on github.com
 # and are invisible from inside a container otherwise.
 ARG GH_VERSION=2.101.0
-# The sums, as above: SHASUMS256.txt of the Node release, gh_<version>_checksums.txt of the gh
-# release. The helper below repeats the toolchain's rather than leaving it in that image as a
-# script: the checks run there, and nothing in them needs it.
-ARG NODE_SHA256_AMD64=6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff
-ARG NODE_SHA256_ARM64=724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5
+# The sum, as above: gh_<version>_checksums.txt of the gh release. The download below is the
+# toolchain's fetch written out, rather than left in that image as a script: the checks run there,
+# and nothing in them needs it.
 ARG GH_SHA256_AMD64=9bca2d1c16825f109907a23307628a2f0698fbf99662b73a5cf0b020293072b8
 ARG GH_SHA256_ARM64=b57e8063f18862647c9d22727c32e9da1b963f8bf9db648fe123a6975695640f
 
 RUN arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
-        amd64) node_arch=x64; node_sha256="$NODE_SHA256_AMD64"; gh_sha256="$GH_SHA256_AMD64" ;; \
-        arm64) node_arch=arm64; node_sha256="$NODE_SHA256_ARM64"; gh_sha256="$GH_SHA256_ARM64" ;; \
+        amd64) gh_sha256="$GH_SHA256_AMD64" ;; \
+        arm64) gh_sha256="$GH_SHA256_ARM64" ;; \
         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
     workdir="$(mktemp -d)"; \
-    fetch() { \
-        local url="$1" out="$2" sha256="$3"; \
-        curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
-            -o "$out" "$url"; \
-        echo "${sha256}  ${out}" | sha256sum --check --strict -; \
-    }; \
-    \
-    echo "node ${NODE_VERSION}"; \
-    mkdir -p /usr/local/node; \
-    fetch "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" \
-        "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz" "$node_sha256"; \
-    tar -C /usr/local/node --strip-components=1 -xzf "$workdir/node-${NODE_VERSION}-${node_arch}.tar.gz"; \
-    \
     echo "gh ${GH_VERSION}"; \
-    fetch "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" \
-        "$workdir/gh-${GH_VERSION}-${arch}.tar.gz" "$gh_sha256"; \
+    curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+        -o "$workdir/gh-${GH_VERSION}-${arch}.tar.gz" \
+        "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz"; \
+    echo "${gh_sha256}  $workdir/gh-${GH_VERSION}-${arch}.tar.gz" | sha256sum --check --strict -; \
     tar -C "$workdir" --strip-components=2 \
         -xzf "$workdir/gh-${GH_VERSION}-${arch}.tar.gz" \
         "gh_${GH_VERSION}_linux_${arch}/bin/gh"; \
@@ -130,7 +130,7 @@ RUN arch="$(dpkg --print-architecture)"; \
     \
     rm -rf "$workdir"
 
-ENV PATH="/usr/local/node/bin:/home/vscode/.local/bin:${PATH}"
+ENV PATH="/home/vscode/.local/bin:${PATH}"
 
 # gopls is the language server that the Go extension in devcontainer.json starts. It is built
 # with the Go of the toolchain, and only here: the checks do not need it. `go install` at
