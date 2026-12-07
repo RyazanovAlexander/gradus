@@ -12,7 +12,7 @@ const { mount } = await import('./main');
 
 describe('main', () => {
     it('puts the interface into #root when it is imported', async () => {
-        const heading = await screen.findByRole('heading', { level: 1, name: 'gradus' });
+        const heading = await screen.findByRole('heading', { level: 1, name: 'Чему хотите научиться?' });
         expect(root.contains(heading)).toBe(true);
     });
 

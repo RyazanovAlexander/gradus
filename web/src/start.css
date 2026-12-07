@@ -1,0 +1,103 @@
+/*
+ * The look of the start screen: the styles of draft/mockup/Start.dc.html, value for value, with the
+ * colours of frame.css. «Начать курс» departs from it: it is drawn muted while it sends nothing.
+ */
+
+.start {
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+}
+
+.start-title {
+    margin: 0;
+    font-size: 40px;
+    line-height: 48px;
+    font-weight: 500;
+    text-align: center;
+    text-wrap: balance;
+}
+
+.start-field {
+    position: relative;
+    width: 100%;
+    max-width: 760px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 10px 10px 26px;
+    border-radius: 34px;
+    background: var(--field);
+    border: 1px solid var(--border);
+}
+
+.start-input {
+    flex: 1 1 200px;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    outline-offset: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+}
+
+.start-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
+/* The mockup draws it amber, #F2B866, with a dark arrow; unavailable, it is muted. */
+.start-send {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 24px;
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.start-send .icon {
+    stroke-width: 2;
+}
+
+.start-examples {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.start-example {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.start-example .icon {
+    stroke: var(--text-secondary);
+}

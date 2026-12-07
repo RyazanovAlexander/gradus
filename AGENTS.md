@@ -9,11 +9,11 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
 from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
-into `web/dist/`, which the Go package `web` embeds; for now it is a shell.
-`tools/mockup/` holds the runtime that opens the mockup, with its tests;
-`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`. The
-design is in `docs/`, the work plan in `RUN.md`, the interface mockup the
-owner agreed in `draft/mockup/`.
+into `web/dist/`, which the Go package `web` embeds; for now it holds the frame
+of the screens and the start screen. `tools/mockup/` holds the runtime that
+opens the mockup, with its tests; `tools/licenses/` the check of the npm
+packages' licenses and of `NOTICE`. The design is in `docs/`, the work plan in
+`RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 

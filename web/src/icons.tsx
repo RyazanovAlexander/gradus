@@ -1,4 +1,4 @@
-// The icons of the rail and of the panel, drawn as in the mockup, draft/mockup/Start.dc.html. Each
+// The icons of the frame and of the start screen, drawn as in the mockup, draft/mockup/Start.dc.html. Each
 // is hidden from a screen reader: the control that holds it has the name.
 
 /** The icon of gradus: three amber steps. */
@@ -48,6 +48,24 @@ export function KitsIcon() {
             <rect x="11.5" y="3.5" width="5" height="5" rx="1.5" />
             <rect x="3.5" y="11.5" width="5" height="5" rx="1.5" />
             <rect x="11.5" y="11.5" width="5" height="5" rx="1.5" />
+        </svg>
+    );
+}
+
+/** An arrow up: «Начать курс», the button that sends the request. */
+export function SendIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M10 16 V4 M5 9 L10 4 L15 9" />
+        </svg>
+    );
+}
+
+/** An arrow up and to the right: an example of a request, which goes into the field. */
+export function ExampleIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M5 13 L13 5 M7 5 H13 V11" />
         </svg>
     );
 }

@@ -7,6 +7,8 @@
     --page: #0f1114;
     --surface: #181b20;
     --hover: #23272e;
+    --field: #1c2026;
+    --border: #2f353e;
     --text: #eceef1;
     --text-secondary: #a3abb6;
     --accent: #f2b866;
@@ -28,6 +30,16 @@ body {
     font-family: Inter, system-ui, sans-serif;
     font-size: 15px;
     line-height: 22px;
+}
+
+/* Read by a screen reader, not drawn: on any screen. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .frame > main {
