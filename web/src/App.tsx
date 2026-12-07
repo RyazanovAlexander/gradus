@@ -1,10 +1,14 @@
-// The interface of gradus: for now a shell that says it was built, in the place of the server's
-// first page. The rail and the screens of the mockup come into it next.
+// The interface of gradus: the frame of the screens, with the rail and its panel, around a shell
+// that says it was built, in the place of the start screen, which comes into it next.
+import { Frame } from './Frame';
+
 export function App() {
     return (
-        <main>
-            <h1>gradus</h1>
-            <p>Интерфейс собран. Здесь будет начальный экран.</p>
-        </main>
+        <Frame>
+            <main>
+                <h1>gradus</h1>
+                <p>Интерфейс собран. Здесь будет начальный экран.</p>
+            </main>
+        </Frame>
     );
 }

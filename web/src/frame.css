@@ -1,0 +1,204 @@
+/*
+ * The look of the frame: draft/mockup/README.md, "The look", and the styles of
+ * draft/mockup/Start.dc.html, value for value. The font is the system's: no file of a font is loaded,
+ * and the page asks the network for nothing.
+ */
+:root {
+    --page: #0f1114;
+    --surface: #181b20;
+    --hover: #23272e;
+    --text: #eceef1;
+    --text-secondary: #a3abb6;
+    --accent: #f2b866;
+}
+
+body {
+    margin: 0;
+    background: var(--page);
+}
+
+.frame {
+    min-height: 100vh;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    background: var(--page);
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 22px;
+}
+
+.frame > main {
+    flex: 999 1 320px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.icon,
+.icon-logo {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon {
+    flex-shrink: 0;
+    stroke: currentColor;
+    stroke-width: 1.75;
+}
+
+.icon-logo {
+    flex-shrink: 0;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+}
+
+/* The rail: 64 px of icons. */
+
+.rail {
+    flex: 0 0 64px;
+    box-sizing: border-box;
+    padding: 16px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.rail-item {
+    position: relative;
+}
+
+.rail-item-app {
+    margin-bottom: 8px;
+}
+
+.rail-button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.rail-button.active {
+    background: var(--hover);
+}
+
+.tooltip {
+    position: absolute;
+    left: 56px;
+    top: 5px;
+    z-index: 2;
+    white-space: nowrap;
+    padding: 6px 14px;
+    border-radius: 12px;
+    background: var(--text);
+    color: var(--page);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* The panel the rail opens into. */
+
+.panel {
+    flex: 1 1 280px;
+    max-width: 320px;
+    box-sizing: border-box;
+    padding: 16px 12px;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.panel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 10px;
+}
+
+.panel-name {
+    flex-grow: 1;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+}
+
+.panel-close {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 22px;
+    background: var(--hover);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.panel-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.panel-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.recent {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px;
+}
+
+.recent-title {
+    margin: 0;
+    font-size: 13px;
+    line-height: 22px;
+    font-weight: inherit;
+    color: var(--text-secondary);
+}
+
+.recent-empty {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+/*
+ * An item whose screen is not there yet: the secondary colour, no highlight under the pointer and
+ * the plain cursor. It keeps the focus and its tooltip.
+ */
+.rail-button[aria-disabled="true"],
+.panel-item[aria-disabled="true"] {
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: default;
+}

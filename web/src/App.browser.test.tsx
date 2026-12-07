@@ -1,5 +1,5 @@
-// The shell in Chromium: rendered by Testing Library into a real page, and found there as a person
-// with a screen reader would find it, by its role and its name.
+// The shell in Chromium, in the frame of the screens: rendered by Testing Library into a real page,
+// and found there as a person with a screen reader would find it, by its role and its name.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -18,5 +18,12 @@ describe('App in the browser', () => {
     it('puts everything into one main landmark', () => {
         render(<App />);
         expect(screen.getByRole('main').contains(screen.getByRole('heading', { name: 'gradus' }))).toBe(true);
+    });
+
+    it('stands in the frame, beside the rail', () => {
+        render(<App />);
+        const rail = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(rail.nextElementSibling).toBe(screen.getByRole('main'));
+        expect(screen.getByRole('button', { name: 'Открыть панель' }).checkVisibility()).toBe(true);
     });
 });
