@@ -23,6 +23,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    ignore:
+      # Playwright's image, which the browser is copied from, is tagged with the version of the npm package
+      # playwright: the two are raised by hand together, and ci-web-lint fails where they differ.
+      - dependency-name: "*playwright"
 
   # The Go modules of go.mod at the root. ci-lint fails where there is a go.mod and this entry is
   # missing. The tools the justfile runs by `go run` are not in go.mod, so they are raised by hand.
@@ -51,6 +55,10 @@ updates:
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
     ignore:
+      # playwright drives the browser of .devcontainer/Dockerfile, copied from Playwright's image of
+      # the same version: the two are raised by hand together, and ci-web-lint fails where they
+      # differ.
+      - dependency-name: "playwright"
       # The types of Node follow the Node of .devcontainer/Dockerfile, 24, which is raised by hand:
       # a new major version of them would describe a Node the checks do not run on.
       - dependency-name: "@types/node"

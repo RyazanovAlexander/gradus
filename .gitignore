@@ -1,6 +1,9 @@
 # What ci-test and ci-web-test write, for CI to send to Codecov.
 /coverage/
 
+# What Vitest writes when a test in the browser fails: a screenshot of the page.
+/.vitest/
+
 # What a build of Go leaves: `go build ./cmd/gradus` at the root, `go test -c` beside the package.
 /gradus
 *.test

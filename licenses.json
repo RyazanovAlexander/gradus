@@ -9,6 +9,11 @@
             "name": "lightningcss-*",
             "license": "MPL-2.0",
             "reason": "The builds of lightningcss for each platform, which it loads the one of: the same tool of development, for the same reason (DECISIONS.md, entry 24)."
+        },
+        {
+            "name": "Chrome Headless Shell",
+            "license": "LicenseRef-Google-Chrome-Terms",
+            "reason": "Not an npm package: the browser the screens are tested in, which .devcontainer/Dockerfile copies from Microsoft's Playwright image, under the terms of Google Chrome, chrome://terms, over the licenses of Chromium. A tool of development: gradus does not distribute it and is built and runs without it (DECISIONS.md, entry 24). No package of package-lock.json has this name, so the check matches this entry with none: it is here so that every license exception stands in one list."
         }
     ]
 }

@@ -254,8 +254,10 @@ entry 14.
 **Amended by entry 24.** The toolchain stage is to hold Node too, and the
 browser the screens are tested in, so that CI runs the checks of the
 interface there; the `devcontainer` stage keeps gopls, Claude Code and the
-GitHub CLI. Node moved on 2026-12-07; the browser is still to come, and until
-the change that brings it the image holds none.
+GitHub CLI. Node moved on 2026-12-07, and the browser came the same day after
+it: Chrome Headless Shell, copied from Microsoft's Playwright image, with its
+libraries from a snapshot of the Ubuntu archive (entry 24). Both are in the
+toolchain stage, so CI pulls Playwright's image on every run.
 
 **Rejected.** Copying the multi-repository setup this one is modelled on (buf,
 Codex, shared volumes, a submodule, a separate stage for releases): there is
@@ -425,7 +427,13 @@ How it is held, by the same rules as the Go code (entries 19 and 20):
 - `.npmrc` keeps every version exact, `save-exact`, and lets no package run a
   script while it is installed, `ignore-scripts`;
 - Dependabot raises the npm packages; `playwright` moves by hand, with the
-  image the browser comes from;
+  image the browser comes from, and Dependabot ignores both; `ci-web-lint`
+  fails where the tag of the image is not the version of `playwright`;
+- the libraries the browser links against come by apt from the Ubuntu
+  archive as it stood on one day, snapshot.ubuntu.com, which an `ARG` of the
+  Dockerfile names and which is raised by hand: the archive itself keeps, in
+  each pocket, only the newest version of a package, so a pinned version would
+  not stay installable;
 - `npm audit --omit=dev` checks for known vulnerabilities what ships;
 - go-licenses sees only Go, so a check of gradus's own reads
   `package-lock.json` against `ALLOWED_LICENSES` of the justfile, with the
@@ -441,7 +449,9 @@ into the binary, and gradus is built and runs without them.
 - `lightningcss`, MPL-2.0: Vite requires it and by default minifies CSS with
   it. Here esbuild minifies the CSS, so it handles nothing that ships.
 - Chrome Headless Shell, under Google's terms: the browser the screens are
-  tested in. gradus does not distribute it.
+  tested in. gradus does not distribute it. It is no npm package, so the
+  check of the lock matches its entry in `licenses.json` with none; the entry
+  keeps every exception in one list (decided by the owner on 2026-12-07).
 
 **Why.** The interface will hold much: a chat with the model's answer streamed
 and with widgets, the graph of a course, lists with menus, a dialog, a lesson

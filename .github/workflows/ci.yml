@@ -54,7 +54,8 @@ jobs:
   # The checks of the justfile, its ci- recipes and mockup-test, a step each, in one container of
   # the toolchain stage, so that they share the caches. The build of the interface comes first: the
   # binary embeds it, and the Go checks run only once it is there. Every other check reports on its
-  # own, rather than the first one to fail hiding the rest. The stage is built on every run; the
+  # own, rather than the first one to fail hiding the rest. The stage is built on every run, the
+  # browser the screens are tested in too, which its build copies from Playwright's image; the
   # whole image is the job Dev container's.
   checks:
     name: Checks
@@ -125,6 +126,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-web-lint
 
+      # Vitest in Node and in the Chrome Headless Shell of the stage.
       - name: Interface tests
         id: web-test
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

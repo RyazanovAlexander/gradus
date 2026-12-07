@@ -1,6 +1,6 @@
 # The checks of gradus. The ci- recipes are what CI runs, one step each, in the toolchain stage of
-# .devcontainer/Dockerfile, which pins Go, just, golangci-lint and Node; in the dev container they
-# run with the same tools. docs/QUALITY.md says what each one is for.
+# .devcontainer/Dockerfile, which pins Go, just, golangci-lint, Node and the browser; in the dev
+# container they run with the same tools. docs/QUALITY.md says what each one is for.
 
 # The tools only the checks need, at exact versions. Each is a Go program run straight from its
 # module, so nothing is installed for it and go.mod gains no require: the Go module proxy serves
@@ -42,6 +42,18 @@ fi
 no_packages := '''
 if [ ! -d node_modules ]; then
     echo "the npm packages are not installed: run just ci-build first." >&2
+    exit 1
+fi
+'''
+
+# The tests of the screens run in Chrome Headless Shell, which the toolchain stage copies from
+# Playwright's image to PLAYWRIGHT_BROWSERS_PATH; no package downloads it. The revision is the one the
+# installed playwright-core asks for: a container built before playwright was raised has another,
+# and Playwright's own error would say to download a browser rather than to rebuild.
+no_browser := '''
+revision="$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find((b) => b.name === 'chromium-headless-shell').revision")"
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$revision" ]; then
+    echo "there is no Chrome Headless Shell $revision under PLAYWRIGHT_BROWSERS_PATH, which playwright needs for the tests of the screens: rebuild the dev container, whose image copies it." >&2
     exit 1
 fi
 '''
@@ -179,28 +191,52 @@ notice:
 # Biome by biome.json lints the interface and the check of the npm licenses, and fails on a file it
 # would format otherwise, a warning too. tsc checks the types and writes nothing: the interface's
 # by tsconfig.json, the check's by tools/licenses/tsconfig.json, the one that knows Node's. Fails
-# as well where there is a package.json and Dependabot does not raise its packages.
+# as well where there is a package.json and Dependabot does not raise its packages, and where the
+# browser of .devcontainer/Dockerfile is not the one the npm package playwright drives.
 # Lint the interface, check its formatting and its types.
 ci-web-lint:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_node }}
     {{ no_packages }}
     # Without its entry Dependabot raises none of the npm packages, and nothing else would notice.
     if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?npm"?[[:space:]]*$' .github/dependabot.yml; then
         echo "ci-web-lint: there is a package.json, and .github/dependabot.yml has no package-ecosystem npm: add it, for the directory /." >&2
         exit 1
     fi
+    # The image the browser is copied from is tagged with the version of playwright, and the folder
+    # copied is named by the revision that version asks for, HEADLESS_SHELL_REVISION: both are
+    # raised by hand, with the package, and a browser of another version is one playwright may not
+    # drive. The revision is read from the playwright-core installed, so it must be the lock's.
+    version="$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")"
+    installed="$(node -p "require('./node_modules/playwright-core/package.json').version")"
+    if [ "$installed" != "$version" ]; then
+        echo "ci-web-lint: node_modules/ holds playwright-core ${installed}, and package-lock.json names playwright ${version}: run just ci-build first." >&2
+        exit 1
+    fi
+    revision="$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find((b) => b.name === 'chromium-headless-shell').revision")"
+    if ! grep -Eq "^FROM mcr\.microsoft\.com/playwright:v${version//./\\.}-noble@sha256:[0-9a-f]{64} AS playwright$" .devcontainer/Dockerfile; then
+        echo "ci-web-lint: .devcontainer/Dockerfile does not take the browser from mcr.microsoft.com/playwright:v${version}-noble, by tag and digest, the version of playwright in package-lock.json: raise the image with the package." >&2
+        exit 1
+    fi
+    if ! grep -xq "ARG HEADLESS_SHELL_REVISION=${revision}" .devcontainer/Dockerfile; then
+        echo "ci-web-lint: HEADLESS_SHELL_REVISION of .devcontainer/Dockerfile is not ${revision}, the revision of chromium-headless-shell playwright ${version} asks for in playwright-core's browsers.json." >&2
+        exit 1
+    fi
     node_modules/.bin/biome ci --error-on-warnings .
     node_modules/.bin/tsc --noEmit -p .
     node_modules/.bin/tsc --noEmit -p tools/licenses
 
-# Vitest by vitest.config.ts. The coverage goes into coverage/lcov.info, which CI sends to Codecov
-# beside coverage/go.out.
-# Run the tests of the interface and write their coverage.
+# Vitest by vitest.config.ts: the project node in Node, the project chromium in the browser of the
+# image. The coverage of both goes into coverage/lcov.info, which CI sends to Codecov beside
+# coverage/go.out.
+# Run the tests of the interface, in Node and in Chromium, and write their coverage.
 ci-web-test:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_node }}
     {{ no_packages }}
+    {{ no_browser }}
     mkdir -p coverage
     node_modules/.bin/vitest run --coverage
 

@@ -3,10 +3,29 @@
 # Anything a builder understands: no heredocs, no RUN --mount, no TARGETARCH — architecture is
 # detected at RUN time via dpkg instead, so any host that has Docker can build this.
 #
-# `toolchain` holds Go, just, golangci-lint and Node: what the checks of the justfile run with. CI
-# builds this stage alone and runs the checks inside it, so they run with the same tools there and
-# here.
+# `toolchain` holds Go, just, golangci-lint, Node and the browser the screens are tested in: what
+# the checks of the justfile run with. CI builds this stage alone and runs the checks inside it, so
+# they run with the same tools there and here.
 # `devcontainer` adds what a person works with, and devcontainer.json names it as its target.
+# `playwright` is only where the browser is taken from.
+
+# -- playwright: where the browser comes from ---------------------------------
+
+# Microsoft's Playwright image, by tag and digest, for Chrome Headless Shell, the browser Vitest
+# tests the screens in (DECISIONS.md, entry 24): the browser is copied from it, not downloaded by a
+# package. The tag is the version of the npm package playwright in package-lock.json, which
+# ci-web-lint holds, and the two are raised by hand together: Dependabot ignores both. The browser's
+# folder is named by its revision, HEADLESS_SHELL_REVISION, the one playwright-core's browsers.json
+# gives for chromium-headless-shell at that version, which ci-web-lint holds too.
+ARG HEADLESS_SHELL_REVISION=1255
+
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 AS playwright
+
+ARG HEADLESS_SHELL_REVISION
+
+# The image leaves the folder writable by anyone: here it is made the owner's alone, in this stage,
+# so that the toolchain copies it once, as it is to stay.
+RUN chmod -R go-w "/ms-playwright/chromium_headless_shell-${HEADLESS_SHELL_REVISION}"
 
 # -- toolchain: what the checks run with --------------------------------------
 
@@ -95,6 +114,39 @@ ENV PATH="/usr/local/go/bin:/usr/local/node/bin:${PATH}" \
     GOTOOLCHAIN=local
 
 RUN golangci-lint version && node --version | grep -xF "v${NODE_VERSION}"
+
+# The libraries Chrome Headless Shell links against, which the base image lacks: the list
+# playwright-core 1.65.2 gives for chromium on ubuntu24.04, its nativeDeps, with libwayland-client0,
+# which its list for arm64 adds and which costs amd64 one small package. They come from the
+# Ubuntu archive as it stood at UBUNTU_SNAPSHOT, snapshot.ubuntu.com, for amd64 and arm64 alike, so
+# the same Dockerfile installs the same versions until the date is raised by hand; apt checks the
+# archive's indexes against Ubuntu's key, as it does without a snapshot. The date is after the base
+# image was built, so that no package of it is taken back: apt does not take one back, and a library
+# whose sibling the base image holds at a newer version fails the install. A raised base image may
+# so need a later date, and its build says so. fonts-dejavu-core is the font the browser has, Latin
+# and Cyrillic; the libraries would bring it anyway, through fontconfig, which names it first.
+ARG UBUNTU_SNAPSHOT=20261201T000000Z
+
+RUN apt-get update --snapshot "$UBUNTU_SNAPSHOT"; \
+    DEBIAN_FRONTEND=noninteractive apt-get install --snapshot "$UBUNTU_SNAPSHOT" -y \
+        --no-install-recommends \
+        libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 \
+        libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 \
+        libpango-1.0-0 libwayland-client0 libx11-6 libxcb1 libxcomposite1 libxdamage1 \
+        libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+        fonts-dejavu-core; \
+    rm -rf /var/lib/apt/lists/*
+
+# The browser, from the stage above, where playwright looks for it. The checks launch it headless,
+# and no package downloads one: .npmrc lets none run a script while it is installed.
+ARG HEADLESS_SHELL_REVISION
+
+COPY --from=playwright /ms-playwright/chromium_headless_shell-${HEADLESS_SHELL_REVISION} /ms-playwright/chromium_headless_shell-${HEADLESS_SHELL_REVISION}
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+# The browser starts: every library it needs is there.
+RUN "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-${HEADLESS_SHELL_REVISION}/"chrome-*/chrome-headless-shell --version
 
 # -- devcontainer: the toolchain, plus what a person works with ---------------
 
