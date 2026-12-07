@@ -71,8 +71,9 @@ default:
     @just --list
 
 # Run every check, as CI runs them: the build first, which the Go checks need, then the checks of
-# Go, of the interface and of the mockup's runtime. A task ends with this green.
-check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test
+# Go, of the interface and of the mockup's runtime, and last the comparison of gradus's screens with
+# the mockup. A task ends with this green.
+check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test ci-web-mockup
 
 # gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
 # is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
@@ -188,9 +189,10 @@ notice:
     {{ no_packages }}
     node tools/licenses/main.ts notice
 
-# Biome by biome.json lints the interface and the check of the npm licenses, and fails on a file it
-# would format otherwise, a warning too. tsc checks the types and writes nothing: the interface's
-# by tsconfig.json, the check's by tools/licenses/tsconfig.json, the one that knows Node's. Fails
+# Biome by biome.json lints the interface, the check of the npm licenses and the comparison with the
+# mockup, and fails on a file it would format otherwise, a warning too. tsc checks the types and
+# writes nothing: the interface's by tsconfig.json, the licenses' by tools/licenses/tsconfig.json,
+# the one that knows Node's; the comparison is JavaScript, which tsc does not check. Fails
 # as well where there is a package.json and Dependabot does not raise its packages, and where the
 # browser of .devcontainer/Dockerfile is not the one the npm package playwright drives.
 # Lint the interface, check its formatting and its types.
@@ -263,3 +265,23 @@ mockup-test:
     set -euo pipefail
     {{ no_node }}
     node --test 'tools/mockup/test/*.test.mjs'
+
+# The start screen of gradus, the binary built here from the working tree, against
+# draft/mockup/Start.dc.html, which tools/mockup/ serves: both drawn at 1440 x 900 in the Chrome
+# Headless Shell of the image, with no network, in each state of tools/screens/screens.mjs. They must
+# be the same to the pixel, but where the owner decided that gradus departs from the mockup: those
+# departures are laid over the mockup. A state that differs leaves the two snapshots and their
+# difference in .screens/. No snapshot is kept: the mockup is the reference. The tests of the
+# comparison itself run with it.
+# Compare gradus's start screen with the interface mockup, by snapshots in the browser.
+ci-web-mockup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    {{ no_build }}
+    {{ no_packages }}
+    {{ no_browser }}
+    bin="$(mktemp -d)"
+    trap 'rm -rf "$bin"' EXIT
+    go build -o "$bin/gradus" ./cmd/gradus
+    GRADUS="$bin/gradus" node --test 'tools/screens/test/*.test.mjs'

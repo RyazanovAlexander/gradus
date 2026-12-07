@@ -4,6 +4,10 @@
 # What Vitest writes when a test in the browser fails: a screenshot of the page.
 /.vitest/
 
+# What ci-web-mockup leaves of a state that differs from the mockup: both snapshots and their
+# difference.
+/.screens/
+
 # What a build of Go leaves: `go build ./cmd/gradus` at the root, `go test -c` beside the package.
 /gradus
 *.test

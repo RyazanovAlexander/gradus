@@ -210,8 +210,8 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 ## Development environment
 
 The project itself is developed in a dev container (`.devcontainer/`): Go,
-Node, the tools of the checks, the browser the interface is tested in (entry
-24 of the decision log), gopls, Claude Code and the GitHub CLI at pinned
+Node, the tools of the checks, the browser the interface is tested in and
+compared with the interface mockup in (entries 24 and 26 of the decision log), gopls, Claude Code and the GitHub CLI at pinned
 versions. It is the
 developer's environment, not part of the product: a learner needs no
 container. When gradus runs inside it, the container is the learner's machine

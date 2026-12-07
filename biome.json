@@ -6,7 +6,15 @@
         "useIgnoreFile": true
     },
     "files": {
-        "includes": ["web/**", "tools/licenses/**", "*.ts", "*.json", "!web/dist", "!package-lock.json"]
+        "includes": [
+            "web/**",
+            "tools/licenses/**",
+            "tools/screens/**",
+            "*.ts",
+            "*.json",
+            "!web/dist",
+            "!package-lock.json"
+        ]
     },
     "formatter": {
         "enabled": true,

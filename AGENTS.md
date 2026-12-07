@@ -12,7 +12,9 @@ from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
 into `web/dist/`, which the Go package `web` embeds; for now it holds the frame
 of the screens and the start screen. `tools/mockup/` holds the runtime that
 opens the mockup, with its tests; `tools/licenses/` the check of the npm
-packages' licenses and of `NOTICE`. The design is in `docs/`, the work plan in
+packages' licenses and of `NOTICE`; `tools/screens/` the comparison of the
+start screen with the mockup by snapshots, which leaves what differs in
+`.screens/`. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
@@ -72,8 +74,9 @@ Every task ends the same way, whatever its size.
 3. **Run `just check`** and end with it green: the build of the interface;
    for Go and for the interface, lint and formatting, the tests — Go's with
    the race detector — and known vulnerabilities; the licenses of the Go
-   packages; and the tests of the mockup's runtime. What can run
-   locally runs first: CI confirms, it does not find.
+   packages; the tests of the mockup's runtime; and the comparison of the
+   start screen with the mockup. What can run locally runs first: CI
+   confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small
    change — a typo, a comment, a raised version — may skip the review.

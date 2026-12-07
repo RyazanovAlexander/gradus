@@ -371,6 +371,9 @@ a pinned version (entry 19), CI runs `mockup-test` there, and CodeQL reads
 this JavaScript (entry 20). Done on 2026-12-07: the paragraph above, that CI
 does not run them, no longer holds.
 
+**Used by entry 26.** What this runtime draws is the reference gradus's
+screens are compared with, by snapshots in the browser.
+
 **Rejected.** A copy of the canvas's runtime. A server and tests in Go: the
 runtime runs in the browser and is JavaScript either way, and the first
 `go.mod` of the repository would be a tool for a draft. A package for a
@@ -538,3 +541,50 @@ README of the mockup, "What is open" and "Where the documents differ".
 - Dropping the start screen and opening on «Мои курсы»: the recommendation
   of the mockup's README, "What is open", 1. The owner kept the start screen.
 - A request of a subject alone, as `docs/DESIGN.md` had it: see "Why".
+
+## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
+
+Decided by the owner on 2026-12-07, for the start screen, the first screen
+built (entry 25).
+
+**Decision.** `just ci-web-mockup` builds the binary of gradus from the
+working tree and draws its start screen beside `Start.dc.html` of
+`draft/mockup/`, which `tools/mockup/` serves (entry 23), in the Chrome
+Headless Shell of the image (entry 24). The program is
+`tools/screens/`: JavaScript that Node runs, with `playwright`, the package
+entry 24 brought, and no other; its tests run by Node's own test runner.
+
+- **Directly against the mockup.** Both screens are drawn in the same run of
+  the same browser, at 1440 × 900, the mockup's `$preview`, and no snapshot
+  is kept: the mockup is the reference, as it is in the repository.
+- **The states:** the start; the tooltip of each item of the rail; the panel
+  open; each of two examples chosen, a long request and a short one.
+- **No network.** A request of the page to another origin than its server's
+  is aborted, so the mockup takes the system's font, as gradus does.
+- **No tolerance.** The two snapshots must be the same to the pixel: one
+  browser draws both, so the smoothing of the fonts is the same in both. A
+  state that differs fails, and leaves the mockup's snapshot, gradus's and
+  their difference, red over gradus's, in `.screens/`; in CI an artifact.
+- **The departures the owner decided are laid over the mockup** before it is
+  drawn, written in one place, `tools/screens/screens.mjs`: «Мои курсы» and
+  «Наборы», on the rail and in the panel, in the secondary colour with no
+  highlight; «Начать курс» muted, not amber; the focus in the field once an
+  example is chosen. The rest of the screen is compared whole. Each departure
+  is left out in turn, in the state it is seen in, and a test fails where the
+  mockup without it is still drawn as gradus: none outlives its reason.
+- `ci-web-mockup` is part of `just check`, and CI runs it as a step of its
+  own after the build.
+
+**Why.** A difference of the look should not rest on the owner's eye alone.
+A snapshot kept in the repository would be a second copy of the mockup, to
+be renewed on every change of it; the mockup drawn beside gradus needs none.
+Vitest's comparison of snapshots draws the components in its own page and
+keeps references: the check is of what the binary serves. The browser
+decodes and compares the snapshots itself, so no package is added.
+
+**Rejected.** Snapshots kept in the repository. A comparison in Vitest's
+browser mode, `toMatchScreenshot`. A package to compare images, pixelmatch or
+pngjs. Masks over the departures: a change there would pass unseen. A
+tolerance of colour or of a share of pixels: none was needed, and it would let
+a small change through. The comparison in the dev container alone: the
+image of CI has the same tools.

@@ -35,10 +35,11 @@ interface and starts gradus on 127.0.0.1.
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
 | `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
 | `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
-| `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check; the browser of `.devcontainer/Dockerfile` is not the one `playwright` of the lock drives: another tag of Playwright's image, or another revision of Chrome Headless Shell than playwright-core's `browsers.json` names, or `node_modules/` holds another `playwright` than the lock |
+| `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/`, `tools/screens/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check; the browser of `.devcontainer/Dockerfile` is not the one `playwright` of the lock drives: another tag of Playwright's image, or another revision of Chrome Headless Shell than playwright-core's `browsers.json` names, or `node_modules/` holds another `playwright` than the lock |
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen with the mockup's, `draft/mockup/Start.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
@@ -51,6 +52,20 @@ interface take their tools from `node_modules/`, which `ci-build` installs,
 and fail without it; `ci-lint` fails too where there is a `go.mod` and
 Dependabot has no `gomod`, `ci-web-lint` where there is a `package.json` and
 it has no `npm`.
+
+**The comparison with the mockup.** `tools/screens/` draws the start screen of
+the binary and `Start.dc.html` of the mockup side by side in the same
+browser, at 1440 × 900, in each state it names: the start, the tooltip of
+each item of the rail, the panel open, an example chosen. No snapshot is
+kept: the mockup, served by `tools/mockup/`, is the reference. The page asks
+the network for nothing, so the mockup takes the system's font, as gradus
+does. The two must be the same to the pixel; where the owner decided that
+gradus departs from the mockup, the departure is laid over the mockup, and
+`tools/screens/screens.mjs` holds the list. A state that differs leaves the
+mockup's snapshot, gradus's and their difference in `.screens/`, which git
+ignores and CI keeps as the artifact `screens`. Codecov sees no coverage of
+it, as of the mockup's runtime. Why it is so is entry 26 of
+[DECISIONS.md](DECISIONS.md).
 
 **The mockup's runtime.** `tools/mockup/` is a server and a runtime, in
 JavaScript with no package, that draw the interface mockup of `draft/mockup/`

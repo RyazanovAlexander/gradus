@@ -99,9 +99,15 @@ How it is made:
 - A screen's fonts are the one thing a browser takes from the network; without
   it the next font of each list is used.
 
-`just mockup-test` runs the tests of both, and `just check` runs it too. It
-needs Node, which the dev container has and CI's image has not, so CI does
-not run it ([docs/QUALITY.md](../../docs/QUALITY.md)).
+`just mockup-test` runs the tests of both; `just check` and CI run it too
+([docs/QUALITY.md](../../docs/QUALITY.md)).
+
+The start screen is also the reference of a check: `just ci-web-mockup`
+draws `Start.dc.html` beside gradus's start screen and fails where a pixel
+differs, but for the departures the owner decided, which
+[tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
+mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
+`Start.dc.html` is a change of what gradus must look like.
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
