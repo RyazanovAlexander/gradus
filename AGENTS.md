@@ -6,9 +6,11 @@
 subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
-There is no code of the product yet: `tools/mockup/` holds only the runtime
-that opens the mockup, with its tests. The design is in `docs/`, the work plan
-in `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
+The code of the product has just begun: `cmd/gradus` is the binary and
+`internal/server` its HTTP server on 127.0.0.1, which serves a stub page
+(`just run`). `tools/mockup/` holds the runtime that opens the mockup, with
+its tests. The design is in `docs/`, the work plan in `RUN.md`, the interface
+mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 

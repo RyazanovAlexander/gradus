@@ -13,9 +13,9 @@ GO_LICENSES := "github.com/google/go-licenses/v2@v2.0.1"
 # Apache-2.0, and these are the ones that put no condition on it beyond their notice.
 ALLOWED_LICENSES := "0BSD,Apache-2.0,BlueOak-1.0.0,BSD-2-Clause,BSD-3-Clause,CC0-1.0,ISC,MIT,MIT-0,Unlicense"
 
-# Until the first Go code there is no module, and a Go check has nothing to check. The checks run
-# in the module at the root: Go code without a go.mod there — a module moved into a folder, a
-# go.work, a go.mod lost in a merge — would be checked by none of them, so it fails every one.
+# Without a module a Go check has nothing to check. The checks run in the module at the root: Go
+# code without a go.mod there — a module moved into a folder, a go.work, a go.mod lost in a merge —
+# would be checked by none of them, so it fails every one.
 no_module := '''
 if [ ! -f go.mod ]; then
     if [ -n "$(find . -path ./.git -prune -o -type f \( -name "*.go" -o -name go.mod -o -name go.work \) -print -quit)" ]; then
@@ -34,6 +34,14 @@ default:
 # Run every check: the four CI runs and the tests of the mockup. A task ends with this green.
 check: ci-lint ci-test ci-vuln ci-licenses mockup-test
 
+# gradus as the working tree has it, built by `go run`: nothing is installed. It listens on
+# 127.0.0.1 and not on the port of `just mockup`, so the two run side by side; the editor forwards
+# the port to the browser on the host. Ctrl+C stops it.
+# Run gradus on 127.0.0.1, port 8158 or -port N.
+[positional-arguments]
+run *args:
+    go run ./cmd/gradus "$@"
+
 # Format the Go code, by the formatters of .golangci.yml.
 fmt:
     #!/usr/bin/env bash
@@ -48,8 +56,7 @@ ci-lint:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ no_module }}
-    # Dependabot takes the Go modules only once there is a go.mod, so the entry is added with the
-    # first Go code, and nothing else would notice it missing.
+    # Without its entry Dependabot raises none of the Go modules, and nothing else would notice.
     if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?gomod"?[[:space:]]*$' .github/dependabot.yml; then
         echo "ci-lint: there is a go.mod, and .github/dependabot.yml has no package-ecosystem gomod: add it, for the directory /." >&2
         exit 1

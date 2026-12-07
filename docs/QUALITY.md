@@ -23,7 +23,8 @@ What can run locally runs first: CI confirms, it does not find.
 ## Local checks
 
 The recipes of the [justfile](../justfile). `just check` runs the four `ci-`
-recipes and then `mockup-test`, below the table; `just fmt` formats the code.
+recipes and then `mockup-test`, below the table; `just fmt` formats the code,
+and `just run` starts gradus on 127.0.0.1.
 
 | Recipe | What it runs | It fails when |
 |---|---|---|
@@ -34,9 +35,8 @@ recipes and then `mockup-test`, below the table; `just fmt` formats the code.
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
-Until the first Go code there is no `go.mod`, and each recipe says that it has
-nothing to check and passes. The checks run in the module at the root: Go
-code without a `go.mod` there fails every recipe, and the Go analysis of
+The checks run in the module at the root, "The Go module" below: Go code
+without a `go.mod` there fails every recipe, and the Go analysis of
 CodeQL, rather than passing unchecked.
 
 **In `check` and not in CI: the mockup's runtime.** `tools/mockup/` is the one
@@ -76,7 +76,7 @@ toolchain stage itself is built on every run.
 | SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication; [.sonarcloud.properties](../.sonarcloud.properties) leaves out `draft/`, the files of a design canvas | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
 | CodeQL | alerts of code scanning | the Security tab; `gh api 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'` |
 | OpenSSF Scorecard | the security practices of the repository itself: pinned dependencies, token permissions, branch protection | the same alerts; its badge |
-| Dependabot | pull requests that raise the actions, the base image and, from the first Go code, the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
+| Dependabot | pull requests that raise the actions, the base image and the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
 
 SonarCloud, CodeQL and Scorecard judge code that is already merged or already
 pushed, so their findings arrive after a task. Step 8 of "Finishing a task"
@@ -100,21 +100,22 @@ Each version has one home, and is raised there.
 | govulncheck, go-licenses | the justfile; `go run` fetches them at that version, checked by the Go checksum database | by hand |
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |
 | Actions | the workflows, by SHA with the version beside it | Dependabot |
-| Go modules | `go.mod` | Dependabot, once its entry is added with the first Go code |
+| Go modules | `go.mod` | Dependabot |
 
 CodeQL builds the Go code with the Go of the Dockerfile: `codeql.yml` reads
 `GO_VERSION` and `GO_SHA256_AMD64` from it, so raising Go there raises it
 everywhere.
 
-## With the first Go code
+## The Go module
 
 - `go.mod` is at the root of the repository: the checks and CodeQL run in the
-  root's module.
-- `.github/dependabot.yml` gets the ecosystem `gomod` for the directory `/`,
-  with the schedule and the cooldown of the others; `ci-lint` fails until it
-  has it.
-- The README gets the badge of the Go version, which reads `go.mod`:
-  `[![Go version](https://img.shields.io/github/go-mod/go-version/RyazanovAlexander/gradus)](go.mod)`.
+  root's module, and Go code outside it fails them ("Local checks").
+- Its `go` line is the Go of the Dockerfile, `GO_VERSION`, and is raised by
+  hand with it; the badge of the Go version in the README reads it.
+- Dependabot raises its modules: `.github/dependabot.yml` has the ecosystem
+  `gomod` for the directory `/`, with the schedule and the cooldown of the
+  others, and `ci-lint` fails where there is a `go.mod` and that entry is
+  missing.
 
 ## Outside the repository
 

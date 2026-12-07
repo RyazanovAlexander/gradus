@@ -1,2 +1,6 @@
 # What ci-test writes, for CI to send to Codecov.
 /coverage/
+
+# What a build of Go leaves: `go build ./cmd/gradus` at the root, `go test -c` beside the package.
+/gradus
+*.test

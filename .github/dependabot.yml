@@ -24,5 +24,11 @@ updates:
     cooldown:
       default-days: 3
 
-  # The Go modules come with the first Go code: without a go.mod a run of Dependabot for them
-  # fails. Once go.mod exists, ci-lint fails until the ecosystem gomod is here, for the directory /.
+  # The Go modules of go.mod at the root. ci-lint fails where there is a go.mod and this entry is
+  # missing. The tools the justfile runs by `go run` are not in go.mod, so they are raised by hand.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3

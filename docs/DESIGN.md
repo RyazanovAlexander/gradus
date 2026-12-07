@@ -1,6 +1,7 @@
 # gradus — design
 
-Status: design agreed on 2026-12-06. No code yet.
+Status: design agreed on 2026-12-06. The code has begun: a binary that serves a
+stub page on 127.0.0.1.
 
 Items marked **(proposed)** were suggested during design and not yet confirmed
 by the owner. Treat them as the default direction, not as settled. Everything
