@@ -1,0 +1,14 @@
+{
+    "exceptions": [
+        {
+            "name": "lightningcss",
+            "license": "MPL-2.0",
+            "reason": "A tool of development, not built into the binary (DECISIONS.md, entry 24). Vite requires it and by default minifies CSS with it; here esbuild minifies the CSS, build.cssMinify in vite.config.ts, so it handles nothing that ships."
+        },
+        {
+            "name": "lightningcss-*",
+            "license": "MPL-2.0",
+            "reason": "The builds of lightningcss for each platform, which it loads the one of: the same tool of development, for the same reason (DECISIONS.md, entry 24)."
+        }
+    ]
+}

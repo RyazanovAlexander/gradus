@@ -24,7 +24,8 @@ What can run locally runs first: CI confirms, it does not find.
 
 The recipes of the [justfile](../justfile). `just check` runs them all, in
 the order of the table, and CI runs the same, a step each; `just fmt` formats
-the code, and `just run` builds the interface and starts gradus on 127.0.0.1.
+the code, `just notice` writes [NOTICE](../NOTICE), and `just run` builds the
+interface and starts gradus on 127.0.0.1.
 
 | Recipe | What it runs | It fails when |
 |---|---|---|
@@ -33,8 +34,9 @@ the code, and `just run` builds the interface and starts gradus on 127.0.0.1.
 | `ci-test` | `go test -race`, with the coverage of every package written to `coverage/go.out` | a test fails or the race detector reports |
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
 | `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
-| `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) | Biome reports, a warning too, or would format a file otherwise; a type does not check |
-| `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts), in Node, with the coverage of `web/src/` written to `coverage/lcov.info` | a test fails |
+| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
+| `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check |
+| `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts), in Node, with the coverage of `web/src/` and `tools/licenses/` written to `coverage/lcov.info` | a test fails |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
 
@@ -57,10 +59,22 @@ build. CodeQL reads it with the interface; Codecov sees no coverage of it, as
 Node's test runner writes none here. Why it is gradus's own is entry 23 of
 [DECISIONS.md](DECISIONS.md).
 
-**Not yet.** The licenses of the npm packages: go-licenses sees only Go, and
-a check of `package-lock.json` against `ALLOWED_LICENSES`, with the named
-exceptions of entry 24, is the next task of [RUN.md](../RUN.md). The browser
-the screens are to be tested in: entry 24, the same plan.
+**The licenses of the npm packages.** go-licenses sees only Go, so
+`tools/licenses/` checks the npm packages (entry 24): TypeScript that Node
+runs itself, with no package, and its tests in Vitest, whose coverage goes to
+Codecov. It parses the license expressions of SPDX on its own. An exception
+of `licenses.json` names a package, or a prefix of names ended by `*`, the
+license it is let in under and the reason. It holds only for a tool of
+development, a package npm marks `dev` in the lock: a package the binary is
+built from fails under an exception too. Once the package's license is
+another, the exception no longer holds. `NOTICE` lists the packages the
+binary is built from — the `dependencies` of `package.json` and theirs,
+the packages npm does not mark `dev` in the lock — with the texts of their
+license files from `node_modules/`. It is committed: after such a package
+changes, `just notice` writes it anew.
+
+**Not yet.** The browser the screens are to be tested in: entry 24, the next
+tasks of [RUN.md](../RUN.md).
 
 ## CI
 
@@ -69,7 +83,7 @@ Three workflows in `.github/workflows/`.
 | Workflow | Check | What it does | When |
 |---|---|---|---|
 | `ci.yml` | Secrets | gitleaks over the whole history of the commit | pull request, push to `main` |
-| `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile` and runs in it every recipe of `just check`, a step each: `ci-build` first, the Go checks only once it passed | pull request, push to `main` |
+| `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile` and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
 | `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |
 | `codeql.yml` | analyze (actions), analyze (go), analyze (javascript-typescript) | CodeQL with the `security-extended` queries over the workflows, the Go code and the JavaScript and TypeScript, `draft/` left out; for Go an empty page stands in for the build of the interface | pull request, push to `main` |
@@ -113,7 +127,7 @@ Each version has one home, and is raised there.
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |
 | Actions | the workflows, by SHA with the version beside it | Dependabot |
 | Go modules | `go.mod` | Dependabot |
-| npm packages | `package.json` and `package-lock.json`, exact versions (`save-exact` of [.npmrc](../.npmrc)); `npm ci` checks each against the hash of the lock | Dependabot; Vitest with Vite, and React with its types, one pull request each group |
+| npm packages | `package.json` and `package-lock.json`, exact versions (`save-exact` of [.npmrc](../.npmrc)); `npm ci` checks each against the hash of the lock | Dependabot; Vitest with Vite, and React with its types, one pull request each group; `@types/node` within its major version, which follows Node.js and is raised by hand with it |
 
 CodeQL builds the Go code with the Go of the Dockerfile: `codeql.yml` reads
 `GO_VERSION` and `GO_SHA256_AMD64` from it, so raising Go there raises it

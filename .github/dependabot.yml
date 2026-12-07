@@ -50,3 +50,8 @@ updates:
       # one pull request each, none of them could pass.
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+    ignore:
+      # The types of Node follow the Node of .devcontainer/Dockerfile, 24, which is raised by hand:
+      # a new major version of them would describe a Node the checks do not run on.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

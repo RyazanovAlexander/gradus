@@ -288,8 +288,8 @@ is built into the binary or needed by a learner.
 `tsc`, Vitest with its coverage in lcov, `npm audit` and a check of the
 licenses of `package-lock.json`; CodeQL is to analyse JavaScript and
 TypeScript too. They came on 2026-12-07 with the interface's packages, all
-but the check of the licenses of `package-lock.json`, which is still to come:
-until then go-licenses checks Go alone.
+but the check of the licenses of `package-lock.json`, which came the same day
+after them, with a `NOTICE` of the npm packages the binary is built from.
 
 **Rejected.** Calling NovaTrail's shared workflows, which this setup is
 modelled on: the repository stands under no brand (entry 18) and would follow
@@ -410,6 +410,13 @@ pins exact versions in `package-lock.json`.
 `@types/react-dom` 19.3.0 (MIT), the types of React for `tsc`. React ships
 none, and without them `tsc --noEmit` fails on every import of it. Tools of
 development: nothing of them is built into the binary.
+
+**Added by the owner on 2026-12-07:** `@types/node` 24.19.4 (MIT), with its
+`undici-types` (MIT), the types of Node for `tsc` over the check of the
+licenses, which reads files. Only `tools/licenses/tsconfig.json` takes them,
+so the code of the page does not see Node's. Their major version follows the
+Node of the image, 24, and Dependabot raises them within it. A tool of
+development, as the types of React.
 
 How it is held, by the same rules as the Go code (entries 19 and 20):
 

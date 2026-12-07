@@ -115,6 +115,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-licenses
 
+      # The npm packages' licenses from package-lock.json, and NOTICE from the license texts of the
+      # packages that ci-build installed.
+      - name: Interface licenses
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-licenses
+
       - name: Interface lint
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-web-lint

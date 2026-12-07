@@ -10,7 +10,8 @@ GOVULNCHECK := "golang.org/x/vuln/cmd/govulncheck@v1.9.0"
 GO_LICENSES := "github.com/google/go-licenses/v2@v2.0.1"
 
 # The licenses gradus may be built from: the ASF's Category A, as SPDX identifiers. gradus is
-# Apache-2.0, and these are the ones that put no condition on it beyond their notice.
+# Apache-2.0, and these are the ones that put no condition on it beyond their notice. go-licenses
+# checks the Go packages against them, ci-web-licenses the npm packages.
 ALLOWED_LICENSES := "0BSD,Apache-2.0,BlueOak-1.0.0,BSD-2-Clause,BSD-3-Clause,CC0-1.0,ISC,MIT,MIT-0,Unlicense"
 
 # Without a module a Go check has nothing to check. The checks run in the module at the root: Go
@@ -59,7 +60,7 @@ default:
 
 # Run every check, as CI runs them: the build first, which the Go checks need, then the checks of
 # Go, of the interface and of the mockup's runtime. A task ends with this green.
-check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test
+check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test
 
 # gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
 # is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
@@ -143,8 +144,8 @@ ci-vuln:
     {{ no_build }}
     go run {{ GOVULNCHECK }} ./...
 
-# Fails if a package the binary is built from carries a license outside ALLOWED_LICENSES.
-# Check the licenses of what the binary is built from.
+# Fails if a Go package the binary is built from carries a license outside ALLOWED_LICENSES.
+# Check the licenses of the Go packages the binary is built from.
 ci-licenses:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -152,9 +153,33 @@ ci-licenses:
     {{ no_build }}
     go run {{ GO_LICENSES }} check ./... --allowed_licenses="{{ ALLOWED_LICENSES }}"
 
-# Biome by biome.json lints the interface and fails on a file it would format otherwise, a warning
-# too; tsc checks its types by tsconfig.json and writes nothing. Fails as well where there is a
-# package.json and Dependabot does not raise its packages.
+# Every package of package-lock.json, the tools of development too: one whose license expression
+# ALLOWED_LICENSES does not satisfy fails, unless it is a tool of development, which the lock marks
+# dev, and licenses.json names it with that very license and a reason. NOTICE, which lists the
+# packages the binary is built from with their license texts, must be what `just notice` writes
+# from the lock and node_modules/. The check is tools/licenses/main.ts, which Node runs itself.
+# Check the licenses of the npm packages, and that NOTICE is up to date.
+ci-web-licenses:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    {{ no_packages }}
+    node tools/licenses/main.ts check --allowed="{{ ALLOWED_LICENSES }}"
+
+# NOTICE is committed: after a package of package.json's dependencies, or one of theirs, changes,
+# run this and commit what it writes, or ci-web-licenses fails.
+# Write NOTICE: the npm packages the binary is built from, with their license texts.
+notice:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_node }}
+    {{ no_packages }}
+    node tools/licenses/main.ts notice
+
+# Biome by biome.json lints the interface and the check of the npm licenses, and fails on a file it
+# would format otherwise, a warning too. tsc checks the types and writes nothing: the interface's
+# by tsconfig.json, the check's by tools/licenses/tsconfig.json, the one that knows Node's. Fails
+# as well where there is a package.json and Dependabot does not raise its packages.
 # Lint the interface, check its formatting and its types.
 ci-web-lint:
     #!/usr/bin/env bash
@@ -167,6 +192,7 @@ ci-web-lint:
     fi
     node_modules/.bin/biome ci --error-on-warnings .
     node_modules/.bin/tsc --noEmit -p .
+    node_modules/.bin/tsc --noEmit -p tools/licenses
 
 # Vitest by vitest.config.ts. The coverage goes into coverage/lcov.info, which CI sends to Codecov
 # beside coverage/go.out.
