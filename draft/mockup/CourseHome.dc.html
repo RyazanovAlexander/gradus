@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Страница курса: граф тем и продолжение урока</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Разделы" style="flex: 0 0 64px; box-sizing: border-box; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="position: relative; margin-bottom: 8px">
+<button type="button" aria-label="Открыть панель" aria-expanded="false" onClick="{{ toggle }}" onMouseEnter="{{ onToggle }}" onMouseLeave="{{ off }}" onFocus="{{ onToggle }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgToggle}}; color: #ECEEF1; cursor: pointer"><sc-if value="{{ logoShown }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg></sc-if><sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16 M11.5 8 L13.5 10 L11.5 12"></path></svg></sc-if></button>
+<sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Открыть панель</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="CourseList.dc.html" aria-label="Мои курсы" onMouseEnter="{{ onCourses }}" onMouseLeave="{{ off }}" onFocus="{{ onCourses }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: #23272E; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg></a>
+<sc-if value="{{ tipCourses }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Мои курсы</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="Kits.dc.html" aria-label="Наборы" onMouseEnter="{{ onKits }}" onMouseLeave="{{ off }}" onFocus="{{ onKits }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: {{bgKits}}; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg></a>
+<sc-if value="{{ tipKits }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Наборы</div>
+</sc-if>
+</div>
+</nav>
+</sc-if>
+<sc-if value="{{ sideOpen }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Разделы" style="flex: 1 1 280px; max-width: 320px; box-sizing: border-box; padding: 16px 12px; background: #181B20; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px; padding-left: 10px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg>
+<div style="flex-grow: 1; font-size: 20px; line-height: 28px; font-weight: 600">gradus</div>
+<button type="button" aria-label="Свернуть панель" aria-expanded="true" onClick="{{ toggle }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #23272E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="CourseList.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; color: #ECEEF1; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg><span>Мои курсы</span></a>
+<a href="Kits.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; color: #ECEEF1; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg><span>Наборы</span></a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="padding: 0 12px 4px; font-size: 13px; color: #A3ABB6">Недавние</div>
+<a href="CourseHome.dc.html" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 22px; background: #23272E; color: #ECEEF1; font-weight: 600; text-decoration: none">Конкурентность в Go</a>
+</div>
+</nav>
+</sc-if>
+<main style="flex: 999 1 320px; min-width: 0; box-sizing: border-box; padding: 32px 24px 40px; display: flex; flex-direction: column; align-items: center">
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<a href="CourseList.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: #A3ABB6; text-decoration: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M10 3.5 L5.5 8 L10 12.5"></path></svg><span>Мои курсы</span></a>
+<h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">Конкурентность в Go</h1>
+<div style="color: #A3ABB6">Цель: пройти собеседование на позицию Staff Golang</div>
+</div>
+<section aria-label="Текущий урок" style="box-sizing: border-box; padding: 20px 20px 20px 24px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; color: #F2B866">Вы остановились на уроке</div>
+<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Модель памяти и гонки данных</h2>
+<div style="color: #A3ABB6">Задача в работе: тест падает под детектором гонок</div>
+</div>
+<a href="Course.dc.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 24px; background: #F2B866; color: #0F1114; font-size: 16px; font-weight: 600; text-decoration: none"><span>Продолжить урок</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M4 9 H14 M10 5 L14 9 L10 13"></path></svg></a>
+</section>
+<section aria-label="Маршрут курса" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px">
+<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Маршрут</h2>
+<div style="font-size: 14px; color: #A3ABB6">Подтверждено делом: 3 · со слов: 1 · впереди: 2 узла и 2 крупные темы</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; line-height: 18px; color: #C5CBD3">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; background: #F2B866"></span><span>подтверждено делом</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; border: 2px dashed #F2B866"></span><span>со слов, не проверено</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; background: #2E2616; border: 3px solid #F2B866"></span><span>текущий</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; background: #181B20; border: 1px solid #6B7480"></span><span>не начат</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; background: #17202E; border: 1px solid #8DB8FF"></span><span>добавлен по вопросу или пробелу</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 14px; box-sizing: border-box; border-radius: 4px; border: 1px dashed #8F98A4"></span><span>крупная тема</span></div>
+</div>
+<div style="overflow-x: auto; background: #14171B; border: 1px solid #2F353E; border-radius: 16px">
+<div style="position: relative; width: 972px; height: 568px; margin: 0 auto; font-size: 14px; line-height: 18px">
+<svg role="img" aria-label="От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 88px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg role="img" aria-label="От узла «sync: Mutex, WaitGroup» к узлу «Модель памяти и гонки данных»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 200px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg role="img" aria-label="От узла «Модель памяти и гонки данных» к теме «Проектирование под ограничения»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 312px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-3)"></path></svg>
+<svg role="img" aria-label="От темы «Проектирование под ограничения» к финишу" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 424px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-4" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-4)"></path></svg>
+<svg role="img" aria-label="От узла «Каналы и select» к узлу «context и отмена»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 804px; top: 88px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-5)"></path></svg>
+<svg role="img" aria-label="От узла «context и отмена» к узлу «Утечки горутин»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 804px; top: 200px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-6)"></path></svg>
+<svg role="img" aria-label="От узла «Утечки горутин» к теме «Паттерны конкурентности»" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 804px; top: 312px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-7)"></path></svg>
+<svg role="img" aria-label="От темы «Паттерны конкурентности» к финишу" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 804px; top: 424px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-8" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 43" marker-end="url(#dc-arrow-head-filled-8)"></path></svg>
+<svg role="img" aria-label="От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»" width="71" height="8" viewBox="0 0 71 8" preserveAspectRatio="none" style="position: absolute; left: 245px; top: 164px; width: 71px; height: 8px; overflow: visible; fill: none; stroke: #8DB8FF; stroke-width: 2; stroke-dasharray: 6 6; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-9" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8DB8FF" stroke="none" style="stroke: none; fill: #8DB8FF; fill: context-stroke"/></marker></defs><path d="M 71 4 L 4 4" marker-end="url(#dc-arrow-head-filled-9)"></path></svg>
+<svg role="img" aria-label="От темы «Паттерны конкурентности» к теме «Проектирование под ограничения»" width="71" height="8" viewBox="0 0 71 8" preserveAspectRatio="none" style="position: absolute; left: 597px; top: 388px; width: 71px; height: 8px; overflow: visible; fill: none; stroke: #8F98A4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-10" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#8F98A4" stroke="none" style="stroke: none; fill: #8F98A4; fill: context-stroke"/></marker></defs><path d="M 71 4 L 4 4" marker-end="url(#dc-arrow-head-filled-10)"></path></svg>
+<div style="position: absolute; left: 316px; top: 24px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #F2B866; color: #0F1114; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #0F1114; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg><span><b>Горутины и планировщик</b><br><span style="font-size: 13px">подтверждено делом</span></span></div>
+<div style="position: absolute; left: 668px; top: 24px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #F2B866; color: #0F1114; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #0F1114; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg><span><b>Каналы и select</b><br><span style="font-size: 13px">подтверждено делом</span></span></div>
+<div style="position: absolute; left: 24px; top: 136px; width: 220px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #17202E; color: #ECEEF1; border: 1px solid #8DB8FF; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #8DB8FF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M8 3 V13 M3 8 H13"></path></svg><span><b>sync.Cond</b><br><span style="font-size: 13px; color: #8DB8FF">добавлен: найден пробел</span></span></div>
+<div style="position: absolute; left: 316px; top: 136px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; color: #ECEEF1; border: 2px dashed #F2B866; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z"></path></svg><span><b>sync: Mutex, WaitGroup</b><br><span style="font-size: 13px; color: #F2B866">со слов, не проверено</span></span></div>
+<div style="position: absolute; left: 668px; top: 136px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #F2B866; color: #0F1114; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #0F1114; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg><span><b>context и отмена</b><br><span style="font-size: 13px">подтверждено делом</span></span></div>
+<div style="position: absolute; left: 316px; top: 248px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #2E2616; color: #ECEEF1; border: 3px solid #F2B866; border-radius: 12px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><circle cx="8" cy="8" r="5.5"></circle><circle cx="8" cy="8" r="1.5"></circle></svg><span><b>Модель памяти и гонки данных</b><br><span style="font-size: 13px; color: #F2B866">вы здесь</span></span></div>
+<div style="position: absolute; left: 668px; top: 248px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; background: #181B20; color: #ECEEF1; border: 1px solid #6B7480; border-radius: 12px"><span><b>Утечки горутин</b><br><span style="font-size: 13px; color: #A3ABB6">не начат</span></span></div>
+<div style="position: absolute; left: 316px; top: 360px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; color: #ECEEF1; border: 1px dashed #8F98A4; border-radius: 12px"><span><b>Проектирование под ограничения</b><br><span style="font-size: 13px; color: #A3ABB6">крупная тема</span></span></div>
+<div style="position: absolute; left: 668px; top: 360px; width: 280px; height: 64px; box-sizing: border-box; padding: 6px 16px; display: flex; align-items: center; gap: 12px; color: #ECEEF1; border: 1px dashed #8F98A4; border-radius: 12px"><span><b>Паттерны конкурентности</b><br><span style="font-size: 13px; color: #A3ABB6">крупная тема</span></span></div>
+<div style="position: absolute; left: 316px; top: 472px; width: 632px; height: 72px; box-sizing: border-box; padding: 8px 20px; display: flex; align-items: center; gap: 12px; background: #ECEEF1; color: #0F1114; border-radius: 12px"><span><b style="font-size: 16px">Финиш: готов к собеседованию на Staff</b><br><span style="font-size: 13px">проектирую под ограничения, нахожу гонки, дедлоки и утечки, объясняю модель памяти</span></span></div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+state = { open: false, tip: null };
+renderVals() {
+const s = this.state;
+const hover = '#23272E';
+const on = (k) => () => this.setState({ tip: k });
+const bg = (k) => (s.tip === k ? hover : 'transparent');
+return {
+railOpen: !s.open,
+sideOpen: s.open,
+toggle: () => this.setState({ open: !this.state.open, tip: null }),
+tipToggle: s.tip === 'toggle',
+logoShown: s.tip !== 'toggle',
+tipCourses: s.tip === 'courses',
+tipKits: s.tip === 'kits',
+onToggle: on('toggle'),
+onCourses: on('courses'),
+onKits: on('kits'),
+off: () => this.setState({ tip: null }),
+bgToggle: bg('toggle'),
+bgKits: bg('kits')
+};
+}
+}
+</script>
+</body>
+</html>

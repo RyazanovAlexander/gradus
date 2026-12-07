@@ -1,0 +1,166 @@
+// The commands, run against a repository of their own in a temporary folder: a lock, licenses.json,
+// the installed packages' license files and NOTICE.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { run } from './main.ts';
+
+const ALLOWED = '--allowed=MIT, ISC,Apache-2.0';
+
+let root: string;
+
+const write = (file: string, text: string) => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), text);
+};
+
+const writeLock = (packages: Record<string, object>) =>
+    write(
+        'package-lock.json',
+        JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'gradus' }, ...packages } }),
+    );
+
+const writeExceptions = (exceptions: object[]) => write('licenses.json', JSON.stringify({ exceptions }));
+
+beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'gradus-licenses-'));
+    writeLock({
+        'node_modules/react': { version: '19.0.0', license: 'MIT' },
+        'node_modules/vite': { version: '8.0.0', license: 'MIT', dev: true },
+        'node_modules/tool': { version: '1.0.0', license: 'MPL-2.0', dev: true },
+    });
+    writeExceptions([{ name: 'tool', license: 'MPL-2.0', reason: 'a tool of development' }]);
+    write('node_modules/react/LICENSE', 'MIT License\n\nCopyright React\n');
+    write('node_modules/react/README.md', 'not a license\n');
+});
+
+afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+});
+
+describe('notice', () => {
+    it('writes NOTICE of the packages that ship, with their license texts', () => {
+        expect(run(['notice'], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const notice = readFileSync(join(root, 'NOTICE'), 'utf8');
+        expect(notice).toContain('react 19.0.0 — MIT');
+        expect(notice).toContain('Copyright React');
+        expect(notice).not.toContain('vite');
+        expect(notice).not.toContain('not a license');
+    });
+
+    it('fails when a package that ships is not installed', () => {
+        writeLock({
+            'node_modules/react': { version: '19.0.0', license: 'MIT' },
+            'node_modules/gone': { license: 'MIT' },
+        });
+        expect(run(['notice'], root)).toEqual({
+            code: 1,
+            messages: ['node_modules/gone is not installed, and NOTICE needs its license: run just ci-build first'],
+        });
+    });
+
+    it('fails when a package that ships has no license file, a folder named LICENSE not being one', () => {
+        writeLock({ 'node_modules/bare': { version: '1.0.0', license: 'MIT' } });
+        write('node_modules/bare/index.js', '');
+        write('node_modules/bare/LICENSE/MIT.txt', 'MIT License\n');
+        expect(run(['notice'], root)).toEqual({
+            code: 1,
+            messages: ['node_modules/bare has no license file, and NOTICE needs its text'],
+        });
+    });
+});
+
+describe('check', () => {
+    it('passes allowed and excepted licenses with NOTICE up to date', () => {
+        run(['notice'], root);
+        expect(run(['check', ALLOWED], root)).toEqual({
+            code: 0,
+            messages: ['the licenses of the npm packages are allowed, and NOTICE is up to date'],
+        });
+    });
+
+    it('fails a forbidden license, and says NOTICE is missing', () => {
+        writeLock({
+            'node_modules/react': { version: '19.0.0', license: 'MIT' },
+            'node_modules/gpl': { version: '1.0.0', license: 'GPL-3.0-only', dev: true },
+        });
+        expect(run(['check', ALLOWED], root)).toEqual({
+            code: 1,
+            messages: [
+                'package-lock.json: node_modules/gpl (gpl 1.0.0): its license GPL-3.0-only is not among ALLOWED_LICENSES, and licenses.json names no exception for it',
+                'NOTICE is missing: run just notice and commit what it writes',
+            ],
+        });
+    });
+
+    it('says the licenses found wrong when NOTICE cannot be made', () => {
+        writeLock({
+            'node_modules/gpl': { version: '1.0.0', license: 'GPL-3.0-only', dev: true },
+            'node_modules/gone': { version: '1.0.0', license: 'MIT' },
+        });
+        expect(run(['check', ALLOWED], root)).toEqual({
+            code: 1,
+            messages: [
+                'package-lock.json: node_modules/gpl (gpl 1.0.0): its license GPL-3.0-only is not among ALLOWED_LICENSES, and licenses.json names no exception for it',
+                'node_modules/gone is not installed, and NOTICE needs its license: run just ci-build first',
+            ],
+        });
+    });
+
+    it('fails a NOTICE that is out of date', () => {
+        run(['notice'], root);
+        write('node_modules/react/LICENSE', 'MIT License\n\nCopyright React, a new year\n');
+        expect(run(['check', ALLOWED], root)).toEqual({
+            code: 1,
+            messages: ['NOTICE is out of date: run just notice and commit what it writes'],
+        });
+    });
+
+    it('fails a package whose license is not the one of its exception', () => {
+        run(['notice'], root);
+        writeExceptions([{ name: 'tool', license: 'MPL-1.1', reason: 'a tool of development' }]);
+        expect(run(['check', ALLOWED], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringContaining('the license changed, so the exception no longer holds')],
+        });
+    });
+
+    it('fails without licenses.json, or with one that is not JSON or names no reason', () => {
+        rmSync(join(root, 'licenses.json'));
+        expect(run(['check', ALLOWED], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringMatching(/^licenses\.json cannot be read: /)],
+        });
+        write('licenses.json', '{');
+        expect(run(['check', ALLOWED], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringMatching(/^licenses\.json is not JSON: /)],
+        });
+        writeExceptions([{ name: 'tool', license: 'MPL-2.0' }]);
+        expect(run(['check', ALLOWED], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringContaining('exception 1 has no "reason"')],
+        });
+    });
+
+    it('fails with no allowed license', () => {
+        expect(run(['check', '--allowed= ,'], root)).toMatchObject({
+            code: 2,
+            messages: ['--allowed names no license', expect.stringMatching(/^usage: /)],
+        });
+    });
+});
+
+describe('run', () => {
+    it.each([[[]], [['check']], [['check', 'MIT']], [['notice', 'x']], [['other']]])(
+        'gives the usage for %j',
+        (args) => {
+            expect(run(args, root)).toEqual({
+                code: 2,
+                messages: ['usage: main.ts check --allowed=LICENSE,... | main.ts notice'],
+            });
+        },
+    );
+});

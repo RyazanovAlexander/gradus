@@ -1,0 +1,7 @@
+# draft/ holds the files of a design canvas as they were published (draft/mockup/README.md). They
+# are not gradus's code, so GitHub does not count them into the repository's languages.
+draft/** linguist-documentation
+
+# NOTICE is written with LF line ends, and ci-web-licenses compares it byte for byte with what
+# `just notice` would write: a checkout must not turn them into CRLF.
+NOTICE text eol=lf

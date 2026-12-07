@@ -24,9 +24,14 @@ owner writes them and reads them line by line.
 
 ## Rules
 
-A task starts with «Выполни задачу T01 из RUN.md» in a new session in the dev
-container. One task — one session: the next task starts after `/clear` or in a
-new session.
+One task — one session: the next task starts after `/clear` or in a new
+session, in the dev container. Its prompt is written by the session before:
+the report of a task, and of the planning of an epic, ends with the prompt of
+the next task, in Russian, ready to paste. It opens with «Выполни задачу T01
+из RUN.md» and adds only what the plan does not hold yet: the branch, what the
+owner decided in the session that the body does not say, what to look at
+first. It does not retell the body. The last task of an epic writes no such
+prompt: the next epic is the owner's choice ("Epics").
 
 1. **Do only the named task.** Touch the files of other tasks only where it
    requires. One departure: the session first closes the findings on the
@@ -83,7 +88,7 @@ steps: decisions, sign-ins, the settings of GitHub and of the services.
 not have, or may be larger than one review (rule 4); «—» — run at once.
 
 **Epic.** The heading `## Current epic — E1. <название>`, then, in Russian:
-«Результат», «Основа»; as needed «Не входит», «Риски», «Решено владельцем
+«Результат», «Ветка», «Основа»; as needed «Не входит», «Риски», «Решено владельцем
 (дата)»; the table of tasks; «Почему такой порядок»; the bodies of the tasks.
 
 | Статус | ID | Задача | Кто | План | Зависит от |
@@ -99,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T01**, raised here by whoever
+was not done. The next free one: of a task — **T10**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -119,6 +124,13 @@ its rules, never such a number. To find a task:
   [run/EPICS.md](run/EPICS.md) and splits it with the agent, in plan mode,
   into tasks of one review each. Its description, its table and the bodies go
   below, and its row leaves `run/EPICS.md`.
+- **A branch per epic.** The session that plans an epic makes its branch,
+  `e<n>-<slug>`, and names it in the epic's description. The plan of the epic
+  is the first commit on it, and each task is one commit more: the task with
+  its closing in the plan (rule 6), made when the owner says so (AGENTS.md,
+  "Finishing a task", step 6). A fix of the findings on the previous task
+  (rule 1) is a commit of its own. The epic leaves its branch by one pull
+  request.
 - **A done epic** goes to `docs/plan/E<n>.md`. The bodies of its done tasks
   are there already (rule 6); its description, its table of tasks and the
   bodies of the tasks `[-]` move verbatim, relative links fixed, as
@@ -131,6 +143,5 @@ its rules, never such a number. To find a task:
 
 ## Current epic — none
 
-No epic has been taken yet. The next one is the owner's choice from
-[run/EPICS.md](run/EPICS.md); a task outside an epic goes to
-[run/TASKS.md](run/TASKS.md).
+The last done epic is E1, «Начальный экран», archived in
+[docs/plan/E1.md](docs/plan/E1.md). The next is the owner's choice ("Epics").

@@ -22,22 +22,84 @@ What can run locally runs first: CI confirms, it does not find.
 
 ## Local checks
 
-The recipes of the [justfile](../justfile). `just check` runs the four `ci-`
-recipes; `just fmt` formats the code.
+The recipes of the [justfile](../justfile). `just check` runs them all, in
+the order of the table, and CI runs the same, a step each; `just fmt` formats
+the code, `just notice` writes [NOTICE](../NOTICE), and `just run` builds the
+interface and starts gradus on 127.0.0.1.
 
 | Recipe | What it runs | It fails when |
 |---|---|---|
+| `ci-build` | `npm ci`, which installs exactly what `package-lock.json` names and runs no package's script ([.npmrc](../.npmrc)); then `vite build` of `web/` into `web/dist/`, which package `web` embeds into the binary | a package cannot be installed, or the interface does not build |
 | `ci-lint` | golangci-lint by [.golangci.yml](../.golangci.yml): errcheck, govet, ineffassign, staticcheck, unused, errorlint, misspell, nolintlint, unconvert; the formatters gofmt and goimports | a linter reports, or a formatter would rewrite a file |
 | `ci-test` | `go test -race`, with the coverage of every package written to `coverage/go.out` | a test fails or the race detector reports |
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
-| `ci-licenses` | go-licenses | a package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
+| `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
+| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
+| `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/`, `tools/screens/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check; the browser of `.devcontainer/Dockerfile` is not the one `playwright` of the lock drives: another tag of Playwright's image, or another revision of Chrome Headless Shell than playwright-core's `browsers.json` names, or `node_modules/` holds another `playwright` than the lock |
+| `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
+| `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
+| `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen with the mockup's, `draft/mockup/Start.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
-Until the first Go code there is no `go.mod`, and each recipe says that it has
-nothing to check and passes. The checks run in the module at the root: Go
-code without a `go.mod` there fails every recipe, and the Go analysis of
-CodeQL, rather than passing unchecked.
+The Go checks run in the module at the root, "The Go module" below: Go code
+without a `go.mod` there fails every recipe, and the Go analysis of
+CodeQL, rather than passing unchecked. They need the build of the interface,
+which the binary embeds and the repository does not hold: without
+`web/dist/` they fail and say to run `ci-build` first. The checks of the
+interface take their tools from `node_modules/`, which `ci-build` installs,
+and fail without it; `ci-lint` fails too where there is a `go.mod` and
+Dependabot has no `gomod`, `ci-web-lint` where there is a `package.json` and
+it has no `npm`.
+
+**The comparison with the mockup.** `tools/screens/` draws the start screen of
+the binary and `Start.dc.html` of the mockup side by side in the same
+browser, at 1440 × 900, in each state it names: the start, the tooltip of
+each item of the rail, the panel open, an example chosen. No snapshot is
+kept: the mockup, served by `tools/mockup/`, is the reference. The page asks
+the network for nothing, so the mockup takes the system's font, as gradus
+does. The two must be the same to the pixel; where the owner decided that
+gradus departs from the mockup, the departure is laid over the mockup, and
+`tools/screens/screens.mjs` holds the list. A state that differs leaves the
+mockup's snapshot, gradus's and their difference in `.screens/`, which git
+ignores and CI keeps as the artifact `screens`. Codecov sees no coverage of
+it, as of the mockup's runtime. Why it is so is entry 26 of
+[DECISIONS.md](DECISIONS.md).
+
+**The mockup's runtime.** `tools/mockup/` is a server and a runtime, in
+JavaScript with no package, that draw the interface mockup of `draft/mockup/`
+in a browser (`just mockup`); `mockup-test` needs neither the packages nor the
+build. CodeQL reads it with the interface; Codecov sees no coverage of it, as
+Node's test runner writes none here. Why it is gradus's own is entry 23 of
+[DECISIONS.md](DECISIONS.md).
+
+**The licenses of the npm packages.** go-licenses sees only Go, so
+`tools/licenses/` checks the npm packages (entry 24): TypeScript that Node
+runs itself, with no package, and its tests in Vitest, whose coverage goes to
+Codecov. It parses the license expressions of SPDX on its own. An exception
+of `licenses.json` names a package, or a prefix of names ended by `*`, the
+license it is let in under and the reason. It holds only for a tool of
+development, a package npm marks `dev` in the lock: a package the binary is
+built from fails under an exception too. Once the package's license is
+another, the exception no longer holds. `NOTICE` lists the packages the
+binary is built from — the `dependencies` of `package.json` and theirs,
+the packages npm does not mark `dev` in the lock — with the texts of their
+license files from `node_modules/`. It is committed: after such a package
+changes, `just notice` writes it anew. `licenses.json` names Chrome Headless
+Shell too, the browser below: it is no package of the lock, so the check
+matches the entry with none, and the entry is there so that every exception
+stands in one list.
+
+**The browser.** The screens are tested in Chrome Headless Shell (entry 24),
+which the toolchain stage of `.devcontainer/Dockerfile` copies from
+Microsoft's Playwright image, by tag and digest, to `PLAYWRIGHT_BROWSERS_PATH`;
+no package downloads it. The libraries it links against come by apt from the
+Ubuntu archive as it stood on the day `UBUNTU_SNAPSHOT` names,
+snapshot.ubuntu.com, so every build installs the same versions. A test of a
+screen is a file `*.browser.test.tsx`: Vitest runs it in that browser, and
+Testing Library for React renders it there. A dev container built before the
+browser came has none, and `ci-web-test` says to rebuild it.
 
 ## CI
 
@@ -46,26 +108,26 @@ Three workflows in `.github/workflows/`.
 | Workflow | Check | What it does | When |
 |---|---|---|---|
 | `ci.yml` | Secrets | gitleaks over the whole history of the commit | pull request, push to `main` |
-| `ci.yml` | Go | builds the toolchain stage of `.devcontainer/Dockerfile` and runs `ci-lint`, `ci-test`, `ci-vuln` and `ci-licenses` in it, a step each | pull request, push to `main` |
-| `ci.yml` | Coverage | sends `coverage/go.out` to Codecov | after Go, when the tests passed and wrote a profile |
+| `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile`, which pulls Playwright's image for the browser, and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
+| `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |
-| `codeql.yml` | analyze (actions), analyze (go) | CodeQL with the `security-extended` queries over the workflows and over the Go code | pull request, push to `main` |
+| `codeql.yml` | analyze (actions), analyze (go), analyze (javascript-typescript) | CodeQL with the `security-extended` queries over the workflows, the Go code and the JavaScript and TypeScript, `draft/` left out; for Go an empty page stands in for the build of the interface | pull request, push to `main` |
 | `scorecard.yml` | Scorecard | OpenSSF Scorecard, published | push to `main`, weekly |
 
-CI runs the Go checks in the image the dev container is built from, so a check
+CI runs the checks in the image the dev container is built from, so a check
 that is green in the container is green in CI unless the code differs. The job
-Go keeps Go's module and build caches and golangci-lint's between runs; the
-toolchain stage itself is built on every run.
+Checks keeps Go's module and build caches, golangci-lint's and npm's between
+runs; the toolchain stage itself is built on every run.
 
 ## The services
 
 | Service | What it holds | Where its result is read |
 |---|---|---|
 | Codecov | the status `codecov/patch`: at least 90 % of a pull request's changed lines are covered ([.github/codecov.yml](../.github/codecov.yml)); the coverage of the whole only informs | the pull request; the Coverage badge |
-| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
+| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication; [.sonarcloud.properties](../.sonarcloud.properties) leaves out `draft/`, the files of a design canvas | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
 | CodeQL | alerts of code scanning | the Security tab; `gh api 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'` |
 | OpenSSF Scorecard | the security practices of the repository itself: pinned dependencies, token permissions, branch protection | the same alerts; its badge |
-| Dependabot | pull requests that raise the actions, the base image and, from the first Go code, the Go modules ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
+| Dependabot | pull requests that raise the actions, the base image, the Go modules and the npm packages ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
 
 SonarCloud, CodeQL and Scorecard judge code that is already merged or already
 pushed, so their findings arrive after a task. Step 8 of "Finishing a task"
@@ -83,27 +145,34 @@ Each version has one home, and is raised there.
 | What | Where it is pinned | Who raises it |
 |---|---|---|
 | Base image | `FROM` of `.devcontainer/Dockerfile`, by tag and digest | Dependabot |
-| Go, just, golangci-lint, Node.js, gh | an `ARG` of `.devcontainer/Dockerfile`, with a sha256 for each architecture's archive | by hand |
+| Go, just, golangci-lint, Node.js, gh | an `ARG` of `.devcontainer/Dockerfile`, with a sha256 for each architecture's archive; all but gh in the toolchain stage | by hand |
+| Chrome Headless Shell | the `FROM` of the stage `playwright` of `.devcontainer/Dockerfile`, Playwright's image by tag and digest, and `HEADLESS_SHELL_REVISION`, the revision of the folder it copies; the tag is the version of `playwright` in `package-lock.json`, the revision the one its playwright-core's `browsers.json` names, and `ci-web-lint` fails where either differs | by hand, with `playwright`; Dependabot ignores both |
+| The browser's libraries | `UBUNTU_SNAPSHOT` of `.devcontainer/Dockerfile`: the day of the Ubuntu archive apt installs them from, after the base image was built; the list is playwright-core's for Ubuntu 24.04 | by hand; a raised base image may need a later day, and its build fails until it has one |
 | gopls, Claude Code | an `ARG` of `.devcontainer/Dockerfile`; `go install` and `npm install` fetch them at that version, checked by the Go checksum database and the npm registry's hash | by hand |
 | VS Code extensions | `.devcontainer/devcontainer.json`; the Claude Code extension and `CLAUDE_CODE_VERSION` move together | by hand |
 | govulncheck, go-licenses | the justfile; `go run` fetches them at that version, checked by the Go checksum database | by hand |
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |
 | Actions | the workflows, by SHA with the version beside it | Dependabot |
-| Go modules | `go.mod` | Dependabot, once its entry is added with the first Go code |
+| Go modules | `go.mod` | Dependabot |
+| npm packages | `package.json` and `package-lock.json`, exact versions (`save-exact` of [.npmrc](../.npmrc)); `npm ci` checks each against the hash of the lock | Dependabot; Vitest with Vite, and React with its types, one pull request each group; `@types/node` within its major version, which follows Node.js and is raised by hand with it; `playwright` by hand, with the image of the browser |
 
 CodeQL builds the Go code with the Go of the Dockerfile: `codeql.yml` reads
 `GO_VERSION` and `GO_SHA256_AMD64` from it, so raising Go there raises it
 everywhere.
 
-## With the first Go code
+## The Go module
 
 - `go.mod` is at the root of the repository: the checks and CodeQL run in the
-  root's module.
-- `.github/dependabot.yml` gets the ecosystem `gomod` for the directory `/`,
-  with the schedule and the cooldown of the others; `ci-lint` fails until it
-  has it.
-- The README gets the badge of the Go version, which reads `go.mod`:
-  `[![Go version](https://img.shields.io/github/go-mod/go-version/RyazanovAlexander/gradus)](go.mod)`.
+  root's module, and Go code outside it fails them ("Local checks").
+- Its `go` line is the Go of the Dockerfile, `GO_VERSION`, and is raised by
+  hand with it; the badge of the Go version in the README reads it.
+- It ignores `node_modules/`, its `ignore` directive: an npm package may ship
+  Go code — `flatted`, which Vitest's interface brings, does — and `./...`
+  would take it into every Go check and into the coverage.
+- Dependabot raises its modules: `.github/dependabot.yml` has the ecosystem
+  `gomod` for the directory `/`, with the schedule and the cooldown of the
+  others, and `ci-lint` fails where there is a `go.mod` and that entry is
+  missing.
 
 ## Outside the repository
 
@@ -119,5 +188,6 @@ owner, not by a file here.
 - **Private vulnerability reporting** is on: [SECURITY.md](../SECURITY.md)
   sends a report there.
 - **A ruleset of `main`** requires a pull request and the checks `Secrets`,
-  `Go`, `Dev container`, `analyze (actions)`, `analyze (go)` and, once it has
+  `Checks`, `Dev container`, `analyze (actions)`, `analyze (go)`,
+  `analyze (javascript-typescript)` and, once it has
   come on a pull request, `codecov/patch`.

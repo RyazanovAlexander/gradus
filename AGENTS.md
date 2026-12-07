@@ -6,7 +6,16 @@
 subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
-There is no code yet. The design is in `docs/`, the work plan in `RUN.md`.
+The code of the product has just begun: `cmd/gradus` is the binary and
+`internal/server` its HTTP server on 127.0.0.1, which serves the interface
+from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
+into `web/dist/`, which the Go package `web` embeds; for now it holds the frame
+of the screens and the start screen. `tools/mockup/` holds the runtime that
+opens the mockup, with its tests; `tools/licenses/` the check of the npm
+packages' licenses and of `NOTICE`; `tools/screens/` the comparison of the
+start screen with the mockup by snapshots, which leaves what differs in
+`.screens/`. The design is in `docs/`, the work plan in
+`RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 
@@ -18,6 +27,10 @@ There is no code yet. The design is in `docs/`, the work plan in `RUN.md`.
 4. `RUN.md` — the work plan: the rules of a task, the current epic and its
    tasks. The files of `run/` and the archives `docs/plan/` are not read
    whole: `RUN.md` says what a task takes from them.
+5. `draft/mockup/README.md` — the interface mockup: its screens, what the
+   owner decided with it, and where the documents above still differ from it.
+   A task that meets such a difference stops and asks. The files of the
+   canvas beside it, `*.dc.html`, are read only by a task on the interface.
 
 ## Rules
 
@@ -58,9 +71,12 @@ Every task ends the same way, whatever its size.
 2. **Code comes with its tests.** A change of behaviour adds or changes tests
    in the same change. A bug fix starts with a test that fails without the fix.
    Codecov holds a pull request to 90 % of its changed lines.
-3. **Run `just check`** and end with it green: lint and formatting, the tests
-   with the race detector, known vulnerabilities, licenses. What can run
-   locally runs first: CI confirms, it does not find.
+3. **Run `just check`** and end with it green: the build of the interface;
+   for Go and for the interface, lint and formatting, the tests — Go's with
+   the race detector — and known vulnerabilities; the licenses of the Go
+   packages; the tests of the mockup's runtime; and the comparison of the
+   start screen with the mockup. What can run locally runs first: CI
+   confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small
    change — a typo, a comment, a raised version — may skip the review.
@@ -72,7 +88,8 @@ Every task ends the same way, whatever its size.
 6. **Do not commit or push** unless the owner says so: the owner reviews first.
 7. **Report** to the owner, shortly, in the language the owner writes in: what
    was done, which files, how to check it, what the review found or why there
-   was none, what is still open.
+   was none, what is still open. It ends with the prompt of the next task,
+   for a new session: `RUN.md`, "Rules", says what it holds.
 8. **Before the next task, close the findings on the previous one.** SonarCloud
    sees merged code: its verdict is in
    [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus).

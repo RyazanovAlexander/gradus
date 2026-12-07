@@ -1,2 +1,18 @@
-# What ci-test writes, for CI to send to Codecov.
+# What ci-test and ci-web-test write, for CI to send to Codecov.
 /coverage/
+
+# What Vitest writes when a test in the browser fails: a screenshot of the page.
+/.vitest/
+
+# What ci-web-mockup leaves of a state that differs from the mockup: both snapshots and their
+# difference.
+/.screens/
+
+# What a build of Go leaves: `go build ./cmd/gradus` at the root, `go test -c` beside the package.
+/gradus
+*.test
+
+# The npm packages, which `npm ci` installs from package-lock.json, and the build of the interface
+# that ci-build writes and package web embeds.
+/node_modules/
+/web/dist/

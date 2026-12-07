@@ -1,6 +1,7 @@
 # What Codecov does with the coverage of the tests, which the coverage job of ci.yml uploads: the
-# Go profile ci-test writes to coverage/go.out. A Go profile names a file by its import path, which
-# Codecov cuts down to the path in the repository by a default rule of its own.
+# Go profile ci-test writes to coverage/go.out and the lcov report ci-web-test writes to
+# coverage/lcov.info. A Go profile names a file by its import path, which Codecov cuts down to the
+# path in the repository by a default rule of its own; lcov names it by that path already.
 
 coverage:
   status:

@@ -1,21 +1,39 @@
 # gradus — design
 
-Status: design agreed on 2026-12-06. No code yet.
+Status: design agreed on 2026-12-06. The code has begun: a binary that serves on
+127.0.0.1 the shell of its interface, built from `web/` and embedded in it.
 
 Items marked **(proposed)** were suggested during design and not yet confirmed
 by the owner. Treat them as the default direction, not as settled. Everything
 else is decided. The reasoning and the rejected alternatives are in
 [DECISIONS.md](DECISIONS.md).
 
+Later the same day the owner agreed an interface mockup,
+[draft/mockup/](../draft/mockup/README.md), and decided with it things this
+document did not hold. On 2026-12-07 it took in what the first screen
+needs: the frame of the interface, the start screen as the first screen and a
+request that is a subject and a goal (entry 25 of the decision log); entry
+24 put the IDE of a lesson in an iframe beside the chat. It does not hold
+yet: the finish of a course, kits, a container, the IDE as part of a kit in
+place of the learner's own editor. The mockup's README lists the places
+found where this document differs from it; a place it missed counts the
+same. Until this document and the decision log take those in, such a place
+is not built from.
+
 ## Goal
 
-A local, single-user application in which an LLM leads a learner through a
-subject in short iterations: a little theory, hands-on practice, a check, and
-then a reshaped route.
+A local, single-user application in which an LLM leads a learner to a goal
+in a subject in short iterations: a little theory, hands-on practice, a
+check, and then a reshaped route.
 
-The first subject is concurrency in Go. The owner is the first learner. The
-design must not be specific to Go or to code: the same engine should later
-teach other subjects.
+The learner begins with a request: a subject and a goal, what they want to
+learn and why. The goal is what the route leads to. What happens once the
+request is sent is open (open question 7).
+
+The first subject is concurrency in Go, and the first goal the owner's: from
+the basics to an advanced level, to pass an interview for Staff Golang. The
+owner is the first learner. The design must not be specific to Go or to
+code: the same engine should later teach other subjects.
 
 ## Principles
 
@@ -38,12 +56,13 @@ teach other subjects.
    task.
 2. The learner solves the task in their own editor. The LLM is not called while
    they work.
-3. The learner presses a button in the panel. The LLM decides how to verify the
-   solution, based on the teacher prompt or on what the learner asked for, and
-   gives a verdict.
-4. The LLM updates its picture of the learner's skills and reshapes the graph:
-   it compresses the route when things are easy, and adds intermediate or side
-   nodes when things are hard or when the learner asked a question.
+3. The learner presses a button in the interface. The LLM decides how to
+   verify the solution, based on the teacher prompt or on what the learner
+   asked for, and gives a verdict.
+4. The LLM updates its picture of the learner's skills and reshapes the graph
+   toward the learner's goal: it compresses the route when things are easy,
+   and adds intermediate or side nodes when things are hard or when the
+   learner asked a question.
 
 Triggers for an LLM call:
 
@@ -58,8 +77,8 @@ Four layers, all on the learner's machine except the LLM API.
 
 ```
 1 · Learner
-    Web panel (localhost)                Editor (any)
-    Lesson · Dialog · Route              the learner edits files in workspace/
+    Web interface (localhost)            Editor (any)
+    pages under a rail of icons          the learner edits files in workspace/
         |
         |  buttons down, SSE up
         v
@@ -84,20 +103,27 @@ The agent loop is the only place where the model runs.
 
 ### Layer 1 · Learner
 
-- **Web panel** served by the local process on localhost and opened next to the
-  editor. Three tabs: Lesson (theory and task), Dialog, Route. Three buttons:
-  Check, Question / stuck, Skip. Only the buttons call the LLM.
-- **Route, not the full graph.** The panel shows what is done, the current node,
-  the next two or three nodes and the queue of side branches. The far future
-  will be rebuilt anyway, so it is not drawn.
+- **Web interface** served by the local process on localhost: pages in the
+  browser under a rail of icons with tooltips, which opens into a panel. The
+  first page is the start screen, whose one field asks what the learner wants
+  to learn and why (entry 25 of the decision log).
+- **The lesson, the dialog and the route**, as they stood before the
+  interface mockup, which puts them in question
+  ([draft/mockup/README.md](../draft/mockup/README.md), "Where the documents
+  differ"): three tabs, Lesson (theory and task), Dialog, Route, next to the
+  editor. Three buttons: Check, Question / stuck, Skip. Only the buttons call
+  the LLM.
+- **Route, not the full graph.** The interface shows what is done, the
+  current node, the next two or three nodes and the queue of side branches.
+  The far future will be rebuilt anyway, so it is not drawn.
 - **Editor**: any. The learner edits files in `workspace/`. There is no editor
   extension.
-- For subjects without code, the panel also holds the working area (a text
-  editor).
+- For subjects without code, the interface also holds the working area (a
+  text editor).
 
 ### Layer 2 · Core
 
-- **HTTP server and session**: serves the panel, receives button presses,
+- **HTTP server and session**: serves the interface, receives button presses,
   streams updates over SSE, renders the state files.
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
   is a short agent run with tools, not a single API request.
@@ -122,7 +148,7 @@ The agent loop is the only place where the model runs.
   pedagogy, how to verify) and `teacher.yaml` (allowed commands, paths)
   **(proposed for `teacher.yaml`)**.
 - `state/` — `journal.jsonl` (append-only log of everything that happened),
-  `graph.json` and `lesson.md` (projections the panel renders).
+  `graph.json` and `lesson.md` (projections the interface renders).
 - `workspace/` — the current task: statement, tests, the learner's solution.
 - The subject's toolchain is installed on the machine (for Go: `go test -race`,
   `go vet`).
@@ -167,13 +193,13 @@ There is no fixed repetition schedule. In hierarchical subjects, later skills
 depend on earlier ones, so earlier material is revisited naturally. Explicit
 repetition happens when the LLM decides it is needed or when the learner asks.
 
-## Stack **(proposed; three choices are open, see below)**
+## Stack **(proposed but for the frontend; two choices are open, see below)**
 
 | Layer | Choice | Alternative and when it is better |
 |---|---|---|
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
-| HTTP and panel | `net/http`, `html/template`, `embed`, SSE | — |
-| Frontend | htmx without a build step, goldmark for Markdown, chroma for code highlighting | Svelte or React, if an interactive graph or an in-panel editor is needed |
+| HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
+| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
 | Agent loop | Own loop on top of the provider SDK | Eino or ADK Go |
 | LLM client | `Provider` interface, one adapter at the start | A second adapter for an OpenAI-compatible API, which also opens local models |
 | Model output | Tool calls only (`verdict`, `graph_ops`, `lesson`) | Free-form JSON with parsing: more fragile and provider-dependent |
@@ -184,7 +210,8 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 ## Development environment
 
 The project itself is developed in a dev container (`.devcontainer/`): Go,
-the tools of the checks, gopls, Claude Code and the GitHub CLI at pinned
+Node, the tools of the checks, the browser the interface is tested in and
+compared with the interface mockup in (entries 24 and 26 of the decision log), gopls, Claude Code and the GitHub CLI at pinned
 versions. It is the
 developer's environment, not part of the product: a learner needs no
 container. When gradus runs inside it, the container is the learner's machine
@@ -212,8 +239,8 @@ off; a done task moves to an archive under `docs/plan/`.
    Eino is worth it only for its provider adapters if several providers are
    needed from day one; ADK Go only if the first provider is Gemini.
 2. **Which LLM provider first?**
-3. **htmx or an SPA?** The recommendation is htmx while the route is a list and
-   not an interactive graph.
+3. **htmx or an SPA?** Decided on 2026-12-07, entry 24 of the decision log:
+   an SPA on React, built by Vite into the binary.
 4. **Starting level.** How the tutor determines what the learner already knows.
    Deferred. A proposal exists (two or three free-text questions, then two to
    four diagnostic tasks by binary search over the base graph, with everything
@@ -222,3 +249,12 @@ off; a done task moves to an archive under `docs/plan/`.
    schemas, and what the model returns. Not written yet.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
+7. **What the interface mockup leaves open.** The start screen is the first
+   screen (entry 25 of the decision log); what sending its request does and
+   how it stands beside the dialog «Новый курс» are open. So are the button
+   of a kit in «Наборы», a course deleted or archived, a course whose goal
+   is not confirmed, the widgets, the mark of where a fact came from,
+   context, more than one kit, the server of the IDE in the browser, the
+   image, and what is not drawn. Each with its options is in
+   [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
+   comes first, speed or proof, is entry 22 of the decision log.

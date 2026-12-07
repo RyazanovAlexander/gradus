@@ -1,7 +1,7 @@
-# The checks every pull request and every commit of main pass. The Go checks are the ci- recipes
-# of the justfile, run in the toolchain stage of .devcontainer/Dockerfile, so CI runs what the dev
-# container runs, with the same tools. Actions are pinned by SHA with the version beside it;
-# Dependabot moves both.
+# The checks every pull request and every commit of main pass. The checks of the code are the ci-
+# recipes of the justfile and mockup-test, run in the toolchain stage of .devcontainer/Dockerfile,
+# so CI runs what the dev container runs, with the same tools. Actions are pinned by SHA with the
+# version beside it; Dependabot moves both.
 name: CI
 
 on:
@@ -51,33 +51,35 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --log-opts=HEAD .
 
-  # The Go code by the four ci- recipes, a step each, in one container of the toolchain stage, so
-  # that they share the module and build caches. Every check reports on its own, rather than the
-  # first one to fail hiding the rest. The stage is built on every run; the whole image is the job
-  # Dev container's.
-  go:
-    name: Go
+  # The checks of the justfile, its ci- recipes and mockup-test, a step each, in one container of
+  # the toolchain stage, so that they share the caches. The build of the interface comes first: the
+  # binary embeds it, and the Go checks run only once it is there. Every other check reports on its
+  # own, rather than the first one to fail hiding the rest. The stage is built on every run, the
+  # browser the screens are tested in too, which its build copies from Playwright's image; the
+  # whole image is the job Dev container's.
+  checks:
+    name: Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
-      coverage: ${{ steps.coverage.outputs.found }}
+      coverage: ${{ steps.coverage.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The module cache, the build cache and golangci-lint's, in one folder outside the checkout,
-      # which the container below mounts. Without them every run downloads the modules again and
-      # compiles govulncheck and go-licenses, which the recipes run from source, before a check
-      # starts. The key is what decides their contents; a run with another key starts from the
-      # newest entry and saves its own.
-      - name: Go caches
+      # Go's module cache, its build cache, golangci-lint's and npm's, in one folder outside the
+      # checkout, which the container below mounts. Without them every run downloads the modules
+      # and the packages again and compiles govulncheck and go-licenses, which the recipes run from
+      # source, before a check starts. The key is what decides their contents; a run with another
+      # key starts from the newest entry and saves its own.
+      - name: Caches
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/go-caches
-          key: go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.devcontainer/Dockerfile', 'justfile', 'go.sum') }}
+          path: ${{ runner.temp }}/caches
+          key: checks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.devcontainer/Dockerfile', 'justfile', 'go.sum', 'package-lock.json') }}
           restore-keys: |
-            go-${{ runner.os }}-${{ runner.arch }}-
+            checks-${{ runner.os }}-${{ runner.arch }}-
 
       # As the runner's user, so that what the checks write in the checkout and in the caches is
       # the runner's; that user has no home in the image, and HOME is where a tool looks for one.
@@ -85,51 +87,107 @@ jobs:
         id: toolchain
         run: |
           docker build --target toolchain --tag gradus-toolchain .devcontainer
-          mkdir -p "$RUNNER_TEMP/go-caches"
+          mkdir -p "$RUNNER_TEMP/caches"
           docker run --detach --name toolchain --user "$(id -u):$(id -g)" --env HOME=/tmp \
               --env GOMODCACHE=/caches/mod --env GOCACHE=/caches/build \
-              --env GOLANGCI_LINT_CACHE=/caches/golangci-lint \
-              --volume "$RUNNER_TEMP/go-caches:/caches" \
+              --env GOLANGCI_LINT_CACHE=/caches/golangci-lint --env npm_config_cache=/caches/npm \
+              --volume "$RUNNER_TEMP/caches:/caches" \
               --volume "$PWD:/work" --workdir /work gradus-toolchain sleep infinity
 
-      - name: Lint
+      - name: Build
+        id: build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: docker exec toolchain just ci-build
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-lint
 
       - name: Test
         id: test
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-test
 
       - name: Vulnerabilities
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-vuln
 
       - name: Licenses
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: docker exec toolchain just ci-licenses
 
-      # The profile of tests that passed goes to Codecov whatever the other checks say: a red lint
-      # or a vulnerability published overnight must not cost the commit its coverage report.
-      # Before the first Go code ci-test writes no profile, and there is nothing to upload.
-      - name: Coverage profile
-        id: coverage
-        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
-        run: |
-          if [ -f coverage/go.out ]; then
-              echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-              echo "ci-test wrote no coverage/go.out: nothing to send to Codecov."
-          fi
+      # The npm packages' licenses from package-lock.json, and NOTICE from the license texts of the
+      # packages that ci-build installed.
+      - name: Interface licenses
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-licenses
 
+      - name: Interface lint
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-lint
+
+      # Vitest in Node and in the Chrome Headless Shell of the stage.
+      - name: Interface tests
+        id: web-test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-test
+
+      # npm audit asks the registry about package-lock.json and needs no installed package.
+      - name: Interface vulnerabilities
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-vuln
+
+      # The mockup's runtime takes no package and needs no build.
+      - name: Mockup tests
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: docker exec toolchain just mockup-test
+
+      # The start screen of the binary against the mockup, by snapshots in the stage's browser.
+      - name: Mockup comparison
+        id: mockup-comparison
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: docker exec toolchain just ci-web-mockup
+
+      # What a state that differs leaves: the mockup's snapshot, gradus's and their difference.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.coverage.outputs.found == 'true' }}
+        if: ${{ !cancelled() && steps.mockup-comparison.outcome == 'failure' }}
         with:
-          name: go-coverage
-          path: coverage/go.out
+          name: screens
+          path: .screens/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The coverage of the tests that passed goes to Codecov whatever the other checks say: a red
+      # lint or a vulnerability published overnight must not cost the commit its coverage report.
+      # Each report is sent only if its tests passed; the output lists them, comma-separated.
+      - name: Coverage reports
+        id: coverage
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.web-test.outcome == 'success') }}
+        env:
+          GO_TESTS: ${{ steps.test.outcome }}
+          WEB_TESTS: ${{ steps.web-test.outcome }}
+        run: |
+          files=()
+          if [ "$GO_TESTS" = success ] && [ -f coverage/go.out ]; then files+=(coverage/go.out); fi
+          if [ "$WEB_TESTS" = success ] && [ -f coverage/lcov.info ]; then files+=(coverage/lcov.info); fi
+          if [ "${#files[@]}" -eq 0 ]; then
+              echo "the tests that passed wrote no coverage report: nothing to send to Codecov."
+              exit 0
+          fi
+          echo "files=$(IFS=,; echo "${files[*]}")" >> "$GITHUB_OUTPUT"
+
+      # Both reports, whichever are there: the upload to Codecov names the ones of the output.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.coverage.outputs.files != '' }}
+        with:
+          name: coverage
+          path: |
+            coverage/go.out
+            coverage/lcov.info
+          if-no-files-found: ignore
           retention-days: 1
 
-  # The whole image of the dev container, both stages: the job Go builds the toolchain stage
+  # The whole image of the dev container, both stages: the job Checks builds the toolchain stage
   # alone, and a raised base image, a Go that gopls does not build with or a mistyped sum would
   # otherwise first fail on "Rebuild Container". The image takes minutes to build and changes
   # rarely, so it is built once for each content of the Dockerfile: a build that passed leaves a
@@ -163,14 +221,14 @@ jobs:
   # it alone asks for the token, which only Codecov accepts and which grants nothing in the
   # repository, and it runs none of the repository's code.
   #
-  # It runs when the tests passed, even if another check of the job Go failed.
+  # It runs when tests passed and wrote a report, even if another check of the job Checks failed.
   #
   # Any failure of the job fails a pull request, so that a missing codecov/patch has its reason in
   # sight. On main it does not fail the run: an outage of Codecov must not turn main red.
   coverage:
     name: Coverage
-    needs: go
-    if: ${{ !cancelled() && needs.go.outputs.coverage == 'true' }}
+    needs: checks
+    if: ${{ !cancelled() && needs.checks.outputs.coverage != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     continue-on-error: ${{ github.event_name != 'pull_request' }}
@@ -186,7 +244,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: go-coverage
+          name: coverage
           path: coverage
 
       # The Codecov CLI at an exact version, checked against its SHA-256 here rather than against
@@ -204,13 +262,13 @@ jobs:
           echo "${CLI_SHA256}  ${cli}" | sha256sum --check --strict
           chmod +x "$cli"
 
-      # The one report alone: no search for others, and no plugins, which would run coverage tools
-      # of their own.
+      # The reports of the tests that passed alone: no search for others, and no plugins, which
+      # would run coverage tools of their own.
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           binary: ${{ runner.temp }}/codecov
           use_oidc: true
-          files: coverage/go.out
+          files: ${{ needs.checks.outputs.coverage }}
           disable_search: true
           plugins: noop
           disable_telem: true

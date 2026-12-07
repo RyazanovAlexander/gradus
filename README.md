@@ -4,6 +4,7 @@
 [![CodeQL](https://github.com/RyazanovAlexander/gradus/actions/workflows/codeql.yml/badge.svg)](https://github.com/RyazanovAlexander/gradus/actions/workflows/codeql.yml)
 [![Coverage](https://codecov.io/gh/RyazanovAlexander/gradus/branch/main/graph/badge.svg)](https://codecov.io/gh/RyazanovAlexander/gradus)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RyazanovAlexander/gradus/badge)](https://scorecard.dev/viewer/?uri=github.com/RyazanovAlexander/gradus)
+[![Go version](https://img.shields.io/github/go-mod/go-version/RyazanovAlexander/gradus)](go.mod)
 [![License](https://img.shields.io/github/license/RyazanovAlexander/gradus)](LICENSE)
 
 [![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=RyazanovAlexander_gradus&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus)
