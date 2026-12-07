@@ -6,16 +6,19 @@ listed on purpose, so that they are not reintroduced without a new reason.
 Status values: **Accepted** (decided by the owner), **Proposed** (suggested
 during design, not yet confirmed), **Deferred** (to be decided later).
 
-All entries date from the design session of 2026-12-06.
+The entries date from the design session of 2026-12-06, but where an entry
+names another day.
 
 **In question since the interface mockup.** Later the same day the owner
 agreed an interface mockup and decided with it things that put entries 2, 5,
-6, 7, 8, 9, 10, 12, 14, 15, 16 and 19 in question. What was decided, and each
+6, 7, 8, 9, 10, 12, 14, 16 and 19 in question. What was decided, and each
 difference by entry, is in
 [draft/mockup/README.md](../draft/mockup/README.md), "What the owner decided"
-and "Where the documents differ". The entries below are not amended yet: an
-entry on that list reads as it stood before the mockup, and a task that
-rests on it stops and asks.
+and "Where the documents differ". An entry on that list reads as it stood
+before the mockup, and a task that rests on it stops and asks. Where a later
+entry has taken part of the mockup in, that part is settled: entry 25 holds
+the frame of the interface, which replaces part of entry 10; the rest of
+entry 10 is still in question.
 
 ---
 
@@ -115,7 +118,7 @@ distribution work and no value yet.
 **Not rejected, only postponed.** Packaged environments may return when there
 are several subjects with different toolchains or third-party teachers.
 
-## 10. UI is a local web panel next to the editor — Accepted
+## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
 Tabs: Lesson, Dialog, Route. Buttons: Check, Question / stuck, Skip. The panel
@@ -129,6 +132,14 @@ the engine.
 
 **Rejected.** A VS Code extension (ties the product to one editor and does not
 fit non-code subjects). A terminal-only interface as the main UI.
+
+**Superseded in part by entry 25.** The interface is pages in the browser
+under a rail of icons, not one panel of tabs. What the pages hold — the
+tabs, the buttons, a route instead of the whole graph, an editor of the
+learner's choice — stands as above and is in question since the interface
+mockup (the note at the top of this log). That the local process serves the
+interface, that state lives in files and that the interface only renders
+them, and what is rejected here, stand.
 
 ## 11. No fixed repetition schedule — Accepted
 
@@ -177,7 +188,7 @@ from a fifteenth attempt, and that is the main signal for reshaping the route.
 machine. This is a safety boundary and does not limit how the model builds the
 course.
 
-## 15. Own agent loop, Go, htmx — Proposed
+## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24
 
 **Decision.** One Go binary; `net/http`, `html/template`, `embed`, SSE; htmx
 without a build step; an own tool-use loop over a provider SDK behind a
@@ -195,7 +206,11 @@ models through OpenAI-compatible endpoints). Community Go ports of the Claude
 Agent SDK (they wrap the Claude Code CLI, which breaks "only an API key").
 
 **Open.** The owner has not yet confirmed: own loop vs framework, first
-provider, htmx vs SPA.
+provider.
+
+**Superseded in part by entry 24.** The interface is an SPA on React, built
+by Vite and served from `embed`; `html/template` and htmx are not the
+interface. The rest of this entry stands as it was.
 
 ## 16. Starting level — Deferred
 
@@ -236,6 +251,12 @@ Go installed in the image.
 **Not a sandbox.** The container does not replace the command allowlist of
 entry 14.
 
+**Amended by entry 24.** The toolchain stage is to hold Node too, and the
+browser the screens are tested in, so that CI runs the checks of the
+interface there; the `devcontainer` stage keeps gopls, Claude Code and the
+GitHub CLI. Until the change that moves them, the image is as this entry
+says.
+
 **Rejected.** Copying the multi-repository setup this one is modelled on (buf,
 Codex, shared volumes, a submodule, a separate stage for releases): there is
 one repository.
@@ -262,6 +283,12 @@ is set up before the first line of code so that no code predates it.
 
 **Not a dependency of the harness.** These are development tools: none of them
 is built into the binary or needed by a learner.
+
+**Amended by entry 24.** The interface is to bring checks of its own: Biome,
+`tsc`, Vitest with its coverage in lcov, `npm audit` and a check of the
+licenses of `package-lock.json`; CodeQL is to analyse JavaScript and
+TypeScript too. They come with the change that brings the interface's
+packages; until then the checks are those above.
 
 **Rejected.** Calling NovaTrail's shared workflows, which this setup is
 modelled on: the repository stands under no brand (entry 18) and would follow
@@ -317,7 +344,7 @@ is open".
 **Suggested, not confirmed.** Proof first, with a skip replaced by a short
 check: for an interview a false "I know" costs more than ten minutes.
 
-## 23. The mockup is opened by gradus's own runtime, tested in `check` and not in CI — Proposed
+## 23. The mockup is opened by gradus's own runtime and tested in `check` — Proposed
 
 **Decision.** The interface mockup of `draft/mockup/` is opened in a browser by
 `just mockup`: a server and a runtime of gradus's own in `tools/mockup/`,
@@ -333,14 +360,158 @@ here: it is not gradus's, and its license is unknown. Node is already in the
 dev container, for Claude Code (entry 19), so nothing is installed for it.
 
 **Not the product.** `tools/mockup/` draws a draft. Nothing of it is built
-into gradus, and the stack of entry 15 is not chosen by it.
+into gradus, and the stack of entries 15 and 24 is not chosen by it.
 
-**Open.** The owner has not confirmed that these tests stay outside CI. To
-run them there, Node goes into the toolchain stage of the image, at a pinned
-version (entry 19), and CodeQL takes JavaScript too (entry 20).
+**Was open, answered on 2026-12-07 by entry 24.** Whether these tests stay
+outside CI: they do not. Node goes into the toolchain stage of the image, at
+a pinned version (entry 19), CI runs `mockup-test` there, and CodeQL reads
+this JavaScript (entry 20). Until the change that does it, CI does not run
+them, as above.
 
 **Rejected.** A copy of the canvas's runtime. A server and tests in Go: the
 runtime runs in the browser and is JavaScript either way, and the first
 `go.mod` of the repository would be a tool for a draft. A package for a
 document to test on, such as jsdom: the tests use a small document of their
 own.
+
+## 24. The interface is an SPA: React, Vite and TypeScript, built into the binary — Accepted
+
+Decided on 2026-12-07, for the whole interface mockup of `draft/mockup/`, not
+for its first screen alone.
+
+**Decision.** The interface in the browser is a single-page application. The
+set is the one of the owner's other project, NovaTrail's `app`:
+
+- **React** 19 (`react`, `react-dom`, MIT), written in **TypeScript** 7
+  (Apache-2.0), which checks the types by `tsc --noEmit`;
+- **Vite** 8 with `@vitejs/plugin-react` (MIT) builds it, and esbuild (MIT)
+  minifies its CSS, `build.cssMinify: 'esbuild'`;
+- **Biome** 2 (MIT OR Apache-2.0) formats and lints it;
+- **Vitest** 5 (MIT) tests the logic in Node and the screens in Chromium, by
+  `@vitest/browser-playwright`, headless, with the input of `userEvent` from
+  `vitest/browser` and the screens rendered by Testing Library for React
+  (MIT). `@vitest/coverage-v8` writes `coverage/lcov.info`, which goes to
+  Codecov beside `coverage/go.out`;
+- `playwright` (Apache-2.0) drives the browser; the browser is Chrome Headless
+  Shell, copied from Microsoft's Playwright image by tag and digest into the
+  image, not downloaded by a package.
+
+The build goes into the Go binary by `embed`, and the core serves it with JSON
+and SSE. Node is needed to build and check gradus, not to run it.
+
+The versions when this was decided, 2026-12-07: React 19.3.1, TypeScript
+7.0.2, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, esbuild 0.28.2, Biome
+2.6.10, Vitest 5.1.2, Testing Library for React 16.3.3 and its DOM part
+10.4.2, `playwright` 1.65.2, Node.js 24.21.0. The change that installs them
+pins exact versions in `package-lock.json`.
+
+How it is held, by the same rules as the Go code (entries 19 and 20):
+
+- Node and the browser go into the toolchain stage of the image, so CI runs the
+  checks of the JavaScript as it runs those of Go;
+- `.npmrc` keeps every version exact, `save-exact`, and lets no package run a
+  script while it is installed, `ignore-scripts`;
+- Dependabot raises the npm packages; `playwright` moves by hand, with the
+  image the browser comes from;
+- `npm audit --omit=dev` checks for known vulnerabilities what ships;
+- go-licenses sees only Go, so a check of gradus's own reads
+  `package-lock.json` against `ALLOWED_LICENSES` of the justfile, with the
+  named exceptions of a file `licenses.json`, each with its reason;
+- CodeQL analyses `javascript-typescript` beside Go.
+
+**The IDE of a lesson** stands in an iframe beside the chat, served by the
+IDE's own server in the kit. The page does not hold an editor of its own.
+
+**Named license exceptions.** Both are tools of development: neither is built
+into the binary, and gradus is built and runs without them.
+
+- `lightningcss`, MPL-2.0: Vite requires it and by default minifies CSS with
+  it. Here esbuild minifies the CSS, so it handles nothing that ships.
+- Chrome Headless Shell, under Google's terms: the browser the screens are
+  tested in. gradus does not distribute it.
+
+**Why.** The interface will hold much: a chat with the model's answer streamed
+and with widgets, the graph of a course, lists with menus, a dialog, a lesson
+with an IDE. That is work for components. The set is the one the owner already
+builds with, and the reasons it was chosen there hold here: TypeScript 7 has
+no API, so typescript-eslint cannot lint it and Biome does; the screens are
+tested in a real browser, with real events, not in an emulated document.
+Testing in a browser keeps entry 23's rejection of a package for a document.
+The same browser serves the comparison of the screens with the mockup by
+snapshots.
+
+**Not now.** WebKit and Firefox: there is one learner, at a desktop browser.
+
+**Rejected.**
+
+- `html/template` with htmx 4.0.2 (0BSD), no build step: the agent's
+  recommendation. The logic would stay in Go, but with much functionality to
+  come the owner chose components.
+- `html/template` with JavaScript of its own and no library: the same reason,
+  and more code of its own to test.
+- ES modules without a build, Preact 11.3.0 and htm 3.1.1 by an import map:
+  components without the tools to check and test them as one set.
+- Preact 11, a new major version (11.0.0 came out on 2026-09-30); Svelte 5,
+  Vue, Solid: outside the set the owner builds with.
+- A document emulated for the tests, happy-dom or jsdom: entry 23, and its
+  events are faked.
+- ESLint with typescript-eslint: it does not support TypeScript 7.
+- An editor in the page, Monaco or CodeMirror with xterm: the iframe leaves
+  the page independent of the IDE.
+- elkjs for the layout of the graph: EPL-2.0 or GPL, outside
+  `ALLOWED_LICENSES`.
+- Calling NovaTrail's shared workflows or its recipe for licenses: entry 20.
+
+**Open.** How the types of the JSON are kept the same on both sides. How the
+chat renders the model's Markdown and highlights code: the stack named
+goldmark and chroma for pages the server renders, and with them gone the
+choice is between the server and the SPA. The widgets:
+[draft/mockup/README.md](../draft/mockup/README.md), "What is open", 5. The
+layout of the graph. The IDE's server: the same list, 9.
+
+## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
+
+Decided on 2026-12-07, for what the first screen to be built needs: the
+start screen of the interface mockup, `Start.dc.html` of `draft/mockup/`.
+The frame and the request were agreed with the mockup on 2026-12-06; the
+first screen was chosen when its building was planned.
+
+**Decision.**
+
+- **The frame.** The interface is pages in the browser. On the left of every
+  page is a rail of icons, each with its name as a tooltip on hover and on
+  focus. The application's icon opens a panel with the same items in words
+  and a list of recent courses. The rail has no item to create a course, no
+  search, no settings and no profile. What its items lead to is not decided
+  here.
+- **The first screen** is the start screen: the title «Чему хотите
+  научиться?», one field for the request and examples of requests.
+- **A request is a subject and a goal**: what the learner wants to learn and
+  why. The field asks for both, «Опишите, что и зачем хотите изучить». The
+  example the owner gave: a course of concurrency in Go from the basics to an
+  advanced level, to pass an interview for Staff Golang.
+
+**Why.**
+
+- The frame: the mockup has more than a lesson — a list of courses, a
+  course's page, a catalogue of kits —, and one panel of three tabs next to
+  an editor (entry 10) has no place for them. The rail holds them all, and
+  every screen of the mockup has it.
+- The request: gradus brings a learner to their goal by the shortest way
+  ([draft/mockup/README.md](../draft/mockup/README.md), "What the owner
+  decided"). Without the why there is no goal to shorten the way to.
+- The first screen: the owner's choice.
+
+**Not decided here.** What sending a request does, and how the start screen
+stands beside the dialog «Новый курс», which asks «Что и зачем хотите
+изучить?» too. The button «Новый курс на этом наборе» of «Наборы». The finish
+of a course. The pages behind the rail and what is on them. All are in the
+README of the mockup, "What is open" and "Where the documents differ".
+
+**Rejected.**
+
+- One panel of three tabs, Lesson, Dialog and Route, next to the editor
+  (entry 10): see "Why".
+- Dropping the start screen and opening on «Мои курсы»: the recommendation
+  of the mockup's README, "What is open", 1. The owner kept the start screen.
+- A request of a subject alone, as `docs/DESIGN.md` had it: see "Why".

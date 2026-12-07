@@ -6,8 +6,9 @@
 subject in short iterations (a little theory, hands-on practice, a check) and
 reshapes the learning route as it goes. The first subject is concurrency in Go.
 
-There is no code yet. The design is in `docs/`, the work plan in `RUN.md`, the
-interface mockup the owner agreed in `draft/mockup/`.
+There is no code of the product yet: `tools/mockup/` holds only the runtime
+that opens the mockup, with its tests. The design is in `docs/`, the work plan
+in `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 
@@ -78,7 +79,8 @@ Every task ends the same way, whatever its size.
 6. **Do not commit or push** unless the owner says so: the owner reviews first.
 7. **Report** to the owner, shortly, in the language the owner writes in: what
    was done, which files, how to check it, what the review found or why there
-   was none, what is still open.
+   was none, what is still open. It ends with the prompt of the next task,
+   for a new session: `RUN.md`, "Rules", says what it holds.
 8. **Before the next task, close the findings on the previous one.** SonarCloud
    sees merged code: its verdict is in
    [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus).

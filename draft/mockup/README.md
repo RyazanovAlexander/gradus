@@ -41,7 +41,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `CourseHome.dc.html` | 4 · Страница курса: граф и «Продолжить урок» | the page of a course: the lesson to continue and the graph of topics |
 | `Course.dc.html` | 5 · Урок: IDE и чат | a lesson: the IDE and the chat with the tutor |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the catalogue of kits, with one kit |
-| `Start.dc.html` | 1 · Начальный экран | an earlier start screen: one field and three ready requests. Only a leftover button of `Kits.dc.html` leads to it now, see "What is open" |
+| `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `canvas.json` | — | the boards, their titles and places on the canvas, and its one note, in Russian |
 
 Each `*.dc.html` is one screen. Its markup is in `<x-dc>`, its styles inline
@@ -56,7 +56,7 @@ drafts and decide nothing:
   курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
 - the button «Новый курс на этом наборе» of `Kits.dc.html` leads to
   `Start.dc.html`. It was drawn before the dialog, when a course began from
-  the start screen; see "What is open";
+  the start screen; whether it stays is open, see "What is open";
 - «Мои курсы» is two files, one for each state. The rail of
   `Courses.dc.html` leads to itself; the rail of every other screen leads to
   `CourseList.dc.html`;
@@ -109,6 +109,11 @@ when it is shown again — a field in it is empty again.
 
 ## The flow
 
+gradus opens on the start screen, as the owner decided on 2026-12-07: entry
+25 of [docs/DECISIONS.md](../../docs/DECISIONS.md). What sending its request
+does, and how it stands beside the dialog «Новый курс», is open: "What is
+open", 1. The flow drawn from «Мои курсы» on:
+
 1. «Мои курсы» → the button «Новый курс» → the dialog «Новый курс».
 2. «Создать курс» → the course's chat, where the tutor asks what it needs.
 3. «Подтвердить и построить маршрут» → the course's page.
@@ -137,6 +142,19 @@ their text, and the list «Недавние» of courses.
 The rail has no item to create a course, no search, no settings and no
 profile. The owner removed «Новый курс» from it as redundant; the rest was
 never agreed, and gradus has no accounts.
+
+### The start screen — `Start.dc.html`
+
+The rail, and in the centre of the page:
+
+- the title «Чему хотите научиться?»;
+- the field, labelled «Что и зачем вы хотите изучить» for a screen reader,
+  with the placeholder «Опишите, что и зачем хотите изучить», and the button
+  «Начать курс», an arrow. In the mockup it leads to the course's chat,
+  `Main.dc.html`; what it does in gradus is open;
+- three examples: «Конкурентность в Go для собеседования на Staff», «Go с
+  нуля: написать свой HTTP-сервис», «Профилирование и ускорение кода на Go».
+  A click puts the full text of the request in the field.
 
 ### «Мои курсы», with no course — `Courses.dc.html`
 
@@ -281,9 +299,10 @@ the colours, the icon and the words are gradus's own.
 ## What the owner decided
 
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
-[docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far only what was put
-off, as entry 22, and a note that names the entries the rest puts in
-question.
+[docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
+as entry 22, where the IDE stands in the page, as entry 24, the rail and a
+request that is a subject and a goal, as entry 25, and a note that names the
+entries the rest puts in question.
 
 **The product**
 
@@ -341,17 +360,20 @@ proof — for instance when a learner says "I know this, skip it". It is entry
 
 The table is what was found, not a proof that nothing else differs. A task
 that meets a conflict between the mockup and a document that is not in it
-stops and asks just the same, and the conflict is added here.
+stops and asks just the same, and the conflict is added here. A difference
+the documents take in leaves the table: on 2026-12-07 entry 25 of the
+decision log took the rail and its panel, and a request that is a subject and
+a goal.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
 | Everything runs in a container of the kit, whose image holds the toolchain and the IDE | "A teacher is a folder", no image; "a learner needs no container" | entries 9 and 19; DESIGN, principle 5, the diagram of "Architecture", "Layer 4 · Disk", "Stack" (Execution, Teacher), "Development environment", "Out of scope for now" (teacher Docker images) |
 | The IDE is in the browser, part of the kit | Any editor, beside the panel; no editor of gradus's own | entry 10; DESIGN, "Core loop", step 2, and "Layer 1 · Learner" |
-| A rail, pages, a chat with widgets, a page of the course | A panel of three tabs, Lesson, Dialog and Route, and three buttons, Check, Question / stuck and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
+| Pages behind the rail: a chat with widgets, a page of the course, a lesson | Three tabs, Lesson, Dialog and Route, and three buttons, Check, Question / stuck and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
 | The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
 | A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
 | The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
-| A request has a goal, and a course has a finish | A subject alone; no finish | DESIGN, "Goal" and "Core loop" |
+| A course has a finish, written down and confirmed by the learner | A goal the route leads to; no finish | DESIGN, "Goal" and "Core loop" |
 | Several courses, each a folder | One `state/` and one `workspace/` | DESIGN, "Layer 4 · Disk" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entry 12; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
@@ -360,7 +382,6 @@ stops and asks just the same, and the conflict is added here.
 | The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside `workspace/`" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
 | The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
 | The model decides how to learn the starting level; the mockup shows scales, marked «со слов» | Deferred | entry 16; DESIGN, open question 4 |
-| A graph, widgets and a chat in the page | htmx "while the route is a list and not an interactive graph" | entry 15; DESIGN, "Stack" (Frontend) and open question 3 |
 | The IDE of the kit | "hands-on practice in your own editor" | [README.md](../../README.md) |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
@@ -373,13 +394,17 @@ entry 7 holds.
 
 ## What is open
 
-1. **`Start.dc.html` and the button of a kit.** Nothing of the agreed flow
-   leads to the start screen since «Новый курс» left the rail, and its field
-   repeats the dialog. The one button that still leads there, «Новый курс на
-   этом наборе» of «Наборы», lets the learner choose a kit, while the owner
-   decided that the model chooses it.
-   - Recommendation: drop both; the first screen is «Мои курсы», and «Наборы»
-     only shows what kits there are.
+1. **`Start.dc.html` and the button of a kit.** The start screen is the
+   first screen: the owner decided so on 2026-12-07, entry 25 of
+   [docs/DECISIONS.md](../../docs/DECISIONS.md), and the recommendation to
+   drop it is rejected there.
+   - What is left to decide: what sending its request does, and how it
+     stands beside the dialog «Новый курс», whose «Что и зачем хотите
+     изучить?» asks the same; and the button «Новый курс на этом наборе» of
+     «Наборы», which lets the learner choose a kit, while the owner decided
+     that the model chooses it.
+   - Recommendation for the button: drop it; «Наборы» only shows what kits
+     there are.
 2. **Speed or proof.** Put off by the owner: entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
    gives it a place: a skipped node is not blocked and is not proven.
@@ -408,9 +433,11 @@ entry 7 holds.
 8. **More than one kit.** The model chooses the kit and the learner confirms
    it in «Цель курса». The list of courses then cannot live inside one kit's
    container, and a program on the learner's machine comes back.
-9. **The IDE in the browser.** Not checked: which server to take, whether it
-   stands in one page with the chat, and whether Go's extension is to be had
-   outside Microsoft's marketplace.
+9. **The IDE in the browser.** It stands in an iframe beside the chat, served
+   by the IDE's own server in the kit: entry 24 of
+   [docs/DECISIONS.md](../../docs/DECISIONS.md). Not checked: which server to
+   take, and whether Go's extension is to be had outside Microsoft's
+   marketplace.
 10. **The image.** Built for amd64 and arm64, published, and raised with its
     versions: a release, which gradus does not have.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample

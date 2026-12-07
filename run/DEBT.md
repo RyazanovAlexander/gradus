@@ -10,11 +10,10 @@ What was put off on purpose: its risk and when to return to it
   part, delete the row once it is closed.
 - "From" names the task the row came from. "When to return" names an event or
   a task, not "later".
-- Numbers are not reused: next — D1.
+- Numbers are not reused: next — D2.
 
 ## Debt
 
-Empty.
-
 | ID | Debt | From | Risk while open | When to return |
 |---|---|---|---|---|
+| D1 | `tools/mockup/serve.mjs` does not check the `Host` header: a page that rebinds its domain to 127.0.0.1 reads the mockup's files while `just mockup` runs. Fix: answer 403 unless the host is `127.0.0.1:<port>` or `localhost:<port>`, with a test that fails first | T01, the review | low: the files are a synthetic mockup, served only while the owner runs `just mockup` | T07, when CI takes `mockup-test`, or the next change of `tools/mockup/` |
