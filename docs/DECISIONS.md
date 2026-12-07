@@ -107,6 +107,11 @@ orchestration and authentication.
 **Rejected for now.** Multi-user mode, a teacher catalog with a launcher and a
 reverse proxy, cloud-hosted sessions.
 
+**Amended by entry 27.** The only external dependency is the model the
+learner chose: their own Claude Code or Codex under their subscription, an
+API by their key, or a local model, which needs no key. The learner's API
+key is one option among several.
+
 ## 9. No teacher Docker image for now — Accepted
 
 **Decision.** A teacher is a folder with a prompt, not a Docker image or dev
@@ -188,7 +193,7 @@ from a fifteenth attempt, and that is the main signal for reshaping the route.
 machine. This is a safety boundary and does not limit how the model builds the
 course.
 
-## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24
+## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
 **Decision.** One Go binary; `net/http`, `html/template`, `embed`, SSE; htmx
 without a build step; an own tool-use loop over a provider SDK behind a
@@ -210,7 +215,15 @@ provider.
 
 **Superseded in part by entry 24.** The interface is an SPA on React, built
 by Vite and served from `embed`; `html/template` and htmx are not the
-interface. The rest of this entry stands as it was.
+interface.
+
+**Superseded in part by entry 27.** The providers: an engine, the learner's
+Claude Code by default, or an API adapter, behind the `Provider` interface,
+on `net/http` rather than a provider SDK. The own loop stands for an API
+adapter; an engine runs its own loop, bounded by gradus. What "Open" left to
+the owner, own loop or framework and the first provider, entry 27 decides:
+no framework, the learner's Claude Code first. The rest of this entry stands
+as it was.
 
 ## 16. Starting level — Deferred
 
@@ -588,3 +601,135 @@ pngjs. Masks over the departures: a change there would pass unseen. A
 tolerance of colour or of a share of pixels: none was needed, and it would let
 a small change through. The comparison in the dev container alone: the
 image of CI has the same tools.
+
+## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
+
+Decided by the owner on 2026-12-07, on the survey of
+[PROVIDERS.md](PROVIDERS.md): its variant B. The survey holds the terms
+quoted, the candidates and the probe this entry rests on.
+
+**Decision.**
+
+- **gradus's own `Provider` interface**, no framework and no library over
+  several providers. Two kinds stand behind it:
+  - **an engine**: an agent CLI the learner installed and signed in to
+    themself, under their own subscription, started by gradus one process per
+    call. The learner's **Claude Code is the default**. **Codex** is a
+    second engine, built only if its tools can be locked as below
+    (`apply_patch` is not proved yet); if they cannot, it is not built;
+  - **an API adapter**, by base URL, model and key: one for the
+    **OpenAI-compatible** chat completions, which reaches OpenAI, OpenRouter,
+    Ollama and llama.cpp, and one for **Anthropic's messages** by the
+    learner's key. A local model needs no key.
+- **The learner chooses by flags**: the provider, the base URL, the model;
+  with no flag, Claude Code. A key comes from an environment variable gradus
+  names and is passed to its adapter explicitly. There is no file of
+  settings.
+- **The adapters are written on `net/http`**, both formats with their
+  streams: no module is added, and nothing reads a key or a base URL from the
+  environment behind gradus. **gradus's tools reach an engine through an MCP
+  server** built on the official Go MCP SDK, v1.9.0 when decided, added by the
+  change that first needs it.
+- **The agent loop.** For an API adapter the loop is gradus's own, as entry
+  15 has it. For an engine the loop is the engine's, bounded by gradus: a
+  limit of turns and a time limit.
+- **An engine is locked to gradus's tools.** Claude Code is started as in the
+  survey's probe: `--tools ""`, `--strict-mcp-config` with gradus's server
+  alone, `--allowedTools` naming gradus's tools, `--setting-sources ""`,
+  `--disable-slash-commands`, `--system-prompt`, `--no-session-persistence`,
+  a limit of turns, no prompts for permission. It runs in an empty directory
+  of gradus's own. Its `init` event is checked before the model's answer is
+  taken: any tool or MCP server that is not gradus's stops the call, and so
+  does any plugin but the built-in ones the check was written against, named
+  one by one, since a plugin may bring hooks, which run commands without a
+  tool call. The learner sees why the call stopped. Hooks of the user's and
+  the project's settings are not loaded (`--setting-sources ""`); managed
+  settings belong to whoever administers the machine and stay outside the
+  lock. gradus accepts Claude Code from 2.1.331, the version probed, with no
+  upper bound: the check of `init` is what holds a later one.
+- **An engine's environment is gradus's choice.** gradus passes what the
+  engine needs to run, unchanged and never reading what lies behind it —
+  `PATH`, `HOME` and, if set, `CLAUDE_CONFIG_DIR`, where Claude Code finds its
+  own sign-in — and sets the switches of its traffic: for Claude Code
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_TELEMETRY=1`,
+  `DISABLE_ERROR_REPORTING=1`, `DISABLE_AUTOUPDATER=1`,
+  `CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1`,
+  `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`,
+  `ENABLE_CLAUDEAI_MCP_SERVERS=false`
+  ([Data usage](https://code.claude.com/docs/en/data-usage),
+  [Environment variables](https://code.claude.com/docs/en/env-vars)): the
+  first covers the rest today, and each is set on its own so that a release
+  that narrows it changes nothing. It passes no key, no base URL and no
+  token: not `ANTHROPIC_API_KEY`, which would win over the subscription, not
+  `ANTHROPIC_BASE_URL`, not `CLAUDE_CODE_OAUTH_TOKEN`.
+- **What leaves the machine** is the traffic to the provider the learner
+  chose, and nothing else. That an engine with these switches reaches only
+  its vendor's hosts is checked by hand, through a proxy, when the tutor is
+  first tried on a real model.
+- **gradus never handles the learner's credentials** for Claude or another
+  engine: it offers no sign-in to claude.ai, and does not read, store or pass
+  on the files of `~/.claude` or of Codex's `~/.codex`, the keychain,
+  `CLAUDE_CODE_OAUTH_TOKEN` or the output of `claude setup-token`. The
+  learner signs in to the unmodified engine by its vendor's own flow.
+- **The share of the subscription's window** that Claude Code reports in its
+  stream (`rate_limit_event`) is shown to the learner in the course's chat: a
+  departure from the mockup, which has no place for it.
+- **The frame of the call contract**, which every provider has to carry:
+  gradus's tools are described once, by JSON Schema; the context is put
+  together by gradus from the journal for every call, since no engine keeps
+  a session; nothing is used that not every provider has, such as
+  `tool_choice`, which the engines and Ollama lack, or Claude Code's
+  `--json-schema`. Which tools and what
+  context is not decided here.
+
+**Why.**
+
+- The owner decided that the model is reached by default not by an API key
+  but through the learner's own subscription, and that the learner chooses
+  among several providers, local models among them.
+- Anthropic's terms allow the learner to sign in to the unmodified Claude
+  Code with their own subscription, and forbid a program to offer a sign-in
+  to claude.ai or to touch its credentials (PROVIDERS.md, "Anthropic's
+  terms"). OpenAI's allow its plan in local programs; Google's forbid
+  reaching Gemini CLI's services with its sign-in from other software.
+- The probe showed Claude Code locked to gradus's tools: no built-in tool,
+  gradus's tools by MCP, its own prompt, a stream and no session of its own.
+- The wire formats have converged: the two formats reach the clouds,
+  OpenRouter and every local runtime surveyed. Two thin clients on `net/http`
+  cost less than any library, which adds 20 to 79 modules and reads keys from
+  the environment.
+
+**What changed for entry 15.** It considered the Go ports of the Claude
+Agent SDK and set them aside because they wrap the Claude Code CLI, which
+broke "only an API key". The owner has since decided that a subscription is
+the default and an API key one option among several, and the probe showed
+the CLI can be locked to gradus's tools. The CLI is started directly; the
+ports save little over it.
+
+**Rejected.**
+
+- A library over several providers: any-llm-go (variant C) is a young v0
+  that pins old majors of both SDKs; Genkit, ADK Go, Eino and LangChainGo run
+  the loop or keep state, do not stream a tool's input, or fail the license
+  check; Bifrost does not build as a dependency.
+- The official SDKs for the two formats: 20 modules, a binary of about 25
+  MB, and keys and base URLs read from the environment unless passed.
+- The MCP protocol written by hand, without the SDK: the protocol is
+  others', and its versions move with Claude Code's releases.
+- A gateway, LiteLLM or Bifrost: a second program to keep running for what
+  the local runtimes already give.
+- The Claude Agent SDK, or the ACP adapter for Claude built on it, with a
+  subscription: under the Commercial Terms, which send products to API keys.
+- Claude Code's `--bare`: it never reads the sign-in of a subscription.
+- Gemini CLI with a Google sign-in: Google's terms.
+- A file of settings for the choice: flags need no parser and keep nothing.
+- Claude Code as the default only after its traffic is measured: the
+  switches are documented, and the check by hand comes before the tutor is
+  relied on.
+- A fixed range of Claude Code versions: the learner updates Claude Code, not
+  gradus, and the check of `init` refuses a release that loosens the lock.
+
+**Not decided here.** Offering gradus to other learners with an engine
+inside it is the Commercial Terms' case, "Can customers offer Claude Code in
+their products?": the debt of the plan holds it. The numbers of the limits
+on turns and time.

@@ -8,10 +8,8 @@ repositories, documentation and licenses, through the GitHub API and the Go
 module proxy; what was tried by hand is marked **probe** and described in
 "The probe".
 
-This is not a decision. The decision on providers is an entry of
-[DECISIONS.md](DECISIONS.md), which links here; until it is written,
-[DESIGN.md](DESIGN.md) and the entries it would change (8 and 15) stand as
-they are.
+This is not a decision. The decision on providers is entry 27 of
+[DECISIONS.md](DECISIONS.md), which links here and chose variant B.
 
 ## What gradus needs
 

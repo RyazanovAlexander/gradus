@@ -41,7 +41,18 @@ start screen with the mockup by snapshots, which leaves what differs in
   the default direction but needs the owner's confirmation before it is built
   as a fixed part of the system. "Deferred" means do not design it yet.
 - **No server, no multi-user, no accounts.** Everything runs on the learner's
-  machine. The only network call is to the LLM API with the learner's key.
+  machine. Nothing leaves it but the call to the model the learner chose:
+  through their own Claude Code or Codex, under their subscription, or
+  through an API with their key; a local model leaves nothing. An engine is
+  started with its telemetry, error reports and updates switched off
+  (`docs/DECISIONS.md`, entry 27).
+- **Never handle the learner's credentials.** gradus offers no sign-in to
+  claude.ai and does not read, store or pass on the credentials of Claude or
+  of another engine: the files of `~/.claude` and `~/.codex`, the keychain,
+  `CLAUDE_CODE_OAUTH_TOKEN`, the output of `claude setup-token`. It passes
+  the engine `HOME` and `CLAUDE_CONFIG_DIR` unchanged, so that the engine
+  finds its own sign-in, and never reads what lies behind them. The learner
+  signs in to the unmodified engine by its vendor's own flow.
 - **Do not hard-code pedagogy.** Code handles state, safety and execution. The
   model decides what to teach next, how to verify, and when to revisit. Do not
   add fixed schedules, fixed task formats or fixed scoring rules.
@@ -50,7 +61,10 @@ start screen with the mockup by snapshots, which leaves what differs in
 - **The journal is append-only.** Never rewrite or delete entries in
   `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside `workspace/`.
+  teacher's allowlist; file writes stay inside `workspace/`. An engine runs
+  with none of its own tools, only gradus's, in a directory of gradus's own;
+  if it shows any other tool, MCP server or plugin than entry 27 accepts, the
+  call is stopped.
 - **Ask before adding a dependency.** The harness is meant to stay thin.
 - **Exact versions only.** No `latest`, floating tags or ranges. Images are
   pinned by tag and digest, actions by SHA with the version beside it, a
@@ -58,8 +72,9 @@ start screen with the mockup by snapshots, which leaves what differs in
   or npm fetches at an exact version — `go install` or `go run` of
   `module@version`, `npm install` of `package@version` — needs no sha256 here:
   the Go checksum database and the registry's hash vouch for it.
-- **No secrets in the repository.** The learner's API key comes from the
-  environment, never from a committed file.
+- **No secrets in the repository.** A learner's API key comes from an
+  environment variable gradus names, never from a committed file, and gradus
+  passes it to its adapter explicitly; an engine is given none.
 
 ## Finishing a task
 

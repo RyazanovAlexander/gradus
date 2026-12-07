@@ -24,15 +24,22 @@ have passed since the report.
 
 gradus runs on the learner's machine and lets a model run commands and write
 files there. By design the model runs only the commands the teacher's
-allowlist names and writes only inside `workspace/`, the learner's API key
-leaves the machine only in the call to the LLM API, and the web panel is
-served to the local machine only. A way around any of these is a
-vulnerability:
+allowlist names and writes only inside `workspace/`; an engine the learner
+signed in to, such as Claude Code, runs with gradus's tools only and with its
+telemetry switched off; the learner's API key leaves the machine only in the
+call to the provider the learner chose; gradus never touches the credentials
+of the learner's engines, Claude Code or Codex; and the web panel is served
+to the local machine only. A
+way around any of these is a vulnerability:
 
 - a command run outside the allowlist, or a file written outside
   `workspace/`, by the model's output or by a teacher folder;
-- the learner's API key sent anywhere but to the LLM API, or written to the
-  journal, a log or the workspace;
+- an engine started by gradus with a tool or a plugin that is not gradus's
+  or accepted, or with its telemetry on;
+- the learner's API key sent anywhere but to the provider the learner chose,
+  or written to the journal, a log or the workspace;
+- the credentials of the learner's engines read, stored or passed on by
+  gradus;
 - the panel reached or driven from outside the machine, or by another site
   open in the learner's browser.
 

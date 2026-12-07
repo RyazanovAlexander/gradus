@@ -47,8 +47,10 @@ code: the same engine should later teach other subjects.
 4. **Bet on models improving.** LLM mistakes are tolerated today. The harness
    stays thin so that a better model gives a better tutor without a rewrite.
 5. **Local and single-user.** Everything runs on the learner's machine. The only
-   thing that leaves it is the LLM API call, made with the learner's own key.
-   There is no server.
+   thing that leaves it is the call to the model the learner chose: through
+   their own Claude Code or Codex under their subscription, or through an API
+   with their key; a local model leaves nothing. gradus never handles the
+   credentials of the learner's engines. There is no server.
 
 ## Core loop
 
@@ -73,7 +75,9 @@ The LLM is never called on file save or on a timer.
 
 ## Architecture
 
-Four layers, all on the learner's machine except the LLM API.
+Four layers, all on the learner's machine except the model the learner
+chose. Its call goes through the learner's own engine, Claude Code by
+default, or through an API (entry 27 of the decision log).
 
 ```
 1 · Learner
@@ -83,10 +87,10 @@ Four layers, all on the learner's machine except the LLM API.
         |  buttons down, SSE up
         v
 2 · Core (one Go process)
-    HTTP server and session  -->  Agent loop  -->  LLM client  <-->  LLM API
-                                      |                             (learner's key,
-                                      |  calls                       the only part
-                                      v                              off the machine)
+    HTTP server and session  -->  Agent loop  -->  LLM client  <-->  The model
+                                      |                             (the learner's
+                                      |  calls                       choice, the only
+                                      v                              part off the machine)
 3 · Tools and context
     State writes                 Context assembly          Execution and files
     verdict, graph_ops, lesson   teacher prompt, state,    run, read_file, write_file
@@ -126,9 +130,16 @@ The agent loop is the only place where the model runs.
 - **HTTP server and session**: serves the interface, receives button presses,
   streams updates over SSE, renders the state files.
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
-  is a short agent run with tools, not a single API request.
-- **LLM client**: a `Provider` interface with one adapter at the start
-  **(proposed)**.
+  is a short agent run with tools, not a single API request. With an API
+  adapter the loop is gradus's own; an engine runs its own loop, bounded by
+  gradus in turns and time (entry 27 of the decision log).
+- **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
+  engine — the learner's Claude Code by default, or Codex if its tools can
+  be locked — started one process per call, locked to gradus's tools, which
+  it reaches through an MCP server of gradus; or an API adapter on
+  `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
+  llama.cpp) or Anthropic's messages. The learner chooses by flags; with
+  none, Claude Code.
 
 ### Layer 3 · Tools and context
 
@@ -193,15 +204,15 @@ There is no fixed repetition schedule. In hierarchical subjects, later skills
 depend on earlier ones, so earlier material is revisited naturally. Explicit
 repetition happens when the LLM decides it is needed or when the learner asks.
 
-## Stack **(proposed but for the frontend; two choices are open, see below)**
+## Stack **(proposed but for the frontend, the agent loop and the LLM client)**
 
 | Layer | Choice | Alternative and when it is better |
 |---|---|---|
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
-| Agent loop | Own loop on top of the provider SDK | Eino or ADK Go |
-| LLM client | `Provider` interface, one adapter at the start | A second adapter for an OpenAI-compatible API, which also opens local models |
+| Agent loop | **Decided, entry 27:** an own loop for an API adapter; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
+| LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, Codex if its tools can be locked, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | Tool calls only (`verdict`, `graph_ops`, `lesson`) | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
 | State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
@@ -235,10 +246,12 @@ off; a done task moves to an archive under `docs/plan/`.
 
 ## Open questions
 
-1. **Agent loop: own, or Eino / ADK Go?** The recommendation is an own loop.
-   Eino is worth it only for its provider adapters if several providers are
-   needed from day one; ADK Go only if the first provider is Gemini.
-2. **Which LLM provider first?**
+1. **Agent loop: own, or Eino / ADK Go?** Decided on 2026-12-07, entry 27 of
+   the decision log: an own loop for an API adapter; an engine runs its own,
+   bounded by gradus. No framework.
+2. **Which LLM provider first?** Decided on 2026-12-07, entry 27: the
+   learner's own Claude Code by default; Codex, if its tools can be locked,
+   an OpenAI-compatible API and Anthropic's messages as the learner chooses.
 3. **htmx or an SPA?** Decided on 2026-12-07, entry 24 of the decision log:
    an SPA on React, built by Vite into the binary.
 4. **Starting level.** How the tutor determines what the learner already knows.
@@ -246,7 +259,10 @@ off; a done task moves to an archive under `docs/plan/`.
    four diagnostic tasks by binary search over the base graph, with everything
    below the found level marked "presumed mastered"), but it is not agreed.
 5. **The LLM call contract.** Exactly what goes into the context, the tool
-   schemas, and what the model returns. Not written yet.
+   schemas, and what the model returns. Not written yet. Its frame is entry
+   27: tools described once by JSON Schema, for every provider; the context
+   put together from the journal for every call; nothing only one provider
+   has.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first

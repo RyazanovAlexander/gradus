@@ -383,7 +383,7 @@ a goal.
 | Several courses, each a folder | One `state/` and one `workspace/` | DESIGN, "Layer 4 · Disk" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entry 12; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
-| The image is pulled, and a repository may be cloned | "The only network call is to the LLM API" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
+| The image is pulled, and a repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
 | The tutor answers the creation of a course, a message of the chat, a widget sent, «Проверить» and «Пропустить» | Called when the learner finishes a task; a question or "stuck" is proposed; "Only the buttons call the LLM" | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
 | The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside `workspace/`" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
 | The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
