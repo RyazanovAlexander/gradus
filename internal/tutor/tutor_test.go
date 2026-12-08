@@ -313,7 +313,12 @@ func TestEachEndOfACallIsWrittenWithItsOutcome(t *testing.T) {
 		OutcomeLocked:      &provider.LockError{Reason: "a tool that is not gradus's"},
 		OutcomeTurns:       provider.ErrTurns,
 		OutcomeTimeout:     provider.ErrTimeout,
-		OutcomeFailed:      &provider.FailedError{Detail: "it fell"},
+		OutcomeUnauthorized: fmt.Errorf("%w: 401 Unauthorized: Incorrect API key provided",
+			provider.ErrUnauthorized),
+		OutcomeRateLimited: fmt.Errorf("%w: 429 Too Many Requests", provider.ErrRateLimited),
+		OutcomeUnreachable: fmt.Errorf("%w: dial tcp 127.0.0.1:11434: connect: connection refused",
+			provider.ErrUnreachable),
+		OutcomeFailed: &provider.FailedError{Detail: "it fell"},
 	}
 	for want, err := range cases {
 		t.Run(string(want), func(t *testing.T) {

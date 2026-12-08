@@ -168,8 +168,9 @@ The agent loop is the only place where the model runs.
   be locked — started one process per call, locked to gradus's tools, which
   it reaches through an MCP server of gradus; or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
-  llama.cpp) or Anthropic's messages. The learner chooses by flags; with
-  none, Claude Code.
+  llama.cpp) or Anthropic's messages. The learner chooses by flags —
+  `-provider`, `-base-url`, `-model` — with the key of an API in
+  `GRADUS_API_KEY`; with no flag, Claude Code.
 
 ### Layer 3 · Tools and context
 

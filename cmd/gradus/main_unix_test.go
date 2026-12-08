@@ -12,9 +12,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -87,6 +89,9 @@ func TestASignalStopsTheServer(t *testing.T) {
 			if second := s.line(t); second != "The courses are kept in "+courses+"." {
 				t.Fatalf("the second line is %q, want the folder of courses", second)
 			}
+			if third := s.line(t); third != "The model is called through Claude Code, the learner's own." {
+				t.Fatalf("the third line is %q, want the provider", third)
+			}
 			response, err := http.Get(url)
 			if err != nil {
 				t.Fatal(err)
@@ -143,13 +148,15 @@ func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
 	}
 }
 
-func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
-	// No Claude Code on this machine: the call ends at once, and says so in the journal.
-	t.Setenv("PATH", t.TempDir())
+// aCourse starts gradus with the flags, makes a course through its API, waits for the call of the
+// model to end, stops gradus, and returns the lines gradus printed, the course's journal and what
+// gradus said on stderr.
+func aCourse(t *testing.T, args ...string) (lines []string, journal, stderr string) {
+	t.Helper()
 	courses := t.TempDir()
-	s := start(t, "-port", "0", "-courses", courses)
-	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
-	_ = s.line(t)
+	s := start(t, append([]string{"-port", "0", "-courses", courses}, args...)...)
+	lines = []string{s.line(t), s.line(t), s.line(t)}
+	url := strings.Fields(strings.TrimPrefix(lines[0], "gradus is at "))[0]
 
 	request, err := http.NewRequest(http.MethodPost, url+"api/courses", strings.NewReader(`{"request": "Go"}`))
 	if err != nil {
@@ -174,11 +181,8 @@ func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		journal := string(content)
+		journal = string(content)
 		if strings.Contains(journal, `"type":"call.ended"`) {
-			if !strings.Contains(journal, `"provider":"claude-code"`) || !strings.Contains(journal, `"outcome":"not-found"`) {
-				t.Errorf("the journal is\n%s", journal)
-			}
 			break
 		}
 		if time.Now().After(deadline) {
@@ -190,11 +194,71 @@ func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
 	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
-	stderr := s.exit(t)
+	stderr = s.exit(t)
 	if code := <-s.code; code != exitOK {
 		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
 	}
+	return lines, journal, stderr
+}
+
+func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
+	// No Claude Code on this machine: the call ends at once, and says so in the journal.
+	t.Setenv("PATH", t.TempDir())
+	_, journal, stderr := aCourse(t)
+	if !strings.Contains(journal, `"provider":"claude-code"`) || !strings.Contains(journal, `"outcome":"not-found"`) {
+		t.Errorf("the journal is\n%s", journal)
+	}
 	if !strings.Contains(stderr, "not installed") {
 		t.Errorf("stderr is %q, want it to say what to do", stderr)
+	}
+}
+
+// openAI is an OpenAI-compatible API that answers every call with "Привет!", as qwen3:8b, and
+// keeps the Authorization of the last request.
+func openAI(t *testing.T) (*httptest.Server, *atomic.Value) {
+	t.Helper()
+	auth := new(atomic.Value)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth.Store(r.Header.Get("Authorization"))
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"model":"qwen3:8b","choices":[{"index":0,"delta":{"content":"Привет!"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(server.Close)
+	return server, auth
+}
+
+func TestACourseCallsTheModelThroughAnOpenAICompatibleAPI(t *testing.T) {
+	server, auth := openAI(t)
+	t.Setenv("GRADUS_API_KEY", "")
+	lines, journal, _ := aCourse(t, "-provider", "openai", "-base-url", server.URL+"/v1", "-model", "qwen3")
+	if want := "The model is called through openai: qwen3 at " + server.URL + "/v1, with no key: GRADUS_API_KEY is not set."; lines[2] != want {
+		t.Errorf("the third line is %q, want %q", lines[2], want)
+	}
+	for _, want := range []string{`"provider":"openai"`, `"text":"Привет!"`, `"model":"qwen3:8b"`, `"outcome":"answered"`} {
+		if !strings.Contains(journal, want) {
+			t.Errorf("the journal has no %s:\n%s", want, journal)
+		}
+	}
+	if got := auth.Load(); got != "" {
+		t.Errorf("with no key the request has Authorization %q", got)
+	}
+}
+
+func TestTheKeyIsTakenFromItsVariable(t *testing.T) {
+	server, auth := openAI(t)
+	t.Setenv("GRADUS_API_KEY", " sk-test\n")
+	lines, journal, _ := aCourse(t, "-provider", "openai", "-base-url", server.URL+"/v1", "-model", "qwen3")
+	if !strings.HasSuffix(lines[2], ", with the key of GRADUS_API_KEY.") || strings.Contains(lines[2], "sk-test") {
+		t.Errorf("the third line is %q", lines[2])
+	}
+	if got := auth.Load(); got != "Bearer sk-test" {
+		t.Errorf("the request has Authorization %q", got)
+	}
+	if strings.Contains(journal, "sk-test") {
+		t.Errorf("the journal holds the key:\n%s", journal)
 	}
 }

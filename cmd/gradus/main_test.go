@@ -50,3 +50,56 @@ func TestArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
+	cases := []struct {
+		args []string
+		key  string
+		says string
+	}{
+		{[]string{"-provider", "gemini"}, "", `-provider is claude-code or openai, not "gemini"`},
+		{[]string{"-model", "opus"}, "", "-base-url and -model are for a provider of an API, not claude-code"},
+		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "not claude-code"},
+		{[]string{"-provider", "openai"}, "", "-provider openai needs -model NAME"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "localhost:11434"}, "", `-base-url takes http:// or https:// and a host, not "localhost:11434"`},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "ftp://host/v1"}, "", "-base-url takes"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "http:///v1"}, "", "-base-url takes"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "http://192.168.1.5:11434/v1"}, "sk-test", "plain http to another machine"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "http://:11434/v1"}, "", "-base-url takes"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://me:hunter2@llm.example/v1"}, "", "-base-url https://me:xxxxx@llm.example/v1 holds a name or a password: give the key in GRADUS_API_KEY instead"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://x.example/openai/v1?api-version=1"}, "", "holds a query or a fragment"},
+		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://x.example/v1#a"}, "", "holds a query or a fragment"},
+	}
+	for _, c := range cases {
+		t.Setenv("GRADUS_API_KEY", c.key)
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), append([]string{"-port", "0", "-courses", t.TempDir()}, c.args...), &stdout, &stderr); code != exitUsage {
+			t.Errorf("%q: the exit code is %d, want %d", c.args, code, exitUsage)
+		}
+		if !strings.Contains(stderr.String(), c.says) || stdout.Len() != 0 {
+			t.Errorf("%q: stderr is %q, want it to say %q; stdout is %q", c.args, stderr.String(), c.says, stdout.String())
+		}
+		if strings.Contains(stderr.String(), "sk-test") || strings.Contains(stderr.String(), "hunter2") {
+			t.Errorf("%q: stderr holds a secret: %q", c.args, stderr.String())
+		}
+	}
+}
+
+func TestTheProviderChosen(t *testing.T) {
+	cases := []struct {
+		choice
+		name, line string
+	}{
+		{choice{name: "claude-code", key: "sk-test"}, "claude-code", "The model is called through Claude Code, the learner's own."},
+		{choice{name: "openai", model: "gpt-5.1", key: "sk-test"}, "openai", "The model is called through openai: gpt-5.1 at https://api.openai.com/v1, with the key of GRADUS_API_KEY."},
+		{choice{name: "openai", model: "qwen3", baseURL: "http://localhost:11434/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://localhost:11434/v1, with the key of GRADUS_API_KEY."},
+		{choice{name: "openai", model: "qwen3", baseURL: "http://[::1]:8080/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://[::1]:8080/v1, with the key of GRADUS_API_KEY."},
+		{choice{name: "openai", model: "qwen3", baseURL: "http://192.168.1.5:11434/v1"}, "openai", "The model is called through openai: qwen3 at http://192.168.1.5:11434/v1, with no key: GRADUS_API_KEY is not set."},
+	}
+	for _, c := range cases {
+		p, line, err := chooseProvider(c.choice)
+		if err != nil || p.Name() != c.name || line != c.line {
+			t.Errorf("%+v is %v, %q, %v", c.choice, p, line, err)
+		}
+	}
+}

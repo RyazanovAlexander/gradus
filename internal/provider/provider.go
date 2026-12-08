@@ -116,6 +116,15 @@ var (
 	ErrTimeout = errors.New("the call ran out of its time")
 	// ErrTurns is a call that ran out of its turns before the model finished.
 	ErrTurns = errors.New("the call ran out of its turns")
+	// ErrUnauthorized is an API that refused the call for its key: none was given, or the one
+	// given is wrong or may not reach the model.
+	ErrUnauthorized = errors.New("the provider refused the key")
+	// ErrRateLimited is an API that refused the call for how often it is called, or for the
+	// account's quota.
+	ErrRateLimited = errors.New("the provider limits how often it is called")
+	// ErrUnreachable is an API whose server could not be connected to: not started, or not at the
+	// base URL.
+	ErrUnreachable = errors.New("the provider's server could not be reached")
 )
 
 // LockError is a call stopped because the engine showed the model something that is not

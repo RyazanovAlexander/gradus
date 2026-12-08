@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T21**, raised here by whoever
+was not done. The next free one: of a task — **T22**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -208,11 +208,12 @@ questions» 1, 2, 5, 7; [docs/DECISIONS.md](docs/DECISIONS.md): записи 7, 
 | [x] | T13 | Папка курса и журнал; запрос с начального экрана создаёт курс | агент | да | T12 |
 | [x] | T14 | Провайдер по умолчанию и подставной: интерфейс и адаптер Claude Code | агент | да | T11 |
 | [x] | T20 | Вызов модели в курсе и поток по SSE | агент | да | T13, T14 |
-| [ ] | T15 | Адаптеры API — OpenAI-совместимый и Anthropic — и выбор флагами | агент | да | T20 |
+| [x] | T15 | OpenAI-совместимый адаптер API и выбор флагами | агент | да | T20 |
+| [ ] | T21 | Адаптер API Anthropic Messages | агент | да | T15 |
 | [ ] | T16 | Экран чата курса и его сверка с макетом | агент | да | T20 |
 | [ ] | T17 | Виджеты и «Цель курса» | агент | да | T12, T16 |
 | [ ] | T19 | Codex — второй движок по подписке, если запирается | агент | да | T15 |
-| [ ] | T18 | Промпт тьютора и проба на настоящей модели | я + агент | да | T17, T19 |
+| [ ] | T18 | Промпт тьютора и проба на настоящей модели | я + агент | да | T17, T19, T21 |
 
 **Почему такой порядок.**
 
@@ -234,6 +235,9 @@ questions» 1, 2, 5, 7; [docs/DECISIONS.md](docs/DECISIONS.md): записи 7, 
   строится на готовом интерфейсе и проверяется подставным провайдером.
 - T15 после T20: выбор провайдера флагами ложится на путь, который
   подключает T20.
+- T15 и T21 раздельно: вместе — два адаптера с разбором потока, флаги и
+  новые исходы, больше одного ревью (правило 4). T15 вводит общую часть
+  адаптеров API, T21 только добавляет к ней второй формат.
 - T16 после T20: экрану нужен поток ответа, но не все провайдеры.
 - T17 после T16: виджеты — карточки в потоке чата.
 - T19 после T15 и отдельно: Codex — второй движок, и его запирание ещё не
@@ -243,30 +247,32 @@ questions» 1, 2, 5, 7; [docs/DECISIONS.md](docs/DECISIONS.md): записи 7, 
 
 ### Задачи
 
-#### T15. Адаптеры API и выбор флагами
+#### T21. Адаптер API Anthropic Messages
 
-**Цель.** Ученик выбирает провайдера флагами, и путь работает на каждом
-адаптере API.
+**Цель.** Ученик с ключом Anthropic или с локальной средой, которая
+отвечает на `/v1/messages`, выбирает `-provider anthropic`, и путь
+работает на нём.
 
-**Сделать.** Адаптеры на `net/http` по записи 27, с потоком и инструментами:
-OpenAI-совместимый (base URL, модель, ключ: OpenAI, OpenRouter, Ollama,
-llama.cpp) и Anthropic Messages по ключу. Свой цикл агента для них. Выбор
-флагами (провайдер, base URL, модель); без флагов — Claude Code. Ключ — из
-переменной окружения, которую называет gradus, и адаптеру — явно. Ученику
-видно, какой провайдер работает. Тесты на каждый адаптер без сети: сервер
-`httptest` с ответами обоих форматов.
+**Сделать.** Адаптер `internal/provider/anthropic` на общей части
+`internal/provider/api` — запрос, поток SSE, отказы и склейка реплик, — как
+`internal/provider/openai`: ключ в `x-api-key`, `anthropic-version`,
+`max_tokens`; события `message_start` (модель), `content_block_delta` с
+`text_delta`, `message_delta` (`stop_reason`), `message_stop`, `ping`,
+`error`. `-provider anthropic` в `cmd/gradus`, base URL по умолчанию —
+`https://api.anthropic.com`. Тесты без сети: сервер `httptest` с потоками
+формата.
 
-**Как проверить.** `just check` зелёный; руками: тот же курс на каждом
-провайдере, что есть у владельца, локальная модель в Ollama в их числе.
+**Как проверить.** `just check` зелёный; руками: тот же курс с ключом
+Anthropic владельца, если он есть, или на Ollama через её `/v1/messages`.
 
-**Разделы.** DECISIONS.md: запись 27; `docs/PROVIDERS.md`: «Local models»,
-«Go libraries over several providers»; AGENTS.md: «No secrets in the
-repository».
+**Разделы.** DECISIONS.md: запись 27 и её поправка о первом адаптере API,
+запись 29 — исходы API; `docs/PROVIDERS.md`: «Local models».
 
-**Не делать.** Экран «Настройки», файл настроек. Codex — T19.
+**Не делать.** Инструменты — T17. Codex — T19.
 
-**Решить при планировании.** Имена флагов и переменных ключей. Разделить на
-два адаптера, если вместе больше одного ревью (правило 4).
+**Решить при планировании.** Значение `max_tokens`. Перегрузка — 529 и
+`overloaded_error` в потоке: `failed` или `rate-limited`. Base URL с `/v1`
+или без, как у формата OpenAI.
 
 #### T16. Экран чата курса
 

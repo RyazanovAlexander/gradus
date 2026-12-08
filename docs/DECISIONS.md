@@ -791,6 +791,43 @@ was built:**
   gradus yet, the check takes no tool and no MCP server; gradus's own come
   with the change that brings its first tool.
 
+**Decided since by the owner, on 2026-12-08, when the first adapter of an
+API was built:**
+
+- **The flags**: `-provider claude-code|openai`, `claude-code` by default;
+  `-base-url`, by default `https://api.openai.com/v1`; `-model`, which an
+  API needs, since a model's name in the code ages. `-base-url` and `-model`
+  with Claude Code are refused. The adapter of Anthropic's messages adds
+  `anthropic`, a task of its own. gradus prints, when it starts, what the
+  model is called through: the provider, the model, the base URL, and
+  whether a key is given — never the key.
+- **The key** comes from `GRADUS_API_KEY`, one variable for whichever API a
+  run calls, so that a key goes only to the base URL of that run. With none,
+  the requests carry no key, as a local model needs. A key is not sent over
+  plain `http` to a host other than this machine: gradus refuses to start.
+  Nor is it sent anywhere but to the base URL: an adapter follows no
+  redirect, and a base URL with a name or a password, a query or a fragment
+  is refused. What a server says is written into the journal and onto the
+  terminal with the key, if it echoed it, redacted.
+  Rejected: a variable for each format, `GRADUS_OPENAI_API_KEY` and its
+  like — a key of OpenAI would go to OpenRouter or to any base URL of that
+  format; the vendors' own `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` — set
+  for other programs, and the latter is what an engine must not be given.
+- **The conversation in an API's messages.** Each learner's turn opens with
+  a line of its time; a tutor's turn is its text alone, so that the model
+  does not take to writing the time into its own. Turns of one role in a
+  row — a learner who wrote again after a call that failed — are one
+  message, each part with its time: Anthropic's format and the chat
+  templates of some local models take only roles that alternate. Today's
+  date, and how the times are given, close the system prompt.
+- **A call of an API** has the engine's time limit, 5 minutes. No limit of
+  tokens is sent to an OpenAI-compatible API: OpenAI has replaced
+  `max_tokens`, and a local runtime keeps its own. An answer cut off by a
+  limit of length, or stopped for another reason than its end, is written
+  and the call ends `failed`; a stream cut off before its end writes no
+  message. Until gradus gives the model a tool, a call is one request: the
+  limit of turns of gradus's own loop comes with the first tool.
+
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it.
@@ -980,6 +1017,14 @@ fills in the frame of the call that entry 27 sets.
   call, and its result and the answer to its widget will name its own
   `seq`: the format stays. A call cut off by a crash of gradus leaves its
   `call.started` with no `call.ended`.
+- **The outcomes of an API**, added on 2026-12-08 with its first adapter:
+  `unauthorized` — the key refused, or none given where one is needed (401,
+  403); `rate-limited` — the calls too frequent or the account's quota
+  spent (429); `unreachable` — no connection to the base URL, a local
+  runtime not started among them. Any other refusal of an API is `failed`,
+  with what the server said. Rejected: the refusal of a key as
+  `not-signed-in` and a server not reached as `not-found`, whose advice —
+  sign in to the program, install it — is wrong for an API.
 - **The context of a call** is put together from those entries:
   `course.created` and `message.sent` are the learner's turns,
   `call.message` the tutor's; the starts and ends of calls are no turn; an
