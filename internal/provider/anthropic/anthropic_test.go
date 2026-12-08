@@ -275,7 +275,7 @@ func TestARequestWithNoTurnIsNotSent(t *testing.T) {
 
 func TestTheDefaults(t *testing.T) {
 	a := New(Config{Model: "m"})
-	if a.Name() != "anthropic" || a.url != "https://api.anthropic.com/v1/messages" || a.timeout != 5*time.Minute || a.client == nil {
+	if a.Name() != "anthropic" || a.URL != "https://api.anthropic.com/v1/messages" || a.Timeout != 5*time.Minute || a.Client == nil {
 		t.Errorf("the defaults are %+v", a)
 	}
 }

@@ -151,9 +151,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	err = server.Serve(ctx, listener, tu)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
-		// the process exits, which would leave an engine running in a group of its own.
+		// the process exits, which would leave an engine running in a group of its own. ctx is
+		// stopped by then: the wait keeps its values, not its end, and has a time of its own.
 		stop()
-		waiting, cancel := context.WithTimeout(context.Background(), callsTimeout)
+		waiting, cancel := context.WithTimeout(context.WithoutCancel(ctx), callsTimeout)
 		defer cancel()
 		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting)))
 		return exitError

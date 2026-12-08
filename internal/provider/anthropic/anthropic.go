@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
@@ -37,44 +36,18 @@ const Version = "2026-10-21"
 const MaxTokens = 16000
 
 // Config is what a call is made with; a zero field takes its default.
-type Config struct {
-	// BaseURL is where the API is, the address before /v1/messages: by default DefaultBaseURL.
-	BaseURL string
-	// Model is the model asked for, by the provider's name of it.
-	Model string
-	// Key is the key sent in x-api-key; "" sends none, as a local model needs.
-	Key string
-	// Client sends the requests: by default api.Client, which follows no redirect.
-	Client *http.Client
-	// Timeout is how long a call may take: by default api.DefaultTimeout.
-	Timeout time.Duration
-}
+type Config = api.Config
 
 // API is an API of Anthropic's messages as a provider.
 type API struct {
-	url     string
-	model   string
-	key     string
-	client  *http.Client
-	timeout time.Duration
+	api.Adapter
 }
 
 var _ provider.Provider = (*API)(nil)
 
 // New is the API as config reaches it.
 func New(config Config) *API {
-	a := &API{url: config.BaseURL, model: config.Model, key: config.Key, client: config.Client, timeout: config.Timeout}
-	if a.url == "" {
-		a.url = DefaultBaseURL
-	}
-	a.url = strings.TrimSuffix(a.url, "/") + "/v1/messages"
-	if a.client == nil {
-		a.client = api.Client()
-	}
-	if a.timeout <= 0 {
-		a.timeout = api.DefaultTimeout
-	}
-	return a
+	return &API{Adapter: api.NewAdapter(config, DefaultBaseURL, "/v1/messages")}
 }
 
 // Name is "anthropic".
@@ -85,21 +58,7 @@ func (a *API) Name() string {
 // Call asks the API for the tutor's turn and gives what the model says as it says it: one request
 // a turn of the model, in gradus's own loop, api.Loop.
 func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
-	if err := req.Check(); err != nil {
-		return err
-	}
-	limited, cancel := context.WithTimeoutCause(ctx, a.timeout, provider.ErrTimeout)
-	defer cancel()
-	err := api.Loop(limited, req, a.conversation(req), emit)
-	switch {
-	case err == nil:
-		return nil
-	case ctx.Err() != nil:
-		return ctx.Err()
-	case errors.Is(context.Cause(limited), provider.ErrTimeout):
-		return provider.ErrTimeout
-	}
-	return err
+	return a.Run(ctx, req, func(req provider.Request) api.Format { return a.conversation(req) }, emit)
 }
 
 // messagesRequest is the body of a request: the model, the limit of tokens the format requires,
@@ -209,20 +168,20 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 	c.turns++
 	header := http.Header{}
 	header.Set("anthropic-version", Version)
-	if a.key != "" {
-		header.Set("x-api-key", a.key)
+	if a.Key != "" {
+		header.Set("x-api-key", a.Key)
 	}
-	resp, err := api.Send(ctx, a.client, api.Post{
-		URL:    a.url,
+	resp, err := api.Send(ctx, a.Client, api.Post{
+		URL:    a.URL,
 		Header: header,
-		Key:    a.key,
-		Body:   messagesRequest{Model: a.model, MaxTokens: MaxTokens, System: c.system, Messages: c.messages, Tools: c.tools, Stream: true},
+		Key:    a.Key,
+		Body:   messagesRequest{Model: a.Model, MaxTokens: MaxTokens, System: c.system, Messages: c.messages, Tools: c.tools, Stream: true},
 	})
 	if err != nil {
 		return api.Answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	s := &stream{emit: emit, model: a.model, key: a.key, at: map[int]*part{}}
+	s := &stream{emit: emit, model: a.Model, key: a.Key, at: map[int]*part{}}
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true

@@ -15,8 +15,6 @@
 package codex
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -172,21 +170,11 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	cmd := exec.CommandContext(running, path, e.args(f, tools)...)
 	cmd.Dir = f.work
 	cmd.Env = env
-	cmd.Stdin = strings.NewReader(prompt(req))
 	stderr := &engine.Tail{Limit: stderrLimit}
-	cmd.Stderr = stderr
-	cmd.WaitDelay = waitDelay
-	engine.OwnGroup(cmd)
-	stdout, err := cmd.StdoutPipe()
+	stdout, err := engine.Start(running, cmd, prompt(req), stderr, waitDelay, "Codex")
 	if err != nil {
-		return fmt.Errorf("start Codex: %w", err)
+		return err
 	}
-	if err := cmd.Start(); err != nil {
-		return &provider.FailedError{Detail: "start Codex: " + err.Error()}
-	}
-	// A process that left the group would keep the stream open past the call's end: once the call
-	// is stopped, its end of the pipe is closed, and the reading ends with it.
-	context.AfterFunc(running, func() { _ = stdout.Close() })
 
 	s := &stream{emit: emit, tools: tools, maxCalls: e.maxCalls, started: provider.Started{Model: e.model, Version: version}}
 	stopped := s.read(stdout)
@@ -325,20 +313,7 @@ func (e *Engine) signedOut(ctx context.Context, path string, f files, env []stri
 // read takes the stream line by line until the end of the turn, until it ends without one, or
 // until a line stops the call.
 func (s *stream) read(r io.Reader) error {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64<<10), maxLine)
-	for !s.ended && scanner.Scan() {
-		if len(bytes.TrimSpace(scanner.Bytes())) == 0 {
-			continue
-		}
-		if err := s.take(scanner.Bytes()); err != nil {
-			return err
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return &provider.FailedError{Detail: "read Codex's stream: " + err.Error()}
-	}
-	return nil
+	return engine.Read(r, maxLine, func() bool { return s.ended }, s.take, "Codex")
 }
 
 // failed is a call that ended without the end of its turn: the last error Codex gave in its stream,

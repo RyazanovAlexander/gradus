@@ -239,7 +239,7 @@ func TestARequestWithNoTurnIsNotSent(t *testing.T) {
 
 func TestTheDefaults(t *testing.T) {
 	a := New(Config{Model: "m"})
-	if a.Name() != "openai" || a.url != "https://api.openai.com/v1/chat/completions" || a.timeout != 5*time.Minute || a.client == nil {
+	if a.Name() != "openai" || a.URL != "https://api.openai.com/v1/chat/completions" || a.Timeout != 5*time.Minute || a.Client == nil {
 		t.Errorf("the defaults are %+v", a)
 	}
 }

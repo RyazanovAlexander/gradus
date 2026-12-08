@@ -10,8 +10,6 @@
 package claudecode
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -157,21 +155,11 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	cmd := exec.CommandContext(running, path, e.args(system, config, tools)...)
 	cmd.Dir = work
 	cmd.Env = env
-	cmd.Stdin = strings.NewReader(prompt(req))
 	stderr := &engine.Tail{Limit: stderrLimit}
-	cmd.Stderr = stderr
-	cmd.WaitDelay = waitDelay
-	engine.OwnGroup(cmd)
-	stdout, err := cmd.StdoutPipe()
+	stdout, err := engine.Start(running, cmd, prompt(req), stderr, waitDelay, "Claude Code")
 	if err != nil {
-		return fmt.Errorf("start Claude Code: %w", err)
+		return err
 	}
-	if err := cmd.Start(); err != nil {
-		return &provider.FailedError{Detail: "start Claude Code: " + err.Error()}
-	}
-	// A process that left the group would keep the stream open past the call's end: once the call
-	// is stopped, its end of the pipe is closed, and the reading ends with it.
-	context.AfterFunc(running, func() { _ = stdout.Close() })
 
 	s := &stream{emit: emit, tools: tools}
 	stopped := s.read(stdout)
@@ -272,20 +260,7 @@ func prompt(req provider.Request) string {
 // read takes the stream line by line until its result, until it ends without one, or until a
 // line stops the call.
 func (s *stream) read(r io.Reader) error {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64<<10), maxLine)
-	for !s.ended && scanner.Scan() {
-		if len(bytes.TrimSpace(scanner.Bytes())) == 0 {
-			continue
-		}
-		if err := s.take(scanner.Bytes()); err != nil {
-			return err
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return &provider.FailedError{Detail: "read Claude Code's stream: " + err.Error()}
-	}
-	return nil
+	return engine.Read(r, maxLine, func() bool { return s.ended }, s.take, "Claude Code")
 }
 
 // checkInstalled asks Claude Code its version, and refuses one older than gradus accepts. A
