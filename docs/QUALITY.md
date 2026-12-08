@@ -34,12 +34,12 @@ interface and starts gradus on 127.0.0.1.
 | `ci-test` | `go test -race`, with the coverage of every package written to `coverage/go.out` | a test fails or the race detector reports |
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
 | `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
-| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
+| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE`, with the report of go-licenses on `cmd/gradus` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
 | `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/`, `tools/screens/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check; the browser of `.devcontainer/Dockerfile` is not the one `playwright` of the lock drives: another tag of Playwright's image, or another revision of Chrome Headless Shell than playwright-core's `browsers.json` names, or `node_modules/` holds another `playwright` than the lock |
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
-| `ci-web-mockup` | builds the binary from the working tree and compares its start screen with the mockup's, `draft/mockup/Start.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen and its course's chat with the mockup's, `draft/mockup/Start.dc.html` and `Main.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
@@ -53,10 +53,17 @@ and fail without it; `ci-lint` fails too where there is a `go.mod` and
 Dependabot has no `gomod`, `ci-web-lint` where there is a `package.json` and
 it has no `npm`.
 
-**The comparison with the mockup.** `tools/screens/` draws the start screen of
-the binary and `Start.dc.html` of the mockup side by side in the same
-browser, at 1440 × 900, in each state it names: the start, the tooltip of
-each item of the rail, the panel open, an example chosen. No snapshot is
+**The comparison with the mockup.** `tools/screens/` draws each screen of
+the binary and of the mockup side by side in the same browser, at the size
+the mockup draws it at, its `$preview`, in each state it names. The start
+screen, against `Start.dc.html` at 1440 × 900: the start, the tooltip of
+each item of the rail, the panel open, an example chosen. The course's chat,
+against `Main.dc.html` at 1440 × 1340: the mockup's conversation, and a
+message typed in the field. For the chat gradus is started with
+`-provider openai` against `tools/screens/tutor.mjs`, an OpenAI-compatible
+API on 127.0.0.1 with no package that answers in the mockup's words, and
+with `-courses` in a temporary folder; the course is made from the start
+screen and the learner's message typed, as a learner does. No snapshot is
 kept: the mockup, served by `tools/mockup/`, is the reference. The page asks
 the network for nothing, so the mockup takes the system's font, as gradus
 does. The two must be the same to the pixel; where the owner decided that
@@ -82,11 +89,15 @@ of `licenses.json` names a package, or a prefix of names ended by `*`, the
 license it is let in under and the reason. It holds only for a tool of
 development, a package npm marks `dev` in the lock: a package the binary is
 built from fails under an exception too. Once the package's license is
-another, the exception no longer holds. `NOTICE` lists the packages the
-binary is built from — the `dependencies` of `package.json` and theirs,
-the packages npm does not mark `dev` in the lock — with the texts of their
-license files from `node_modules/`. It is committed: after such a package
-changes, `just notice` writes it anew. `licenses.json` names Chrome Headless
+another, the exception no longer holds. `NOTICE` lists what the binary is
+built from, each with the texts of its license files: first the Go libraries
+that go-licenses reports on `cmd/gradus`, gradus's own module left out, by
+the template `tools/licenses/go-report.tpl` and for linux/amd64 whatever the
+machine, since the libraries it names depend on the platform; then the npm
+packages — the `dependencies` of `package.json` and theirs, the packages npm
+does not mark `dev` in the lock — with their files from `node_modules/`. It
+is committed: after a Go module or such a package changes, `just notice`
+writes it anew. `licenses.json` names Chrome Headless
 Shell too, the browser below: it is no package of the lock, so the check
 matches the entry with none, and the entry is there so that every exception
 stands in one list.
@@ -107,7 +118,7 @@ Three workflows in `.github/workflows/`.
 
 | Workflow | Check | What it does | When |
 |---|---|---|---|
-| `ci.yml` | Secrets | gitleaks over the whole history of the commit | pull request, push to `main` |
+| `ci.yml` | Secrets | gitleaks over the whole history of the commit; `.gitleaksignore` names, by fingerprint and with the reason, the findings of old commits that are no secret | pull request, push to `main` |
 | `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile`, which pulls Playwright's image for the browser, and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
 | `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |

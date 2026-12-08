@@ -58,6 +58,22 @@ if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH/c
 fi
 '''
 
+# The report of go-licenses on the binary, for NOTICE: each Go library it is built from but gradus's
+# own module, with its version, its license and the file of its text, a line each, as
+# tools/licenses/go-report.tpl writes it, into $go_report, which is removed on exit. go-licenses is
+# built for the machine and run for linux/amd64, whatever the machine: the libraries it names depend
+# on the platform, and NOTICE has to be the same on every one. What it says besides reaches the
+# terminal only when it fails. The recipe sets $go_licenses first.
+go_report := '''
+go_report="$(mktemp)"
+go_report_log="$(mktemp)"
+trap 'rm -f "$go_report" "$go_report_log"' EXIT
+if ! go run -exec "env GOOS=linux GOARCH=amd64" "$go_licenses" report ./cmd/gradus --ignore "$(go list -m)" --template tools/licenses/go-report.tpl > "$go_report" 2> "$go_report_log"; then
+    cat "$go_report_log" >&2
+    exit 1
+fi
+'''
+
 # A recipe that needs Node fails where there is none, rather than passing with nothing run.
 no_node := '''
 if ! command -v node > /dev/null; then
@@ -82,6 +98,15 @@ check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint 
 [positional-arguments]
 run *args: build
     go run ./cmd/gradus "$@"
+
+# The check by hand of what an engine reaches (DECISIONS.md, entry 27): start gradus with
+# HTTPS_PROXY and HTTP_PROXY set to http://127.0.0.1:8159, and NO_PROXY and ALL_PROXY unset in
+# both cases, since a host NO_PROXY names goes past it; each host the engine asks for is a line on
+# the terminal. It listens only on this machine and decrypts nothing. Ctrl+C stops it.
+# Run the proxy that logs the hosts an engine reaches, on 127.0.0.1:8159 or -addr.
+[positional-arguments]
+proxy *args:
+    go run ./tools/hostlog "$@"
 
 # The packages already in node_modules/ are taken as they are: `npm ci` runs only where there are
 # none, so a run of gradus neither needs the network nor reinstalls them. ci-build always installs.
@@ -170,24 +195,34 @@ ci-licenses:
 # ALLOWED_LICENSES does not satisfy fails, unless it is a tool of development, which the lock marks
 # dev, and licenses.json names it with that very license and a reason. NOTICE, which lists the
 # packages the binary is built from with their license texts, must be what `just notice` writes
-# from the lock and node_modules/. The check is tools/licenses/main.ts, which Node runs itself.
+# from go-licenses' report on the binary, the lock and node_modules/. The check is
+# tools/licenses/main.ts, which Node runs itself.
 # Check the licenses of the npm packages, and that NOTICE is up to date.
 ci-web-licenses:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_module }}
+    {{ no_build }}
     {{ no_node }}
     {{ no_packages }}
-    node tools/licenses/main.ts check --allowed="{{ ALLOWED_LICENSES }}"
+    go_licenses="{{ GO_LICENSES }}"
+    {{ go_report }}
+    node tools/licenses/main.ts check --allowed="{{ ALLOWED_LICENSES }}" --go="$go_report"
 
-# NOTICE is committed: after a package of package.json's dependencies, or one of theirs, changes,
-# run this and commit what it writes, or ci-web-licenses fails.
-# Write NOTICE: the npm packages the binary is built from, with their license texts.
+# NOTICE is committed: after a Go module the binary is built from changes, or a package of
+# package.json's dependencies or one of theirs, run this and commit what it writes, or
+# ci-web-licenses fails.
+# Write NOTICE: the Go modules and the npm packages the binary is built from, with their license texts.
 notice:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_module }}
+    {{ no_build }}
     {{ no_node }}
     {{ no_packages }}
-    node tools/licenses/main.ts notice
+    go_licenses="{{ GO_LICENSES }}"
+    {{ go_report }}
+    node tools/licenses/main.ts notice --go="$go_report"
 
 # Biome by biome.json lints the interface, the check of the npm licenses and the comparison with the
 # mockup, and fails on a file it would format otherwise, a warning too. tsc checks the types and
@@ -266,14 +301,16 @@ mockup-test:
     {{ no_node }}
     node --test 'tools/mockup/test/*.test.mjs'
 
-# The start screen of gradus, the binary built here from the working tree, against
-# draft/mockup/Start.dc.html, which tools/mockup/ serves: both drawn at 1440 x 900 in the Chrome
-# Headless Shell of the image, with no network, in each state of tools/screens/screens.mjs. They must
+# The screens of gradus, the binary built here from the working tree — the start screen and the
+# course's chat — against draft/mockup/Start.dc.html and Main.dc.html, which tools/mockup/ serves:
+# each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
+# each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
+# answers in the mockup's words, and keeps its courses in a temporary folder. They must
 # be the same to the pixel, but where the owner decided that gradus departs from the mockup: those
 # departures are laid over the mockup. A state that differs leaves the two snapshots and their
 # difference in .screens/. No snapshot is kept: the mockup is the reference. The tests of the
 # comparison itself run with it.
-# Compare gradus's start screen with the interface mockup, by snapshots in the browser.
+# Compare gradus's screens with the interface mockup, by snapshots in the browser.
 ci-web-mockup:
     #!/usr/bin/env bash
     set -euo pipefail

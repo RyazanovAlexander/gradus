@@ -1,0 +1,476 @@
+// Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
+// entry 29) — the course created, a message of the learner and an answer to a widget — it puts the
+// context of the call together from the course's journal, calls the provider with the tools of
+// package widget, and writes into the journal what happened: the call started, each message of the
+// model, each call of a tool and its result, and how the call ended. A draft of the goal confirmed
+// is written too, and calls no model. Whoever watches a course is given the entries as they are
+// written, and between them the pieces of the text the model is writing and the share of the
+// learner's subscription that is used.
+//
+// A call runs in the context gradus was started with, not in that of the request that made it: a
+// tab closed does not end it, and only gradus stopping does (entry 27). A course has one call at a
+// time: a message, an answer or a confirmation sent while one runs is refused.
+package tutor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/teacher"
+)
+
+// The types of the entries of a call (entry 30: a new kind of event is a new type).
+const (
+	// TypeCallStarted is gradus's: a call of the model begun, what called it and the provider.
+	TypeCallStarted = "call.started"
+	// TypeCallMessage is the model's: a message it wrote, whole.
+	TypeCallMessage = "call.message"
+	// TypeCallEnded is gradus's: how the call ended, and the model and its version, once the
+	// provider said them.
+	TypeCallEnded = "call.ended"
+)
+
+// CallStarted is the data of TypeCallStarted: the seq of the entry that called the model, and the
+// provider's name.
+type CallStarted struct {
+	Cause    int64  `json:"cause"`
+	Provider string `json:"provider"`
+}
+
+// CallMessage is the data of TypeCallMessage: the seq of the call's TypeCallStarted, and the text.
+type CallMessage struct {
+	Call int64  `json:"call"`
+	Text string `json:"text"`
+}
+
+// CallEnded is the data of TypeCallEnded: the call's seq, the model and the version of the engine
+// if the provider said them, the outcome, and for one but OutcomeAnswered what the provider said.
+type CallEnded struct {
+	Call    int64   `json:"call"`
+	Model   string  `json:"model,omitempty"`
+	Version string  `json:"version,omitempty"`
+	Outcome Outcome `json:"outcome"`
+	Detail  string  `json:"detail,omitempty"`
+}
+
+// The errors of Create, Send and Watch, besides those of course.Store.
+var (
+	ErrBusy     = errors.New("the tutor is still answering: send the message once the answer is written")
+	ErrStopping = errors.New("gradus is stopping: no call of the model is started")
+)
+
+// Tutor calls the model in the learner's courses.
+type Tutor struct {
+	ctx      context.Context
+	store    *course.Store
+	provider provider.Provider
+	system   string
+	now      func() time.Time
+	logf     func(format string, args ...any)
+
+	calls sync.WaitGroup
+
+	mu       sync.Mutex
+	stopping bool
+	rooms    map[string]*room
+	quota    *provider.Quota
+}
+
+// room is what the tutor keeps of a course while gradus runs: its call, if one runs, the text of
+// the message the model is writing, and those who watch the course. Its lock is held over an
+// append to the journal and the sending of what was appended, so that a watcher that comes sees
+// every entry once, in order.
+type room struct {
+	mu       sync.Mutex
+	call     int64
+	partial  strings.Builder
+	watchers map[*Watch]struct{}
+}
+
+// New is the tutor of the courses of the store, calling the model through the provider. Its calls
+// run in ctx, and end once it is done.
+func New(ctx context.Context, store *course.Store, p provider.Provider) *Tutor {
+	return &Tutor{
+		ctx:      ctx,
+		store:    store,
+		provider: p,
+		system:   teacher.Prompt,
+		now:      time.Now,
+		logf:     log.Printf,
+		rooms:    map[string]*room{},
+	}
+}
+
+// Store is the store of the courses.
+func (t *Tutor) Store() *course.Store {
+	return t.store
+}
+
+func (t *Tutor) room(id string) *room {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r, ok := t.rooms[id]
+	if !ok {
+		r = &room{watchers: map[*Watch]struct{}{}}
+		t.rooms[id] = r
+	}
+	return r
+}
+
+// Create makes a course with the request, as course.Store.Create does, and calls the model on it.
+// Once the course is made, it is returned: a call that could not be started is said on the log,
+// and the learner's next message calls the model.
+func (t *Tutor) Create(request string) (course.Course, error) {
+	if err := t.open(); err != nil {
+		return course.Course{}, err
+	}
+	created, err := t.store.Create(request)
+	if err != nil {
+		return course.Course{}, err
+	}
+	r := t.room(created.ID)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// The course created is its journal's first entry.
+	t.startOrSay(created.ID, r, 1)
+	return created, nil
+}
+
+// Send writes the learner's message into the course's journal and calls the model on it. The
+// message is trimmed, and refused as course.CheckMessage says; it is refused with ErrBusy while a
+// call of the course runs, and then not written. Once the message is written, it is returned: a
+// call that could not be started is said on the log, and the next message calls the model.
+func (t *Tutor) Send(id, text string) (journal.Entry, error) {
+	text, err := course.CheckMessage(text)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	if !t.store.Has(id) {
+		return journal.Entry{}, course.ErrNotFound
+	}
+	r := t.room(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.call != 0 {
+		return journal.Entry{}, ErrBusy
+	}
+	if err := t.open(); err != nil {
+		return journal.Entry{}, err
+	}
+	entry, err := t.append(id, r, journal.Learner, course.TypeMessage, course.Message{Text: text})
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	t.startOrSay(id, r, entry.Seq)
+	return entry, nil
+}
+
+// Answer writes the learner's answer to the widget whose call of a tool is numbered tool into the
+// course's journal, and calls the model on it (entry 29). A widget may be answered, and answered
+// again, whenever no call runs. It is refused with widget.ErrNoWidget for a number that is no
+// scale, choice or free text shown, with widget.ErrBadAnswer for an answer that does not fit the
+// widget, and with ErrBusy while a call of the course runs; a refused answer is not written. Once
+// the answer is written, it is returned: a call that could not be started is said on the log.
+func (t *Tutor) Answer(id string, tool int64, answer json.RawMessage) (journal.Entry, error) {
+	return t.write(id, true, func(widgets *widget.Widgets) (string, any, error) {
+		call, err := widgets.Answerable(tool)
+		if err != nil {
+			return "", nil, err
+		}
+		kept, err := widget.CheckAnswer(call.Name, call.Input, answer)
+		if err != nil {
+			return "", nil, err
+		}
+		return widget.TypeAnswered, widget.Answered{Tool: tool, Answer: kept}, nil
+	})
+}
+
+// Confirm writes into the course's journal that the learner confirmed the draft of the goal whose
+// call of a tool is numbered tool. It calls no model: there is no route to build from the goal yet
+// (entry 29). Only the latest draft may be confirmed, and only once: an earlier one is refused
+// with widget.ErrNotLatest, one confirmed with widget.ErrConfirmed, a number that is no draft
+// shown with widget.ErrNoDraft, and any while a call of the course runs with ErrBusy, since the
+// call may draft another.
+func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
+	return t.write(id, false, func(widgets *widget.Widgets) (string, any, error) {
+		if err := widgets.Confirmable(tool); err != nil {
+			return "", nil, err
+		}
+		return widget.TypeConfirmed, widget.Confirmed{Tool: tool}, nil
+	})
+}
+
+// write writes the learner's entry that entryOf gives from the widgets of the course's journal, while
+// no call runs, and, if calls, calls the model on it.
+func (t *Tutor) write(id string, calls bool, entryOf func(*widget.Widgets) (string, any, error)) (journal.Entry, error) {
+	if !t.store.Has(id) {
+		return journal.Entry{}, course.ErrNotFound
+	}
+	r := t.room(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.call != 0 {
+		return journal.Entry{}, ErrBusy
+	}
+	if calls {
+		if err := t.open(); err != nil {
+			return journal.Entry{}, err
+		}
+	}
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	widgets, err := widget.Read(entries)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	typ, data, err := entryOf(widgets)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	entry, err := t.append(id, r, journal.Learner, typ, data)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	if calls {
+		t.startOrSay(id, r, entry.Seq)
+	}
+	return entry, nil
+}
+
+// input is the input of a call of a tool as the journal keeps it: JSON as the model gave it, an
+// empty one as an empty object, and one that is no JSON as a string of it, since an entry holds
+// JSON alone.
+func input(raw json.RawMessage) json.RawMessage {
+	switch {
+	case len(raw) == 0:
+		return json.RawMessage("{}")
+	case json.Valid(raw):
+		return raw
+	}
+	quoted, _ := json.Marshal(string(raw))
+	return quoted
+}
+
+// startOrSay starts the call caused by the entry, or says on the log why it could not; r's lock
+// is held. The entry that called the model stays in the journal with no call after it, and the
+// watchers are told that no call is under way: no entry says so.
+func (t *Tutor) startOrSay(id string, r *room, cause int64) {
+	if err := t.start(id, r, cause); err != nil {
+		t.logf("gradus: the model was not called in the course %s: %v — write to the tutor again", id, err)
+		r.send(Call{})
+	}
+}
+
+// open says whether a call may still be started.
+func (t *Tutor) open() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.stopping {
+		return ErrStopping
+	}
+	return nil
+}
+
+// append writes the entry into the course's journal and sends it to the course's watchers; r's
+// lock is held.
+func (t *Tutor) append(id string, r *room, by journal.Author, typ string, data any) (journal.Entry, error) {
+	entry, err := t.store.Append(id, by, typ, data)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	r.send(Entry{entry})
+	return entry, nil
+}
+
+// start writes the call started, caused by the entry, and runs it; r's lock is held.
+func (t *Tutor) start(id string, r *room, cause int64) error {
+	// The count of calls grows under the same lock as Wait stops it, so that Wait never misses one.
+	t.mu.Lock()
+	if t.stopping {
+		t.mu.Unlock()
+		return ErrStopping
+	}
+	t.calls.Add(1)
+	t.mu.Unlock()
+	entry, err := t.append(id, r, journal.Gradus, TypeCallStarted, CallStarted{Cause: cause, Provider: t.provider.Name()})
+	if err != nil {
+		t.calls.Done()
+		return err
+	}
+	r.call = entry.Seq
+	r.partial.Reset()
+	go t.run(id, r, entry.Seq)
+	return nil
+}
+
+// run is the call of the course numbered call, from the context to its end written.
+func (t *Tutor) run(id string, r *room, call int64) {
+	defer t.calls.Done()
+	c := &running{tutor: t, id: id, room: r, call: call}
+	err := c.do()
+	if err == nil {
+		err = c.lost
+	}
+	if err == nil && len(c.tools) > 0 {
+		// A provider gives the result of each call of a tool; the context of the next call makes
+		// one up for a call that has none, and this call did not go as it should.
+		err = &provider.FailedError{Detail: "the provider gave no result of a call of a tool the model made"}
+	}
+	c.end(err)
+}
+
+// running is a call under way.
+type running struct {
+	tutor   *Tutor
+	id      string
+	room    *room
+	call    int64
+	started provider.Started
+	// lost is the first failure to write what the model said or did into the journal, or a result
+	// of a tool the provider gave for no call of it: the call ends with it, since the journal no
+	// longer holds all of the call.
+	lost error
+	// tools are the seqs of the call's calls of tools by the ids the provider gave them, until
+	// their results are written.
+	tools map[string]int64
+}
+
+func (c *running) do() error {
+	t := c.tutor
+	entries, err := t.store.Entries(c.id)
+	if err != nil {
+		return err
+	}
+	req, err := request(entries, t.system, t.now())
+	if err != nil {
+		return err
+	}
+	return t.provider.Call(t.ctx, req, c.take)
+}
+
+// take is what the provider says during the call.
+func (c *running) take(event provider.Event) {
+	t, r := c.tutor, c.room
+	switch e := event.(type) {
+	case provider.Started:
+		c.started = e
+	case provider.Delta:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.partial.WriteString(e.Text)
+		r.send(Delta{Call: c.call, Text: e.Text})
+	case provider.Message:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.partial.Reset()
+		// Once a message is lost, none after it is written: the journal would hold the call's
+		// messages with a hole in them, and the next call would be given that conversation.
+		if c.lost != nil {
+			return
+		}
+		if _, err := t.append(c.id, r, journal.Model, TypeCallMessage, CallMessage{Call: c.call, Text: e.Text}); err != nil {
+			c.lost = fmt.Errorf("the model's message could not be written into the journal: %w", err)
+		}
+	case provider.ToolUse:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if c.lost != nil {
+			return
+		}
+		entry, err := t.append(c.id, r, journal.Model, widget.TypeTool, widget.ToolCall{Call: c.call, Name: e.Name, Input: input(e.Input)})
+		if err != nil {
+			c.lost = fmt.Errorf("the model's call of %s could not be written into the journal: %w", e.Name, err)
+			return
+		}
+		if c.tools == nil {
+			c.tools = map[string]int64{}
+		}
+		c.tools[e.ID] = entry.Seq
+	case provider.ToolResult:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if c.lost != nil {
+			return
+		}
+		tool, ok := c.tools[e.ID]
+		if !ok {
+			c.lost = fmt.Errorf("the provider gave a result of the call of a tool %q, which the model did not make", e.ID)
+			return
+		}
+		delete(c.tools, e.ID)
+		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: tool, Text: e.Text, Failed: e.Failed}); err != nil {
+			c.lost = fmt.Errorf("the result of a tool could not be written into the journal: %w", err)
+		}
+	case provider.Quota:
+		t.share(e)
+	}
+}
+
+// share keeps the quota as the last one gradus knows, and gives it to the watchers of every
+// course: it is the subscription's.
+func (t *Tutor) share(q provider.Quota) {
+	t.mu.Lock()
+	t.quota = &q
+	rooms := make([]*room, 0, len(t.rooms))
+	for _, r := range t.rooms {
+		rooms = append(rooms, r)
+	}
+	t.mu.Unlock()
+	for _, r := range rooms {
+		r.mu.Lock()
+		r.send(Quota{q})
+		r.mu.Unlock()
+	}
+}
+
+// end writes how the call ended, frees the course for the next one, and says on the log what the
+// learner can do about a call that did not answer.
+func (c *running) end(err error) {
+	t, r := c.tutor, c.room
+	outcome := outcomeOf(t.ctx, err)
+	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome}
+	if outcome != OutcomeAnswered {
+		ended.Detail = err.Error()
+		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice())
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.call = 0
+	r.partial.Reset()
+	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
+		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)
+		// No entry tells the watchers that the call ended: they are told so.
+		r.send(Call{})
+	}
+}
+
+// Wait stops the starting of calls and waits for those under way to end, which they do once the
+// context of the tutor is done. It gives up once ctx is done, and says so.
+func (t *Tutor) Wait(ctx context.Context) error {
+	t.mu.Lock()
+	t.stopping = true
+	t.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		t.calls.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("the calls of the model under way did not end: %w", ctx.Err())
+	}
+}

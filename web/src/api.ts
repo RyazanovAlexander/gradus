@@ -1,0 +1,240 @@
+// What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28 and 29): to
+// create one with the learner's request, to read one, to send the tutor a message, to answer a
+// widget, to confirm a draft of the goal, and to watch what happens in one. The server answers in
+// JSON, and an error as {"error": "…"}; it streams a course's events as server-sent events.
+
+import type { Answer } from './widget';
+
+/** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
+export type Course = {
+    id: string;
+    name: string;
+    created: string;
+};
+
+/** The server has no course with the id. */
+export class CourseNotFound extends Error {}
+
+/** The server refused or failed: its status and what it said. */
+export class ServerError extends Error {
+    constructor(
+        readonly status: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
+async function course(response: Response): Promise<Course> {
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isCourse(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+function isCourse(value: unknown): value is Course {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, name, created } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string' && typeof created === 'string';
+}
+
+/** Creates a course with the request; the server trims it and refuses an empty one. */
+export async function createCourse(request: string): Promise<Course> {
+    return course(
+        await fetch('/api/courses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ request }),
+        }),
+    );
+}
+
+/** Reads the course with the id. */
+export async function getCourse(id: string): Promise<Course> {
+    return course(await fetch(`/api/courses/${encodeURIComponent(id)}`));
+}
+
+/**
+ * The server refused, 409, and wrote nothing: the tutor is still answering, or the draft of the goal
+ * is replaced or confirmed already.
+ */
+export class TutorBusy extends ServerError {}
+
+/** Who wrote an entry of the journal (DECISIONS.md, entry 30). */
+export type Author = 'learner' | 'model' | 'gradus';
+
+/** An entry of a course's journal, as the stream gives it: its envelope, and data its type shapes. */
+export type Entry = {
+    seq: number;
+    at: string;
+    by: Author;
+    type: string;
+    data: Record<string, unknown>;
+};
+
+/** Sends the learner's message to the tutor; the server trims it and answers with the entry written. */
+export async function sendMessage(id: string, text: string): Promise<Entry> {
+    return post(id, 'messages', { text });
+}
+
+/**
+ * Sends the learner's answer to the widget whose call of a tool is numbered tool (DECISIONS.md,
+ * entry 29); the server checks it against the widget, writes it, and calls the tutor on it.
+ */
+export async function answerWidget(id: string, tool: number, answer: Answer): Promise<Entry> {
+    return post(id, 'answers', { tool, answer });
+}
+
+/**
+ * Confirms the draft of the goal whose call of a tool is numbered tool; the server writes it and
+ * calls no tutor. A draft replaced or confirmed already is refused, 409, as while the tutor answers.
+ */
+export async function confirmGoal(id: string, tool: number): Promise<Entry> {
+    return post(id, 'goal', { tool });
+}
+
+/** Posts the body as JSON to the course's path and returns the entry the server wrote. */
+async function post(id: string, path: string, body: unknown): Promise<Entry> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    const answer: unknown = await response.json().catch(() => null);
+    if (response.ok && isEntry(answer)) {
+        return answer;
+    }
+    const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 404) {
+        throw new CourseNotFound(message);
+    }
+    if (response.status === 409) {
+        throw new TutorBusy(response.status, message);
+    }
+    throw new ServerError(response.status, message);
+}
+
+/** One window of the learner's subscription: the share used, from 0 to 1, and when it resets. */
+export type Window = { name: string; used: number; resetsAt?: string };
+
+/** How much of the learner's subscription is used, as its engine last said it. */
+export type Quota = { status: string; windows: Window[] };
+
+/**
+ * What the stream of a course gives (DECISIONS.md, entry 29): an entry of the journal; the call
+ * under way when the stream began, 0 for none; a piece of the message the model is writing, or the
+ * whole of it so far; the share of the subscription. `lost` is the stream broken, which the browser
+ * opens again by itself; `closed`, broken for good, as for a course that is not there.
+ */
+export type StreamEvent =
+    | { kind: 'entry'; entry: Entry }
+    | { kind: 'call'; call: number }
+    | { kind: 'delta'; call: number; text: string }
+    | { kind: 'partial'; call: number; text: string }
+    | { kind: 'quota'; quota: Quota }
+    | { kind: 'lost' }
+    | { kind: 'closed' };
+
+/** Watches the course with the id, giving each event to `on`; returns how to stop. */
+export type Watch = (id: string, on: (event: StreamEvent) => void) => () => void;
+
+/** EventSource.CLOSED, which Node, where the logic is tested, does not define. */
+const closedState = 2;
+
+/** What watchCourse needs of an EventSource; a test gives its own. */
+export type Source = {
+    addEventListener(name: string, listener: (event: Event) => void): void;
+    close(): void;
+    readonly readyState: number;
+};
+
+/**
+ * Watches the course with the id through gradus's stream of its events. The browser comes again
+ * by itself when the stream breaks, with the id of the last entry it was given, and is given what
+ * it missed. An event whose data is not of its shape is passed over.
+ */
+export function watchCourse(
+    id: string,
+    on: (event: StreamEvent) => void,
+    open: (url: string) => Source = (url) => new EventSource(url),
+): () => void {
+    const source = open(`/api/courses/${encodeURIComponent(id)}/events`);
+    const listen = (name: string, take: (data: Record<string, unknown>) => StreamEvent | null) =>
+        source.addEventListener(name, (event: Event) => {
+            const data = parse((event as MessageEvent).data);
+            const taken = data === null ? null : take(data);
+            if (taken !== null) {
+                on(taken);
+            }
+        });
+    listen('entry', (data) => (isEntry(data) ? { kind: 'entry', entry: data } : null));
+    listen('call', (data) => (typeof data.call === 'number' ? { kind: 'call', call: data.call } : null));
+    for (const kind of ['delta', 'partial'] as const) {
+        listen(kind, (data) =>
+            typeof data.call === 'number' && typeof data.text === 'string'
+                ? { kind, call: data.call, text: data.text }
+                : null,
+        );
+    }
+    listen('quota', (data) => (isQuota(data) ? { kind: 'quota', quota: data } : null));
+    source.addEventListener('error', () => {
+        on({ kind: source.readyState === closedState ? 'closed' : 'lost' });
+    });
+    return () => source.close();
+}
+
+function parse(data: unknown): Record<string, unknown> | null {
+    if (typeof data !== 'string') {
+        return null;
+    }
+    try {
+        const value: unknown = JSON.parse(data);
+        return typeof value === 'object' && value !== null && !Array.isArray(value)
+            ? (value as Record<string, unknown>)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function isEntry(value: unknown): value is Entry {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { seq, at, by, type, data } = value as Record<string, unknown>;
+    return (
+        typeof seq === 'number' &&
+        typeof at === 'string' &&
+        (by === 'learner' || by === 'model' || by === 'gradus') &&
+        typeof type === 'string' &&
+        typeof data === 'object' &&
+        data !== null &&
+        !Array.isArray(data)
+    );
+}
+
+function isQuota(value: Record<string, unknown>): value is Quota {
+    return (
+        typeof value.status === 'string' &&
+        Array.isArray(value.windows) &&
+        value.windows.every((w: unknown) => {
+            if (typeof w !== 'object' || w === null) {
+                return false;
+            }
+            const { name, used, resetsAt } = w as Record<string, unknown>;
+            return (
+                typeof name === 'string' &&
+                typeof used === 'number' &&
+                (resetsAt === undefined || typeof resetsAt === 'string')
+            );
+        })
+    );
+}

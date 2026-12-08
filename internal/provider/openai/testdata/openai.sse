@@ -1,0 +1,12 @@
+: OPENROUTER PROCESSING
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817012,"model":"gpt-5.1-2026-11-13","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}],"usage":null,"obfuscation":"x"}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817012,"model":"gpt-5.1-2026-11-13","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":"Hi"},"logprobs":null,"finish_reason":null}],"usage":null,"obfuscation":"x"}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817012,"model":"gpt-5.1-2026-11-13","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}],"usage":null,"obfuscation":"x"}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817012,"model":"gpt-5.1-2026-11-13","choices":[],"usage":{"prompt_tokens":40,"completion_tokens":2,"total_tokens":42}}
+
+data: [DONE]
+

@@ -1,8 +1,9 @@
-// The check of the npm packages' licenses, which go-licenses does not see (DECISIONS.md, entry 24).
-// Node runs this TypeScript itself, with no package; the justfile calls it from the root:
+// The check of the npm packages' licenses, which go-licenses does not see (DECISIONS.md, entry 24),
+// and NOTICE. Node runs this TypeScript itself, with no package; the justfile calls it from the
+// root, with the report of go-licenses on the binary in a file:
 //
-//   node tools/licenses/main.ts check --allowed=MIT,ISC,...   ci-web-licenses
-//   node tools/licenses/main.ts notice                        just notice
+//   node tools/licenses/main.ts check --allowed=MIT,ISC,... --go=REPORT   ci-web-licenses
+//   node tools/licenses/main.ts notice --go=REPORT                        just notice
 //
 // check fails on a package of package-lock.json whose license the allowed ones do not satisfy and
 // licenses.json does not except, and on a NOTICE that is not what notice would write.
@@ -10,7 +11,16 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { checkLicenses, LICENSE_FILE, type Lock, parseExceptions, renderNotice, shippedPackages } from './licenses.ts';
+import {
+    checkLicenses,
+    LICENSE_FILE,
+    type Lock,
+    type NoticeEntry,
+    parseExceptions,
+    parseGoReport,
+    renderNotice,
+    shippedPackages,
+} from './licenses.ts';
 
 /** What a run says, and its exit code: 0 when all is well. */
 export interface Result {
@@ -18,17 +28,20 @@ export interface Result {
     readonly messages: readonly string[];
 }
 
-const USAGE = 'usage: main.ts check --allowed=LICENSE,... | main.ts notice';
+const USAGE = 'usage: main.ts check --allowed=LICENSE,... --go=REPORT | main.ts notice --go=REPORT';
 
 /** Runs the command of args in the repository at root. */
 export function run(args: readonly string[], root: string): Result {
     const [command, ...rest] = args;
+    const options = parseOptions(rest);
     try {
-        if (command === 'check' && rest.length === 1 && rest[0]?.startsWith('--allowed=')) {
-            return check(root, rest[0].slice('--allowed='.length));
+        const allowed = options?.get('allowed');
+        const go = options?.get('go');
+        if (command === 'check' && options?.size === 2 && allowed !== undefined && go !== undefined) {
+            return check(root, allowed, go);
         }
-        if (command === 'notice' && rest.length === 0) {
-            writeFileSync(join(root, 'NOTICE'), notice(root));
+        if (command === 'notice' && options?.size === 1 && go !== undefined) {
+            writeFileSync(join(root, 'NOTICE'), notice(root, go));
             return { code: 0, messages: ['NOTICE written'] };
         }
         return { code: 2, messages: [USAGE] };
@@ -37,7 +50,21 @@ export function run(args: readonly string[], root: string): Result {
     }
 }
 
-function check(root: string, allowedList: string): Result {
+/** The options --allowed= and --go= by name, each once; undefined for any other argument. */
+function parseOptions(args: readonly string[]): Map<string, string> | undefined {
+    const options = new Map<string, string>();
+    for (const arg of args) {
+        const match = /^--(allowed|go)=(.*)$/s.exec(arg);
+        const name = match?.[1];
+        if (name === undefined || options.has(name)) {
+            return undefined;
+        }
+        options.set(name, match?.[2] ?? '');
+    }
+    return options;
+}
+
+function check(root: string, allowedList: string, goReport: string): Result {
     const allowed = new Set(allowedList.split(',').map((license) => license.trim()));
     allowed.delete('');
     if (allowed.size === 0) {
@@ -51,7 +78,7 @@ function check(root: string, allowedList: string): Result {
     // A NOTICE that cannot be made is one problem more: the licenses found wrong are still said.
     let wanted: string | undefined;
     try {
-        wanted = notice(root);
+        wanted = notice(root, goReport);
     } catch (error) {
         problems.push((error as Error).message);
     }
@@ -73,9 +100,10 @@ function check(root: string, allowedList: string): Result {
     return { code: 0, messages: ['the licenses of the npm packages are allowed, and NOTICE is up to date'] };
 }
 
-/** NOTICE as the lock and the installed packages make it. */
-function notice(root: string): string {
-    const packages = shippedPackages(readJson(root, 'package-lock.json') as Lock).map((pkg) => {
+/** NOTICE as the report of the Go libraries, the lock and the installed packages make it. */
+function notice(root: string, goReport: string): string {
+    const go = goLibraries(goReport);
+    const npm = shippedPackages(readJson(root, 'package-lock.json') as Lock).map((pkg): NoticeEntry => {
         let files: string[];
         try {
             // Files alone: a folder named LICENSE holds no text to read.
@@ -93,9 +121,31 @@ function notice(root: string): string {
         const texts = files
             .sort((a, b) => Number(a > b) - Number(a < b))
             .map((file) => readFileSync(join(root, pkg.path, file), 'utf8'));
-        return { pkg, texts };
+        return { name: pkg.name, version: pkg.version, license: pkg.license, texts };
     });
-    return renderNotice(packages);
+    return renderNotice(go, npm);
+}
+
+/** The Go libraries of the report at the path, each with the texts of its license files, which the report names by their paths. */
+function goLibraries(path: string): NoticeEntry[] {
+    let report: string;
+    try {
+        report = readFileSync(path, 'utf8');
+    } catch (error) {
+        throw new Error(`the report of the Go modules cannot be read: ${(error as Error).message}`);
+    }
+    return parseGoReport(report).map(({ name, version, license, files }) => ({
+        name,
+        version,
+        license,
+        texts: files.map((file) => {
+            try {
+                return readFileSync(file, 'utf8');
+            } catch (error) {
+                throw new Error(`the license of ${name} ${version} cannot be read: ${(error as Error).message}`);
+            }
+        }),
+    }));
 }
 
 function readJson(root: string, file: string): unknown {

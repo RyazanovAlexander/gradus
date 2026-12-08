@@ -1,8 +1,8 @@
 // The start screen in Chromium, in the frame of the screens, whose stylesheet holds the colours:
-// the field, the examples that fill it, the button that sends nothing yet, the keyboard, and the look
-// as the stylesheet draws it.
+// the field, the examples that fill it, the button that sends the request, with fetch replaced, the
+// keyboard, and the look as the stylesheet draws it.
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { Frame } from './Frame';
 import { examples, Start } from './Start';
@@ -15,15 +15,28 @@ beforeEach(async () => {
 
 afterEach(async () => {
     cleanup();
+    vi.unstubAllGlobals();
     await userEvent.unhover(document.body);
 });
 
-const renderStart = () =>
-    render(
+// The start screen with fetch answering as given, by default with the course created, and the opening of
+// a page caught.
+const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
+
+function renderSending(answer: () => Promise<Response> = async () => Response.json(course, { status: 201 })) {
+    const fetch = vi.fn((_url: string, _init: { method: string; body: string }) => answer());
+    vi.stubGlobal('fetch', fetch);
+    const open = vi.fn();
+    const rendered = render(
         <Frame>
-            <Start />
+            <Start open={open} />
         </Frame>,
     );
+    return { ...rendered, fetch, open };
+}
+
+// Nothing the start screen does in a test leaves the page: a request sent opens nothing.
+const renderStart = () => renderSending();
 
 const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Что и зачем вы хотите изучить' });
 const send = () => screen.getByRole('button', { name: 'Начать курс' });
@@ -32,6 +45,8 @@ const example = (label: string) => screen.getByRole('button', { name: label });
 const textColour = 'rgb(236, 238, 241)';
 const secondaryColour = 'rgb(163, 171, 182)';
 const hoverColour = 'rgb(35, 39, 46)';
+const accentColour = 'rgb(242, 184, 102)';
+const pageColour = 'rgb(15, 17, 20)';
 
 describe('Start in the browser', () => {
     it('asks «Чему хотите научиться?» and shows an empty field with its placeholder', () => {
@@ -88,35 +103,112 @@ describe('Start in the browser', () => {
         }
     });
 
-    it('takes what is typed, and sends nothing on Enter', async () => {
-        renderStart();
-        const before = location.href;
-        await userEvent.type(field(), 'Хочу понять каналы в Go{Enter}');
-        expect(field().value).toBe('Хочу понять каналы в Go');
-        expect(document.activeElement).toBe(field());
-        expect(location.href).toBe(before);
-    });
-
-    it('shows «Начать курс», which takes the focus and does nothing, drawn muted', async () => {
-        renderStart();
-        const before = location.href;
-        await userEvent.click(example(examples[0].label));
+    it('shows «Начать курс» muted and sending nothing while the field is empty, or holds only spaces', async () => {
+        const { fetch, open } = renderSending();
         expect(send().getAttribute('aria-disabled')).toBe('true');
         expect(send().checkVisibility()).toBe(true);
         // Playwright waits for an element marked aria-disabled to be enabled before it clicks it.
         await userEvent.click(send(), { force: true });
+        await userEvent.type(field(), '   {Enter}');
+        expect(send().getAttribute('aria-disabled')).toBe('true');
         field().focus();
         await userEvent.tab();
         expect(document.activeElement).toBe(send());
         await userEvent.keyboard('{Enter}');
         await userEvent.keyboard(' ');
-        expect(field().value).toBe(examples[0].request);
-        expect(location.href).toBe(before);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
         const look = getComputedStyle(send());
         expect(look.backgroundColor).toBe(hoverColour);
         expect(look.color).toBe(secondaryColour);
         expect(look.cursor).toBe('default');
         expect(getComputedStyle(send().querySelector('svg') as SVGElement).strokeWidth).toBe('2px');
+    });
+
+    it('draws «Начать курс» amber, as the mockup does, once there is a request', async () => {
+        renderSending();
+        await userEvent.click(example(examples[0].label));
+        expect(send().getAttribute('aria-disabled')).toBe('false');
+        const look = getComputedStyle(send());
+        expect(look.backgroundColor).toBe(accentColour);
+        expect(look.color).toBe(pageColour);
+        expect(look.cursor).toBe('pointer');
+        await userEvent.clear(field());
+        expect(send().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('creates the course with the request by «Начать курс» and opens its chat', async () => {
+        const { fetch, open } = renderSending();
+        await userEvent.type(field(), '  Хочу понять каналы в Go ');
+        await userEvent.click(send());
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch).toHaveBeenCalledWith('/api/courses', expect.objectContaining({ method: 'POST' }));
+        expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: '  Хочу понять каналы в Go ' });
+    });
+
+    it('sends the request by Enter in the field', async () => {
+        const { fetch, open } = renderSending();
+        await userEvent.click(example(examples[1].label));
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: examples[1].request });
+    });
+
+    it('sends a request once, however often «Начать курс» is pressed while it is on its way', async () => {
+        let answer = (_: Response) => {};
+        const { fetch, open } = renderSending(() => new Promise<Response>((resolve) => (answer = resolve)));
+        await userEvent.type(field(), 'Go');
+        await userEvent.click(send());
+        expect(send().getAttribute('aria-disabled')).toBe('true');
+        await userEvent.click(send(), { force: true });
+        await userEvent.keyboard('{Enter}');
+        expect(fetch).toHaveBeenCalledTimes(1);
+        answer(Response.json(course, { status: 201 }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that the course was not created, and lets the request be sent again', async () => {
+        const { fetch, open } = renderSending(async () => Response.json({ error: 'disk full' }, { status: 500 }));
+        await userEvent.type(field(), 'Go');
+        await userEvent.click(send());
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toBe('Не удалось создать курс. Попробуйте ещё раз.');
+        expect(field().value).toBe('Go');
+        expect(send().getAttribute('aria-disabled')).toBe('false');
+        expect(open).not.toHaveBeenCalled();
+
+        fetch.mockImplementation(async () => Response.json(course, { status: 201 }));
+        await userEvent.click(send());
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('says that a request is too long, apart from other failures', async () => {
+        renderSending(async () => Response.json({ error: 'the request is longer than 16384 bytes' }, { status: 413 }));
+        await userEvent.type(field(), 'Go');
+        await userEvent.click(send());
+        expect((await screen.findByRole('alert')).textContent).toBe('Запрос слишком длинный: сократите его.');
+    });
+
+    it('can send again on the page the browser brings back from the chat by «Назад»', async () => {
+        const { fetch, open } = renderSending();
+        await userEvent.type(field(), 'Go');
+        await userEvent.click(send());
+        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+        expect(send().getAttribute('aria-disabled')).toBe('true');
+
+        // A page shown anew, not from the cache, changes nothing.
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+        await userEvent.click(send(), { force: true });
+        expect(fetch).toHaveBeenCalledTimes(1);
+
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        await vi.waitFor(() => expect(send().getAttribute('aria-disabled')).toBe('false'));
+        await userEvent.click(send());
+        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+        expect(fetch).toHaveBeenCalledTimes(2);
     });
 
     it('goes from the rail to the field, «Начать курс» and the examples, in that order, by Tab', async () => {

@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "properties": {
+    "subject": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+    "why": { "type": "string", "pattern": "\\S", "maxLength": 500 },
+    "term": { "type": "string", "pattern": "\\S", "maxLength": 300 },
+    "finish": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 300 },
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true
+    }
+  },
+  "required": ["subject", "why", "term", "finish"],
+  "additionalProperties": false
+}

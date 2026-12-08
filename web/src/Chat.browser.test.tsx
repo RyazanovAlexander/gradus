@@ -1,0 +1,518 @@
+// The course's chat in Chromium, in the frame of the screens: the course's name in its header, cut to
+// one line; the conversation as the stream of the course gives it, with the look of
+// draft/mockup/Main.dc.html; the field, closed while the tutor answers; what to do about a call that
+// ended without an answer; the share of the subscription; and what it says when the course is not
+// there or cannot be read. The stream and the server are the test's own.
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+
+import { type Course, CourseNotFound, type Entry, ServerError, type StreamEvent, TutorBusy } from './api';
+import { Chat, type Send } from './Chat';
+import css from './chat.css?raw';
+import { advice } from './conversation';
+import { Frame } from './Frame';
+
+beforeEach(async () => {
+    await page.viewport(1440, 900);
+});
+
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
+
+const course: Course = {
+    id: '2026-12-08-153012-k7f2',
+    name: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang. И ещё немного, чтобы строка точно не уместилась в шапке.',
+    created: '2026-12-08T15:30:12.345+03:00',
+};
+
+const at = '2026-12-08T15:30:12.345+03:00';
+const entry = (seq: number, type: string, data: Record<string, unknown>, by: Entry['by'] = 'gradus'): Entry => ({
+    seq,
+    at,
+    by,
+    type,
+    data,
+});
+
+const request = 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня.';
+const first = 'Чтобы не тратить время на знакомое, оцените, насколько уверенно вы владеете каждой темой.';
+
+/** A stream of the test's own: what the screen watches, and how the test gives it events. */
+function stream() {
+    let on: ((event: StreamEvent) => void) | null = null;
+    const stop = vi.fn();
+    const watch = vi.fn((_: string, listener: (event: StreamEvent) => void) => {
+        on = listener;
+        return stop;
+    });
+    const give = (...events: StreamEvent[]) =>
+        act(() => {
+            for (const event of events) {
+                if (on === null) {
+                    throw new Error('the screen watches no stream');
+                }
+                on(event);
+            }
+        });
+    const entries = (...list: Entry[]) => give(...list.map((each): StreamEvent => ({ kind: 'entry', entry: each })));
+    return { watch, stop, give, entries };
+}
+
+/** The course created and answered, as the stream gives it to a page that comes after. */
+const answered: [Entry, Entry, Entry, Entry] = [
+    entry(1, 'course.created', { request }, 'learner'),
+    entry(2, 'call.started', { cause: 1, provider: 'openai' }),
+    entry(3, 'call.message', { call: 2, text: first }, 'model'),
+    entry(4, 'call.ended', { call: 2, model: 'm', outcome: 'answered' }),
+];
+
+const renderChat = ({
+    read = async () => course,
+    send = vi.fn<Send>(),
+    watch = stream().watch,
+}: {
+    read?: (id: string) => Promise<Course>;
+    send?: Send;
+    watch?: ReturnType<typeof stream>['watch'];
+} = {}) =>
+    render(
+        <Frame>
+            <Chat id={course.id} read={read} watch={watch} send={send} />
+        </Frame>,
+    );
+
+/** The chat of a course, read, with its stream open. */
+async function opened(send: Send = vi.fn<Send>()) {
+    const s = stream();
+    renderChat({ watch: s.watch, send });
+    await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+    return s;
+}
+
+const title = () => screen.getByRole('heading', { level: 1 });
+const field = () => screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLInputElement;
+const sendButton = () => screen.getByRole('button', { name: 'Отправить' });
+const isOpen = () => field().getAttribute('aria-disabled') === 'false' && !field().readOnly;
+
+describe('Chat in the browser', () => {
+    it('reads the course by its id and shows its name in the header, on one line', async () => {
+        const read = vi.fn(async () => course);
+        renderChat({ read });
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(read).toHaveBeenCalledWith(course.id);
+        const look = getComputedStyle(title());
+        expect([look.fontSize, look.lineHeight, look.fontWeight]).toEqual(['17px', '24px', '600']);
+        expect(title().getBoundingClientRect().height).toBe(24);
+        expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+        expect(look.textOverflow).toBe('ellipsis');
+        expect(screen.getByRole('banner').contains(title())).toBe(true);
+        expect(screen.getByRole('main').textContent).toBe('');
+    });
+
+    it('says that a course is not there, and watches nothing', async () => {
+        const s = stream();
+        renderChat({
+            read: async () => {
+                throw new CourseNotFound('there is no such course');
+            },
+            watch: s.watch,
+        });
+        expect((await screen.findByText('Курс не найден.')).checkVisibility()).toBe(true);
+        expect(title().textContent).toBe('');
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(s.watch).not.toHaveBeenCalled();
+    });
+
+    it('says that the course could not be read', async () => {
+        renderChat({
+            read: async () => {
+                throw new Error('read the journal: line 1');
+            },
+        });
+        expect((await screen.findByRole('alert')).textContent).toBe('Не удалось открыть курс. Обновите страницу.');
+    });
+
+    it('reads the course from the server by default, and watches its stream', async () => {
+        const fetch = vi.fn(async () => Response.json(course));
+        vi.stubGlobal('fetch', fetch);
+        const opened: string[] = [];
+        vi.stubGlobal(
+            'EventSource',
+            class {
+                readyState = 0;
+                constructor(url: string) {
+                    opened.push(url);
+                }
+                addEventListener() {}
+                close() {}
+            },
+        );
+        render(<Chat id={course.id} />);
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(fetch).toHaveBeenCalledWith(`/api/courses/${course.id}`);
+        await vi.waitFor(() => expect(opened).toEqual([`/api/courses/${course.id}/events`]));
+    });
+
+    it('does not show a course that came after the page went to another', async () => {
+        let resolveFirst = (_: Course) => {};
+        const read = vi.fn((id: string) =>
+            id === 'first' ? new Promise<Course>((resolve) => (resolveFirst = resolve)) : Promise.resolve(course),
+        );
+        const { watch } = stream();
+        const { rerender } = render(<Chat id="first" read={read} watch={watch} />);
+        rerender(<Chat id={course.id} read={read} watch={watch} />);
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        resolveFirst({ ...course, name: 'старый' });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(title().textContent).toBe(course.name);
+    });
+
+    it('draws the conversation: the learner on the right in bubbles, the tutor on the left as text', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        const bubble = screen.getByText(request);
+        const tutor = screen.getByText(first);
+        const main = screen.getByRole('main');
+        expect(main.contains(bubble) && main.contains(tutor)).toBe(true);
+        const look = getComputedStyle(bubble);
+        expect([look.maxWidth, look.padding, look.borderRadius, look.backgroundColor]).toEqual([
+            '620px',
+            '12px 18px',
+            '22px',
+            'rgb(35, 39, 46)',
+        ]);
+        expect(bubble.getBoundingClientRect().right).toBeCloseTo(main.getBoundingClientRect().right - 24, 0);
+        expect(tutor.getBoundingClientRect().left).toBeCloseTo(main.getBoundingClientRect().left + 24, 0);
+        expect(getComputedStyle(tutor).whiteSpace).toBe('pre-wrap');
+        expect(bubble.compareDocumentPosition(tutor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(s.watch).toHaveBeenCalledWith(course.id, expect.any(Function));
+    });
+
+    it('keeps the line breaks of the tutor’s text, and draws no markup of it', async () => {
+        const s = await opened();
+        const text = 'Первая строка\n<b>вторая</b> строка';
+        await s.entries(answered[0], answered[1], entry(3, 'call.message', { call: 2, text }, 'model'));
+        const tutor = screen.getByText(/Первая строка/);
+        expect(tutor.textContent).toBe(text);
+        expect(tutor.querySelector('b')).toBeNull();
+        expect(tutor.getBoundingClientRect().height).toBe(44);
+    });
+
+    it('shows the message the model writes as it is written, and the message once written', async () => {
+        const s = await opened();
+        await s.entries(answered[0], answered[1]);
+        await s.give({ kind: 'call', call: 2 });
+        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        await s.give({ kind: 'delta', call: 2, text: 'Чтобы не ' }, { kind: 'delta', call: 2, text: 'тратить' });
+        expect(screen.getByText('Чтобы не тратить').checkVisibility()).toBe(true);
+        expect(screen.queryByText('Тьютор пишет…')).toBeNull();
+        await s.give({ kind: 'partial', call: 2, text: 'Чтобы не тратить время' });
+        expect(screen.getByText('Чтобы не тратить время').checkVisibility()).toBe(true);
+        await s.entries(answered[2]);
+        expect(screen.getAllByText(first)).toHaveLength(1);
+        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        await s.entries(answered[3]);
+        expect(screen.queryByText('Тьютор пишет…')).toBeNull();
+    });
+
+    it('keeps the field closed while the call runs, and opens it when the call ends', async () => {
+        const s = await opened();
+        // Until the stream says what runs, the field is closed.
+        expect(isOpen()).toBe(false);
+        await s.entries(answered[0], answered[1]);
+        await s.give({ kind: 'call', call: 2 });
+        expect(isOpen()).toBe(false);
+        expect(sendButton().getAttribute('aria-disabled')).toBe('true');
+        await s.entries(answered[2], answered[3]);
+        expect(isOpen()).toBe(true);
+    });
+
+    it('keeps the field closed between the learner’s message and the call it starts, and opens it when none started', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(entry(5, 'message.sent', { text: 'Ещё' }, 'learner'));
+        expect(isOpen()).toBe(false);
+        expect(screen.queryByText('Тьютор пишет…')).toBeNull();
+        await s.entries(entry(6, 'call.started', { cause: 5, provider: 'openai' }));
+        expect(isOpen()).toBe(false);
+        await s.entries(
+            entry(7, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(8, 'message.sent', { text: 'И ещё' }, 'learner'),
+        );
+        expect(isOpen()).toBe(false);
+        // The call could not start: no entry says so, the stream does.
+        await s.give({ kind: 'call', call: 0 });
+        expect(isOpen()).toBe(true);
+    });
+
+    it('opens the field when the stream says that a call a crash left without its end runs no more', async () => {
+        const s = await opened();
+        await s.entries(answered[0], answered[1]);
+        expect(isOpen()).toBe(false);
+        await s.give({ kind: 'call', call: 0 });
+        expect(isOpen()).toBe(true);
+        expect(screen.queryByText('Тьютор пишет…')).toBeNull();
+    });
+
+    it('closes the field while the stream is broken, and says when it is broken for good', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.give({ kind: 'lost' });
+        expect(isOpen()).toBe(false);
+        expect(screen.queryByRole('alert')).toBeNull();
+        await s.give({ kind: 'call', call: 0 });
+        expect(isOpen()).toBe(true);
+        await s.give({ kind: 'closed' });
+        expect(isOpen()).toBe(false);
+        expect(screen.getByRole('alert').textContent).toBe('Связь с gradus потеряна. Обновите страницу.');
+    });
+
+    it('draws an entry given again once, as a stream that comes back may give it', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.entries(answered[0], answered[2]);
+        expect(screen.getAllByText(request)).toHaveLength(1);
+        expect(screen.getAllByText(first)).toHaveLength(1);
+    });
+
+    for (const outcome of [
+        'not-found',
+        'not-signed-in',
+        'too-old',
+        'locked',
+        'turns',
+        'timeout',
+        'unauthorized',
+        'rate-limited',
+        'unreachable',
+        'stopped',
+        'failed',
+        'something-new',
+    ]) {
+        it(`says what to do about a call that ended ${outcome}, and what the provider said`, async () => {
+            const s = await opened();
+            await s.entries(
+                answered[0],
+                answered[1],
+                entry(3, 'call.ended', { call: 2, outcome, detail: 'what the provider said' }),
+            );
+            const line = screen.getByText(advice(outcome));
+            expect(line.checkVisibility()).toBe(true);
+            expect(getComputedStyle(line).color).toBe('rgb(163, 171, 182)');
+            const detail = screen.getByText('what the provider said');
+            expect(line.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(getComputedStyle(detail).fontSize).toBe('13px');
+            await s.give({ kind: 'call', call: 0 });
+            expect(isOpen()).toBe(true);
+        });
+    }
+
+    it('draws no detail where the provider said nothing', async () => {
+        const s = await opened();
+        await s.entries(answered[0], answered[1], entry(3, 'call.ended', { call: 2, outcome: 'timeout' }));
+        const line = screen.getByText(advice('timeout'));
+        expect(line.parentElement?.childElementCount).toBe(1);
+    });
+
+    it('shows the share of the subscription over the field once it comes, and none before', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+        await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'five_hour', used: 0.42 }] } });
+        const line = screen.getByText('Подписка: 5 часов — 42 %');
+        expect(line.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(getComputedStyle(line).fontSize).toBe('13px');
+        expect(screen.getByRole('main').contains(line)).toBe(false);
+        await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [] } });
+        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+    });
+
+    it('draws the field as the mockup does, with «Отправить» muted while it is empty', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(field().placeholder).toBe('Напишите тьютору');
+        expect(getComputedStyle(field()).fontSize).toBe('16px');
+        const box = field().parentElement as HTMLElement;
+        const look = getComputedStyle(box);
+        expect([look.borderRadius, look.backgroundColor, look.padding]).toEqual([
+            '32px',
+            'rgb(28, 32, 38)',
+            '8px 8px 8px 24px',
+        ]);
+        expect(sendButton().getAttribute('aria-disabled')).toBe('true');
+        expect(getComputedStyle(sendButton()).backgroundColor).toBe('rgb(35, 39, 46)');
+        await userEvent.type(field(), '   ');
+        expect(sendButton().getAttribute('aria-disabled')).toBe('true');
+        await userEvent.type(field(), 'Когда?');
+        expect(sendButton().getAttribute('aria-disabled')).toBe('false');
+        expect(getComputedStyle(sendButton()).backgroundColor).toBe('rgb(242, 184, 102)');
+        expect(sendButton().getBoundingClientRect().width).toBe(48);
+    });
+
+    it('sends the message by Enter, empties the field, and keeps it closed until the stream gives the call', async () => {
+        let done = (_: Entry) => {};
+        const send = vi.fn<Send>(() => new Promise<Entry>((resolve) => (done = resolve)));
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.type(field(), 'Пишу сервисы на Go{Enter}');
+        expect(send).toHaveBeenCalledWith(course.id, 'Пишу сервисы на Go');
+        expect(isOpen()).toBe(false);
+        // A second press while the message is on its way sends nothing.
+        await userEvent.keyboard('{Enter}');
+        expect(send).toHaveBeenCalledTimes(1);
+        const sent = entry(5, 'message.sent', { text: 'Пишу сервисы на Go' }, 'learner');
+        await act(async () => done(sent));
+        expect(field().value).toBe('');
+        expect(isOpen()).toBe(false);
+        // The bubble comes from the stream, not before.
+        expect(screen.queryByText('Пишу сервисы на Go')).toBeNull();
+        await s.entries(sent, entry(6, 'call.started', { cause: 5, provider: 'openai' }));
+        expect(screen.getByText('Пишу сервисы на Go').checkVisibility()).toBe(true);
+        expect(isOpen()).toBe(false);
+        // The focus stays in the field while it is closed, and the learner writes on once it opens.
+        expect(document.activeElement).toBe(field());
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        expect(isOpen()).toBe(true);
+        expect(document.activeElement).toBe(field());
+    });
+
+    it('sends the message by «Отправить», and sends nothing from an empty field', async () => {
+        const send = vi.fn<Send>(async () => entry(5, 'message.sent', { text: 'Когда?' }, 'learner'));
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.click(sendButton(), { force: true });
+        await userEvent.type(field(), '{Enter}');
+        expect(send).not.toHaveBeenCalled();
+        await userEvent.type(field(), 'Когда?');
+        await userEvent.click(sendButton());
+        expect(send).toHaveBeenCalledWith(course.id, 'Когда?');
+    });
+
+    it('lets nothing be typed into the field while the tutor answers', async () => {
+        const s = await opened();
+        await s.entries(answered[0], answered[1]);
+        await s.give({ kind: 'call', call: 2 });
+        await userEvent.type(field(), 'Ещё', { skipClick: false });
+        expect(field().value).toBe('');
+        expect(getComputedStyle(field()).color).toBe('rgb(163, 171, 182)');
+    });
+
+    for (const [name, error, said] of [
+        ['the tutor still answers', new TutorBusy(409, 'busy'), 'Тьютор ещё отвечает: напишите, когда он закончит.'],
+        ['the message is too long', new ServerError(413, 'long'), 'Сообщение слишком длинное: сократите его.'],
+        ['the server fails', new ServerError(500, 'disk'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],
+        ['the network fails', new TypeError('Failed to fetch'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],
+    ] as const) {
+        it(`says so under the field when ${name}, keeps the message, and sends again`, async () => {
+            const send = vi.fn<Send>(async () => {
+                throw error;
+            });
+            const s = await opened(send);
+            await s.entries(...answered);
+            await s.give({ kind: 'call', call: 0 });
+            await userEvent.type(field(), 'Когда?{Enter}');
+            const alert = await screen.findByRole('alert');
+            expect(alert.textContent).toBe(said);
+            expect(field().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(field().value).toBe('Когда?');
+            expect(isOpen()).toBe(true);
+            send.mockImplementation(async () => entry(5, 'message.sent', { text: 'Когда?' }, 'learner'));
+            await userEvent.type(field(), '{Enter}');
+            await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+            expect(send).toHaveBeenCalledTimes(2);
+        });
+    }
+
+    it('takes a message whose answer was lost for sent once the stream gives it', async () => {
+        const send = vi.fn<Send>(async () => {
+            throw new TypeError('Failed to fetch');
+        });
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.type(field(), ' Когда? {Enter}');
+        expect((await screen.findByRole('alert')).textContent).toBe(
+            'Не удалось отправить сообщение. Попробуйте ещё раз.',
+        );
+        // Another message of the same words, from before, says nothing.
+        await s.entries(entry(5, 'message.sent', { text: 'Когда' }, 'learner'));
+        expect(field().value).toBe(' Когда? ');
+        await s.entries(entry(6, 'message.sent', { text: 'Когда?' }, 'learner'));
+        expect(field().value).toBe('');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps a message the server refused, whatever the stream gives', async () => {
+        const send = vi.fn<Send>(async () => {
+            throw new CourseNotFound('there is no such course');
+        });
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.type(field(), 'Когда?{Enter}');
+        await screen.findByRole('alert');
+        await s.entries(entry(5, 'message.sent', { text: 'Когда?' }, 'learner'));
+        expect(field().value).toBe('Когда?');
+        expect(screen.getByRole('alert').checkVisibility()).toBe(true);
+    });
+
+    it('follows the message being written as it grows, unless the learner has scrolled back', async () => {
+        const s = await opened();
+        const many: Entry[] = [answered[0]];
+        for (let seq = 2; seq <= 40; seq++) {
+            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
+        }
+        await s.entries(...many, entry(41, 'call.started', { cause: 40, provider: 'openai' }));
+        await s.give({ kind: 'call', call: 41 }, { kind: 'delta', call: 41, text: 'Строка' });
+        await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
+        const bottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
+        await vi.waitFor(() => expect(bottom()).toBe(true));
+        await s.give({ kind: 'delta', call: 41, text: '\nещё\nи ещё\nи ещё одна' });
+        await vi.waitFor(() => expect(bottom()).toBe(true));
+        window.scrollTo({ top: 0 });
+        await vi.waitFor(() => expect(window.scrollY).toBe(0));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await s.give({ kind: 'delta', call: 41, text: '\nи последняя' });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(window.scrollY).toBe(0);
+    });
+
+    it('keeps the field in sight at the bottom of the window, and brings the newest message into sight', async () => {
+        const s = await opened();
+        const many: Entry[] = [answered[0]];
+        for (let seq = 2; seq <= 40; seq++) {
+            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
+        }
+        await s.entries(...many);
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
+        const last = screen.getByText('Сообщение 40').getBoundingClientRect();
+        const box = (field().parentElement as HTMLElement).getBoundingClientRect();
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(last.bottom).toBeLessThanOrEqual(box.top);
+        window.scrollTo({ top: 0 });
+    });
+
+    it('stops watching the stream when it goes', async () => {
+        const s = stream();
+        const { unmount } = renderChat({ watch: s.watch });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        unmount();
+        expect(s.stop).toHaveBeenCalled();
+    });
+
+    it('takes nothing from another address in its styles, and loads no font', () => {
+        expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+});

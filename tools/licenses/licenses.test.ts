@@ -8,6 +8,7 @@ import {
     packageName,
     parseExceptions,
     parseExpression,
+    parseGoReport,
     renderNotice,
     satisfies,
     shippedPackages,
@@ -282,26 +283,55 @@ describe('LICENSE_FILE', () => {
     });
 });
 
-describe('renderNotice', () => {
-    it('names each package and gives its texts with LF line ends', () => {
-        const notice = renderNotice([
+describe('parseGoReport', () => {
+    it('takes a library once, its licenses joined, sorted by name and version', () => {
+        const report = [
+            'golang.org/x/sys/cpu\tv0.44.0\tBSD-3-Clause\t/m/sys/LICENSE',
+            '',
+            'github.com/modelcontextprotocol/go-sdk\tv1.9.0\tMIT\t/m/sdk/LICENSE',
+            'github.com/modelcontextprotocol/go-sdk\tv1.9.0\tApache-2.0\t/m/sdk/LICENSE',
+            '',
+        ].join('\n');
+        expect(parseGoReport(report)).toEqual([
             {
-                pkg: { path: 'node_modules/a', name: 'a', version: '1.0.0', license: 'MIT' },
-                texts: ['MIT License\r\n\r\nCopyright A\r\n\r\n'],
+                name: 'github.com/modelcontextprotocol/go-sdk',
+                version: 'v1.9.0',
+                license: 'Apache-2.0 AND MIT',
+                files: ['/m/sdk/LICENSE'],
             },
-            {
-                pkg: { path: 'node_modules/b', name: 'b', version: '2.0.0', license: 'MIT OR Apache-2.0' },
-                texts: ['Apache text\n', 'MIT text'],
-            },
+            { name: 'golang.org/x/sys/cpu', version: 'v0.44.0', license: 'BSD-3-Clause', files: ['/m/sys/LICENSE'] },
         ]);
+    });
+
+    it('is empty for an empty report', () => {
+        expect(parseGoReport('')).toEqual([]);
+    });
+
+    it.each(['a\tv1\tMIT', 'a\tv1\tMIT\t/f\tmore', 'a\t\tMIT\t/f'])('refuses the line %j', (line) => {
+        expect(() => parseGoReport(line)).toThrow('a line that is not a name, a version, a license and a file');
+    });
+});
+
+describe('renderNotice', () => {
+    it('names each Go library, then each package, and gives its texts with LF line ends', () => {
+        const notice = renderNotice(
+            [{ name: 'golang.org/x/sync', version: 'v0.20.0', license: 'BSD-3-Clause', texts: ['BSD text'] }],
+            [
+                { name: 'a', version: '1.0.0', license: 'MIT', texts: ['MIT License\r\n\r\nCopyright A\r\n\r\n'] },
+                { name: 'b', version: '2.0.0', license: 'MIT OR Apache-2.0', texts: ['Apache text\n', 'MIT text'] },
+            ],
+        );
         const rule = '='.repeat(80);
         expect(notice.startsWith('gradus\n\n')).toBe(true);
+        expect(notice).toContain(
+            `\n\n${rule}\ngolang.org/x/sync v0.20.0 — BSD-3-Clause\n${rule}\n\nBSD text\n\n${rule}\na 1.0.0`,
+        );
         expect(notice).toContain(`\n\n${rule}\na 1.0.0 — MIT\n${rule}\n\nMIT License\n\nCopyright A\n\n${rule}\n`);
         expect(notice.endsWith(`b 2.0.0 — MIT OR Apache-2.0\n${rule}\n\nApache text\n\nMIT text\n`)).toBe(true);
         expect(notice).not.toContain('\r');
     });
 
-    it('is the opening alone with no package', () => {
-        expect(renderNotice([])).toMatch(/^gradus\n[^=]*out of date\.\n$/);
+    it('is the opening alone with nothing to name', () => {
+        expect(renderNotice([], [])).toMatch(/^gradus\n[^=]*out of date\.\n$/);
     });
 });

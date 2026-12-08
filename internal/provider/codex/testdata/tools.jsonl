@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a25669-7890-7cc2-88bd-08134db2a775"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_0","type":"mcp_tool_call","server":"gradus","tool":"ask_text","arguments":{"title":"What do you know about Go?"},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"mcp_tool_call","server":"gradus","tool":"ask_text","arguments":{"title":"What do you know about Go?"},"result":{"content":[{"type":"text","text":"The field is shown to the learner. Their answer comes as a later turn of theirs."}],"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"gradus","version":""}},"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Hello from the mock."}}
+{"type":"turn.completed","usage":{"input_tokens":2,"cached_input_tokens":0,"cache_write_input_tokens":0,"output_tokens":2,"reasoning_output_tokens":0}}

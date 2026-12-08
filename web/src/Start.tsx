@@ -5,13 +5,16 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// Sending a request is not decided yet (draft/mockup/README.md, "What is open", 1): «Начать курс»
-// is shown, takes the focus and does nothing. It is a button marked aria-disabled, drawn muted as the
-// unavailable items of the frame are, and the field is in no form, so Enter sends nothing either.
-import { useId, useRef, useState } from 'react';
+// Sending the request, by «Начать курс» or by Enter, creates a course and opens its chat
+// (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, «Начать курс»
+// is marked aria-disabled and drawn muted, by the owner's decision; with a request it is amber, as
+// in the mockup. A request that fails says so under the field, where the mockup has nothing; the
+// page brought back from the chat by «Назад» can send again.
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import './start.css';
+import { createCourse, ServerError } from './api';
 import { ExampleIcon, SendIcon } from './icons';
 
 /**
@@ -35,10 +38,37 @@ export const examples = [
     },
 ] as const;
 
-export function Start() {
+/** The page of a course's chat, which the server gives at this path. */
+export const chatPath = (id: string) => `/courses/${encodeURIComponent(id)}`;
+
+/** Goes to the page at the path: by default the browser loads it, as a link would. */
+export type Open = (path: string) => void;
+
+const openPage: Open = (path) => window.location.assign(path);
+
+export function Start({ open = openPage }: { open?: Open }) {
     const [request, setRequest] = useState('');
+    const [sending, setSending] = useState(false);
+    // What went wrong with the last request, or null.
+    const [failure, setFailure] = useState<string | null>(null);
+    // A second press while the first request is on its way sends nothing: the state may not have
+    // been drawn yet when it comes.
+    const busy = useRef(false);
     const field = useId();
     const input = useRef<HTMLInputElement>(null);
+    const unavailable = request.trim() === '' || sending;
+    // The page the browser brings back by «Назад» from the chat is the one that sent the request,
+    // kept whole in its cache: it can send again.
+    useEffect(() => {
+        const restore = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                busy.current = false;
+                setSending(false);
+            }
+        };
+        window.addEventListener('pageshow', restore);
+        return () => window.removeEventListener('pageshow', restore);
+    }, []);
     // The value is in the field once React has drawn it; only then can the caret go to its end, even
     // when the value was already there and the caret elsewhere.
     const pick = (text: string) => {
@@ -46,10 +76,31 @@ export function Start() {
         input.current?.focus();
         input.current?.setSelectionRange(text.length, text.length);
     };
+    const send = async (event: FormEvent) => {
+        event.preventDefault();
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setSending(true);
+        setFailure(null);
+        try {
+            const course = await createCourse(request);
+            open(chatPath(course.id));
+        } catch (error) {
+            busy.current = false;
+            setSending(false);
+            setFailure(
+                error instanceof ServerError && error.status === 413
+                    ? 'Запрос слишком длинный: сократите его.'
+                    : 'Не удалось создать курс. Попробуйте ещё раз.',
+            );
+        }
+    };
     return (
         <main className="start">
             <h1 className="start-title">Чему хотите научиться?</h1>
-            <div className="start-field">
+            <form className="start-field" onSubmit={send}>
                 <label htmlFor={field} className="visually-hidden">
                     Что и зачем вы хотите изучить
                 </label>
@@ -62,10 +113,15 @@ export function Start() {
                     value={request}
                     onChange={(event) => setRequest(event.target.value)}
                 />
-                <button type="button" className="start-send" aria-label="Начать курс" aria-disabled="true">
+                <button type="submit" className="start-send" aria-label="Начать курс" aria-disabled={unavailable}>
                     <SendIcon />
                 </button>
-            </div>
+            </form>
+            {failure !== null && (
+                <p role="alert" className="start-error">
+                    {failure}
+                </p>
+            )}
             <div className="start-examples">
                 {examples.map((example) => (
                     <button

@@ -1,6 +1,7 @@
 /*
  * The look of the start screen: the styles of draft/mockup/Start.dc.html, value for value, with the
- * colours of frame.css. «Начать курс» departs from it: it is drawn muted while it sends nothing.
+ * colours of frame.css. «Начать курс» departs from it: it is drawn muted while it has nothing to
+ * send, by the owner's decision.
  */
 
 .start {
@@ -65,6 +66,12 @@
     justify-content: center;
     border: 0;
     border-radius: 24px;
+    background: var(--accent);
+    color: var(--page);
+    cursor: pointer;
+}
+
+.start-send[aria-disabled="true"] {
     background: var(--hover);
     color: var(--text-secondary);
     cursor: default;
@@ -100,4 +107,11 @@
 
 .start-example .icon {
     stroke: var(--text-secondary);
+}
+
+/* A request that failed, under the field: the mockup has no such line. */
+.start-error {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 15px;
 }

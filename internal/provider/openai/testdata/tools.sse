@@ -1,0 +1,22 @@
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"role":"assistant","content":null,"refusal":null},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":"Оцените"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":" темы."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_scale","type":"function","function":{"name":"ask_scale","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"title\":\"Темы\",\"steps\":[\"не знаю\","}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"знаю\"],\"topics\":[\"каналы\"]}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_replies","type":"function","function":{"name":"offer_replies","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"{\"replies\":[\"Начнём\"]}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-2","object":"chat.completion.chunk","created":1796817100,"model":"gpt-5.1-2026-11-13","system_fingerprint":null,"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":60,"total_tokens":960}}
+
+data: [DONE]
+

@@ -8,14 +8,40 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
-into `web/dist/`, which the Go package `web` embeds; for now it holds the frame
-of the screens and the start screen. `tools/mockup/` holds the runtime that
-opens the mockup, with its tests; `tools/licenses/` the check of the npm
-packages' licenses and of `NOTICE`; `tools/screens/` the comparison of the
-start screen with the mockup by snapshots, which leaves what differs in
-`.screens/`. The design is in `docs/`, the work plan in
-`RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
+from the binary (`just run`), creates and reads the courses, takes the
+learner's messages and streams what happens in a course over SSE;
+`internal/course` keeps the courses, one folder each, and `internal/journal`
+the journal of a course, only appended to. `internal/provider` is gradus's
+own interface to the model, with a fake provider for the tests in
+`internal/provider/fake` and the learner's Claude Code, locked, in
+`internal/provider/claudecode`, by default, the learner's Codex, locked, in
+`internal/provider/codex`, on what the engines share in
+`internal/provider/engine`, and an OpenAI-compatible API in
+`internal/provider/openai` and Anthropic's messages in
+`internal/provider/anthropic`, on what the adapters of an API share in
+`internal/provider/api`: `cmd/gradus` takes the one its flags choose.
+`internal/widget` holds the tools of the chat, and `internal/toolserver`
+gradus's MCP server of them, which an engine starts as `gradus mcp`.
+`internal/tutor`
+calls the model on the triggers of the chat, with the context put together
+from the journal, and writes the call into it; its system prompt is the
+teacher's, `teacher/prompt.md`, embedded into the binary. The interface is an
+SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
+embeds; for now it
+holds the frame of the screens, the start screen, whose request creates a
+course, and the chat of a course, which shows the conversation with the tutor
+as the course's stream gives it, with the cards of the tutor's widgets and
+its ready replies, sends the learner's messages and answers, and confirms the
+course's goal.
+`tools/mockup/` holds the runtime that opens the mockup, with its tests;
+`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
+`tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
+check by hand of entry 27 (`just proxy`);
+`tools/screens/` the comparison of the start screen and of the chat with
+the mockup by snapshots, with a tutor of its own that answers in the
+mockup's words and widgets, which leaves what differs in `.screens/`. The design is in
+`docs/`, the work plan in `RUN.md`, the interface mockup the owner agreed in
+`draft/mockup/`.
 
 ## Read first
 
@@ -41,16 +67,30 @@ start screen with the mockup by snapshots, which leaves what differs in
   the default direction but needs the owner's confirmation before it is built
   as a fixed part of the system. "Deferred" means do not design it yet.
 - **No server, no multi-user, no accounts.** Everything runs on the learner's
-  machine. The only network call is to the LLM API with the learner's key.
+  machine. Nothing leaves it but the call to the model the learner chose:
+  through their own Claude Code or Codex, under their subscription, or
+  through an API with their key; a local model leaves nothing. An engine is
+  started with its telemetry, error reports and updates switched off
+  (`docs/DECISIONS.md`, entry 27).
+- **Never handle the learner's credentials.** gradus offers no sign-in to
+  claude.ai and does not read, store or pass on the credentials of Claude or
+  of another engine: the files of `~/.claude` and `~/.codex`, the keychain,
+  `CLAUDE_CODE_OAUTH_TOKEN`, the output of `claude setup-token`. It passes
+  the engine `HOME` and `CLAUDE_CONFIG_DIR` unchanged, so that the engine
+  finds its own sign-in, and never reads what lies behind them. The learner
+  signs in to the unmodified engine by its vendor's own flow.
 - **Do not hard-code pedagogy.** Code handles state, safety and execution. The
   model decides what to teach next, how to verify, and when to revisit. Do not
   add fixed schedules, fixed task formats or fixed scoring rules.
 - **Do not call the LLM outside the agreed triggers.** No calls on file save or
   on a timer.
-- **The journal is append-only.** Never rewrite or delete entries in
-  `state/journal.jsonl`. Derived files are rebuilt from it.
+- **The journal is append-only.** Never rewrite or delete entries in a
+  course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside `workspace/`.
+  teacher's allowlist; file writes stay inside the course's `workspace/`.
+  An engine runs with none of its own tools, only gradus's, in a directory of
+  gradus's own; if it shows, or the model uses, any other tool, MCP server
+  or plugin than entry 27 accepts, the call is stopped.
 - **Ask before adding a dependency.** The harness is meant to stay thin.
 - **Exact versions only.** No `latest`, floating tags or ranges. Images are
   pinned by tag and digest, actions by SHA with the version beside it, a
@@ -58,8 +98,9 @@ start screen with the mockup by snapshots, which leaves what differs in
   or npm fetches at an exact version — `go install` or `go run` of
   `module@version`, `npm install` of `package@version` — needs no sha256 here:
   the Go checksum database and the registry's hash vouch for it.
-- **No secrets in the repository.** The learner's API key comes from the
-  environment, never from a committed file.
+- **No secrets in the repository.** A learner's API key comes from an
+  environment variable gradus names, never from a committed file, and gradus
+  passes it to its adapter explicitly; an engine is given none.
 
 ## Finishing a task
 
@@ -75,7 +116,7 @@ Every task ends the same way, whatever its size.
    for Go and for the interface, lint and formatting, the tests — Go's with
    the race detector — and known vulnerabilities; the licenses of the Go
    packages; the tests of the mockup's runtime; and the comparison of the
-   start screen with the mockup. What can run locally runs first: CI
+   screens with the mockup. What can run locally runs first: CI
    confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small

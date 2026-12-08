@@ -1,0 +1,244 @@
+// The client of the courses in Node, with fetch and EventSource replaced: what it sends, and what it
+// makes of each answer and of each event of a course's stream.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+    answerWidget,
+    CourseNotFound,
+    confirmGoal,
+    createCourse,
+    getCourse,
+    ServerError,
+    type StreamEvent,
+    sendMessage,
+    TutorBusy,
+    watchCourse,
+} from './api';
+
+const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
+
+function answer(status: number, body: unknown) {
+    const fetch = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('createCourse', () => {
+    it('posts the request as JSON and returns the course created', async () => {
+        const fetch = answer(201, course);
+        await expect(createCourse('Go')).resolves.toEqual(course);
+        expect(fetch).toHaveBeenCalledWith('/api/courses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"request":"Go"}',
+        });
+    });
+
+    it('fails with what the server said', async () => {
+        answer(400, { error: 'a course is created with a request, and it is empty' });
+        const failure = createCourse(' ');
+        await expect(failure).rejects.toBeInstanceOf(ServerError);
+        await expect(failure).rejects.toMatchObject({
+            status: 400,
+            message: 'a course is created with a request, and it is empty',
+        });
+    });
+
+    it('fails on an answer that is not a course', async () => {
+        answer(201, { id: 1 });
+        await expect(createCourse('Go')).rejects.toMatchObject({ status: 201, message: 'the server answered 201' });
+        answer(502, 'Bad Gateway');
+        await expect(createCourse('Go')).rejects.toMatchObject({ status: 502 });
+        answer(500, null);
+        await expect(createCourse('Go')).rejects.toMatchObject({ status: 500 });
+    });
+});
+
+describe('getCourse', () => {
+    it('reads the course by its id', async () => {
+        const fetch = answer(200, course);
+        await expect(getCourse(course.id)).resolves.toEqual(course);
+        expect(fetch).toHaveBeenCalledWith(`/api/courses/${course.id}`);
+    });
+
+    it('escapes the id into one segment of the path', async () => {
+        const fetch = answer(404, { error: 'there is no such course' });
+        await expect(getCourse('../x')).rejects.toBeInstanceOf(CourseNotFound);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx');
+    });
+
+    it('says that a course is not there, apart from other failures', async () => {
+        answer(404, 'not found');
+        await expect(getCourse('x')).rejects.toMatchObject({ message: 'there is no such course' });
+        answer(500, { error: 'read the journal: line 1' });
+        const failure = getCourse('x');
+        await expect(failure).rejects.toBeInstanceOf(ServerError);
+        await expect(failure).rejects.toMatchObject({ message: 'read the journal: line 1' });
+    });
+});
+
+describe('sendMessage', () => {
+    const entry = {
+        seq: 5,
+        at: '2026-12-08T15:31:00.000+03:00',
+        by: 'learner',
+        type: 'message.sent',
+        data: { text: 'Что такое канал?' },
+    };
+
+    it('posts the text as JSON to the course and returns the entry written', async () => {
+        const fetch = answer(201, entry);
+        await expect(sendMessage('../x', 'Что такое канал?')).resolves.toEqual(entry);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"text":"Что такое канал?"}',
+        });
+    });
+
+    it('says that the tutor is still answering, apart from other refusals', async () => {
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = sendMessage('x', 'Go');
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ status: 409, message: 'the tutor is still answering' });
+        answer(413, 'too long');
+        const long = sendMessage('x', 'Go');
+        await expect(long).rejects.toBeInstanceOf(ServerError);
+        await expect(long).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(long).rejects.toMatchObject({ status: 413, message: 'the server answered 413' });
+        answer(404, { error: 'there is no such course' });
+        await expect(sendMessage('x', 'Go')).rejects.toBeInstanceOf(CourseNotFound);
+    });
+
+    it('fails on an answer that is not an entry', async () => {
+        for (const body of [{ ...entry, by: 'someone' }, { ...entry, data: [] }, { ...entry, seq: '5' }, null]) {
+            answer(201, body);
+            await expect(sendMessage('x', 'Go')).rejects.toMatchObject({ status: 201 });
+        }
+    });
+});
+
+describe('answerWidget and confirmGoal', () => {
+    const entry = (type: string, data: Record<string, unknown>) => ({
+        seq: 7,
+        at: '2026-12-08T15:31:00.000+03:00',
+        by: 'learner',
+        type,
+        data,
+    });
+
+    it('post the answer to a widget, and the draft confirmed, as JSON to the course and return the entry written', async () => {
+        const answered = entry('widget.answered', { tool: 4, answer: { steps: [1, 0] } });
+        let fetch = answer(201, answered);
+        await expect(answerWidget('../x', 4, { steps: [1, 0] })).resolves.toEqual(answered);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/answers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":4,"answer":{"steps":[1,0]}}',
+        });
+        const confirmed = entry('goal.confirmed', { tool: 9 });
+        fetch = answer(201, confirmed);
+        await expect(confirmGoal('x', 9)).resolves.toEqual(confirmed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/goal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":9}',
+        });
+    });
+
+    it('say a refusal as a message does', async () => {
+        answer(409, { error: 'a later draft of the goal has replaced this one' });
+        await expect(confirmGoal('x', 9)).rejects.toBeInstanceOf(TutorBusy);
+        answer(400, { error: 'the answer does not fit its widget' });
+        const bad = answerWidget('x', 4, { text: '' });
+        await expect(bad).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(bad).rejects.toMatchObject({ status: 400, message: 'the answer does not fit its widget' });
+        answer(404, { error: 'there is no such course' });
+        await expect(answerWidget('x', 4, { chosen: [0] })).rejects.toBeInstanceOf(CourseNotFound);
+        answer(201, { error: 'no entry' });
+        await expect(confirmGoal('x', 9)).rejects.toMatchObject({ status: 201, message: 'no entry' });
+    });
+});
+
+/** An EventSource of the test's own: it keeps the listeners, and the test dispatches to them. */
+class FakeSource {
+    readyState = 0;
+    closed = false;
+    listeners = new Map<string, ((event: Event) => void)[]>();
+    addEventListener(name: string, listener: (event: Event) => void) {
+        this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+    }
+    close() {
+        this.closed = true;
+    }
+    emit(name: string, data?: unknown) {
+        const event = new MessageEvent(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
+        for (const listener of this.listeners.get(name) ?? []) {
+            listener(event);
+        }
+    }
+}
+
+describe('watchCourse', () => {
+    const watching = () => {
+        const source = new FakeSource();
+        const open = vi.fn(() => source);
+        const events: StreamEvent[] = [];
+        const stop = watchCourse('../x', (event) => events.push(event), open);
+        return { source, open, events, stop };
+    };
+    const entry = { seq: 1, at: '2026-12-08T15:30:12.345+03:00', by: 'learner', type: 'course.created', data: {} };
+    const quota = { status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: '2026-12-08T20:00:00Z' }] };
+
+    it('opens the stream of the course and gives each event of it', () => {
+        const { source, open, events } = watching();
+        expect(open).toHaveBeenCalledWith('/api/courses/..%2Fx/events');
+        source.emit('entry', entry);
+        source.emit('call', { call: 2 });
+        source.emit('delta', { call: 2, text: 'При' });
+        source.emit('partial', { call: 2, text: 'Привет' });
+        source.emit('quota', quota);
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] });
+        expect(events).toEqual([
+            { kind: 'entry', entry },
+            { kind: 'call', call: 2 },
+            { kind: 'delta', call: 2, text: 'При' },
+            { kind: 'partial', call: 2, text: 'Привет' },
+            { kind: 'quota', quota },
+            { kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] } },
+        ]);
+    });
+
+    it('passes over an event whose data is not of its shape', () => {
+        const { source, events } = watching();
+        source.emit('entry', '{');
+        source.emit('entry', '[]');
+        source.emit('entry', { ...entry, by: 'model?' });
+        source.emit('call', { call: '2' });
+        source.emit('delta', { call: 2 });
+        source.emit('partial', { text: 'x' });
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour' }] });
+        source.emit('quota', { status: 'allowed', windows: [null] });
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour', used: 1, resetsAt: 5 }] });
+        source.emit('quota', { status: 'allowed' });
+        for (const listener of source.listeners.get('entry') ?? []) {
+            listener(new MessageEvent('entry', { data: 5 }));
+        }
+        expect(events).toEqual([]);
+    });
+
+    it('says whether a broken stream is opened again or broken for good, and stops', () => {
+        const { source, events, stop } = watching();
+        source.emit('error');
+        source.readyState = 2;
+        source.emit('error');
+        expect(events).toEqual([{ kind: 'lost' }, { kind: 'closed' }]);
+        expect(source.closed).toBe(false);
+        stop();
+        expect(source.closed).toBe(true);
+    });
+});

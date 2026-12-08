@@ -1,0 +1,223 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log"
+	"mime"
+	"net/http"
+
+	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
+)
+
+// maxBody is the largest body of a request the server reads: room for a request of
+// course.MaxRequest bytes, or a message of course.MaxMessage, each escaped in JSON.
+const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
+
+// routeCourses adds what the interface asks of the courses: to create one, to read one, to send
+// the tutor a message, to answer a widget, to confirm a draft of the goal and to watch what
+// happens in it; and the page of a course's chat, which is the page of the build as at /.
+func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
+	mux.HandleFunc("POST /api/courses", func(w http.ResponseWriter, r *http.Request) {
+		createCourse(w, r, tu)
+	})
+	mux.HandleFunc("GET /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
+		got, err := tu.Store().Get(r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, got)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		sendMessage(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/answers", func(w http.ResponseWriter, r *http.Request) {
+		answerWidget(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
+		confirmGoal(w, r, tu)
+	})
+	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
+		streamEvents(w, r, tu)
+	})
+	mux.HandleFunc("GET /courses/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := tu.Store().Get(r.PathValue("id")); errors.Is(err, course.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		// A course whose journal cannot be read still gets its page, which says so from the API.
+		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+	})
+}
+
+// createCourse takes {"request": "…"}, creates the course, which calls the model on it, and
+// answers 201 with the course and its page in Location.
+func createCourse(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Request *string `json:"request"`
+	}
+	const shape = `{"request": "…"}`
+	if !readJSON(w, r, &body, shape, course.ErrLongRequest) {
+		return
+	}
+	if body.Request == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	created, err := tu.Create(*body.Request)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Location", "/courses/"+created.ID)
+	writeJSON(w, http.StatusCreated, created)
+}
+
+// sendMessage takes {"text": "…"}, writes the learner's message into the course's journal, which
+// calls the model on it, and answers 201 with the entry. While the tutor answers, the message is
+// refused, 409, and not written.
+func sendMessage(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Text *string `json:"text"`
+	}
+	const shape = `{"text": "…"}`
+	if !readJSON(w, r, &body, shape, course.ErrLongMessage) {
+		return
+	}
+	if body.Text == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Send(r.PathValue("id"), *body.Text)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// errLongAnswer and errLongBody are a body of an answer, and of a confirmation, larger than the
+// server reads.
+var (
+	errLongAnswer = errors.New("the answer is too long")
+	errLongBody   = errors.New("the body is too long")
+)
+
+// answerWidget takes {"tool": n, "answer": {…}}, writes the learner's answer to the widget the
+// call of a tool numbered n showed, which calls the model on it, and answers 201 with the entry.
+// An answer that fits no widget is refused, 400; while the tutor answers, 409. A refused answer
+// is not written.
+func answerWidget(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool   *int64          `json:"tool"`
+		Answer json.RawMessage `json:"answer"`
+	}
+	const shape = `{"tool": n, "answer": {…}}`
+	if !readJSON(w, r, &body, shape, errLongAnswer) {
+		return
+	}
+	if body.Tool == nil || len(body.Answer) == 0 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Answer(r.PathValue("id"), *body.Tool, body.Answer)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// confirmGoal takes {"tool": n}, writes that the learner confirmed the draft of the goal the call
+// of a tool numbered n showed, which calls no model, and answers 201 with the entry. A number that
+// is no draft is refused, 400; a draft replaced by a later one or confirmed already, and any while
+// the tutor answers, 409.
+func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool *int64 `json:"tool"`
+	}
+	const shape = `{"tool": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Tool == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Confirm(r.PathValue("id"), *body.Tool)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
+// answers why not and returns false; a body larger than maxBody is refused with tooLong. A body
+// that is not JSON is refused before it is read: a page of another site can send a form or text
+// without asking, but JSON only after a preflight this server never allows, and
+// CrossOriginProtection refuses what a browser marks as another site's besides.
+func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, tooLong error) bool {
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "send JSON: "+shape)
+		return false
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value); err != nil {
+		if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, tooLong.Error())
+			return false
+		}
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+": "+err.Error())
+		return false
+	}
+	if !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return false
+	}
+	return true
+}
+
+// fail answers with the status the error of the store or the tutor means; a fault of the disk is
+// 500, and is written to the log too, where the learner who started gradus sees it.
+func fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, course.ErrNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
+		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
+		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+	case errors.Is(err, tutor.ErrBusy):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, tutor.ErrStopping):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	default:
+		log.Printf("gradus: %v", err)
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write(append(body, '\n'))
+}

@@ -1,0 +1,475 @@
+// The cards of the tutor's widgets in the course's chat (DECISIONS.md, entry 29), as the interface
+// mockup draws them in draft/mockup/Main.dc.html: a scale, a choice, a free text and «Цель курса».
+//
+// The mockup draws the scale once its answers are sent: «Ответы отправлены» and «Изменить ответы».
+// The rest is the owner's decision of 2026-12-08: before it is sent, a card has its fields — the
+// scale's sliders, each at the first step until moved, the choice's radio buttons or, for a choice
+// of several, check boxes, the free text's field — and «Отправить ответы»; sent, it shows the last
+// answer of the journal, and «Изменить ответы», or a change of one of its fields, opens it again,
+// with «Отмена» beside «Отправить ответы». A card sent waits for its answer to come by the stream
+// before it says it was sent.
+//
+// «Цель курса» is a draft the learner confirms with «Подтвердить и построить маршрут», or asks to
+// change with «Изменить», which opens the field of the chat; the draft confirmed says so and that
+// the route comes later; a draft a later one replaced says that. The line «Набор» of the mockup is
+// not drawn while there are no kits.
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+
+import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
+import type { Shown } from './conversation';
+import { CheckIcon } from './icons';
+import {
+    type Answer,
+    type ChoiceAnswer,
+    type ChoiceInput,
+    type GoalInput,
+    MAX_TEXT,
+    type ScaleAnswer,
+    type ScaleInput,
+    type TextAnswer,
+} from './widget';
+
+/** Sends the answer to the widget; resolves to the entry the server wrote. */
+export type AnswerTo = (answer: Answer) => Promise<Entry>;
+
+/**
+ * A card of a scale, a choice or a free text, shown: its answer, if any, and how to send one. `last`
+ * is the seq of the last entry the stream gave.
+ */
+export function AnswerCard({
+    shown,
+    last,
+    closed,
+    send,
+}: {
+    shown: Shown;
+    last: number;
+    closed: boolean;
+    send: AnswerTo;
+}) {
+    const widget = shown.widget;
+    switch (widget?.name) {
+        case 'ask_scale':
+            return (
+                <Answering<ScaleAnswer>
+                    title={widget.input.title}
+                    journal={shown.answer as ScaleAnswer | null}
+                    answered={shown.answered}
+                    last={last}
+                    blank={{ steps: widget.input.topics.map(() => 0) }}
+                    complete={() => true}
+                    closed={closed}
+                    send={send}
+                    fields={(value, change) => <ScaleFields input={widget.input} value={value} change={change} />}
+                />
+            );
+        case 'ask_choice':
+            return (
+                <Answering<ChoiceAnswer>
+                    title={widget.input.title}
+                    hint={widget.input.multiple ? 'Можно выбрать несколько' : undefined}
+                    journal={shown.answer as ChoiceAnswer | null}
+                    answered={shown.answered}
+                    last={last}
+                    blank={{ chosen: [] }}
+                    complete={(value) => value.chosen.length > 0}
+                    closed={closed}
+                    send={send}
+                    fields={(value, change, title) => (
+                        <ChoiceFields input={widget.input} value={value} change={change} title={title} />
+                    )}
+                />
+            );
+        case 'ask_text':
+            return (
+                <Answering<TextAnswer>
+                    title={widget.input.title}
+                    journal={shown.answer as TextAnswer | null}
+                    answered={shown.answered}
+                    last={last}
+                    blank={{ text: '' }}
+                    complete={(value) => isAnswerText(value.text)}
+                    closed={closed}
+                    // The text goes as gradus keeps it, trimmed, so that its spaces count for nothing.
+                    send={(answer) => send('text' in answer ? { text: answer.text.trim() } : answer)}
+                    fields={(value, change, title) => <TextField value={value} change={change} title={title} />}
+                />
+            );
+    }
+    return null;
+}
+
+/** Whether the server refused what was sent, and so wrote nothing. */
+function refused(error: unknown): boolean {
+    return (error instanceof ServerError && error.status >= 400) || error instanceof CourseNotFound;
+}
+
+const encoder = new TextEncoder();
+
+/** A free text that may be sent: not blank, and not longer than gradus keeps. */
+function isAnswerText(text: string): boolean {
+    const trimmed = text.trim();
+    return trimmed !== '' && encoder.encode(trimmed).length <= MAX_TEXT;
+}
+
+/**
+ * The card of a widget the learner answers. `journal` is the last answer the journal keeps, and
+ * `answered` the seq of its entry; `draft` the answer being changed, null while the card shows the
+ * journal's. A card never answered is changed from `blank`.
+ */
+function Answering<A extends Answer>({
+    title,
+    hint,
+    journal,
+    answered,
+    last,
+    blank,
+    complete,
+    closed,
+    send,
+    fields,
+}: {
+    title: string;
+    hint?: string | undefined;
+    journal: A | null;
+    answered: number;
+    last: number;
+    blank: A;
+    complete: (value: A) => boolean;
+    closed: boolean;
+    send: AnswerTo;
+    fields: (value: A, change: (value: A) => void, title: string) => ReactNode;
+}) {
+    const [draft, setDraft] = useState<A | null>(null);
+    // The seq of the answer on its way, 0 until the server has answered: the card says it was sent
+    // once the stream has gone past it.
+    const [pending, setPending] = useState<number | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    // An answer whose sending failed when the server may have written it all the same — the answer
+    // was lost, or was no entry —: the seq of the card's last answer then. Should the stream give a
+    // later one, it was sent.
+    const [unsure, setUnsure] = useState<number | null>(null);
+    const busy = useRef(false);
+    const heading = useId();
+
+    useEffect(() => {
+        if (pending !== null && pending > 0 && last >= pending) {
+            // The answer the stream gave is the card's now; one it did not take keeps the draft.
+            if (answered >= pending) {
+                setDraft(null);
+            }
+            setPending(null);
+        }
+    }, [answered, last, pending]);
+
+    useEffect(() => {
+        if (unsure !== null && answered > unsure) {
+            setDraft(null);
+            setFailure(null);
+            setUnsure(null);
+        }
+    }, [answered, unsure]);
+
+    const value = draft ?? journal ?? blank;
+    const sent = draft === null && journal !== null;
+    const unavailable = closed || pending !== null || !complete(value);
+
+    const submit = async () => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending(0);
+        setFailure(null);
+        setUnsure(null);
+        const before = answered;
+        try {
+            const entry = await send(value);
+            setPending(entry.seq);
+        } catch (error) {
+            setPending(null);
+            // A refusal of the server wrote nothing; another failure may have come after the write.
+            if (!refused(error)) {
+                setUnsure(before);
+            }
+            setFailure(
+                error instanceof TutorBusy
+                    ? 'Тьютор ещё отвечает: отправьте, когда он закончит.'
+                    : error instanceof ServerError && error.status === 413
+                      ? 'Ответ слишком длинный: сократите его.'
+                      : 'Не удалось отправить ответы. Попробуйте ещё раз.',
+            );
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    return (
+        <section className="chat-card" aria-labelledby={heading}>
+            <h2 id={heading} className="chat-card-title">
+                {title}
+            </h2>
+            {hint !== undefined && <p className="chat-card-hint">{hint}</p>}
+            {fields(value, setDraft, heading)}
+            {sent ? (
+                <div className="chat-card-foot chat-card-sent">
+                    <div className="chat-card-done">
+                        <CheckIcon />
+                        <span>Ответы отправлены</span>
+                    </div>
+                    <button type="button" className="chat-card-button" onClick={() => setDraft(journal)}>
+                        Изменить ответы
+                    </button>
+                </div>
+            ) : (
+                <div className="chat-card-foot">
+                    <button type="button" className="chat-card-send" aria-disabled={unavailable} onClick={submit}>
+                        Отправить ответы
+                    </button>
+                    {journal !== null && pending === null && (
+                        <button type="button" className="chat-card-button" onClick={() => setDraft(null)}>
+                            Отмена
+                        </button>
+                    )}
+                </div>
+            )}
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** The scale: each topic with its step in words and a slider over the steps. */
+function ScaleFields({
+    input,
+    value,
+    change,
+}: {
+    input: ScaleInput;
+    value: ScaleAnswer;
+    change: (value: ScaleAnswer) => void;
+}) {
+    const id = useId();
+    return (
+        <div className="chat-card-grid chat-scale">
+            {input.topics.map((topic, i) => {
+                const step = value.steps[i] ?? 0;
+                return (
+                    <div key={topic} className="chat-scale-topic">
+                        <div className="chat-scale-head">
+                            <label htmlFor={`${id}-${i}`} className="chat-scale-label">
+                                {topic}
+                            </label>
+                            <span className="chat-scale-step">{input.steps[step]}</span>
+                        </div>
+                        <input
+                            id={`${id}-${i}`}
+                            type="range"
+                            className="chat-scale-input"
+                            min={0}
+                            max={input.steps.length - 1}
+                            step={1}
+                            value={step}
+                            aria-valuetext={input.steps[step]}
+                            onChange={(event) => {
+                                const steps = [...value.steps];
+                                steps[i] = Number(event.target.value);
+                                change({ steps });
+                            }}
+                        />
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+/** The choice: radio buttons for a choice of one, check boxes for a choice of several. */
+function ChoiceFields({
+    input,
+    value,
+    change,
+    title,
+}: {
+    input: ChoiceInput;
+    value: ChoiceAnswer;
+    change: (value: ChoiceAnswer) => void;
+    title: string;
+}) {
+    const name = useId();
+    const options = input.options.map((option, i) => (
+        <label key={option} className="chat-option">
+            <input
+                type={input.multiple ? 'checkbox' : 'radio'}
+                className="chat-option-input"
+                name={name}
+                checked={value.chosen.includes(i)}
+                onChange={(event) => {
+                    if (!input.multiple) {
+                        change({ chosen: [i] });
+                        return;
+                    }
+                    const rest = value.chosen.filter((each) => each !== i);
+                    // The options chosen keep the order of the card.
+                    const chosen = event.target.checked ? [...rest, i].sort((a, b) => a - b) : rest;
+                    change({ chosen });
+                }}
+            />
+            <span>{option}</span>
+        </label>
+    ));
+    // A group of radio buttons or of check boxes, named by the card's title.
+    return (
+        <fieldset className="chat-choice" aria-labelledby={title}>
+            {options}
+        </fieldset>
+    );
+}
+
+/** The free text: a field of several lines. */
+function TextField({
+    value,
+    change,
+    title,
+}: {
+    value: TextAnswer;
+    change: (value: TextAnswer) => void;
+    title: string;
+}) {
+    return (
+        <textarea
+            className="chat-text"
+            aria-labelledby={title}
+            placeholder="Ваш ответ"
+            rows={3}
+            value={value.text}
+            onChange={(event) => change({ text: event.target.value })}
+        />
+    );
+}
+
+/** What a draft of the goal is now: conversation.ts, markOf. */
+export type Mark = 'draft' | 'confirmed' | 'replaced';
+
+const marks: Record<Mark, string> = { draft: 'черновик', confirmed: 'подтверждена', replaced: 'заменена' };
+
+/** «Цель курса»: a draft of the goal, as the mark says it is now. */
+export function GoalCard({
+    goal,
+    mark,
+    last,
+    closed,
+    confirm,
+    amend,
+}: {
+    goal: GoalInput;
+    mark: Mark;
+    last: number;
+    closed: boolean;
+    confirm: () => Promise<Entry>;
+    amend: () => void;
+}) {
+    // The seq of the confirmation on its way, 0 until the server has answered: the card is drawn
+    // anew once the stream has gone past it.
+    const [pending, setPending] = useState<number | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const busy = useRef(false);
+    const heading = useId();
+    const unavailable = closed || pending !== null;
+
+    useEffect(() => {
+        if (pending !== null && pending > 0 && last >= pending) {
+            setPending(null);
+        }
+    }, [last, pending]);
+
+    const submit = async () => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending(0);
+        setFailure(null);
+        try {
+            setPending((await confirm()).seq);
+        } catch (error) {
+            setPending(null);
+            setFailure(
+                error instanceof TutorBusy
+                    ? 'Цель сейчас не подтвердить: тьютор ещё отвечает или уже предложил другую.'
+                    : 'Не удалось подтвердить цель. Попробуйте ещё раз.',
+            );
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    return (
+        <section className="chat-card" aria-labelledby={heading}>
+            <div className="chat-goal-head">
+                <h2 id={heading} className="chat-card-title">
+                    Цель курса
+                </h2>
+                <span className={`chat-goal-mark chat-goal-${mark}`}>{marks[mark]}</span>
+            </div>
+            <div className="chat-card-grid chat-goal">
+                <dl className="chat-goal-fields">
+                    <div className="chat-goal-field">
+                        <dt className="chat-goal-label">Предмет</dt>
+                        <dd className="chat-goal-value">{goal.subject}</dd>
+                    </div>
+                    <div className="chat-goal-field">
+                        <dt className="chat-goal-label">Зачем</dt>
+                        <dd className="chat-goal-value">{goal.why}</dd>
+                    </div>
+                    <div className="chat-goal-field">
+                        <dt className="chat-goal-label">Срок и время</dt>
+                        <dd className="chat-goal-value">{goal.term}</dd>
+                    </div>
+                </dl>
+                <div className="chat-goal-finish">
+                    <div className="chat-goal-label">Финиш: что вы будете уметь</div>
+                    <ul className="chat-goal-list">
+                        {goal.finish.map((ability) => (
+                            <li key={ability}>{ability}</li>
+                        ))}
+                    </ul>
+                </div>
+            </div>
+            {mark === 'draft' && (
+                <>
+                    <div className="chat-goal-actions">
+                        <button
+                            type="button"
+                            className="chat-goal-confirm"
+                            aria-disabled={unavailable}
+                            onClick={submit}
+                        >
+                            Подтвердить и построить маршрут
+                        </button>
+                        <button
+                            type="button"
+                            className="chat-card-button"
+                            aria-disabled={closed}
+                            onClick={() => !closed && amend()}
+                        >
+                            Изменить
+                        </button>
+                    </div>
+                    <p className="chat-goal-note">Цель можно менять по ходу курса так же, как маршрут.</p>
+                </>
+            )}
+            {mark === 'confirmed' && (
+                <p className="chat-goal-note">Маршрут по этой цели появится в следующей версии gradus.</p>
+            )}
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
+            )}
+        </section>
+    );
+}

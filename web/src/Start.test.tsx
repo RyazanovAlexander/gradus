@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { examples, Start } from './Start';
+import { chatPath, examples, Start } from './Start';
 
 const markup = () => renderToStaticMarkup(<Start />);
 
@@ -26,13 +26,23 @@ describe('Start', () => {
         expect(input).toContain('value=""');
     });
 
-    it('shows «Начать курс» as a button marked unavailable, outside any form', () => {
+    it('sends the field by «Начать курс», a button of its form marked unavailable while the field is empty', () => {
         const html = markup();
-        const send = html.match(/<button[^>]*aria-label="Начать курс"[^>]*>/)?.[0] ?? '';
-        expect(send).toContain('type="button"');
+        const form = html.match(/<form class="start-field">.*?<\/form>/)?.[0] ?? '';
+        const send = form.match(/<button[^>]*aria-label="Начать курс"[^>]*>/)?.[0] ?? '';
+        expect(form).toContain('<input');
+        expect(send).toContain('type="submit"');
         expect(send).toContain('aria-disabled="true"');
         expect(send).not.toContain(' disabled');
-        expect(html).not.toContain('<form');
+    });
+
+    it('shows no failure before a request is sent', () => {
+        expect(markup()).not.toContain('role="alert"');
+    });
+
+    it('opens the chat of a course at its path', () => {
+        expect(chatPath('2026-12-08-153012-k7f2')).toBe('/courses/2026-12-08-153012-k7f2');
+        expect(chatPath('a/b')).toBe('/courses/a%2Fb');
     });
 
     it('offers the three examples of the mockup as buttons, each with its full request', () => {

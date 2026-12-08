@@ -1,6 +1,7 @@
-// The tests of screens.mjs: that the comparison sees what differs, that the page asks the network
-// for nothing, that gradus is started and stopped, and that the departures from the mockup are
-// still needed. GRADUS names the binary of gradus, as for start.test.mjs.
+// The tests of screens.mjs and tutor.mjs: that the comparison sees what differs, that the page asks
+// the network for nothing, that gradus is started and stopped, that the tutor answers and calls its
+// tools as the format streams them, with widgets gradus shows, and that the departures from the
+// mockup are still needed. GRADUS names the binary of gradus, as for mockup.test.mjs.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -9,19 +10,22 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 
 import {
+    CHAT,
     compare,
-    DEPARTURES,
     launch,
     offline,
     record,
-    STATES,
+    SCREENS,
+    START,
+    serveGradus,
     serveMockup,
     shoot,
     slug,
     startGradus,
+    steps,
     style,
-    VIEWPORT,
 } from '../screens.mjs';
+import { ANSWER_TO_SCALE, ANSWERS, CHOSEN, MODEL, pieces, STEPS, serveTutor, TOPICS, TURNS } from '../tutor.mjs';
 
 let browser;
 let page;
@@ -110,7 +114,7 @@ test('slug keeps letters and digits and puts one dash for the rest', () => {
 });
 
 test('the states have names of their own, so their snapshots do not overwrite each other', () => {
-    const names = STATES.map((state) => slug(state.name));
+    const names = SCREENS.flatMap((screen) => screen.states.map((state) => slug(`${screen.name} ${state.name}`)));
     assert.equal(new Set(names).size, names.length);
 });
 
@@ -135,6 +139,22 @@ test('offline aborts a request to another origin, another port of 127.0.0.1 too'
     assert.equal(await fetched(new URL('canvas.json', mockup.url).href), 200);
     assert.equal(await fetched(new URL('canvas.json', other.url).href), 'aborted');
     assert.equal(await fetched('https://fonts.googleapis.com/css2?family=Inter'), 'aborted');
+});
+
+test('startGradus passes the flags after its port', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const echo = path.join(dir, 'echo');
+    await fs.writeFile(
+        echo,
+        `#!/bin/sh\necho "$@" > '${dir}/args'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        {
+            mode: 0o755,
+        },
+    );
+    const gradus = await startGradus(echo, { args: ['-model', 'm'] });
+    await gradus.close();
+    assert.equal(await fs.readFile(path.join(dir, 'args'), 'utf8'), '-port 0 -model m\n');
 });
 
 test('startGradus fails on a program that does not start', async () => {
@@ -206,28 +226,130 @@ test('startGradus says nothing of a gradus it stopped itself', async (t) => {
     assert.equal(said.mock.callCount(), 0);
 });
 
-test('every departure is seen in a state, and the style lays them all', () => {
-    for (const departure of DEPARTURES) {
-        assert.ok(
-            STATES.some((state) => state.name === departure.seen),
-            `${departure.name}: ${departure.seen} is no state`,
-        );
-        assert.ok(style().includes(departure.css));
+test('every departure is seen in a state of its screen, and is a style or a step', () => {
+    for (const screen of SCREENS) {
+        for (const departure of screen.departures) {
+            assert.ok(
+                screen.states.some((state) => state.name === departure.seen),
+                `${screen.name}, ${departure.name}: ${departure.seen} is no state`,
+            );
+            assert.ok(departure.css ? style(screen.departures).includes(departure.css) : departure.step);
+        }
     }
     assert.equal(style([]), '');
+    assert.equal(steps(START.departures).length, 0);
+    assert.equal(steps(CHAT.departures).length, 3);
 });
 
-test('the snapshots are of the size the mockup is drawn at', async (t) => {
+test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
-    const png = await shoot(browser, new URL('Start.dc.html', mockup.url).href, STATES[0]);
-    const size = await page.evaluate(async (data) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        return { width: image.width, height: image.height };
-    }, png.toString('base64'));
-    assert.deepEqual(size, VIEWPORT);
+    for (const screen of SCREENS) {
+        const html = await fs.readFile(
+            path.resolve(import.meta.dirname, '../../../draft/mockup', screen.mockup),
+            'utf8',
+        );
+        const preview = JSON.parse(/data-props='([^']*)'/.exec(html)[1]).$preview;
+        assert.deepEqual(screen.viewport, preview, screen.name);
+        const png = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, screen.states[0]);
+        const size = await page.evaluate(async (data) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${data}`;
+            await image.decode();
+            return { width: image.width, height: image.height };
+        }, png.toString('base64'));
+        assert.deepEqual(size, screen.viewport, screen.name);
+    }
+});
+
+test('pieces cut a text into its words, each with the spaces after it', () => {
+    assert.deepEqual(pieces('Вот как  я\nпонял.'), ['Вот ', 'как  ', 'я\n', 'понял.']);
+    assert.deepEqual(pieces(''), []);
+    for (const answer of ANSWERS) {
+        assert.equal(pieces(answer).join(''), answer);
+    }
+});
+
+test("the tutor streams its words and calls of tools on the learner's turn as the OpenAI-compatible format does", async (t) => {
+    const tutor = await serveTutor();
+    t.after(() => tutor.close());
+    const ask = (body, url = `${tutor.baseURL}/chat/completions`) =>
+        fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const user = (text) => ({ role: 'user', content: text });
+    // The chunks of a stream, read to its end.
+    const read = async (response) => {
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('content-type'), 'text/event-stream');
+        const events = (await response.text()).split('\n\n').filter(Boolean);
+        assert.ok(events.every((event) => event.startsWith('data: ')));
+        const data = events.map((event) => event.slice('data: '.length));
+        assert.equal(data.at(-1), '[DONE]');
+        const read = data.slice(0, -1).map((each) => JSON.parse(each));
+        assert.ok(read.every((chunk) => chunk.model === MODEL && chunk.choices[0].index === 0));
+        assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
+        return read.map((chunk) => chunk.choices[0]);
+    };
+    for (const [i, turn] of TURNS.entries()) {
+        const messages = [{ role: 'system', content: 'S' }];
+        for (let before = 0; before <= i; before++) {
+            messages.push(user(`turn ${before}`));
+            if (before < i) {
+                messages.push({ role: 'assistant', content: ANSWERS[before] });
+            }
+        }
+        const choices = await read(await ask({ model: 'x', messages, stream: true }));
+        assert.equal(choices.map((choice) => choice.delta.content ?? '').join(''), turn.text);
+        assert.equal(choices.at(-1).finish_reason, turn.calls.length > 0 ? 'tool_calls' : 'stop');
+        // The calls, put together from their pieces by their index, as the format's reader does.
+        const calls = [];
+        for (const piece of choices.flatMap((choice) => choice.delta.tool_calls ?? [])) {
+            calls[piece.index] ??= { id: piece.id, name: piece.function.name, args: '' };
+            calls[piece.index].args += piece.function.arguments;
+        }
+        assert.deepEqual(
+            calls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
+            turn.calls,
+        );
+        assert.equal(new Set(calls.map((call) => call.id)).size, calls.length);
+        // Once the results of its tools come back, the turn ends with no more words.
+        messages.push({ role: 'tool', tool_call_id: 'call', content: 'shown' });
+        const after = await read(await ask({ model: 'x', messages, stream: true }));
+        assert.deepEqual(after, [{ index: 0, delta: {}, finish_reason: 'stop' }]);
+    }
+    assert.deepEqual(ANSWERS, [TURNS[0].text, ANSWER_TO_SCALE, TURNS[2].text]);
+    assert.equal((await ask({ messages: [user('a'), user('b'), user('c'), user('d')], stream: true })).status, 400);
+    assert.equal((await ask({ messages: [user('a')] })).status, 400);
+    assert.equal((await ask({ messages: [], stream: true })).status, 400);
+    assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
+    assert.equal((await fetch(`${tutor.baseURL}/chat/completions`, { method: 'POST', body: '{' })).status, 400);
+    assert.equal((await ask({}, `${tutor.baseURL}/models`)).status, 404);
+    assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
+});
+
+test('the widgets of the tutor meet the schemas of gradus, which say what is shown', async () => {
+    // The bounds the comparison leans on: the mockup's scale, goal and replies fit their tools.
+    assert.equal(TOPICS.length, CHOSEN.length);
+    assert.ok(CHOSEN.every((step) => step >= 0 && step < STEPS.length));
+    const schemas = path.resolve(import.meta.dirname, '../../../internal/widget/schemas');
+    for (const call of TURNS.flatMap((turn) => turn.calls)) {
+        const schema = JSON.parse(await fs.readFile(path.join(schemas, `${call.name}.json`), 'utf8'));
+        assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
+        for (const [key, value] of Object.entries(call.input)) {
+            const property = schema.properties[key];
+            if (property.type === 'array') {
+                assert.ok(
+                    value.length >= property.minItems && value.length <= property.maxItems,
+                    `${call.name}.${key}`,
+                );
+                assert.ok(
+                    value.every((item) => [...item].length <= property.items.maxLength),
+                    `${call.name}.${key}`,
+                );
+            } else {
+                assert.ok([...value].length <= property.maxLength, `${call.name}.${key}`);
+            }
+        }
+    }
 });
 
 // What follows compares the real screens, as start.test.mjs does, and needs gradus.
@@ -237,15 +359,38 @@ const withGradus = { skip: binary ? false : 'GRADUS names no binary of gradus: r
 test('with gradus', withGradus, async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
-    const gradus = await startGradus(binary);
+    const gradus = await serveGradus(binary);
     t.after(() => gradus.close());
-    const start = new URL('Start.dc.html', mockup.url).href;
-    const [first] = STATES;
-    const differs = async (state, { departures = DEPARTURES, mockupStep = true, look } = {}) => {
-        const expected = await shoot(browser, start, state, { style: style(departures), mockup: mockupStep });
-        const actual = await shoot(browser, gradus.url, state, look ? { style: look } : {});
+    const urls = new Map();
+    const at = async (screen) => {
+        if (!urls.has(screen)) {
+            urls.set(screen, screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url);
+        }
+        return urls.get(screen);
+    };
+    const differs = async (screen, state, { departures = screen.departures, mockupStep = true, look } = {}) => {
+        const expected = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, state, {
+            style: style(departures),
+            steps: steps(departures),
+            mockup: mockupStep,
+        });
+        const actual = await shoot(browser, await at(screen), screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
+
+    await t.test('serveGradus keeps the courses in a folder of its own, and removes it when stopped', async () => {
+        const own = await serveGradus(binary);
+        const course = await fetch(new URL('api/courses', own.url), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ request: 'Go' }),
+        });
+        assert.equal(course.status, 201);
+        const { id } = await course.json();
+        await fs.access(path.join(own.courses, id, 'state', 'journal.jsonl'));
+        await own.close();
+        await assert.rejects(fs.access(own.courses));
+    });
 
     await t.test('gradus answers at the address it printed, and stops', async () => {
         const own = await startGradus(binary);
@@ -256,22 +401,34 @@ test('with gradus', withGradus, async (t) => {
     });
 
     await t.test('a changed look of gradus fails the comparison', async () => {
-        assert.ok(await differs(first, { look: '.start-title { letter-spacing: 1px; }' }));
+        assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
+        assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the
     // mockup there, the departure goes. Each is left out in turn, in the state it is seen in.
-    for (const departure of DEPARTURES) {
-        await t.test(`without the departure ${departure.name}, the mockup differs from gradus`, async () => {
-            const state = STATES.find((each) => each.name === departure.seen);
-            assert.ok(state, `${departure.seen} is no state`);
-            assert.ok(await differs(state, { departures: DEPARTURES.filter((each) => each !== departure) }));
-        });
-    }
-
-    for (const state of STATES.filter((each) => each.mockup)) {
-        await t.test(`without its step of the mockup, ${state.name} differs from gradus`, async () => {
-            assert.ok(await differs(state, { mockupStep: false }));
-        });
+    for (const screen of SCREENS) {
+        for (const departure of screen.departures) {
+            await t.test(
+                `${screen.name}, without the departure ${departure.name}, the mockup differs from gradus`,
+                async () => {
+                    const state = screen.states.find((each) => each.name === departure.seen);
+                    assert.ok(state, `${departure.seen} is no state`);
+                    assert.ok(
+                        await differs(screen, state, {
+                            departures: screen.departures.filter((each) => each !== departure),
+                        }),
+                    );
+                },
+            );
+        }
+        for (const state of screen.states.filter((each) => each.mockup)) {
+            await t.test(
+                `${screen.name}, without its step of the mockup, ${state.name} differs from gradus`,
+                async () => {
+                    assert.ok(await differs(screen, state, { mockupStep: false }));
+                },
+            );
+        }
     }
 });

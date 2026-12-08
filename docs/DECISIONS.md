@@ -17,8 +17,11 @@ difference by entry, is in
 and "Where the documents differ". An entry on that list reads as it stood
 before the mockup, and a task that rests on it stops and asks. Where a later
 entry has taken part of the mockup in, that part is settled: entry 25 holds
-the frame of the interface, which replaces part of entry 10; the rest of
-entry 10 is still in question.
+the frame of the interface, which replaces part of entry 10; entry 28 holds
+a course as a folder with its journal, which takes in part of entry 12;
+entry 29 holds the course's chat — what calls the model, the widgets, the
+starting level —, which takes in part of entries 7 and 10 and decides entry
+16; entry 30 holds where the courses lie and the shape of the journal. The rest of entries 7, 10 and 12 is still in question.
 
 ---
 
@@ -96,6 +99,12 @@ the graph) have no entry point.
 **Rejected.** A file watcher that sends an event envelope to the LLM on every
 save, with debounce and deduplication.
 
+**Amended by entry 29.** In the course's chat the model is called on a course
+created, on the learner's message and on a widget sent; not on the goal
+confirmed. A question or "stuck" is a message of the chat, which answers the
+proposed addition there. A finished task, «Проверить», and «Пропустить» are
+to be decided with the lesson.
+
 ## 8. Single-user, local, no server — Accepted
 
 **Decision.** The whole application runs on the learner's machine. The only
@@ -107,6 +116,11 @@ orchestration and authentication.
 **Rejected for now.** Multi-user mode, a teacher catalog with a launcher and a
 reverse proxy, cloud-hosted sessions.
 
+**Amended by entry 27.** The only external dependency is the model the
+learner chose: their own Claude Code or Codex under their subscription, an
+API by their key, or a local model, which needs no key. The learner's API
+key is one option among several.
+
 ## 9. No teacher Docker image for now — Accepted
 
 **Decision.** A teacher is a folder with a prompt, not a Docker image or dev
@@ -117,6 +131,30 @@ distribution work and no value yet.
 
 **Not rejected, only postponed.** Packaged environments may return when there
 are several subjects with different toolchains or third-party teachers.
+
+**Decided since by the owner, on 2026-12-08, when the tutor's prompt was
+written:** where the teacher's prompt lies while the mockup's kit, which
+holds the tutor's prompt, is not built.
+
+- **The teacher is the folder `teacher/` of the repository**, embedded into
+  the binary. Its `prompt.md` is the system prompt of a course's chat, from
+  the request to the goal confirmed (entry 29), and the same for every
+  subject: until the goal is confirmed no kit is chosen, since the model
+  chooses the kit by the request and the learner confirms it with the goal.
+  A subject's own prompt — its practices, how it is verified — comes with
+  the kit; `teacher.yaml`, with what the model may run (entry 14).
+- **The prompt is light**: who the tutor is, where the course stands, what
+  the goal holds, and what the chat's tools are for — one way to answer a
+  turn, a card or ready replies, after the tutor's words. How to find out
+  where the learner stands, and what to ask, is the model's (entries 3 and
+  29). A test holds that every tool the prompt names is one the model is
+  given.
+- Rejected: **a folder on the learner's disk**, written from the binary on
+  the first start and chosen by a flag `-teacher` — more code, and one
+  learner has no need to edit it; **the prompt in `internal/tutor`**, as
+  before — no folder of a teacher to grow into the kit.
+- The difference with the mockup — a kit in a container, chosen by the model
+  — stays as [draft/mockup/README.md](../draft/mockup/README.md) holds it.
 
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
@@ -141,6 +179,11 @@ mockup (the note at the top of this log). That the local process serves the
 interface, that state lives in files and that the interface only renders
 them, and what is rejected here, stand.
 
+**Superseded in part by entry 29.** A course's chat, with the tutor's
+widgets, is one of the pages, and the learner's message there calls the
+model: a question or "stuck" needs no button. The tabs, the buttons Check and
+Skip, and the route are still in question.
+
 ## 11. No fixed repetition schedule — Accepted
 
 **Decision.** There is no spaced-repetition requirement. Revisiting happens
@@ -158,7 +201,7 @@ and pass it into the context. It is data for the model's decision, not a rule.
 It matters most for leaf nodes that nothing else builds on, and for
 non-hierarchical subjects.
 
-## 12. Journal as source of truth, graph as projection — Proposed
+## 12. Journal as source of truth, graph as projection — Proposed; the journal accepted by entry 28
 
 **Decision.** Keep a raw append-only journal (code, test output, time, hints,
 verdicts, graph operations). The model changes the graph by emitting operations
@@ -170,6 +213,11 @@ mistakes are reversible. The route stays explainable and can be rolled back.
 The model's freedom to restructure is not reduced.
 
 **Rejected.** The model returning a complete new graph state on each call.
+
+**Accepted in part by entry 28.** The journal: one for each course, appended
+to only, the source of truth that the context of every call is put together
+from. The graph as a projection of the model's operations, and mastery
+derived from the journal, stay proposed until the route is built.
 
 ## 13. Log intermediate test runs locally — Proposed
 
@@ -188,7 +236,10 @@ from a fifteenth attempt, and that is the main signal for reshaping the route.
 machine. This is a safety boundary and does not limit how the model builds the
 course.
 
-## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24
+**Amended by entry 28.** Each course has a `workspace/` of its own, and
+`write_file` writes only inside that of the course it works in.
+
+## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
 **Decision.** One Go binary; `net/http`, `html/template`, `embed`, SSE; htmx
 without a build step; an own tool-use loop over a provider SDK behind a
@@ -210,11 +261,24 @@ provider.
 
 **Superseded in part by entry 24.** The interface is an SPA on React, built
 by Vite and served from `embed`; `html/template` and htmx are not the
-interface. The rest of this entry stands as it was.
+interface.
 
-## 16. Starting level — Deferred
+**Superseded in part by entry 27.** The providers: an engine, the learner's
+Claude Code by default, or an API adapter, behind the `Provider` interface,
+on `net/http` rather than a provider SDK. The own loop stands for an API
+adapter; an engine runs its own loop, bounded by gradus. What "Open" left to
+the owner, own loop or framework and the first provider, entry 27 decides:
+no framework, the learner's Claude Code first. The rest of this entry stands
+as it was.
 
-How the tutor determines what the learner already knows is not decided.
+## 16. Starting level — Accepted by entry 29
+
+How the tutor determines what the learner already knows was deferred on
+2026-12-06.
+
+**Decided on 2026-12-08 by entry 29.** The model finds it out, in the chat,
+through widgets; gradus gives the primitives and fixes no method. The
+answers are recorded as the learner's words, «со слов».
 
 ## 17. iPad — Deferred
 
@@ -292,6 +356,16 @@ licenses of `package-lock.json`; CodeQL is to analyse JavaScript and
 TypeScript too. They came on 2026-12-07 with the interface's packages, all
 but the check of the licenses of `package-lock.json`, which came the same day
 after them, with a `NOTICE` of the npm packages the binary is built from.
+
+**Amended by the owner on 2026-12-08**, when the first Go module came into
+the binary with the MCP SDK (entry 27): `NOTICE` names the Go libraries the
+binary is built from too, before the npm packages, each with its version, its
+license and the text of its license file, from the report of go-licenses on
+`cmd/gradus` — the tool that checks their licenses already —, made for
+linux/amd64 on every machine, so that `NOTICE` does not depend on the one it
+is made on. `ci-web-licenses` holds it up to date, as it does the npm part.
+Rejected: leaving the Go modules out of `NOTICE` until gradus is offered to
+others — their licenses ask for their notice wherever the binary goes.
 
 **Rejected.** Calling NovaTrail's shared workflows, which this setup is
 modelled on: the repository stands under no brand (entry 18) and would follow
@@ -491,9 +565,10 @@ snapshots.
 **Open.** How the types of the JSON are kept the same on both sides. How the
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
-choice is between the server and the SPA. The widgets:
-[draft/mockup/README.md](../draft/mockup/README.md), "What is open", 5. The
-layout of the graph. The IDE's server: the same list, 9.
+choice is between the server and the SPA; until then the chat draws the
+tutor's text as text (entry 29). The layout of the graph. The
+IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
+open", 9. The widgets, open here at first, are decided by entry 29.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -532,7 +607,9 @@ first screen was chosen when its building was planned.
 stands beside the dialog «Новый курс», which asks «Что и зачем хотите
 изучить?» too. The button «Новый курс на этом наборе» of «Наборы». The finish
 of a course. The pages behind the rail and what is on them. All are in the
-README of the mockup, "What is open" and "Where the documents differ".
+README of the mockup, "What is open" and "Where the documents differ". On
+2026-12-08 entry 28 decided the request and the dialog, and entry 29 the
+finish, written down and confirmed, and the course's chat as a page.
 
 **Rejected.**
 
@@ -568,8 +645,8 @@ entry 24 brought, and no other; its tests run by Node's own test runner.
 - **The departures the owner decided are laid over the mockup** before it is
   drawn, written in one place, `tools/screens/screens.mjs`: «Мои курсы» and
   «Наборы», on the rail and in the panel, in the secondary colour with no
-  highlight; «Начать курс» muted, not amber; the focus in the field once an
-  example is chosen. The rest of the screen is compared whole. Each departure
+  highlight; «Начать курс» muted, not amber, while the field is empty (entry
+  30); the focus in the field once an example is chosen. The rest of the screen is compared whole. Each departure
   is left out in turn, in the state it is seen in, and a test fails where the
   mockup without it is still drawn as gradus: none outlives its reason.
 - `ci-web-mockup` is part of `just check`, and CI runs it as a step of its
@@ -588,3 +665,901 @@ pngjs. Masks over the departures: a change there would pass unseen. A
 tolerance of colour or of a share of pixels: none was needed, and it would let
 a small change through. The comparison in the dev container alone: the
 image of CI has the same tools.
+
+**Decided since by the owner, on 2026-12-08, when the course's chat was
+built:**
+
+- **The chat is compared too**, against `Main.dc.html`, at its `$preview`,
+  1440 × 1340: each screen at the size the mockup draws it at. Its states:
+  the mockup's conversation — the request, the tutor's answer, the learner's
+  message, the tutor's answer — with the field empty, and with a message
+  typed in it.
+- **The tutor is a stand-in API.** `tools/screens/tutor.mjs`, an
+  OpenAI-compatible API on 127.0.0.1 with no package, answers the learner's
+  first and second turns in the mockup's words, streamed in pieces. gradus is
+  started against it with `-provider openai`, and with `-courses` in a
+  temporary folder, removed after; the course is made from the start screen
+  and the message typed in the chat, as a learner does. The code of the
+  product is not changed for the comparison. Rejected: a stand-in `claude`
+  on `PATH` — the comparison would hang on Claude Code's format and the check
+  of its `init`, for the one line of the quota, which the tests of the
+  screen in Chromium check instead.
+- **The departures of the chat**, each seen in the conversation: «Мои курсы»
+  and «Наборы» on the rail in the secondary colour, as on the start screen;
+  the widgets and the ready replies not drawn, until the tools of the model
+  bring them; the course's name the request, on one line (entry 28), a step
+  over the mockup, since no style changes a text; «Отправить» muted while the
+  field is empty, as «Начать курс» is. A departure may be a style or a step:
+  each is left out in turn as before.
+
+**Decided since by the owner, on 2026-12-08, when the cards of the widgets
+were drawn:**
+
+- **The tutor of the comparison calls tools.** On the learner's first turn
+  it says the mockup's words and calls `ask_scale` with the mockup's topics
+  and steps; on the second, the answer to the scale, it says a line of its
+  own; on the third, the learner's message, it says the mockup's words and
+  calls `draft_goal` and `offer_replies` with the mockup's goal and ready
+  replies. The calls are streamed in the format's pieces, and gradus runs
+  them in its own loop (entry 27). The scale is answered with the mockup's
+  steps, as a learner moves its sliders.
+- **The departures of the chat** are now: «Мои курсы» and «Наборы» on the
+  rail; the tutor's answer to the scale, which the mockup leaves out — a
+  scale sent calls the tutor (entry 29) —, a step that adds it; the line
+  «Набор» of «Цель курса» not drawn while there are no kits (entry 29); the
+  subject of the goal as the course's name (entry 28), a step; the field at
+  the bottom of the window, over the conversation, and the conversation
+  followed to its end: the conversation is taller than the mockup's window,
+  and gradus keeps its newest message and the field in sight, a style and a
+  step; «Отправить» muted while the field is empty. The widgets and the ready
+  replies are no longer departures.
+
+## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
+
+Decided by the owner on 2026-12-07, on the survey of
+[PROVIDERS.md](PROVIDERS.md): its variant B. The survey holds the terms
+quoted, the candidates and the probe this entry rests on.
+
+**Decision.**
+
+- **gradus's own `Provider` interface**, no framework and no library over
+  several providers. Two kinds stand behind it:
+  - **an engine**: an agent CLI the learner installed and signed in to
+    themself, under their own subscription, started by gradus one process per
+    call. The learner's **Claude Code is the default**. **Codex** is a
+    second engine, built only if its tools can be locked as below
+    (`apply_patch` is not proved yet); if they cannot, it is not built;
+  - **an API adapter**, by base URL, model and key: one for the
+    **OpenAI-compatible** chat completions, which reaches OpenAI, OpenRouter,
+    Ollama and llama.cpp, and one for **Anthropic's messages** by the
+    learner's key. A local model needs no key.
+- **The learner chooses by flags**: the provider, the base URL, the model;
+  with no flag, Claude Code. A key comes from an environment variable gradus
+  names and is passed to its adapter explicitly. There is no file of
+  settings.
+- **The adapters are written on `net/http`**, both formats with their
+  streams: no module is added, and nothing reads a key or a base URL from the
+  environment behind gradus. **gradus's tools reach an engine through an MCP
+  server** built on the official Go MCP SDK, v1.9.0 when decided, added by the
+  change that first needs it.
+- **The agent loop.** For an API adapter the loop is gradus's own, as entry
+  15 has it. For an engine the loop is the engine's, bounded by gradus: a
+  limit of turns and a time limit.
+- **An engine is locked to gradus's tools.** Claude Code is started as in the
+  survey's probe: `--tools ""`, `--strict-mcp-config` with gradus's server
+  alone, `--allowedTools` naming gradus's tools, `--setting-sources ""`,
+  `--disable-slash-commands`, `--system-prompt`, `--no-session-persistence`,
+  a limit of turns, no prompts for permission. It runs in an empty directory
+  of gradus's own. Its `init` event is checked before the model's answer is
+  taken: any tool or MCP server that is not gradus's stops the call, and so
+  does any plugin but the built-in ones the check was written against, named
+  one by one, since a plugin may bring hooks, which run commands without a
+  tool call. The learner sees why the call stopped. Hooks of the user's and
+  the project's settings are not loaded (`--setting-sources ""`); managed
+  settings belong to whoever administers the machine and stay outside the
+  lock. gradus accepts Claude Code from 2.1.331, the version probed, with no
+  upper bound: the check of `init` is what holds a later one.
+- **An engine's environment is gradus's choice.** gradus passes what the
+  engine needs to run, unchanged and never reading what lies behind it —
+  `PATH`, `HOME` and, if set, `CLAUDE_CONFIG_DIR`, where Claude Code finds its
+  own sign-in — and sets the switches of its traffic: for Claude Code
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_TELEMETRY=1`,
+  `DISABLE_ERROR_REPORTING=1`, `DISABLE_AUTOUPDATER=1`,
+  `CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1`,
+  `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1`,
+  `ENABLE_CLAUDEAI_MCP_SERVERS=false`
+  ([Data usage](https://code.claude.com/docs/en/data-usage),
+  [Environment variables](https://code.claude.com/docs/en/env-vars)): the
+  first covers the rest today, and each is set on its own so that a release
+  that narrows it changes nothing. It passes no key, no base URL and no
+  token: not `ANTHROPIC_API_KEY`, which would win over the subscription, not
+  `ANTHROPIC_BASE_URL`, not `CLAUDE_CODE_OAUTH_TOKEN`.
+- **What leaves the machine** is the traffic to the provider the learner
+  chose, and nothing else. That an engine with these switches reaches only
+  its vendor's hosts is checked by hand, through a proxy, when the tutor is
+  first tried on a real model.
+  Checked on 2026-12-08, on Claude Code 2.1.331 with `claude-opus-5-5`,
+  through `tools/hostlog/` (`just proxy`), a proxy that logs the host of
+  each tunnel and decrypts nothing, with no `NO_PROXY` or `ALL_PROXY` set:
+  a course from its request to the goal confirmed, five calls, and two
+  calls more reached `api.anthropic.com:443` alone, and the connections of
+  Claude Code and of `gradus mcp`, taken every second, went nowhere but
+  through the proxy. Codex is not checked: the debt of the plan holds it.
+- **gradus never handles the learner's credentials** for Claude or another
+  engine: it offers no sign-in to claude.ai, and does not read, store or pass
+  on the files of `~/.claude` or of Codex's `~/.codex`, the keychain,
+  `CLAUDE_CODE_OAUTH_TOKEN` or the output of `claude setup-token`. The
+  learner signs in to the unmodified engine by its vendor's own flow.
+- **The share of the subscription's window** that Claude Code reports in its
+  stream (`rate_limit_event`) is shown to the learner in the course's chat: a
+  departure from the mockup, which has no place for it.
+- **The frame of the call contract**, which every provider has to carry:
+  gradus's tools are described once, by JSON Schema; the context is put
+  together by gradus from the journal for every call, since no engine keeps
+  a session; nothing is used that not every provider has, such as
+  `tool_choice`, which the engines and Ollama lack, or Claude Code's
+  `--json-schema`. Which tools and what
+  context is not decided here.
+
+**Why.**
+
+- The owner decided that the model is reached by default not by an API key
+  but through the learner's own subscription, and that the learner chooses
+  among several providers, local models among them.
+- Anthropic's terms allow the learner to sign in to the unmodified Claude
+  Code with their own subscription, and forbid a program to offer a sign-in
+  to claude.ai or to touch its credentials (PROVIDERS.md, "Anthropic's
+  terms"). OpenAI's allow its plan in local programs; Google's forbid
+  reaching Gemini CLI's services with its sign-in from other software.
+- The probe showed Claude Code locked to gradus's tools: no built-in tool,
+  gradus's tools by MCP, its own prompt, a stream and no session of its own.
+- The wire formats have converged: the two formats reach the clouds,
+  OpenRouter and every local runtime surveyed. Two thin clients on `net/http`
+  cost less than any library, which adds 20 to 79 modules and reads keys from
+  the environment.
+
+**What changed for entry 15.** It considered the Go ports of the Claude
+Agent SDK and set them aside because they wrap the Claude Code CLI, which
+broke "only an API key". The owner has since decided that a subscription is
+the default and an API key one option among several, and the probe showed
+the CLI can be locked to gradus's tools. The CLI is started directly; the
+ports save little over it.
+
+**Rejected.**
+
+- A library over several providers: any-llm-go (variant C) is a young v0
+  that pins old majors of both SDKs; Genkit, ADK Go, Eino and LangChainGo run
+  the loop or keep state, do not stream a tool's input, or fail the license
+  check; Bifrost does not build as a dependency.
+- The official SDKs for the two formats: 20 modules, a binary of about 25
+  MB, and keys and base URLs read from the environment unless passed.
+- The MCP protocol written by hand, without the SDK: the protocol is
+  others', and its versions move with Claude Code's releases.
+- A gateway, LiteLLM or Bifrost: a second program to keep running for what
+  the local runtimes already give.
+- The Claude Agent SDK, or the ACP adapter for Claude built on it, with a
+  subscription: under the Commercial Terms, which send products to API keys.
+- Claude Code's `--bare`: it never reads the sign-in of a subscription.
+- Gemini CLI with a Google sign-in: Google's terms.
+- A file of settings for the choice: flags need no parser and keep nothing.
+- Claude Code as the default only after its traffic is measured: the
+  switches are documented, and the check by hand comes before the tutor is
+  relied on.
+- A fixed range of Claude Code versions: the learner updates Claude Code, not
+  gradus, and the check of `init` refuses a release that loosens the lock.
+
+**Decided since by the owner, on 2026-12-08, when the adapter of Claude Code
+was built:**
+
+- **The limits of a call**: 8 turns (`--max-turns 8`) and 5 minutes, after
+  which Claude Code and every process of its group are killed. A call is
+  stopped otherwise only when gradus stops: there is no button to stop it,
+  and a tab closed does not end it.
+- **The empty directory** is a new temporary one for every call, `0700`,
+  removed after it: above it lie only the folder of the call, the system's
+  temporary folder and the root, with no settings, MCP servers or
+  instructions of a project.
+- **The system prompt** goes by `--system-prompt-file`, from a file in the
+  folder of the call beside the empty directory, not by `--system-prompt`:
+  an argument is limited in length and seen by every process of the
+  machine. The conversation goes on stdin, one turn on a line as JSON, so
+  that no text of a turn passes for another turn.
+- **The environment** grows by what the learner's machine may need to reach
+  the provider, each passed unchanged and never read: the locale (`LANG`,
+  `LC_*`), the proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, `ALL_PROXY`,
+  in both cases), the certificates (`NODE_EXTRA_CA_CERTS`,
+  `SSL_CERT_FILE`), `TMPDIR`, `USER` and `LOGNAME`. The proxy is also how
+  the traffic of an engine is checked by hand. Nothing else passes, a
+  variable of `ANTHROPIC_*` or `CLAUDE_CODE_*` least of all.
+- **The version** is read from `claude_code_version` of the `init` event,
+  so a call starts one process. `claude --version` is asked only when Claude
+  Code ends before its `init`, as a release older than gradus's flags does,
+  to tell the learner to update it.
+- **The built-in plugins** the check of `init` takes, each named and from
+  `@builtin`: `cc-plugin-agents-md`, `cc-plugin-plugin-authoring` and
+  `cc-plugin-privacy`, as Claude Code 2.1.331 lists them. With no tool of
+  gradus yet, the check takes no tool and no MCP server; gradus's own come
+  with the change that brings its first tool.
+
+**Decided since by the owner, on 2026-12-08, when the first adapter of an
+API was built:**
+
+- **The flags**: `-provider claude-code|openai`, `claude-code` by default;
+  `-base-url`, by default `https://api.openai.com/v1`; `-model`, which an
+  API needs, since a model's name in the code ages. `-base-url` and `-model`
+  with Claude Code are refused. The adapter of Anthropic's messages adds
+  `anthropic`, a task of its own. gradus prints, when it starts, what the
+  model is called through: the provider, the model, the base URL, and
+  whether a key is given — never the key.
+- **The key** comes from `GRADUS_API_KEY`, one variable for whichever API a
+  run calls, so that a key goes only to the base URL of that run. With none,
+  the requests carry no key, as a local model needs. A key is not sent over
+  plain `http` to a host other than this machine: gradus refuses to start.
+  Nor is it sent anywhere but to the base URL: an adapter follows no
+  redirect, and a base URL with a name or a password, a query or a fragment
+  is refused. What a server says is written into the journal and onto the
+  terminal with the key, if it echoed it, redacted.
+  Rejected: a variable for each format, `GRADUS_OPENAI_API_KEY` and its
+  like — a key of OpenAI would go to OpenRouter or to any base URL of that
+  format; the vendors' own `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` — set
+  for other programs, and the latter is what an engine must not be given.
+- **The conversation in an API's messages.** Each learner's turn opens with
+  a line of its time; a tutor's turn is its text alone, so that the model
+  does not take to writing the time into its own. Turns of one role in a
+  row — a learner who wrote again after a call that failed — are one
+  message, each part with its time: Anthropic's format and the chat
+  templates of some local models take only roles that alternate. Today's
+  date, and how the times are given, close the system prompt.
+- **A call of an API** has the engine's time limit, 5 minutes. No limit of
+  tokens is sent to an OpenAI-compatible API: OpenAI has replaced
+  `max_tokens`, and a local runtime keeps its own. An answer cut off by a
+  limit of length, or stopped for another reason than its end, is written
+  and the call ends `failed`; a stream cut off before its end writes no
+  message. Until gradus gives the model a tool, a call is one request: the
+  limit of turns of gradus's own loop comes with the first tool.
+
+**Decided since by the owner, on 2026-12-08, when the adapter of Anthropic's
+messages was built:**
+
+- **The flag** `-provider anthropic`. Its base URL is the address before
+  `/v1/messages`, without `/v1`, as Anthropic's SDKs and the local
+  runtimes' documents name it: by default `https://api.anthropic.com`,
+  Ollama's `http://localhost:11434`. A base URL that ends in `/v1` or in
+  `/v1/messages` is refused when gradus starts, with the address to give
+  instead: it would be called past the endpoint and answer only "not
+  found". Rejected: `/v1`
+  in the base URL, as the OpenAI-compatible format has it — the same flag
+  for both formats, but not the address the learner is given by Anthropic
+  or Ollama.
+- **The request**: the key in `x-api-key`, never in `Authorization`;
+  `anthropic-version: 2026-10-21`, the current version, which the request
+  meets alike on the earlier one, since gradus sends no parameter of
+  sampling; `max_tokens` 16000, which the format requires: room for the
+  thinking of today's models, which counts against it and cannot be
+  switched off on some, and for a short turn of the tutor, well below what
+  any current model allows. Rejected: 64000, which Anthropic advises for a
+  stream, but a new key's limits may be measured by it; 8192, which a
+  model's thinking may spend before the answer. The call's 5 minutes, not
+  the tokens, bound a long turn: at the speed of a large model, 16000
+  tokens take about as long, and a turn that thinks that much ends
+  `timeout`. A model that stops at its limit before any text is told so,
+  not as an answer with no text.
+- **The stream**: the model from `message_start`, the text from the
+  `text_delta` of `content_block_delta`, why it stopped from
+  `message_delta`, the end at `message_stop`. Every other event — `ping`,
+  the bounds of a block, a block of thinking, an event Anthropic adds
+  later — is passed over, as Anthropic's versions ask. `end_turn` is an
+  answer; `max_tokens` and any other reason, `refusal` among them, end the
+  call `failed` with the message written, as with the OpenAI-compatible
+  format.
+
+**Decided since by the owner, on 2026-12-08, when the tools of an API were
+built:**
+
+- **The loop of an API**: a call makes 8 requests at most, one a turn of
+  the model, as many as an engine's turns. A turn that calls tools has its
+  calls run and their results sent with the next request; a turn that calls
+  none ends the call. If the eighth turn still calls tools, they are run —
+  their results are in the journal, the widgets shown — and the call ends
+  `turns`. Rejected: a limit of 4, which a model that a schema refuses
+  twice may spend; 16, unlike the engine's.
+- **Several calls in one turn** are all run, in the order the model gave
+  them: for each, its `ToolUse`, its tool run, its `ToolResult`; all their
+  results go in the next request, as both formats want. Nothing forbids
+  them: `parallel_tool_calls` and `disable_parallel_tool_use` are not every
+  provider's. Rejected: only the first call of a turn run and the rest
+  refused — a rule of the code the model would spend turns on.
+- **A call of a tool the request does not have** is given a result that
+  refuses it and names the tools there are; the loop goes on.
+- **A turn with no text after a turn of calls is an answer**: the widgets
+  may be all the tutor has to say. A call that gave neither text nor a call
+  is `failed`, as before. A text of spaces alone is no text: it is not
+  written, and Anthropic's format would not take it back.
+- **The calls of a turn stopped otherwise than at its end** — cut off at the
+  limit of length, refused — are not run: an input cut off is no input. The
+  text is written and the call ends `failed`, as before.
+- **The ids.** Within a call, a call of a tool keeps the id the API gave it;
+  one given none, or one a call of the conversation already has — a local
+  runtime may do either, numbering the calls of each turn from the start —,
+  is given `gradus_<turn>_<n>`. The journal keeps gradus's
+  own, `t` and the `seq` (entry 29), under which the history of a later
+  call gives the calls and their results back, in the messages of the
+  format: the OpenAI-compatible `tool_calls` and a message `tool` for each
+  result; Anthropic's `tool_use` and `tool_result`, with `is_error` for a
+  refused input, the results before the learner's text. An input that is no
+  JSON object is given back as `{}`.
+- **The thinking of Anthropic's models** is given back within the call as it
+  came, each block with its signature, in the order of the turn: today's
+  models cannot switch it off, and a turn that called tools has to be given
+  back whole. It is not written into the journal, and the history of a later
+  call holds none. Rejected: keeping it in the journal — it is the
+  provider's, bound to its model, and nothing gradus reads.
+- **The tools** are sent as the format names them — `tools` of `function`s
+  with `parameters`, or `tools` with `input_schema` —, each schema as it is,
+  and not at all for a request with none.
+
+**Decided since by the owner, on 2026-12-08, when gradus's tools reached
+Claude Code:**
+
+- **gradus's MCP server is gradus itself**, `gradus mcp`, which Claude Code
+  starts over stdio: the binary's own path, from `os.Executable`, in a
+  configuration written for the call, `mcp.json`, `0600`, in the folder of
+  the call beside the system prompt, outside the empty directory Claude Code
+  runs in. The server is named `gradus` there, and serves the chat's tools,
+  each schema as it is, with the same `Run` as an API's loop: their input is
+  checked by gradus's own check, not the SDK's, and a refused input is a
+  result with `isError`, not a fault of the protocol. It lives in Claude
+  Code's group of processes and is killed with it. The server's process is
+  given Claude Code's environment, which gradus chose. Rejected: HTTP on
+  127.0.0.1 — a port that every process of the machine can reach, the
+  engine's proxy variables, which may send a request to 127.0.0.1 through
+  the proxy, and a server to keep alive for each call; a relay from stdio to
+  a socket served inside gradus — two parts for one.
+- **The flags of a call with tools** add `--mcp-config` with that file and
+  `--allowedTools` naming each tool, `mcp__gradus__<tool>`, joined by
+  commas; `--tools ""` and `--strict-mcp-config` stay. A call with no tools
+  is given neither, as before.
+- **The check of `init`** for a call with tools: the model's tools are
+  exactly `mcp__gradus__<tool>` for each tool of the request, none more and
+  none fewer; the MCP servers are exactly one, `gradus`, `connected`. Any
+  other tool, any other server, gradus's server missing, listed twice or in
+  another state stops the call, `locked`, with the reason: a server that
+  serves other tools than the request's, such as a gradus replaced on disk
+  while it runs, among them. A call with no tools still takes no tool and no
+  server. A call with tools and no command of the server starts nothing.
+- **The calls and their results** come from the stream: each `tool_use`
+  block of a message of the model is `ToolUse`, its text before it given
+  first as its own message, by the name without `mcp__gradus__`; each
+  `tool_result` block of a message of the user's side is `ToolResult`, under
+  the id of its call, its text — the content as a text, or its text blocks,
+  a line each — and `is_error` as whether it failed. The adapter makes up no
+  result: a call left without one fails the call of the model (entry 29). A
+  text of spaces alone is no message, and a call that gave neither a message
+  nor a call of a tool ends `failed`, as with an API.
+- **The history in the prompt** gives a call of a tool and its result as
+  turns, one line of JSON each, as the texts are: the tutor's
+  `{"tool": {"id", "name", "input"}}`, by gradus's id, `t` and the `seq`, and
+  by the name the model knows the tool by, `mcp__gradus__<tool>`; gradus's
+  `{"result": {"id", "text", "failed"}}`. An input that is no JSON object is
+  given as `{}`, as with an API.
+
+**Decided since by the owner, on 2026-12-08, when the adapter of Codex was
+built,** on the probe of PROVIDERS.md, "The probe": Codex can be locked to
+gradus's tools, less tightly than Claude Code, and is built.
+
+- **The flag** `-provider codex`, which needs `-model`, OpenAI's name of the
+  model: gradus describes the model to Codex itself, below, and a model's
+  name in the code ages. `-base-url` with Codex is refused. gradus accepts
+  Codex from 0.174.0, the version probed, with no upper bound.
+- **The start**: `codex exec --json --ephemeral --skip-git-repo-check
+  --ignore-user-config --ignore-rules --strict-config --sandbox read-only
+  -m <model> -`, the prompt on stdin as Claude Code's is, one process a call
+  in an empty directory of its own, as Claude Code's. Its configuration is
+  given by `-c`: `approval_policy="never"`, `web_search="disabled"`, the
+  system prompt by `model_instructions_file`, the catalog below by
+  `model_catalog_json`, `include_permissions_instructions`,
+  `include_apps_instructions`, `include_collaboration_mode_instructions` and
+  `include_environment_context` false, `project_doc_max_bytes=0`, the
+  bundled skills and their instructions off, `agents.enabled=false`, the
+  question to the user off, `check_for_update_on_startup`,
+  `analytics.enabled` and `feedback.enabled` false, and `sqlite_home` and
+  `log_dir` in the folder of the call, so that its databases and logs stay
+  out of `CODEX_HOME`. The features of the shell, sessions of commands,
+  goals, agents, apps, plugins, hooks, memories, images, the browser, the
+  computer, the suggestion of tools, sleeping, the installing of skills'
+  servers, the snapshot of the shell and the dependencies of the workspace
+  are given to `--disable` by name. `--strict-config` and `--disable` fail
+  on a name Codex does not know, so a release that renames a switch refuses
+  the call instead of leaving it on.
+- **A catalog of the model of gradus's own**, written for each call: the one
+  model, with the fields Codex requires, its shell `disabled`, no tool a
+  model may try, and none of `apply_patch_tool_type` and `tool_mode`, which
+  give the model the tool that edits files and the mode of `exec`. Codex has
+  no key of its configuration for either. A field a later release adds takes
+  Codex's default. Rejected: Codex's own catalog with those fields removed —
+  a field a later release adds to it could give the model a tool.
+- **gradus's MCP server** is `mcp_servers.gradus`: `gradus mcp`, as with
+  Claude Code, `required`, `enabled_tools` naming the request's tools and
+  `default_tools_approval_mode="approve"`, without which Codex refuses every
+  call under `approval_policy="never"`. A call with no tools is given no
+  server.
+- **What the model is given besides gradus's tools**, which nothing in Codex
+  switches off and the owner accepts: Codex's three tools of MCP resources,
+  `list_mcp_resources`, `list_mcp_resource_templates` and
+  `read_mcp_resource`, which reach only gradus's server, which serves none;
+  and the learner's own `AGENTS.md`, or `AGENTS.override.md`, of
+  `CODEX_HOME`, which Codex always adds to the prompt and gradus never reads.
+  Rejected: a `CODEX_HOME` of gradus's own, which leaves those files out —
+  the learner would sign in to Codex a second time, and the credentials
+  would lie in a folder gradus chose, against "never handles the learner's
+  credentials".
+- **The check, in place of `init`**, which Codex has not: its version is
+  asked, `codex --version`, before every call, and an older one, or one gradus
+  cannot read, refuses it; and the stream is watched — any item but a
+  message of the model, its reasoning, a warning of Codex's own and a call of
+  a tool of the request on gradus's server, such as a command, a change of
+  files or a search, stops the call, `locked`, and kills Codex's group of
+  processes. Codex's three tools of resources are allowed, count toward the
+  calls below, and are neither written nor given back. What a release gives
+  the model without its being used is not seen. A pre-release of 0.174.0
+  is older than it.
+- **The limit of turns**: `codex exec` has none. gradus allows 8 calls of
+  tools: the ninth stops the call, `turns`, before its `ToolUse` is written.
+  The time limit is the engine's, 5 minutes.
+- **The environment** passes `PATH`, `HOME`, `CODEX_HOME`, the locale, the
+  proxy in both cases, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
+  `NODE_EXTRA_CA_CERTS` — npm installs Codex as a program of Node that
+  starts it —, `TMPDIR`, `USER` and `LOGNAME`, unchanged and never read;
+  not `OPENAI_API_KEY`, `CODEX_API_KEY` or `OPENAI_BASE_URL`. Codex's traffic
+  is switched off by its configuration above, not by variables.
+- **A turn refused for its sign-in**, `401 Unauthorized` in what Codex
+  says, asks `codex login status`, with the switches of traffic and the
+  folder of logs of a call, which checks Codex's own sign-in: gradus takes
+  how it ended, never what it printed, which may name the account. An end
+  with 1 is the learner not signed in. Another failure does not ask: the
+  status ends with 1 for a `config.toml` it cannot read, too.
+- **The stream** gives a message whole, as `Message`, with no `Delta`: Codex
+  gives no pieces. A call of a tool is `ToolUse` when it starts and
+  `ToolResult` when it is done, under Codex's id of it, a result `failed`
+  for a refused input. Codex reports no share of the subscription.
+- Rejected: **`codex app-server`**, which would give the model gradus's tools
+  alone, as the client's, and the text in pieces — it is marked
+  experimental, has no `--ignore-user-config`, and reads the learner's
+  `config.toml` and starts its MCP servers.
+- **Not checked on a real model**: the owner has no ChatGPT plan. What a
+  plan's backend answers to gradus's catalog, how a sign-in that expired and
+  the limits of a plan are told, and the hosts Codex reaches are in the
+  debt of the plan.
+
+**Not decided here.** Offering gradus to other learners with an engine
+inside it is the Commercial Terms' case, "Can customers offer Claude Code in
+their products?": the debt of the plan holds it.
+
+## 28. A course is a folder, and its journal is the source of truth — Accepted
+
+Decided by the owner on 2026-12-08, for the first conversation with the
+tutor: from the request to the course's goal, confirmed.
+
+**Decision.**
+
+- **A request creates a course.** Sending the request of the start screen
+  creates a course at once and opens its chat. The dialog «Новый курс» of the
+  interface mockup does the same with a name and context added; its «Что и
+  зачем хотите изучить?» is the request. Both record the same event: the
+  course created, with its request.
+- **A course is a folder** on the learner's machine, under one folder of
+  courses. `<course>/state/` holds `journal.jsonl` and the projections rebuilt
+  from it; `<course>/workspace/` holds the course's current task, once it has
+  one.
+- **A course's journal is the source of truth.** It is only appended to:
+  nothing in it is rewritten or deleted. Everything that happened in the
+  course is there — what the learner wrote and answered, what the model was
+  called on and what it answered, what gradus did —, and every entry says
+  whose it is: the learner's, the model's or gradus's. The context of every
+  call of the model is put together from it (entry 27), and every projection
+  is rebuilt from it.
+- **A course's name** is the one the learner gave it, in «Название» of the
+  dialog. A course made from the start screen has none, and its name is the
+  subject of its goal (entry 29): of the draft while the goal is not
+  confirmed, of the confirmed goal after. Until the first draft it is the
+  text of the request, cut by the screen that shows it.
+- **A course whose goal is not confirmed opens its chat**, wherever it is
+  opened from. Until the goal is confirmed the chat is the course's only
+  page.
+
+**Why.**
+
+- Several courses, each a folder, is what the owner decided with the
+  mockup; one `state/` and one `workspace/` hold one course. Keeping both
+  inside the course's folder keeps the names the documents use, and the line
+  between what gradus keeps and where the model may write.
+- The journal: the reason of entry 12, a better model can read the whole
+  history again; and entry 27, under which no engine keeps a session, so
+  gradus holds the conversation.
+- The name: what the learner typed is not replaced behind their back. A
+  course made from the start screen has no name of its own, and the subject
+  of the goal is a name the learner confirms. A tool to name the course would
+  be one more thing for the model to do.
+- The chat first: a course with no confirmed goal has no route and no
+  lesson, so its page would show nothing.
+
+**Rejected.**
+
+- One `state/` and one `workspace/` for everything, as `docs/DESIGN.md` had
+  it: they hold one course.
+- A course's folder without `state/`, the journal beside `workspace/`: it
+  renames what the documents call `state/` and blurs the line between what
+  gradus keeps and where the model writes.
+- The start screen opening the dialog «Новый курс», filled with the request:
+  a second step, while the dialog itself says that the details are settled in
+  the chat, «Детали тьютор уточнит в чате курса».
+- A tool of the model to name the course.
+
+**Decided since by entry 30:** where the folder of courses lies, how the
+learner changes it, how a course's folder is named, and the format of an
+entry of the journal. **By entry 29**, on 2026-12-08: a course whose goal is
+confirmed, while it has no route, still opens its chat, where «Подтвердить и
+построить маршрут» marks the goal confirmed.
+
+**Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
+dialog, which the mockup marks optional, is left empty. What «В архив» and
+«Удалить» do to a course's folder. The way from a course's page back to its
+chat. The button «Новый
+курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
+holds it, Proposed.
+
+## 29. The course's chat: what calls the model, the widgets and the contract of a call — Accepted
+
+Decided by the owner on 2026-12-08, for the course's chat of the interface
+mockup, `Main.dc.html`: from the course created to its goal confirmed. It
+fills in the frame of the call that entry 27 sets.
+
+**Decision.**
+
+- **What calls the model**: a course created, a message of the learner in
+  the chat, a widget sent — sent again after «Изменить ответы» too. A ready
+  reply is a message. Nothing else does: not a save, not a timer, not the
+  goal confirmed, which is only recorded while there is no route to build
+  from it.
+- **Widgets are primitives the model combines.** gradus draws a few shapes,
+  and the model fills them in:
+  - a scale: topics, each with steps the model names;
+  - a choice among options the model gives;
+  - a free text;
+  - ready replies to the model's turn, above the field; a click sends the
+    reply's text as the learner's message;
+  - «Цель курса», a draft of the goal: «Предмет», «Зачем», «Срок и время» and
+    «Финиш: что вы будете уметь», the abilities. The learner confirms it with
+    «Подтвердить и построить маршрут», or asks for a change with «Изменить»,
+    which is a message to the tutor. The goal confirmed is the course's
+    finish, written down. The mockup's line «Набор» is not drawn while there
+    are no kits.
+
+  A widget sent stays in the chat with its answers. What a widget asks, and
+  when, is the model's: gradus has no fixed question and no fixed reply.
+- **The starting level is the model's to find out** (entry 16): it asks in
+  the chat, through widgets, a scale among them. The answers are the
+  learner's words, «со слов».
+- **The tools.** Each primitive and the draft of the goal is a tool of the
+  model, described once by JSON Schema (entry 27). A call of such a tool
+  returns at once that the widget is shown; the learner's answer comes with
+  the next call. What the tutor says to the learner is the model's text. In
+  the chat no tool reads or writes a file.
+- **The context of a call**: the teacher's prompt, as the system prompt; the
+  course's journal, whole and in order, as a conversation — the request, the
+  messages, the tutor's text, each call of a tool followed by its result,
+  the learner's answers to the widgets as the learner's turns, the drafts of
+  the goal and its confirmation —, with the time of each entry; today's
+  date; and the tools. Nothing else: no file, nothing of `workspace/`.
+- **What the journal records** (entry 28): the course created, with its
+  request; each message of the learner; each answer to a widget; the goal
+  confirmed; and of each call, what called it, the provider and the model,
+  its start and its end, how it ended — an answer, an error, or a stop by the
+  lock of entry 27, with the reason —, the tutor's text, and each call of a
+  tool with its input and its result, under an id of gradus's own. An answer
+  to a widget names the call of the tool that showed it. No credentials, and
+  nothing of an engine's environment.
+- **Where a fact came from.** An entry of the learner is the learner's
+  words, «со слов». «Подтверждено делом» needs something executed, which the
+  chat does not do.
+
+**Why.**
+
+- What calls the model: the chat of the mockup answers a message and a
+  widget, and a course just created has to be answered first. Entry 7's
+  reason stands: the learner acts, then the model is called.
+- Primitives, not any HTML the model writes: a page that will run commands
+  should not run a script a model wrote, and answers of a known shape go into
+  the journal as they are. The model still decides what to ask (entry 3).
+- The starting level: the owner decided with the mockup that the model works
+  out how to learn what the learner knows, as it does the rest of the
+  pedagogy.
+- The whole journal as the context: no engine keeps a session (entry 27),
+  and a conversation up to a goal is short. The times and today's date: the
+  model has no sense of time, and a goal has a term («Срок и время»).
+- An id of gradus's own for each call of a tool: every provider's format
+  pairs a call of a tool with its result, and the ids of one provider mean
+  nothing to another.
+- No call on the goal confirmed: there is no route to build yet, and a
+  subscription's quota is shared with the learner's own work.
+
+**Rejected.**
+
+- Any HTML or script the model writes, as a widget: see "Why".
+- Ready replies fixed in the interface: pedagogy in code.
+- A tool that waits inside the call for the learner's answer: an engine's
+  process would stay open, against its time limit, while the learner thinks.
+- A widget forced by `tool_choice`, or an answer shaped by Claude Code's
+  `--json-schema`: not every provider has them (entry 27).
+- The proposal of `docs/DESIGN.md`, open question 4 — two or three questions,
+  then diagnostic tasks by a binary search over the base graph — written into
+  code: it fixes a pedagogy. The model may still choose it.
+- A call of the model on the goal confirmed, while there is no route.
+
+**Decided since by the owner, on 2026-12-08, when the call was built:**
+
+- **One call at a time in a course.** A message sent while the tutor
+  answers is refused, `409`, and not written: the screen keeps its field
+  closed while a call runs. Rejected: writing it and calling the model once
+  more after the call, on all that came meanwhile; writing it and calling
+  the model only with the next message. Courses call the model each on
+  their own.
+- **The entries of a call**, in the envelope of entry 30:
+  - `message.sent`, the learner's: `{"text"}`;
+  - `call.started`, gradus's: `{"cause", "provider"}` — the `seq` of the
+    entry that called the model, `course.created` or `message.sent`;
+  - `call.message`, the model's: `{"call", "text"}` — each message whole,
+    under the `seq` of its `call.started`; the pieces of the stream are not
+    written;
+  - `call.ended`, gradus's: `{"call", "model", "version", "outcome",
+    "detail"}` — the model and the engine's version once the provider said
+    them; the outcome one of `answered`, `not-found`, `not-signed-in`,
+    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
+    `failed`; and, for one but `answered`, what the provider said.
+
+  A call of a tool will be `call.tool`, the model's, under the `seq` of its
+  call, and its result and the answer to its widget will name its own
+  `seq`: the format stays. A call cut off by a crash of gradus leaves its
+  `call.started` with no `call.ended`.
+- **The outcomes of an API**, added on 2026-12-08 with its first adapter:
+  `unauthorized` — the key refused, or none given where one is needed (401,
+  403); `rate-limited` — the calls too frequent or the account's quota
+  spent (429); `unreachable` — no connection to the base URL, a local
+  runtime not started among them. Any other refusal of an API is `failed`,
+  with what the server said. Rejected: the refusal of a key as
+  `not-signed-in` and a server not reached as `not-found`, whose advice —
+  sign in to the program, install it — is wrong for an API.
+  An API overloaded — Anthropic's 529 or `overloaded_error` in its stream —
+  is `failed` too, decided with the adapter of Anthropic's messages: it is
+  neither the learner's calls nor their quota, and "write again" is the
+  advice that fits. A `rate_limit_error` in the stream is `rate-limited`,
+  as a 429 is. Rejected: an overload as `rate-limited`, whose advice speaks
+  of the account's quota.
+- **The context of a call** is put together from those entries:
+  `course.created` and `message.sent` are the learner's turns,
+  `call.message` the tutor's; the starts and ends of calls are no turn; an
+  entry of a type gradus does not know fails the call, `failed`.
+- **What to do** about an outcome is said to the learner by the screen of
+  the chat, in its words, for each outcome; gradus says it on its terminal
+  too. Rejected: a text of advice sent by the server.
+- **The share of the subscription's window** is kept in memory alone, the
+  last one gradus knows: it is the subscription's, not the course's.
+  Rejected: an entry of the journal for it.
+- **The stream** to the page is server-sent events,
+  `GET /api/courses/{id}/events`: `entry`, each entry of the journal with
+  its `seq` as the event's id — first those after `Last-Event-ID`, all of
+  them without it, then each as it is written —; `delta`, a piece of the
+  message being written; `partial`, the whole of it so far, to a page that
+  comes during it; `quota`. A page that comes again is given what it
+  missed. The stream sets its write deadline anew for each write and beats
+  every 15 seconds; it ends with the page or with gradus.
+
+  Added by the owner on 2026-12-08, with the screen of the chat: `call`,
+  `{"call"}`, the `seq` of the call under way when the page came, 0 for
+  none, given on every connection, after the entries and before `partial`.
+  A `call.started` with no `call.ended`, which a crash leaves, then closes
+  the field no longer. The calls after it are known by their entries, and
+  where no entry can say that no call runs — a call that could not start
+  after the entry that called it, or whose end could not be written —
+  `call` 0 says it. The screen does not know whether a call runs from a
+  turn of the learner until the call begins or `call` says that none did. Rejected: a field of the course's `GET`, which grows stale once
+  gradus starts again and is asked anew on every connection; telling a call
+  cut off by the time of its start, which leaves the screen to guess by the
+  clock.
+- **The system prompt**, until the teacher's prompt, is a few lines of
+  gradus's own that say who the tutor is and nothing of how to teach.
+  Amended on 2026-12-08: the system prompt is now the teacher's, the
+  folder `teacher/` of entry 9.
+
+**Decided since by the owner, on 2026-12-08, when the tools were built:**
+
+- **The tools**, each a JSON Schema in `internal/widget/schemas/`, given to
+  the model as it is and the one thing its input is checked against: no
+  second description in code can differ from it. An object closed to
+  properties it does not name; each string not blank and bounded in
+  length, each list bounded in count, and its items unique. The bounds keep
+  a card drawable; they are no rule of teaching.
+  - `ask_scale` — `{title, steps, topics}`: 2 to 7 steps, the same for
+    every topic, in order from the first to the last; 1 to 12 topics. The
+    answer is the step of each topic, `{"steps": [n, …]}`, counted from 0.
+  - `ask_choice` — `{title, options, multiple}`: 2 to 10 options; with
+    `multiple` the learner may choose several, otherwise one — the model
+    decides. The answer is `{"chosen": [n, …]}`, at least one, none twice.
+  - `ask_text` — `{title}`. The answer is `{"text"}`, trimmed, not empty, as
+    long as a message may be.
+  - `offer_replies` — `{replies}`: 1 to 4. A reply clicked is the learner's
+    message, `message.sent`; it has no answer of its own.
+  - `draft_goal` — `{subject, why, term, finish}`: «Предмет», «Зачем», «Срок
+    и время», and 1 to 7 abilities of «Финиш: что вы будете уметь».
+- **The result of a call of a tool** is given at once: that the widget is
+  shown, or, for an input that does not meet its schema, what does not, and
+  nothing is shown. The model is told so and may call again.
+- **The entries**, in the envelope of entry 30:
+  - `call.tool`, the model's: `{"call", "name", "input"}`;
+  - `call.result`, gradus's: `{"call", "tool", "text", "failed"}`, `tool`
+    the `seq` of its `call.tool`;
+  - `widget.answered`, the learner's: `{"tool", "answer"}`, the answer as
+    it was checked;
+  - `goal.confirmed`, the learner's: `{"tool"}`, the `seq` of the draft's
+    `call.tool`. It calls no model.
+- **When a widget is answered.** A scale, a choice and a free text may be
+  sent, and sent again with «Изменить ответы», whenever no call runs, however
+  far the conversation has gone. Only the latest draft of the goal may be
+  confirmed, and once; an earlier one is marked replaced. The ready replies
+  are those of the tutor's last call, while the learner has sent nothing
+  after it. An answer or a confirmation sent while a call runs is refused,
+  `409`, as a message is: the call may draft another goal.
+- **In the context of a call**, each call of a tool is the tutor's turn and
+  its result gradus's, under gradus's id of the call, `t` and the `seq` of
+  its `call.tool`. Every format wants a result right after its call, so the
+  result follows its call wherever the journal has it; a call with no
+  result — a crash between the two entries — is given one that says nothing
+  was shown, and a call of the model that leaves one so ends `failed`. An
+  input that is no JSON object is kept in the journal as the model gave it
+  and given back as `{}`, since every format takes an object alone; its
+  result says what was wrong. An answer is the learner's turn in the words of
+  its widget: a line that names the widget by its id, its tool and its
+  title, then the steps of the topics, the options chosen or the text; an
+  answer that no longer fits its widget — a later gradus with other schemas
+  — is given as it is kept, and the course goes on. A confirmation is the
+  learner's turn that names the draft.
+- **A widget is shown** when its result says so and its input meets the
+  schema of the gradus that reads the journal; only such a widget is
+  answered or confirmed. «Not blank», `"pattern": "\\S"`, is checked as
+  ECMAScript reads it, which the model does, with Unicode's spaces: it is
+  the one pattern the schemas may use.
+- **«Подтвердить и построить маршрут»** keeps the learner in the chat while
+  there is no route: the card says «подтверждена» instead of «черновик», has
+  no buttons, and says that the route comes with a later version of gradus.
+  The chat goes on, and a later draft may be confirmed in turn.
+- **«Изменить»** of the goal puts the cursor into the field «Напишите
+  тьютору», which it opens with «Изменить в цели: »; the learner writes what
+  to change and sends it as a message. It sends nothing by itself.
+- **The course's name** is the subject of the draft confirmed last or, while
+  none is, of the latest draft (entry 28).
+
+  Rejected: steps of their own for each topic — a longer schema for what two
+  scales give; a choice of one alone — the model would ask a question of
+  several answers as a free text; only the widgets of the tutor's last turn
+  answerable — «Изменить ответы» of the mockup's scale, past which the
+  conversation has gone, would close; «Изменить» sending a text fixed in the
+  interface — a call of the model to ask what the learner can say at once;
+  the empty page of a course after the goal is confirmed — a screen with
+  nothing on it, and no way back to the chat yet; a checker of JSON Schema as
+  a module — the schemas use a few keywords, and gradus's own check refuses
+  any other.
+
+**Decided since by the owner, on 2026-12-08, when the cards were drawn:**
+
+- **A turn of the tutor** is all that one call of the model said and showed:
+  its messages and the cards of its widgets, in one column, in the order of
+  the journal — a call may say something, show two widgets and say
+  something again. A widget not shown — its result failed, or its input does
+  not meet its schema — is no card; the ready replies are no card either,
+  they stand over the field.
+- **A card before it is sent**, which the mockup does not draw, has its
+  fields, each the browser's own with the amber accent: the scale's sliders,
+  each at the first step until it is moved; the choice's radio buttons or,
+  for a choice of several, check boxes under «Можно выбрать несколько»; the
+  free text's field of several lines. Under them is the amber «Отправить
+  ответы», muted while a call runs or nothing is chosen or written. Sent, a
+  card shows the last answer of the journal with the mockup's «Ответы
+  отправлены» and «Изменить ответы»; these words are the same on every card.
+  «Изменить ответы», or a change of a field of the card, opens it again, with
+  «Отмена» beside «Отправить ответы». Rejected: the choice as pill buttons; a
+  slider at the middle step, or none until it is moved; «Ответ отправлен»
+  for a card of one answer.
+- **The marks of «Цель курса»**: «черновик» for the latest draft not
+  confirmed, with the buttons; «подтверждена» for the draft confirmed last,
+  with no buttons and the line «Маршрут по этой цели появится в следующей
+  версии gradus.»; «заменена» for any other, with neither.
+
+**Not decided here.** How a journal longer than the model's context is cut. «Проверить», «Пропустить» and a task
+in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
+and whether a course reaches its finish with nodes «со слов» (entry 22). How
+the tutor confirms that the finish is reached. How the chat renders the
+tutor's Markdown (entry 24, "Open"): until it is decided, the chat draws the
+tutor's text as text, its line breaks kept, with no markup (decided by the
+owner on 2026-12-08, with the screen of the chat).
+
+## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
+
+Decided by the owner on 2026-12-08, when the first course was built: what
+entry 28 left open about the folder of courses and the journal. The format
+of an entry was left by the owner to the agent, on one condition: the call
+of the model, its results and the answers to the widgets (entry 29) are
+written into the journal later without a change of the format.
+
+**Decision.**
+
+- **The folder of courses** is `~/gradus/courses`, under the learner's home
+  folder. The flag `-courses DIR` names another. gradus makes it with the
+  first course, not when it starts, and prints where it is when it starts.
+- **A course's folder** is named by the local date and time of its creation
+  and four random characters, `2026-12-08-153012-k7f2`. The name is the
+  course's id, in the address of its chat, `/courses/<id>`, and never
+  changes, while the course's name does (entry 28). A name of another shape
+  names no course, so no id leads out of the folder of courses.
+- **The folders and the journal are the learner's alone**: folders `0700`,
+  the journal `0600`.
+- **An entry of the journal** is one line of JSON, an envelope that never
+  changes, and data whose shape its type sets:
+
+  ```json
+  {"seq":1,"at":"2026-12-08T15:30:12.345+03:00","by":"learner","type":"course.created","data":{"request":"…"}}
+  ```
+
+  - `seq` — the entry's number: 1 for the first, one more for each next.
+    It is the id gradus gives an entry, and an entry refers to another by
+    it. A call of a tool is known by the `seq` of the entry that records
+    it: that is the id of gradus's own of entry 29, which its result and
+    the answer to its widget name.
+  - `at` — when it was written, in the learner's time zone, to the
+    millisecond: the time of each entry that entry 29 puts into the context.
+  - `by` — `learner`, `model` or `gradus` (entry 28).
+  - `type` and `data` — what happened, and an object of what is kept of it.
+    The first entry of every journal is `course.created`, the learner's,
+    with the request. A new kind of event is a new type, brought by the
+    change that first writes it; the envelope stays.
+- **Appending.** The journal is made only where there is none, so a second
+  creation never cuts it short; an entry is written at its end in one write
+  and on the disk before gradus goes on. Nothing in gradus can rewrite or
+  delete an entry.
+- **Reading is strict.** A line that is not a whole entry, numbered next,
+  of a known author, fails the read with its number: what follows it could
+  not be trusted to be what happened.
+
+**Why.**
+
+- The folder in sight: the learner opens a course's `workspace/` in their
+  own editor, and a hidden folder is hard to find there. A flag, since entry
+  27 has no file of settings.
+- The time in the name: in a list of folders the courses stand in the order
+  they were made; the tail keeps two courses of one second apart. The
+  course's name changes and may be long, so the folder is not named by it.
+- One envelope: whatever shape a later event has, the context of a call
+  and the projections read every entry the same way, and an event added
+  later changes no reader of the others.
+- The number as the id: it is gradus's own, unique in the course and never
+  reused, which the ids of a provider are not (entry 29), and it needs no
+  second field.
+- Strict reading: the journal is the source of truth, and a line that cannot
+  be read is a fault to see, not to step over.
+
+**Rejected.**
+
+- The folder of courses under `$XDG_DATA_HOME`, `~/.local/share/gradus`:
+  hidden from the learner's editor.
+- The folder of courses in the folder gradus is started from: another one
+  at every start from elsewhere.
+- A course's folder named by a random id alone: the list of folders says
+  nothing of when each course was made. Named by its request, transliterated:
+  long, and apart from the course's name once the goal names it.
+- A field `id` beside `seq`, or the ids a provider gives its calls: a second
+  number for the same entry, or ids that mean nothing to another provider.
+- Entries without an envelope, each type with fields of its own: every
+  reader would have to know every type.
+
+**Not decided here.** Two processes of gradus over one folder of courses,
+and a journal cut off by a crash in the middle of an entry: the debt of the
+plan holds them.

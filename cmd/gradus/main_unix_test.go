@@ -1,6 +1,7 @@
 //go:build unix
 
-// The signal is sent by syscall.Kill, which Windows has not.
+// The signal is sent by syscall.Kill, which Windows has not; the home folder is $HOME, which on
+// Windows it is not.
 
 package main
 
@@ -8,9 +9,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -72,12 +78,19 @@ func (s started) exit(t *testing.T) string {
 func TestASignalStopsTheServer(t *testing.T) {
 	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
 		t.Run(signal.String(), func(t *testing.T) {
-			s := start(t, "-port", "0")
+			courses := t.TempDir()
+			s := start(t, "-port", "0", "-courses", courses)
 
 			first := s.line(t)
 			url := strings.Fields(strings.TrimPrefix(first, "gradus is at "))[0]
 			if !strings.HasPrefix(url, "http://127.0.0.1:") {
 				t.Fatalf("the first line is %q, want the address on 127.0.0.1", first)
+			}
+			if second := s.line(t); second != "The courses are kept in "+courses+"." {
+				t.Fatalf("the second line is %q, want the folder of courses", second)
+			}
+			if third := s.line(t); third != "The model is called through Claude Code, the learner's own." {
+				t.Fatalf("the third line is %q, want the provider", third)
 			}
 			response, err := http.Get(url)
 			if err != nil {
@@ -101,5 +114,184 @@ func TestASignalStopsTheServer(t *testing.T) {
 				t.Errorf("the last line is %q", last)
 			}
 		})
+	}
+}
+
+func TestTheFolderOfCourses(t *testing.T) {
+	t.Setenv("HOME", "/home/learner")
+	if dir, err := coursesDir(""); err != nil || dir != "/home/learner/gradus/courses" {
+		t.Errorf("without a flag the folder of courses is %q, %v", dir, err)
+	}
+	if dir, err := coursesDir("/srv/courses"); err != nil || dir != "/srv/courses" {
+		t.Errorf("-courses /srv/courses is %q, %v", dir, err)
+	}
+	wd, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := coursesDir("my/courses"); err != nil || dir != filepath.Join(wd, "my", "courses") {
+		t.Errorf("-courses my/courses is %q, %v, want it made absolute", dir, err)
+	}
+}
+
+func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
+	t.Setenv("HOME", "")
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-port", "0"}, &stdout, &stderr); code != exitError {
+		t.Fatalf("the exit code is %d, want %d", code, exitError)
+	}
+	if !strings.Contains(stderr.String(), "-courses DIR") {
+		t.Errorf("stderr is %q, want it to name -courses", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("it printed %q before it failed", stdout.String())
+	}
+}
+
+// aCourse starts gradus with the flags, makes a course through its API, waits for the call of the
+// model to end, stops gradus, and returns the lines gradus printed, the course's journal and what
+// gradus said on stderr.
+func aCourse(t *testing.T, args ...string) (lines []string, journal, stderr string) {
+	t.Helper()
+	courses := t.TempDir()
+	s := start(t, append([]string{"-port", "0", "-courses", courses}, args...)...)
+	lines = []string{s.line(t), s.line(t), s.line(t)}
+	url := strings.Fields(strings.TrimPrefix(lines[0], "gradus is at "))[0]
+
+	request, err := http.NewRequest(http.MethodPost, url+"api/courses", strings.NewReader(`{"request": "Go"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct{ ID string }
+	err = json.NewDecoder(response.Body).Decode(&created)
+	_ = response.Body.Close()
+	if err != nil || response.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /api/courses is %d, %v", response.StatusCode, err)
+	}
+
+	path := filepath.Join(courses, created.ID, "state", "journal.jsonl")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		journal = string(content)
+		if strings.Contains(journal, `"type":"call.ended"`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the call did not end in 5 s; the journal is\n%s", journal)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr = s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+	return lines, journal, stderr
+}
+
+func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
+	// No Claude Code on this machine: the call ends at once, and says so in the journal.
+	t.Setenv("PATH", t.TempDir())
+	_, journal, stderr := aCourse(t)
+	if !strings.Contains(journal, `"provider":"claude-code"`) || !strings.Contains(journal, `"outcome":"not-found"`) {
+		t.Errorf("the journal is\n%s", journal)
+	}
+	if !strings.Contains(stderr, "not installed") {
+		t.Errorf("stderr is %q, want it to say what to do", stderr)
+	}
+}
+
+// openAI is an OpenAI-compatible API that answers every call with "Привет!", as qwen3:8b, and
+// keeps the Authorization of the last request.
+func openAI(t *testing.T) (*httptest.Server, *atomic.Value) {
+	t.Helper()
+	auth := new(atomic.Value)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth.Store(r.Header.Get("Authorization"))
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"model":"qwen3:8b","choices":[{"index":0,"delta":{"content":"Привет!"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(server.Close)
+	return server, auth
+}
+
+func TestACourseCallsTheModelThroughAnOpenAICompatibleAPI(t *testing.T) {
+	server, auth := openAI(t)
+	t.Setenv("GRADUS_API_KEY", "")
+	lines, journal, _ := aCourse(t, "-provider", "openai", "-base-url", server.URL+"/v1", "-model", "qwen3")
+	if want := "The model is called through openai: qwen3 at " + server.URL + "/v1, with no key: GRADUS_API_KEY is not set."; lines[2] != want {
+		t.Errorf("the third line is %q, want %q", lines[2], want)
+	}
+	for _, want := range []string{`"provider":"openai"`, `"text":"Привет!"`, `"model":"qwen3:8b"`, `"outcome":"answered"`} {
+		if !strings.Contains(journal, want) {
+			t.Errorf("the journal has no %s:\n%s", want, journal)
+		}
+	}
+	if got := auth.Load(); got != "" {
+		t.Errorf("with no key the request has Authorization %q", got)
+	}
+}
+
+func TestTheKeyIsTakenFromItsVariable(t *testing.T) {
+	server, auth := openAI(t)
+	t.Setenv("GRADUS_API_KEY", " sk-test\n")
+	lines, journal, _ := aCourse(t, "-provider", "openai", "-base-url", server.URL+"/v1", "-model", "qwen3")
+	if !strings.HasSuffix(lines[2], ", with the key of GRADUS_API_KEY.") || strings.Contains(lines[2], "sk-test") {
+		t.Errorf("the third line is %q", lines[2])
+	}
+	if got := auth.Load(); got != "Bearer sk-test" {
+		t.Errorf("the request has Authorization %q", got)
+	}
+	if strings.Contains(journal, "sk-test") {
+		t.Errorf("the journal holds the key:\n%s", journal)
+	}
+}
+
+func TestACourseCallsTheModelThroughAnAPIOfAnthropicsMessages(t *testing.T) {
+	key := new(atomic.Value)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key.Store(r.Header.Get("x-api-key"))
+		if r.URL.Path != "/v1/messages" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\"}}\n\n"+
+			"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Привет!\"}}\n\n"+
+			"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"+
+			"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("GRADUS_API_KEY", "sk-ant-test")
+	lines, journal, _ := aCourse(t, "-provider", "anthropic", "-base-url", server.URL, "-model", "claude-opus-5-5")
+	if want := "The model is called through anthropic: claude-opus-5-5 at " + server.URL + ", with the key of GRADUS_API_KEY."; lines[2] != want {
+		t.Errorf("the third line is %q, want %q", lines[2], want)
+	}
+	for _, want := range []string{`"provider":"anthropic"`, `"text":"Привет!"`, `"model":"claude-opus-5-5"`, `"outcome":"answered"`} {
+		if !strings.Contains(journal, want) {
+			t.Errorf("the journal has no %s:\n%s", want, journal)
+		}
+	}
+	if got := key.Load(); got != "sk-ant-test" {
+		t.Errorf("the request has x-api-key %q", got)
+	}
+	if strings.Contains(journal, "sk-ant-test") {
+		t.Errorf("the journal holds the key:\n%s", journal)
 	}
 }
