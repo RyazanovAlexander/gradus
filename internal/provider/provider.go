@@ -1,0 +1,148 @@
+// Package provider is gradus's own interface to the model (DECISIONS.md, entry 27): one Provider
+// for each way to reach it — an engine, an agent CLI the learner signed in to themself, or an API
+// adapter — and nothing of any one of them in what the rest of gradus sees.
+//
+// A call is given the whole context, put together by gradus: no provider keeps a session. It
+// streams what the model says as events, and ends with nil or with an error whose kind says what
+// the learner can do about it.
+package provider
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Provider reaches the model. Call is safe to run from several goroutines at once.
+type Provider interface {
+	// Name is the provider's name, as the journal records it: "claude-code".
+	Name() string
+	// Call asks the model for its turn on the request and gives emit, in order and on the calling
+	// goroutine, what the model says while it says it. It returns once the call has ended: nil
+	// for a turn the model finished, or one of the errors of this package, or ctx's own error
+	// once ctx is done.
+	Call(ctx context.Context, req Request, emit func(Event)) error
+}
+
+// Role is who said a turn of the conversation.
+type Role string
+
+// The roles of a turn.
+const (
+	Learner Role = "learner"
+	Tutor   Role = "tutor"
+)
+
+// Turn is one turn of the conversation, with the time it was said: the model has no sense of time
+// of its own (entry 29).
+type Turn struct {
+	By   Role
+	At   time.Time
+	Text string
+}
+
+// Request is the context of a call: the system prompt, the conversation in order, and now, which
+// gives the model today's date.
+type Request struct {
+	System string
+	Turns  []Turn
+	Now    time.Time
+}
+
+// Check says what a request lacks to be called with: a system prompt, a turn at least, and the
+// time of the call.
+func (r Request) Check() error {
+	switch {
+	case r.System == "":
+		return errors.New("a call has a system prompt")
+	case len(r.Turns) == 0:
+		return errors.New("a call has a turn to answer")
+	case r.Now.IsZero():
+		return errors.New("a call has the time it is made")
+	}
+	return nil
+}
+
+// Event is what a call gives while it runs: Started, Delta, Message or Quota.
+type Event interface {
+	event()
+}
+
+// Started is the call begun: the model that answers, and the version of the engine, if it is one.
+type Started struct {
+	Model   string
+	Version string
+}
+
+// Delta is the next piece of the text the model is writing.
+type Delta struct {
+	Text string
+}
+
+// Message is a message of the model, whole, once it is written: what the journal keeps of the
+// pieces Delta gave.
+type Message struct {
+	Text string
+}
+
+// Quota is how much of the learner's subscription is used, as the engine reports it: its status,
+// such as "allowed", and its windows.
+type Quota struct {
+	Status  string
+	Windows []Window
+}
+
+// Window is one window of a subscription, such as "five_hour": the share used, from 0 to 1, and
+// when it resets.
+type Window struct {
+	Name     string
+	Used     float64
+	ResetsAt time.Time
+}
+
+func (Started) event() {}
+func (Delta) event()   {}
+func (Message) event() {}
+func (Quota) event()   {}
+
+// The errors a call ends with, besides those below with details and ctx's own.
+var (
+	// ErrNotFound is a provider whose program is not on the learner's machine.
+	ErrNotFound = errors.New("the provider's program is not installed")
+	// ErrNotSignedIn is an engine the learner has not signed in to.
+	ErrNotSignedIn = errors.New("the learner is not signed in to the provider")
+	// ErrTimeout is a call that ran out of its time and was stopped.
+	ErrTimeout = errors.New("the call ran out of its time")
+	// ErrTurns is a call that ran out of its turns before the model finished.
+	ErrTurns = errors.New("the call ran out of its turns")
+)
+
+// LockError is a call stopped because the engine showed the model something that is not
+// gradus's: a tool, an MCP server or a plugin (entry 27). The reason says which.
+type LockError struct {
+	Reason string
+}
+
+func (e *LockError) Error() string {
+	return "the call was stopped: " + e.Reason
+}
+
+// TooOldError is an engine older than the version gradus accepts.
+type TooOldError struct {
+	Version string
+	Least   string
+}
+
+func (e *TooOldError) Error() string {
+	return fmt.Sprintf("the provider's program is version %s, older than %s", e.Version, e.Least)
+}
+
+// FailedError is a call that failed for another reason: Detail is what the provider said.
+type FailedError struct {
+	Detail string
+}
+
+func (e *FailedError) Error() string {
+	return "the call failed: " + e.Detail
+}

@@ -1,0 +1,52 @@
+package provider
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestARequestHasAPromptATurnAndATime(t *testing.T) {
+	now := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+	whole := Request{System: "s", Turns: []Turn{{By: Learner, At: now, Text: "Go"}}, Now: now}
+	if err := whole.Check(); err != nil {
+		t.Errorf("a whole request: %v", err)
+	}
+	for name, broken := range map[string]func(*Request){
+		"no system prompt": func(r *Request) { r.System = "" },
+		"no turn":          func(r *Request) { r.Turns = nil },
+		"no time":          func(r *Request) { r.Now = time.Time{} },
+	} {
+		r := whole
+		broken(&r)
+		if r.Check() == nil {
+			t.Errorf("%s: the request was taken", name)
+		}
+	}
+}
+
+func TestTheErrorsSayWhatHappened(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{&LockError{Reason: "a tool Bash"}, "stopped: a tool Bash"},
+		{&TooOldError{Version: "2.1.300", Least: "2.1.331"}, "2.1.300, older than 2.1.331"},
+		{&FailedError{Detail: "boom"}, "failed: boom"},
+	} {
+		if !strings.Contains(c.err.Error(), c.want) {
+			t.Errorf("%q does not say %q", c.err, c.want)
+		}
+	}
+	var lock *LockError
+	if !errors.As(error(&LockError{}), &lock) {
+		t.Error("a LockError is not found by errors.As")
+	}
+}
+
+func TestTheEventsAreEvents(t *testing.T) {
+	for _, e := range []Event{Started{}, Delta{}, Message{}, Quota{}} {
+		e.event()
+	}
+}

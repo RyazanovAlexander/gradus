@@ -158,7 +158,7 @@ The agent loop is the only place where the model runs.
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
   is a short agent run with tools, not a single API request. With an API
   adapter the loop is gradus's own; an engine runs its own loop, bounded by
-  gradus in turns and time (entry 27 of the decision log).
+  gradus to 8 turns and 5 minutes a call (entry 27 of the decision log).
 - **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
   engine — the learner's Claude Code by default, or Codex if its tools can
   be locked — started one process per call, locked to gradus's tools, which

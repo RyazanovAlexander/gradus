@@ -10,8 +10,12 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
 from the binary (`just run`) and creates and reads the courses;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
-the journal of a course, only appended to. The interface is an SPA in `web/`,
-built by Vite into `web/dist/`, which the Go package `web` embeds; for now it
+the journal of a course, only appended to. `internal/provider` is gradus's
+own interface to the model, with a fake provider for the tests in
+`internal/provider/fake` and the learner's Claude Code, locked, in
+`internal/provider/claudecode`; nothing calls them yet. The interface is an
+SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
+embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows only its name yet.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;

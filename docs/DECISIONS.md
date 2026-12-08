@@ -758,10 +758,42 @@ ports save little over it.
 - A fixed range of Claude Code versions: the learner updates Claude Code, not
   gradus, and the check of `init` refuses a release that loosens the lock.
 
+**Decided since by the owner, on 2026-12-08, when the adapter of Claude Code
+was built:**
+
+- **The limits of a call**: 8 turns (`--max-turns 8`) and 5 minutes, after
+  which Claude Code and every process of its group are killed. A call is
+  stopped otherwise only when gradus stops: there is no button to stop it,
+  and a tab closed does not end it.
+- **The empty directory** is a new temporary one for every call, `0700`,
+  removed after it: above it lie only the folder of the call, the system's
+  temporary folder and the root, with no settings, MCP servers or
+  instructions of a project.
+- **The system prompt** goes by `--system-prompt-file`, from a file in the
+  folder of the call beside the empty directory, not by `--system-prompt`:
+  an argument is limited in length and seen by every process of the
+  machine. The conversation goes on stdin, one turn on a line as JSON, so
+  that no text of a turn passes for another turn.
+- **The environment** grows by what the learner's machine may need to reach
+  the provider, each passed unchanged and never read: the locale (`LANG`,
+  `LC_*`), the proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, `ALL_PROXY`,
+  in both cases), the certificates (`NODE_EXTRA_CA_CERTS`,
+  `SSL_CERT_FILE`), `TMPDIR`, `USER` and `LOGNAME`. The proxy is also how
+  the traffic of an engine is checked by hand. Nothing else passes, a
+  variable of `ANTHROPIC_*` or `CLAUDE_CODE_*` least of all.
+- **The version** is read from `claude_code_version` of the `init` event,
+  so a call starts one process. `claude --version` is asked only when Claude
+  Code ends before its `init`, as a release older than gradus's flags does,
+  to tell the learner to update it.
+- **The built-in plugins** the check of `init` takes, each named and from
+  `@builtin`: `cc-plugin-agents-md`, `cc-plugin-plugin-authoring` and
+  `cc-plugin-privacy`, as Claude Code 2.1.331 lists them. With no tool of
+  gradus yet, the check takes no tool and no MCP server; gradus's own come
+  with the change that brings its first tool.
+
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
-their products?": the debt of the plan holds it. The numbers of the limits
-on turns and time.
+their products?": the debt of the plan holds it.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
