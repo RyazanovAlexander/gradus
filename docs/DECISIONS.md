@@ -2242,3 +2242,47 @@ built:**
   which lesson comes first is the model's.
 - **«Проверено на глаз»** is drawn with the verdict, which gives it, and the
   legend takes it then; until then the legend is the mockup's.
+
+**Decided since by the owner, on 2026-12-08, when the lesson was built:**
+
+- **The open lesson** is the last `start_lesson` whose result did not fail
+  and whose input meets the schema of the gradus that reads the journal,
+  while its node is in the route. A key of the route is never given again,
+  so a node removed never comes back, and a lesson its removal closed stays
+  closed: the projection needs no order of the two, and a lesson opened by
+  a gradus whose input this one refuses is passed over, as a widget is
+  (entry 29). The projection lives in memory, as the route's does.
+- **`write_file` asks for the open lesson at each write**: a lesson the call
+  opens is open for the call's later writes, so the folder is the call's
+  state, not a value read when the call starts.
+- **A lesson's folder** is a path inside `workspace/`, below it, with no
+  link on the way and not there yet, made by gradus with the folders on the
+  way; and it is not an earlier lesson's folder, nor inside one, nor holds
+  one — else the new lesson would write into the earlier one's folder,
+  should the learner have deleted its parents. Folders are compared in one
+  case: the learner's disk may not tell cases apart, as macOS's does not. Rejected: a folder
+  of one name, with no `/` — a rule of naming the model need not keep.
+- **The bounds of `start_lesson`**: `node` of 40 characters at most, as a
+  key; `title` of 120; `dir` of 200; `theory` and `task` of 16 KiB each, as
+  a message of the chat. Each is required and not blank.
+- **«Продолжить урок» with no lesson open** is
+  `POST /api/courses/{id}/lesson` with the body `{}` — JSON, as every
+  request that changes something is, so that a page of another site cannot
+  send it —, answered `201` with the entry `lesson.asked`. It is refused,
+  `409`, before a goal is confirmed and while a lesson is open, besides
+  while a call runs. The model is given the learner's turn «Asked for the
+  next lesson: «Продолжить урок».».
+- **The route in the context** marks the node of the open lesson with
+  `"current": true`, and gradus's turn ends with the open lesson, one line
+  of JSON — `lesson`, the id of the call that opened it, `node`, `title`
+  and `dir` —, or «No lesson is open.». Its theory and task are in the
+  conversation already, as the call of the tool.
+- **The interface reads the lesson** with the route:
+  `GET /api/courses/{id}/route` gives `lesson`, the open one with `path`,
+  the whole path of its folder, or null; and `begun`, whether a lesson was
+  ever opened, which tells «Вы ещё не начинали» from «Следующий урок».
+- **The teacher's part** for the route, `teacher/route.md`, adds a few
+  lines of the lesson's contract — `start_lesson`, its folder, the files by
+  `write_file`, one lesson open at a time, a task of Go with a `go.mod` of
+  its own and no `require` —, no pedagogy, until the prompt of the route
+  and the lesson is written.

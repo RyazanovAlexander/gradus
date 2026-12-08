@@ -12,6 +12,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -134,17 +135,17 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	// Once it is: change_route too, the teacher's part for the route, and the route as it stands
 	// after the conversation, gradus's.
 	building := requests[1]
-	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route {
+	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route {
 		t.Errorf("the call on the goal confirmed was given %v, %q", toolNames(building.Tools), building.System)
 	}
-	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say() {
+	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("")+"\n\nNo lesson is open." {
 		t.Errorf("the last turn of the call on the goal confirmed is %+v", last)
 	}
 	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "/home/a/.cache/gradus"); !slices.Equal(building.Server, want) {
 		t.Errorf("the server's arguments are %q, want %q", building.Server, want)
 	}
 	// The next call is given the route the journal leaves.
-	if last := requests[2].Turns[len(requests[2].Turns)-1]; last.By != provider.Gradus || last.Text != graph.Say() ||
+	if last := requests[2].Turns[len(requests[2].Turns)-1]; last.By != provider.Gradus || last.Text != graph.Say("")+"\n\nNo lesson is open." ||
 		!strings.Contains(last.Text, `{"node":"sync","title":"sync","after":["goroutines"]}`) {
 		t.Errorf("the last turn of the next call is %+v", last)
 	}
@@ -188,7 +189,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	last := req.Turns[len(req.Turns)-1]
 	want := "The route of the course, as it stands:"
 	if last.By != provider.Gradus || !strings.HasPrefix(last.Text, want) ||
-		!strings.HasSuffix(last.Text, `{"node":"a","title":"A"}`+"\n"+`{"node":"b","title":"B","after":["a"]}`) {
+		!strings.HasSuffix(last.Text, `{"node":"a","title":"A"}`+"\n"+`{"node":"b","title":"B","after":["a"]}`+"\n\nNo lesson is open.") {
 		t.Errorf("the last turn is %+v", last)
 	}
 	// The call of the operation it does not know is still in the conversation, as the model made it.

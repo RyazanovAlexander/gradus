@@ -58,8 +58,10 @@ type Env struct {
 	// Workspace is the course's workspace/, absolute. It may not be there yet: no lesson has
 	// written in it.
 	Workspace string
-	// Lesson is the open lesson's folder, relative to the workspace; empty with no lesson open.
-	Lesson string
+	// Lesson says the open lesson's folder, relative to the workspace, when it is asked; empty, or a
+	// nil Lesson, with no lesson open. It is asked at each write: a lesson the call opens is open
+	// for the call's later writes (DECISIONS.md, entry 32).
+	Lesson func() string
 	// Cache is gradus's own cache, absolute, where the toolchain keeps its builds and temporary
 	// files; empty, and run is refused.
 	Cache string
@@ -165,15 +167,19 @@ type runInput struct {
 }
 
 func (s *State) write(in writeInput) (string, error) {
-	if s.env.Lesson == "" {
+	var lesson string
+	if s.env.Lesson != nil {
+		lesson = s.env.Lesson()
+	}
+	if lesson == "" {
 		return "", errors.New("no lesson is open, and files are written only in the open lesson's folder")
 	}
 	path, err := local(in.Path)
 	if err != nil {
 		return "", err
 	}
-	if !within(s.env.Lesson, path) {
-		return "", fmt.Errorf("%q is outside the open lesson's folder, %q", in.Path, s.env.Lesson)
+	if !Within(lesson, path) {
+		return "", fmt.Errorf("%q is outside the open lesson's folder, %q", in.Path, lesson)
 	}
 	root, err := s.root()
 	if err != nil {
@@ -346,10 +352,44 @@ func local(path string) (string, error) {
 	return filepath.Clean(path), nil
 }
 
-// within says whether path lies inside the folder dir, both relative to the workspace.
-func within(dir, path string) bool {
-	rel, err := filepath.Rel(filepath.Clean(dir), path)
+// Within says whether path lies inside the folder dir, below it, both relative to the workspace.
+func Within(dir, path string) bool {
+	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
 	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
+// MakeDir makes the folder of a new lesson in the workspace, absolute (DECISIONS.md, entry 32): dir
+// is counted from the workspace and stays inside it, below it, follows no link, and is not there
+// yet. The workspace and the folders on the way are made. It returns dir cleaned, with slashes.
+func MakeDir(workspace, dir string) (string, error) {
+	path, err := local(dir)
+	if err != nil {
+		return "", err
+	}
+	if path == "." {
+		return "", errors.New("a lesson's folder lies inside the workspace, and is not the workspace itself")
+	}
+	if err := os.MkdirAll(workspace, dirMode); err != nil {
+		return "", err
+	}
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }()
+	if err := unlinked(root, path); err != nil {
+		return "", err
+	}
+	if err := root.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return "", err
+	}
+	// Mkdir, not MkdirAll: a folder that is there already, or made since the check, is refused.
+	if err := root.Mkdir(path, dirMode); errors.Is(err, fs.ErrExist) {
+		return "", fmt.Errorf("%q is there already: a lesson writes a folder of its own", dir)
+	} else if err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(path), nil
 }
 
 // unlinked fails when a part of path that is there is a link: the tools follow none.

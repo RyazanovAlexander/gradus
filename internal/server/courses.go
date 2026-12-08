@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -19,9 +20,9 @@ import (
 const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
-// one, to send the tutor a message, to answer a widget, to confirm a draft of the goal and to watch
-// what happens in it; the page of the list, «Мои курсы», at /courses; and, by routeCourse, the
-// course's route and its two pages.
+// one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
+// the next lesson and to watch what happens in it; the page of the list, «Мои курсы», at
+// /courses; and, by routeCourse, the course's route and its two pages.
 func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
@@ -53,6 +54,9 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	})
 	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
 		confirmGoal(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
+		askLesson(w, r, tu)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu)
@@ -162,6 +166,24 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
+// askLesson takes {}, writes that the learner asked for the next lesson — «Продолжить урок» with
+// no lesson open —, which calls the model to open one (DECISIONS.md, entry 32), and answers 201
+// with the entry. Before the goal is confirmed, while a lesson is open and while the tutor answers,
+// it is refused, 409, and not written. The body is JSON though it says nothing: a page of another
+// site cannot send JSON without a preflight (readJSON).
+func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct{}
+	if !readJSON(w, r, &body, `{}`, errLongBody) {
+		return
+	}
+	entry, err := tu.Ask(r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
 // readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
 // answers why not and returns false; a body larger than maxBody is refused with tooLong. A body
 // that is not JSON is refused before it is read: a page of another site can send a form or text
@@ -198,7 +220,8 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed):
+	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
+		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

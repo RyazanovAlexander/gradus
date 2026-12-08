@@ -377,9 +377,23 @@ func (g *Graph) Tool() provider.Tool {
 	}
 }
 
+// Has says whether the route has the node with the key.
+func (g *Graph) Has(key string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.ContainsFunc(g.nodes, func(n Node) bool { return n.Key == key })
+}
+
+// said is a node as gradus tells the model of it: its marks, and whether it is the current one.
+type said struct {
+	Node
+	Current bool `json:"current,omitempty"`
+}
+
 // Say is the route as gradus tells the model of it, after the conversation (entry 32): each node's
-// key, title, what it builds on and its marks, one node a line, as JSON.
-func (g *Graph) Say() string {
+// key, title, what it builds on and its marks, one node a line, as JSON; the node with the key
+// current, that of the open lesson, is marked so. With no lesson open, current is empty.
+func (g *Graph) Say(current string) string {
 	nodes := g.Nodes()
 	if len(nodes) == 0 {
 		return "The route of the course, as it stands: it has no node yet."
@@ -387,10 +401,10 @@ func (g *Graph) Say() string {
 	var b strings.Builder
 	b.WriteString("The route of the course, as it stands: one node on each line, as JSON — its key, its title, " +
 		"the nodes it builds on (after), whether it is a large topic (area), the node it was added from (from), " +
-		"and whether the learner's words cover it (said). The finish is the confirmed goal, which every node no " +
-		"other builds on leads to.\n")
+		"whether the learner's words cover it (said), and whether it is the node of the open lesson (current). " +
+		"The finish is the confirmed goal, which every node no other builds on leads to.\n")
 	for _, n := range nodes {
-		line, _ := json.Marshal(n)
+		line, _ := json.Marshal(said{Node: n, Current: current != "" && n.Key == current})
 		b.Write(line)
 		b.WriteByte('\n')
 	}

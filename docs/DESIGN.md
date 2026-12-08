@@ -215,9 +215,9 @@ The agent loop is the only place where the model runs.
   chat: the teacher prompt as the system prompt, the course's journal, whole
   and in order, as a conversation, with the time of each entry, and today's
   date; nothing else (entry 29 of the decision log). Once the course has a
-  goal, also the route as it stands, after the journal, and the learner's
-  solution as the files of the lesson's folder that «Проверить» recorded
-  (entry 32).
+  goal, also the route as it stands, after the journal, its node of the
+  open lesson marked, and the open lesson; and the learner's solution as
+  the files of the lesson's folder that «Проверить» recorded (entry 32).
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only
@@ -232,9 +232,12 @@ The agent loop is the only place where the model runs.
   ABI 6, `run` refuses (entries 14 and 31 of the decision log). The list
   names the start of each command, its flags and whether paths follow, and
   the program is the toolchain's. The allowlist alone would not hold: `go
-  test` runs the code the model wrote. With no lesson open `write_file`
-  writes nothing. This is a safety boundary, not a pedagogical one. The chat
-  has none of them.
+  test` runs the code the model wrote. `write_file` writes only in the
+  folder of the lesson open when it writes — one the same call may have
+  opened —, and with none open it writes nothing; `start_lesson` makes a
+  new folder, never one that holds or lies inside an earlier lesson's.
+  This is a safety boundary, not a pedagogical one. The chat has none of
+  them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
   29); with the route and the lesson, `change_route`, `start_lesson` and
   `give_verdict` (entry 32). What

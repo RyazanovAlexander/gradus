@@ -11,6 +11,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -72,7 +73,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	set, err = For(context.Background(), store.Folder(id), Execution{}, entries)
-	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
+	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
 }
@@ -123,7 +124,7 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools, err := Load(context.Background(), store.Folder(id), call, Execution{})
-	if err != nil || len(tools) != len(widget.Tools())+4 {
+	if err != nil || len(tools) != len(widget.Tools())+5 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
@@ -216,5 +217,69 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	}
 	if text, failed := byName(t, tools, workspace.RunName).Run(json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
 		t.Errorf("run = %q, %v", text, failed)
+	}
+}
+
+// A lesson the call opens is open for the call's later writes; one the journal holds, before the
+// call, is open from its start; a change of the route that removes its node closes it.
+func TestTheToolsOfACallShareItsLesson(t *testing.T) {
+	store, id, call := newCourse(t, true)
+	folder := store.Folder(id)
+	appendCall := func(name, input string) {
+		t.Helper()
+		tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: name, Input: json.RawMessage(input)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool.Seq, Text: "done"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := func() int64 {
+		t.Helper()
+		entry, err := store.Append(id, journal.Gradus, "call.started", map[string]any{"cause": 1, "provider": "fake"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry.Seq
+	}
+	appendCall(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"},{"node":"b","title":"B"}]}`)
+
+	tools, err := Load(context.Background(), folder, started(), Execution{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := byName(t, tools, workspace.WriteName).Run
+	if text, failed := write(json.RawMessage(`{"path":"one/main.go","content":"package one\n"}`)); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Fatalf("write_file before a lesson = %q, %v", text, failed)
+	}
+	open := `{"node":"a","title":"T","dir":"one","theory":"Теория","task":"Задача"}`
+	if text, failed := byName(t, tools, lesson.Name).Run(json.RawMessage(open)); failed {
+		t.Fatalf("start_lesson = %q", text)
+	}
+	if text, failed := write(json.RawMessage(`{"path":"one/main.go","content":"package one\n"}`)); failed {
+		t.Fatalf("write_file in the lesson the call opened = %q", text)
+	}
+	if data, err := os.ReadFile(filepath.Join(course.WorkspacePath(folder), "one", "main.go")); err != nil || string(data) != "package one\n" {
+		t.Fatalf("the file is %q, %v", data, err)
+	}
+
+	// The lesson in the journal, before the next call.
+	appendCall(lesson.Name, open)
+	tools, err = Load(context.Background(), folder, started(), Execution{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"one/test.go","content":""}`)); failed {
+		t.Fatalf("write_file in the lesson of the journal = %q", text)
+	}
+	if _, failed := byName(t, tools, route.Name).Run(json.RawMessage(`{"reason":"r","remove":["a"]}`)); failed {
+		t.Fatal("the node is not removed")
+	}
+	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"one/test.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Errorf("write_file once the lesson's node is removed = %q, %v", text, failed)
+	}
+	if text, failed := byName(t, tools, lesson.Name).Run(json.RawMessage(`{"node":"b","title":"T","dir":"one/two","theory":"Т","task":"З"}`)); !failed || !strings.Contains(text, "earlier lesson") {
+		t.Errorf("start_lesson in the folder of the journal's lesson = %q, %v", text, failed)
 	}
 }

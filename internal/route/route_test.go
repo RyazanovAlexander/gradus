@@ -185,7 +185,8 @@ func TestToolIsSafeToRunAtOnce(t *testing.T) {
 	for i := range 20 {
 		wg.Go(func() {
 			run(json.RawMessage(fmt.Sprintf(`{"reason":"r","add":[{"node":"n%d","title":"N"}]}`, i)))
-			_ = g.Say()
+			_ = g.Say("n1")
+			_ = g.Has("n1")
 		})
 	}
 	wg.Wait()
@@ -195,15 +196,15 @@ func TestToolIsSafeToRunAtOnce(t *testing.T) {
 }
 
 func TestSayGivesTheRouteAsItStands(t *testing.T) {
-	if got := New().Say(); got != "The route of the course, as it stands: it has no node yet." {
+	if got := New().Say(""); got != "The route of the course, as it stands: it has no node yet." {
 		t.Errorf("Say of no route = %q", got)
 	}
-	lines := strings.Split(built(t).Say(), "\n")
+	lines := strings.Split(built(t).Say("design"), "\n")
 	if len(lines) != 6 || !strings.HasPrefix(lines[0], "The route of the course, as it stands:") {
 		t.Fatalf("Say = %q", lines)
 	}
 	if lines[1] != `{"node":"goroutines","title":"Горутины и планировщик","said":true}` ||
-		lines[5] != `{"node":"design","title":"Проектирование под ограничения","area":true,"after":["sync","context"]}` {
+		lines[5] != `{"node":"design","title":"Проектирование под ограничения","area":true,"after":["sync","context"],"current":true}` {
 		t.Errorf("Say = %q", lines)
 	}
 }
@@ -297,5 +298,12 @@ func TestANodeAddedFromOneRemovedStaysAdded(t *testing.T) {
 	nodes := g.Nodes()
 	if last := nodes[len(nodes)-1]; last.Key != "cond" || last.From != "sync" {
 		t.Errorf("the node added is %+v", last)
+	}
+}
+
+func TestHas(t *testing.T) {
+	g := built(t)
+	if !g.Has("design") || g.Has("nothing") || New().Has("design") {
+		t.Error("Has says what the route does not hold")
 	}
 }

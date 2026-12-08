@@ -54,7 +54,7 @@ func newCourse(t *testing.T, lesson string) course {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.state = New(context.Background(), Env{Workspace: c.workspace, Lesson: lesson, Cache: c.cache, Self: self, Commands: teacher.Commands})
+	c.state = New(context.Background(), Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Cache: c.cache, Self: self, Commands: teacher.Commands})
 	c.tools = map[string]provider.Tool{}
 	for _, tool := range c.state.Tools() {
 		c.tools[tool.Name] = tool
@@ -433,8 +433,8 @@ func TestWithin(t *testing.T) {
 		{"lesson-1", "lesson-10/a", false},
 		{"lesson-1", "a", false},
 	} {
-		if got := within(c.dir, c.path); got != c.in {
-			t.Errorf("within(%q, %q) = %v", c.dir, c.path, got)
+		if got := Within(c.dir, c.path); got != c.in {
+			t.Errorf("Within(%q, %q) = %v", c.dir, c.path, got)
 		}
 	}
 }
@@ -470,4 +470,66 @@ func TestRunEndsWithTheCall(t *testing.T) {
 	cancel()
 	c.state.ctx = ctx
 	c.refused(t, RunName, map[string]any{"command": []string{"go", "vet", "."}, "dir": "lesson-1"}, "context canceled")
+}
+
+func TestMakeDir(t *testing.T) {
+	root := t.TempDir()
+	workspace := filepath.Join(root, "workspace")
+	// The workspace is made by the first lesson, and the folders on the way with it.
+	got, err := MakeDir(workspace, "lessons/./01-counter/")
+	if err != nil || got != "lessons/01-counter" {
+		t.Fatalf("MakeDir = %q, %v", got, err)
+	}
+	if info, err := os.Stat(filepath.Join(workspace, "lessons", "01-counter")); err != nil || !info.IsDir() {
+		t.Fatalf("the folder is not made: %v", err)
+	}
+	if err := os.Symlink(root, filepath.Join(workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, "file"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ dir, why string }{
+		{"lessons/01-counter", "there already"},
+		{"lessons", "there already"},
+		{"file", "there already"},
+		{"../outside", "no path inside the workspace"},
+		{"/abs", "no path inside the workspace"},
+		{".", "not the workspace itself"},
+		{"link/x", "is a link"},
+		{"link", "is a link"},
+		{"file/x", ""},
+	} {
+		if _, err := MakeDir(workspace, c.dir); err == nil || !strings.Contains(err.Error(), c.why) {
+			t.Errorf("MakeDir(%q) = %v, want it refused with %q", c.dir, err, c.why)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "x")); err == nil {
+		t.Error("a folder was made through the link")
+	}
+	if _, err := MakeDir(filepath.Join(root, "file-as-workspace\x00"), "a"); err == nil {
+		t.Error("a workspace that cannot be made")
+	}
+}
+
+func TestWriteAsksTheLessonAtEachWrite(t *testing.T) {
+	root := t.TempDir()
+	var lesson string
+	state := New(context.Background(), Env{Workspace: root, Lesson: func() string { return lesson }})
+	write := state.Tools()[0]
+	input := json.RawMessage(`{"path": "a/f.go", "content": "package a"}`)
+	if text, failed := write.Run(input); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Fatalf("before the lesson: %q, %v", text, failed)
+	}
+	lesson = "a"
+	if text, failed := write.Run(input); failed {
+		t.Fatalf("once the lesson is open: %q", text)
+	}
+	lesson = "b"
+	if text, failed := write.Run(input); !failed || !strings.Contains(text, "outside the open lesson's folder") {
+		t.Fatalf("once another lesson is open: %q, %v", text, failed)
+	}
+	if text, failed := New(context.Background(), Env{Workspace: root}).Tools()[0].Run(input); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Fatalf("with no Lesson: %q, %v", text, failed)
+	}
 }

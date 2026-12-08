@@ -6,22 +6,34 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"path/filepath"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // courseRoute is what the course's page shows (DECISIONS.md, entry 32): the confirmed goal, the
-// finish the route leads to, null before one is confirmed; and the route's nodes, as the projection
-// of the journal keeps them. How a node's marks are drawn together is the page's.
+// finish the route leads to, null before one is confirmed; the route's nodes, as the projection of
+// the journal keeps them; the open lesson, null with none, whose node is the current one; and
+// whether a lesson was ever opened. How a node's marks are drawn together is the page's.
 type courseRoute struct {
-	Goal  *widget.GoalInput `json:"goal"`
-	Nodes []route.Node      `json:"nodes"`
+	Goal   *widget.GoalInput `json:"goal"`
+	Nodes  []route.Node      `json:"nodes"`
+	Lesson *openLesson       `json:"lesson"`
+	Begun  bool              `json:"begun"`
 }
 
-// routeOf reads the course's goal and route from its journal.
+// openLesson is the open lesson, with the whole path of its folder, which the learner opens in
+// their own editor (entry 31).
+type openLesson struct {
+	lesson.Lesson
+	Path string `json:"path"`
+}
+
+// routeOf reads the course's goal, route and lesson from its journal.
 func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	entries, err := tu.Store().Entries(id)
 	if err != nil {
@@ -35,9 +47,17 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	out := courseRoute{Nodes: graph.Nodes()}
+	lessons, err := lesson.Read(entries, graph)
+	if err != nil {
+		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
+	}
+	out := courseRoute{Nodes: graph.Nodes(), Begun: lessons.Begun()}
 	if goal, ok := widgets.Goal(); ok {
 		out.Goal = &goal
+	}
+	if open, ok := lessons.Open(); ok {
+		workspace := course.WorkspacePath(tu.Store().Folder(id))
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(workspace, filepath.FromSlash(open.Dir))}
 	}
 	return out, nil
 }

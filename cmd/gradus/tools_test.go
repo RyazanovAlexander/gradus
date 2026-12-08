@@ -15,6 +15,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -175,11 +176,13 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	s.end()
 }
 
-// TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route too,
-// and a change builds on the call's earlier one, which the server keeps in its memory.
+// TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route,
+// start_lesson and the tools of execution too; a change builds on the call's earlier one, a lesson
+// opens on the route so changed, and a file is written into its folder: the server keeps what the
+// call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, true)))
-	want := append(chat(), route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
+	want := append(chat(), route.Name, lesson.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)
@@ -192,6 +195,13 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	}
 	if text, failed := s.call(route.Name, `{"reason":"r","remove":["nope"]}`); !failed || !strings.HasPrefix(text, "Nothing is changed") {
 		t.Errorf("a change refused gave %q, %v", text, failed)
+	}
+	// A lesson opened on the call's route, and the file of its task written into its folder.
+	if text, failed := s.call(lesson.Name, `{"node":"b","title":"T","dir":"one","theory":"Т","task":"З"}`); failed {
+		t.Fatalf("start_lesson gave %q", text)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package one"}`); failed {
+		t.Errorf("write_file in the lesson gave %q", text)
 	}
 	s.end()
 }
