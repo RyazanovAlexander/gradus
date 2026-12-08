@@ -209,7 +209,7 @@ func TestALineThatIsNoEventStopsTheCall(t *testing.T) {
 
 func TestTheFlagsLockTheEngine(t *testing.T) {
 	f := files{work: "/t/work", state: "/t/state", system: "/t/system-prompt.md", catalog: "/t/catalog.json"}
-	got := New(Config{Model: "gpt-test"}).args(f, nil)
+	got := New(Config{Model: "gpt-test"}).args(f, nil, nil)
 	want := []string{
 		"exec", "--json", "--ephemeral", "--skip-git-repo-check",
 		"--ignore-user-config", "--ignore-rules", "--strict-config",
@@ -247,8 +247,8 @@ func TestTheFlagsLockTheEngine(t *testing.T) {
 
 func TestTheFlagsGiveGradussServerItsTools(t *testing.T) {
 	e := New(Config{Model: "gpt-test", Server: []string{`/opt/my "gradus"\bin`, "mcp"}})
-	got := e.args(files{}, []string{"ask_text", "draft_goal"})
-	want := `mcp_servers.gradus={command="/opt/my \"gradus\"\\bin",args=["mcp"],required=true,` +
+	got := e.args(files{}, []string{"ask_text", "draft_goal"}, []string{`/opt/my "gradus"\bin`, "mcp", "-course", "/home/a/gradus/courses/c", "-call", "7"})
+	want := `mcp_servers.gradus={command="/opt/my \"gradus\"\\bin",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,` +
 		`default_tools_approval_mode="approve",enabled_tools=["ask_text","draft_goal"]}`
 	if i := slices.Index(got, want); i < 1 || got[i-1] != "-c" {
 		t.Errorf("flags %q lack %s", got, want)

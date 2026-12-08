@@ -149,7 +149,7 @@ func TestAnAnswerThatFitsNoWidgetIsRefusedAndNotWritten(t *testing.T) {
 	}
 }
 
-func TestTheLatestDraftIsConfirmedWithNoCall(t *testing.T) {
+func TestTheLatestDraftIsConfirmedAndCallsTheModel(t *testing.T) {
 	tu, p, id := asked(t)
 	if _, err := tu.Send(id, "Срок — месяц"); err != nil {
 		t.Fatal(err)
@@ -162,6 +162,9 @@ func TestTheLatestDraftIsConfirmedWithNoCall(t *testing.T) {
 	if _, err := tu.Confirm(id, 12); !errors.Is(err, widget.ErrNoDraft) {
 		t.Errorf("Confirm of a scale = %v, want ErrNoDraft", err)
 	}
+	if _, err := tu.Confirm("2026-12-08-153012-zzzz", 14); !errors.Is(err, course.ErrNotFound) {
+		t.Errorf("Confirm in no course = %v", err)
+	}
 	confirmed, err := tu.Confirm(id, 14)
 	if err != nil {
 		t.Fatal(err)
@@ -169,27 +172,19 @@ func TestTheLatestDraftIsConfirmedWithNoCall(t *testing.T) {
 	if confirmed.Seq != 17 || confirmed.By != journal.Learner || confirmed.Type != widget.TypeConfirmed || string(confirmed.Data) != `{"tool":14}` {
 		t.Errorf("Confirm returned %+v", confirmed)
 	}
-	if _, err := tu.Confirm(id, 14); !errors.Is(err, widget.ErrConfirmed) {
-		t.Errorf("Confirm again = %v, want ErrConfirmed", err)
+	// The confirmation calls the model (entry 32).
+	if end := waitEnded(t, tu, id, 18); end.Outcome != OutcomeAnswered {
+		t.Fatalf("the call ended %+v", end)
 	}
-	if _, err := tu.Confirm("2026-12-08-153012-zzzz", 14); !errors.Is(err, course.ErrNotFound) {
-		t.Errorf("Confirm in no course = %v", err)
-	}
-	// Nothing was called: a call would have been started before Confirm returned, and the journal
-	// ends with the confirmation.
-	if got := entries(t, tu, id); !strings.HasSuffix(got, `17 learner goal.confirmed {"tool":14}`) {
+	if got := entries(t, tu, id); !strings.Contains(got, `17 learner goal.confirmed {"tool":14}`+"\n"+`18 gradus call.started {"cause":17,"provider":"fake"}`) {
 		t.Errorf("the journal is\n%s", got)
 	}
-	if n := len(p.Requests()); n != 2 {
-		t.Errorf("the model was called %d times", n)
+	requests := p.Requests()
+	if n := len(requests); n != 3 {
+		t.Fatalf("the model was called %d times", n)
 	}
-
-	// The confirmation is a turn of the learner's in the next call.
-	if _, err := tu.Send(id, "Что дальше?"); err != nil {
-		t.Fatal(err)
-	}
-	waitEnded(t, tu, id, 19)
-	turns := p.Requests()[2].Turns
+	// The confirmation is a turn of the learner's, before the route as it stands.
+	turns := requests[2].Turns
 	if got := turns[len(turns)-2]; got.By != provider.Learner || got.Text != "Confirmed the draft of the goal t14." {
 		t.Errorf("the confirmation is the turn %+v", got)
 	}
@@ -232,9 +227,12 @@ func TestNoAnswerOnceGradusStops(t *testing.T) {
 	if _, err := tu.Answer(id, 4, json.RawMessage(`{"steps":[0,0]}`)); !errors.Is(err, ErrStopping) {
 		t.Errorf("Answer once gradus stops = %v, want ErrStopping", err)
 	}
-	// A confirmation calls no model, and is written.
-	if _, err := tu.Confirm(id, 6); err != nil {
-		t.Errorf("Confirm once gradus stops = %v", err)
+	// A confirmation calls the model, so it is refused too, and not written.
+	if _, err := tu.Confirm(id, 6); !errors.Is(err, ErrStopping) {
+		t.Errorf("Confirm once gradus stops = %v, want ErrStopping", err)
+	}
+	if got := entries(t, tu, id); strings.Contains(got, widget.TypeConfirmed) {
+		t.Errorf("a refused confirmation is written:\n%s", got)
 	}
 }
 

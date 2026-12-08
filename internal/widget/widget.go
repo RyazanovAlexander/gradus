@@ -15,11 +15,10 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/schema"
 )
 
 // The names of the tools.
@@ -89,11 +88,11 @@ var schemaFiles embed.FS
 
 // schemas are the schemas of the tools by name, read once: a schema that cannot be read is a fault
 // of gradus, found by its first test.
-var schemas = func() map[string]*schema {
-	read := map[string]*schema{}
+var schemas = func() map[string]*schema.Schema {
+	read := map[string]*schema.Schema{}
 	for _, t := range tools {
 		raw := rawSchema(t.name)
-		s, err := parseSchema(raw)
+		s, err := schema.Parse(raw)
 		if err != nil {
 			panic(fmt.Sprintf("the schema of %s: %v", t.name, err))
 		}
@@ -146,22 +145,5 @@ func CheckInput(name string, input json.RawMessage) error {
 	if !ok {
 		return fmt.Errorf("there is no tool %q", name)
 	}
-	value, err := decodeOne(input)
-	if err != nil {
-		return fmt.Errorf("the input is not JSON: %w", err)
-	}
-	return s.check(value, "")
-}
-
-// decodeOne reads one JSON value and nothing after it.
-func decodeOne(raw json.RawMessage) (any, error) {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	var value any
-	if err := decoder.Decode(&value); err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("more follows the value")
-	}
-	return value, nil
+	return s.Check(input)
 }

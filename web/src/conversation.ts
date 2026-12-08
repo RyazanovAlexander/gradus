@@ -152,10 +152,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             return { ...answered, widgets: { ...state.widgets, [tool]: { ...called, answer, answered: seq } } };
         }
         case 'goal.confirmed': {
-            // No call follows: the goal confirmed calls no model.
+            // A call of the model follows, which builds the route (DECISIONS.md, entry 32).
             const tool = number(data, 'tool');
             const confirmed = state.drafts.includes(tool) ? [...state.confirmed, tool] : state.confirmed;
-            return { ...next, replies: null, confirmed };
+            return { ...next, call: null, replies: null, confirmed };
         }
         case 'call.ended': {
             const ended = {

@@ -21,7 +21,7 @@ const (
 	// tool. A widget answered again has another such entry.
 	TypeAnswered = "widget.answered"
 	// TypeConfirmed is the learner's: a draft of the goal confirmed, naming the seq of the call of
-	// its tool. Confirming calls no model.
+	// its tool. Confirming calls the model, which builds the route (entry 32).
 	TypeConfirmed = "goal.confirmed"
 )
 
@@ -160,6 +160,12 @@ func (w *Widgets) Confirmable(seq int64) error {
 		return ErrConfirmed
 	}
 	return nil
+}
+
+// Confirmed says whether a draft of the goal was confirmed: the course has a goal to build its route
+// to (entry 32).
+func (w *Widgets) Confirmed() bool {
+	return len(w.confirmed) > 0
 }
 
 // Name is the course's name that its goal gives (entry 28): the subject of the draft confirmed

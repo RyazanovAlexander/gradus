@@ -293,3 +293,54 @@ func TestAnAppendThatFailedWhileWritingStopsTheJournalUntilItIsOpenedAgain(t *te
 		t.Fatal(err)
 	}
 }
+
+func TestReadThroughReadsUpToTheEntryAndNoFurther(t *testing.T) {
+	j, path := newJournal(t)
+	for _, request := range []string{"a", "b", "c"} {
+		if _, err := j.Append(Learner, "course.created", map[string]string{"request": request}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A line half written by gradus while another process reads.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(`{"seq":4,"at":`); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(path); err == nil {
+		t.Fatal("Read took a journal cut off")
+	}
+	for _, seq := range []int64{1, 3} {
+		entries, err := ReadThrough(path, seq)
+		if err != nil {
+			t.Fatalf("ReadThrough(%d): %v", seq, err)
+		}
+		if int64(len(entries)) != seq || entries[seq-1].Seq != seq {
+			t.Errorf("ReadThrough(%d) = %+v", seq, entries)
+		}
+	}
+	for _, seq := range []int64{0, 4, 5} {
+		if _, err := ReadThrough(path, seq); err == nil || !strings.Contains(err.Error(), "there is no entry") {
+			t.Errorf("ReadThrough(%d) = %v, want that there is no such entry", seq, err)
+		}
+	}
+	if _, err := ReadThrough(filepath.Join(t.TempDir(), "journal.jsonl"), 1); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ReadThrough of no journal = %v", err)
+	}
+}
+
+func TestReadThroughIsStrict(t *testing.T) {
+	const first = `{"seq":1,"at":"2026-12-08T15:30:12.345+03:00","by":"learner","type":"course.created","data":{"request":"Go"}}`
+	path := filepath.Join(t.TempDir(), "journal.jsonl")
+	if err := os.WriteFile(path, []byte(first+"\n"+strings.Replace(first, `"seq":1`, `"seq":3`, 1)+"\n"), FileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadThrough(path, 2); err == nil || !strings.Contains(err.Error(), "its number is 3, want 2") {
+		t.Errorf("ReadThrough = %v, want the number refused", err)
+	}
+}

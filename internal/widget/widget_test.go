@@ -90,30 +90,6 @@ func TestRunRefusesAnInputThatDoesNotMeetItsSchema(t *testing.T) {
 	}
 }
 
-func TestParseSchemaRefusesWhatItDoesNotCheck(t *testing.T) {
-	cases := map[string]string{
-		`{"type":"object","additionalProperties":false,"minProperties":1}`: "unknown field",
-		`{"type":"object"}`:                                               "allows no property",
-		`{"type":"object","additionalProperties":true}`:                   "allows no property",
-		`{"type":"object","additionalProperties":false,"required":["a"]}`: `"a" is required`,
-		`{"type":"array"}`:                                                "describes its items",
-		`{"type":"array","items":{"type":"boolean"},"uniqueItems":true}`:  "only items that are strings",
-		`{"type":"string","pattern":"^a"}`:                                "is not checked",
-		`{"type":"integer"}`:                                              `the type "integer"`,
-		`{"type":"object","additionalProperties":false,"properties":{"n":{"type":"number"}}}`:     `n: the type "number"`,
-		`{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{}}}`: "",
-	}
-	for raw, says := range cases {
-		_, err := parseSchema([]byte(raw))
-		switch {
-		case says == "" && err != nil:
-			t.Errorf("parseSchema(%s) = %v, want it read", raw, err)
-		case says != "" && (err == nil || !strings.Contains(err.Error(), says)):
-			t.Errorf("parseSchema(%s) = %v, want %q", raw, err, says)
-		}
-	}
-}
-
 func TestCheckAnswerKeepsAnAnswerThatFits(t *testing.T) {
 	cases := []struct {
 		tool, input, answer, kept, said string

@@ -15,10 +15,15 @@ const Name = "fake"
 
 // Provider gives every call Events, in order, and ends it with Err. If Hold is set, a call waits
 // after its events: it ends with Err once Hold is closed, or with ctx's error once ctx is done.
+//
+// With RunTools, each ToolUse of Events is followed by its result as the request's tool of its
+// name gives it, as an API's loop runs the tools, so that the tools' own Run is what a test sees;
+// a tool the request does not have gives a result that fails.
 type Provider struct {
-	Events []provider.Event
-	Err    error
-	Hold   <-chan struct{}
+	Events   []provider.Event
+	Err      error
+	Hold     <-chan struct{}
+	RunTools bool
 
 	mu       sync.Mutex
 	requests []provider.Request
@@ -44,6 +49,9 @@ func (p *Provider) Call(ctx context.Context, req provider.Request, emit func(pro
 			return err
 		}
 		emit(event)
+		if use, ok := event.(provider.ToolUse); ok && p.RunTools {
+			emit(run(req.Tools, use))
+		}
 	}
 	if p.Hold != nil {
 		select {
@@ -60,4 +68,15 @@ func (p *Provider) Requests() []provider.Request {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return append([]provider.Request(nil), p.requests...)
+}
+
+// run is the result of the call of a tool: the request's tool's, or one that fails.
+func run(tools []provider.Tool, use provider.ToolUse) provider.ToolResult {
+	for _, tool := range tools {
+		if tool.Name == use.Name {
+			text, failed := tool.Run(use.Input)
+			return provider.ToolResult{ID: use.ID, Text: text, Failed: failed}
+		}
+	}
+	return provider.ToolResult{ID: use.ID, Text: "there is no tool " + use.Name, Failed: true}
 }

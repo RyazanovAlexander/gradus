@@ -131,8 +131,8 @@ default, or through an API (entry 27 of the decision log).
         v                             |                        v  sandbox of the OS
 4 · Disk: state/ and workspace/ in the folder of each course; teacher/ in the binary
     state/                       teacher/                  workspace/ and toolchain
-    journal.jsonl and the        prompt.md, teacher.yaml   a folder for each lesson:
-    projections rebuilt from it                            task, tests, solution;
+    journal.jsonl; projections   prompt.md, teacher.yaml   a folder for each lesson:
+    rebuilt from it in memory                              task, tests, solution;
                                                            go test -race, go vet
 ```
 
@@ -189,7 +189,8 @@ The agent loop is the only place where the model runs.
   engine — the learner's Claude Code by default, or the learner's Codex —
   started one process per call, locked to gradus's tools, which
   it reaches through gradus's MCP server — gradus itself, which the engine
-  starts as `gradus mcp` over stdio, with the course's folder, whose journal
+  starts as `gradus mcp -course DIR -call N` over stdio, with the course's
+  folder and the call, whose journal up to the call's start
   it reads for the state its tools check (entry 32); or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
   llama.cpp) or Anthropic's messages. The learner chooses by flags —
@@ -247,7 +248,8 @@ The agent loop is the only place where the model runs.
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:
   - `state/` — `journal.jsonl` (append-only log of everything that happened
-    in the course) and the projections rebuilt from it, such as the graph;
+    in the course); its projections, such as the graph, are rebuilt from it
+    in memory each time they are read, and no file holds them yet (entry 32);
   - `workspace/` — a folder for each lesson, named by the model: statement,
     tests, the learner's solution. The next lesson writes a folder of its
     own, and gradus deletes nothing here (entry 32). A course has it once it
@@ -334,7 +336,7 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 29 and 32:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 31:** `os/exec` with a timeout and a command allowlist from the teacher config, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, `sandbox-exec` on macOS —, and no `run` where there is none | A container for the model's commands, once a subject needs a toolchain the learner cannot install, or third-party teachers appear |
-| State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
+| State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml` | — |
 
 ## Development environment

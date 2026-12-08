@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
@@ -35,5 +36,15 @@ func TestThePromptNamesTheChatsTools(t *testing.T) {
 		if !named[name] {
 			t.Errorf("the prompt does not name %q, a tool of the chat", name)
 		}
+	}
+}
+
+// The teacher's part for the route names the tool that changes it, by its name.
+func TestTheRoutesPartNamesItsTool(t *testing.T) {
+	if strings.TrimSpace(Route) == "" {
+		t.Fatal("the teacher's part for the route is blank")
+	}
+	if !strings.Contains(Route, "`"+route.Name+"`") {
+		t.Errorf("the teacher's part for the route does not name %s", route.Name)
 	}
 }

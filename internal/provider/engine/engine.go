@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 )
@@ -52,6 +53,7 @@ func Prompt(req provider.Request, toolName func(string) string) string {
 	fmt.Fprintf(&b, "Today is %s.\n\n", req.Now.Format("Monday, 2006-01-02"))
 	b.WriteString("The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when: " +
 		"a text; a call of a tool the tutor made, with its id; or gradus's result of the call with that id. " +
+		"A text of gradus, the program that runs you, is not the learner's: it says what the course is as it stands. " +
 		"Write the tutor's next turn.\n\n")
 	for _, turn := range req.Turns {
 		line := promptTurn{By: turn.By, At: turn.At.Format("2006-01-02 15:04 -07:00"), Text: turn.Text}
@@ -83,6 +85,27 @@ func Env(environ []string, passed map[string]bool, prefix string, switches []str
 		}
 	}
 	return append(env, switches...)
+}
+
+// Server is the command of gradus's MCP server for a call with tools (entries 27 and 32): the
+// engine's command of it, then the call's arguments, which name the course and the call the server
+// builds its tools for. It fails, and the engine is to start nothing, when either is missing, or
+// when a part is not UTF-8, which the engine's configuration, JSON or TOML, cannot name as it is.
+// name is the engine's, as an error says it.
+func Server(command, call []string, name string) ([]string, error) {
+	switch {
+	case len(command) == 0 || command[0] == "":
+		return nil, &provider.FailedError{Detail: "the call has tools, and " + name + " is given no command of gradus's MCP server to reach them"}
+	case len(call) == 0:
+		return nil, &provider.FailedError{Detail: "the call has tools, and gradus's MCP server is given no course and call to build them for"}
+	}
+	full := append(slices.Clone(command), call...)
+	for _, part := range full {
+		if !utf8.ValidString(part) {
+			return nil, &provider.FailedError{Detail: fmt.Sprintf("the path %q is not UTF-8, and %s's configuration cannot name it", part, name)}
+		}
+	}
+	return full, nil
 }
 
 // Tail keeps the last Limit bytes written to it: the end of what an engine says on stderr, which

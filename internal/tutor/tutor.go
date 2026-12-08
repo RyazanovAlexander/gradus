@@ -1,11 +1,10 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
-// entry 29) — the course created, a message of the learner and an answer to a widget — it puts the
-// context of the call together from the course's journal, calls the provider with the tools of
-// package widget, and writes into the journal what happened: the call started, each message of the
-// model, each call of a tool and its result, and how the call ended. A draft of the goal confirmed
-// is written too, and calls no model. Whoever watches a course is given the entries as they are
-// written, and between them the pieces of the text the model is writing and the share of the
-// learner's subscription that is used.
+// entries 29 and 32) — the course created, a message of the learner, an answer to a widget and the
+// goal confirmed — it puts the context of the call together from the course's journal, calls the
+// provider with the tools of the call, package toolset, and writes into the journal what happened:
+// the call started, each message of the model, each call of a tool and its result, and how the call
+// ended. Whoever watches a course is given the entries as they are written, and between them the
+// pieces of the text the model is writing and the share of the learner's subscription that is used.
 //
 // A call runs in the context gradus was started with, not in that of the request that made it: a
 // tab closed does not end it, and only gradus stopping does (entry 27). A course has one call at a
@@ -25,6 +24,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
@@ -182,7 +182,7 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 // widget, and with ErrBusy while a call of the course runs; a refused answer is not written. Once
 // the answer is written, it is returned: a call that could not be started is said on the log.
 func (t *Tutor) Answer(id string, tool int64, answer json.RawMessage) (journal.Entry, error) {
-	return t.write(id, true, func(widgets *widget.Widgets) (string, any, error) {
+	return t.write(id, func(widgets *widget.Widgets) (string, any, error) {
 		call, err := widgets.Answerable(tool)
 		if err != nil {
 			return "", nil, err
@@ -196,13 +196,14 @@ func (t *Tutor) Answer(id string, tool int64, answer json.RawMessage) (journal.E
 }
 
 // Confirm writes into the course's journal that the learner confirmed the draft of the goal whose
-// call of a tool is numbered tool. It calls no model: there is no route to build from the goal yet
-// (entry 29). Only the latest draft may be confirmed, and only once: an earlier one is refused
+// call of a tool is numbered tool, and calls the model on it, which builds the route to the goal
+// (entry 32). Only the latest draft may be confirmed, and only once: an earlier one is refused
 // with widget.ErrNotLatest, one confirmed with widget.ErrConfirmed, a number that is no draft
 // shown with widget.ErrNoDraft, and any while a call of the course runs with ErrBusy, since the
-// call may draft another.
+// call may draft another. Once the confirmation is written, it is returned: a call that could not
+// be started is said on the log.
 func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
-	return t.write(id, false, func(widgets *widget.Widgets) (string, any, error) {
+	return t.write(id, func(widgets *widget.Widgets) (string, any, error) {
 		if err := widgets.Confirmable(tool); err != nil {
 			return "", nil, err
 		}
@@ -211,8 +212,8 @@ func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
 }
 
 // write writes the learner's entry that entryOf gives from the widgets of the course's journal, while
-// no call runs, and, if calls, calls the model on it.
-func (t *Tutor) write(id string, calls bool, entryOf func(*widget.Widgets) (string, any, error)) (journal.Entry, error) {
+// no call runs, and calls the model on it.
+func (t *Tutor) write(id string, entryOf func(*widget.Widgets) (string, any, error)) (journal.Entry, error) {
 	if !t.store.Has(id) {
 		return journal.Entry{}, course.ErrNotFound
 	}
@@ -222,10 +223,8 @@ func (t *Tutor) write(id string, calls bool, entryOf func(*widget.Widgets) (stri
 	if r.call != 0 {
 		return journal.Entry{}, ErrBusy
 	}
-	if calls {
-		if err := t.open(); err != nil {
-			return journal.Entry{}, err
-		}
+	if err := t.open(); err != nil {
+		return journal.Entry{}, err
 	}
 	entries, err := t.store.Entries(id)
 	if err != nil {
@@ -243,9 +242,7 @@ func (t *Tutor) write(id string, calls bool, entryOf func(*widget.Widgets) (stri
 	if err != nil {
 		return journal.Entry{}, err
 	}
-	if calls {
-		t.startOrSay(id, r, entry.Seq)
-	}
+	t.startOrSay(id, r, entry.Seq)
 	return entry, nil
 }
 
@@ -357,6 +354,9 @@ func (c *running) do() error {
 	if err != nil {
 		return err
 	}
+	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
+	// to this call's start (entry 32).
+	req.Server = toolset.ServerArgs(t.store.Folder(c.id), c.call)
 	return t.provider.Call(t.ctx, req, c.take)
 }
 

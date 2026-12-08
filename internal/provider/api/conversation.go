@@ -26,11 +26,17 @@ type Message struct {
 // timeLayout is the time of a learner's turn, as the line that opens it gives it.
 const timeLayout = "2006-01-02 15:04 -07:00"
 
+// gradusLine opens a text of gradus's own, in the user's message, before the line of its time: it
+// is not the learner's.
+const gradusLine = "[gradus]"
+
 // System is the system prompt of a call: the request's, then today's date and how the time of
-// each turn of the learner is given, since an API keeps no clock of the learner's (entry 29).
+// each turn of the learner is given, since an API keeps no clock of the learner's (entry 29), and
+// how a text of gradus's own is told from the learner's.
 func System(req provider.Request) string {
 	return req.System + "\n\nToday is " + req.Now.Format("Monday, 2006-01-02") +
-		". Each message of the learner opens with a line of the time it was written."
+		". Each message of the learner opens with a line of the time it was written. A text that opens with a line " +
+		gradusLine + " is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."
 }
 
 // Conversation is the turns of the request as the messages of an API, oldest first. A learner's
@@ -43,7 +49,8 @@ func System(req provider.Request) string {
 // gradus's id of the call; its result, gradus's turn, is the user's, and so in the message of the
 // learner's turn after it. The request gives each result right after its call, as every format
 // wants, so a message of the model never gets text after its calls, nor one of the user results
-// after its text.
+// after its text. A text of gradus's own, such as the route after the conversation, is the user's
+// too, opened by a line that says it is gradus's, then the line of its time.
 func Conversation(turns []provider.Turn) []Message {
 	var messages []Message
 	for _, turn := range turns {
@@ -55,6 +62,8 @@ func Conversation(turns []provider.Turn) []Message {
 			m = Message{Role: User, Results: []provider.ToolResult{*turn.Result}}
 		case turn.By == provider.Learner:
 			m = Message{Role: User, Text: turn.At.Format(timeLayout) + "\n" + turn.Text}
+		case turn.By == provider.Gradus:
+			m = Message{Role: User, Text: gradusLine + "\n" + turn.At.Format(timeLayout) + "\n" + turn.Text}
 		default:
 			m = Message{Role: Assistant, Text: turn.Text}
 		}

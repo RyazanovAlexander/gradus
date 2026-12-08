@@ -2,6 +2,7 @@ package fake
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -101,5 +102,33 @@ func TestACallOfADoneContextGivesNothing(t *testing.T) {
 	got, err := collect(t, p, ctx, request("Go"))
 	if !errors.Is(err, context.Canceled) || len(got) != 0 {
 		t.Errorf("events %v, error %v", got, err)
+	}
+}
+
+func TestRunToolsGivesTheResultOfTheRequestsTool(t *testing.T) {
+	req := request("Go")
+	var inputs []string
+	req.Tools = []provider.Tool{{Name: "note", Run: func(input json.RawMessage) (string, bool) {
+		inputs = append(inputs, string(input))
+		return "noted", false
+	}}}
+	p := &Provider{RunTools: true, Events: []provider.Event{
+		provider.ToolUse{ID: "a", Name: "note", Input: json.RawMessage(`{"n":1}`)},
+		provider.ToolUse{ID: "b", Name: "other", Input: json.RawMessage(`{}`)},
+		provider.Message{Text: "Готово"},
+	}}
+	got, err := collect(t, p, context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []provider.Event{
+		provider.ToolUse{ID: "a", Name: "note", Input: json.RawMessage(`{"n":1}`)},
+		provider.ToolResult{ID: "a", Text: "noted"},
+		provider.ToolUse{ID: "b", Name: "other", Input: json.RawMessage(`{}`)},
+		provider.ToolResult{ID: "b", Text: "there is no tool other", Failed: true},
+		provider.Message{Text: "Готово"},
+	}
+	if !reflect.DeepEqual(got, want) || len(inputs) != 1 || inputs[0] != `{"n":1}` {
+		t.Errorf("events %+v, inputs %q", got, inputs)
 	}
 }

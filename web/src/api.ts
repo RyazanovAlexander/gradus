@@ -94,7 +94,8 @@ export async function answerWidget(id: string, tool: number, answer: Answer): Pr
 
 /**
  * Confirms the draft of the goal whose call of a tool is numbered tool; the server writes it and
- * calls no tutor. A draft replaced or confirmed already is refused, 409, as while the tutor answers.
+ * calls the tutor, which builds the route. A draft replaced or confirmed already is refused, 409, as
+ * while the tutor answers.
  */
 export async function confirmGoal(id: string, tool: number): Promise<Entry> {
     return post(id, 'goal', { tool });

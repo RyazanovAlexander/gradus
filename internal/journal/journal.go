@@ -178,7 +178,32 @@ func Read(path string) ([]Entry, error) {
 	if last := lines[len(lines)-1]; len(last) != 0 {
 		return nil, fmt.Errorf("read the journal %s: line %d is not ended by a newline: it was cut off", path, len(lines))
 	}
-	lines = lines[:len(lines)-1]
+	return parse(path, lines[:len(lines)-1])
+}
+
+// ReadThrough returns the entries of the journal at path up to the one numbered seq, in order, read
+// as strictly as Read reads them. What follows that entry is not read at all: a process that does
+// not append to the journal reads it while gradus may, so its last line may be half written, while
+// the lines up to an entry gradus wrote before are whole. It fails if the journal has no entry
+// numbered seq.
+func ReadThrough(path string, seq int64) ([]Entry, error) {
+	if seq < 1 {
+		return nil, fmt.Errorf("read the journal %s: there is no entry %d", path, seq)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read the journal: %w", err)
+	}
+	// The first seq lines are whole when a newline ends each: then there are seq+1 parts.
+	lines := bytes.SplitN(content, []byte("\n"), int(seq)+1)
+	if int64(len(lines)) <= seq {
+		return nil, fmt.Errorf("read the journal %s: there is no entry %d, the journal holds fewer whole lines", path, seq)
+	}
+	return parse(path, lines[:seq])
+}
+
+// parse reads each line, numbered from 1, as an entry numbered so.
+func parse(path string, lines [][]byte) ([]Entry, error) {
 	entries := make([]Entry, 0, len(lines))
 	for i, line := range lines {
 		number := i + 1

@@ -6,103 +6,224 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/toolset"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
-// TestTheSubcommandServesTheToolsOfTheChat speaks MCP to gradus mcp as Claude Code does, a line of
-// JSON-RPC at a time, and closes its stdin at the end.
-func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
+// newCourse is a course with a draft of the goal, confirmed if asked, and the start of a call after
+// it: the folder and the call gradus gives the server.
+func newCourse(t *testing.T, confirmed bool) (string, int64) {
+	t.Helper()
+	store := course.NewStore(t.TempDir())
+	created, err := store.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(by journal.Author, typ string, data any) int64 {
+		t.Helper()
+		entry, err := store.Append(created.ID, by, typ, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry.Seq
+	}
+	call := add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: 1, Provider: "fake"})
+	goal := `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Месяц","finish":["Нахожу гонку"]}`
+	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: widget.Goal, Input: json.RawMessage(goal)})
+	add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: "shown"})
+	add(journal.Gradus, tutor.TypeCallEnded, tutor.CallEnded{Call: call, Outcome: tutor.OutcomeAnswered})
+	cause := int64(1)
+	if confirmed {
+		cause = add(journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: tool})
+	}
+	return store.Folder(created.ID), add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: cause, Provider: "fake"})
+}
+
+// session is gradus mcp spoken to as Claude Code speaks to it, a line of JSON-RPC at a time.
+type session struct {
+	t       *testing.T
+	stdin   *io.PipeWriter
+	replies *bufio.Scanner
+	stderr  *bytes.Buffer
+	code    chan int
+	id      int
+}
+
+func serve(t *testing.T, args []string) *session {
+	t.Helper()
 	stdinReader, stdinWriter := io.Pipe()
 	stdoutReader, stdoutWriter := io.Pipe()
-	var stderr bytes.Buffer
-	code := make(chan int, 1)
+	s := &session{t: t, stdin: stdinWriter, replies: bufio.NewScanner(stdoutReader), stderr: &bytes.Buffer{}, code: make(chan int, 1)}
+	s.replies.Buffer(nil, 1<<20)
 	go func() {
-		code <- serveTools(context.Background(), nil, stdinReader, stdoutWriter, &stderr)
+		s.code <- serveTools(context.Background(), args, stdinReader, stdoutWriter, s.stderr)
 		_ = stdoutWriter.Close()
 	}()
-	replies := bufio.NewScanner(stdoutReader)
-	replies.Buffer(nil, 1<<20)
-	send := func(line string) {
-		t.Helper()
-		if _, err := io.WriteString(stdinWriter, line+"\n"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	reply := func() map[string]json.RawMessage {
-		t.Helper()
-		if !replies.Scan() {
-			t.Fatalf("no reply; stderr: %s", stderr.String())
-		}
-		var r map[string]json.RawMessage
-		if err := json.Unmarshal(replies.Bytes(), &r); err != nil {
-			t.Fatal(err)
-		}
-		if r["error"] != nil {
-			t.Fatalf("an error: %s", r["error"])
-		}
-		return r
-	}
-
-	send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.1.331"}}}`)
 	var initialized struct {
 		ServerInfo struct{ Name string } `json:"serverInfo"`
 	}
-	if err := json.Unmarshal(reply()["result"], &initialized); err != nil || initialized.ServerInfo.Name != "gradus" {
-		t.Fatalf("the server is %+v, %v", initialized, err)
+	s.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.1.331"}}`, &initialized)
+	if initialized.ServerInfo.Name != "gradus" {
+		t.Fatalf("the server is %+v", initialized)
 	}
-	send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
-	send(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	s.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	return s
+}
+
+func (s *session) send(line string) {
+	s.t.Helper()
+	if _, err := io.WriteString(s.stdin, line+"\n"); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// ask sends a request and reads its result into result.
+func (s *session) ask(method, params string, result any) {
+	s.t.Helper()
+	s.id++
+	line := `{"jsonrpc":"2.0","id":` + strconv.Itoa(s.id) + `,"method":"` + method + `"`
+	if params != "" {
+		line += `,"params":` + params
+	}
+	s.send(line + "}")
+	if !s.replies.Scan() {
+		s.t.Fatalf("no reply; stderr: %s", s.stderr.String())
+	}
+	var r map[string]json.RawMessage
+	if err := json.Unmarshal(s.replies.Bytes(), &r); err != nil {
+		s.t.Fatal(err)
+	}
+	if r["error"] != nil {
+		s.t.Fatalf("an error: %s", r["error"])
+	}
+	if err := json.Unmarshal(r["result"], result); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *session) tools() []string {
+	s.t.Helper()
 	var listed struct {
 		Tools []struct{ Name string } `json:"tools"`
 	}
-	if err := json.Unmarshal(reply()["result"], &listed); err != nil {
-		t.Fatal(err)
-	}
+	s.ask("tools/list", "", &listed)
 	var names []string
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
 	}
-	var want []string
-	for _, tool := range widget.Tools() {
-		want = append(want, tool.Name)
-	}
 	slices.Sort(names)
-	slices.Sort(want)
-	if !slices.Equal(names, want) {
-		t.Errorf("the tools are %q, want %q", names, want)
-	}
-	send(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ask_text","arguments":{"title":"Что вы писали на Go?"}}}`)
+	return names
+}
+
+// call calls the tool and gives its text and whether it failed.
+func (s *session) call(name, arguments string) (string, bool) {
+	s.t.Helper()
 	var called struct {
 		IsError bool `json:"isError"`
 		Content []struct{ Text string }
 	}
-	if err := json.Unmarshal(reply()["result"], &called); err != nil || called.IsError || len(called.Content) != 1 ||
-		!strings.HasPrefix(called.Content[0].Text, "The field is shown") {
-		t.Errorf("the call gave %+v, %v", called, err)
+	s.ask("tools/call", `{"name":"`+name+`","arguments":`+arguments+`}`, &called)
+	if len(called.Content) != 1 {
+		s.t.Fatalf("the call gave %+v", called)
 	}
+	return called.Content[0].Text, called.IsError
+}
 
-	_ = stdinWriter.Close()
+// end closes the server's stdin, as the engine does, and waits for its end.
+func (s *session) end() {
+	s.t.Helper()
+	_ = s.stdin.Close()
 	select {
-	case c := <-code:
+	case c := <-s.code:
 		if c != exitOK {
-			t.Errorf("the exit code is %d, want 0; stderr: %s", c, stderr.String())
+			s.t.Errorf("the exit code is %d, want 0; stderr: %s", c, s.stderr.String())
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("gradus mcp did not end when its stdin closed")
+		s.t.Fatal("gradus mcp did not end when its stdin closed")
 	}
 }
 
-func TestTheSubcommandTakesNoArguments(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	if code := serveTools(context.Background(), []string{"-port", "1"}, strings.NewReader(""), &stdout, &stderr); code != exitUsage {
-		t.Errorf("the exit code is %d, want %d", code, exitUsage)
+func chat() []string {
+	var names []string
+	for _, tool := range widget.Tools() {
+		names = append(names, tool.Name)
 	}
-	if !strings.Contains(stderr.String(), "takes no arguments") || stdout.Len() > 0 {
-		t.Errorf("stdout %q, stderr %q", stdout.String(), stderr.String())
+	slices.Sort(names)
+	return names
+}
+
+func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
+	s := serve(t, toolset.ServerArgs(newCourse(t, false)))
+	if names := s.tools(); !slices.Equal(names, chat()) {
+		t.Errorf("the tools are %q, want %q", names, chat())
+	}
+	if text, failed := s.call("ask_text", `{"title":"Что вы писали на Go?"}`); failed || !strings.HasPrefix(text, "The field is shown") {
+		t.Errorf("the call gave %q, %v", text, failed)
+	}
+	s.end()
+}
+
+// TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route too,
+// and a change builds on the call's earlier one, which the server keeps in its memory.
+func TestTheToolsOfACallShareItsRoute(t *testing.T) {
+	s := serve(t, toolset.ServerArgs(newCourse(t, true)))
+	want := append(chat(), route.Name)
+	slices.Sort(want)
+	if names := s.tools(); !slices.Equal(names, want) {
+		t.Errorf("the tools are %q, want %q", names, want)
+	}
+	if text, failed := s.call(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"}]}`); failed {
+		t.Fatalf("the first change gave %q", text)
+	}
+	if text, failed := s.call(route.Name, `{"reason":"r","add":[{"node":"b","title":"B","after":["a"]}]}`); failed || text != "The route is changed: it has 2 nodes." {
+		t.Errorf("a change on the earlier one gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(route.Name, `{"reason":"r","remove":["nope"]}`); !failed || !strings.HasPrefix(text, "Nothing is changed") {
+		t.Errorf("a change refused gave %q, %v", text, failed)
+	}
+	s.end()
+}
+
+func TestTheSubcommandTakesTheCourseAndTheCall(t *testing.T) {
+	cases := map[string][]string{
+		"no arguments":  nil,
+		"a flag of its": {"-port", "1"},
+		"no call":       {"-course", "/c"},
+	}
+	for name, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := serveTools(context.Background(), args, strings.NewReader(""), &stdout, &stderr); code != exitUsage {
+			t.Errorf("%s: the exit code is %d, want %d", name, code, exitUsage)
+		}
+		if !strings.HasPrefix(stderr.String(), "gradus mcp: ") || stdout.Len() > 0 {
+			t.Errorf("%s: stdout %q, stderr %q", name, stdout.String(), stderr.String())
+		}
+	}
+}
+
+func TestTheSubcommandFailsOnAJournalItCannotRead(t *testing.T) {
+	folder, call := newCourse(t, false)
+	for _, args := range [][]string{
+		toolset.ServerArgs(filepath.Join(t.TempDir(), "none"), 1),
+		toolset.ServerArgs(folder, call+1),
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := serveTools(context.Background(), args, strings.NewReader(""), &stdout, &stderr); code != exitError {
+			t.Errorf("%q: the exit code is %d, want %d", args, code, exitError)
+		}
+		if !strings.Contains(stderr.String(), "read the journal") || stdout.Len() > 0 {
+			t.Errorf("%q: stdout %q, stderr %q", args, stdout.String(), stderr.String())
+		}
 	}
 }

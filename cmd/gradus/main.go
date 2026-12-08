@@ -5,8 +5,9 @@
 // -model; or an API — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for
 // -model, with the key of GRADUS_API_KEY if the API needs one.
 //
-// `gradus mcp` is gradus's MCP server of the chat's tools, over stdio, which an engine — Claude
-// Code or Codex — starts by itself; the learner never runs it.
+// `gradus mcp -course DIR -call N` is gradus's MCP server of the tools of a call of the model, over
+// stdio, which an engine — Claude Code or Codex — starts by itself with the course and the call
+// gradus names in its configuration; the learner never runs it.
 package main
 
 import (

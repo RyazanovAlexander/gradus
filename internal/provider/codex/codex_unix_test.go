@@ -144,7 +144,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 	}
 	f := files{work: cwd, state: filepath.Join(root, stateDir), system: filepath.Join(root, systemFile), catalog: filepath.Join(root, catalogFile)}
 	args := strings.Split(strings.TrimSuffix(readOut(t, out, "args"), "\n"), "\n")
-	if want := e.args(f, nil); !slices.Equal(args, want) {
+	if want := e.args(f, nil, nil); !slices.Equal(args, want) {
 		t.Errorf("arguments\n%q\nwant\n%q", args, want)
 	}
 	if system := readOut(t, out, "system"); system != request().System {
@@ -179,6 +179,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "tools.jsonl"))
 	req := request()
 	req.Tools = widget.Tools()
+	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	events, err := call(newEngine(binary), context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -186,7 +187,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	if len(events) != 4 {
 		t.Errorf("events %v", events)
 	}
-	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp"],required=true,default_tools_approval_mode="approve",` +
+	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,default_tools_approval_mode="approve",` +
 		`enabled_tools=["ask_scale","ask_choice","ask_text","offer_replies","draft_goal"]}`
 	if args := readOut(t, out, "args"); !strings.Contains(args, "-c\n"+want+"\n") {
 		t.Errorf("arguments %s lack %s", args, want)
@@ -197,6 +198,8 @@ func TestARequestCodexCannotTakeStartsNothing(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "answer.jsonl"))
 	withTools := request()
 	withTools.Tools = widget.Tools()
+	courseNotUTF8 := withTools
+	courseNotUTF8.Server = []string{"-course", "/home/a/gr\xffdus", "-call", "7"}
 	for name, c := range map[string]struct {
 		e   *Engine
 		req provider.Request
@@ -204,6 +207,8 @@ func TestARequestCodexCannotTakeStartsNothing(t *testing.T) {
 		"an empty request":     {newEngine(binary), provider.Request{}},
 		"no model":             {New(Config{Binary: binary, Environ: learnerEnv}), request()},
 		"tools with no server": {New(Config{Binary: binary, Environ: learnerEnv, Model: model}), withTools},
+		"tools with no course": {newEngine(binary), withTools},
+		"a course not UTF-8":   {newEngine(binary), courseNotUTF8},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := call(c.e, context.Background(), c.req); err == nil {

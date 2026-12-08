@@ -117,8 +117,12 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	if err := req.Check(); err != nil {
 		return err
 	}
-	if len(req.Tools) > 0 && (len(e.server) == 0 || e.server[0] == "") {
-		return &provider.FailedError{Detail: "the call has tools, and Claude Code is given no command of gradus's MCP server to reach them"}
+	var server []string
+	if len(req.Tools) > 0 {
+		var err error
+		if server, err = engine.Server(e.server, req.Server, "Claude Code"); err != nil {
+			return err
+		}
 	}
 	path, err := exec.LookPath(e.binary)
 	if err != nil {
@@ -141,7 +145,7 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	config := ""
 	if len(tools) > 0 {
 		config = filepath.Join(root, mcpFile)
-		if err := os.WriteFile(config, e.mcpConfig(), 0o600); err != nil {
+		if err := os.WriteFile(config, mcpConfig(server), 0o600); err != nil {
 			return fmt.Errorf("write the configuration of gradus's MCP server: %w", err)
 		}
 	}
@@ -233,10 +237,11 @@ type mcpServer struct {
 }
 
 // mcpConfig is the configuration of gradus's MCP server, the one Claude Code is given, under the
-// name its tools are called by.
-func (e *Engine) mcpConfig() []byte {
+// name its tools are called by: server, its command with the arguments of the call, which name the
+// course and the call the server builds its tools for (entry 32).
+func mcpConfig(server []string) []byte {
 	config := map[string]map[string]mcpServer{
-		"mcpServers": {serverName: {Type: "stdio", Command: e.server[0], Args: append([]string{}, e.server[1:]...)}},
+		"mcpServers": {serverName: {Type: "stdio", Command: server[0], Args: append([]string{}, server[1:]...)}},
 	}
 	out, _ := json.Marshal(config)
 	return out

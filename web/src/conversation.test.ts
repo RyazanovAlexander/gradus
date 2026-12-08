@@ -288,7 +288,8 @@ describe('reduce, the tools of the tutor', () => {
         expect(markOf(drafted, 3)).toBe('draft');
 
         const confirmed = run([entry(6, 'goal.confirmed', { tool: 3 }, 'learner')], drafted);
-        expect(confirmed.call).toBe(0);
+        // A call of the model follows the confirmation, which builds the route.
+        expect(confirmed.call).toBeNull();
         expect(markOf(confirmed, 3)).toBe('confirmed');
 
         const redrafted = run(

@@ -8,7 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/RyazanovAlexander/gradus/internal/toolserver"
-	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/toolset"
 )
 
 // toolsCommand is the subcommand of gradus's MCP server: `gradus mcp`, which the learner's engine,
@@ -16,15 +16,24 @@ import (
 // learner never runs it.
 const toolsCommand = "mcp"
 
-// serveTools serves the tools of the course's chat over stdin and stdout until the engine closes
-// them, and says on stderr why it could not. It takes no argument and no flag.
+// serveTools serves the tools of a call over stdin and stdout until the engine closes them, and
+// says on stderr why it could not. It takes the course's folder and the call, `-course DIR -call
+// N`, as gradus wrote them into the engine's configuration for the call: it reads the course's
+// journal once, up to the call's start, and serves the tools of the call on it, which keep what
+// they do in this process's memory, as long as the call (entry 32).
 func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
-		_, _ = fmt.Fprintf(stderr, "gradus %s takes no arguments: %q\n", toolsCommand, args)
+	folder, call, err := toolset.ParseServerArgs(args)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitUsage
 	}
+	tools, err := toolset.Load(folder, call)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
+		return exitError
+	}
 	transport := &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}}
-	if err := toolserver.Serve(ctx, widget.Tools(), transport); err != nil {
+	if err := toolserver.Serve(ctx, tools, transport); err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError
 	}

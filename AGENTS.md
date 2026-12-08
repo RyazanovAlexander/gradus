@@ -20,12 +20,17 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
-`internal/widget` holds the tools of the chat, and `internal/toolserver`
-gradus's MCP server of them, which an engine starts as `gradus mcp`.
+`internal/widget` holds the tools of the chat, `internal/route` the
+course's route — `change_route` and the graph as a projection of the
+journal —, both checked against their JSON Schema by `internal/schema`;
+`internal/toolset` builds the tools of a call from the journal, and
+`internal/toolserver` is gradus's MCP server of them, which an engine starts
+as `gradus mcp` with the course's folder and the call.
 `internal/tutor`
-calls the model on the triggers of the chat, with the context put together
-from the journal, and writes the call into it; its system prompt is the
-teacher's, `teacher/prompt.md`, embedded into the binary. The interface is an
+calls the model on the triggers of the chat and on the goal confirmed, with
+the context put together from the journal, and writes the call into it; its
+system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
+once the goal is confirmed, embedded into the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a

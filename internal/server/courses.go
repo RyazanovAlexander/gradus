@@ -134,9 +134,9 @@ func answerWidget(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 }
 
 // confirmGoal takes {"tool": n}, writes that the learner confirmed the draft of the goal the call
-// of a tool numbered n showed, which calls no model, and answers 201 with the entry. A number that
-// is no draft is refused, 400; a draft replaced by a later one or confirmed already, and any while
-// the tutor answers, 409.
+// of a tool numbered n showed, which calls the model to build the route (DECISIONS.md, entry 32),
+// and answers 201 with the entry. A number that is no draft is refused, 400; a draft replaced by a
+// later one or confirmed already, and any while the tutor answers, 409.
 func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct {
 		Tool *int64 `json:"tool"`

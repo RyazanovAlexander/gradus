@@ -206,13 +206,16 @@ export function Chat({
         void post(message, true);
     };
 
-    /** Sends the answer to the widget numbered tool: a turn of the learner, which calls the tutor. */
-    const answerTo = (tool: number) => async (given: Answer) => {
+    /**
+     * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal —:
+     * the field waits for it to be written, and then for the call it starts.
+     */
+    const calling = async (write: () => Promise<Entry>) => {
         setSending(0);
         setFailure(null);
         setUnsure(null);
         try {
-            const entry = await answer(id, tool, given);
+            const entry = await write();
             setSending(entry.seq);
             return entry;
         } catch (error) {
@@ -220,6 +223,8 @@ export function Chat({
             throw error;
         }
     };
+    /** Sends the answer to the widget numbered tool: a turn of the learner, which calls the tutor. */
+    const answerTo = (tool: number) => (given: Answer) => calling(() => answer(id, tool, given));
 
     const amend = () => {
         if (closed) {
@@ -250,7 +255,7 @@ export function Chat({
                 last: conversation.last,
                 closed,
                 answer: answerTo(part.seq),
-                confirm: () => confirm(id, part.seq),
+                confirm: () => calling(() => confirm(id, part.seq)),
                 amend,
             });
             return card === null ? [] : [card];

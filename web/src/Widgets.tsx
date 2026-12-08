@@ -9,10 +9,10 @@
 // with «Отмена» beside «Отправить ответы». A card sent waits for its answer to come by the stream
 // before it says it was sent.
 //
-// «Цель курса» is a draft the learner confirms with «Подтвердить и построить маршрут», or asks to
-// change with «Изменить», which opens the field of the chat; the draft confirmed says so and that
-// the route comes later; a draft a later one replaced says that. The line «Набор» of the mockup is
-// not drawn while there are no kits.
+// «Цель курса» is a draft the learner confirms with «Подтвердить и построить маршрут», which calls
+// the tutor to build the route, or asks to change with «Изменить», which opens the field of the
+// chat; the draft confirmed says so; a draft a later one replaced says that. The line «Набор» of
+// the mockup is not drawn while there are no kits.
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
@@ -461,9 +461,6 @@ export function GoalCard({
                     </div>
                     <p className="chat-goal-note">Цель можно менять по ходу курса так же, как маршрут.</p>
                 </>
-            )}
-            {mark === 'confirmed' && (
-                <p className="chat-goal-note">Маршрут по этой цели появится в следующей версии gradus.</p>
             )}
             {failure !== null && (
                 <p role="alert" className="chat-card-error">

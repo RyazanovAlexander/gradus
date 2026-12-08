@@ -1214,7 +1214,9 @@ beside the command: the tools of the route and the lesson check what they are
 given against the course. The server reads the course's journal once, when
 it starts, reading only, and keeps what the call's tools did since in its
 memory, which lives as long as the call. gradus alone writes the journal, as
-before; the relay to a socket in gradus stays rejected.
+before; the relay to a socket in gradus stays rejected. Its arguments,
+`-course DIR -call N`, and why it reads the journal only up to the call's
+start: entry 32, "Decided since … when the route was built".
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
@@ -2017,3 +2019,48 @@ node's last success (entry 11). How a journal longer than the model's
 context is cut. The screen of a verdict, which the mockup does not draw, and
 how «проверено на глаз» is drawn. Modules outside the standard library:
 when a subject or a goal needs one.
+
+**Decided since by the owner, on 2026-12-08, when the route was built:**
+
+- **A change this gradus does not apply is passed over.** The projection
+  replays each `change_route` whose result did not fail; one whose input
+  the schema of the gradus that reads the journal refuses — an operation a
+  later gradus added — or whose checks it fails is not applied, and the
+  changes after it are applied to the route as it is, those that build on
+  it failing in turn. The course opens and goes on, as a widget whose input
+  no longer meets its schema is not shown (entry 29). Rejected: failing the
+  reading of the course with the entry's number — a course lost to the
+  interface over a change of gradus.
+- **The projection lives in memory.** The graph is rebuilt from the journal
+  each time it is read; no file of `state/` holds it. Rejected for now:
+  `state/route.json` rebuilt after each change — nothing reads it, and a
+  file that falls behind the journal is one more fault. It comes back when
+  reading the journal is too slow.
+- **The bounds of the graph**, which keep it drawable: a key of 40
+  characters at most, a title of 80, the reason of 400, 8 nodes in
+  `after`, 60 items in each list of a change, and 60 nodes in the route,
+  large topics among them. A key is named once in `add`, `change` and
+  `remove` together; `after` and `from` name nodes that stay after the
+  change; a node is not added from itself; an item of `change` changes
+  something; a change changes something. The lists of a change may be left
+  out; `reason` may not. A node added from one that a later change removes
+  keeps its `from`: it was added so, and «добавлен» is the state of a node
+  with `from`; the key names no other node, since none is given again.
+- **`gradus mcp -course DIR -call N`**: the engine is given the course's
+  folder, absolute, and the `seq` of the call's `call.started`. The server
+  reads the journal up to that entry and no further: it reads without the
+  lock of gradus's process, which may be writing the next line, while every
+  line up to the call's start is whole. What the call does after its start
+  is in the server's memory. Its tools are built from the journal as an
+  API's loop builds them in gradus — the chat's, and `change_route` once a
+  goal is confirmed —, so an engine's check of its tools (entry 27) sees
+  the same ones. A call with tools that names no course, or names it by a
+  path that is not UTF-8, which the engine's configuration cannot hold,
+  starts no engine.
+- **The route in the context** is gradus's turn after the journal, once a
+  goal is confirmed: one node a line, as JSON. An API gives a text of
+  gradus's as the user's, opened by a line `[gradus]` before its time, and
+  the system prompt says so; an engine's prompt gives it by `gradus`.
+- **The teacher's part for the route** is `teacher/route.md`, a few lines of
+  the contract — what the route is and the tool that changes it — and no
+  pedagogy, until the prompt of the route and the lesson is written.

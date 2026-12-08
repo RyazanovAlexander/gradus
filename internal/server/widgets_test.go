@@ -50,6 +50,8 @@ func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 	if confirmed.Seq != 15 || confirmed.Type != widget.TypeConfirmed || string(confirmed.Data) != `{"tool":12}` {
 		t.Errorf("the confirmation is %+v", confirmed)
 	}
+	// The confirmation calls the model, which builds the route (entry 32).
+	ended(t, tu, created.ID, 16)
 	answer(t, postTo(t, handler, goal, `{"tool": 12}`, nil), http.StatusConflict, &failure)
 
 	var got course.Course

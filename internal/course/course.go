@@ -156,7 +156,17 @@ func (s *Store) Has(id string) bool {
 }
 
 func (s *Store) journalPath(id string) string {
-	return filepath.Join(s.dir, id, stateDir, journalFile)
+	return JournalPath(s.Folder(id))
+}
+
+// Folder is the folder of the course with the id, whether or not there is one.
+func (s *Store) Folder(id string) string {
+	return filepath.Join(s.dir, id)
+}
+
+// JournalPath is the journal in the course's folder, state/journal.jsonl.
+func JournalPath(folder string) string {
+	return filepath.Join(folder, stateDir, journalFile)
 }
 
 // Create makes a course with the request: its folder, its state/ and its journal, whose first

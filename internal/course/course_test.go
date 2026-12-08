@@ -33,6 +33,9 @@ func TestARequestCreatesACourseWithItsJournal(t *testing.T) {
 	}
 
 	folder := filepath.Join(s.Dir(), course.ID)
+	if s.Folder(course.ID) != folder || JournalPath(folder) != filepath.Join(folder, "state", "journal.jsonl") {
+		t.Errorf("Folder = %s, JournalPath = %s, want the course's folder and its journal", s.Folder(course.ID), JournalPath(folder))
+	}
 	entries, err := journal.Read(filepath.Join(folder, "state", "journal.jsonl"))
 	if err != nil {
 		t.Fatal(err)
