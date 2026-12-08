@@ -955,6 +955,52 @@ fills in the frame of the call that entry 27 sets.
   code: it fixes a pedagogy. The model may still choose it.
 - A call of the model on the goal confirmed, while there is no route.
 
+**Decided since by the owner, on 2026-12-08, when the call was built:**
+
+- **One call at a time in a course.** A message sent while the tutor
+  answers is refused, `409`, and not written: the screen keeps its field
+  closed while a call runs. Rejected: writing it and calling the model once
+  more after the call, on all that came meanwhile; writing it and calling
+  the model only with the next message. Courses call the model each on
+  their own.
+- **The entries of a call**, in the envelope of entry 30:
+  - `message.sent`, the learner's: `{"text"}`;
+  - `call.started`, gradus's: `{"cause", "provider"}` — the `seq` of the
+    entry that called the model, `course.created` or `message.sent`;
+  - `call.message`, the model's: `{"call", "text"}` — each message whole,
+    under the `seq` of its `call.started`; the pieces of the stream are not
+    written;
+  - `call.ended`, gradus's: `{"call", "model", "version", "outcome",
+    "detail"}` — the model and the engine's version once the provider said
+    them; the outcome one of `answered`, `not-found`, `not-signed-in`,
+    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
+    `failed`; and, for one but `answered`, what the provider said.
+
+  A call of a tool will be `call.tool`, the model's, under the `seq` of its
+  call, and its result and the answer to its widget will name its own
+  `seq`: the format stays. A call cut off by a crash of gradus leaves its
+  `call.started` with no `call.ended`.
+- **The context of a call** is put together from those entries:
+  `course.created` and `message.sent` are the learner's turns,
+  `call.message` the tutor's; the starts and ends of calls are no turn; an
+  entry of a type gradus does not know fails the call, `failed`.
+- **What to do** about an outcome is said to the learner by the screen of
+  the chat, in its words, for each outcome; gradus says it on its terminal
+  too. Rejected: a text of advice sent by the server.
+- **The share of the subscription's window** is kept in memory alone, the
+  last one gradus knows: it is the subscription's, not the course's.
+  Rejected: an entry of the journal for it.
+- **The stream** to the page is server-sent events,
+  `GET /api/courses/{id}/events`: `entry`, each entry of the journal with
+  its `seq` as the event's id — first those after `Last-Event-ID`, all of
+  them without it, then each as it is written —; `delta`, a piece of the
+  message being written; `partial`, the whole of it so far, to a page that
+  comes during it; `quota`. A page that comes again is given what it
+  missed. The stream sets its write deadline anew for each write and beats
+  every 15 seconds; it ends with the page or with gradus.
+- **The system prompt**, until the teacher's prompt, is a few lines of
+  gradus's own that say who the tutor is and nothing of how to teach.
+
 **Not decided here.** The names and schemas of the tools. How a journal
 longer than the model's context is cut. «Проверить», «Пропустить» and a task
 in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,

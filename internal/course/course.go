@@ -14,16 +14,19 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 )
 
-// The types of the entries this package writes and reads.
+// The types of the learner's entries that this package writes and reads.
 const (
 	// TypeCreated is the first entry of every journal, the learner's: the course created, with its
 	// request.
 	TypeCreated = "course.created"
+	// TypeMessage is a message the learner sent the tutor in the course's chat.
+	TypeMessage = "message.sent"
 )
 
 // Created is the data of TypeCreated.
@@ -31,16 +34,40 @@ type Created struct {
 	Request string `json:"request"`
 }
 
-// MaxRequest is the longest request, in bytes, a course is created with: a request says what and
-// why, and a text longer than this is no request.
-const MaxRequest = 16 << 10
+// Message is the data of TypeMessage.
+type Message struct {
+	Text string `json:"text"`
+}
 
-// The errors of Create and Get.
+// MaxRequest is the longest request, in bytes, a course is created with: a request says what and
+// why, and a text longer than this is no request. MaxMessage is the same bound for a message of
+// the chat.
+const (
+	MaxRequest = 16 << 10
+	MaxMessage = MaxRequest
+)
+
+// The errors of the store and of CheckMessage.
 var (
 	ErrNoRequest   = errors.New("a course is created with a request, and it is empty")
 	ErrLongRequest = fmt.Errorf("the request is longer than %d bytes", MaxRequest)
+	ErrNoMessage   = errors.New("the message is empty")
+	ErrLongMessage = fmt.Errorf("the message is longer than %d bytes", MaxMessage)
 	ErrNotFound    = errors.New("there is no such course")
 )
+
+// CheckMessage trims a message of the learner of spaces, and refuses an empty one or one longer
+// than MaxMessage.
+func CheckMessage(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	switch {
+	case text == "":
+		return "", ErrNoMessage
+	case len(text) > MaxMessage:
+		return "", ErrLongMessage
+	}
+	return text, nil
+}
 
 // The id of a course, the name of its folder: the date and time of its creation and a tail of four
 // characters of base32, in lower case. A name of another shape names no course, so no id leads out
@@ -67,15 +94,30 @@ type Course struct {
 }
 
 // Store is the folder of courses. It makes the folder with the first course, not before.
+//
+// It keeps one journal.Journal for each course it has appended to: a Journal knows the number of
+// its last entry, and two of them over one file would give two entries the same number. Two
+// processes over one folder of courses still could: the debt of the plan holds it. A course's
+// journal is read and appended to under a lock of the course, so that a read never sees a line
+// half written.
 type Store struct {
 	dir  string
 	now  func() time.Time
 	tail func() string
+
+	mu      sync.Mutex
+	courses map[string]*held
+}
+
+// held is what the store keeps of a course: its lock, and its journal once it is open.
+type held struct {
+	mu      sync.RWMutex
+	journal *journal.Journal
 }
 
 // NewStore is the store of the courses in dir.
 func NewStore(dir string) *Store {
-	return &Store{dir: dir, now: time.Now, tail: randomTail}
+	return &Store{dir: dir, now: time.Now, tail: randomTail, courses: map[string]*held{}}
 }
 
 // Dir is the folder of courses.
@@ -85,6 +127,35 @@ func (s *Store) Dir() string {
 
 func randomTail() string {
 	return strings.ToLower(rand.Text()[:4])
+}
+
+// held is what the store keeps of the course with the id, or false for no course. It keeps
+// nothing for an id that names no course, so that ids asked for in vain take no memory.
+func (s *Store) held(id string) (*held, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h, ok := s.courses[id]; ok {
+		return h, true
+	}
+	if !idPattern.MatchString(id) {
+		return nil, false
+	}
+	if _, err := os.Stat(s.journalPath(id)); err != nil {
+		return nil, false
+	}
+	h := &held{}
+	s.courses[id] = h
+	return h, true
+}
+
+// Has says whether there is a course with the id.
+func (s *Store) Has(id string) bool {
+	_, ok := s.held(id)
+	return ok
+}
+
+func (s *Store) journalPath(id string) string {
+	return filepath.Join(s.dir, id, stateDir, journalFile)
 }
 
 // Create makes a course with the request: its folder, its state/ and its journal, whose first
@@ -107,14 +178,24 @@ func (s *Store) Create(request string) (Course, error) {
 		return Course{}, err
 	}
 	folder := filepath.Join(s.dir, id)
-	entry, err := start(folder, request)
+	j, entry, err := start(folder, request)
 	if err != nil {
 		// The folder is the one just made. It goes while its journal holds nothing; a journal the
 		// failed append left a line in stays, since no entry of a journal is ever deleted.
-		if empty(filepath.Join(folder, stateDir, journalFile)) {
+		if empty(s.journalPath(id)) {
 			_ = os.RemoveAll(folder)
 		}
 		return Course{}, err
+	}
+	// Its journal is kept for the appends to come. The course is new, but its id may be guessed
+	// before Create returns, and an append by it would have opened the journal already: that one
+	// knows the last entry, and is kept.
+	if h, ok := s.held(id); ok {
+		h.mu.Lock()
+		if h.journal == nil {
+			h.journal = j
+		}
+		h.mu.Unlock()
 	}
 	return Course{ID: id, Name: request, Created: entry.At}, nil
 }
@@ -142,28 +223,23 @@ func (s *Store) makeFolder(now time.Time) (string, error) {
 }
 
 // start makes state/ and the journal in the course's folder, and writes the course created.
-func start(folder, request string) (journal.Entry, error) {
+func start(folder, request string) (*journal.Journal, journal.Entry, error) {
 	state := filepath.Join(folder, stateDir)
 	if err := os.Mkdir(state, journal.DirMode); err != nil {
-		return journal.Entry{}, fmt.Errorf("create the state of a course: %w", err)
+		return nil, journal.Entry{}, fmt.Errorf("create the state of a course: %w", err)
 	}
 	j, err := journal.Create(filepath.Join(state, journalFile))
 	if err != nil {
-		return journal.Entry{}, err
+		return nil, journal.Entry{}, err
 	}
-	return j.Append(journal.Learner, TypeCreated, Created{Request: request})
+	entry, err := j.Append(journal.Learner, TypeCreated, Created{Request: request})
+	return j, entry, err
 }
 
 // Get reads the course with the id from its journal. A course that is not there, or an id that
 // names none, is ErrNotFound; a journal that cannot be read is its own error.
 func (s *Store) Get(id string) (Course, error) {
-	if !idPattern.MatchString(id) {
-		return Course{}, ErrNotFound
-	}
-	entries, err := journal.Read(filepath.Join(s.dir, id, stateDir, journalFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return Course{}, ErrNotFound
-	}
+	entries, err := s.Entries(id)
 	if err != nil {
 		return Course{}, err
 	}
@@ -176,4 +252,49 @@ func (s *Store) Get(id string) (Course, error) {
 	}
 	// Until the model drafts a goal, the course's name is its request (entry 28).
 	return Course{ID: id, Name: created.Request, Created: entries[0].At}, nil
+}
+
+// Entries are the entries of the journal of the course with the id, in order, read strictly
+// (journal.Read). A course that is not there, or an id that names none, is ErrNotFound.
+func (s *Store) Entries(id string) ([]journal.Entry, error) {
+	h, ok := s.held(id)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	entries, err := journal.Read(s.journalPath(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	return entries, err
+}
+
+// Append writes an entry at the end of the journal of the course with the id, as journal.Append
+// does, and returns it; a course that is not there is ErrNotFound. The journal is opened, and so
+// read, by the first append of the process. An append that fails lets it go: the next one opens it
+// again and goes on after what is in the file, whatever the failure left there, or fails to read
+// it and says so.
+func (s *Store) Append(id string, by journal.Author, typ string, data any) (journal.Entry, error) {
+	h, ok := s.held(id)
+	if !ok {
+		return journal.Entry{}, ErrNotFound
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.journal == nil {
+		j, err := journal.Open(s.journalPath(id))
+		if errors.Is(err, fs.ErrNotExist) {
+			return journal.Entry{}, ErrNotFound
+		}
+		if err != nil {
+			return journal.Entry{}, err
+		}
+		h.journal = j
+	}
+	entry, err := h.journal.Append(by, typ, data)
+	if err != nil {
+		h.journal = nil
+	}
+	return entry, err
 }

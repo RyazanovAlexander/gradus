@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -11,23 +12,54 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
-// courses is a handler over a folder of courses of the test's own, which it returns too.
+// newTutor is a tutor over a folder of courses of the test's own, calling p in ctx; once the test
+// is over, it waits for its calls.
+func newTutor(t *testing.T, ctx context.Context, p provider.Provider) *tutor.Tutor {
+	t.Helper()
+	return newTutorIn(t, ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p)
+}
+
+func newTutorIn(t *testing.T, ctx context.Context, store *course.Store, p provider.Provider) *tutor.Tutor {
+	t.Helper()
+	tu := tutor.New(ctx, store, p)
+	t.Cleanup(func() {
+		waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := tu.Wait(waiting); err != nil {
+			t.Error(err)
+		}
+	})
+	return tu
+}
+
+// courses is a handler over a folder of courses of the test's own, which it returns too; the
+// model it calls answers at once, with nothing.
 func courses(t *testing.T) (http.Handler, *course.Store) {
 	t.Helper()
-	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	return Handler(store), store
+	tu := newTutor(t, context.Background(), &fake.Provider{})
+	return Handler(tu), tu.Store()
 }
 
 // post sends the body to /api/courses as the page of gradus does, with the headers given on top.
 func post(t *testing.T, handler http.Handler, body string, header map[string]string) *http.Response {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, "/api/courses", strings.NewReader(body))
+	return postTo(t, handler, "/api/courses", body, header)
+}
+
+// postTo sends the body to the path as the page of gradus does, with the headers given on top.
+func postTo(t *testing.T, handler http.Handler, path, body string, header map[string]string) *http.Response {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	request.Host = "127.0.0.1:8158"
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Origin", "http://127.0.0.1:8158")
@@ -82,7 +114,9 @@ func TestARequestCreatesACourse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Type != course.TypeCreated || entries[0].By != journal.Learner {
+	// The course created calls the model on its request at once.
+	if len(entries) < 2 || entries[0].Type != course.TypeCreated || entries[0].By != journal.Learner ||
+		entries[1].Type != tutor.TypeCallStarted || string(entries[1].Data) != `{"cause":1,"provider":"fake"}` {
 		t.Fatalf("the journal is %+v", entries)
 	}
 }
@@ -199,8 +233,118 @@ func TestAFaultOfTheDiskIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	var failure struct{ Error string }
-	answer(t, post(t, Handler(course.NewStore(dir)), `{"request": "Go"}`, nil), http.StatusInternalServerError, &failure)
+	handler := Handler(newTutorIn(t, context.Background(), course.NewStore(dir), &fake.Provider{}))
+	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusInternalServerError, &failure)
 	if !strings.Contains(failure.Error, "folder of courses") {
 		t.Errorf("the error is %q", failure.Error)
 	}
+}
+
+// message sends the learner's message to the course as the page of gradus does.
+func message(t *testing.T, handler http.Handler, id, body string, header map[string]string) *http.Response {
+	t.Helper()
+	return postTo(t, handler, "/api/courses/"+id+"/messages", body, header)
+}
+
+// ended waits for the end of the call numbered call in the course.
+func ended(t *testing.T, tu *tutor.Tutor, id string, call int64) {
+	t.Helper()
+	w, err := tu.Watch(id, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	events := append([]tutor.Event(nil), w.Backlog...)
+	for {
+		for _, event := range events {
+			if entry, ok := event.(tutor.Entry); ok && entry.Type == tutor.TypeCallEnded {
+				return
+			}
+		}
+		select {
+		case event, ok := <-w.Events:
+			if !ok {
+				t.Fatal("the watcher was let go")
+			}
+			events = []tutor.Event{event}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the call %d did not end", call)
+		}
+	}
+}
+
+func TestAMessageIsSentToTheTutor(t *testing.T) {
+	tu := newTutor(t, context.Background(), &fake.Provider{Events: []provider.Event{provider.Message{Text: "Привет"}}})
+	handler := Handler(tu)
+	var created course.Course
+	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
+	ended(t, tu, created.ID, 2)
+
+	var sent journal.Entry
+	answer(t, message(t, handler, created.ID, `{"text": " Что такое канал? "}`, nil), http.StatusCreated, &sent)
+	if sent.Seq != 5 || sent.By != journal.Learner || sent.Type != course.TypeMessage || string(sent.Data) != `{"text":"Что такое канал?"}` {
+		t.Errorf("the message sent is %+v", sent)
+	}
+	ended(t, tu, created.ID, 6)
+}
+
+func TestAMessageThatIsNotOneIsRefused(t *testing.T) {
+	hold := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	tu := newTutor(t, ctx, &fake.Provider{Hold: hold})
+	handler := Handler(tu)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name   string
+		id     string
+		body   string
+		header map[string]string
+		status int
+	}{
+		{"empty", created.ID, `{"text": " "}`, nil, http.StatusBadRequest},
+		{"no text", created.ID, `{}`, nil, http.StatusBadRequest},
+		{"null", created.ID, `{"text": null}`, nil, http.StatusBadRequest},
+		{"an unknown field", created.ID, `{"text": "Go", "request": "x"}`, nil, http.StatusBadRequest},
+		{"two objects", created.ID, `{"text": "Go"} {}`, nil, http.StatusBadRequest},
+		{"too long", created.ID, `{"text": "` + strings.Repeat("я", course.MaxMessage/2+1) + `"}`, nil, http.StatusRequestEntityTooLarge},
+		{"a body too large", created.ID, `{"text": "` + strings.Repeat("a", maxBody) + `"}`, nil, http.StatusRequestEntityTooLarge},
+		{"a form", created.ID, `text=Go`, map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, http.StatusUnsupportedMediaType},
+		{"to no course", "2026-12-08-153012-aaaa", `{"text": "Go"}`, nil, http.StatusNotFound},
+	}
+	for _, c := range cases {
+		var failure struct{ Error string }
+		answer(t, message(t, handler, c.id, c.body, c.header), c.status, &failure)
+		if failure.Error == "" {
+			t.Errorf("%s: the answer says nothing of why", c.name)
+		}
+	}
+	for name, header := range map[string]map[string]string{
+		"marked another site's": {"Sec-Fetch-Site": "cross-site"},
+		"of another origin":     {"Sec-Fetch-Site": "", "Origin": "http://evil.example"},
+	} {
+		if response := message(t, handler, created.ID, `{"text": "Go"}`, header); response.StatusCode != http.StatusForbidden {
+			t.Errorf("a message %s is %d, want 403", name, response.StatusCode)
+		}
+	}
+	if entries, err := tu.Store().Entries(created.ID); err != nil || len(entries) != 1 {
+		t.Fatalf("a refused message is in the journal: %+v, %v", entries, err)
+	}
+
+	// While the tutor answers, a second message waits.
+	var sent journal.Entry
+	answer(t, message(t, handler, created.ID, `{"text": "Go"}`, nil), http.StatusCreated, &sent)
+	var failure struct{ Error string }
+	answer(t, message(t, handler, created.ID, `{"text": "Ещё"}`, nil), http.StatusConflict, &failure)
+	close(hold)
+	ended(t, tu, created.ID, 3)
+
+	// Once gradus stops, no message calls the model.
+	cancel()
+	if err := tu.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	answer(t, message(t, handler, created.ID, `{"text": "Ещё"}`, nil), http.StatusServiceUnavailable, &failure)
 }

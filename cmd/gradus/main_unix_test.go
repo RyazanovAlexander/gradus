@@ -9,8 +9,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -138,5 +140,61 @@ func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("it printed %q before it failed", stdout.String())
+	}
+}
+
+func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
+	// No Claude Code on this machine: the call ends at once, and says so in the journal.
+	t.Setenv("PATH", t.TempDir())
+	courses := t.TempDir()
+	s := start(t, "-port", "0", "-courses", courses)
+	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	_ = s.line(t)
+
+	request, err := http.NewRequest(http.MethodPost, url+"api/courses", strings.NewReader(`{"request": "Go"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct{ ID string }
+	err = json.NewDecoder(response.Body).Decode(&created)
+	_ = response.Body.Close()
+	if err != nil || response.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /api/courses is %d, %v", response.StatusCode, err)
+	}
+
+	path := filepath.Join(courses, created.ID, "state", "journal.jsonl")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		journal := string(content)
+		if strings.Contains(journal, `"type":"call.ended"`) {
+			if !strings.Contains(journal, `"provider":"claude-code"`) || !strings.Contains(journal, `"outcome":"not-found"`) {
+				t.Errorf("the journal is\n%s", journal)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the call did not end in 5 s; the journal is\n%s", journal)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr := s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+	if !strings.Contains(stderr, "not installed") {
+		t.Errorf("stderr is %q, want it to say what to do", stderr)
 	}
 }

@@ -225,7 +225,7 @@ func TestAFailedStartIsTakenAway(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "state"), nil, journal.FileMode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := start(folder, "Go"); err == nil {
+	if _, _, err := start(folder, "Go"); err == nil {
 		t.Fatal("start made a journal where state/ is a file")
 	}
 	// The journal is there already: start does not write into it.
@@ -236,7 +236,7 @@ func TestAFailedStartIsTakenAway(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "state", "journal.jsonl"), nil, journal.FileMode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := start(folder, "Go"); err == nil {
+	if _, _, err := start(folder, "Go"); err == nil {
 		t.Fatal("start went on over a state/ that was there")
 	}
 }
@@ -260,5 +260,171 @@ func TestOnlyAJournalWithNothingInItIsTakenAwayWithItsFolder(t *testing.T) {
 		if got := empty(path); got != want {
 			t.Errorf("empty(%s) is %v, want %v", filepath.Base(path), got, want)
 		}
+	}
+}
+
+func TestAMessageIsTrimmedAndBounded(t *testing.T) {
+	if text, err := CheckMessage("  Что такое канал?\n"); err != nil || text != "Что такое канал?" {
+		t.Errorf("CheckMessage returned %q, %v", text, err)
+	}
+	for text, want := range map[string]error{
+		"":                                  ErrNoMessage,
+		" \n\t ":                            ErrNoMessage,
+		strings.Repeat("я", MaxMessage/2+1): ErrLongMessage,
+	} {
+		if _, err := CheckMessage(text); !errors.Is(err, want) {
+			t.Errorf("CheckMessage(%.20q…) returned %v, want %v", text, err, want)
+		}
+	}
+	if _, err := CheckMessage(strings.Repeat("я", MaxMessage/2)); err != nil {
+		t.Errorf("a message of MaxMessage bytes was refused: %v", err)
+	}
+}
+
+func TestEntriesAreAppendedAfterTheCourseCreated(t *testing.T) {
+	s := newStore(t)
+	course, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := s.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "Привет"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Seq != 2 || entry.By != journal.Learner || entry.Type != TypeMessage {
+		t.Errorf("Append returned %+v", entry)
+	}
+	entries, err := s.Entries(course.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[1].Seq != 2 || string(entries[1].Data) != `{"text":"Привет"}` {
+		t.Errorf("the entries are %+v", entries)
+	}
+}
+
+func TestAJournalIsOpenedByTheFirstAppendOfAProcess(t *testing.T) {
+	s := newStore(t)
+	course, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "раз"}); err != nil {
+		t.Fatal(err)
+	}
+	// Another start of gradus over the same folder of courses.
+	again := NewStore(s.Dir())
+	entry, err := again.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "два"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Seq != 3 {
+		t.Errorf("the entry after two is numbered %d", entry.Seq)
+	}
+}
+
+func TestAJournalIsOpenedAgainAfterAFailedAppend(t *testing.T) {
+	s := newStore(t)
+	course, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.Dir(), course.ID, "state", "journal.jsonl")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "в пустоту"}); err == nil {
+		t.Fatal("Append wrote to a journal that is gone")
+	}
+	// What is in the file now is what the next append goes on after: three entries, not the one
+	// the store knew of.
+	j, err := journal.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"раз", "два", "три"} {
+		if _, err := j.Append(journal.Learner, TypeMessage, Message{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry, err := s.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "четыре"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Seq != 4 {
+		t.Errorf("the entry after three is numbered %d: the journal was not opened again", entry.Seq)
+	}
+}
+
+func TestAppendAndEntriesFindNoCourseThatIsNotThere(t *testing.T) {
+	s := newStore(t)
+	for _, id := range []string{"..", "2026-12-08-153012-aaaa"} {
+		if _, err := s.Append(id, journal.Learner, TypeMessage, Message{Text: "Go"}); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Append(%q) returned %v, want ErrNotFound", id, err)
+		}
+		if _, err := s.Entries(id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Entries(%q) returned %v, want ErrNotFound", id, err)
+		}
+	}
+	state := filepath.Join(s.Dir(), "2026-12-08-153012-bbbb", "state")
+	if err := os.MkdirAll(state, journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "journal.jsonl"), []byte("{\n"), journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append("2026-12-08-153012-bbbb", journal.Learner, TypeMessage, Message{Text: "Go"}); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("Append to a journal that cannot be read returned %v", err)
+	}
+}
+
+func TestAReadNeverSeesAnEntryHalfWritten(t *testing.T) {
+	s := newStore(t)
+	course, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("я", MaxMessage/2)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 50 {
+			if _, err := s.Append(course.ID, journal.Learner, TypeMessage, Message{Text: long}); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	for {
+		select {
+		case <-done:
+			return
+		default:
+		}
+		if _, err := s.Get(course.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestNothingIsKeptForAnIDThatNamesNoCourse(t *testing.T) {
+	s := newStore(t)
+	for _, id := range []string{"2026-12-08-153012-aaaa", "2026-12-08-153012-bbbb", "..", ""} {
+		_, _ = s.Get(id)
+		_, _ = s.Entries(id)
+		_, _ = s.Append(id, journal.Learner, TypeMessage, Message{Text: "Go"})
+		if s.Has(id) {
+			t.Errorf("Has(%q) is true", id)
+		}
+	}
+	if len(s.courses) != 0 {
+		t.Errorf("the store keeps %d courses that are not there", len(s.courses))
+	}
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Has(created.ID) {
+		t.Error("the course created is not there")
 	}
 }

@@ -17,7 +17,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -168,7 +168,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 		"assets/sub/b.js":  {Data: []byte("b")},
 		"secret.js":        {Data: []byte("secret")},
 	}
-	handler := handler(files, course.NewStore(t.TempDir()))
+	handler := handler(files, newTutor(t, context.Background(), &fake.Provider{}))
 	for address, contentType := range map[string]string{
 		"/assets/a.js":  "text/javascript; charset=utf-8",
 		"/assets/a.css": "text/css; charset=utf-8",
@@ -193,7 +193,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 }
 
 func TestABuildWithoutAPageIsNotFoundAtTheRoot(t *testing.T) {
-	response := getFrom(t, handler(fstest.MapFS{}, course.NewStore(t.TempDir())), http.MethodGet, "127.0.0.1:8158", "/")
+	response := getFrom(t, handler(fstest.MapFS{}, newTutor(t, context.Background(), &fake.Provider{})), http.MethodGet, "127.0.0.1:8158", "/")
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET / is %d, want 404", response.StatusCode)
 	}
@@ -269,7 +269,7 @@ func TestServeStopsWhenTheContextIsDone(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener, course.NewStore(t.TempDir())) }()
+	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{})) }()
 
 	response, err := http.Get(url)
 	if err != nil {
@@ -305,7 +305,7 @@ func stopping(t *testing.T, handler http.Handler) (string, context.CancelFunc, <
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	served := make(chan error, 1)
-	go func() { served <- serve(ctx, listener, handler) }()
+	go func() { served <- serve(ctx, listener, handler, nil) }()
 	return listener.Addr().String(), cancel, served
 }
 
@@ -385,7 +385,7 @@ func TestServeReturnsAFailureToServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = listener.Close()
-	err = Serve(context.Background(), listener, course.NewStore(t.TempDir()))
+	err = Serve(context.Background(), listener, newTutor(t, context.Background(), &fake.Provider{}))
 	if err == nil || errors.Is(err, http.ErrServerClosed) {
 		t.Fatalf("Serve on a closed listener returned %v, want its failure", err)
 	}
@@ -394,5 +394,5 @@ func TestServeReturnsAFailureToServe(t *testing.T) {
 // testHandler is the handler of the embedded build over a folder of courses of the test's own.
 func testHandler(t *testing.T) http.Handler {
 	t.Helper()
-	return Handler(course.NewStore(t.TempDir()))
+	return Handler(newTutor(t, context.Background(), &fake.Provider{}))
 }

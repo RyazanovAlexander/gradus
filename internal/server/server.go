@@ -1,7 +1,7 @@
 // Package server is the HTTP server of gradus: it listens on 127.0.0.1 alone and serves the
 // interface from the binary itself, the build that package web embeds, so the page takes nothing
-// from the network; and it answers the interface on the learner's courses, which it keeps in a
-// course.Store.
+// from the network; and it answers the interface on the learner's courses, which a tutor.Tutor
+// keeps and calls the model in.
 package server
 
 import (
@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -26,14 +26,17 @@ import (
 const DefaultPort = 8158
 
 // The timeouts of a connection. A request reads its headers and a body of maxBody, 128 KiB, at most,
-// and a page is written at once; a stream of updates, when the server has one, sets its own write
-// deadline.
+// and a page is written at once; the stream of a course's events sets the write deadline anew for
+// each of its writes. Once a request is read, net/http clears its read deadline itself, so the
+// stream needs no more of it.
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
-	writeTimeout      = 10 * time.Second
 	idleTimeout       = 60 * time.Second
 )
+
+// writeTimeout is a variable, so that a test of the stream need not wait as long.
+var writeTimeout = 10 * time.Second
 
 // shutdownTimeout is how long a stop waits for the requests under way before it closes them. A
 // variable, so that a test need not wait as long.
@@ -67,18 +70,18 @@ func Listen(port int) (net.Listener, error) {
 // Handler answers the requests from the build of the interface embedded in the binary — its page
 // at / and at the chat of each course, /courses/{id}, the files the page loads at /assets/ — and
 // those of the interface on the courses, at /api/courses; 404 at any other path.
-func Handler(courses *course.Store) http.Handler {
-	return handler(web.Dist(), courses)
+func Handler(tu *tutor.Tutor) http.Handler {
+	return handler(web.Dist(), tu)
 }
 
 // handler answers from the files of a build, index.html and assets/, and from the courses.
 //
 // A page of another site, open in the learner's browser, can send a request to 127.0.0.1 too. It
-// cannot read the answer, but a request that changes something would be done: a course created
-// and, once there is a model, the learner's quota spent. CrossOriginProtection refuses, 403, a
+// cannot read the answer, but a request that changes something would be done: a course created or
+// a message sent, and the learner's quota spent on the call. CrossOriginProtection refuses, 403, a
 // request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
 // by an Origin that is not the Host.
-func handler(files fs.FS, courses *course.Store) http.Handler {
+func handler(files fs.FS, tu *tutor.Tutor) http.Handler {
 	mux := http.NewServeMux()
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +98,7 @@ func handler(files fs.FS, courses *course.Store) http.Handler {
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	routeCourses(mux, files, courses)
+	routeCourses(mux, files, tu)
 	return withHeaders(loopbackHost(http.NewCrossOriginProtection().Handler(mux)))
 }
 
@@ -182,14 +185,21 @@ func newServer(handler http.Handler) *http.Server {
 }
 
 // Serve answers on the listener until ctx is done, then stops and returns nil. The requests under
-// way have five seconds to finish; those that have not are cut off, and Serve says so. A failure
-// to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener, courses *course.Store) error {
-	return serve(ctx, listener, Handler(courses))
+// way and the calls of the model have five seconds to finish; the streams of events end with ctx,
+// and the calls, whose context is the tutor's, with gradus. Requests that have not finished are cut
+// off, and Serve says so, as it says of calls that have not ended. A failure to serve is returned
+// as it is.
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor) error {
+	return serve(ctx, listener, Handler(tu), tu.Wait)
 }
 
-func serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
+// serve answers with the handler on the listener until ctx is done, then stops, and waits for what
+// wait waits for, if anything.
+func serve(ctx context.Context, listener net.Listener, handler http.Handler, wait func(context.Context) error) error {
 	srv := newServer(handler)
+	// A request's context is done once gradus stops, so that a stream of events ends with it, and
+	// the stop does not wait for it.
+	srv.BaseContext = func(net.Listener) context.Context { return ctx }
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(listener) }()
 
@@ -201,9 +211,13 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 
 	stopping, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
+	var cutOff error
 	if err := srv.Shutdown(stopping); err != nil {
 		_ = srv.Close()
-		return fmt.Errorf("the requests under way did not finish in %v and were cut off: %w", shutdownTimeout, err)
+		cutOff = fmt.Errorf("the requests under way did not finish in %v and were cut off: %w", shutdownTimeout, err)
 	}
-	return nil
+	if wait == nil {
+		return cutOff
+	}
+	return errors.Join(cutOff, wait(stopping))
 }

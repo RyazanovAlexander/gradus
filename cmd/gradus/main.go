@@ -1,6 +1,7 @@
 // Command gradus is the local tutor: it serves its interface to a browser on 127.0.0.1 until it
-// is stopped by Ctrl+C or SIGTERM, and keeps the learner's courses in a folder of courses,
-// ~/gradus/courses or the one -courses names.
+// is stopped by Ctrl+C or SIGTERM, keeps the learner's courses in a folder of courses,
+// ~/gradus/courses or the one -courses names, and calls the model in them through the learner's
+// own Claude Code.
 package main
 
 import (
@@ -9,13 +10,17 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
 // defaultCourses is where the folder of courses lies without a flag, under the learner's home: in
@@ -47,10 +52,18 @@ const (
 	exitUsage = 2
 )
 
+// callsTimeout is how long a gradus whose server failed waits for its calls of the model to end:
+// as long as a stop waits for its requests.
+const callsTimeout = 5 * time.Second
+
 // run is the program, its arguments without the name, and its exit code.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("gradus", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	// What gradus says while it runs — a call of the model that did not answer and what to do about
+	// it, a fault of the disk — goes where the learner who started it reads, while it runs.
+	defer log.SetOutput(log.Writer())
+	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
 	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default ~/"+defaultCourses+")")
 	if err := flags.Parse(args); err != nil {
@@ -92,8 +105,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "gradus is at http://%s/ — Ctrl+C stops it.\n", listener.Addr())
 	_, _ = fmt.Fprintf(stdout, "The courses are kept in %s.\n", dir)
 
-	if err := server.Serve(ctx, listener, course.NewStore(dir)); err != nil {
-		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
+	// The model is reached through the learner's own Claude Code (DECISIONS.md, entry 27). Its calls
+	// run in ctx: they end when gradus stops, not when a page goes.
+	tu := tutor.New(ctx, course.NewStore(dir), claudecode.New(claudecode.Config{}))
+	err = server.Serve(ctx, listener, tu)
+	if err != nil {
+		// A server that failed stops gradus too: its calls are ended, and their ends written, before
+		// the process exits, which would leave Claude Code running in a group of its own.
+		stop()
+		waiting, cancel := context.WithTimeout(context.Background(), callsTimeout)
+		defer cancel()
+		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting)))
 		return exitError
 	}
 	_, _ = fmt.Fprintln(stdout, "gradus stopped.")
