@@ -24,7 +24,13 @@ starting level —, which takes in part of entries 7 and 10 and decides entry
 16; entry 30 holds where the courses lie and the shape of the journal;
 entry 31 holds where the learner's code and the model's commands run and
 where the learner writes code, which takes in entries 9, 14 and 19, the
-editor of entry 10 and the IDE of entry 24. The rest of entries 7, 10 and 12 is still in question.
+editor of entry 10 and the IDE of entry 24; entry 32 holds the route and the
+lesson — the graph built from the goal and changed by the model's tool, the
+lesson, «Проверить» and «Пропустить», the verdict and its mark —, which takes
+in entries 2, 5, 6, 7 and 12, the route and the lesson of entry 10, and puts
+entry 13 off. Still in question: entry 8, for the catalogue of kits and the
+clone of a repository, and what deleting or archiving a course does to its
+journal (entries 12 and 28).
 
 ---
 
@@ -50,6 +56,10 @@ they are hard.
 
 **Rejected.** Deterministic node selection in code with the LLM limited to
 scoring attempts.
+
+**Amended by entry 32.** There is no base graph written as data: once the
+goal is confirmed, the model builds the graph for it from nothing, and a
+kit's prompt may suggest one in words. The model restructures it as above.
 
 ## 3. No rigid frames for the LLM — Accepted
 
@@ -79,7 +89,7 @@ broken variant) fits only code. Letting the model choose is universal.
 
 **Rejected.** A fixed verification pipeline in code.
 
-## 6. Give the model an execution tool and tell it to prefer execution — Proposed
+## 6. Give the model an execution tool and tell it to prefer execution — Accepted by entry 32
 
 **Decision.** The model gets a `run` tool. The teacher prompt says: if the
 answer can be checked by execution, execute it rather than judge the text.
@@ -89,6 +99,13 @@ Each verdict is marked `executed` or `judged`.
 eye". Without the tool it has nothing to choose from; without the prompt line
 it often takes the shortcut. A false "correct" on code with a race or a leak is
 the one mistake the learner cannot detect.
+**Accepted and amended by entry 32.** The verdict is the tool `give_verdict
+{passed, runs}`, `runs` the ids of the runs it rests on, which gradus gives
+in the results of `run`. The mark is gradus's: `executed` when the verdict
+names runs of the same call that ran in the sandbox in the lesson's folder,
+`judged` when it names none. Only a verdict «верно» reached by running makes
+a node «подтверждено делом».
+a node «подтверждено делом».
 
 ## 7. LLM is called only on explicit triggers — Accepted
 
@@ -107,6 +124,11 @@ created, on the learner's message and on a widget sent; not on the goal
 confirmed. A question or "stuck" is a message of the chat, which answers the
 proposed addition there. A finished task, «Проверить», and «Пропустить» are
 to be decided with the lesson.
+
+**Amended by entry 32.** The model is also called on the goal confirmed,
+which builds the route; on «Продолжить урок» with no lesson open; on
+«Проверить», the finished task; and on «Пропустить». A question in a lesson is
+a message of the chat. No save and no timer calls it.
 
 ## 8. Single-user, local, no server — Accepted
 
@@ -196,6 +218,11 @@ Skip, and the route are still in question.
 **Amended by entry 31.** The editor is the learner's own, as above: the
 interface holds no IDE.
 
+**Superseded in part by entry 32.** The route is the whole graph to the
+finish, its far part as large topics, on the course's page; a lesson is a
+page of its own beside the course's one chat, with «Проверить» and
+«Пропустить». A route of the next few nodes alone, and the tabs, are gone.
+
 ## 11. No fixed repetition schedule — Accepted
 
 **Decision.** There is no spaced-repetition requirement. Revisiting happens
@@ -213,7 +240,7 @@ and pass it into the context. It is data for the model's decision, not a rule.
 It matters most for leaf nodes that nothing else builds on, and for
 non-hierarchical subjects.
 
-## 12. Journal as source of truth, graph as projection — Proposed; the journal accepted by entry 28
+## 12. Journal as source of truth, graph as projection — Accepted by entries 28 and 32
 
 **Decision.** Keep a raw append-only journal (code, test output, time, hints,
 verdicts, graph operations). The model changes the graph by emitting operations
@@ -231,13 +258,26 @@ to only, the source of truth that the context of every call is put together
 from. The graph as a projection of the model's operations, and mastery
 derived from the journal, stay proposed until the route is built.
 
-## 13. Log intermediate test runs locally — Proposed
+**Accepted by entry 32.** The graph is a projection of the model's changes,
+each a call of the tool `change_route` with a reason, which gradus checks and
+the journal records as every call of a tool. The state of a node is derived
+from the journal too. Mastery beyond it is not built yet.
+
+## 13. Log intermediate test runs locally — Deferred by entry 32
 
 **Decision.** The local process records each test run without calling the LLM.
 The summary goes to the model when a trigger fires.
 
 **Why.** With only the final code, the model cannot tell a first-try solution
 from a fifteenth attempt, and that is the main signal for reshaping the route.
+
+**Deferred by entry 32.** The learner runs the tests in their own terminal
+(entry 31), which gradus does not see. Until it can, the journal's
+«Проверить», each with its snapshot and its verdict, is the signal of
+attempts. A button that runs the tests in the sandbox without the model was
+rejected for now: it would see only the runs made through it, and it grows
+the lesson's page. Return when gradus can see the learner's runs, or the
+signal of «Проверить» proves too coarse.
 
 ## 14. Command allowlist for execution — Accepted by entry 31
 
@@ -443,6 +483,12 @@ is open".
 
 **Suggested, not confirmed.** Proof first, with a skip replaced by a short
 check: for an interview a false "I know" costs more than ten minutes.
+
+**Kept deferred by entry 32**, on 2026-12-08, when the route and the lesson
+were decided: no task of that work builds the finish. The projection keeps
+«со слов», «проверено на глаз» and «подтверждено делом» apart, so either
+answer fits later. «Пропустить» calls the model and marks nothing by itself.
+Return with the work that builds the finish.
 
 ## 23. The mockup is opened by gradus's own runtime and tested in `check` — Proposed
 
@@ -1162,6 +1208,14 @@ gradus's tools, less tightly than Claude Code, and is built.
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it.
 
+**Amended by entry 32**, on 2026-12-08. `gradus mcp` is started with the
+folder of the course the call works in, written into the call's `mcp.json`
+beside the command: the tools of the route and the lesson check what they are
+given against the course. The server reads the course's journal once, when
+it starts, reading only, and keeps what the call's tools did since in its
+memory, which lives as long as the call. gradus alone writes the journal, as
+before; the relay to a socket in gradus stays rejected.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -1226,14 +1280,15 @@ tutor: from the request to the course's goal, confirmed.
 learner changes it, how a course's folder is named, and the format of an
 entry of the journal. **By entry 29**, on 2026-12-08: a course whose goal is
 confirmed, while it has no route, still opens its chat, where «Подтвердить и
-построить маршрут» marks the goal confirmed.
+построить маршрут» marks the goal confirmed. **By entry 32**: a course with
+a route opens its page, wherever it is opened from.
 
 **Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
 dialog, which the mockup marks optional, is left empty. What «В архив» and
 «Удалить» do to a course's folder. The way from a course's page back to its
 chat. The button «Новый
 курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
-holds it, Proposed.
+held it, Proposed; entry 32 accepts it.
 
 ## 29. The course's chat: what calls the model, the widgets and the contract of a call — Accepted
 
@@ -1509,6 +1564,17 @@ tutor's Markdown (entry 24, "Open"): until it is decided, the chat draws the
 tutor's text as text, its line breaks kept, with no markup (decided by the
 owner on 2026-12-08, with the screen of the chat).
 
+**Amended by entry 32**, on 2026-12-08. The goal confirmed now calls the
+model, which builds the route: the call on it, rejected above while there was
+no route, is what «Подтвердить и построить маршрут» says. A later draft
+confirmed calls it again. The line «Маршрут по этой цели появится в следующей
+версии gradus.» goes, and a course with a route opens its page. Once a goal
+is confirmed the model has the tools of the route and the lesson besides the
+chat's, and in the lesson they read and write the course's `workspace/`;
+before, no tool reads or writes a file, as above. «Проверить», «Пропустить», a
+task in `workspace/` and the states of a node are decided there; the finish
+and entry 22 are not.
+
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
 Decided by the owner on 2026-12-08, when the first course was built: what
@@ -1678,6 +1744,10 @@ fetched by gradus outside the sandbox, vendored into the workspace, or
 tasks on the standard library alone. It goes with the contract of the
 lesson.
 
+**Decided since by entry 32**, on 2026-12-08: tasks on the standard library
+alone, for now; fetching by gradus and reading the learner's cache of modules
+are rejected there.
+
 **Rejected.**
 
 - **The allowlist alone**, entry 14 as it stood: it holds only while the
@@ -1704,3 +1774,246 @@ lesson.
   holds only on some machines is no boundary.
 - **Landlock alone, for the network**: it bounds TCP and leaves UDP and
   socket files open — a datagram out, Docker's socket in.
+
+## 32. The route and the lesson: the model's tools, the triggers and the verdict — Accepted
+
+Decided by the owner on 2026-12-08, before the route was built: how the
+model builds and changes the route, what a lesson is, what calls the model
+in it, and what a verdict records. It does for the route and the lesson what
+entry 29 did for the chat, on the boundary of entry 31, and settles what the
+interface mockup put in question in entries 2, 5, 6, 7, 10, 12 and 13
+([draft/mockup/README.md](../draft/mockup/README.md), "Where the documents
+differ"). It amends entry 27 for what the tools of a call share.
+
+**Decision.**
+
+- **The route is the model's, built from the goal.** Once the learner
+  confirms the goal, the model builds the course's graph for it, from
+  nothing: there is no base graph written as data. A kit may suggest one in
+  the words of its prompt. The graph runs whole to the finish, its far part
+  as large topics, split into nodes when the learner comes near, as the
+  mockup draws it. The learner changes the route by asking the tutor, not by
+  hand.
+- **The route changes by one tool**, `change_route`, whose one call is one
+  change of the graph:
+
+  ```
+  change_route {reason, add, change, remove, said}
+    add    — [{node, title, area, after, from}]
+    change — [{node, title, area, after}]
+    remove — [node]
+    said   — [node]
+  ```
+
+  - `node` is a key the model gives a node, unique in the course and never
+    given again, not even after the node is removed; `title` is its name;
+    `area`, true for a large topic; `after`, the nodes it builds on; `from`,
+    the node whose gap or question it was added from, which the mockup
+    draws as «добавлен». In `add`, `area`, `after` and `from` may be left
+    out; in `change`, all but `node`, and what is given replaces what was.
+  - `remove` takes nodes away, and gradus takes them out of the `after` of
+    the rest; `said` marks nodes the learner's words cover, «со слов»: which
+    nodes the learner's words cover is the model's to judge, so the model
+    marks them.
+  - `reason` is why, one for the change.
+  - gradus checks the graph the change leaves: every key it names is there,
+    a new one is new, no cycle, and the counts and lengths are within the
+    bounds that keep the graph drawable, set when it is built. A change that
+    fails is not applied at all, and its result says why; the model may call
+    again. These are checks of the state, not rules of teaching.
+  - The finish is the confirmed goal, not a node: every node no other builds
+    on leads to it.
+  - The schema needs only an object, a list, a string and a boolean, which
+    gradus's checker of entry 29 reads already.
+- **The graph is a projection of the journal** (entry 12). A change is a
+  `call.tool` with its `call.result`, as every call of a tool is (entry 29),
+  and the graph is the changes whose result did not fail, in order. No new
+  type of entry.
+- **The state of a node** is four things the projection keeps apart; how a
+  page draws them together is the page's:
+  - where it stands: the current node, the one of the open lesson, or a node
+    ahead; between lessons no node is current;
+  - where it came from: «добавлен», when it has `from`;
+  - its size: a large topic, when `area`;
+  - what is known of the learner on it. The last verdict on a lesson of the
+    node sets it: «верно» reached by running, «подтверждено делом»; «верно»
+    reached by judging, «проверено на глаз», a state the mockup does not
+    draw; «неверно», nothing known. With no verdict on it, `said` makes it
+    «со слов». A mark `said` never overrides a verdict.
+- **A lesson** is opened by the model with
+  `start_lesson {node, title, dir, theory, task}`: the card of the lesson in
+  the course's chat, the one conversation of the course, as the mockup
+  draws it; its `node` becomes the current one. `title` names the
+  task in a line, which the course's page shows; `dir` is the lesson's
+  folder inside `workspace/`, named by the model, and the lesson's page
+  shows the learner its whole path, to open in their editor (entry 31);
+  `theory` and `task` are text, drawn as the tutor's text is. One lesson is
+  open at a time: a new `start_lesson` replaces the open one, as a later
+  draft of the goal replaces the earlier. The model may open a lesson in any
+  call once the goal is confirmed. gradus refuses a `start_lesson` whose
+  `node` is not in the graph, or whose `dir` is out of the workspace or
+  exists already; it makes the folder. A change of the route that removes
+  the open lesson's node closes the lesson, as replaced.
+- **Each lesson has its folder.** A next lesson writes a folder of its own,
+  so the learner's earlier solutions stay where they were; gradus deletes
+  nothing in `workspace/`.
+- **The tools of execution** are those of entry 31, their paths counted from
+  the course's `workspace/`:
+  - `write_file {path, content}` — the files of a task, one call each, only
+    inside the open lesson's folder: with no lesson open it is refused, and
+    an earlier lesson's folder is not written;
+  - `read_file {path}`, anywhere in the workspace;
+  - `run {command, dir}` — `command` a list of arguments, not a line of a
+    shell, matched against the list of `teacher.yaml`; `dir` the folder it
+    runs in. Its result says an id of the run, random, given by gradus, the
+    code it exited with and the end of its output. It fails when gradus
+    refuses it: a command off the list, a path out of the workspace, no
+    sandbox.
+- **The tools of a call share its state.** gradus checks a change of the
+  route against the graph, a verdict against the open lesson and the runs
+  of the call, and a path against the course's `workspace/`: each tool has to
+  know the course and what the call's earlier tools did. In an API's loop the
+  tools run inside gradus. On an engine they run in `gradus mcp` (entry 27),
+  which gradus now starts with the course's folder, written into the call's
+  `mcp.json`: the server reads the journal once when it starts, reading
+  only, and keeps in its memory what the call's tools did since. The server
+  lives for one call, so its memory is the call's. gradus alone writes the
+  journal, from the engine's stream, as before.
+- **Modules: the standard library alone, for now.** A task of Go has a
+  `go.mod` of its own with no `require`. Concurrency in Go is taught on
+  `sync`, `context`, channels, `sync/atomic` and `testing` with `-race`; what
+  `golang.org/x/sync` gives, the learner writes.
+- **The verdict** is `give_verdict {passed, runs}`: whether the solution is
+  right, and the ids of the runs it rests on. What the tutor says of it is
+  the model's text. It is about the open lesson, and with none open it is
+  refused. «Верно» closes the lesson; «неверно» leaves it open.
+  - The mark is gradus's: a verdict with runs is `executed`, one with none
+    `judged`. Each id must be that of a `run` of the same call of the model
+    that ran in the sandbox, in the open lesson's folder, whatever code it
+    exited with; otherwise the verdict is refused, and the model may give it
+    again. An id is in a run's result alone, so a verdict that names it
+    comes after the model was given the run's output. gradus checks that the
+    mark is true, not how the model verified (entry 5).
+  - Entry 6 holds whole: the tool, the line of the teacher's prompt to run
+    rather than judge where the answer can be run, and the mark.
+- **What calls the model** (entries 7 and 29), besides the chat's triggers:
+  - «Подтвердить и построить маршрут»: `goal.confirmed` now calls the model,
+    which builds the route; a later draft confirmed calls it again;
+  - «Продолжить урок» with no lesson open: `lesson.asked`, the learner's,
+    `{}`. With a lesson open it opens the lesson and calls nothing;
+  - «Проверить»: `lesson.checked`, the learner's,
+    `{lesson, files, omitted}` — `files` the text of the files of the
+    lesson's folder as they were then, `[{path, text}]`, within a bound set
+    when it is built; `omitted` the rest, `[{path, size}]`, which the model
+    may read with `read_file`. gradus reads the folder as `read_file` reads:
+    it follows no link and leaves nothing of the workspace, and a link, or
+    a file that is not text, is in `omitted`;
+  - «Пропустить»: `lesson.skipped`, the learner's, `{lesson}`. It closes the
+    lesson, so «Продолжить урок» asks for the next. What a skip means for
+    the node is the model's: gradus marks nothing by it.
+
+  `lesson` is the `seq` of the `call.tool` that opened the lesson.
+  «Проверить» and «Пропустить» act on the open lesson alone: one that names
+  another lesson — a page left open while the lesson was replaced — is
+  refused, `409`. All three are refused, `409`, while a call runs, as a
+  message is. A question in a lesson is a message of the chat. The rest of
+  entry 7 stands: nothing calls the model on a save or on a timer.
+- **The tools of a call.** Until a goal is confirmed the model has the
+  chat's tools alone. After, it has them, `draft_goal` among them, and
+  `change_route`, `start_lesson`, `give_verdict`, `write_file`, `read_file`
+  and `run`.
+- **The context of a call** is that of entry 29 — the teacher's prompt, the
+  whole journal as a conversation, the time of each entry, today's date, the
+  tools — and:
+  - `lesson.asked`, `lesson.checked` with its files, and `lesson.skipped`
+    are the learner's turns;
+  - after the journal, a turn of gradus's, the route as it stands: each
+    node's key, title, state and the nodes it builds on, and the open
+    lesson.
+
+  Once a goal is confirmed the system prompt adds the teacher's part for
+  the route and the lesson, from `teacher/`.
+- **A course with a route opens its page** (entry 28), wherever it is opened
+  from; before, its chat.
+
+**Why.**
+
+- The graph from the goal: the mockup, and entry 1 — nothing is written in
+  advance, and a graph of one subject written as data is a course written in
+  advance that someone has to keep. A kit's prompt can still suggest one.
+- The whole graph: the owner decided with the mockup that the way to the
+  finish is shown; the far topics as large ones keep it from claiming a
+  precision it lacks.
+- One tool for a change: a first route has ten nodes and more, and Codex
+  allows 8 calls of tools in one call of the model (entry 27); a tool for
+  each operation would not build it. One change checked whole never leaves
+  the graph half changed. Keys the model gives let new nodes in one change
+  refer to each other, which numbers given by gradus after the call could
+  not.
+- No new type of entry for the route: a change is a call of a tool, and the
+  journal records those already; the projection reads them.
+- «Подтверждено делом» needs something run (entry 29); a verdict judged by
+  eye is a different fact, and the learner sees which one they have. The
+  mark set by gradus from the runs the verdict names: a mark the model may
+  set freely proves nothing, and a false «верно» on code with a race is the
+  mistake the learner cannot see (entry 6). An id the model can only read in
+  a run's result ties the verdict to output the model was given; any run of
+  the call would not, since a turn may hold a run and a verdict together
+  (entry 27).
+- The state of a call in `gradus mcp`, read from the journal: the checks
+  need the course, and entry 27 rejected a relay to gradus over a socket; the
+  journal holds all the server needs, and one writer keeps it whole (the
+  debt of the plan: two processes writing one journal).
+- A skip that closes the lesson: otherwise «Продолжить урок» would open the
+  skipped lesson again, and only a message would move the learner on.
+- A verdict that a `said` does not override: a later route built on the
+  learner's words would wipe the proof of what they did.
+- `write_file` held to the open lesson's folder, and a `start_lesson` into a
+  new one: nothing of the learner's in an earlier lesson is written over.
+- The snapshot at «Проверить»: the journal keeps what was handed in (entry
+  12, raw evidence: code), so a better model may judge it again, and the
+  model does not spend its calls of tools reading files.
+- `write_file` and a folder for each lesson: the tools entries 14 and 31
+  name; the model may add a test while it checks; nothing of the learner's
+  is overwritten by the next lesson.
+- The standard library: the sandbox downloads nothing (entry 31), and it
+  covers the subject.
+- A skip that marks nothing: whether a skip counts as «со слов» is the
+  question of entry 22, deferred; the model decides it each time.
+- «Продолжить урок» as a trigger: the next lesson is a learner's step, and a
+  verdict followed by a route changed and a lesson written in one call would
+  pass Codex's 8 calls of tools.
+
+**Rejected.**
+
+- A tool for each operation — `add_node`, `skip`, `reorder`,
+  `adjust_difficulty`, as `docs/DESIGN.md` had them: see "Why".
+- The model returning the whole graph on each call: entry 12.
+- A base graph of the kit as data in `teacher/`: entry 1, and the mockup.
+- `executed`, a boolean the model sets: unchecked, it proves nothing;
+  checked against any run of the call, it passes a run and a verdict given
+  in one turn, before the model saw the output.
+- `gradus mcp` writing the journal itself: two writers of one journal.
+  Asking gradus over a socket: rejected by entry 27.
+- Any verdict «верно» making a node «подтверждено делом», its mark drawn
+  beside: it mixes proof with an opinion, against entry 29's line.
+- The files of the task inside `start_lesson`: one call, but no file could be
+  written while checking.
+- One flat `workspace/` for every lesson: the next lesson would write over
+  the last, or gradus would delete the learner's files.
+- The model reading the solution with `read_file` alone: the journal would
+  keep only what the model chose to read, and the calls are few.
+- Modules fetched by gradus outside the sandbox: a call over the network
+  besides the model's, against principle 5. The sandbox reading the
+  learner's cache of modules: an exception to "not the learner's home", and
+  it is not checked that `go` writes nothing there.
+- A button that runs the tests without the model, for entry 13: see entry
+  13.
+- A skip marking the node «со слов» by itself: see "Why".
+
+**Not decided here.** Whether a course reaches its finish with nodes «со
+слов», and how the tutor confirms the finish (entry 22). The date of a
+node's last success (entry 11). How a journal longer than the model's
+context is cut. The screen of a verdict, which the mockup does not draw, and
+how «проверено на глаз» is drawn. Modules outside the standard library:
+when a subject or a goal needs one.

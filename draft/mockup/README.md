@@ -265,6 +265,11 @@ nodes yet, so a percentage would claim a precision the route does not have.
 
 The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
 
+Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
+mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
+judging, not by running. How it is drawn is a departure agreed with the
+owner when the course's page is built.
+
 ### A lesson — `Course.dc.html`
 
 - **The top line**: an arrow back to the course's page, the course's name,
@@ -291,7 +296,9 @@ decided that the learner writes code in their own editor. Its place on the
 lesson's page — where the task's files lie, what replaces the terminal — is
 a departure from this screen, agreed with the owner when the lesson is
 built. So are the words that promise an IDE: «практика в IDE» of «Мои
-курсы» with no course, «IDE в браузере» of «Наборы».
+курсы» with no course, «IDE в браузере» of «Наборы». The widget of the
+lesson, «Проверить» and «Пропустить», and the chat beside it stand: entry 32
+decides what they record and call.
 
 ### «Наборы» — `Kits.dc.html`
 
@@ -328,7 +335,9 @@ the rail and a
 request that is a subject and a goal, as entry 25, a course's state as a
 folder with its journal, as entry 28, the chat with its widgets, the finish
 written down and confirmed and the model finding out the starting level, as
-entry 29, and a note that names the entries the rest puts in question.
+entry 29, the route built by the model from the goal and drawn whole to the
+finish, the lesson, «Проверить» and «Пропустить», and the states of a node,
+as entry 32, and a note that names the entries the rest puts in question.
 
 **The product**
 
@@ -405,24 +414,27 @@ the same day entry 31 took where code runs and where the learner writes it —
 the learner's machine with a sandbox of the OS, their own editor — and with
 it the rows of the kit's container, the IDE in the browser, the model's
 commands in the container and the IDE of the kit, and narrowed the row of
-what is pulled to the clone of a repository.
+what is pulled to the clone of a repository; the same day entry 32 took the
+route and the lesson — the pages of the course and of a lesson, the whole
+graph, the graph built from the request's goal, «Проверить» and «Пропустить»
+— and with them four rows, and narrowed the row of the check by doing to the
+words that promise it.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
-| Pages behind the rail: a page of the course and a lesson | Tabs, Lesson and Route, and the buttons Check and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
-| The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
 | A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
-| The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
-| The tutor answers «Проверить» and «Пропустить» of a lesson | Called when the learner finishes a task, "Check"; the buttons Check and Skip | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
-| The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
+| The screens promise «Решения проверяются запуском, а не на глаз» | Entry 32: a solution is run where it can be, and the verdict marked; one judged by eye stands, as «проверено на глаз», and every verdict is judged where there is no sandbox (entry 31) | entries 6 and 32; the words of «Мои курсы» with no course, agreed with the owner when the screen is built |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.
 The node's state says where what gradus knows about the learner came from.
-Both stay.
+Both stay, and entry 32 ties them: a verdict «верно» marked `executed` makes
+a node «подтверждено делом»; one marked `judged` makes it «проверено на
+глаз», a state the legend of the mockup does not have; `said` of the model's
+`change_route` makes it «со слов» while no verdict is on it.
 
 No call on a save or on a timer appears anywhere in the mockup: that part of
 entry 7 holds.
@@ -444,8 +456,11 @@ entry 7 holds.
 2. **Speed or proof.** Put off by the owner: entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
    gives it a place: a skipped node is not blocked and is not proven.
-   - What is left to decide: whether a course may reach its finish with such
-     nodes.
+   - Decided on 2026-12-08, entry 32: «Пропустить» closes the lesson, calls
+     the model and marks nothing by itself; the projection keeps «со слов»,
+     «проверено на глаз» and «подтверждено делом» apart.
+   - What is left to decide, kept deferred: whether a course may reach its
+     finish with such nodes — with the work that builds the finish.
 3. **A course that is deleted or archived.** The menu of a course has «В
    архив» and «Удалить», and a course's folder holds its journal, which is
    never deleted.
@@ -464,14 +479,19 @@ entry 7 holds.
    scale, a choice, free text, ready replies and «Цель курса» —, not (b),
    any HTML the model writes. A page that can run commands should not run a
    script a model wrote, and answers of one shape go into the journal as
-   they are. A task in the workspace, as a primitive, comes with the lesson.
+   they are. The lesson, decided by entry 32, is a card of the same kind,
+   `start_lesson`; its task's files go into a folder of the lesson in the
+   workspace by `write_file`.
 6. **Where what gradus knows came from.** The mockup marks «со слов» and
    «подтверждено делом».
    - Decided on 2026-12-08, entry 29, for the chat: every entry of the
      journal says whose it is, and the learner's entries are «со слов».
-   - What is left to decide: the state of a node of the route, and how the
-     contract of a call ([DESIGN.md](../../docs/DESIGN.md), open question 5)
-     carries it once something is executed.
+   - Decided on 2026-12-08, entry 32, for the route: «со слов» is the
+     model's mark, `said` of `change_route`; «подтверждено делом» is a
+     verdict «верно» that names runs of the same call, which gradus checked
+     ran in the sandbox; a verdict «верно» judged by eye is «проверено на
+     глаз», a state the mockup does not draw. The last verdict on a node sets
+     its state, and a mark «со слов» never overrides a verdict.
 7. **Context.** Where the files and the folder are kept, what the tutor does
    with them, and how a repository is taken: a clone is a network call.
 8. **More than one kit.** The model chooses the kit and the learner confirms
@@ -490,7 +510,9 @@ entry 7 holds.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
 12. **Not drawn:**
-    - the verdict after «Проверить»;
+    - the verdict after «Проверить», which entry 32 decides but does not
+      draw;
+    - the state «проверено на глаз» of a node (entry 32);
     - the finish: how the tutor confirms that the goal is reached;
     - the dialog with context added;
     - «Настройки», the archive, the search and the sorting;
