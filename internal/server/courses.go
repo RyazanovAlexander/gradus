@@ -22,7 +22,8 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
 // one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
 // the next lesson and to watch what happens in it; the page of the list, «Мои курсы», at
-// /courses; and, by routeCourse, the course's route and its two pages.
+// /courses; and, by routeCourse, the course's route, the files of its open lesson and its three
+// pages.
 func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
@@ -221,7 +222,7 @@ func fail(w http.ResponseWriter, err error) {
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
-		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen):
+		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

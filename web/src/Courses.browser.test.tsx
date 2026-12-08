@@ -74,6 +74,21 @@ describe('Courses in the browser', () => {
         ]);
     });
 
+    it('says where a course with a route is: the node of its open lesson, the next lesson, or none begun', async () => {
+        const routed = listed[0] as ListedCourse;
+        renderList(async () => [
+            { ...routed, id: 'a', current: 'Модель памяти и гонки данных', begun: true },
+            { ...routed, id: 'b', begun: true },
+            { ...routed, id: 'c', begun: false },
+        ]);
+        const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');
+        expect(cards.map((card) => card.textContent?.slice(routed.name.length))).toEqual([
+            'Вы здесь: «Модель памяти и гонки данных»',
+            'Следующий урок — по маршруту',
+            'Вы ещё не начинали',
+        ]);
+    });
+
     it('draws a course with a route with the amber icon, and the others with the grey one', async () => {
         renderList();
         const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');

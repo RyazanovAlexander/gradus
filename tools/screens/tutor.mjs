@@ -1,7 +1,8 @@
-// A tutor for the comparison of the chat and of the course's page with the mockup: an
-// OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and widgets
-// of draft/mockup/Main.dc.html, and builds the route of draft/mockup/CourseHome.dc.html once the
-// goal is confirmed, one turn after another, by how many turns the learner has had. gradus calls
+// A tutor for the comparison of the chat, of the course's page and of the lesson with the mockup:
+// an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
+// widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
+// goal is confirmed, and opens the lesson of draft/mockup/Course.dc.html and answers the question in
+// it, one turn after another, by how many turns the learner has had. gradus calls
 // it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
 // 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
 // same words and calls.
@@ -75,9 +76,94 @@ export const ROUTE_BUILT = 'Построил маршрут к цели. Он и
 export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажите коротко, где вы сейчас пишете конкурентный код на Go.';
 
 /**
+ * The lesson of draft/mockup/Course.dc.html, as the tutor opens it when the learner asks for one
+ * with «Продолжить урок»: on «Модель памяти и гонки данных», its theory and task the mockup's, in a
+ * folder of its own.
+ */
+export const LESSON = {
+    node: 'memory',
+    title: 'тест падает под детектором гонок',
+    dir: 'memory-race',
+    theory: 'Гонка данных — это два обращения к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись. Защищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.',
+    task: 'Тест TestCounterConcurrent падает под детектором гонок. Найдите причину в counter.go и исправьте её. В task.md объясните, почему без флага -race тест проходит.',
+};
+
+/**
+ * The files of the lesson's task, which the tutor writes into its folder: the mockup's counter.go,
+ * with the race it draws, its test, the task, and a go.mod of its own with no require, as the
+ * teacher's contract asks (DECISIONS.md, entry 32).
+ */
+export const FILES = {
+    'counter.go': `package counter
+
+import "sync"
+
+// Counter считает события из многих горутин.
+type Counter struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (c *Counter) Inc() {
+	c.mu.Lock()
+	c.n++
+	c.mu.Unlock()
+}
+
+// Value возвращает текущее значение.
+func (c *Counter) Value() int {
+	return c.n
+}
+`,
+    'counter_test.go': `package counter
+
+import (
+	"sync"
+	"testing"
+)
+
+func TestCounterConcurrent(t *testing.T) {
+	var c Counter
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Add(2)
+		go func() { defer wg.Done(); c.Inc() }()
+		go func() { defer wg.Done(); _ = c.Value() }()
+	}
+	wg.Wait()
+	if got := c.Value(); got != 100 {
+		t.Fatalf("Value() = %d, want 100", got)
+	}
+}
+`,
+    'go.mod': 'module counter\n\ngo 1.27\n',
+    'task.md': `# Модель памяти и гонки данных
+
+${LESSON.task}
+
+Запустите тест: \`go test -race ./...\`.
+
+## Почему без -race тест проходит
+
+`,
+};
+
+/** The tutor's words when it opens the lesson, the mockup's. */
+export const LESSON_OPENED =
+    'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через time.Sleep.';
+
+/** The learner's question in the lesson, and the tutor's answer and ready replies, the mockup's. */
+export const QUESTION = 'Почему без -race тест проходит?';
+export const ANSWER =
+    'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
+export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
+
+/**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
  * tools it calls after them. The first turn is the request, the second the answer to the scale, the
- * third the learner's message, the fourth the goal confirmed, which builds the route.
+ * third the learner's message, the fourth the goal confirmed, which builds the route, the fifth
+ * «Продолжить урок», which opens the lesson and writes its files, and the sixth the learner's
+ * question in the lesson.
  */
 export const TURNS = [
     {
@@ -98,6 +184,17 @@ export const TURNS = [
         ],
     },
     { text: ROUTE_BUILT, calls: [{ name: 'change_route', input: ROUTE }] },
+    {
+        text: LESSON_OPENED,
+        calls: [
+            { name: 'start_lesson', input: LESSON },
+            ...Object.entries(FILES).map(([name, content]) => ({
+                name: 'write_file',
+                input: { path: `${LESSON.dir}/${name}`, content },
+            })),
+        ],
+    },
+    { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
 ];
 
 /** The tutor's words in the chat of the mockup, turn by turn, to the draft of the goal. */

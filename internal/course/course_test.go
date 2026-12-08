@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -485,9 +486,33 @@ func TestAListedCourseIsAsItsJournalSays(t *testing.T) {
 		Routed:  true,
 	}
 	if len(got) != 1 || got[0].ID != want.ID || got[0].Name != want.Name || !got[0].Created.Equal(want.Created) ||
-		!got[0].Changed.Equal(want.Changed) || !got[0].Routed || got[0].Broken {
+		!got[0].Changed.Equal(want.Changed) || !got[0].Routed || got[0].Broken || got[0].Begun || got[0].Current != "" {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
+}
+
+func TestAListedCourseSaysItsCurrentNode(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"},{"node":"b","title":"trace"}]}`)
+	call(t, s, created.ID, lesson.Name, `{"node":"a","title":"t","dir":"01","theory":"т","task":"з"}`)
+	listedAs := func(current string, begun bool) {
+		t.Helper()
+		got, err := NewStore(s.Dir()).List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Current != current || got[0].Begun != begun {
+			t.Errorf("List = %+v, want the current node %q, begun %v", got, current, begun)
+		}
+	}
+	listedAs("pprof", true)
+	// A change of the route that removes the open lesson's node closes the lesson.
+	call(t, s, created.ID, route.Name, `{"reason":"r","remove":["a"]}`)
+	listedAs("", true)
 }
 
 // write puts a journal with the lines into the course's folder of the id, as gradus writes one.

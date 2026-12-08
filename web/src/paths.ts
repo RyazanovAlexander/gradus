@@ -1,7 +1,8 @@
 // The paths of the interface's pages, which gradus's server gives (DECISIONS.md, entry 32): the
 // start screen at /, «Мои курсы», the list of the courses, at /courses, a course at /courses/{id} —
-// its page, once its route has a node, else the server sends the browser on to its chat — and the
-// course's chat at /courses/{id}/chat.
+// its page, once its route has a node, else the server sends the browser on to its chat —, its
+// lesson at /courses/{id}/lesson, which the server sends on so too, and the course's chat at
+// /courses/{id}/chat.
 
 /** «Мои курсы», the list of the courses. */
 export const coursesPath = '/courses';
@@ -11,6 +12,9 @@ export const coursePath = (id: string) => `${coursesPath}/${encodeURIComponent(i
 
 /** The chat of the course with the id. */
 export const chatPath = (id: string) => `${coursePath(id)}/chat`;
+
+/** The lesson of the course with the id: the screen of its open lesson. */
+export const lessonPath = (id: string) => `${coursePath(id)}/lesson`;
 
 /**
  * Where a course opens: its page, once its route has a node, else its chat (DECISIONS.md, entries
@@ -25,11 +29,12 @@ export type Screen =
     | { kind: 'start' }
     | { kind: 'courses' }
     | { kind: 'course'; id: string }
-    | { kind: 'chat'; id: string };
+    | { kind: 'chat'; id: string }
+    | { kind: 'lesson'; id: string };
 
-const pathOfCourse = /^\/courses\/([^/]+)(\/chat)?$/;
+const pathOfCourse = /^\/courses\/([^/]+)(\/chat|\/lesson)?$/;
 
-/** The screen of the path: «Мои курсы», a course's page or its chat, or the start screen at any other path. */
+/** The screen of the path: «Мои курсы», a course's page, its chat or its lesson, or the start screen at any other path. */
 export function screenOf(path: string): Screen {
     if (path === coursesPath) {
         return { kind: 'courses' };
@@ -38,10 +43,10 @@ export function screenOf(path: string): Screen {
     if (match === null) {
         return { kind: 'start' };
     }
-    const [, segment = '', chat] = match;
+    const [, segment = '', page] = match;
     try {
         const id = decodeURIComponent(segment);
-        return chat === undefined ? { kind: 'course', id } : { kind: 'chat', id };
+        return page === undefined ? { kind: 'course', id } : { kind: page === '/chat' ? 'chat' : 'lesson', id };
     } catch {
         return { kind: 'start' };
     }

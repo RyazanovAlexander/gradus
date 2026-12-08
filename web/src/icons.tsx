@@ -62,6 +62,15 @@ export function SendIcon() {
     );
 }
 
+/** The arrow up of «Отправить» in the chat beside the lesson, smaller, as Course.dc.html draws it. */
+export function SendSmallIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M9 14.5 V3.5 M4.5 8 L9 3.5 L13.5 8" />
+        </svg>
+    );
+}
+
 /** An arrow up and to the right: an example of a request, which goes into the field. */
 export function ExampleIcon() {
     return (
@@ -85,6 +94,24 @@ export function BackIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
             <path d="M10 3.5 L5.5 8 L10 12.5" />
+        </svg>
+    );
+}
+
+/** An arrow to the left, larger: the way from the lesson back to the course's page. */
+export function BackLargeIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M12.5 4.5 L7 10 L12.5 15.5" />
+        </svg>
+    );
+}
+
+/** A bubble: the switch «Чат» of the lesson, which hides and shows the chat. */
+export function ChatIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
         </svg>
     );
 }
@@ -179,6 +206,16 @@ export function MachinePointIcon() {
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
             <rect x="4" y="4.5" width="12" height="8" rx="1.5" />
             <path d="M2.5 15.5 H17.5" />
+        </svg>
+    );
+}
+
+/** A target: the current node of the route, the open lesson's, «вы здесь». */
+export function CurrentIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="5.5" />
+            <circle cx="8" cy="8" r="1.5" />
         </svg>
     );
 }

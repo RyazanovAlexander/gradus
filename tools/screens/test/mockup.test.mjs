@@ -1,8 +1,9 @@
 // gradus's screens against the interface mockup, state by state: the start screen against
 // draft/mockup/Start.dc.html, «Мои курсы» with no course against draft/mockup/Courses.dc.html, the
 // course's chat against draft/mockup/Main.dc.html, its conversation had with the tutor of tutor.mjs,
-// the course's page against draft/mockup/CourseHome.dc.html, its route built by the same tutor, and
-// «Мои курсы» with courses against draft/mockup/CourseList.dc.html. The check of `just
+// the course's page against draft/mockup/CourseHome.dc.html, its route built by the same tutor,
+// «Мои курсы» with courses against draft/mockup/CourseList.dc.html, and the lesson against
+// draft/mockup/Course.dc.html, opened by the same tutor. The check of `just
 // ci-web-mockup`. GRADUS names the binary to compare, which the recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
@@ -55,12 +56,14 @@ for (const screen of SCREENS) {
     };
     for (const state of screen.states) {
         test(`${screen.name}, ${state.name}: gradus is drawn as the mockup`, async () => {
+            // gradus is prepared first: a departure may draw what the preparing made, as the lesson's folder.
+            const url = await at();
             const expected = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, state, {
                 style: style(screen.departures),
                 steps: steps(screen.departures),
                 mockup: true,
             });
-            const actual = await shoot(browser, await at(), screen, state);
+            const actual = await shoot(browser, url, screen, state);
             const { pixels, box, diff } = await compare(page, expected, actual);
             if (pixels > 0) {
                 const base = await record(OUT, `${screen.name} ${state.name}`, { expected, actual, diff });

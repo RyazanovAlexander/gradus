@@ -109,6 +109,11 @@
     color: var(--text-secondary);
 }
 
+.course-lesson-failure {
+    margin: 4px 0 0;
+    color: #ff9b8f;
+}
+
 /* The mockup draws it amber, #F2B866, with dark text; unavailable, it is muted. */
 .course-continue {
     display: inline-flex;
@@ -124,6 +129,7 @@
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
 }
 
 .course-continue[aria-disabled="true"] {
@@ -322,6 +328,20 @@
 
 .course-node-area {
     border: 1px dashed #8f98a4;
+}
+
+/* The current node, the open lesson's: «вы здесь». */
+.course-node-current {
+    background: #2e2616;
+    border: 3px solid var(--accent);
+}
+
+.course-node-current .course-node-state {
+    color: var(--accent);
+}
+
+.course-node-current .icon-node {
+    stroke: var(--accent);
 }
 
 .course-finish {

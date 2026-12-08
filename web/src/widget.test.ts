@@ -1,6 +1,6 @@
 // The widgets as the screen reads them from the journal, in Node: the input of each tool against
-// the shape of its schema in internal/widget/schemas/, and the answers kept to a scale, a choice and
-// a free text.
+// the shape of its schema in internal/widget/schemas/ and internal/lesson/, and the answers kept
+// to a scale, a choice and a free text.
 import { describe, expect, it } from 'vitest';
 
 import { answerOf, isAnswered, type Widget, widgetOf } from './widget';
@@ -8,6 +8,7 @@ import { answerOf, isAnswered, type Widget, widgetOf } from './widget';
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
 const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Т', task: 'З' };
 
 describe('widgetOf', () => {
     it('reads the input of each tool of the chat', () => {
@@ -20,6 +21,7 @@ describe('widgetOf', () => {
             input: { replies: ['Да'] },
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
+        expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
     });
 
     it('refuses an input not of the shape of its schema, and a tool that is none', () => {
@@ -39,6 +41,13 @@ describe('widgetOf', () => {
             ['offer_replies', { replies: ['x'.repeat(121)] }],
             ['draft_goal', { ...goal, finish: [] }],
             ['draft_goal', { ...goal, why: 5 }],
+            ['start_lesson', { ...lesson, node: 'x'.repeat(41) }],
+            ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
+            ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],
+            ['start_lesson', { ...lesson, theory: 'x'.repeat(16385) }],
+            ['start_lesson', { ...lesson, task: ' ' }],
+            ['start_lesson', { ...lesson, extra: 1 }],
+            ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],
             ['run_command', { command: 'ls' }],
             [5, {}],
         ];

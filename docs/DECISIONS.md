@@ -855,6 +855,36 @@ built:**
   request (entry 28), «Вы ещё не начинали», and «Недавние» with every
   course. Each is left out in turn as before.
 
+**Decided since by the owner, on 2026-12-08, when the lesson's screen was
+built:**
+
+- **The lesson is compared too**, against `Course.dc.html`, at its
+  `$preview`, 1440 × 900, in two states: the lesson, and the chat hidden by
+  «Чат». The tutor of the comparison answers the learner's «Продолжить
+  урок», its fifth turn, with the mockup's words, a call of `start_lesson`
+  with the mockup's node, theory and task, and calls of `write_file` with the
+  files of the task — the mockup's `counter.go`, its test, `task.md` and a
+  `go.mod` —; and the learner's question, the sixth, with the mockup's answer
+  and ready replies. The whole path of the folder, which the comparison's
+  temporary folder makes, is read from the route once the lesson is
+  prepared, so a screen is prepared before the mockup is drawn.
+- **The departures of the lesson**: «Наборы» on the rail; the subject of the
+  goal as the course's name; the lesson's folder in place of the IDE and
+  nothing in place of the terminal (entry 32), a step; «Проверить» and
+  «Пропустить» muted until the check of a lesson is built; the chat held to
+  the window, its conversation scrolled to its end in a box of its own and
+  the field under it — in the system's font the conversation is taller than
+  the mockup's window, and the screen's two columns scroll apart —, a step;
+  «Отправить» muted while the field is empty. «Весь разговор», over the chat,
+  is scrolled out of sight, and no departure draws it. Each is left out in
+  turn as before.
+- **The course's page and «Мои курсы» are drawn with the lesson**: each is
+  compared once the mockup's lesson is opened. The departures of the block
+  of the lesson before the first lesson, of «Продолжить урок» muted, of «вы
+  здесь» drawn as a node ahead and of «Вы ещё не начинали» on the list
+  leave; the nodes the mockup draws «подтверждено делом» stay drawn as nodes
+  ahead, and are counted so, until the verdict gives them.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -2286,3 +2316,60 @@ built:**
   `write_file`, one lesson open at a time, a task of Go with a `go.mod` of
   its own and no `require` —, no pedagogy, until the prompt of the route
   and the lesson is written.
+
+**Decided since by the owner, on 2026-12-08, when the lesson's screen was
+built:**
+
+- **The lesson's screen** is at `/courses/{id}/lesson`; the server sends a
+  course with no node in its route on to its chat, as it does from its page.
+  Its top line is the mockup's: the way back to the course's page, the
+  course's name, the title of the lesson's node and «Чат», which hides and
+  shows the chat. In place of the mockup's IDE, the lesson's folder: its whole
+  path with «Скопировать путь», «Откройте её в своём редакторе», and its
+  files, their names and sizes, as the disk holds them; the place of the
+  terminal is empty until the check of a lesson is built. The screen is the
+  window's height, and the folder and the chat scroll apart, the chat's field
+  at its bottom. Rejected: the mockup's row that wraps — the chat would grow
+  past the window, its field with it.
+- **The files of the lesson** are `GET /api/courses/{id}/lesson/files`: the
+  open lesson's folder read as `read_file` reads — no link followed nor
+  listed, nothing outside the workspace, a link on the way to the folder
+  refused —, its regular files by their paths, with their sizes, 200 at most
+  and how many more, and whether the folder is not there; with no lesson
+  open, `409`. The screen reads them when it comes, at the end of each call of
+  the model and when the window takes the focus back from the learner's
+  editor; nothing calls the model. Rejected: a button «Обновить» — one more
+  departure, while the focus says when the learner comes back.
+- **«Продолжить урок»** on the course's page: with a lesson open, a link to
+  its screen; with none, it asks for one, `POST /api/courses/{id}/lesson`,
+  and opens the screen, which says «Тьютор готовит урок…» while a call runs
+  and fills in once the tutor's `start_lesson` is shown; a call that ends with
+  no lesson leaves «Урок не открыт» and «Продолжить урок» there. A refusal
+  reads the route again: a lesson opened since is opened.
+- **The block of the lesson** on the course's page: with a lesson open, the
+  mockup's «Вы остановились на уроке», the title of its node and «Задача в
+  работе: …», the line of its task; between lessons — the lesson closed by a
+  change of the route, and later by a verdict or «Пропустить» — «Урок
+  закрыт», «Следующий урок» and «Тьютор выберет его по маршруту»; before the
+  first lesson, as decided when the page was built, «Продолжить урок» now
+  not muted.
+- **The card of a lesson** in the chat, `start_lesson`, as the mockup draws
+  it: «Урок · текущий узел» and the title of its node, «Теория.», «Задача.»,
+  «Проверить» and «Пропустить», muted until the check of a lesson is built. A
+  lesson no longer open — replaced, or closed by a change of the route — says
+  «Урок · закрыт», with no buttons, and once its node is removed it is named
+  by the line of its task. The learner's `lesson.asked` is not drawn, as a
+  confirmation of the goal is not.
+- **The chat beside the lesson** is the course's one chat from the lesson
+  on: from the tutor's turn that opened the open lesson; with none open,
+  after the learner's last «Продолжить урок»; with neither, the whole
+  conversation. «Весь разговор» over it leads to the course's chat when
+  anything is left out. Rejected: the whole conversation, scrolled to its
+  end — what the mockup draws beside the lesson is the lesson's part, and
+  the conversation before it would be drawn over it.
+- **«Вы здесь»**: the node of the open lesson is drawn as the mockup draws
+  the current node, over its other marks, and is counted in none of the
+  counts, as the mockup counts it. The list of the courses gives each course
+  its current node's title, `current`, and `begun`: a card's second line is
+  «Вы здесь: «…»» with a lesson open and «Следующий урок — по маршруту»
+  between lessons.

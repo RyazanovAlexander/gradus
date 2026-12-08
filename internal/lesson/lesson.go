@@ -44,10 +44,11 @@ const TypeAsked = "lesson.asked"
 // Asked is the data of TypeAsked: nothing.
 type Asked struct{}
 
-// The refusals of a lesson asked for.
+// The refusals of a lesson asked for, and of the open lesson's folder read with none open.
 var (
 	ErrNoGoal = errors.New("the course's goal is not confirmed yet, and a lesson is taken on the route to it")
 	ErrOpen   = errors.New("a lesson is open: «Продолжить урок» opens it and asks for no other")
+	ErrClosed = errors.New("no lesson is open")
 )
 
 // SayAsked is a lesson asked for, as the learner's turn gives it to the model.

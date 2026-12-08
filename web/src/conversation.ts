@@ -1,11 +1,11 @@
 // The conversation of a course's chat, as the stream of its events gives it (DECISIONS.md, entry
 // 29): what is drawn — the learner's messages, the tutor's turns, and what to do about a call that
 // ended without an answer —, the widgets the tutor showed with the learner's answers to them, the
-// ready replies, the drafts of the goal and which are confirmed, the message the model is writing,
-// whether a call is under way, and the last share of the learner's subscription. The screen draws
-// it; this file holds no look.
+// ready replies, the drafts of the goal and which are confirmed, the lessons the tutor opened and the
+// learner's asks for one (entry 32), the message the model is writing, whether a call is under way,
+// and the last share of the learner's subscription. The screen draws it; this file holds no look.
 import type { Entry, Quota, StreamEvent } from './api';
-import { type Answer, answerOf, type GoalInput, type Widget, widgetOf } from './widget';
+import { type Answer, answerOf, type GoalInput, type LessonInput, type Widget, widgetOf } from './widget';
 
 /**
  * A part of a tutor's turn, in the order of the journal: a message, or a card, under the seq of the
@@ -39,6 +39,12 @@ export type Conversation = {
     /** The drafts of the goal shown, and those confirmed, each in order, by the seq of the call of its tool. */
     drafts: number[];
     confirmed: number[];
+    /** The lessons shown, by the seq of the call of start_lesson, in order. */
+    lessons: number[];
+    /** The learner's asks for the next lesson, «Продолжить урок», by the seq of their entries. */
+    asked: number[];
+    /** Whether the learner's last ask for a lesson waits for its call to end. */
+    preparing: boolean;
     /**
      * The seq of the call under way, 0 for none, or null while it is not known: before the stream
      * says it, and after a turn of the learner until the call it starts begins, or the stream says
@@ -61,6 +67,9 @@ export const empty: Conversation = {
     replies: null,
     drafts: [],
     confirmed: [],
+    lessons: [],
+    asked: [],
+    preparing: false,
     call: null,
     writing: null,
     quota: null,
@@ -81,6 +90,8 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
                 ...state,
                 live: true,
                 call: event.call,
+                // None runs: an ask for a lesson waits for no call.
+                preparing: event.call === 0 ? false : state.preparing,
                 writing: state.writing?.call === event.call ? state.writing : null,
             };
         case 'delta':
@@ -96,7 +107,7 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
             // What runs is not known until the stream comes back and says it.
             return { ...state, call: null };
         case 'closed':
-            return { ...state, call: null, writing: null };
+            return { ...state, call: null, writing: null, preparing: false };
     }
 }
 
@@ -158,6 +169,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             }
             return { ...answered, widgets: { ...state.widgets, [tool]: { ...called, answer, answered: seq } } };
         }
+        case 'lesson.asked':
+            // The learner's turn, which calls the tutor for the next lesson (DECISIONS.md, entry 32): it
+            // is not drawn, as a confirmation of the goal is not.
+            return { ...next, call: null, replies: null, asked: [...state.asked, seq], preparing: true };
         case 'goal.confirmed': {
             // A call of the model follows, which builds the route (DECISIONS.md, entry 32).
             const tool = number(data, 'tool');
@@ -167,6 +182,7 @@ function take(state: Conversation, entry: Entry): Conversation {
         case 'call.ended': {
             const ended = {
                 ...next,
+                preparing: false,
                 settled: state.live ? state.settled + 1 : state.settled,
                 call: state.call === data.call ? 0 : state.call,
                 writing: state.writing?.call === data.call ? null : state.writing,
@@ -201,6 +217,8 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
         }
         case 'draft_goal':
             return { ...next, drafts: [...state.drafts, tool] };
+        case 'start_lesson':
+            return { ...next, lessons: [...state.lessons, tool] };
     }
     return next;
 }
@@ -209,6 +227,35 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
 export function goalOf(state: Conversation, seq: number): GoalInput | null {
     const widget = state.widgets[seq]?.widget;
     return state.drafts.includes(seq) && widget?.name === 'draft_goal' ? widget.input : null;
+}
+
+/** The lesson of the call of start_lesson numbered seq, if it is one shown. */
+export function lessonOf(state: Conversation, seq: number): LessonInput | null {
+    const widget = state.widgets[seq]?.widget;
+    return state.lessons.includes(seq) && widget?.name === 'start_lesson' ? widget.input : null;
+}
+
+/**
+ * Where the chat of the lesson's screen begins, as an index of the items (the owner's decision of
+ * 2026-12-08): at the tutor's turn that opened the open lesson, whose call of start_lesson is
+ * numbered `open`; with none open, or one not shown yet, after the learner's last ask for the next
+ * lesson; with neither, at the first item, the whole conversation.
+ */
+export function fromLesson(state: Conversation, open: number | null): number {
+    if (open !== null) {
+        const opened = state.items.findIndex(
+            (item) => item.kind === 'turn' && item.parts.some((part) => part.kind === 'widget' && part.seq === open),
+        );
+        if (opened >= 0) {
+            return opened;
+        }
+    }
+    const asked = state.asked.at(-1);
+    if (asked === undefined) {
+        return 0;
+    }
+    const after = state.items.findIndex((item) => item.seq > asked);
+    return after < 0 ? state.items.length : after;
 }
 
 /**

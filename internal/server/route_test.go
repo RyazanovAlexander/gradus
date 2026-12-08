@@ -25,12 +25,14 @@ func called(t *testing.T, store *course.Store, id, name, input string, failed bo
 	return call.Seq
 }
 
-// opensChat fails unless the course's path sends the browser on to its chat.
+// opensChat fails unless the course's path, and its lesson's, send the browser on to its chat.
 func opensChat(t *testing.T, handler http.Handler, id string) {
 	t.Helper()
-	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+id)
-	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != "/courses/"+id+"/chat" {
-		t.Errorf("GET /courses/%s is %d to %q, want 303 to its chat", id, response.StatusCode, response.Header.Get("Location"))
+	for _, path := range []string{"/courses/" + id, "/courses/" + id + "/lesson"} {
+		response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path)
+		if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != "/courses/"+id+"/chat" {
+			t.Errorf("GET %s is %d to %q, want 303 to its chat", path, response.StatusCode, response.Header.Get("Location"))
+		}
 	}
 }
 
@@ -82,6 +84,7 @@ func TestACourseWithARouteOpensItsPage(t *testing.T) {
 		}
 	}
 	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID), "text/html; charset=utf-8")
+	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/lesson"), "text/html; charset=utf-8")
 	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/chat"), "text/html; charset=utf-8")
 }
 

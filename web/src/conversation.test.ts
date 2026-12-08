@@ -3,7 +3,18 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Entry, StreamEvent } from './api';
-import { advice, type Conversation, empty, goalOf, markOf, nameOf, quotaLine, reduce } from './conversation';
+import {
+    advice,
+    type Conversation,
+    empty,
+    fromLesson,
+    goalOf,
+    lessonOf,
+    markOf,
+    nameOf,
+    quotaLine,
+    reduce,
+} from './conversation';
 
 const at = '2026-12-08T15:30:12.345+03:00';
 const entry = (seq: number, type: string, data: Record<string, unknown>, by: Entry['by'] = 'gradus'): StreamEvent => ({
@@ -386,5 +397,74 @@ describe('quotaLine', () => {
         expect(quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] })).toBe(
             'Подписка: 5 часов — 0 %',
         );
+    });
+});
+
+const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Гонка — это…', task: 'Исправьте' };
+
+describe('the lessons', () => {
+    /** A course answered, the learner's ask for a lesson, and the call that opens one, 5. */
+    const opened: StreamEvent[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        entry(7, 'call.message', { call: 6, text: 'Добавил в маршрут узел.' }, 'model'),
+        ...tool(8, 6, 'start_lesson', lesson),
+        ...tool(10, 6, 'write_file', { path: 'lessons/01/task.md', content: '#' }),
+        entry(12, 'call.ended', { call: 6, outcome: 'answered' }),
+    ];
+
+    it('take an ask for a lesson as a turn of the learner, not drawn, which a call follows', () => {
+        const before = run([...answered, ...tool(5, 2, 'offer_replies', { replies: ['Ещё'] })]);
+        const state = run([entry(7, 'lesson.asked', {}, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, asked: [7] });
+        expect(state.items).toEqual(before.items);
+    });
+
+    it('draw a lesson shown as a card of its turn, and keep its input', () => {
+        const state = run(opened);
+        expect(state.lessons).toEqual([8]);
+        expect(lessonOf(state, 8)).toEqual(lesson);
+        expect(lessonOf(state, 10)).toBeNull();
+        expect(state.items.at(-1)).toMatchObject({
+            kind: 'turn',
+            call: 6,
+            parts: [
+                { kind: 'text', seq: 7 },
+                { kind: 'widget', seq: 8 },
+            ],
+        });
+        // A lesson refused is not shown, and one not of the shape of its schema is no card.
+        const refused = run([...answered, ...tool(5, 2, 'start_lesson', lesson, true)]);
+        expect(refused.lessons).toEqual([]);
+        expect(lessonOf(refused, 5)).toBeNull();
+        const other = run([...answered, ...tool(5, 2, 'start_lesson', { ...lesson, node: ' ' })]);
+        expect(other.lessons).toEqual([]);
+    });
+
+    it('begin the chat of the lesson at the turn that opened it, else after the last ask, else at the first item', () => {
+        const state = run([...opened, entry(13, 'message.sent', { text: 'Почему?' }, 'learner')]);
+        expect(fromLesson(state, 8)).toBe(2);
+        // Not shown yet, or not there: after the last ask.
+        expect(fromLesson(state, 99)).toBe(2);
+        expect(fromLesson(state, null)).toBe(2);
+        const asked = run([...answered, entry(5, 'lesson.asked', {}, 'learner')]);
+        expect(fromLesson(asked, null)).toBe(asked.items.length);
+        expect(fromLesson(run(answered), null)).toBe(0);
+        expect(fromLesson(run(answered), 3)).toBe(0);
+    });
+});
+
+describe('an ask for a lesson', () => {
+    it('waits for its call to end, or for the stream to say that none runs', () => {
+        const asked = run([...answered, entry(5, 'lesson.asked', {}, 'learner')]);
+        expect(asked.preparing).toBe(true);
+        const started = run([entry(6, 'call.started', { cause: 5 })], asked);
+        expect(started.preparing).toBe(true);
+        expect(run([entry(7, 'call.ended', { call: 6, outcome: 'answered' })], started).preparing).toBe(false);
+        expect(run([{ kind: 'call', call: 0 }], asked).preparing).toBe(false);
+        expect(run([{ kind: 'call', call: 6 }], asked).preparing).toBe(true);
+        expect(run([{ kind: 'closed' }], asked).preparing).toBe(false);
+        expect(run(answered).preparing).toBe(false);
     });
 });

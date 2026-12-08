@@ -102,12 +102,13 @@ How it is made:
 `just mockup-test` runs the tests of both; `just check` and CI run it too
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
-The start screen, «Мои курсы», the course's chat and the course's page are
-also the reference of a check: `just ci-web-mockup` draws `Start.dc.html`,
-`Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html` and
-`CourseHome.dc.html` beside gradus's start screen, list of courses with none
-and with two, chat and course's page, the chat with the mockup's
-conversation and the page with the mockup's route, and fails where a pixel
+The start screen, «Мои курсы», the course's chat, the course's page and the
+lesson are also the reference of a check: `just ci-web-mockup` draws
+`Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`,
+`CourseHome.dc.html` and `Course.dc.html` beside gradus's start screen, list
+of courses with none and with two, chat, course's page and lesson, the chat
+with the mockup's conversation, the page with the mockup's route and the
+lesson the mockup's, and fails where a pixel
 differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
@@ -299,13 +300,16 @@ page alone.
 
 The IDE is not built: entry 31 of [docs/DECISIONS.md](../../docs/DECISIONS.md)
 decided that the learner writes code in their own editor. Its place on the
-lesson's page — where the task's files lie, what replaces the terminal — is
-a departure from this screen, agreed with the owner when the lesson is
-built. So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
+lesson's page is a departure from this screen, decided with the owner when
+the lesson was built, on 2026-12-08, entry 32: the lesson's folder, its whole
+path with «Скопировать путь», «Откройте её в своём редакторе» and its files
+with their sizes; the terminal's place is empty until the check of a lesson
+is built. So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
 «практика в IDE» of «Мои курсы» with no course says «практика в вашем
 редакторе», decided on 2026-12-08, entry 26. The widget of the
 lesson, «Проверить» and «Пропустить», and the chat beside it stand: entry 32
-decides what they record and call.
+decides what they record and call; the chat begins at the lesson, with
+«Весь разговор» over it.
 
 ### «Наборы» — `Kits.dc.html`
 
@@ -521,6 +525,9 @@ entry 7 holds.
     - Decided on 2026-12-08, entry 26: until the lesson gives the current
       node, the line says where the course is — «Цель уточняется в чате»
       while it has no route, «Вы ещё не начинали» once it has one.
+    - Decided on 2026-12-08, entry 32, when the lesson was built: with a
+      lesson open, the mockup's «Вы здесь: «…»», its node; between lessons,
+      «Следующий урок — по маршруту».
 12. **Not drawn:**
     - the verdict after «Проверить», which entry 32 decides but does not
       draw;

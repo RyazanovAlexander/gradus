@@ -6,17 +6,18 @@
 //
 // Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entries 26 and 32): a
 // link «Чат с тьютором» under the goal leads back to the chat the course began in; the goal is its
-// «зачем» as it is; until there is a lesson, the block of the lesson says so and «Продолжить урок» is
-// muted; a node added from another is «добавлен», since gradus does not know whether a gap or a
-// question added it; the finish is «Финиш: что вы будете уметь» with the abilities of the goal, one
-// a line.
-import { useEffect, useId, useState } from 'react';
+// «зачем» as it is; with no lesson open, the block of the lesson says that the tutor chooses the
+// next by the route, and «Продолжить урок» asks it for one; a node added from another is «добавлен»,
+// since gradus does not know whether a gap or a question added it; the finish is «Финиш: что вы
+// будете уметь» with the abilities of the goal, one a line. The node of the open lesson is «вы
+// здесь», as the mockup draws it.
+import { useEffect, useId, useRef, useState } from 'react';
 
 import './course.css';
-import { type Course, CourseNotFound, getCourse, getRoute, type Route } from './api';
+import { askLesson, type Course, CourseNotFound, type Entry, getCourse, getRoute, type Route, TutorBusy } from './api';
 import { type Box, counts, type Kind, layout } from './graph';
-import { AddedIcon, BackIcon, ForwardIcon, SaidIcon } from './icons';
-import { chatPath, coursesPath, type Open } from './paths';
+import { AddedIcon, BackIcon, CurrentIcon, ForwardIcon, SaidIcon } from './icons';
+import { chatPath, coursesPath, lessonPath, type Open, openPage } from './paths';
 
 type State =
     | { kind: 'loading' }
@@ -28,10 +29,14 @@ type State =
 export type ReadCourse = (id: string) => Promise<Course>;
 export type ReadRoute = (id: string) => Promise<Route>;
 
+/** Asks the tutor for the next lesson of the course with the id; by default of gradus's server. */
+export type AskLesson = (id: string) => Promise<Entry>;
+
 const replacePage: Open = (path) => window.location.replace(path);
 
 /** The words of a node of each kind under its title. */
 const said: Record<Kind, string> = {
+    current: 'вы здесь',
     said: 'со слов, не проверено',
     added: 'добавлен',
     area: 'крупная тема',
@@ -53,11 +58,15 @@ export function CoursePage({
     readCourse = getCourse,
     readRoute = getRoute,
     open = replacePage,
+    ask = askLesson,
+    go = openPage,
 }: {
     id: string;
     readCourse?: ReadCourse;
     readRoute?: ReadRoute;
     open?: Open;
+    ask?: AskLesson;
+    go?: Open;
 }) {
     const [state, setState] = useState<State>({ kind: 'loading' });
 
@@ -111,17 +120,7 @@ export function CoursePage({
                 </div>
                 {state.kind === 'ready' && (
                     <>
-                        <section aria-label="Текущий урок" className="course-lesson">
-                            <div className="course-lesson-text">
-                                <div className="course-lesson-mark">Вы ещё не начинали</div>
-                                <h2 className="course-lesson-title">Первый урок</h2>
-                                <div className="course-lesson-task">Тьютор выберет его по маршруту</div>
-                            </div>
-                            <button type="button" className="course-continue" aria-disabled="true">
-                                <span>Продолжить урок</span>
-                                <ForwardIcon />
-                            </button>
-                        </section>
+                        <LessonBlock id={id} route={state.route} ask={ask} readRoute={readRoute} go={go} />
                         <RouteSection route={state.route} />
                     </>
                 )}
@@ -131,13 +130,14 @@ export function CoursePage({
 }
 
 function RouteSection({ route }: { route: Route }) {
-    const drawn = layout(route.nodes);
+    const current = route.lesson?.node ?? null;
+    const drawn = layout(route.nodes, current);
     const arrowHead = useId();
     return (
         <section aria-label="Маршрут курса" className="course-route">
             <div className="course-route-head">
                 <h2 className="course-route-title">Маршрут</h2>
-                <div className="course-counts">{counts(route.nodes)}</div>
+                <div className="course-counts">{counts(route.nodes, current)}</div>
             </div>
             <div className="course-legend">
                 {legend.map(([kind, text]) => (
@@ -218,6 +218,7 @@ function Node({ box }: { box: Box }) {
             style={{ left: box.left, top: box.top, width: box.width }}
             title={node.title}
         >
+            {kind === 'current' && <CurrentIcon />}
             {kind === 'said' && <SaidIcon />}
             {kind === 'added' && <AddedIcon />}
             <span className="course-node-text">
@@ -226,5 +227,92 @@ function Node({ box }: { box: Box }) {
                 <span className="course-node-state">{said[kind]}</span>
             </span>
         </div>
+    );
+}
+
+/**
+ * The block of the lesson (DECISIONS.md, entry 32, and the owner's decisions of 2026-12-08): the
+ * open lesson — its node, the line of its task and «Продолжить урок», a link to its screen —; or,
+ * with none open, the next lesson, which the tutor chooses by the route — before the first lesson,
+ * «Вы ещё не начинали», after one, «Урок закрыт» — and «Продолжить урок», which asks the tutor for
+ * it and opens the lesson's screen, where the tutor prepares it.
+ */
+function LessonBlock({
+    id,
+    route,
+    ask,
+    readRoute,
+    go,
+}: {
+    id: string;
+    route: Route;
+    ask: AskLesson;
+    readRoute: ReadRoute;
+    go: Open;
+}) {
+    const [failure, setFailure] = useState<string | null>(null);
+    // A second press while the ask is on its way asks nothing.
+    const busy = useRef(false);
+    const lesson = route.lesson;
+
+    const continueLesson = async () => {
+        if (busy.current) {
+            return;
+        }
+        busy.current = true;
+        setFailure(null);
+        try {
+            await ask(id);
+            go(lessonPath(id));
+        } catch (error) {
+            // Refused: a lesson may have been opened since the page was read, or the tutor still answers.
+            if (error instanceof TutorBusy && (await readRoute(id).catch(() => null))?.lesson) {
+                go(lessonPath(id));
+                return;
+            }
+            setFailure(
+                error instanceof TutorBusy
+                    ? 'Тьютор ещё отвечает в чате: нажмите, когда он закончит.'
+                    : 'Не удалось попросить урок. Попробуйте ещё раз.',
+            );
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    const [mark, title, task] =
+        lesson !== null
+            ? [
+                  'Вы остановились на уроке',
+                  route.nodes.find((node) => node.node === lesson.node)?.title ?? lesson.title,
+                  `Задача в работе: ${lesson.title}`,
+              ]
+            : route.begun
+              ? ['Урок закрыт', 'Следующий урок', 'Тьютор выберет его по маршруту']
+              : ['Вы ещё не начинали', 'Первый урок', 'Тьютор выберет его по маршруту'];
+    return (
+        <section aria-label="Текущий урок" className="course-lesson">
+            <div className="course-lesson-text">
+                <div className="course-lesson-mark">{mark}</div>
+                <h2 className="course-lesson-title">{title}</h2>
+                <div className="course-lesson-task">{task}</div>
+                {failure !== null && (
+                    <p role="alert" className="course-lesson-failure">
+                        {failure}
+                    </p>
+                )}
+            </div>
+            {lesson !== null ? (
+                <a className="course-continue" href={lessonPath(id)}>
+                    <span>Продолжить урок</span>
+                    <ForwardIcon />
+                </a>
+            ) : (
+                <button type="button" className="course-continue" onClick={() => void continueLesson()}>
+                    <span>Продолжить урок</span>
+                    <ForwardIcon />
+                </button>
+            )}
+        </section>
     );
 }

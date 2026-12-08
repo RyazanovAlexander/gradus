@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -291,14 +292,17 @@ func courseOf(id string, entries []journal.Entry) (Course, error) {
 }
 
 // Listed is what the list of courses shows of a course: the course, when its journal was last
-// appended to, and whether its route has a node, so that it opens its page and not its chat
-// (DECISIONS.md, entry 32). A course whose journal cannot be read is listed all the same, Broken,
-// by its id and with the time of its creation the id says: it is not hidden, and opened, it shows
-// what is wrong.
+// appended to, whether its route has a node, so that it opens its page and not its chat
+// (DECISIONS.md, entry 32), the title of the current node — that of the open lesson —, empty with
+// none open, and whether a lesson was ever opened. A course whose journal cannot be read is listed
+// all the same, Broken, by its id and with the time of its creation the id says: it is not hidden,
+// and opened, it shows what is wrong.
 type Listed struct {
 	Course
 	Changed time.Time `json:"changed"`
 	Routed  bool      `json:"routed"`
+	Current string    `json:"current,omitempty"`
+	Begun   bool      `json:"begun"`
 	Broken  bool      `json:"broken,omitempty"`
 }
 
@@ -346,6 +350,19 @@ func (s *Store) List() ([]Listed, error) {
 	return out, nil
 }
 
+// listedOf is the course as the list shows it, from its journal's entries, its route and its
+// lessons, which the same entries give.
+func listedOf(got Course, entries []journal.Entry, graph *route.Graph, lessons *lesson.Lessons) Listed {
+	nodes := graph.Nodes()
+	out := Listed{Course: got, Changed: entries[len(entries)-1].At, Routed: len(nodes) > 0, Begun: lessons.Begun()}
+	if open, ok := lessons.Open(); ok {
+		// The open lesson's node is in the route: a lesson whose node is removed is closed.
+		i := slices.IndexFunc(nodes, func(n route.Node) bool { return n.Key == open.Node })
+		out.Current = nodes[i].Title
+	}
+	return out
+}
+
 // listed is the course with the id as the list shows it, from its journal's entries, or from the
 // error of reading them.
 func listed(id string, entries []journal.Entry, err error) Listed {
@@ -354,7 +371,10 @@ func listed(id string, entries []journal.Entry, err error) Listed {
 		if got, err = courseOf(id, entries); err == nil {
 			var graph *route.Graph
 			if graph, err = route.Read(entries); err == nil {
-				return Listed{Course: got, Changed: entries[len(entries)-1].At, Routed: len(graph.Nodes()) > 0}
+				var lessons *lesson.Lessons
+				if lessons, err = lesson.Read(entries, graph); err == nil {
+					return listedOf(got, entries, graph, lessons)
+				}
 			}
 		}
 	}

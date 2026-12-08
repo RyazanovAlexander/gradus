@@ -1,7 +1,7 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
-// 32): to list them, to create one with the learner's request, to read one and its route, to send
-// the tutor a message, to answer a widget, to confirm a draft of the goal, and to watch what happens
-// in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
+// 32): to list them, to create one with the learner's request, to read one, its route and the files
+// of its open lesson, to send the tutor a message, to answer a widget, to confirm a draft of the
+// goal, to ask for the next lesson, and to watch what happens in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
 // as server-sent events.
 
 import type { Answer, GoalInput } from './widget';
@@ -64,10 +64,17 @@ export async function getCourse(id: string): Promise<Course> {
 
 /**
  * A course as the list of the courses gives it: the course, when its journal was last appended to,
- * whether its route has a node, and whether its journal cannot be read — such a course is named by
+ * whether its route has a node, the title of its current node — the open lesson's —, whether a
+ * lesson was ever opened in it, and whether its journal cannot be read — such a course is named by
  * its id.
  */
-export type ListedCourse = Course & { changed: string; routed: boolean; broken?: boolean };
+export type ListedCourse = Course & {
+    changed: string;
+    routed: boolean;
+    current?: string;
+    begun?: boolean;
+    broken?: boolean;
+};
 
 /** Reads the courses, those changed last first, as the server orders them. */
 export async function listCourses(): Promise<ListedCourse[]> {
@@ -84,10 +91,12 @@ function isListed(value: unknown): value is ListedCourse {
     if (!isCourse(value)) {
         return false;
     }
-    const { changed, routed, broken } = value as Record<string, unknown>;
+    const { changed, routed, current, begun, broken } = value as Record<string, unknown>;
     return (
         typeof changed === 'string' &&
         typeof routed === 'boolean' &&
+        (current === undefined || typeof current === 'string') &&
+        (begun === undefined || typeof begun === 'boolean') &&
         (broken === undefined || typeof broken === 'boolean')
     );
 }
@@ -106,8 +115,26 @@ export type RouteNode = {
     said?: boolean;
 };
 
-/** The course's route: the confirmed goal, which is its finish, or null before one is; and its nodes. */
-export type Route = { goal: GoalInput | null; nodes: RouteNode[] };
+/**
+ * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
+ * node, the line that names its task, its folder in the workspace, its theory and task, and the
+ * whole path of its folder, which the learner opens in their own editor.
+ */
+export type OpenLesson = {
+    seq: number;
+    node: string;
+    title: string;
+    dir: string;
+    theory: string;
+    task: string;
+    path: string;
+};
+
+/**
+ * The course's route: the confirmed goal, which is its finish, or null before one is; its nodes; the
+ * open lesson, whose node is the current one, or null; and whether a lesson was ever opened.
+ */
+export type Route = { goal: GoalInput | null; nodes: RouteNode[]; lesson: OpenLesson | null; begun: boolean };
 
 /** Reads the route of the course with the id. */
 export async function getRoute(id: string): Promise<Route> {
@@ -130,8 +157,73 @@ function isRoute(value: unknown): value is Route {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { goal, nodes } = value as Record<string, unknown>;
-    return (goal === null || isGoal(goal)) && Array.isArray(nodes) && nodes.every(isNode);
+    const { goal, nodes, lesson, begun } = value as Record<string, unknown>;
+    return (
+        (goal === null || isGoal(goal)) &&
+        Array.isArray(nodes) &&
+        nodes.every(isNode) &&
+        (lesson === null || isLesson(lesson)) &&
+        typeof begun === 'boolean'
+    );
+}
+
+function isLesson(value: unknown): value is OpenLesson {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { seq, node, title, dir, theory, task, path } = value as Record<string, unknown>;
+    return typeof seq === 'number' && [node, title, dir, theory, task, path].every((text) => typeof text === 'string');
+}
+
+/** A file of the open lesson's folder: its path from the folder, and its size in bytes. */
+export type LessonFile = { path: string; size: number };
+
+/**
+ * The files of the open lesson's folder, as the server reads them from the disk: the seq of the
+ * lesson, its files in the order of their paths, how many more it holds than are named, and whether
+ * the folder is not there.
+ */
+export type LessonFiles = { lesson: number; files: LessonFile[]; more: number; missing: boolean };
+
+/** No lesson is open: the server refused, 409, to read the folder of none. */
+export class NoLesson extends ServerError {}
+
+/** Reads the files of the open lesson of the course with the id. */
+export async function getLessonFiles(id: string): Promise<LessonFiles> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/lesson/files`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isLessonFiles(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 404) {
+        throw new CourseNotFound(message);
+    }
+    if (response.status === 409) {
+        throw new NoLesson(response.status, message);
+    }
+    throw new ServerError(response.status, message);
+}
+
+function isLessonFiles(value: unknown): value is LessonFiles {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { lesson, files, more, missing } = value as Record<string, unknown>;
+    return (
+        typeof lesson === 'number' &&
+        typeof more === 'number' &&
+        typeof missing === 'boolean' &&
+        Array.isArray(files) &&
+        files.every((file: unknown) => {
+            if (typeof file !== 'object' || file === null) {
+                return false;
+            }
+            const { path, size } = file as Record<string, unknown>;
+            return typeof path === 'string' && typeof size === 'number';
+        })
+    );
 }
 
 function isGoal(value: unknown): value is GoalInput {
@@ -195,6 +287,15 @@ export async function answerWidget(id: string, tool: number, answer: Answer): Pr
  */
 export async function confirmGoal(id: string, tool: number): Promise<Entry> {
     return post(id, 'goal', { tool });
+}
+
+/**
+ * Asks for the next lesson — «Продолжить урок» with no lesson open —: the server writes it and calls
+ * the tutor, which opens one. While a lesson is open, before the goal is confirmed, and while the
+ * tutor answers, it is refused, 409.
+ */
+export async function askLesson(id: string): Promise<Entry> {
+    return post(id, 'lesson', {});
 }
 
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */

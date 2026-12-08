@@ -1,7 +1,8 @@
-// The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entry 29): the
-// input of each tool, checked against the shape of its schema in internal/widget/schemas/, and the
-// learner's answer to a scale, a choice or a free text. A widget whose input is not of its shape is
-// not drawn: gradus's server does not show it either, and refuses an answer to it.
+// The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entries 29 and
+// 32): the input of each tool, checked against the shape of its schema in internal/widget/schemas/
+// or, for the lesson's start_lesson, in internal/lesson/, and the learner's answer to a scale, a
+// choice or a free text. A widget whose input is not of its shape is not drawn: gradus's server does
+// not show it either, and refuses an answer to it.
 //
 // The shapes are those of the schemas, bound for bound: an object of the properties named and no
 // other, each string not blank and not longer than its bound, each list of its count, its items
@@ -12,6 +13,7 @@ export type ChoiceInput = { title: string; options: string[]; multiple: boolean 
 export type TextInput = { title: string };
 export type RepliesInput = { replies: string[] };
 export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
+export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string };
 
 /** A widget: the name of its tool and its input. */
 export type Widget =
@@ -19,7 +21,8 @@ export type Widget =
     | { name: 'ask_choice'; input: ChoiceInput }
     | { name: 'ask_text'; input: TextInput }
     | { name: 'offer_replies'; input: RepliesInput }
-    | { name: 'draft_goal'; input: GoalInput };
+    | { name: 'draft_goal'; input: GoalInput }
+    | { name: 'start_lesson'; input: LessonInput };
 
 /** An answer to a scale, a choice or a free text, as gradus keeps it: the steps from 0, the options chosen from 0, the text. */
 export type ScaleAnswer = { steps: number[] };
@@ -91,6 +94,24 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                 ? {
                       name,
                       input: { subject: input.subject, why: input.why, term: input.term, finish: input.finish },
+                  }
+                : null;
+        case 'start_lesson':
+            return keys(input, ['node', 'title', 'dir', 'theory', 'task']) &&
+                isText(input.node, 40) &&
+                isText(input.title, 120) &&
+                isText(input.dir, 200) &&
+                isText(input.theory, 16384) &&
+                isText(input.task, 16384)
+                ? {
+                      name,
+                      input: {
+                          node: input.node,
+                          title: input.title,
+                          dir: input.dir,
+                          theory: input.theory,
+                          task: input.task,
+                      },
                   }
                 : null;
     }

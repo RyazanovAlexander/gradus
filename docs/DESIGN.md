@@ -146,8 +146,9 @@ The agent loop is the only place where the model runs.
   to learn and why (entry 25 of the decision log).
 - **«Мои курсы»** (entries 25 and 26 of the decision log): the list of the
   courses at `/courses`, a card for each, those changed last first; a card
-  says where the course is — its goal still settled in the chat, or its
-  route before the first lesson — and opens the course where it opens.
+  says where the course is — its goal still settled in the chat, its route
+  before the first lesson, the node of its open lesson, or the next lesson
+  to come — and opens the course where it opens.
   «Новый курс» leads to the start screen while there is no dialog. The
   panel's «Недавние» holds the same courses. With no course the page says
   what a course is.
@@ -169,10 +170,13 @@ The agent loop is the only place where the model runs.
   each to the other, and the chat opens the page once the first route is
   built. The graph runs from top to bottom by a rule that places each node
   under the first it builds on.
-- **The lesson** (entry 32): a page with the lesson's theory, its task, the
-  path of its folder in `workspace/`, and the buttons «Проверить» and
-  «Пропустить», which call the LLM, beside the course's one chat, where a
-  question is a message.
+- **The lesson** (entry 32): a page at `/courses/{id}/lesson` with the
+  whole path of the lesson's folder in `workspace/`, to copy and open in the
+  learner's editor, and the files the folder holds, beside the course's one
+  chat from the lesson on, where the card of the lesson holds its theory, its
+  task and the buttons «Проверить» and «Пропустить», which call the LLM, and
+  where a question is a message. «Продолжить урок» of the course's page
+  leads to it, and with no lesson open asks the LLM for one first.
 - **Editor**: any, the learner's own (entry 31 of the decision log). The
   learner edits files in the course's `workspace/`. There is no editor
   extension and no IDE in the browser: the lesson's page says where the

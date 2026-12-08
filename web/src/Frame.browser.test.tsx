@@ -166,7 +166,7 @@ describe('Frame in the browser', () => {
         expect(getComputedStyle(named('Открыть панель')).color).toBe(textColour);
     });
 
-    it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page', async () => {
+    it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page and lesson', async () => {
         const background = () => getComputedStyle(named('Мои курсы')).backgroundColor;
         renderFrame();
         const link = named('Мои курсы');
@@ -183,6 +183,10 @@ describe('Frame in the browser', () => {
         expect(named('Мои курсы').getAttribute('aria-current')).toBe('page');
         cleanup();
         renderFrame({ screen: { kind: 'course', id: 'a' } });
+        expect(background()).toBe(hoverColour);
+        expect(named('Мои курсы').getAttribute('aria-current')).toBeNull();
+        cleanup();
+        renderFrame({ screen: { kind: 'lesson', id: 'a' } });
         expect(background()).toBe(hoverColour);
         expect(named('Мои курсы').getAttribute('aria-current')).toBeNull();
         cleanup();
@@ -267,6 +271,16 @@ describe('Frame in the browser', () => {
         for (const link of links) {
             expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         }
+    });
+
+    it('marks the course of the lesson current under «Недавние»', async () => {
+        renderFrame({
+            screen: { kind: 'lesson', id: 'a' },
+            readCourses: async () => [{ id: 'a', name: 'Go', created: '', changed: '', routed: true }],
+        });
+        await userEvent.click(named('Открыть панель'));
+        const [link] = await within(screen.getByRole('region', { name: 'Недавние' })).findAllByRole('link');
+        expect(link?.getAttribute('aria-current')).toBe('page');
     });
 
     it('says so under «Недавние» when the courses cannot be read', async () => {

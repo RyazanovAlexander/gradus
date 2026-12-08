@@ -4,8 +4,8 @@
 // and «Недавние», the courses, those changed last first. The screen's own content, its <main>,
 // comes as the children, and `screen` says which screen it is.
 //
-// «Мои курсы» leads to the list of the courses. It is lit on the rail on the list and on a course's
-// page, and in the panel on the list, as the mockup draws it. «Наборы» has no screen yet: it is
+// «Мои курсы» leads to the list of the courses. It is lit on the rail on the list, on a course's
+// page and on its lesson, and in the panel on the list, as the mockup draws it. «Наборы» has no screen yet: it is
 // shown, takes the focus and has its tooltip, and does nothing — a button marked aria-disabled,
 // drawn in the secondary colour, which becomes a link when its screen comes.
 import {
@@ -62,9 +62,9 @@ export function Frame({
     // One tooltip at a time: the pointer's, or else the focus's.
     const tip = dismissed ? null : (hovered ?? focused);
     const lit = (item: Item) => hovered === item || focused === item;
-    // «Мои курсы» on the rail is lit on the list of the courses and on a course's page, as the mockup
-    // draws them; the chat of a course and the start screen leave it unlit.
-    const inCourses = screen.kind === 'courses' || screen.kind === 'course';
+    // «Мои курсы» on the rail is lit on the list of the courses, on a course's page and on its
+    // lesson, as the mockup draws them; the chat of a course and the start screen leave it unlit.
+    const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
 
     useEffect(() => {
         if (focusRing.current !== null) {
@@ -263,7 +263,7 @@ function Recent({ screen, readCourses }: { screen: Screen; readCourses: ReadCour
         };
     }, [readCourses]);
 
-    const open = screen.kind === 'course' || screen.kind === 'chat' ? screen.id : null;
+    const open = screen.kind === 'course' || screen.kind === 'chat' || screen.kind === 'lesson' ? screen.id : null;
     const listed = courses.kind === 'ready' && courses.courses.length > 0 ? courses.courses : null;
     return (
         <section className={listed ? 'recent recent-listed' : 'recent'} aria-labelledby={title}>

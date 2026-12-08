@@ -4,12 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     answerWidget,
+    askLesson,
     CourseNotFound,
     confirmGoal,
     createCourse,
     getCourse,
+    getLessonFiles,
     getRoute,
     listCourses,
+    NoLesson,
     ServerError,
     type StreamEvent,
     sendMessage,
@@ -68,14 +71,25 @@ describe('getRoute', () => {
             { node: 'b', title: 'Паттерны', area: true, after: ['a'] },
             { node: 'c', title: 'sync.Cond', after: ['a'], from: 'a' },
         ],
+        lesson: {
+            seq: 12,
+            node: 'a',
+            title: 'тест падает',
+            dir: 'lessons/01',
+            theory: 'Т',
+            task: 'З',
+            path: '/home/l/courses/x/workspace/lessons/01',
+        },
+        begun: true,
     };
 
     it('reads the route of the course by its id', async () => {
         const fetch = answer(200, route);
         await expect(getRoute('../x')).resolves.toEqual(route);
         expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/route');
-        answer(200, { goal: null, nodes: [] });
-        await expect(getRoute('x')).resolves.toEqual({ goal: null, nodes: [] });
+        const none = { goal: null, nodes: [], lesson: null, begun: false };
+        answer(200, none);
+        await expect(getRoute('x')).resolves.toEqual(none);
     });
 
     it('takes no answer of another shape', async () => {
@@ -90,7 +104,14 @@ describe('getRoute', () => {
             { goal: null, nodes: [{ node: 'a', title: 'A', after: 'b' }] },
             { goal: null, nodes: [{ node: 'a', title: 'A', from: 1 }] },
             { goal: null, nodes: [{ node: 'a', title: 'A', said: 1 }] },
-        ]) {
+            { goal: null, nodes: [], lesson: null },
+            { goal: null, nodes: [], begun: false },
+            { goal: null, nodes: [], lesson: { ...route.lesson, seq: '12' }, begun: true },
+            { goal: null, nodes: [], lesson: { ...route.lesson, path: null }, begun: true },
+            { goal: null, nodes: [], lesson: 1, begun: true },
+        ].map((body) =>
+            body !== null && !('begun' in body) && !('lesson' in body) ? { ...body, lesson: null, begun: false } : body,
+        )) {
             answer(200, body);
             await expect(getRoute('x')).rejects.toBeInstanceOf(ServerError);
         }
@@ -133,7 +154,7 @@ describe('getCourse', () => {
 
 describe('listCourses', () => {
     const listed = [
-        { ...course, changed: '2026-12-08T16:00:00+03:00', routed: true },
+        { ...course, changed: '2026-12-08T16:00:00+03:00', routed: true, current: 'Горутины', begun: true },
         {
             ...course,
             id: '2026-12-08-153012-aaaa',
@@ -166,6 +187,8 @@ describe('listCourses', () => {
             [{ ...course, changed: 1, routed: true }],
             [{ ...course, changed: course.created, routed: 'yes' }],
             [{ ...course, changed: course.created, routed: false, broken: 1 }],
+            [{ ...course, changed: course.created, routed: true, current: 1 }],
+            [{ ...course, changed: course.created, routed: true, begun: 'yes' }],
         ]) {
             answer(200, body);
             await expect(listCourses()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
@@ -334,5 +357,59 @@ describe('watchCourse', () => {
         expect(source.closed).toBe(false);
         stop();
         expect(source.closed).toBe(true);
+    });
+});
+
+describe('askLesson', () => {
+    it('posts {} to the course and returns the entry written, and says a refusal as a message does', async () => {
+        const asked = { seq: 9, at: '2026-12-08T15:31:00.000+03:00', by: 'learner', type: 'lesson.asked', data: {} };
+        const fetch = answer(201, asked);
+        await expect(askLesson('../x')).resolves.toEqual(asked);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/lesson', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+        });
+        answer(409, { error: 'a lesson is open' });
+        await expect(askLesson('x')).rejects.toBeInstanceOf(TutorBusy);
+    });
+});
+
+describe('getLessonFiles', () => {
+    const files = { lesson: 12, files: [{ path: 'task.md', size: 312 }], more: 0, missing: false };
+
+    it('reads the files of the open lesson of the course by its id', async () => {
+        const fetch = answer(200, files);
+        await expect(getLessonFiles('../x')).resolves.toEqual(files);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/lesson/files');
+    });
+
+    it('takes no answer of another shape', async () => {
+        for (const body of [
+            null,
+            { ...files, lesson: '12' },
+            { ...files, more: null },
+            { ...files, missing: 'no' },
+            { ...files, files: {} },
+            { ...files, files: [null] },
+            { ...files, files: [{ path: 'a' }] },
+            { ...files, files: [{ path: 1, size: 1 }] },
+        ]) {
+            answer(200, body);
+            await expect(getLessonFiles('x')).rejects.toMatchObject({ status: 200 });
+        }
+    });
+
+    it('says that no lesson is open, and that the course is not there, apart from other failures', async () => {
+        answer(409, { error: 'no lesson is open' });
+        const closed = getLessonFiles('x');
+        await expect(closed).rejects.toBeInstanceOf(NoLesson);
+        await expect(closed).rejects.toMatchObject({ status: 409, message: 'no lesson is open' });
+        answer(404, 'not found');
+        await expect(getLessonFiles('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(500, { error: 'the folder of the lesson: is a link' });
+        const failed = getLessonFiles('x');
+        await expect(failed).rejects.not.toBeInstanceOf(NoLesson);
+        await expect(failed).rejects.toMatchObject({ status: 500, message: 'the folder of the lesson: is a link' });
     });
 });

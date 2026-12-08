@@ -5,11 +5,12 @@
 // Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entry 26): «Новый курс»
 // leads to the start screen, whose request creates a course (entry 28), while there is no dialog «Новый
 // курс»; there is no pinning, no search, no sorting and no menu of a course, so the courses are one
-// grid with no sections; a card's second line and its icon say where the course is — its route
-// before the first lesson, «Вы ещё не начинали», or its goal still settled in its chat, «Цель
-// уточняется в чате»; a card opens the course where it opens (entry 32); the points of the list with
-// no course promise practice in the learner's own editor (entry 31) and a check by running where it
-// can be run (entry 32).
+// grid with no sections; a card's second line and its icon say where the course is — the node of its
+// open lesson, «Вы здесь: «…»», as the mockup has it; between lessons, «Следующий урок — по
+// маршруту»; its route before the first lesson, «Вы ещё не начинали»; or its goal still settled in
+// its chat, «Цель уточняется в чате»; a card opens the course where it opens (entry 32); the
+// points of the list with no course promise practice in the learner's own editor (entry 31) and a
+// check by running where it can be run (entry 32).
 import { type ReactNode, useEffect, useState } from 'react';
 
 import './courses.css';
@@ -88,9 +89,13 @@ export function Courses({ readCourses = listCourses }: { readCourses?: ReadCours
 function Card({ course }: { course: ListedCourse }) {
     const line = course.broken
         ? 'Не удалось прочитать курс'
-        : course.routed
-          ? 'Вы ещё не начинали'
-          : 'Цель уточняется в чате';
+        : course.current
+          ? `Вы здесь: «${course.current}»`
+          : course.routed && course.begun
+            ? 'Следующий урок — по маршруту'
+            : course.routed
+              ? 'Вы ещё не начинали'
+              : 'Цель уточняется в чате';
     return (
         <a className="courses-card" href={openingPath(course)}>
             <span className={course.routed ? 'courses-mark courses-mark-routed' : 'courses-mark'}>

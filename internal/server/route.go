@@ -13,6 +13,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
 // courseRoute is what the course's page shows (DECISIONS.md, entry 32): the confirmed goal, the
@@ -56,17 +57,42 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 		out.Goal = &goal
 	}
 	if open, ok := lessons.Open(); ok {
-		workspace := course.WorkspacePath(tu.Store().Folder(id))
-		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(workspace, filepath.FromSlash(open.Dir))}
+		folder := course.WorkspacePath(tu.Store().Folder(id))
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir))}
 	}
 	return out, nil
 }
 
-// routeCourse adds the course's route for the interface, and the two pages of a course: the
-// course's page at /courses/{id}, and its chat at /courses/{id}/chat. Both are the page of the
-// build, as at /, which shows the one its path names. A course with no node in its route has no
-// page yet: it opens its chat (entry 32), wherever it is opened from; so does one whose route
-// cannot be read.
+// lessonFiles is what the lesson's screen shows of the open lesson's folder: the seq of the call
+// that opened the lesson, and the folder's files, as workspace.Files lists them.
+type lessonFiles struct {
+	Lesson int64 `json:"lesson"`
+	workspace.Listing
+}
+
+// filesOf lists the files of the course's open lesson, or fails with lesson.ErrClosed when none is
+// open. The folder is read as read_file reads: no link is followed, nothing outside the workspace
+// is reached.
+func filesOf(tu *tutor.Tutor, id string) (lessonFiles, error) {
+	got, err := routeOf(tu, id)
+	if err != nil {
+		return lessonFiles{}, err
+	}
+	if got.Lesson == nil {
+		return lessonFiles{}, lesson.ErrClosed
+	}
+	listing, err := workspace.Files(course.WorkspacePath(tu.Store().Folder(id)), got.Lesson.Dir, workspace.FilesLimit)
+	if err != nil {
+		return lessonFiles{}, fmt.Errorf("the folder of the lesson of the course %s: %w", id, err)
+	}
+	return lessonFiles{Lesson: got.Lesson.Seq, Listing: listing}, nil
+}
+
+// routeCourse adds the course's route for the interface, the files of its open lesson, and the
+// three pages of a course: the course's page at /courses/{id}, its lesson at /courses/{id}/lesson,
+// and its chat at /courses/{id}/chat. Each is the page of the build, as at /, which shows the one
+// its path names. A course with no node in its route has no page and no lesson yet: it opens its
+// chat (entry 32), wherever it is opened from; so does one whose route cannot be read.
 func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses/{id}/route", func(w http.ResponseWriter, r *http.Request) {
 		got, err := routeOf(tu, r.PathValue("id"))
@@ -76,7 +102,15 @@ func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 		}
 		writeJSON(w, http.StatusOK, got)
 	})
-	mux.HandleFunc("GET /courses/{id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/courses/{id}/lesson/files", func(w http.ResponseWriter, r *http.Request) {
+		got, err := filesOf(tu, r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, got)
+	})
+	routed := func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		got, err := routeOf(tu, id)
 		switch {
@@ -90,7 +124,9 @@ func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 			return
 		}
 		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
-	})
+	}
+	mux.HandleFunc("GET /courses/{id}", routed)
+	mux.HandleFunc("GET /courses/{id}/lesson", routed)
 	mux.HandleFunc("GET /courses/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := tu.Store().Get(r.PathValue("id")); errors.Is(err, course.ErrNotFound) {
 			http.NotFound(w, r)

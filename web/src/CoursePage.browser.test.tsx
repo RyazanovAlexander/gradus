@@ -1,13 +1,13 @@
 // The course's page in Chromium, in the frame of the screens: the way back, the name and the goal,
-// the way to the chat, the block of the lesson, and the route — its counts, its legend and its graph,
-// each node and arrow where graph.ts puts it, with the look of draft/mockup/CourseHome.dc.html; and
-// what it says when the course is not there, cannot be read or has no route. The server is the
-// test's own.
+// the way to the chat, the block of the lesson in each of its states and «Продолжить урок», and the
+// route — its counts, its legend and its graph, each node and arrow where graph.ts puts it, with the
+// look of draft/mockup/CourseHome.dc.html; and what it says when the course is not there, cannot be
+// read or has no route. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { type Course, CourseNotFound, type Route } from './api';
+import { type Course, CourseNotFound, type Entry, type Route, TutorBusy } from './api';
 import { CoursePage } from './CoursePage';
 import css from './course.css?raw';
 import { Frame } from './Frame';
@@ -45,20 +45,40 @@ const route: Route = {
         },
         { node: 'cond', title: 'sync.Cond', after: ['sync'], from: 'sync' },
     ],
+    lesson: null,
+    begun: false,
 };
+
+/** The open lesson, on the node «sync: Mutex, WaitGroup». */
+const open = {
+    seq: 12,
+    node: 'sync',
+    title: 'тест падает под детектором гонок',
+    dir: 'lessons/01',
+    theory: 'Т',
+    task: 'З',
+    path: '/home/l/courses/x/workspace/lessons/01',
+};
+
+/** The entry the server writes for «Продолжить урок». */
+const asked: Entry = { seq: 20, at: course.created, by: 'learner', type: 'lesson.asked', data: {} };
 
 const renderPage = ({
     readCourse = async () => course,
     readRoute = async () => route,
     open = vi.fn(),
+    ask = vi.fn(async () => asked),
+    go = vi.fn(),
 }: {
     readCourse?: (id: string) => Promise<Course>;
     readRoute?: (id: string) => Promise<Route>;
     open?: (path: string) => void;
+    ask?: (id: string) => Promise<Entry>;
+    go?: (path: string) => void;
 } = {}) =>
     render(
         <Frame>
-            <CoursePage id={course.id} readCourse={readCourse} readRoute={readRoute} open={open} />
+            <CoursePage id={course.id} readCourse={readCourse} readRoute={readRoute} open={open} ask={ask} go={go} />
         </Frame>,
     );
 
@@ -82,17 +102,113 @@ describe('CoursePage in the browser', () => {
         expect(getComputedStyle(chat).color).toBe('rgb(242, 184, 102)');
     });
 
-    it('says that there is no lesson yet, and mutes «Продолжить урок»', async () => {
-        renderPage();
+    it('says that there is no lesson yet, and «Продолжить урок» asks the tutor for one and opens the lesson', async () => {
+        const ask = vi.fn(async () => asked);
+        const go = vi.fn();
+        renderPage({ ask, go });
         const lesson = await screen.findByRole('region', { name: 'Текущий урок' });
         expect(within(lesson).getByText('Вы ещё не начинали').checkVisibility()).toBe(true);
         expect(within(lesson).getByRole('heading', { level: 2, name: 'Первый урок' }).checkVisibility()).toBe(true);
         expect(within(lesson).getByText('Тьютор выберет его по маршруту').checkVisibility()).toBe(true);
         const button = within(lesson).getByRole('button', { name: 'Продолжить урок' });
-        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-disabled')).toBeNull();
         const look = getComputedStyle(button);
-        expect([look.backgroundColor, look.color]).toEqual(['rgb(35, 39, 46)', 'rgb(163, 171, 182)']);
+        expect([look.backgroundColor, look.color]).toEqual(['rgb(242, 184, 102)', 'rgb(15, 17, 20)']);
         expect(button.getBoundingClientRect().height).toBe(48);
+        button.click();
+        await vi.waitFor(() => expect(go).toHaveBeenCalledWith(`/courses/${course.id}/lesson`));
+        expect(ask).toHaveBeenCalledExactlyOnceWith(course.id);
+    });
+
+    it('says between lessons that the last one is closed, and asks for the next', async () => {
+        const go = vi.fn();
+        renderPage({ readRoute: async () => ({ ...route, begun: true }), go });
+        const lesson = await screen.findByRole('region', { name: 'Текущий урок' });
+        expect(within(lesson).getByText('Урок закрыт').checkVisibility()).toBe(true);
+        expect(within(lesson).getByRole('heading', { level: 2, name: 'Следующий урок' }).checkVisibility()).toBe(true);
+        expect(within(lesson).getByText('Тьютор выберет его по маршруту').checkVisibility()).toBe(true);
+        within(lesson).getByRole('button', { name: 'Продолжить урок' }).click();
+        await vi.waitFor(() => expect(go).toHaveBeenCalledWith(`/courses/${course.id}/lesson`));
+    });
+
+    it('opens the lesson that was opened since the page was read, and says that the tutor is still answering', async () => {
+        const go = vi.fn();
+        let lesson: Route['lesson'] = null;
+        const readRoute = vi.fn(async () => ({ ...route, lesson, begun: lesson !== null }));
+        const ask = vi.fn(async (): Promise<Entry> => {
+            throw new TutorBusy(409, 'the tutor is still answering');
+        });
+        renderPage({ readRoute, ask, go });
+        const block = await screen.findByRole('region', { name: 'Текущий урок' });
+        within(block).getByRole('button', { name: 'Продолжить урок' }).click();
+        const said = await within(block).findByRole('alert');
+        expect(said.textContent).toBe('Тьютор ещё отвечает в чате: нажмите, когда он закончит.');
+        expect(getComputedStyle(said).color).toBe('rgb(255, 155, 143)');
+        expect(go).not.toHaveBeenCalled();
+        lesson = open;
+        within(block).getByRole('button', { name: 'Продолжить урок' }).click();
+        await vi.waitFor(() => expect(go).toHaveBeenCalledWith(`/courses/${course.id}/lesson`));
+        expect(within(block).queryByRole('alert')).toBeNull();
+    });
+
+    it('says that the lesson could not be asked for', async () => {
+        const go = vi.fn();
+        renderPage({
+            ask: async () => {
+                throw new Error('the server answered 502');
+            },
+            go,
+        });
+        const block = await screen.findByRole('region', { name: 'Текущий урок' });
+        within(block).getByRole('button', { name: 'Продолжить урок' }).click();
+        expect((await within(block).findByRole('alert')).textContent).toBe(
+            'Не удалось попросить урок. Попробуйте ещё раз.',
+        );
+        expect(go).not.toHaveBeenCalled();
+    });
+
+    it('shows the open lesson, leads to it, and draws its node «вы здесь», counted in none', async () => {
+        const ask = vi.fn(async () => asked);
+        renderPage({ readRoute: async () => ({ ...route, lesson: open, begun: true }), ask });
+        const block = await screen.findByRole('region', { name: 'Текущий урок' });
+        expect(within(block).getByText('Вы остановились на уроке').checkVisibility()).toBe(true);
+        expect(within(block).getByRole('heading', { level: 2, name: 'sync: Mutex, WaitGroup' }).checkVisibility()).toBe(
+            true,
+        );
+        expect(within(block).getByText('Задача в работе: тест падает под детектором гонок').checkVisibility()).toBe(
+            true,
+        );
+        const link = within(block).getByRole('link', { name: 'Продолжить урок' });
+        expect(link.getAttribute('href')).toBe(`/courses/${course.id}/lesson`);
+        const look = getComputedStyle(link);
+        expect([look.backgroundColor, look.color, look.textDecorationLine]).toEqual([
+            'rgb(242, 184, 102)',
+            'rgb(15, 17, 20)',
+            'none',
+        ]);
+        expect(link.getBoundingClientRect().height).toBe(48);
+        expect(ask).not.toHaveBeenCalled();
+        const here = node('sync: Mutex, WaitGroup');
+        expect(here.textContent).toBe('sync: Mutex, WaitGroupвы здесь');
+        const drawn = getComputedStyle(here);
+        expect([drawn.backgroundColor, drawn.borderTopWidth, drawn.borderTopColor]).toEqual([
+            'rgb(46, 38, 22)',
+            '3px',
+            'rgb(242, 184, 102)',
+        ]);
+        expect(here.querySelector('svg circle')).not.toBeNull();
+        expect(getComputedStyle(within(here).getByText('вы здесь')).color).toBe('rgb(242, 184, 102)');
+        expect(
+            screen.getByText('Подтверждено делом: 0 · со слов: 0 · впереди: 2 узла и 1 крупная тема'),
+        ).not.toBeNull();
+    });
+
+    it('names the open lesson by its task when its node is not in the route', async () => {
+        renderPage({ readRoute: async () => ({ ...route, lesson: { ...open, node: 'gone' }, begun: true }) });
+        const block = await screen.findByRole('region', { name: 'Текущий урок' });
+        expect(
+            within(block).getByRole('heading', { level: 2, name: 'тест падает под детектором гонок' }),
+        ).not.toBeNull();
     });
 
     it('counts the route and draws the legend of the mockup', async () => {
@@ -171,7 +287,7 @@ describe('CoursePage in the browser', () => {
 
     it('opens the chat when the course has no route', async () => {
         const open = vi.fn();
-        renderPage({ readRoute: async () => ({ goal: null, nodes: [] }), open });
+        renderPage({ readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: false }), open });
         await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     });
@@ -194,7 +310,9 @@ describe('CoursePage in the browser', () => {
     });
 
     it('draws a route with no goal confirmed with a finish of its title alone', async () => {
-        renderPage({ readRoute: async () => ({ goal: null, nodes: [{ node: 'a', title: 'A' }] }) });
+        renderPage({
+            readRoute: async () => ({ goal: null, nodes: [{ node: 'a', title: 'A' }], lesson: null, begun: false }),
+        });
         const finish = (await screen.findByText('Финиш: что вы будете уметь')).closest('.course-finish') as HTMLElement;
         expect(finish.textContent).toBe('Финиш: что вы будете уметь');
         expect(screen.queryByText(/^Цель:/)).toBeNull();

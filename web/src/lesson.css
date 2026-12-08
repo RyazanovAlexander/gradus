@@ -1,0 +1,228 @@
+/*
+ * The look of the lesson's screen: the styles of draft/mockup/Course.dc.html for its top line and
+ * the switch «Чат», value for value, with the colours of frame.css; the chat beside it is chat.css's
+ * .chat-side. Where the mockup draws the IDE, the lesson's folder takes the look of the IDE's list of
+ * files — the label of «workspace», the monospace lines on #14171B —, by the owner's decision: no IDE
+ * (DECISIONS.md, entry 31). The screen is the window's height, and its two columns scroll apart: the
+ * chat's field stays at its bottom, as on the chat's page, a departure of the owner's.
+ */
+
+.lesson {
+    flex: 999 1 320px;
+    min-width: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-head {
+    box-sizing: border-box;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.lesson-back {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    color: var(--text);
+}
+
+.lesson-names {
+    flex-grow: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-course {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.lesson-title {
+    margin: 0;
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+}
+
+/* «Чат»: light while the chat is shown, outlined while it is hidden. */
+.lesson-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--outline);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.lesson-toggle[aria-pressed="true"] {
+    background: var(--text);
+    color: var(--page);
+}
+
+/*
+ * One row, not wrapped as the mockup's: a row that wraps is as high as its highest column, and the
+ * chat would grow past the window, its field with it. Held to the window, each column scrolls.
+ */
+.lesson-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+}
+
+.lesson-main {
+    flex: 999 1 480px;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lesson-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+/* The lesson's folder: its path to copy, the line that says what to do with it, and its files. */
+.lesson-folder {
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lesson-label {
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.lesson-path-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.lesson-path,
+.lesson-files {
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: #14171b;
+    border: 1px solid var(--border);
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.lesson-path {
+    flex: 1 1 320px;
+    min-width: 0;
+    padding: 11px 14px;
+    overflow-wrap: anywhere;
+}
+
+.lesson-copy {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--outline);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.lesson-hint {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.lesson-files {
+    margin: 0;
+    padding: 12px 0;
+    list-style: none;
+}
+
+.lesson-file {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 16px;
+}
+
+.lesson-file-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.lesson-file-size {
+    flex-shrink: 0;
+    color: #8f98a4;
+}
+
+.lesson-file-more {
+    color: var(--text-secondary);
+}
+
+/* No lesson open: what the course's page says between lessons, and «Продолжить урок». */
+.lesson-closed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.lesson-closed-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.lesson-continue {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--accent);
+    color: var(--page);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lesson-failure {
+    margin: 0;
+    color: #ff9b8f;
+}

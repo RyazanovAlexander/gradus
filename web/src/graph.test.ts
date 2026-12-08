@@ -233,11 +233,29 @@ describe('kindOf', () => {
         expect(kindOf({ node: 'a', title: 'A', area: true })).toBe('area');
         expect(kindOf({ node: 'a', title: 'A' })).toBe('ahead');
     });
+
+    it('draws the current node, the open lesson’s, over all else', () => {
+        expect(kindOf({ node: 'a', title: 'A', said: true, from: 'b', area: true }, 'a')).toBe('current');
+        expect(kindOf({ node: 'a', title: 'A' }, 'b')).toBe('ahead');
+        expect(kindOf({ node: 'a', title: 'A' }, null)).toBe('ahead');
+        expect(
+            layout(
+                [
+                    { node: 'a', title: 'A' },
+                    { node: 'b', title: 'B', after: ['a'] },
+                ],
+                'b',
+            ).boxes.map((box) => box.kind),
+        ).toEqual(['ahead', 'current']);
+    });
 });
 
 describe('counts', () => {
     it('counts the mockup’s route as the page says it', () => {
         expect(counts(MOCKUP)).toBe('Подтверждено делом: 0 · со слов: 1 · впереди: 6 узлов и 2 крупные темы');
+        // The current node is counted in none of them, as the mockup counts it.
+        expect(counts(MOCKUP, 'memory')).toBe('Подтверждено делом: 0 · со слов: 1 · впереди: 5 узлов и 2 крупные темы');
+        expect(counts(MOCKUP, 'sync')).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 6 узлов и 2 крупные темы');
     });
 
     it('says each count in its form, and leaves out what is not ahead', () => {

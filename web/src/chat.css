@@ -491,3 +491,155 @@
     color: var(--text-secondary);
     cursor: default;
 }
+
+/*
+ * The card of a lesson, as draft/mockup/Course.dc.html draws it: «Урок · текущий узел» in amber over
+ * the node's title, the theory and the task, and «Проверить», amber, and «Пропустить», outlined —
+ * both muted until the check of a lesson is built. A lesson closed says so in the secondary colour.
+ */
+.chat-lesson {
+    padding: 16px;
+    gap: 12px;
+}
+
+.chat-lesson-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.chat-lesson-mark {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.chat-lesson-open {
+    color: var(--accent);
+}
+
+.chat-lesson-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-lesson-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.chat-lesson-check,
+.chat-lesson-skip {
+    min-height: 44px;
+    border-radius: 22px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.chat-lesson-check {
+    padding: 0 20px;
+    border: 0;
+    background: var(--accent);
+    color: var(--page);
+    font-weight: 600;
+}
+
+.chat-lesson-skip {
+    padding: 0 18px;
+    border: 1px solid var(--outline);
+    background: transparent;
+    color: var(--text);
+    font-weight: 500;
+}
+
+.chat-lesson-check[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.chat-lesson-skip[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+/*
+ * The chat beside the lesson, as draft/mockup/Course.dc.html draws it: a narrower column on the
+ * surface of the panel, its items 18 px apart, the learner's bubble and the field smaller than on
+ * the chat's page. The conversation scrolls in its own box, and the field stays under it.
+ */
+.chat-side {
+    flex: 1 1 400px;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 16px;
+    background: #14171b;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.chat-side .chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    gap: 18px;
+}
+
+.chat-side .chat-turn {
+    gap: 18px;
+}
+
+.chat-side .chat-learner {
+    max-width: 90%;
+    padding: 10px 16px;
+}
+
+.chat-side .chat-compose {
+    position: static;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.chat-side .chat-field {
+    padding: 6px 6px 6px 20px;
+    border-radius: 28px;
+}
+
+.chat-side .chat-input {
+    min-height: 44px;
+    font-size: inherit;
+}
+
+.chat-side .chat-send {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+}
+
+/* «Весь разговор»: the way to the whole conversation, over the lesson's part of it. */
+.chat-whole {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.chat-whole:hover {
+    color: #ffd08a;
+}
+
+/* «Чат» hides the chat beside the lesson, and keeps it: what is typed in its field stays. */
+.chat-side[hidden] {
+    display: none;
+}

@@ -13,6 +13,8 @@
 // the tutor to build the route, or asks to change with «Изменить», which opens the field of the
 // chat; the draft confirmed says so; a draft a later one replaced says that. The line «Набор» of
 // the mockup is not drawn while there are no kits.
+//
+// The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard).
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
@@ -23,6 +25,7 @@ import {
     type ChoiceAnswer,
     type ChoiceInput,
     type GoalInput,
+    type LessonInput,
     MAX_TEXT,
     type ScaleAnswer,
     type ScaleInput,
@@ -466,6 +469,44 @@ export function GoalCard({
                 <p role="alert" className="chat-card-error">
                     {failure}
                 </p>
+            )}
+        </section>
+    );
+}
+
+/**
+ * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: «Урок ·
+ * текущий узел» and the title of the lesson's node, its theory and its task, drawn as the tutor's
+ * text is, and «Проверить» and «Пропустить», which are muted until the check of a lesson is built. A
+ * lesson no longer open — replaced by another, or closed by a change of the route — says «Урок ·
+ * закрыт», with no buttons, by the owner's decision.
+ */
+export function LessonCard({ lesson, title, open }: { lesson: LessonInput; title: string; open: boolean }) {
+    return (
+        <section className="chat-card chat-lesson" aria-label="Урок">
+            <div className="chat-lesson-head">
+                <div className={open ? 'chat-lesson-mark chat-lesson-open' : 'chat-lesson-mark'}>
+                    {open ? 'Урок · текущий узел' : 'Урок · закрыт'}
+                </div>
+                <h2 className="chat-card-title">{title}</h2>
+            </div>
+            <div className="chat-lesson-text">
+                <b>Теория.</b>
+                {` ${lesson.theory}`}
+            </div>
+            <div className="chat-lesson-text">
+                <b>Задача.</b>
+                {` ${lesson.task}`}
+            </div>
+            {open && (
+                <div className="chat-lesson-actions">
+                    <button type="button" className="chat-lesson-check" aria-disabled="true">
+                        Проверить
+                    </button>
+                    <button type="button" className="chat-lesson-skip" aria-disabled="true">
+                        Пропустить
+                    </button>
+                </div>
             )}
         </section>
     );

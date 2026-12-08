@@ -23,13 +23,16 @@ const ROW = 112;
 const HEIGHT = 64;
 
 /**
- * How a node is drawn, from what the projection keeps of it: what is known of the learner on it
- * first, then where it came from, then its size. A verdict and the current node come with the
- * lesson and its check.
+ * How a node is drawn, from what the projection keeps of it: the current node — the open lesson's —
+ * over all else, as the mockup draws «вы здесь»; then what is known of the learner on it, then where
+ * it came from, then its size. A verdict comes with the check of the lesson.
  */
-export type Kind = 'said' | 'added' | 'area' | 'ahead';
+export type Kind = 'current' | 'said' | 'added' | 'area' | 'ahead';
 
-export function kindOf(node: RouteNode): Kind {
+export function kindOf(node: RouteNode, current: string | null = null): Kind {
+    if (node.node === current) {
+        return 'current';
+    }
     if (node.said) {
         return 'said';
     }
@@ -95,7 +98,7 @@ function ordered(nodes: RouteNode[]): RouteNode[] {
     return out;
 }
 
-export function layout(nodes: RouteNode[]): Layout {
+export function layout(nodes: RouteNode[], current: string | null = null): Layout {
     const place = new Map<string, Place>();
     const taken = new Set<string>();
     // The narrow cells an arrow from the side crosses, which no node takes after it.
@@ -190,7 +193,7 @@ export function layout(nodes: RouteNode[]): Layout {
         const p = place.get(node.node) as Place;
         const box: Box = {
             node,
-            kind: kindOf(node),
+            kind: kindOf(node, current),
             left: (p.side ? sideX.get(p.col) : mainX.get(p.col)) as number,
             top: PAD + p.row * ROW,
             width: p.side ? SIDE : MAIN,
@@ -318,7 +321,7 @@ function drawn(path: Point[]): Omit<Arrow, 'label' | 'added'> {
 }
 
 /** The word for a count, in its form: one, a few, many. */
-function counted(n: number, one: string, few: string, many: string): string {
+export function counted(n: number, one: string, few: string, many: string): string {
     const tens = n % 100;
     const units = n % 10;
     if (tens >= 11 && tens <= 14) {
@@ -332,11 +335,12 @@ function counted(n: number, one: string, few: string, many: string): string {
 
 /**
  * The line of counts over the graph: what the learner proved, what they said, and what is ahead,
- * nodes and large topics apart, each node counted as it is drawn. Counts, not a percentage: the far topics are not split into nodes
- * yet (draft/mockup/README.md, "The course's page").
+ * nodes and large topics apart, each node counted as it is drawn; the current node is in none, as
+ * the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
+ * (draft/mockup/README.md, "The course's page").
  */
-export function counts(nodes: RouteNode[]): string {
-    const kinds = nodes.map(kindOf);
+export function counts(nodes: RouteNode[], current: string | null = null): string {
+    const kinds = nodes.map((node) => kindOf(node, current));
     const said = kinds.filter((kind) => kind === 'said').length;
     const ahead = kinds.filter((kind) => kind === 'ahead' || kind === 'added').length;
     const areas = kinds.filter((kind) => kind === 'area').length;

@@ -3,7 +3,7 @@
 // draft/mockup/Main.dc.html; the field, closed while the tutor answers; what to do about a call that
 // ended without an answer; the share of the subscription; and what it says when the course is not
 // there or cannot be read. The stream and the server are the test's own.
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
@@ -69,7 +69,7 @@ const answered: [Entry, Entry, Entry, Entry] = [
     entry(4, 'call.ended', { call: 2, model: 'm', outcome: 'answered' }),
 ];
 
-const noRoute: Route = { goal: null, nodes: [] };
+const noRoute: Route = { goal: null, nodes: [], lesson: null, begun: false };
 
 const renderChat = ({
     read = async () => course,
@@ -524,7 +524,7 @@ describe('Chat in the browser', () => {
 });
 
 describe('Chat and the course’s route', () => {
-    const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }] };
+    const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }], lesson: null, begun: false };
 
     it('leads to the course’s page from its header once the course has a route, the name still on one line', async () => {
         renderChat({ readRoute: async () => routed });
@@ -612,7 +612,130 @@ describe('Chat and the course’s route', () => {
             entry(6, 'call.started', { cause: 5 }),
         );
         await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
-        expect(readRoute).toHaveBeenCalledTimes(1);
+        // The route is read again at the end of the call, for the cards of the lessons, and the chat
+        // stays where it is.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
         expect(open).not.toHaveBeenCalled();
+    });
+});
+
+describe('Chat and the lessons', () => {
+    const lesson = {
+        node: 'memory',
+        title: 'тест падает под детектором гонок',
+        dir: 'lessons/01',
+        theory: 'Гонка данных — это два обращения к одной переменной.\nЗащищать нужно и чтение.',
+        task: 'Исправьте counter.go.',
+    };
+    const nodes = [{ node: 'memory', title: 'Модель памяти и гонки данных' }];
+    /** The course answered, the learner's ask for a lesson, and the call, 6, that opens it with the call of start_lesson 8. */
+    const opening: Entry[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        entry(7, 'call.message', { call: 6, text: 'Добавил в маршрут узел.' }, 'model'),
+        entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: lesson }, 'model'),
+        entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+    ];
+    const openOn = (seq: number): Route => ({
+        goal: null,
+        nodes,
+        lesson: { seq, ...lesson, path: '/home/l/workspace/lessons/01' },
+        begun: true,
+    });
+
+    it('draws the open lesson as the mockup does: the node, the theory, the task, and the buttons muted', async () => {
+        const s = stream();
+        const readRoute = vi.fn(async () => openOn(8));
+        renderChat({ watch: s.watch, readRoute });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening);
+        await s.give({ kind: 'call', call: 6 });
+        // The route is read again once the tutor has opened the lesson, the stream live.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const mark = await within(card).findByText('Урок · текущий узел');
+        expect(getComputedStyle(mark).color).toBe('rgb(242, 184, 102)');
+        expect(getComputedStyle(mark).fontSize).toBe('13px');
+        expect(within(card).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' })).not.toBeNull();
+        expect(card.textContent).toContain(`Теория. ${lesson.theory}`);
+        expect(card.textContent).toContain(`Задача. ${lesson.task}`);
+        const theory = within(card).getByText(/^Гонка данных/);
+        expect(getComputedStyle(theory).whiteSpace).toBe('pre-wrap');
+        const look = getComputedStyle(card);
+        expect([look.paddingTop, look.rowGap, look.borderTopLeftRadius, look.backgroundColor]).toEqual([
+            '16px',
+            '12px',
+            '16px',
+            'rgb(24, 27, 32)',
+        ]);
+        const check = within(card).getByRole('button', { name: 'Проверить' });
+        const skip = within(card).getByRole('button', { name: 'Пропустить' });
+        for (const button of [check, skip]) {
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.getBoundingClientRect().height).toBe(44);
+            expect(getComputedStyle(button).color).toBe('rgb(163, 171, 182)');
+        }
+        expect(getComputedStyle(check).backgroundColor).toBe('rgb(35, 39, 46)');
+        expect(getComputedStyle(skip).borderTopColor).toBe('rgb(74, 82, 94)');
+        // The ask for the lesson is the learner's turn, not drawn.
+        expect(screen.queryByText('Продолжить урок')).toBeNull();
+    });
+
+    it('says that a lesson no longer open is closed, with no buttons, and names it by its task once its node is gone', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: true }) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening);
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const mark = within(card).getByText('Урок · закрыт');
+        expect(getComputedStyle(mark).color).toBe('rgb(163, 171, 182)');
+        expect(within(card).getByRole('heading', { level: 2, name: lesson.title })).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+    });
+
+    it('closes the field after an ask for a lesson, until the stream says what runs', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(isOpen()).toBe(true));
+        await s.entries(entry(5, 'lesson.asked', {}, 'learner'));
+        expect(isOpen()).toBe(false);
+        await s.entries(entry(6, 'call.started', { cause: 5 }));
+        expect(isOpen()).toBe(false);
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(isOpen()).toBe(true));
+    });
+});
+
+describe('Chat, the route and a lesson in one call', () => {
+    it('opens the page once the call that built the route ends, though it opened a lesson and the first read failed', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let failing = true;
+        const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }], lesson: null, begun: true };
+        const readRoute = vi.fn(async () => {
+            if (failing) {
+                throw new Error('the server answered 502');
+            }
+            return routed;
+        });
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        failing = false;
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        const lesson = { node: 'a', title: 'T', dir: 'd', theory: 'Т', task: 'З' };
+        await s.entries(
+            entry(7, 'call.tool', { call: 6, name: 'start_lesson', input: lesson }, 'model'),
+            entry(8, 'call.result', { call: 6, tool: 7, text: 'open', failed: false }),
+        );
+        // The lesson shown reads the route mid-call: the chat does not take it for the route it opened with.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+        await s.entries(entry(9, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
     });
 });
