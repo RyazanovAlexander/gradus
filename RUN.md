@@ -209,7 +209,7 @@ questions» 1, 2, 5, 7; [docs/DECISIONS.md](docs/DECISIONS.md): записи 7, 
 | [x] | T14 | Провайдер по умолчанию и подставной: интерфейс и адаптер Claude Code | агент | да | T11 |
 | [x] | T20 | Вызов модели в курсе и поток по SSE | агент | да | T13, T14 |
 | [x] | T15 | OpenAI-совместимый адаптер API и выбор флагами | агент | да | T20 |
-| [ ] | T21 | Адаптер API Anthropic Messages | агент | да | T15 |
+| [x] | T21 | Адаптер API Anthropic Messages | агент | да | T15 |
 | [ ] | T16 | Экран чата курса и его сверка с макетом | агент | да | T20 |
 | [ ] | T17 | Виджеты и «Цель курса» | агент | да | T12, T16 |
 | [ ] | T19 | Codex — второй движок по подписке, если запирается | агент | да | T15 |
@@ -246,33 +246,6 @@ questions» 1, 2, 5, 7; [docs/DECISIONS.md](docs/DECISIONS.md): записи 7, 
 - T18 последняя: промпт пробуют на готовом пути, на всех провайдерах.
 
 ### Задачи
-
-#### T21. Адаптер API Anthropic Messages
-
-**Цель.** Ученик с ключом Anthropic или с локальной средой, которая
-отвечает на `/v1/messages`, выбирает `-provider anthropic`, и путь
-работает на нём.
-
-**Сделать.** Адаптер `internal/provider/anthropic` на общей части
-`internal/provider/api` — запрос, поток SSE, отказы и склейка реплик, — как
-`internal/provider/openai`: ключ в `x-api-key`, `anthropic-version`,
-`max_tokens`; события `message_start` (модель), `content_block_delta` с
-`text_delta`, `message_delta` (`stop_reason`), `message_stop`, `ping`,
-`error`. `-provider anthropic` в `cmd/gradus`, base URL по умолчанию —
-`https://api.anthropic.com`. Тесты без сети: сервер `httptest` с потоками
-формата.
-
-**Как проверить.** `just check` зелёный; руками: тот же курс с ключом
-Anthropic владельца, если он есть, или на Ollama через её `/v1/messages`.
-
-**Разделы.** DECISIONS.md: запись 27 и её поправка о первом адаптере API,
-запись 29 — исходы API; `docs/PROVIDERS.md`: «Local models».
-
-**Не делать.** Инструменты — T17. Codex — T19.
-
-**Решить при планировании.** Значение `max_tokens`. Перегрузка — 529 и
-`overloaded_error` в потоке: `failed` или `rate-limited`. Base URL с `/v1`
-или без, как у формата OpenAI.
 
 #### T16. Экран чата курса
 

@@ -163,15 +163,21 @@ func Detail(body []byte, key string) string {
 			said = object.Message
 		}
 	}
-	said = strings.ToValidUTF8(strings.TrimSpace(Redact(said, key)), "�")
-	if len(said) > maxDetail {
+	return Said(said, key)
+}
+
+// Said is a text a server said as a failure keeps it: the key, if the server echoed it, redacted,
+// the text made valid UTF-8 and cut to maxDetail.
+func Said(text, key string) string {
+	text = strings.ToValidUTF8(strings.TrimSpace(Redact(text, key)), "�")
+	if len(text) > maxDetail {
 		cut := maxDetail
-		for !utf8.RuneStart(said[cut]) {
+		for !utf8.RuneStart(text[cut]) {
 			cut--
 		}
-		said = said[:cut] + "…"
+		text = text[:cut] + "…"
 	}
-	return said
+	return text
 }
 
 // Redact is the text with the key, wherever it stands, replaced: what a server says goes into

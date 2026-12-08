@@ -57,7 +57,7 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 		key  string
 		says string
 	}{
-		{[]string{"-provider", "gemini"}, "", `-provider is claude-code or openai, not "gemini"`},
+		{[]string{"-provider", "gemini"}, "", `-provider is claude-code, openai or anthropic, not "gemini"`},
 		{[]string{"-model", "opus"}, "", "-base-url and -model are for a provider of an API, not claude-code"},
 		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "not claude-code"},
 		{[]string{"-provider", "openai"}, "", "-provider openai needs -model NAME"},
@@ -69,6 +69,12 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://me:hunter2@llm.example/v1"}, "", "-base-url https://me:xxxxx@llm.example/v1 holds a name or a password: give the key in GRADUS_API_KEY instead"},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://x.example/openai/v1?api-version=1"}, "", "holds a query or a fragment"},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "https://x.example/v1#a"}, "", "holds a query or a fragment"},
+		{[]string{"-provider", "anthropic"}, "", "-provider anthropic needs -model NAME"},
+		{[]string{"-provider", "anthropic", "-model", "m", "-base-url", "http://localhost:11434/v1"}, "", "-base-url of -provider anthropic is the address before /v1/messages, without /v1: http://localhost:11434"},
+		{[]string{"-provider", "anthropic", "-model", "m", "-base-url", "https://llm.example/anthropic/v1/"}, "", "without /v1: https://llm.example/anthropic\n"},
+		{[]string{"-provider", "anthropic", "-model", "m", "-base-url", "http://localhost:11434/v1/messages"}, "", "without /v1/messages: http://localhost:11434\n"},
+		{[]string{"-provider", "anthropic", "-model", "m", "-base-url", "https://me:hunter2@llm.example/v1"}, "", "holds a name or a password"},
+		{[]string{"-provider", "anthropic", "-model", "m", "-base-url", "http://192.168.1.5:11434"}, "sk-test", "plain http to another machine"},
 	}
 	for _, c := range cases {
 		t.Setenv("GRADUS_API_KEY", c.key)
@@ -95,6 +101,9 @@ func TestTheProviderChosen(t *testing.T) {
 		{choice{name: "openai", model: "qwen3", baseURL: "http://localhost:11434/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://localhost:11434/v1, with the key of GRADUS_API_KEY."},
 		{choice{name: "openai", model: "qwen3", baseURL: "http://[::1]:8080/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://[::1]:8080/v1, with the key of GRADUS_API_KEY."},
 		{choice{name: "openai", model: "qwen3", baseURL: "http://192.168.1.5:11434/v1"}, "openai", "The model is called through openai: qwen3 at http://192.168.1.5:11434/v1, with no key: GRADUS_API_KEY is not set."},
+		{choice{name: "anthropic", model: "claude-opus-5-5", key: "sk-test"}, "anthropic", "The model is called through anthropic: claude-opus-5-5 at https://api.anthropic.com, with the key of GRADUS_API_KEY."},
+		{choice{name: "anthropic", model: "qwen3", baseURL: "http://localhost:11434"}, "anthropic", "The model is called through anthropic: qwen3 at http://localhost:11434, with no key: GRADUS_API_KEY is not set."},
+		{choice{name: "anthropic", model: "m", baseURL: "https://llm.example/v1beta/"}, "anthropic", "The model is called through anthropic: m at https://llm.example/v1beta/, with no key: GRADUS_API_KEY is not set."},
 	}
 	for _, c := range cases {
 		p, line, err := chooseProvider(c.choice)

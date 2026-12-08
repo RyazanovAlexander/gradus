@@ -179,7 +179,7 @@ func (s *stream) take(_, data string) error {
 	if len(c.Error) > 0 && string(c.Error) != "null" {
 		detail := api.Detail([]byte(data), s.key)
 		if detail == "" {
-			detail = api.Redact(string(c.Error), s.key)
+			detail = api.Said(string(c.Error), s.key)
 		}
 		return &provider.FailedError{Detail: "the provider: " + detail}
 	}

@@ -1,8 +1,9 @@
 // Command gradus is the local tutor: it serves its interface to a browser on 127.0.0.1 until it
 // is stopped by Ctrl+C or SIGTERM, keeps the learner's courses in a folder of courses,
 // ~/gradus/courses or the one -courses names, and calls the model in them through the provider
-// -provider names: the learner's own Claude Code by default, or an OpenAI-compatible API at
-// -base-url, asking for -model, with the key of GRADUS_API_KEY if the API needs one.
+// -provider names: the learner's own Claude Code by default, or an API — OpenAI-compatible or of
+// Anthropic's messages — at -base-url, asking for -model, with the key of GRADUS_API_KEY if the
+// API needs one.
 package main
 
 import (
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
@@ -70,9 +72,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
 	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default ~/"+defaultCourses+")")
-	providerFlag := flags.String("provider", claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code, or "+openai.Name+", an OpenAI-compatible API, with the key of "+api.KeyEnv+" if it needs one")
-	baseURLFlag := flags.String("base-url", "", "where the API of -provider "+openai.Name+" is (default "+openai.DefaultBaseURL+"); Ollama's is http://localhost:11434/v1")
-	modelFlag := flags.String("model", "", "the model -provider "+openai.Name+" asks for, by the provider's name of it")
+	providerFlag := flags.String("provider", claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
+	baseURLFlag := flags.String("base-url", "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
+	modelFlag := flags.String("model", "", "the model asked of the API, by the provider's name of it")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK

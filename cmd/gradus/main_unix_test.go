@@ -262,3 +262,36 @@ func TestTheKeyIsTakenFromItsVariable(t *testing.T) {
 		t.Errorf("the journal holds the key:\n%s", journal)
 	}
 }
+
+func TestACourseCallsTheModelThroughAnAPIOfAnthropicsMessages(t *testing.T) {
+	key := new(atomic.Value)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key.Store(r.Header.Get("x-api-key"))
+		if r.URL.Path != "/v1/messages" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\"}}\n\n"+
+			"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Привет!\"}}\n\n"+
+			"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"+
+			"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("GRADUS_API_KEY", "sk-ant-test")
+	lines, journal, _ := aCourse(t, "-provider", "anthropic", "-base-url", server.URL, "-model", "claude-opus-5-5")
+	if want := "The model is called through anthropic: claude-opus-5-5 at " + server.URL + ", with the key of GRADUS_API_KEY."; lines[2] != want {
+		t.Errorf("the third line is %q, want %q", lines[2], want)
+	}
+	for _, want := range []string{`"provider":"anthropic"`, `"text":"Привет!"`, `"model":"claude-opus-5-5"`, `"outcome":"answered"`} {
+		if !strings.Contains(journal, want) {
+			t.Errorf("the journal has no %s:\n%s", want, journal)
+		}
+	}
+	if got := key.Load(); got != "sk-ant-test" {
+		t.Errorf("the request has x-api-key %q", got)
+	}
+	if strings.Contains(journal, "sk-ant-test") {
+		t.Errorf("the journal holds the key:\n%s", journal)
+	}
+}

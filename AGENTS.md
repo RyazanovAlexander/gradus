@@ -15,7 +15,8 @@ the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
 `internal/provider/claudecode`, by default, and an OpenAI-compatible API in
-`internal/provider/openai`, on what the adapters of an API share in
+`internal/provider/openai` and Anthropic's messages in
+`internal/provider/anthropic`, on what the adapters of an API share in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
 `internal/tutor`
 calls the model on the triggers of the chat, with the context put together

@@ -828,6 +828,41 @@ API was built:**
   message. Until gradus gives the model a tool, a call is one request: the
   limit of turns of gradus's own loop comes with the first tool.
 
+**Decided since by the owner, on 2026-12-08, when the adapter of Anthropic's
+messages was built:**
+
+- **The flag** `-provider anthropic`. Its base URL is the address before
+  `/v1/messages`, without `/v1`, as Anthropic's SDKs and the local
+  runtimes' documents name it: by default `https://api.anthropic.com`,
+  Ollama's `http://localhost:11434`. A base URL that ends in `/v1` or in
+  `/v1/messages` is refused when gradus starts, with the address to give
+  instead: it would be called past the endpoint and answer only "not
+  found". Rejected: `/v1`
+  in the base URL, as the OpenAI-compatible format has it — the same flag
+  for both formats, but not the address the learner is given by Anthropic
+  or Ollama.
+- **The request**: the key in `x-api-key`, never in `Authorization`;
+  `anthropic-version: 2026-10-21`, the current version, which the request
+  meets alike on the earlier one, since gradus sends no parameter of
+  sampling; `max_tokens` 16000, which the format requires: room for the
+  thinking of today's models, which counts against it and cannot be
+  switched off on some, and for a short turn of the tutor, well below what
+  any current model allows. Rejected: 64000, which Anthropic advises for a
+  stream, but a new key's limits may be measured by it; 8192, which a
+  model's thinking may spend before the answer. The call's 5 minutes, not
+  the tokens, bound a long turn: at the speed of a large model, 16000
+  tokens take about as long, and a turn that thinks that much ends
+  `timeout`. A model that stops at its limit before any text is told so,
+  not as an answer with no text.
+- **The stream**: the model from `message_start`, the text from the
+  `text_delta` of `content_block_delta`, why it stopped from
+  `message_delta`, the end at `message_stop`. Every other event — `ping`,
+  the bounds of a block, a block of thinking, an event Anthropic adds
+  later — is passed over, as Anthropic's versions ask. `end_turn` is an
+  answer; `max_tokens` and any other reason, `refusal` among them, end the
+  call `failed` with the message written, as with the OpenAI-compatible
+  format.
+
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it.
@@ -1025,6 +1060,12 @@ fills in the frame of the call that entry 27 sets.
   with what the server said. Rejected: the refusal of a key as
   `not-signed-in` and a server not reached as `not-found`, whose advice —
   sign in to the program, install it — is wrong for an API.
+  An API overloaded — Anthropic's 529 or `overloaded_error` in its stream —
+  is `failed` too, decided with the adapter of Anthropic's messages: it is
+  neither the learner's calls nor their quota, and "write again" is the
+  advice that fits. A `rate_limit_error` in the stream is `rate-limited`,
+  as a 429 is. Rejected: an overload as `rate-limited`, whose advice speaks
+  of the account's quota.
 - **The context of a call** is put together from those entries:
   `course.created` and `message.sent` are the learner's turns,
   `call.message` the tutor's; the starts and ends of calls are no turn; an
