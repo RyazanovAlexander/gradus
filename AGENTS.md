@@ -87,7 +87,9 @@ mockup's words and widgets, which leaves what differs in `.screens/`. The design
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside the course's `workspace/`.
+  teacher's allowlist; file writes stay inside the course's `workspace/`;
+  every command runs in the sandbox of the OS, and where there is none it
+  does not run (`docs/DECISIONS.md`, entry 31).
   An engine runs with none of its own tools, only gradus's, in a directory of
   gradus's own; if it shows, or the model uses, any other tool, MCP server
   or plugin than entry 27 accepts, the call is stopped.

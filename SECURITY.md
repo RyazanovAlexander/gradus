@@ -24,8 +24,13 @@ have passed since the report.
 
 gradus runs on the learner's machine and lets a model run commands and write
 files there. By design the model runs only the commands the teacher's
-allowlist names and writes only inside the `workspace/` of the course it
-works in; an engine the learner signed in to, Claude Code or Codex, runs with
+allowlist names and reads and writes files only inside the `workspace/` of
+the course it works in; each command, and the code it runs, runs in a
+sandbox of the OS — Landlock with a seccomp filter on Linux, `sandbox-exec`
+on macOS — with an environment of gradus's own, that writes only in that
+workspace and a cache of gradus's own, reads only those, the toolchain and
+what a program needs to start, and creates no socket, and where there is no
+such sandbox no command runs (entry 31 of `docs/DECISIONS.md`); an engine the learner signed in to, Claude Code or Codex, runs with
 gradus's tools only — and, for Codex, the three tools of its own that read
 the resources of gradus's MCP server, which serves none (entry 27 of
 `docs/DECISIONS.md`) — and with its telemetry switched off; the learner's API
@@ -34,8 +39,15 @@ gradus never touches the credentials of the learner's engines, Claude Code
 or Codex; and the web panel is served to the local machine only. A way
 around any of these is a vulnerability:
 
-- a command run outside the allowlist, or a file written outside the
-  `workspace/` of the course, by the model's output or by a teacher folder;
+- a command run outside the allowlist, or a file read or written outside
+  the `workspace/` of the course, by the model's output or by a teacher
+  folder;
+- a command, or the code it runs, that gets past its sandbox: reads the
+  learner's files beyond the toolchain and the workspace, writes outside the
+  workspace and gradus's cache, reaches the network or a socket file,
+  signals a process outside the sandbox, sees a variable of the learner's
+  environment — an API key among them —, or runs where there is no
+  sandbox;
 - an engine started by gradus with a tool or a plugin that is not gradus's
   or accepted, or with its telemetry on;
 - the learner's API key sent anywhere but to the provider the learner chose,

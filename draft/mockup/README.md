@@ -286,6 +286,13 @@ The finish is a light card, `#ECEEF1`, with the abilities of «Цель курс
 The lesson has no graph: by the owner's word, the graph is on the course's
 page alone.
 
+The IDE is not built: entry 31 of [docs/DECISIONS.md](../../docs/DECISIONS.md)
+decided that the learner writes code in their own editor. Its place on the
+lesson's page — where the task's files lie, what replaces the terminal — is
+a departure from this screen, agreed with the owner when the lesson is
+built. So are the words that promise an IDE: «практика в IDE» of «Мои
+курсы» with no course, «IDE в браузере» of «Наборы».
+
 ### «Наборы» — `Kits.dc.html`
 
 The title, a line that says what a kit is — «Набор — готовая среда для
@@ -315,7 +322,9 @@ the colours, the icon and the words are gradus's own.
 
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
 [docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
-as entry 22, where the IDE stands in the page, as entry 24, the rail and a
+as entry 22, where the IDE stands in the page, as entry 24, until entry 31
+decided otherwise — no kit's container, no IDE, the learner's own editor —,
+the rail and a
 request that is a subject and a goal, as entry 25, a course's state as a
 folder with its journal, as entry 28, the chat with its widgets, the finish
 written down and confirmed and the model finding out the starting level, as
@@ -358,6 +367,14 @@ entry 29, and a note that names the entries the rest puts in question.
 - **No program of gradus on the learner's machine yet**: the container is
   started by one `docker run`. A CLI comes when it is needed.
 
+Decided otherwise on 2026-12-08, entry 31 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md): no kit's container and no
+image for now. gradus is a binary on the learner's machine, the model's
+commands run there in a sandbox of the OS, and the learner writes code in
+their own editor; a kit is a folder in the binary. A kit for an area, its
+registry and the model choosing it stand as above, for when there is more
+than one.
+
 **The interface**
 
 - A rail of icons with tooltips, which opens into a panel; the application's
@@ -366,7 +383,8 @@ entry 29, and a note that names the entries the rest puts in question.
   details are settled in the chat.
 - «Мои курсы» lists the courses; a course opens its page, with the graph from
   top to bottom, the progress and «Продолжить урок».
-- The lesson is the IDE with a chat that can be hidden, and no graph.
+- The lesson is the IDE with a chat that can be hidden, and no graph. Entry
+  31 keeps the chat and drops the IDE: the learner's own editor.
 - The catalogue of kits is named «Наборы».
 
 **Put off by the owner**: which comes first when the two clash, speed or
@@ -382,23 +400,24 @@ the documents take in leaves the table: on 2026-12-07 entry 25 of the
 decision log took the rail and its panel, and a request that is a subject and
 a goal; on 2026-12-08 entries 28 and 29 took several courses, each a folder,
 the finish written down and confirmed, and the starting level, and narrowed
-the rows of the pages and of what the tutor answers to what is left of them.
+the rows of the pages and of what the tutor answers to what is left of them;
+the same day entry 31 took where code runs and where the learner writes it —
+the learner's machine with a sandbox of the OS, their own editor — and with
+it the rows of the kit's container, the IDE in the browser, the model's
+commands in the container and the IDE of the kit, and narrowed the row of
+what is pulled to the clone of a repository.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
-| Everything runs in a container of the kit, whose image holds the toolchain and the IDE | "A teacher is a folder", no image; "a learner needs no container" | entries 9 and 19; DESIGN, principle 5, the diagram of "Architecture", "Layer 4 · Disk", "Stack" (Execution, Teacher), "Development environment", "Out of scope for now" (teacher Docker images) |
-| The IDE is in the browser, part of the kit | Any editor, beside the panel; no editor of gradus's own | entry 10; DESIGN, "Core loop", step 2, and "Layer 1 · Learner" |
 | Pages behind the rail: a page of the course and a lesson | Tabs, Lesson and Route, and the buttons Check and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
 | The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
 | A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
 | The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
-| The image is pulled, and a repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
+| A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
 | The tutor answers «Проверить» and «Пропустить» of a lesson | Called when the learner finishes a task, "Check"; the buttons Check and Skip | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
-| The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside the `workspace/` of the course it works in" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
 | The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
-| The IDE of the kit | "hands-on practice in your own editor" | [README.md](../../README.md) |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.
@@ -456,15 +475,18 @@ entry 7 holds.
 7. **Context.** Where the files and the folder are kept, what the tutor does
    with them, and how a repository is taken: a clone is a network call.
 8. **More than one kit.** The model chooses the kit and the learner confirms
-   it in «Цель курса». The list of courses then cannot live inside one kit's
-   container, and a program on the learner's machine comes back.
-9. **The IDE in the browser.** It stands in an iframe beside the chat, served
-   by the IDE's own server in the kit: entry 24 of
-   [docs/DECISIONS.md](../../docs/DECISIONS.md). Not checked: which server to
-   take, and whether Go's extension is to be had outside Microsoft's
-   marketplace.
-10. **The image.** Built for amd64 and arm64, published, and raised with its
-    versions: a release, which gradus does not have.
+   it in «Цель курса».
+   - Decided on 2026-12-08, entry 31: a kit is a folder in the binary, not a
+     container, and gradus is a program on the learner's machine, so the
+     list of courses lives there.
+   - What is left to decide: the registry of kits, and how the model chooses
+     one.
+9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
+   [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
+   their own editor; the iframe of entry 24 is gone.
+10. **The image.** Decided on 2026-12-08, entry 31: none for now. A container
+    for the model's commands comes back when a subject needs a toolchain the
+    learner cannot install.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
 12. **Not drawn:**
@@ -483,8 +505,8 @@ A sketch for the plan. The owner chooses the order.
 - **The documents first.** `docs/DECISIONS.md` and `docs/DESIGN.md` take in
   what the owner decided, entry by entry, with what was rejected kept; the
   table above is the list. Until then nothing here is built.
-- **The kit `go`**: the image with the toolchain and the IDE, its description
-  as a dev container, the tutor's prompt, the commands it may run.
+- **The kit `go`**: the tutor's prompt and the commands it may run, in a
+  folder of the binary; no image and no IDE (entry 31).
 - **The core**: the journal and the courses' folders, the agent loop, the
   model's contract with its widgets and the mark of where a fact came from,
   the choice of a kit.

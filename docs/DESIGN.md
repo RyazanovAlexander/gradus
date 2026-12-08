@@ -12,14 +12,15 @@ Later the same day the owner agreed an interface mockup,
 [draft/mockup/](../draft/mockup/README.md), and decided with it things this
 document did not hold. On 2026-12-07 it took in what the first screen
 needs: the frame of the interface, the start screen as the first screen and a
-request that is a subject and a goal (entry 25 of the decision log); entry
-24 put the IDE of a lesson in an iframe beside the chat. On 2026-12-08 it
+request that is a subject and a goal (entry 25 of the decision log). On
+2026-12-08 it
 took in what the first conversation with the tutor needs: a course as a
 folder with its journal (entry 28), and the course's chat — what calls the
 model, the widgets, the goal confirmed as the course's finish, the contract
-of a call there (entry 29). It does not hold yet: kits, a container, the IDE
-as part of a kit in place of the learner's own editor, the route as the
-whole graph. The mockup's README lists the places
+of a call there (entry 29), and where code runs: on the learner's machine,
+the model's commands in a sandbox of the OS, the learner's code written in
+their own editor — no kit's container and no IDE in the browser (entry 31).
+It does not hold yet: more than one kit, the route as the whole graph. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
 is not built from.
@@ -68,8 +69,8 @@ route; it stands as it was before the interface mockup.
 
 1. The LLM picks a node of the graph and produces a short piece of theory and a
    task.
-2. The learner solves the task in their own editor. The LLM is not called while
-   they work.
+2. The learner solves the task in their own editor (entry 31 of the decision
+   log). The LLM is not called while they work.
 3. The learner presses a button in the interface. The LLM decides how to
    verify the solution, based on the teacher prompt or on what the learner
    asked for, and gives a verdict.
@@ -113,8 +114,8 @@ default, or through an API (entry 27 of the decision log).
     State writes                 Context assembly          Execution and files
     verdict, graph_ops, lesson   teacher prompt, state,    run, read_file, write_file
         |                        journal, solution             |
-        |  append                     ^                        |  executes
-        v                             |  reads                 v
+        |  append                     ^                        |  executes, in a
+        v                             |  reads                 v  sandbox of the OS
 4 · Disk: state/ and workspace/ in the folder of each course; teacher/ in the binary
     state/                       teacher/                  workspace/ and toolchain
     journal.jsonl, graph.json,   prompt.md, teacher.yaml   task, tests, solution
@@ -137,7 +138,8 @@ The agent loop is the only place where the model runs.
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM.
 - **The lesson and the route**, as they stood before the interface mockup,
-  which puts them in question
+  which puts them in question but for the editor, the learner's own (entry
+  31)
   ([draft/mockup/README.md](../draft/mockup/README.md), "Where the documents
   differ"): tabs, Lesson (theory and task) and Route, next to the editor, and
   the buttons Check and Skip, which call the LLM. The Dialog tab and the
@@ -145,8 +147,10 @@ The agent loop is the only place where the model runs.
 - **Route, not the full graph.** The interface shows what is done, the
   current node, the next two or three nodes and the queue of side branches.
   The far future will be rebuilt anyway, so it is not drawn.
-- **Editor**: any. The learner edits files in the course's `workspace/`.
-  There is no editor extension.
+- **Editor**: any, the learner's own (entry 31 of the decision log). The
+  learner edits files in the course's `workspace/`. There is no editor
+  extension and no IDE in the browser: the lesson's page says where the
+  task's files lie.
 - For subjects without code, the interface also holds the working area (a
   text editor).
 
@@ -184,10 +188,17 @@ The agent loop is the only place where the model runs.
   and in order, as a conversation, with the time of each entry, and today's
   date; nothing else (entry 29 of the decision log).
 - **Execution and files**: `run`, `read_file`, `write_file`. `run` accepts only
-  the commands listed in `teacher.yaml`; `write_file` writes only inside
-  the course's `workspace/` **(proposed)**. Without a container the model
-  executes commands directly on the learner's machine, so this is a safety
-  boundary, not a pedagogical one. The chat has none of them.
+  the commands listed in `teacher.yaml`, with a limit of time; `write_file`
+  and `read_file` reach only inside the course's `workspace/`. There is no
+  container: the model's commands run on the learner's machine, each in a
+  sandbox of the OS — Landlock with a seccomp filter on Linux, `sandbox-exec`
+  on macOS — with an environment of gradus's own and no download, that lets
+  it write only in the workspace and a cache of gradus's own, read only
+  those, the toolchain and what a program needs to start, and create no
+  socket; where there is no sandbox, or Landlock is older than ABI 6, `run`
+  refuses (entries 14 and 31 of the decision log). The allowlist alone would not hold: `go test` runs the code the
+  model wrote. This is a safety boundary, not a pedagogical one. The chat
+  has none of them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
   29); with the route and the lesson, `verdict`, `graph_ops`, `lesson`. What
   the model gives beyond its words to the learner goes only through tool
@@ -201,11 +212,11 @@ The agent loop is the only place where the model runs.
 
 - `teacher/` — the "teacher" is a folder of the repository, embedded into the
   binary (entry 9 of the decision log): `prompt.md` and `teacher.yaml`
-  (allowed commands, paths) **(proposed for `teacher.yaml`)**. Today
+  (allowed commands, paths; entries 14 and 31). Today
   `prompt.md` is the system prompt of a course's chat, the same for every
   subject: until the goal is confirmed no kit is chosen. A subject's base
-  graph, practices and how to verify come with the kit, in question since
-  the interface mockup.
+  graph, practices and how to verify come with the kit: a folder like
+  `teacher/`, not an image (entry 31); more than one kit is still open.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
@@ -216,7 +227,7 @@ The agent loop is the only place where the model runs.
   - `workspace/` — the current task: statement, tests, the learner's
     solution. A course has it once it has a task.
 - The subject's toolchain is installed on the machine (for Go: `go test -race`,
-  `go vet`).
+  `go vet`); no image is pulled (entry 31).
 
 ## State **(proposed, except that state lives in files and the journal, entry 28)**
 
@@ -265,17 +276,17 @@ There is no fixed repetition schedule. In hierarchical subjects, later skills
 depend on earlier ones, so earlier material is revisited naturally. Explicit
 repetition happens when the LLM decides it is needed or when the learner asks.
 
-## Stack **(proposed but for the frontend, the agent loop and the LLM client)**
+## Stack **(proposed but for the frontend, the agent loop, the LLM client, execution and the teacher)**
 
 | Layer | Choice | Alternative and when it is better |
 |---|---|---|
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
-| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
+| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no IDE in the page, the learner's own editor (entry 31) | — |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided for the chat, entry 29:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; later `verdict`, `graph_ops`, `lesson` | Free-form JSON with parsing: more fragile and provider-dependent |
-| Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
+| Execution | **Decided, entry 31:** `os/exec` with a timeout and a command allowlist from the teacher config, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, `sandbox-exec` on macOS —, and no `run` where there is none | A container for the model's commands, once a subject needs a toolchain the learner cannot install, or third-party teachers appear |
 | State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml` | — |
 
@@ -287,7 +298,9 @@ compared with the interface mockup in (entries 24 and 26 of the decision log), g
 versions. It is the
 developer's environment, not part of the product: a learner needs no
 container. When gradus runs inside it, the container is the learner's machine
-and its Go is the subject's toolchain.
+and its Go is the subject's toolchain; the model's commands run in the
+sandbox of entry 31 there too, if Docker's seccomp profile lets Landlock
+through, which is not checked yet.
 
 CI runs the checks inside the stage of the same image that holds their tools.
 How quality is held — the checks, CI, the review that ends every task — is
@@ -301,7 +314,8 @@ off; a done task moves to an archive under `docs/plan/`.
 ## Out of scope for now
 
 - A server, multiple users, a catalog of teachers with an orchestrator.
-- Teacher Docker images or teacher dev containers.
+- Teacher Docker images or teacher dev containers: entry 31 rejects the
+  kit's container for now.
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 
@@ -331,7 +345,8 @@ off; a done task moves to an archive under `docs/plan/`.
    tools there are, what the model returns and what the journal records,
    and, since, the names and schemas of the tools. Still open: how a journal
    longer than the model's context is cut, and the contract of the route and
-   the lesson.
+   the lesson — with it, how a task gets a module outside the standard
+   library when the sandbox downloads nothing (entry 31).
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first
@@ -340,7 +355,7 @@ off; a done task moves to an archive under `docs/plan/`.
    a name and context (entry 28). The widgets are decided by entry 29. Open
    are the button of a kit in «Наборы», a course deleted or archived, the way
    from a course's page back to its chat, the mark of where a fact came from
-   on a node of the route, context, more than one kit, the server of the IDE
-   in the browser, the image, and what is not drawn. Each with its options is in
+   on a node of the route, context, more than one kit, and what is not drawn.
+   Entry 31 decides the IDE and the image: none, the learner's own editor. Each with its options is in
    [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
    comes first, speed or proof, is entry 22 of the decision log.

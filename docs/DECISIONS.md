@@ -21,7 +21,10 @@ the frame of the interface, which replaces part of entry 10; entry 28 holds
 a course as a folder with its journal, which takes in part of entry 12;
 entry 29 holds the course's chat — what calls the model, the widgets, the
 starting level —, which takes in part of entries 7 and 10 and decides entry
-16; entry 30 holds where the courses lie and the shape of the journal. The rest of entries 7, 10 and 12 is still in question.
+16; entry 30 holds where the courses lie and the shape of the journal;
+entry 31 holds where the learner's code and the model's commands run and
+where the learner writes code, which takes in entries 9, 14 and 19, the
+editor of entry 10 and the IDE of entry 24. The rest of entries 7, 10 and 12 is still in question.
 
 ---
 
@@ -156,6 +159,12 @@ holds the tutor's prompt, is not built.
 - The difference with the mockup — a kit in a container, chosen by the model
   — stays as [draft/mockup/README.md](../draft/mockup/README.md) holds it.
 
+**Amended by entry 31.** The kit's container is rejected for now: gradus
+and the subject's toolchain stay on the learner's machine, and a teacher, or
+a kit, is a folder in the binary. The difference with the mockup that the
+last point names is closed for the container; the model choosing a kit stays
+open, with more than one kit.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -183,6 +192,9 @@ them, and what is rejected here, stand.
 widgets, is one of the pages, and the learner's message there calls the
 model: a question or "stuck" needs no button. The tabs, the buttons Check and
 Skip, and the route are still in question.
+
+**Amended by entry 31.** The editor is the learner's own, as above: the
+interface holds no IDE.
 
 ## 11. No fixed repetition schedule — Accepted
 
@@ -227,7 +239,7 @@ The summary goes to the model when a trigger fires.
 **Why.** With only the final code, the model cannot tell a first-try solution
 from a fifteenth attempt, and that is the main signal for reshaping the route.
 
-## 14. Command allowlist for execution — Proposed
+## 14. Command allowlist for execution — Accepted by entry 31
 
 **Decision.** `run` accepts only commands listed in the teacher config.
 `write_file` writes only inside `workspace/`.
@@ -238,6 +250,12 @@ course.
 
 **Amended by entry 28.** Each course has a `workspace/` of its own, and
 `write_file` writes only inside that of the course it works in.
+
+**Accepted and amended by entry 31.** The allowlist and the workspace stand,
+and are not enough alone: an allowed command such as `go test` runs code the
+model wrote. Every command runs in a sandbox of the OS as well, and where
+there is none, `run` refuses. `read_file` reads only inside the workspace,
+as `write_file` writes.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -314,6 +332,11 @@ Go installed in the image.
 
 **Not a sandbox.** The container does not replace the command allowlist of
 entry 14.
+
+**Amended by entry 31.** Nor does it replace the sandbox of the OS that
+entry 31 puts around every command of the model: gradus run in the dev
+container restricts its commands there as on any machine, if Docker's
+seccomp profile lets Landlock through, which is not checked yet.
 
 **Amended by entry 24.** The toolchain stage is to hold Node too, and the
 browser the screens are tested in, so that CI runs the checks of the
@@ -569,6 +592,10 @@ choice is between the server and the SPA; until then the chat draws the
 tutor's text as text (entry 29). The layout of the graph. The
 IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
 open", 9. The widgets, open here at first, are decided by entry 29.
+
+**Amended by entry 31.** A lesson has no IDE: the learner writes in their
+own editor, and the page says where the task's files lie. The iframe and
+the IDE's server are gone; the rejection of an editor in the page stands.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -1563,3 +1590,117 @@ written into the journal later without a change of the format.
 **Not decided here.** Two processes of gradus over one folder of courses,
 and a journal cut off by a crash in the middle of an entry: the debt of the
 plan holds them.
+
+## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted
+
+Decided by the owner on 2026-12-08, before the lesson was built: where the
+code of a lesson runs, where the commands of the model run, and where the
+learner writes code. It settles what the interface mockup put in question in
+entries 9, 14 and 19, and the editor of entries 10 and 24
+([draft/mockup/README.md](../draft/mockup/README.md), "Where the documents
+differ").
+
+**Decision.**
+
+- **gradus runs on the learner's machine**, as one binary, as now. There is
+  no container of a kit and no image to build, publish or pull: a teacher, or
+  a kit, is a folder embedded into the binary (entry 9). The subject's
+  toolchain is installed on the machine.
+- **The learner writes code in their own editor**, in the course's
+  `workspace/`, and runs it there as they like. The lesson's page holds no
+  IDE and no editor of its own: it says where the task's files lie.
+- **The model's commands keep the allowlist and the workspace** of entry 14:
+  `run` takes only the commands the teacher's `teacher.yaml` names, with a
+  limit of time; `write_file` writes, and `read_file` reads, only inside the
+  `workspace/` of the course the model works in, with no link out of it.
+  These two run in gradus itself, so their check of the path is the
+  boundary.
+- **And every command runs in a sandbox of the OS**, in a process of its own
+  that gradus restricts before the command starts, for the command and
+  whatever it starts — the code the model and the learner wrote, which `go
+  test` compiles and runs:
+  - **its environment is gradus's, not the learner's**: an explicit, short
+    list — the path to the toolchain, the toolchain's own settings pointing
+    at the cache below, its temporary folder inside that cache, the locale —
+    and nothing inherited: no API key, no variable of an engine, no home;
+    for Go, no download of a module or of a toolchain (`GOPROXY=off`,
+    `GOTOOLCHAIN=local`, `GOENV=off`);
+  - on Linux, by Landlock with a seccomp filter: writes only inside the
+    course's `workspace/`, a cache of gradus's own for the toolchain, which
+    holds its temporary files too, and `/dev/null`; reads only those, the
+    toolchain and what a program needs to start — the system's libraries,
+    `/etc`, its own `/proc` —, not the learner's home; no signal and no
+    abstract socket outside the sandbox; the seccomp filter refuses to
+    create a socket of any family, `io_uring` among the ways, so no network
+    and no socket file — Docker's, an SSH agent's, a bus's — is reached;
+  - Landlock is required at ABI 6 at least (Linux 6.12), the first that
+    scopes signals and abstract sockets: on an older kernel the boundary
+    would hold in part, so it counts as no sandbox;
+  - on macOS, by `sandbox-exec`, with a profile of the same shape and no
+    network at all, socket files among it;
+  - where there is no such sandbox — Windows, a kernel below that ABI, or a
+    container that refuses Landlock or seccomp — `run` refuses to run, and
+    the model judges by eye: its verdict is `judged` (entry 6). A command
+    never runs without the sandbox.
+- **The engine is not in the sandbox**: the learner's Claude Code or Codex
+  runs on the machine, locked as entry 27 says, with its own sign-in. `run`
+  is one of gradus's tools, so the engine reaches it through `gradus mcp`,
+  and the sandbox wraps the command, not the engine.
+
+**Why.** The allowlist bounds which program runs, not what that program
+runs: `go test` compiles and runs tests the model wrote, with the learner's
+rights — their files, the sign-ins of their engines and of GitHub, the
+network. A model's mistake, or a text it was led by, then reaches the whole
+machine. A sandbox of the OS bounds the code itself, without Docker on the
+learner's machine, without an image and its release, and with the engines
+where their sign-ins are. It is the way Claude Code and Codex bound their
+own commands. The learner's own editor is the one they know, keeps
+principle 2 — the learner does the work by hand — and needs no IDE served
+by gradus.
+
+**Not covered, and known.**
+
+- Landlock and the seccomp filter are not checked yet inside the dev
+  container, where Docker's own seccomp profile may refuse their calls; the
+  work that builds the sandbox checks it first.
+- Their calls are in `golang.org/x/sys`, among the module's dependencies
+  already, indirectly; it becomes a direct one, which the owner confirms
+  when it is built.
+- `sandbox-exec` is marked deprecated by Apple, with no public replacement.
+  If a release of macOS drops it, `run` refuses there, as on any machine
+  without a sandbox.
+- A command can still spend the machine's processor and memory until its
+  limit of time.
+
+**Not decided here.** How a task gets a module outside the standard
+library, such as `golang.org/x/sync`, when the sandbox downloads nothing:
+fetched by gradus outside the sandbox, vendored into the workspace, or
+tasks on the standard library alone. It goes with the contract of the
+lesson.
+
+**Rejected.**
+
+- **The allowlist alone**, entry 14 as it stood: it holds only while the
+  model makes no mistake, since an allowed `go test` runs whatever code the
+  model wrote.
+- **A container for the model's commands alone**, `docker run` with no
+  network and only the workspace mounted, on an official image pinned by its
+  digest: the simplest isolation, but Docker or Podman on the learner's
+  machine, an image pulled from a registry, and Docker in the dev container
+  through the host's socket, which opens the host, or through Docker in
+  Docker, which is privileged. Not rejected for good: it is the way back when
+  a subject needs a toolchain the learner cannot install, entry 9's
+  "packaged environments".
+- **The kit's container with all of gradus and an IDE in the browser**, as
+  the mockup drew it: the learner's Claude Code or Codex would have to live
+  in the image, signed in inside the container or with `~/.claude` mounted
+  into it, against "Never handle the learner's credentials"; Claude Code is
+  under Anthropic's Commercial Terms, and whether an image may carry it is
+  not checked; an image for amd64 and arm64 with its release, which gradus
+  does not have, and the server of an IDE, whose extension for Go outside
+  Microsoft's marketplace is not checked either.
+- **A command run without the sandbox where none is to be had**, or under a
+  Landlock too old to scope signals and abstract sockets: a boundary that
+  holds only on some machines is no boundary.
+- **Landlock alone, for the network**: it bounds TCP and leaves UDP and
+  socket files open — a datagram out, Docker's socket in.
