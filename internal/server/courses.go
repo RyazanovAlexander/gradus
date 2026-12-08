@@ -20,7 +20,7 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to create one, to read one, to send
 // the tutor a message, to answer a widget, to confirm a draft of the goal and to watch what
-// happens in it; and the page of a course's chat, which is the page of the build as at /.
+// happens in it; and, by routeCourse, the course's route and its two pages.
 func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("POST /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		createCourse(w, r, tu)
@@ -45,14 +45,7 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu)
 	})
-	mux.HandleFunc("GET /courses/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := tu.Store().Get(r.PathValue("id")); errors.Is(err, course.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
-		// A course whose journal cannot be read still gets its page, which says so from the API.
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
-	})
+	routeCourse(mux, files, tu)
 }
 
 // createCourse takes {"request": "…"}, creates the course, which calls the model on it, and

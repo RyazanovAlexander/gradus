@@ -41,7 +41,7 @@ describe('App in the browser', () => {
                 close() {}
             },
         );
-        render(<App path={`/courses/${course.id}`} />);
+        render(<App path={`/courses/${course.id}/chat`} />);
         const heading = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(heading.checkVisibility()).toBe(true);
         const rail = screen.getByRole('navigation', { name: 'Разделы' });
@@ -85,11 +85,11 @@ describe('App in the browser', () => {
                     }),
                 ),
             );
-        const { rerender } = render(<App path="/courses/first" />);
+        const { rerender } = render(<App path="/courses/first/chat" />);
         await vi.waitFor(() => expect(sources).toHaveLength(1));
         await say(0, 'Первый курс');
         expect(screen.getByText('Первый курс').checkVisibility()).toBe(true);
-        rerender(<App path="/courses/second" />);
+        rerender(<App path="/courses/second/chat" />);
         await vi.waitFor(() => expect(sources).toHaveLength(2));
         expect(sources[1]?.url).toBe('/api/courses/second/events');
         expect(screen.queryByText('Первый курс')).toBeNull();

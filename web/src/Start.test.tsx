@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { chatPath, examples, Start } from './Start';
+import { examples, Start } from './Start';
 
 const markup = () => renderToStaticMarkup(<Start />);
 
@@ -38,11 +38,6 @@ describe('Start', () => {
 
     it('shows no failure before a request is sent', () => {
         expect(markup()).not.toContain('role="alert"');
-    });
-
-    it('opens the chat of a course at its path', () => {
-        expect(chatPath('2026-12-08-153012-k7f2')).toBe('/courses/2026-12-08-153012-k7f2');
-        expect(chatPath('a/b')).toBe('/courses/a%2Fb');
     });
 
     it('offers the three examples of the mockup as buttons, each with its full request', () => {

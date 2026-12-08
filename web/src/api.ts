@@ -1,9 +1,10 @@
-// What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28 and 29): to
-// create one with the learner's request, to read one, to send the tutor a message, to answer a
-// widget, to confirm a draft of the goal, and to watch what happens in one. The server answers in
-// JSON, and an error as {"error": "…"}; it streams a course's events as server-sent events.
+// What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
+// 32): to create one with the learner's request, to read one and its route, to send the tutor a
+// message, to answer a widget, to confirm a draft of the goal, and to watch what happens in one. The
+// server answers in JSON, and an error as {"error": "…"}; it streams a course's events as
+// server-sent events.
 
-import type { Answer } from './widget';
+import type { Answer, GoalInput } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
 export type Course = {
@@ -59,6 +60,71 @@ export async function createCourse(request: string): Promise<Course> {
 /** Reads the course with the id. */
 export async function getCourse(id: string): Promise<Course> {
     return course(await fetch(`/api/courses/${encodeURIComponent(id)}`));
+}
+
+/**
+ * A node of the course's route as the projection of its journal keeps it (DECISIONS.md, entry 32):
+ * the model's key, its title, whether it is a large topic, the nodes it builds on, the node it was
+ * added from, and whether the model marked it as covered by the learner's words.
+ */
+export type RouteNode = {
+    node: string;
+    title: string;
+    area?: boolean;
+    after?: string[];
+    from?: string;
+    said?: boolean;
+};
+
+/** The course's route: the confirmed goal, which is its finish, or null before one is; and its nodes. */
+export type Route = { goal: GoalInput | null; nodes: RouteNode[] };
+
+/** Reads the route of the course with the id. */
+export async function getRoute(id: string): Promise<Route> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/route`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isRoute(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+const isStrings = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+function isRoute(value: unknown): value is Route {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { goal, nodes } = value as Record<string, unknown>;
+    return (goal === null || isGoal(goal)) && Array.isArray(nodes) && nodes.every(isNode);
+}
+
+function isGoal(value: unknown): value is GoalInput {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { subject, why, term, finish } = value as Record<string, unknown>;
+    return typeof subject === 'string' && typeof why === 'string' && typeof term === 'string' && isStrings(finish);
+}
+
+function isNode(value: unknown): value is RouteNode {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { node, title, area, after, from, said } = value as Record<string, unknown>;
+    return (
+        typeof node === 'string' &&
+        typeof title === 'string' &&
+        (area === undefined || typeof area === 'boolean') &&
+        (after === undefined || isStrings(after)) &&
+        (from === undefined || typeof from === 'string') &&
+        (said === undefined || typeof said === 'boolean')
+    );
 }
 
 /**

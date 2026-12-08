@@ -1,8 +1,10 @@
-// A tutor for the comparison of the chat with the mockup: an OpenAI-compatible API on 127.0.0.1,
-// which answers the learner with the tutor's words and widgets of draft/mockup/Main.dc.html, one
-// turn after another, by how many turns the learner has had. gradus calls it as it calls any API of
-// the format, with -provider openai and -base-url (DECISIONS.md, entry 27), and runs its tools in
-// its own loop, so the chat it draws is the one a real model would make of the same words and calls.
+// A tutor for the comparison of the chat and of the course's page with the mockup: an
+// OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and widgets
+// of draft/mockup/Main.dc.html, and builds the route of draft/mockup/CourseHome.dc.html once the
+// goal is confirmed, one turn after another, by how many turns the learner has had. gradus calls
+// it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
+// 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
+// same words and calls.
 // It takes no package and keeps nothing.
 //
 // Run alone, it listens on the port it is given, 8159 by default, for gradus run by hand:
@@ -42,6 +44,31 @@ export const GOAL = {
 export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок собеседования'];
 
 /**
+ * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
+ * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
+ * the learner said of «sync: Mutex, WaitGroup» marks it «со слов»; the states the mockup draws from
+ * verdicts and the lesson come with them.
+ */
+export const ROUTE = {
+    reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
+    add: [
+        { node: 'goroutines', title: 'Горутины и планировщик' },
+        { node: 'channels', title: 'Каналы и select' },
+        { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'] },
+        { node: 'context', title: 'context и отмена', after: ['channels'] },
+        { node: 'memory', title: 'Модель памяти и гонки данных', after: ['sync'] },
+        { node: 'leaks', title: 'Утечки горутин', after: ['context'] },
+        { node: 'patterns', title: 'Паттерны конкурентности', area: true, after: ['leaks'] },
+        { node: 'design', title: 'Проектирование под ограничения', area: true, after: ['memory', 'patterns'] },
+        { node: 'cond', title: 'sync.Cond', after: ['sync'], from: 'sync' },
+    ],
+    said: ['sync'],
+};
+
+/** The tutor's words when it has built the route, which the mockup does not draw. */
+export const ROUTE_BUILT = 'Построил маршрут к цели. Он изменится по вашим результатам и вопросам.';
+
+/**
  * The tutor's answer to the scale, which the mockup leaves out: there the learner writes after the
  * scale, while in gradus a scale sent calls the tutor (DECISIONS.md, entry 29).
  */
@@ -50,7 +77,7 @@ export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажи
 /**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
  * tools it calls after them. The first turn is the request, the second the answer to the scale, the
- * third the learner's message.
+ * third the learner's message, the fourth the goal confirmed, which builds the route.
  */
 export const TURNS = [
     {
@@ -70,10 +97,11 @@ export const TURNS = [
             { name: 'offer_replies', input: { replies: REPLIES } },
         ],
     },
+    { text: ROUTE_BUILT, calls: [{ name: 'change_route', input: ROUTE }] },
 ];
 
-/** The tutor's words, turn by turn. */
-export const ANSWERS = TURNS.map((turn) => turn.text);
+/** The tutor's words in the chat of the mockup, turn by turn, to the draft of the goal. */
+export const ANSWERS = TURNS.slice(0, 3).map((turn) => turn.text);
 
 /** The learner's message of the mockup, after the scale. */
 export const MESSAGE = 'Пишу сервисы на Go, но детектор гонок запускаю редко.';

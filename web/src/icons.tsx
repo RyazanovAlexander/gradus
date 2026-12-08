@@ -1,5 +1,6 @@
-// The icons of the frame, of the start screen and of the chat, drawn as in the mockup, draft/mockup/. Each
-// is hidden from a screen reader: the control that holds it has the name.
+// The icons of the frame, of the start screen, of the chat and of the course's page, drawn as in
+// the mockup, draft/mockup/. Each is hidden from a screen reader: the control that holds it has
+// the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -75,6 +76,42 @@ export function CheckIcon() {
     return (
         <svg aria-hidden="true" className="icon-check" width="16" height="16" viewBox="0 0 16 16">
             <path d="M3 8.5 L6.5 12 L13 4.5" />
+        </svg>
+    );
+}
+
+/** A chevron to the left: the way back to «Мои курсы». */
+export function BackIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M10 3.5 L5.5 8 L10 12.5" />
+        </svg>
+    );
+}
+
+/** An arrow to the right: «Продолжить урок». */
+export function ForwardIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-forward" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M4 9 H14 M10 5 L14 9 L10 13" />
+        </svg>
+    );
+}
+
+/** A speech bubble: a node of the route covered by the learner's words, «со слов». */
+export function SaidIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
+        </svg>
+    );
+}
+
+/** A plus: a node of the route the tutor added from another. */
+export function AddedIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M8 3 V13 M3 8 H13" />
         </svg>
     );
 }

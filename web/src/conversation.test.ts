@@ -40,6 +40,22 @@ describe('reduce', () => {
         expect(state).toMatchObject({ last: 8, call: 0, writing: null });
     });
 
+    it('counts the calls that end after the page came, not those of the journal it was given first', () => {
+        expect(run(answered.slice(0, 4))).toMatchObject({ live: false, settled: 0 });
+        expect(run(answered)).toMatchObject({ live: true, settled: 0 });
+        const state = run([
+            ...answered,
+            entry(5, 'message.sent', { text: 'Пишу сервисы на Go' }, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            entry(7, 'call.ended', { call: 6, outcome: 'failed' }),
+            { kind: 'lost' },
+            entry(8, 'message.sent', { text: 'Ещё раз' }, 'learner'),
+            entry(9, 'call.started', { cause: 8, provider: 'openai' }),
+            entry(10, 'call.ended', { call: 9, outcome: 'answered' }),
+        ]);
+        expect(state.settled).toBe(2);
+    });
+
     it('does not know whether a call runs until the stream says it', () => {
         expect(empty.call).toBeNull();
         expect(run(answered.slice(0, 2)).call).toBe(2);

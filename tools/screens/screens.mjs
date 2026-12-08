@@ -3,10 +3,11 @@
 // be the same to the pixel. The mockup is the reference as it is in draft/mockup/, served by
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
-// The screens are the start screen and the course's chat. The chat's conversation is the mockup's:
-// gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words
-// and calls its tools for the mockup's widgets, and the learner's words and answers are given as the
-// mockup has them.
+// The screens are the start screen, the course's chat and the course's page. The chat's conversation
+// is the mockup's: gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the
+// mockup's words and calls its tools for the mockup's widgets, and the learner's words and answers
+// are given as the mockup has them; once the goal is confirmed, the tutor builds the mockup's route,
+// and the chat opens the course's page.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
 // the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
@@ -127,6 +128,29 @@ export const START = {
 const MESSAGE_FIELD = 'Сообщение тьютору';
 
 /**
+ * The conversation of the mockup's chat, had in gradus at `url` as a learner has it: the course made
+ * from the start screen, the scale answered, the message sent, until the tutor drafts the goal.
+ */
+async function converse(page, url) {
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true }).click();
+    await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
+    await page.getByText(ANSWERS[0], { exact: true }).waitFor();
+    await page.locator('input[aria-disabled="false"]').waitFor();
+    for (const [i, topic] of TOPICS.entries()) {
+        await page.getByLabel(topic, { exact: true }).fill(String(CHOSEN[i]));
+    }
+    await page.getByRole('button', { name: 'Отправить ответы', exact: true }).click();
+    await page.getByText(ANSWER_TO_SCALE, { exact: true }).waitFor();
+    await page.locator('input[aria-disabled="false"]').waitFor();
+    const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
+    await field.fill(MESSAGE);
+    await field.press('Enter');
+    await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
+    await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
+}
+
+/**
  * The course's chat, draft/mockup/Main.dc.html, against the chat of a course gradus made from the
  * mockup's request, with the mockup's conversation: the request; the tutor's words and its scale,
  * which the learner answers with the mockup's steps; the tutor's answer to the scale; the learner's
@@ -161,24 +185,7 @@ export const CHAT = {
         try {
             const page = await context.newPage();
             await offline(page, url);
-            await page.goto(url);
-            await page
-                .getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true })
-                .click();
-            await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
-            await page.getByText(ANSWERS[0], { exact: true }).waitFor();
-            await page.locator('input[aria-disabled="false"]').waitFor();
-            for (const [i, topic] of TOPICS.entries()) {
-                await page.getByLabel(topic, { exact: true }).fill(String(CHOSEN[i]));
-            }
-            await page.getByRole('button', { name: 'Отправить ответы', exact: true }).click();
-            await page.getByText(ANSWER_TO_SCALE, { exact: true }).waitFor();
-            await page.locator('input[aria-disabled="false"]').waitFor();
-            const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
-            await field.fill(MESSAGE);
-            await field.press('Enter');
-            await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
-            await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
+            await converse(page, url);
             return page.url();
         } finally {
             await context.close();
@@ -245,8 +252,182 @@ export const CHAT = {
     ],
 };
 
+/** The nodes the mockup draws «подтверждено делом» and «вы здесь», which verdicts and the lesson give. */
+const PROVEN = ['Горутины и планировщик', 'Каналы и select', 'context и отмена', 'Модель памяти и гонки данных'];
+
+/** Sets the text of the element `selector` finds in the page to `text`. */
+const say = (selector, text) => async (page) => {
+    await page.locator(selector).evaluate((element, said) => {
+        element.textContent = said;
+    }, text);
+};
+
+/**
+ * The course's page, draft/mockup/CourseHome.dc.html, against gradus's page of the course whose
+ * conversation the chat had, once its goal is confirmed and the tutor has built the mockup's route.
+ *
+ * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: «Мои
+ * курсы» and «Наборы» on the rail, as on the other screens, «Мои курсы» not lit; the course's name
+ * the subject of the goal; the goal its «зачем» as it is; «Чат с тьютором» under it; the block of the
+ * lesson before the first lesson, «Продолжить урок» muted; the nodes that verdicts and the lesson
+ * make «подтверждено делом» and «вы здесь» drawn as nodes ahead, and counted so; a title too long
+ * for its node cut at its end, on one line — the mockup's fit in its font, Inter, and two of them
+ * not in the system's —; «добавлен» on a node added from another; no arrow to the finish from a node
+ * another builds on; the finish with the abilities of the goal, one a line.
+ */
+export const PAGE = {
+    name: 'the course’s page',
+    mockup: 'CourseHome.dc.html',
+    viewport: { width: 1440, height: 1060 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        await page.getByRole('region', { name: 'Маршрут курса' }).waitFor();
+    },
+    // The conversation of the chat, then the goal confirmed: the chat opens the page by itself once
+    // the tutor has built the route.
+    prepare: async (browser, url) => {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await offline(page, url);
+            await converse(page, url);
+            await page.getByRole('button', { name: 'Подтвердить и построить маршрут', exact: true }).click();
+            await page.waitForURL(/\/courses\/[^/]+$/);
+            await page.getByRole('region', { name: 'Маршрут курса' }).waitFor();
+            return page.url();
+        } finally {
+            await context.close();
+        }
+    },
+    departures: [
+        railColour('the page'),
+        {
+            name: '«Мои курсы» on the rail not lit',
+            seen: 'the page',
+            css: 'nav a[aria-label="Мои курсы"] { background: transparent !important; }',
+        },
+        {
+            name: 'the subject of the goal as the course’s name',
+            seen: 'the page',
+            step: say('main h1', GOAL.subject),
+        },
+        {
+            name: 'the goal its «зачем» as it is',
+            seen: 'the page',
+            step: say('main h1 + div', `Цель: ${GOAL.why}`),
+        },
+        {
+            name: '«Чат с тьютором» under the goal',
+            seen: 'the page',
+            step: async (page) => {
+                await page.locator('main h1 + div').evaluate((goal) => {
+                    const link = document.createElement('a');
+                    link.href = '#';
+                    link.textContent = 'Чат с тьютором';
+                    link.style.cssText =
+                        'align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: #F2B866; text-decoration: none';
+                    goal.after(link);
+                });
+            },
+        },
+        {
+            name: 'the block of the lesson before the first lesson',
+            seen: 'the page',
+            step: async (page) => {
+                await page.locator('section[aria-label="Текущий урок"] > div').evaluate((block) => {
+                    const [mark, title, task] = block.children;
+                    mark.textContent = 'Вы ещё не начинали';
+                    title.textContent = 'Первый урок';
+                    task.textContent = 'Тьютор выберет его по маршруту';
+                });
+            },
+        },
+        {
+            name: '«Продолжить урок» muted while there is no lesson',
+            seen: 'the page',
+            css: 'section[aria-label="Текущий урок"] > a { background: #23272e !important; color: #a3abb6 !important; }',
+        },
+        {
+            name: 'the nodes of verdicts and of the lesson drawn as nodes ahead, and counted so',
+            seen: 'the page',
+            step: async (page, titles) => {
+                await page.locator('section[aria-label="Маршрут курса"]').evaluate((route, proven) => {
+                    for (const title of route.querySelectorAll('b')) {
+                        if (!proven.includes(title.textContent)) {
+                            continue;
+                        }
+                        const node = title.closest('div');
+                        node.querySelector('svg')?.remove();
+                        node.style.background = '#181B20';
+                        node.style.color = '#ECEEF1';
+                        node.style.border = '1px solid #6B7480';
+                        const state = title.parentElement.lastElementChild;
+                        state.textContent = 'не начат';
+                        state.style.color = '#A3ABB6';
+                    }
+                    route.querySelector('h2 + div').textContent =
+                        'Подтверждено делом: 0 · со слов: 1 · впереди: 6 узлов и 2 крупные темы';
+                }, titles);
+            },
+            arg: PROVEN,
+        },
+        {
+            name: 'a title too long for its node cut at its end, on one line',
+            seen: 'the page',
+            css: 'section[aria-label="Маршрут курса"] div[style*="position: absolute"] > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }',
+        },
+        {
+            name: '«добавлен» on a node added from another',
+            seen: 'the page',
+            step: async (page) => {
+                await page.getByText('добавлен: найден пробел', { exact: true }).evaluate((state) => {
+                    state.textContent = 'добавлен';
+                });
+            },
+        },
+        {
+            name: 'no arrow to the finish from a node another builds on',
+            seen: 'the page',
+            css: 'svg[aria-label="От темы «Паттерны конкурентности» к финишу"] { display: none !important; }',
+        },
+        {
+            name: 'the finish with the abilities of the goal, one a line',
+            seen: 'the page',
+            step: async (page, finish) => {
+                await page.getByText(/^Финиш: /).evaluate((title, abilities) => {
+                    const card = title.closest('div');
+                    const graph = card.parentElement;
+                    graph.style.height = 'auto';
+                    graph.style.boxSizing = 'border-box';
+                    graph.style.padding = `${card.style.top} 24px 24px ${card.style.left}`;
+                    card.style.position = 'static';
+                    card.style.width = 'auto';
+                    card.style.height = 'auto';
+                    card.style.minHeight = '72px';
+                    const text = document.createElement('span');
+                    const heading = document.createElement('b');
+                    heading.style.fontSize = '16px';
+                    heading.textContent = 'Финиш: что вы будете уметь';
+                    text.append(heading);
+                    for (const ability of abilities) {
+                        const line = document.createElement('span');
+                        const said = document.createElement('span');
+                        said.style.fontSize = '13px';
+                        said.textContent = ability;
+                        line.append(document.createElement('br'), said);
+                        text.append(line);
+                    }
+                    card.replaceChildren(text);
+                }, finish);
+            },
+            arg: GOAL.finish,
+        },
+    ],
+    states: [{ name: 'the page', act: async () => {} }],
+};
+
 /** The screens compared. */
-export const SCREENS = [START, CHAT];
+export const SCREENS = [START, CHAT, PAGE];
 
 /** The style that lays the departures over the mockup. */
 export function style(departures) {

@@ -7,7 +7,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { type Course, CourseNotFound, type Entry, ServerError, type StreamEvent, TutorBusy } from './api';
+import { type Course, CourseNotFound, type Entry, type Route, ServerError, type StreamEvent, TutorBusy } from './api';
 import { Chat, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
@@ -69,18 +69,24 @@ const answered: [Entry, Entry, Entry, Entry] = [
     entry(4, 'call.ended', { call: 2, model: 'm', outcome: 'answered' }),
 ];
 
+const noRoute: Route = { goal: null, nodes: [] };
+
 const renderChat = ({
     read = async () => course,
     send = vi.fn<Send>(),
     watch = stream().watch,
+    readRoute = async () => noRoute,
+    open = vi.fn(),
 }: {
     read?: (id: string) => Promise<Course>;
     send?: Send;
     watch?: ReturnType<typeof stream>['watch'];
+    readRoute?: (id: string) => Promise<Route>;
+    open?: (path: string) => void;
 } = {}) =>
     render(
         <Frame>
-            <Chat id={course.id} read={read} watch={watch} send={send} />
+            <Chat id={course.id} read={read} watch={watch} send={send} readRoute={readRoute} open={open} />
         </Frame>,
     );
 
@@ -514,5 +520,99 @@ describe('Chat in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+});
+
+describe('Chat and the course’s route', () => {
+    const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }] };
+
+    it('leads to the course’s page from its header once the course has a route, the name still on one line', async () => {
+        renderChat({ readRoute: async () => routed });
+        const link = await screen.findByRole('link', { name: 'Маршрут' });
+        expect(link.getAttribute('href')).toBe(`/courses/${course.id}`);
+        expect(screen.getByRole('banner').contains(link)).toBe(true);
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+        expect(link.getBoundingClientRect().height).toBe(44);
+        expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(53);
+    });
+
+    it('has no link to the page while the course has no route, or its route cannot be read', async () => {
+        renderChat();
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+        cleanup();
+        renderChat({
+            readRoute: async () => {
+                throw new Error('read the journal: line 1');
+            },
+        });
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+    });
+
+    it('opens the course’s page once a call ends with the first route', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let route = noRoute;
+        const readRoute = vi.fn(async () => route);
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        // The calls of the journal the page is given first ended before it came.
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(readRoute).toHaveBeenCalledTimes(1);
+        // A call that ends with no route yet leaves the chat where it is.
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'failed' }));
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        expect(open).not.toHaveBeenCalled();
+        route = routed;
+        await s.entries(
+            entry(8, 'message.sent', { text: 'Ещё раз' }, 'learner'),
+            entry(9, 'call.started', { cause: 8 }),
+        );
+        await s.entries(entry(10, 'call.ended', { call: 9, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+    });
+
+    it('opens the course’s page once a call ends with a route, though the route could not be read at first', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let failing = true;
+        const readRoute = vi.fn(async () => {
+            if (failing) {
+                throw new Error('the server answered 502');
+            }
+            return routed;
+        });
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        failing = false;
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+    });
+
+    it('does not open the page by itself when the chat was opened with a route', async () => {
+        const s = stream();
+        const open = vi.fn();
+        const readRoute = vi.fn(async () => routed);
+        renderChat({ watch: s.watch, readRoute, open });
+        await screen.findByRole('link', { name: 'Маршрут' });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(
+            entry(5, 'message.sent', { text: 'Вопрос' }, 'learner'),
+            entry(6, 'call.started', { cause: 5 }),
+        );
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        expect(readRoute).toHaveBeenCalledTimes(1);
+        expect(open).not.toHaveBeenCalled();
     });
 });

@@ -157,7 +157,11 @@ The agent loop is the only place where the model runs.
   part as large topics the model splits when the learner comes near, so the
   far future is drawn without a precision it lacks. A node shows its state:
   current or ahead, added after a gap or a question, a large topic, and what
-  is known — «со слов», «проверено на глаз», «подтверждено делом».
+  is known — «со слов», «проверено на глаз», «подтверждено делом». The page
+  is at `/courses/{id}`, the chat at `/courses/{id}/chat`; a link leads from
+  each to the other, and the chat opens the page once the first route is
+  built. The graph runs from top to bottom by a rule that places each node
+  under the first it builds on.
 - **The lesson** (entry 32): a page with the lesson's theory, its task, the
   path of its folder in `workspace/`, and the buttons «Проверить» and
   «Пропустить», which call the LLM, beside the course's one chat, where a
@@ -403,10 +407,10 @@ off; a done task moves to an archive under `docs/plan/`.
    screen (entry 25 of the decision log); sending its request creates a
    course and opens its chat, and the dialog «Новый курс» does the same with
    a name and context (entry 28). The widgets are decided by entry 29. Open
-   are the button of a kit in «Наборы», a course deleted or archived, the way
-   from a course's page back to its chat, context, more than one kit, and
-   what is not drawn. Entry 31 decides the IDE and the image: none, the
-   learner's own editor. Entry 32 decides the mark of where a fact came from
-   on a node of the route. Each with its options is in
+   are the button of a kit in «Наборы», a course deleted or archived,
+   context, more than one kit, and what is not drawn. Entry 31 decides the
+   IDE and the image: none, the learner's own editor. Entry 32 decides the
+   mark of where a fact came from on a node of the route, and the way from a
+   course's page back to its chat. Each with its options is in
    [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
    comes first, speed or proof, is entry 22 of the decision log.

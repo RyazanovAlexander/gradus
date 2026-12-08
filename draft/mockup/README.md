@@ -102,13 +102,14 @@ How it is made:
 `just mockup-test` runs the tests of both; `just check` and CI run it too
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
-The start screen and the course's chat are also the reference of a check:
-`just ci-web-mockup` draws `Start.dc.html` and `Main.dc.html` beside
-gradus's start screen and chat, the chat with the mockup's conversation, and
-fails where a pixel differs, but for the departures the owner decided, which
+The start screen, the course's chat and the course's page are also the
+reference of a check: `just ci-web-mockup` draws `Start.dc.html`,
+`Main.dc.html` and `CourseHome.dc.html` beside gradus's start screen, chat
+and course's page, the chat with the mockup's conversation and the page with
+the mockup's route, and fails where a pixel differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
-either file is a change of what gradus must look like.
+any of these files is a change of what gradus must look like.
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
@@ -268,7 +269,8 @@ The finish is a light card, `#ECEEF1`, with the abilities of «Цель курс
 Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
 mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
 judging, not by running. How it is drawn is a departure agreed with the
-owner when the course's page is built.
+owner when the course's page is built: decided on 2026-12-08, entry 32 —
+with the verdict, which gives it; until then the legend is the mockup's.
 
 ### A lesson — `Course.dc.html`
 
@@ -472,8 +474,9 @@ entry 7 holds.
      opened from, not its page. Entry 29: while there is no route, a course
      whose goal is confirmed opens its chat too, and «Подтвердить и
      построить маршрут» marks the goal «подтверждена» there.
-   - What is left to decide: the course's page has no way back to the chat
-     the course began in.
+   - Decided on 2026-12-08, entry 32: the page has a link «Чат с тьютором»
+     under the goal, the chat of a course with a route a link «Маршрут»; the
+     page is at `/courses/{id}`, the chat at `/courses/{id}/chat`.
 5. **The widgets.** What the tutor may show in the chat. Decided on
    2026-12-08, entry 29: (a), a set of primitives the model combines — a
    scale, a choice, free text, ready replies and «Цель курса» —, not (b),

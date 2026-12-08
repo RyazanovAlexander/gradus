@@ -8,6 +8,7 @@ import {
     confirmGoal,
     createCourse,
     getCourse,
+    getRoute,
     ServerError,
     type StreamEvent,
     sendMessage,
@@ -55,6 +56,54 @@ describe('createCourse', () => {
         await expect(createCourse('Go')).rejects.toMatchObject({ status: 502 });
         answer(500, null);
         await expect(createCourse('Go')).rejects.toMatchObject({ status: 500 });
+    });
+});
+
+describe('getRoute', () => {
+    const route = {
+        goal: { subject: 'Go', why: 'Собеседование', term: 'T', finish: ['Нахожу гонку'] },
+        nodes: [
+            { node: 'a', title: 'Горутины', said: true },
+            { node: 'b', title: 'Паттерны', area: true, after: ['a'] },
+            { node: 'c', title: 'sync.Cond', after: ['a'], from: 'a' },
+        ],
+    };
+
+    it('reads the route of the course by its id', async () => {
+        const fetch = answer(200, route);
+        await expect(getRoute('../x')).resolves.toEqual(route);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/route');
+        answer(200, { goal: null, nodes: [] });
+        await expect(getRoute('x')).resolves.toEqual({ goal: null, nodes: [] });
+    });
+
+    it('takes no answer of another shape', async () => {
+        for (const body of [
+            null,
+            { nodes: [] },
+            { goal: null },
+            { goal: { subject: 'S', why: 'W', term: 'T', finish: [1] }, nodes: [] },
+            { goal: null, nodes: [null] },
+            { goal: null, nodes: [{ node: 'a' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', area: 'yes' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', after: 'b' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', from: 1 }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', said: 1 }] },
+        ]) {
+            answer(200, body);
+            await expect(getRoute('x')).rejects.toBeInstanceOf(ServerError);
+        }
+    });
+
+    it('says that a course is not there, apart from other failures', async () => {
+        answer(404, 'not found');
+        await expect(getRoute('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(404, { error: 'there is no course x' });
+        await expect(getRoute('x')).rejects.toMatchObject({ message: 'there is no course x' });
+        answer(500, { error: 'read the journal: line 1' });
+        await expect(getRoute('x')).rejects.toMatchObject({ status: 500, message: 'read the journal: line 1' });
+        answer(502, 'bad gateway');
+        await expect(getRoute('x')).rejects.toMatchObject({ message: 'the server answered 502' });
     });
 });
 

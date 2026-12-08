@@ -16,6 +16,7 @@ import { flushSync } from 'react-dom';
 import './start.css';
 import { createCourse, ServerError } from './api';
 import { ExampleIcon, SendIcon } from './icons';
+import { chatPath, type Open, openPage } from './paths';
 
 /**
  * The examples of the mockup, pick1–pick3 of its script: what a button says, and the request it
@@ -37,14 +38,6 @@ export const examples = [
         request: 'Научи меня профилировать и ускорять код на Go.',
     },
 ] as const;
-
-/** The page of a course's chat, which the server gives at this path. */
-export const chatPath = (id: string) => `/courses/${encodeURIComponent(id)}`;
-
-/** Goes to the page at the path: by default the browser loads it, as a link would. */
-export type Open = (path: string) => void;
-
-const openPage: Open = (path) => window.location.assign(path);
 
 export function Start({ open = openPage }: { open?: Open }) {
     const [request, setRequest] = useState('');
@@ -86,6 +79,7 @@ export function Start({ open = openPage }: { open?: Open }) {
         setFailure(null);
         try {
             const course = await createCourse(request);
+            // A course just created has no route yet: it opens its chat (DECISIONS.md, entry 32).
             open(chatPath(course.id));
         } catch (error) {
             busy.current = false;

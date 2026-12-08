@@ -787,6 +787,30 @@ were drawn:**
   step; «Отправить» muted while the field is empty. The widgets and the ready
   replies are no longer departures.
 
+**Decided since by the owner, on 2026-12-08, when the course's page was
+built:**
+
+- **The course's page is compared too**, against `CourseHome.dc.html`, at its
+  `$preview`, 1440 × 1060, in one state: the page of the course whose
+  conversation the chat had, once its goal is confirmed. The tutor of the
+  comparison answers the confirmation, its fourth turn, with a line of its own
+  and a call of `change_route` that builds the mockup's route — its nodes,
+  `sync.Cond` added from «sync: Mutex, WaitGroup», which the learner's words
+  cover —, and the chat opens the page by itself, as it does for a learner.
+- **The departures of the page**: «Мои курсы» and «Наборы» on the rail, as on
+  the other screens, «Мои курсы» not lit; the subject of the goal as the
+  course's name; the goal, «Цель:», its «зачем» as it is; the link «Чат с
+  тьютором» under it; the block of the lesson before the first lesson —
+  «Вы ещё не начинали», «Первый урок», «Тьютор выберет его по маршруту» —,
+  «Продолжить урок» muted; the nodes the mockup draws «подтверждено делом»
+  and «вы здесь» drawn as nodes ahead, and counted so, until the lesson and
+  its verdict give them; a title too long for its node cut at its end, on
+  one line — the mockup's titles fit in Inter, and two of them not in the
+  system's font the comparison draws with —; «добавлен» on a node added from
+  another; no arrow to the finish from a node another builds on; the finish
+  with the abilities of the goal, one a line. Each is left out in turn as
+  before.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -2017,7 +2041,7 @@ differ"). It amends entry 27 for what the tools of a call share.
 слов», and how the tutor confirms the finish (entry 22). The date of a
 node's last success (entry 11). How a journal longer than the model's
 context is cut. The screen of a verdict, which the mockup does not draw, and
-how «проверено на глаз» is drawn. Modules outside the standard library:
+how «проверено на глаз» is drawn (decided since: with the verdict). Modules outside the standard library:
 when a subject or a goal needs one.
 
 **Decided since by the owner, on 2026-12-08, when the route was built:**
@@ -2064,3 +2088,48 @@ when a subject or a goal needs one.
 - **The teacher's part for the route** is `teacher/route.md`, a few lines of
   the contract — what the route is and the tool that changes it — and no
   pedagogy, until the prompt of the route and the lesson is written.
+
+**Decided since by the owner, on 2026-12-08, when the course's page was
+built:**
+
+- **The paths.** `/courses/{id}` is the course: its page once the route has a
+  node, else — or if the route cannot be read — the server sends the browser
+  on, `303`, to `/courses/{id}/chat`, which is always the chat. The page has a link «Чат с тьютором» under the
+  goal, the way back to the chat the course began in; the chat of a course
+  with a route has a link «Маршрут» in its header. A chat opened while the
+  course had no route opens the page by itself once a call of the model ends
+  with a node in the route: «Подтвердить и построить маршрут» leads to the
+  page, as the mockup's flow has it. Rejected: the page and the chat at one
+  path, told apart by the state — a link could not name the chat; a link
+  alone after the route is built, with no page opened — the mockup's flow
+  goes to the page.
+- **The interface reads the route** at `GET /api/courses/{id}/route`: the
+  confirmed goal, null before one is, and the nodes as the projection keeps
+  them. How a node's marks are drawn together is the page's: what is known of
+  the learner first, then «добавлен», then a large topic. A node with `from`
+  is «добавлен», not «добавлен: найден пробел» as the mockup has it: gradus
+  does not know whether a gap or a question added it.
+- **The layout of the graph**, from top to bottom, in the mockup's grid: a
+  node stands in the column of the first node of its `after`, a row below
+  it; another it builds on, in the same row and the column beside, gives an
+  arrow from the side; one lower or farther puts the node a row below all it
+  builds on; a cell taken sends it to the next free column on the right. A
+  node with `from`, which builds on nothing but it, stands beside it on the
+  left, in a narrower column, the arrow dashed and blue. A long arrow goes
+  down the gaps between the rows and the columns, never across a node. On the
+  mockup's graph the rule gives the mockup to the pixel. Rejected: rows by
+  the longest path — «Проектирование под ограничения» would leave the row of
+  «Паттерны конкурентности», where the mockup draws it.
+- **The finish** is a light card under the last row, across the main
+  columns: «Финиш: что вы будете уметь» and the abilities of the goal, one a
+  line. An arrow leads to it from each node no other builds on, but a node
+  added beside another. Rejected: an arrow from every such node — a long one
+  from the node beside, past its column; no arrow to the finish at all — the
+  mockup draws the chains ending in it. The mockup's arrow from a node
+  another builds on is a departure.
+- **Before the first lesson** the page says so, in the block of the lesson:
+  «Вы ещё не начинали», «Первый урок», «Тьютор выберет его по маршруту»;
+  «Продолжить урок» is muted until the lesson is built. No node is named:
+  which lesson comes first is the model's.
+- **«Проверено на глаз»** is drawn with the verdict, which gives it, and the
+  legend takes it then; until then the legend is the mockup's.

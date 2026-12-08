@@ -180,15 +180,31 @@ func (w *Widgets) Name() (string, bool) {
 	default:
 		return "", false
 	}
-	var draft goal
-	if err := json.Unmarshal(w.calls[seq].Input, &draft); err != nil {
-		return "", false
-	}
-	return draft.Subject, true
+	draft, ok := w.draft(seq)
+	return draft.Subject, ok
 }
 
-// goal is the input of a draft of the goal.
-type goal struct {
+// Goal is the course's goal, the draft confirmed last, which the route leads to (entry 32): its
+// subject, why, term and finish. There is none before a draft is confirmed.
+func (w *Widgets) Goal() (GoalInput, bool) {
+	if len(w.confirmed) == 0 {
+		return GoalInput{}, false
+	}
+	return w.draft(w.confirmed[len(w.confirmed)-1])
+}
+
+// draft is the input of the draft of the goal numbered seq.
+func (w *Widgets) draft(seq int64) (GoalInput, bool) {
+	var draft GoalInput
+	if err := json.Unmarshal(w.calls[seq].Input, &draft); err != nil {
+		return GoalInput{}, false
+	}
+	return draft, true
+}
+
+// GoalInput is the input of a draft of the goal, as the learner confirms it: what to learn, why, the
+// term, and the finish, what the learner will be able to do.
+type GoalInput struct {
 	Subject string   `json:"subject"`
 	Why     string   `json:"why"`
 	Term    string   `json:"term"`

@@ -1,7 +1,8 @@
 // gradus's screens against the interface mockup, state by state: the start screen against
-// draft/mockup/Start.dc.html, and the course's chat against draft/mockup/Main.dc.html, its
-// conversation had with the tutor of tutor.mjs. The check of `just ci-web-mockup`. GRADUS names the
-// binary to compare, which the recipe builds.
+// draft/mockup/Start.dc.html, the course's chat against draft/mockup/Main.dc.html, its
+// conversation had with the tutor of tutor.mjs, and the course's page against
+// draft/mockup/CourseHome.dc.html, its route built by the same tutor. The check of
+// `just ci-web-mockup`. GRADUS names the binary to compare, which the recipe builds.
 //
 // A state that differs fails and leaves in .screens/ the mockup's snapshot, gradus's and their
 // difference, red over gradus's.

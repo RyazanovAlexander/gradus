@@ -141,7 +141,7 @@ describe('Start in the browser', () => {
         const { fetch, open } = renderSending();
         await userEvent.type(field(), '  Хочу понять каналы в Go ');
         await userEvent.click(send());
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(fetch).toHaveBeenCalledWith('/api/courses', expect.objectContaining({ method: 'POST' }));
         expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: '  Хочу понять каналы в Go ' });
@@ -151,7 +151,7 @@ describe('Start in the browser', () => {
         const { fetch, open } = renderSending();
         await userEvent.click(example(examples[1].label));
         await userEvent.keyboard('{Enter}');
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: examples[1].request });
     });
 
@@ -181,7 +181,7 @@ describe('Start in the browser', () => {
 
         fetch.mockImplementation(async () => Response.json(course, { status: 201 }));
         await userEvent.click(send());
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(screen.queryByRole('alert')).toBeNull();
     });
 

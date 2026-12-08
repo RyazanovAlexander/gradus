@@ -31,6 +31,34 @@
     text-overflow: ellipsis;
 }
 
+/* With a route, the header holds the link to the course's page beside the name. */
+.chat-head-routed {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.chat-head-routed .chat-title {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+/* A target of 44 px that does not make the header higher. */
+.chat-route {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px 0;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.chat-route:hover {
+    color: #ffd08a;
+}
+
 .chat-messages {
     flex-grow: 1;
     width: 100%;

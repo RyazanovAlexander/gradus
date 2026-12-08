@@ -1,0 +1,350 @@
+/*
+ * The look of the course's page: the styles of draft/mockup/CourseHome.dc.html, value for value, with
+ * the colours of frame.css. Where gradus departs from it by the owner's decision: «Мои курсы» does
+ * nothing yet and looks as the mockup draws it; «Чат с тьютором» under the goal, which the mockup does
+ * not draw; «Продолжить урок» muted while there is no lesson; the finish as high as its abilities, one
+ * a line.
+ */
+
+.course {
+    flex: 999 1 320px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 32px 24px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.course-column {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.course-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* «Мои курсы»: a link in the mockup; until its screen comes, a button that does nothing. */
+.course-back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 14px;
+    cursor: default;
+}
+
+.course-title {
+    margin: 0;
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 500;
+}
+
+.course-goal {
+    color: var(--text-secondary);
+}
+
+.course-chat {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.course-chat:hover {
+    color: #ffd08a;
+}
+
+.course-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+/* The block of the lesson to continue. */
+.course-lesson {
+    box-sizing: border-box;
+    padding: 20px 20px 20px 24px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+}
+
+.course-lesson-text {
+    flex: 1 1 320px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.course-lesson-mark {
+    font-size: 13px;
+    color: var(--accent);
+}
+
+.course-lesson-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.course-lesson-task {
+    color: var(--text-secondary);
+}
+
+/* The mockup draws it amber, #F2B866, with dark text; unavailable, it is muted. */
+.course-continue {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--accent);
+    color: var(--page);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.course-continue[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.icon-forward {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* «Маршрут»: its heading and counts, the legend, and the graph. */
+.course-route {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.course-route-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 24px;
+}
+
+.course-route-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.course-counts {
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.course-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 13px;
+    line-height: 18px;
+    color: #c5cbd3;
+}
+
+.course-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.course-swatch {
+    width: 22px;
+    height: 14px;
+    box-sizing: border-box;
+    border-radius: 4px;
+}
+
+.course-swatch-done {
+    background: var(--accent);
+}
+
+.course-swatch-said {
+    border: 2px dashed var(--accent);
+}
+
+.course-swatch-current {
+    background: #2e2616;
+    border: 3px solid var(--accent);
+}
+
+.course-swatch-ahead {
+    background: var(--surface);
+    border: 1px solid #6b7480;
+}
+
+.course-swatch-added {
+    background: #17202e;
+    border: 1px solid #8db8ff;
+}
+
+.course-swatch-area {
+    border: 1px dashed #8f98a4;
+}
+
+.course-graph-frame {
+    overflow-x: auto;
+    background: #14171b;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+/* The nodes and the arrows stand where graph.ts puts them; the finish follows in the flow, under them. */
+.course-graph {
+    position: relative;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding-bottom: 24px;
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.course-arrow {
+    position: absolute;
+    overflow: visible;
+    fill: none;
+    stroke: #8f98a4;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.course-arrow-added {
+    stroke: #8db8ff;
+    stroke-dasharray: 6 6;
+}
+
+.course-arrow-head {
+    stroke: none;
+    fill: #8f98a4;
+}
+
+.course-arrow-added .course-arrow-head {
+    fill: #8db8ff;
+}
+
+.course-node {
+    position: absolute;
+    height: 64px;
+    box-sizing: border-box;
+    padding: 6px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+    border-radius: 12px;
+}
+
+/* A title too long for its node is cut at its end; the node's title gives it whole. */
+.course-node-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.course-node-state {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.icon-node {
+    flex-shrink: 0;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.course-node-ahead {
+    background: var(--surface);
+    border: 1px solid #6b7480;
+}
+
+.course-node-said {
+    border: 2px dashed var(--accent);
+}
+
+.course-node-said .course-node-state {
+    color: var(--accent);
+}
+
+.course-node-said .icon-node {
+    stroke: var(--accent);
+}
+
+.course-node-added {
+    background: #17202e;
+    border: 1px solid #8db8ff;
+}
+
+.course-node-added .course-node-state {
+    color: #8db8ff;
+}
+
+.course-node-added .icon-node {
+    stroke: #8db8ff;
+}
+
+.course-node-area {
+    border: 1px dashed #8f98a4;
+}
+
+.course-finish {
+    box-sizing: border-box;
+    min-height: 72px;
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--text);
+    color: var(--page);
+    border-radius: 12px;
+}
+
+.course-finish-title {
+    font-size: 16px;
+}
+
+.course-finish-ability {
+    font-size: 13px;
+}

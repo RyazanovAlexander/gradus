@@ -14,6 +14,7 @@ import {
     compare,
     launch,
     offline,
+    PAGE,
     record,
     SCREENS,
     START,
@@ -239,6 +240,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
     assert.equal(steps(CHAT.departures).length, 3);
+    assert.equal(steps(PAGE.departures).length, 7);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -294,7 +296,7 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         for (let before = 0; before <= i; before++) {
             messages.push(user(`turn ${before}`));
             if (before < i) {
-                messages.push({ role: 'assistant', content: ANSWERS[before] });
+                messages.push({ role: 'assistant', content: TURNS[before]?.text });
             }
         }
         const choices = await read(await ask({ model: 'x', messages, stream: true }));
@@ -317,7 +319,10 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         assert.deepEqual(after, [{ index: 0, delta: {}, finish_reason: 'stop' }]);
     }
     assert.deepEqual(ANSWERS, [TURNS[0].text, ANSWER_TO_SCALE, TURNS[2].text]);
-    assert.equal((await ask({ messages: [user('a'), user('b'), user('c'), user('d')], stream: true })).status, 400);
+    assert.equal(
+        (await ask({ messages: [user('a'), user('b'), user('c'), user('d'), user('e')], stream: true })).status,
+        400,
+    );
     assert.equal((await ask({ messages: [user('a')] })).status, 400);
     assert.equal((await ask({ messages: [], stream: true })).status, 400);
     assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
@@ -331,7 +336,8 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
     assert.equal(TOPICS.length, CHOSEN.length);
     assert.ok(CHOSEN.every((step) => step >= 0 && step < STEPS.length));
     const schemas = path.resolve(import.meta.dirname, '../../../internal/widget/schemas');
-    for (const call of TURNS.flatMap((turn) => turn.calls)) {
+    // The route is no widget: gradus checks it when it builds the course's page, which fails if it refuses it.
+    for (const call of TURNS.flatMap((turn) => turn.calls).filter((call) => call.name !== 'change_route')) {
         const schema = JSON.parse(await fs.readFile(path.join(schemas, `${call.name}.json`), 'utf8'));
         assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
         for (const [key, value] of Object.entries(call.input)) {
@@ -403,6 +409,7 @@ test('with gradus', withGradus, async (t) => {
     await t.test('a changed look of gradus fails the comparison', async () => {
         assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
         assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
+        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

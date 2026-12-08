@@ -15,7 +15,9 @@
 //
 // Where gradus departs from the mockup by the owner's decision: «Отправить» is muted while the field
 // is empty or closed, as «Начать курс» of the start screen is; the share of the subscription is a
-// line over the field, which the mockup has no place for (entry 27).
+// line over the field, which the mockup has no place for (entry 27). Once the course has a route, a
+// link «Маршрут» in the header leads to the course's page, which the chat opens by itself when the
+// call that built the first route ends (entry 32).
 import { type FormEvent, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './chat.css';
@@ -26,6 +28,8 @@ import {
     confirmGoal,
     type Entry,
     getCourse,
+    getRoute,
+    type Route,
     ServerError,
     sendMessage,
     TutorBusy,
@@ -34,6 +38,7 @@ import {
 } from './api';
 import { advice, type Conversation, empty, goalOf, type Item, markOf, nameOf, quotaLine, reduce } from './conversation';
 import { SendIcon } from './icons';
+import { coursePath, type Open, openPage } from './paths';
 import { AnswerCard, GoalCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
@@ -51,6 +56,9 @@ export type AnswerWidget = (id: string, tool: number, answer: Answer) => Promise
 /** Confirms the draft of the goal numbered tool of the course with the id. */
 export type Confirm = (id: string, tool: number) => Promise<Entry>;
 
+/** Reads the route of the course with the id; by default from gradus's server. */
+export type ReadRoute = (id: string) => Promise<Route>;
+
 /** What «Изменить» of «Цель курса» opens the field with. */
 export const AMEND = 'Изменить в цели: ';
 
@@ -64,6 +72,8 @@ export function Chat({
     send = sendMessage,
     answer = answerWidget,
     confirm = confirmGoal,
+    readRoute = getRoute,
+    open = openPage,
 }: {
     id: string;
     read?: Read;
@@ -71,6 +81,8 @@ export function Chat({
     send?: Send;
     answer?: AnswerWidget;
     confirm?: Confirm;
+    readRoute?: ReadRoute;
+    open?: Open;
 }) {
     const [state, setState] = useState<State>({ kind: 'loading' });
     const [conversation, dispatch] = useReducer(reduce, empty);
@@ -118,6 +130,36 @@ export function Chat({
             dispatch(event);
         });
     }, [id, ready, watch]);
+
+    // Whether the course had a route when the chat was opened: null until it is known, or if it
+    // cannot be read. A chat with one leads to the course's page; a chat not known to have one opens
+    // the page by itself once a call of the model ends with a route (DECISIONS.md, entry 32), as the
+    // call that «Подтвердить и построить маршрут» starts builds it.
+    const [routed, setRouted] = useState<boolean | null>(null);
+    useEffect(() => {
+        let current = true;
+        readRoute(id).then(
+            (route) => current && setRouted(route.nodes.length > 0),
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [id, readRoute]);
+    const settled = conversation.settled;
+    useEffect(() => {
+        if (settled === 0 || routed === true) {
+            return;
+        }
+        let current = true;
+        readRoute(id).then(
+            (route) => current && route.nodes.length > 0 && open(coursePath(id)),
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [id, readRoute, open, routed, settled]);
 
     const waiting = sending !== null && (sending === 0 || conversation.last < sending);
     const closed = conversation.call !== 0 || waiting || lost;
@@ -277,8 +319,13 @@ export function Chat({
 
     return (
         <div className="chat">
-            <header className="chat-head">
+            <header className={routed ? 'chat-head chat-head-routed' : 'chat-head'}>
                 <h1 className="chat-title">{title}</h1>
+                {routed && (
+                    <a className="chat-route" href={coursePath(id)}>
+                        Маршрут
+                    </a>
+                )}
             </header>
             <main className="chat-messages">
                 {state.kind === 'missing' && <p className="chat-note">Курс не найден.</p>}

@@ -256,6 +256,37 @@ func TestReadNamesTheCourse(t *testing.T) {
 	}
 }
 
+func TestGoalIsTheDraftConfirmedLast(t *testing.T) {
+	w, err := Read(entries(t,
+		TypeTool, called(Goal, goalIn), // 1
+		TypeResult, Result{Tool: 1, Text: "shown"}, // 2
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if goal, ok := w.Goal(); ok {
+		t.Errorf("Goal() with no draft confirmed = %+v", goal)
+	}
+	second := `{"subject":"Второй","why":"Зачем","term":"T","finish":["Первое","Второе"]}`
+	w, err = Read(entries(t,
+		TypeTool, called(Goal, goalIn), // 1
+		TypeResult, Result{Tool: 1, Text: "shown"}, // 2
+		TypeConfirmed, Confirmed{Tool: 1}, // 3
+		TypeTool, called(Goal, second), // 4
+		TypeResult, Result{Tool: 4, Text: "shown"}, // 5
+		TypeConfirmed, Confirmed{Tool: 4}, // 6
+		TypeTool, called(Goal, `{"subject":"Третий","why":"W","term":"T","finish":["F"]}`), // 7
+		TypeResult, Result{Tool: 7, Text: "shown"}, // 8
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, ok := w.Goal()
+	if !ok || goal.Subject != "Второй" || goal.Why != "Зачем" || strings.Join(goal.Finish, "|") != "Первое|Второе" {
+		t.Errorf("Goal() = %+v, %v, want the second draft, confirmed last", goal, ok)
+	}
+}
+
 func TestReadFailsOnAnEntryItCannotTrust(t *testing.T) {
 	cases := map[string][]journal.Entry{
 		"no call":            entries(t, TypeResult, Result{Tool: 9}),

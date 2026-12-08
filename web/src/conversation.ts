@@ -48,6 +48,10 @@ export type Conversation = {
     /** The message the model is writing, so far. */
     writing: { call: number; text: string } | null;
     quota: Quota | null;
+    /** Whether the stream has given the entries the journal held when the page came, and said what runs. */
+    live: boolean;
+    /** How many calls of the model ended after that: each may have changed the route. */
+    settled: number;
 };
 
 export const empty: Conversation = {
@@ -60,6 +64,8 @@ export const empty: Conversation = {
     call: null,
     writing: null,
     quota: null,
+    live: false,
+    settled: 0,
 };
 
 const text = (data: Record<string, unknown>, key: string) => (typeof data[key] === 'string' ? data[key] : '');
@@ -73,6 +79,7 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
         case 'call':
             return {
                 ...state,
+                live: true,
                 call: event.call,
                 writing: state.writing?.call === event.call ? state.writing : null,
             };
@@ -160,6 +167,7 @@ function take(state: Conversation, entry: Entry): Conversation {
         case 'call.ended': {
             const ended = {
                 ...next,
+                settled: state.live ? state.settled + 1 : state.settled,
                 call: state.call === data.call ? 0 : state.call,
                 writing: state.writing?.call === data.call ? null : state.writing,
             };

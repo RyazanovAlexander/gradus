@@ -138,7 +138,7 @@ func TestACourseIsReadWithItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID), "text/html; charset=utf-8")
+	page := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/chat"), "text/html; charset=utf-8")
 	if !bytes.Equal(page, want) {
 		t.Error("the page of the course's chat is not the page of the build")
 	}
@@ -155,10 +155,15 @@ func TestACourseThatIsNotThereIsNotFound(t *testing.T) {
 		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+id); response.StatusCode != http.StatusNotFound {
 			t.Errorf("GET /courses/%s is %d, want 404", id, response.StatusCode)
 		}
+		for _, path := range []string{"/api/courses/" + id + "/route", "/courses/" + id + "/chat"} {
+			if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
+				t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
+			}
+		}
 	}
 }
 
-func TestACourseWhoseJournalIsBrokenStillHasItsPage(t *testing.T) {
+func TestACourseWhoseJournalIsBrokenOpensItsChat(t *testing.T) {
 	handler, store := courses(t)
 	created, err := store.Create("Go")
 	if err != nil {
@@ -173,7 +178,9 @@ func TestACourseWhoseJournalIsBrokenStillHasItsPage(t *testing.T) {
 	if !strings.Contains(failure.Error, "line 1") {
 		t.Errorf("the error is %q, want it to name the line", failure.Error)
 	}
-	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID), "text/html; charset=utf-8")
+	opensChat(t, handler, created.ID)
+	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/chat"), "text/html; charset=utf-8")
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/route"), http.StatusInternalServerError, &failure)
 }
 
 func TestARequestThatIsNotOneIsRefused(t *testing.T) {
