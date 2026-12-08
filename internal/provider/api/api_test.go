@@ -227,6 +227,9 @@ func TestTurnsOfOneRoleInARowAreOneMessage(t *testing.T) {
 		{By: provider.Learner, At: at(2), Text: "К собеседованию"},
 		{By: provider.Learner, At: at(3), Text: "Staff"},
 		{By: provider.Learner, At: at(4), Text: "Ау?"},
+		// A call of a tool and its result are no message yet.
+		{By: provider.Tutor, At: at(4), Tool: &provider.ToolUse{ID: "t6", Name: "ask_text", Input: []byte(`{"title":"T"}`)}},
+		{By: provider.Gradus, At: at(4), Result: &provider.ToolResult{ID: "t6", Text: "shown"}},
 		{By: provider.Tutor, At: at(5), Text: "Понял."},
 		{By: provider.Tutor, At: at(5), Text: "Начнём."},
 	}

@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+    "steps": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 60 },
+      "minItems": 2,
+      "maxItems": 7,
+      "uniqueItems": true
+    },
+    "topics": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 120 },
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true
+    }
+  },
+  "required": ["title", "steps", "topics"],
+  "additionalProperties": false
+}

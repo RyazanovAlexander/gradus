@@ -214,12 +214,16 @@ type promptTurn struct {
 }
 
 // prompt is the conversation as Claude Code takes it, one text on its stdin, since it keeps no
-// session: today's date, then each turn, oldest first, with who said it and when.
+// session: today's date, then each turn, oldest first, with who said it and when. Until Claude
+// Code is given gradus's tools, a call of a tool and its result are no turn of the prompt.
 func prompt(req provider.Request) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s.\n\n", req.Now.Format("Monday, 2006-01-02"))
 	b.WriteString("The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when. Write the tutor's next turn.\n\n")
 	for _, turn := range req.Turns {
+		if turn.Tool != nil || turn.Result != nil {
+			continue
+		}
 		line, _ := json.Marshal(promptTurn{By: turn.By, At: turn.At.Format("2006-01-02 15:04 -07:00"), Text: turn.Text})
 		b.Write(line)
 		b.WriteByte('\n')

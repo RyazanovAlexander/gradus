@@ -9,6 +9,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -28,26 +29,44 @@ type Provider interface {
 // Role is who said a turn of the conversation.
 type Role string
 
-// The roles of a turn.
+// The roles of a turn: the learner's, the tutor's, and gradus's, whose turn is the result of a
+// tool the tutor called.
 const (
 	Learner Role = "learner"
 	Tutor   Role = "tutor"
+	Gradus  Role = "gradus"
 )
 
 // Turn is one turn of the conversation, with the time it was said: the model has no sense of time
-// of its own (entry 29).
+// of its own (entry 29). A turn is a text; or, the tutor's, a call of a tool, Tool; or, gradus's,
+// the result of one, Result. The id of a call of a tool in a turn is gradus's own, the same
+// whichever provider made the call.
 type Turn struct {
-	By   Role
-	At   time.Time
-	Text string
+	By     Role
+	At     time.Time
+	Text   string
+	Tool   *ToolUse
+	Result *ToolResult
 }
 
-// Request is the context of a call: the system prompt, the conversation in order, and now, which
-// gives the model today's date.
+// Request is the context of a call: the system prompt, the conversation in order, now, which
+// gives the model today's date, and the tools the model may call.
 type Request struct {
 	System string
 	Turns  []Turn
 	Now    time.Time
+	Tools  []Tool
+}
+
+// Tool is a tool of gradus the model may call, described once by JSON Schema (entry 27): its name,
+// what it is for, and the schema of its input. Run is its result for an input, given at once: the
+// text the model is given, and whether the input was refused. It does nothing else, so a provider
+// may run it wherever the model's loop is.
+type Tool struct {
+	Name        string
+	Description string
+	Schema      json.RawMessage
+	Run         func(input json.RawMessage) (text string, failed bool)
 }
 
 // Check says what a request lacks to be called with: a system prompt, a turn at least, and the
@@ -64,7 +83,7 @@ func (r Request) Check() error {
 	return nil
 }
 
-// Event is what a call gives while it runs: Started, Delta, Message or Quota.
+// Event is what a call gives while it runs: Started, Delta, Message, ToolUse, ToolResult or Quota.
 type Event interface {
 	event()
 }
@@ -86,6 +105,23 @@ type Message struct {
 	Text string
 }
 
+// ToolUse is a call of a tool the model made: an id the call gives it, the tool's name and the
+// input, JSON. A call gives the message the model wrote before it first, and its ToolResult after
+// it, under the same id.
+type ToolUse struct {
+	ID    string
+	Name  string
+	Input json.RawMessage
+}
+
+// ToolResult is the result of the call of a tool with the id: the text the model was given, and
+// whether the input was refused.
+type ToolResult struct {
+	ID     string
+	Text   string
+	Failed bool
+}
+
 // Quota is how much of the learner's subscription is used, as the engine reports it: its status,
 // such as "allowed", and its windows.
 type Quota struct {
@@ -101,10 +137,12 @@ type Window struct {
 	ResetsAt time.Time
 }
 
-func (Started) event() {}
-func (Delta) event()   {}
-func (Message) event() {}
-func (Quota) event()   {}
+func (Started) event()    {}
+func (Delta) event()      {}
+func (Message) event()    {}
+func (ToolUse) event()    {}
+func (ToolResult) event() {}
+func (Quota) event()      {}
 
 // The errors a call ends with, besides those below with details and ctx's own.
 var (

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // The types of the learner's entries that this package writes and reads.
@@ -250,8 +251,17 @@ func (s *Store) Get(id string) (Course, error) {
 	if err := json.Unmarshal(entries[0].Data, &created); err != nil {
 		return Course{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	// Until the model drafts a goal, the course's name is its request (entry 28).
-	return Course{ID: id, Name: created.Request, Created: entries[0].At}, nil
+	// The course's name is the subject of its goal, of the draft confirmed last or else of the
+	// latest one; until the model drafts a goal, it is the request (entry 28).
+	widgets, err := widget.Read(entries)
+	if err != nil {
+		return Course{}, fmt.Errorf("the journal of the course %s: %w", id, err)
+	}
+	name, ok := widgets.Name()
+	if !ok {
+		name = created.Request
+	}
+	return Course{ID: id, Name: name, Created: entries[0].At}, nil
 }
 
 // Entries are the entries of the journal of the course with the id, in order, read strictly

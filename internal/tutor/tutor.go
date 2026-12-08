@@ -1,18 +1,21 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
-// entry 29) — the course created and a message of the learner — it puts the context of the call
-// together from the course's journal, calls the provider, and writes into the journal what
-// happened: the call started, each message of the model, and how the call ended. Whoever watches
-// a course is given the entries as they are written, and between them the pieces of the text the
-// model is writing and the share of the learner's subscription that is used.
+// entry 29) — the course created, a message of the learner and an answer to a widget — it puts the
+// context of the call together from the course's journal, calls the provider with the tools of
+// package widget, and writes into the journal what happened: the call started, each message of the
+// model, each call of a tool and its result, and how the call ended. A draft of the goal confirmed
+// is written too, and calls no model. Whoever watches a course is given the entries as they are
+// written, and between them the pieces of the text the model is writing and the share of the
+// learner's subscription that is used.
 //
 // A call runs in the context gradus was started with, not in that of the request that made it: a
 // tab closed does not end it, and only gradus stopping does (entry 27). A course has one call at a
-// time: a message sent while one runs is refused.
+// time: a message, an answer or a confirmation sent while one runs is refused.
 package tutor
 
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -23,6 +26,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // The types of the entries of a call (entry 30: a new kind of event is a new type).
@@ -177,6 +181,94 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 	return entry, nil
 }
 
+// Answer writes the learner's answer to the widget whose call of a tool is numbered tool into the
+// course's journal, and calls the model on it (entry 29). A widget may be answered, and answered
+// again, whenever no call runs. It is refused with widget.ErrNoWidget for a number that is no
+// scale, choice or free text shown, with widget.ErrBadAnswer for an answer that does not fit the
+// widget, and with ErrBusy while a call of the course runs; a refused answer is not written. Once
+// the answer is written, it is returned: a call that could not be started is said on the log.
+func (t *Tutor) Answer(id string, tool int64, answer json.RawMessage) (journal.Entry, error) {
+	return t.write(id, true, func(widgets *widget.Widgets) (string, any, error) {
+		call, err := widgets.Answerable(tool)
+		if err != nil {
+			return "", nil, err
+		}
+		kept, err := widget.CheckAnswer(call.Name, call.Input, answer)
+		if err != nil {
+			return "", nil, err
+		}
+		return widget.TypeAnswered, widget.Answered{Tool: tool, Answer: kept}, nil
+	})
+}
+
+// Confirm writes into the course's journal that the learner confirmed the draft of the goal whose
+// call of a tool is numbered tool. It calls no model: there is no route to build from the goal yet
+// (entry 29). Only the latest draft may be confirmed, and only once: an earlier one is refused
+// with widget.ErrNotLatest, one confirmed with widget.ErrConfirmed, a number that is no draft
+// shown with widget.ErrNoDraft, and any while a call of the course runs with ErrBusy, since the
+// call may draft another.
+func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
+	return t.write(id, false, func(widgets *widget.Widgets) (string, any, error) {
+		if err := widgets.Confirmable(tool); err != nil {
+			return "", nil, err
+		}
+		return widget.TypeConfirmed, widget.Confirmed{Tool: tool}, nil
+	})
+}
+
+// write writes the learner's entry that entryOf gives from the widgets of the course's journal, while
+// no call runs, and, if calls, calls the model on it.
+func (t *Tutor) write(id string, calls bool, entryOf func(*widget.Widgets) (string, any, error)) (journal.Entry, error) {
+	if !t.store.Has(id) {
+		return journal.Entry{}, course.ErrNotFound
+	}
+	r := t.room(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.call != 0 {
+		return journal.Entry{}, ErrBusy
+	}
+	if calls {
+		if err := t.open(); err != nil {
+			return journal.Entry{}, err
+		}
+	}
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	widgets, err := widget.Read(entries)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	typ, data, err := entryOf(widgets)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	entry, err := t.append(id, r, journal.Learner, typ, data)
+	if err != nil {
+		return journal.Entry{}, err
+	}
+	if calls {
+		t.startOrSay(id, r, entry.Seq)
+	}
+	return entry, nil
+}
+
+// input is the input of a call of a tool as the journal keeps it: JSON as the model gave it, an
+// empty one as an empty object, and one that is no JSON as a string of it, since an entry holds
+// JSON alone.
+func input(raw json.RawMessage) json.RawMessage {
+	switch {
+	case len(raw) == 0:
+		return json.RawMessage("{}")
+	case json.Valid(raw):
+		return raw
+	}
+	quoted, _ := json.Marshal(string(raw))
+	return quoted
+}
+
 // startOrSay starts the call caused by the entry, or says on the log why it could not; r's lock
 // is held. The entry that called the model stays in the journal with no call after it, and the
 // watchers are told that no call is under way: no entry says so.
@@ -237,6 +329,11 @@ func (t *Tutor) run(id string, r *room, call int64) {
 	if err == nil {
 		err = c.lost
 	}
+	if err == nil && len(c.tools) > 0 {
+		// A provider gives the result of each call of a tool; the context of the next call makes
+		// one up for a call that has none, and this call did not go as it should.
+		err = &provider.FailedError{Detail: "the provider gave no result of a call of a tool the model made"}
+	}
 	c.end(err)
 }
 
@@ -247,9 +344,13 @@ type running struct {
 	room    *room
 	call    int64
 	started provider.Started
-	// lost is the first failure to write a message of the model into the journal: the call ends
-	// with it, since the journal no longer holds all the model said.
+	// lost is the first failure to write what the model said or did into the journal, or a result
+	// of a tool the provider gave for no call of it: the call ends with it, since the journal no
+	// longer holds all of the call.
 	lost error
+	// tools are the seqs of the call's calls of tools by the ids the provider gave them, until
+	// their results are written.
+	tools map[string]int64
 }
 
 func (c *running) do() error {
@@ -287,6 +388,36 @@ func (c *running) take(event provider.Event) {
 		}
 		if _, err := t.append(c.id, r, journal.Model, TypeCallMessage, CallMessage{Call: c.call, Text: e.Text}); err != nil {
 			c.lost = fmt.Errorf("the model's message could not be written into the journal: %w", err)
+		}
+	case provider.ToolUse:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if c.lost != nil {
+			return
+		}
+		entry, err := t.append(c.id, r, journal.Model, widget.TypeTool, widget.ToolCall{Call: c.call, Name: e.Name, Input: input(e.Input)})
+		if err != nil {
+			c.lost = fmt.Errorf("the model's call of %s could not be written into the journal: %w", e.Name, err)
+			return
+		}
+		if c.tools == nil {
+			c.tools = map[string]int64{}
+		}
+		c.tools[e.ID] = entry.Seq
+	case provider.ToolResult:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if c.lost != nil {
+			return
+		}
+		tool, ok := c.tools[e.ID]
+		if !ok {
+			c.lost = fmt.Errorf("the provider gave a result of the call of a tool %q, which the model did not make", e.ID)
+			return
+		}
+		delete(c.tools, e.ID)
+		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: tool, Text: e.Text, Failed: e.Failed}); err != nil {
+			c.lost = fmt.Errorf("the result of a tool could not be written into the journal: %w", err)
 		}
 	case provider.Quota:
 		t.share(e)

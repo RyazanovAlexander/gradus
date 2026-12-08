@@ -190,7 +190,9 @@ The agent loop is the only place where the model runs.
   the model gives beyond its words to the learner goes only through tool
   calls, not through free-form JSON; each tool is described once, by JSON
   Schema (entry 27). A widget's tool returns at once; the learner's answer
-  comes with the next call.
+  comes with the next call. The chat's tools — `ask_scale`, `ask_choice`,
+  `ask_text`, `offer_replies` and `draft_goal` —, their schemas and the
+  entries they make are in entry 29.
 
 ### Layer 4 · Disk
 
@@ -318,9 +320,10 @@ off; a done task moves to an archive under `docs/plan/`.
    described once by JSON Schema, for every provider; the context put
    together from the journal for every call; nothing only one provider has.
    For the course's chat, entry 29 decides what goes into the context, which
-   tools there are, what the model returns and what the journal records.
-   Still open: the names and schemas of the tools, how a journal longer than
-   the model's context is cut, and the contract of the route and the lesson.
+   tools there are, what the model returns and what the journal records,
+   and, since, the names and schemas of the tools. Still open: how a journal
+   longer than the model's context is cut, and the contract of the route and
+   the lesson.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first

@@ -435,7 +435,9 @@ entry 7 holds.
 4. **A course whose goal is not confirmed.** It has no route and no lesson
    yet.
    - Decided on 2026-12-08, entry 28: it opens its chat, wherever it is
-     opened from, not its page.
+     opened from, not its page. Entry 29: while there is no route, a course
+     whose goal is confirmed opens its chat too, and «Подтвердить и
+     построить маршрут» marks the goal «подтверждена» there.
    - What is left to decide: the course's page has no way back to the chat
      the course began in.
 5. **The widgets.** What the tutor may show in the chat. Decided on

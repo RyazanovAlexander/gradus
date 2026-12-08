@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "pattern": "\\S", "maxLength": 200 }
+  },
+  "required": ["title"],
+  "additionalProperties": false
+}

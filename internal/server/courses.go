@@ -11,6 +11,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // maxBody is the largest body of a request the server reads: room for a request of
@@ -18,8 +19,8 @@ import (
 const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to create one, to read one, to send
-// the tutor a message and to watch what happens in it; and the page of a course's chat, which is
-// the page of the build as at /.
+// the tutor a message, to answer a widget, to confirm a draft of the goal and to watch what
+// happens in it; and the page of a course's chat, which is the page of the build as at /.
 func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("POST /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		createCourse(w, r, tu)
@@ -34,6 +35,12 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	})
 	mux.HandleFunc("POST /api/courses/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		sendMessage(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/answers", func(w http.ResponseWriter, r *http.Request) {
+		answerWidget(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
+		confirmGoal(w, r, tu)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu)
@@ -94,6 +101,62 @@ func sendMessage(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
+// errLongAnswer and errLongBody are a body of an answer, and of a confirmation, larger than the
+// server reads.
+var (
+	errLongAnswer = errors.New("the answer is too long")
+	errLongBody   = errors.New("the body is too long")
+)
+
+// answerWidget takes {"tool": n, "answer": {…}}, writes the learner's answer to the widget the
+// call of a tool numbered n showed, which calls the model on it, and answers 201 with the entry.
+// An answer that fits no widget is refused, 400; while the tutor answers, 409. A refused answer
+// is not written.
+func answerWidget(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool   *int64          `json:"tool"`
+		Answer json.RawMessage `json:"answer"`
+	}
+	const shape = `{"tool": n, "answer": {…}}`
+	if !readJSON(w, r, &body, shape, errLongAnswer) {
+		return
+	}
+	if body.Tool == nil || len(body.Answer) == 0 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Answer(r.PathValue("id"), *body.Tool, body.Answer)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// confirmGoal takes {"tool": n}, writes that the learner confirmed the draft of the goal the call
+// of a tool numbered n showed, which calls no model, and answers 201 with the entry. A number that
+// is no draft is refused, 400; a draft replaced by a later one or confirmed already, and any while
+// the tutor answers, 409.
+func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool *int64 `json:"tool"`
+	}
+	const shape = `{"tool": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Tool == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Confirm(r.PathValue("id"), *body.Tool)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
 // readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
 // answers why not and returns false; a body larger than maxBody is refused with tooLong. A body
 // that is not JSON is refused before it is read: a page of another site can send a form or text
@@ -127,8 +190,11 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, course.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage):
+	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
+		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
 	case errors.Is(err, tutor.ErrBusy):

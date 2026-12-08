@@ -34,9 +34,13 @@ func System(req provider.Request) string {
 // take to writing the time into its own. Turns of one role in a row — a learner who wrote again
 // after a call that failed — are one message, each part with its time, apart by an empty line:
 // Anthropic's format and the chat templates of some local models take only roles that alternate.
+// Until the adapters give the model tools, a call of a tool and its result are no message.
 func Conversation(turns []provider.Turn) []Message {
 	var messages []Message
 	for _, turn := range turns {
+		if turn.Tool != nil || turn.Result != nil {
+			continue
+		}
 		role, text := Assistant, turn.Text
 		if turn.By == provider.Learner {
 			role, text = User, turn.At.Format(timeLayout)+"\n"+turn.Text

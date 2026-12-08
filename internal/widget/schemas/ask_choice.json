@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+    "options": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+      "minItems": 2,
+      "maxItems": 10,
+      "uniqueItems": true
+    },
+    "multiple": { "type": "boolean" }
+  },
+  "required": ["title", "options"],
+  "additionalProperties": false
+}

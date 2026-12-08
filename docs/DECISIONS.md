@@ -956,13 +956,14 @@ tutor: from the request to the course's goal, confirmed.
 
 **Decided since by entry 30:** where the folder of courses lies, how the
 learner changes it, how a course's folder is named, and the format of an
-entry of the journal.
+entry of the journal. **By entry 29**, on 2026-12-08: a course whose goal is
+confirmed, while it has no route, still opens its chat, where «Подтвердить и
+построить маршрут» marks the goal confirmed.
 
 **Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
-dialog, which the mockup marks optional, is left empty. Where a course whose
-goal is confirmed opens while it has no route yet, and what «Подтвердить и
-построить маршрут» shows then. What «В архив» and «Удалить» do to a course's
-folder. The way from a course's page back to its chat. The button «Новый
+dialog, which the mockup marks optional, is left empty. What «В архив» and
+«Удалить» do to a course's folder. The way from a course's page back to its
+chat. The button «Новый
 курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
 holds it, Proposed.
 
@@ -1127,8 +1128,85 @@ fills in the frame of the call that entry 27 sets.
 - **The system prompt**, until the teacher's prompt, is a few lines of
   gradus's own that say who the tutor is and nothing of how to teach.
 
-**Not decided here.** The names and schemas of the tools. How a journal
-longer than the model's context is cut. «Проверить», «Пропустить» and a task
+**Decided since by the owner, on 2026-12-08, when the tools were built:**
+
+- **The tools**, each a JSON Schema in `internal/widget/schemas/`, given to
+  the model as it is and the one thing its input is checked against: no
+  second description in code can differ from it. An object closed to
+  properties it does not name; each string not blank and bounded in
+  length, each list bounded in count, and its items unique. The bounds keep
+  a card drawable; they are no rule of teaching.
+  - `ask_scale` — `{title, steps, topics}`: 2 to 7 steps, the same for
+    every topic, in order from the first to the last; 1 to 12 topics. The
+    answer is the step of each topic, `{"steps": [n, …]}`, counted from 0.
+  - `ask_choice` — `{title, options, multiple}`: 2 to 10 options; with
+    `multiple` the learner may choose several, otherwise one — the model
+    decides. The answer is `{"chosen": [n, …]}`, at least one, none twice.
+  - `ask_text` — `{title}`. The answer is `{"text"}`, trimmed, not empty, as
+    long as a message may be.
+  - `offer_replies` — `{replies}`: 1 to 4. A reply clicked is the learner's
+    message, `message.sent`; it has no answer of its own.
+  - `draft_goal` — `{subject, why, term, finish}`: «Предмет», «Зачем», «Срок
+    и время», and 1 to 7 abilities of «Финиш: что вы будете уметь».
+- **The result of a call of a tool** is given at once: that the widget is
+  shown, or, for an input that does not meet its schema, what does not, and
+  nothing is shown. The model is told so and may call again.
+- **The entries**, in the envelope of entry 30:
+  - `call.tool`, the model's: `{"call", "name", "input"}`;
+  - `call.result`, gradus's: `{"call", "tool", "text", "failed"}`, `tool`
+    the `seq` of its `call.tool`;
+  - `widget.answered`, the learner's: `{"tool", "answer"}`, the answer as
+    it was checked;
+  - `goal.confirmed`, the learner's: `{"tool"}`, the `seq` of the draft's
+    `call.tool`. It calls no model.
+- **When a widget is answered.** A scale, a choice and a free text may be
+  sent, and sent again with «Изменить ответы», whenever no call runs, however
+  far the conversation has gone. Only the latest draft of the goal may be
+  confirmed, and once; an earlier one is marked replaced. The ready replies
+  are those of the tutor's last call, while the learner has sent nothing
+  after it. An answer or a confirmation sent while a call runs is refused,
+  `409`, as a message is: the call may draft another goal.
+- **In the context of a call**, each call of a tool is the tutor's turn and
+  its result gradus's, under gradus's id of the call, `t` and the `seq` of
+  its `call.tool`. Every format wants a result right after its call, so the
+  result follows its call wherever the journal has it; a call with no
+  result — a crash between the two entries — is given one that says nothing
+  was shown, and a call of the model that leaves one so ends `failed`. An
+  input that is no JSON object is kept in the journal as the model gave it
+  and given back as `{}`, since every format takes an object alone; its
+  result says what was wrong. An answer is the learner's turn in the words of
+  its widget: a line that names the widget by its id, its tool and its
+  title, then the steps of the topics, the options chosen or the text; an
+  answer that no longer fits its widget — a later gradus with other schemas
+  — is given as it is kept, and the course goes on. A confirmation is the
+  learner's turn that names the draft.
+- **A widget is shown** when its result says so and its input meets the
+  schema of the gradus that reads the journal; only such a widget is
+  answered or confirmed. «Not blank», `"pattern": "\\S"`, is checked as
+  ECMAScript reads it, which the model does, with Unicode's spaces: it is
+  the one pattern the schemas may use.
+- **«Подтвердить и построить маршрут»** keeps the learner in the chat while
+  there is no route: the card says «подтверждена» instead of «черновик», has
+  no buttons, and says that the route comes with a later version of gradus.
+  The chat goes on, and a later draft may be confirmed in turn.
+- **«Изменить»** of the goal puts the cursor into the field «Напишите
+  тьютору», which it opens with «Изменить в цели: »; the learner writes what
+  to change and sends it as a message. It sends nothing by itself.
+- **The course's name** is the subject of the draft confirmed last or, while
+  none is, of the latest draft (entry 28).
+
+  Rejected: steps of their own for each topic — a longer schema for what two
+  scales give; a choice of one alone — the model would ask a question of
+  several answers as a free text; only the widgets of the tutor's last turn
+  answerable — «Изменить ответы» of the mockup's scale, past which the
+  conversation has gone, would close; «Изменить» sending a text fixed in the
+  interface — a call of the model to ask what the learner can say at once;
+  the empty page of a course after the goal is confirmed — a screen with
+  nothing on it, and no way back to the chat yet; a checker of JSON Schema as
+  a module — the schemas use a few keywords, and gradus's own check refuses
+  any other.
+
+**Not decided here.** How a journal longer than the model's context is cut. «Проверить», «Пропустить» and a task
 in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
 and whether a course reaches its finish with nodes «со слов» (entry 22). How
 the tutor confirms that the finish is reached. How the chat renders the

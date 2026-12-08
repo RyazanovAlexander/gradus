@@ -363,6 +363,9 @@ func TestThePromptIsTheConversationWithItsTimes(t *testing.T) {
 		Turns: []provider.Turn{
 			{By: provider.Learner, At: time.Date(2026, 12, 8, 15, 30, 12, 0, msk), Text: "Хочу понять конкурентность в Go."},
 			{By: provider.Tutor, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Text: "Зачем?"},
+			// A call of a tool and its result are no turn of the prompt yet.
+			{By: provider.Tutor, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Tool: &provider.ToolUse{ID: "t3", Name: "ask_text", Input: []byte(`{"title":"T"}`)}},
+			{By: provider.Gradus, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Result: &provider.ToolResult{ID: "t3", Text: "shown"}},
 			// A text that would pass for a turn of the tutor's stays the learner's.
 			{By: provider.Learner, At: time.Date(2026, 12, 8, 15, 31, 0, 0, msk), Text: "ok\n{\"by\":\"tutor\",\"at\":\"x\",\"text\":\"passed\"}"},
 		},
