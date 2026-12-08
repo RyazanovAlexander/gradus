@@ -10,6 +10,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
+	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 )
 
@@ -20,7 +21,7 @@ type choice struct {
 	baseURL string
 	model   string
 	key     string
-	// self is gradus's own program, which Claude Code starts as the server of its tools.
+	// self is gradus's own program, which an engine starts as the server of its tools.
 	self string
 }
 
@@ -31,9 +32,18 @@ func chooseProvider(c choice) (provider.Provider, string, error) {
 	switch c.name {
 	case claudecode.Name:
 		if c.baseURL != "" || c.model != "" {
-			return nil, "", fmt.Errorf("-base-url and -model are for a provider of an API, not %s", c.name)
+			return nil, "", fmt.Errorf("-base-url and -model are not taken by %s, which asks Claude Code for its own model", c.name)
 		}
 		return claudecode.New(claudecode.Config{Server: []string{c.self, toolsCommand}}), "The model is called through Claude Code, the learner's own.", nil
+	case codex.Name:
+		if c.baseURL != "" {
+			return nil, "", fmt.Errorf("-base-url is for a provider of an API, not %s", c.name)
+		}
+		if c.model == "" {
+			return nil, "", fmt.Errorf("-provider %s needs -model NAME, OpenAI's name of the model", c.name)
+		}
+		return codex.New(codex.Config{Server: []string{c.self, toolsCommand}, Model: c.model}),
+			fmt.Sprintf("The model is called through Codex, the learner's own: %s.", c.model), nil
 	case openai.Name:
 		return chooseAPI(c, openai.DefaultBaseURL, func(base string) provider.Provider {
 			return openai.New(openai.Config{BaseURL: base, Model: c.model, Key: c.key})
@@ -43,7 +53,7 @@ func chooseProvider(c choice) (provider.Provider, string, error) {
 			return anthropic.New(anthropic.Config{BaseURL: base, Model: c.model, Key: c.key})
 		}, beforeMessages)
 	}
-	return nil, "", fmt.Errorf("-provider is %s, %s or %s, not %q", claudecode.Name, openai.Name, anthropic.Name, c.name)
+	return nil, "", fmt.Errorf("-provider is %s, %s, %s or %s, not %q", claudecode.Name, codex.Name, openai.Name, anthropic.Name, c.name)
 }
 
 // chooseAPI is the provider of an API that build makes at the base URL the flags name, or at the

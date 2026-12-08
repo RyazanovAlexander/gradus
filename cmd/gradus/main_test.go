@@ -57,9 +57,11 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 		key  string
 		says string
 	}{
-		{[]string{"-provider", "gemini"}, "", `-provider is claude-code, openai or anthropic, not "gemini"`},
-		{[]string{"-model", "opus"}, "", "-base-url and -model are for a provider of an API, not claude-code"},
-		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "not claude-code"},
+		{[]string{"-provider", "gemini"}, "", `-provider is claude-code, codex, openai or anthropic, not "gemini"`},
+		{[]string{"-provider", "codex"}, "", "-provider codex needs -model NAME"},
+		{[]string{"-provider", "codex", "-model", "gpt-6.2-sol", "-base-url", "https://api.openai.com/v1"}, "", "-base-url is for a provider of an API, not codex"},
+		{[]string{"-model", "opus"}, "", "-base-url and -model are not taken by claude-code"},
+		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "not taken by claude-code"},
 		{[]string{"-provider", "openai"}, "", "-provider openai needs -model NAME"},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "localhost:11434"}, "", `-base-url takes http:// or https:// and a host, not "localhost:11434"`},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "ftp://host/v1"}, "", "-base-url takes"},
@@ -97,6 +99,7 @@ func TestTheProviderChosen(t *testing.T) {
 		name, line string
 	}{
 		{choice{name: "claude-code", key: "sk-test"}, "claude-code", "The model is called through Claude Code, the learner's own."},
+		{choice{name: "codex", model: "gpt-6.2-sol", key: "sk-test"}, "codex", "The model is called through Codex, the learner's own: gpt-6.2-sol."},
 		{choice{name: "openai", model: "gpt-5.1", key: "sk-test"}, "openai", "The model is called through openai: gpt-5.1 at https://api.openai.com/v1, with the key of GRADUS_API_KEY."},
 		{choice{name: "openai", model: "qwen3", baseURL: "http://localhost:11434/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://localhost:11434/v1, with the key of GRADUS_API_KEY."},
 		{choice{name: "openai", model: "qwen3", baseURL: "http://[::1]:8080/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://[::1]:8080/v1, with the key of GRADUS_API_KEY."},

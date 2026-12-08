@@ -1,6 +1,6 @@
 package claudecode
 
-import "strings"
+import "github.com/RyazanovAlexander/gradus/internal/provider/engine"
 
 // passed are the variables of the learner's environment the engine is given, unchanged and never
 // read by gradus (DECISIONS.md, entry 27): where to find programs and its own sign-in, the locale,
@@ -45,15 +45,5 @@ var switches = []string{
 // engineEnv is the engine's environment: the passed variables of environ that are set, as they
 // are, then the switches.
 func engineEnv(environ []string) []string {
-	env := make([]string, 0, len(passed)+len(switches))
-	for _, kv := range environ {
-		name, value, ok := strings.Cut(kv, "=")
-		if !ok || value == "" {
-			continue
-		}
-		if passed[name] || strings.HasPrefix(name, passedPrefix) {
-			env = append(env, kv)
-		}
-	}
-	return append(env, switches...)
+	return engine.Env(environ, passed, passedPrefix, switches)
 }

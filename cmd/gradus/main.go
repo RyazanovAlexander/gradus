@@ -1,12 +1,12 @@
 // Command gradus is the local tutor: it serves its interface to a browser on 127.0.0.1 until it
 // is stopped by Ctrl+C or SIGTERM, keeps the learner's courses in a folder of courses,
 // ~/gradus/courses or the one -courses names, and calls the model in them through the provider
-// -provider names: the learner's own Claude Code by default, or an API — OpenAI-compatible or of
-// Anthropic's messages — at -base-url, asking for -model, with the key of GRADUS_API_KEY if the
-// API needs one.
+// -provider names: the learner's own Claude Code by default, or their own Codex, asking for
+// -model; or an API — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for
+// -model, with the key of GRADUS_API_KEY if the API needs one.
 //
-// `gradus mcp` is gradus's MCP server of the chat's tools, over stdio, which Claude Code starts by
-// itself; the learner never runs it.
+// `gradus mcp` is gradus's MCP server of the chat's tools, over stdio, which an engine — Claude
+// Code or Codex — starts by itself; the learner never runs it.
 package main
 
 import (
@@ -27,6 +27,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
+	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -78,9 +79,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
 	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default ~/"+defaultCourses+")")
-	providerFlag := flags.String("provider", claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
+	providerFlag := flags.String("provider", claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+codex.Name+", the learner's own Codex, with -model; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
 	baseURLFlag := flags.String("base-url", "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
-	modelFlag := flags.String("model", "", "the model asked of the API, by the provider's name of it")
+	modelFlag := flags.String("model", "", "the model asked of Codex or of the API, by the provider's name of it")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -95,13 +96,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "gradus: -port takes a number from 0 to 65535, not %d\n", *port)
 		return exitUsage
 	}
-	// Claude Code is given gradus's tools by this very program, which it starts as gradus's MCP
+	// An engine is given gradus's tools by this very program, which it starts as gradus's MCP
 	// server: gradus mcp.
 	var self string
-	if *providerFlag == claudecode.Name {
+	if *providerFlag == claudecode.Name || *providerFlag == codex.Name {
 		var err error
 		if self, err = os.Executable(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "gradus: its own program, which Claude Code starts as the server of gradus's tools, is not found: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "gradus: its own program, which the engine starts as the server of gradus's tools, is not found: %v\n", err)
 			return exitError
 		}
 	}
@@ -150,7 +151,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	err = server.Serve(ctx, listener, tu)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
-		// the process exits, which would leave Claude Code running in a group of its own.
+		// the process exits, which would leave an engine running in a group of its own.
 		stop()
 		waiting, cancel := context.WithTimeout(context.Background(), callsTimeout)
 		defer cancel()

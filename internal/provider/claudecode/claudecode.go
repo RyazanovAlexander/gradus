@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/engine"
 )
 
 // Name is the provider's name.
@@ -157,10 +158,10 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	cmd.Dir = work
 	cmd.Env = env
 	cmd.Stdin = strings.NewReader(prompt(req))
-	stderr := &tail{limit: stderrLimit}
+	stderr := &engine.Tail{Limit: stderrLimit}
 	cmd.Stderr = stderr
 	cmd.WaitDelay = waitDelay
-	ownGroup(cmd)
+	engine.OwnGroup(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return fmt.Errorf("start Claude Code: %w", err)
@@ -262,55 +263,10 @@ func names(tools []provider.Tool) []string {
 	return out
 }
 
-// promptTurn is a turn as the prompt gives it: one line of JSON, so that no text of a turn can
-// pass for another turn. A turn is a text; or, the tutor's, a call of a tool; or, gradus's, the
-// result of one.
-type promptTurn struct {
-	By     provider.Role `json:"by"`
-	At     string        `json:"at"`
-	Text   string        `json:"text,omitempty"`
-	Tool   *promptTool   `json:"tool,omitempty"`
-	Result *promptResult `json:"result,omitempty"`
-}
-
-// promptTool is a call of a tool in the prompt: gradus's id of it, the tool by the name the model
-// knows it by, mcp__gradus__<tool>, and its input.
-type promptTool struct {
-	ID    string          `json:"id"`
-	Name  string          `json:"name"`
-	Input json.RawMessage `json:"input"`
-}
-
-// promptResult is the result of the call of a tool with the id: the text the model was given, and
-// whether the input was refused.
-type promptResult struct {
-	ID     string `json:"id"`
-	Text   string `json:"text"`
-	Failed bool   `json:"failed"`
-}
-
-// prompt is the conversation as Claude Code takes it, one text on its stdin, since it keeps no
-// session: today's date, then each turn, oldest first, with who said it and when — the texts, the
-// calls of tools and their results, under gradus's ids.
+// prompt is the conversation as Claude Code takes it on its stdin, each tool by the name the model
+// knows it by, mcp__gradus__<tool>.
 func prompt(req provider.Request) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Today is %s.\n\n", req.Now.Format("Monday, 2006-01-02"))
-	b.WriteString("The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when: " +
-		"a text; a call of a tool the tutor made, with its id; or gradus's result of the call with that id. " +
-		"Write the tutor's next turn.\n\n")
-	for _, turn := range req.Turns {
-		line := promptTurn{By: turn.By, At: turn.At.Format("2006-01-02 15:04 -07:00"), Text: turn.Text}
-		switch {
-		case turn.Tool != nil:
-			line.Tool = &promptTool{ID: turn.Tool.ID, Name: toolPrefix + turn.Tool.Name, Input: provider.Object(turn.Tool.Input)}
-		case turn.Result != nil:
-			line.Result = &promptResult{ID: turn.Result.ID, Text: turn.Result.Text, Failed: turn.Result.Failed}
-		}
-		out, _ := json.Marshal(line)
-		b.Write(out)
-		b.WriteByte('\n')
-	}
-	return b.String()
+	return engine.Prompt(req, func(name string) string { return toolPrefix + name })
 }
 
 // read takes the stream line by line until its result, until it ends without one, or until a
@@ -341,7 +297,7 @@ func (e *Engine) checkInstalled(ctx context.Context, path, dir string, env []str
 	cmd.Dir = dir
 	cmd.Env = env
 	cmd.WaitDelay = waitDelay
-	ownGroup(cmd)
+	engine.OwnGroup(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil
@@ -355,8 +311,8 @@ func (e *Engine) checkInstalled(ctx context.Context, path, dir string, env []str
 
 // failed is a call that ended without a result: what Claude Code said on stderr, or how its
 // process ended.
-func failed(waitErr error, stderr *tail) error {
-	detail := strings.TrimSpace(string(stderr.buf))
+func failed(waitErr error, stderr *engine.Tail) error {
+	detail := stderr.String()
 	if detail == "" {
 		detail = "Claude Code ended without an answer"
 		if waitErr != nil {
@@ -364,18 +320,4 @@ func failed(waitErr error, stderr *tail) error {
 		}
 	}
 	return &provider.FailedError{Detail: detail}
-}
-
-// tail keeps the last limit bytes written to it.
-type tail struct {
-	limit int
-	buf   []byte
-}
-
-func (t *tail) Write(p []byte) (int, error) {
-	t.buf = append(t.buf, p...)
-	if over := len(t.buf) - t.limit; over > 0 {
-		t.buf = t.buf[over:]
-	}
-	return len(p), nil
 }

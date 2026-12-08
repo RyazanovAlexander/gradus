@@ -14,12 +14,14 @@ learner's messages and streams what happens in a course over SSE;
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
-`internal/provider/claudecode`, by default, and an OpenAI-compatible API in
+`internal/provider/claudecode`, by default, the learner's Codex, locked, in
+`internal/provider/codex`, on what the engines share in
+`internal/provider/engine`, and an OpenAI-compatible API in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
 `internal/widget` holds the tools of the chat, and `internal/toolserver`
-gradus's MCP server of them, which Claude Code starts as `gradus mcp`.
+gradus's MCP server of them, which an engine starts as `gradus mcp`.
 `internal/tutor`
 calls the model on the triggers of the chat, with the context put together
 from the journal, and writes the call into it. The interface is an
@@ -84,8 +86,8 @@ mockup's words and widgets, which leaves what differs in `.screens/`. The design
 - **Keep the execution boundary.** Commands the model runs must come from the
   teacher's allowlist; file writes stay inside the course's `workspace/`.
   An engine runs with none of its own tools, only gradus's, in a directory of
-  gradus's own; if it shows any other tool, MCP server or plugin than entry
-  27 accepts, the call is stopped.
+  gradus's own; if it shows, or the model uses, any other tool, MCP server
+  or plugin than entry 27 accepts, the call is stopped.
 - **Ask before adding a dependency.** The harness is meant to stay thin.
 - **Exact versions only.** No `latest`, floating tags or ranges. Images are
   pinned by tag and digest, actions by SHA with the version beside it, a

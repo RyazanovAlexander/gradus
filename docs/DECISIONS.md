@@ -1012,6 +1012,94 @@ Claude Code:**
   `{"result": {"id", "text", "failed"}}`. An input that is no JSON object is
   given as `{}`, as with an API.
 
+**Decided since by the owner, on 2026-12-08, when the adapter of Codex was
+built,** on the probe of PROVIDERS.md, "The probe": Codex can be locked to
+gradus's tools, less tightly than Claude Code, and is built.
+
+- **The flag** `-provider codex`, which needs `-model`, OpenAI's name of the
+  model: gradus describes the model to Codex itself, below, and a model's
+  name in the code ages. `-base-url` with Codex is refused. gradus accepts
+  Codex from 0.174.0, the version probed, with no upper bound.
+- **The start**: `codex exec --json --ephemeral --skip-git-repo-check
+  --ignore-user-config --ignore-rules --strict-config --sandbox read-only
+  -m <model> -`, the prompt on stdin as Claude Code's is, one process a call
+  in an empty directory of its own, as Claude Code's. Its configuration is
+  given by `-c`: `approval_policy="never"`, `web_search="disabled"`, the
+  system prompt by `model_instructions_file`, the catalog below by
+  `model_catalog_json`, `include_permissions_instructions`,
+  `include_apps_instructions`, `include_collaboration_mode_instructions` and
+  `include_environment_context` false, `project_doc_max_bytes=0`, the
+  bundled skills and their instructions off, `agents.enabled=false`, the
+  question to the user off, `check_for_update_on_startup`,
+  `analytics.enabled` and `feedback.enabled` false, and `sqlite_home` and
+  `log_dir` in the folder of the call, so that its databases and logs stay
+  out of `CODEX_HOME`. The features of the shell, sessions of commands,
+  goals, agents, apps, plugins, hooks, memories, images, the browser, the
+  computer, the suggestion of tools, sleeping, the installing of skills'
+  servers, the snapshot of the shell and the dependencies of the workspace
+  are given to `--disable` by name. `--strict-config` and `--disable` fail
+  on a name Codex does not know, so a release that renames a switch refuses
+  the call instead of leaving it on.
+- **A catalog of the model of gradus's own**, written for each call: the one
+  model, with the fields Codex requires, its shell `disabled`, no tool a
+  model may try, and none of `apply_patch_tool_type` and `tool_mode`, which
+  give the model the tool that edits files and the mode of `exec`. Codex has
+  no key of its configuration for either. A field a later release adds takes
+  Codex's default. Rejected: Codex's own catalog with those fields removed —
+  a field a later release adds to it could give the model a tool.
+- **gradus's MCP server** is `mcp_servers.gradus`: `gradus mcp`, as with
+  Claude Code, `required`, `enabled_tools` naming the request's tools and
+  `default_tools_approval_mode="approve"`, without which Codex refuses every
+  call under `approval_policy="never"`. A call with no tools is given no
+  server.
+- **What the model is given besides gradus's tools**, which nothing in Codex
+  switches off and the owner accepts: Codex's three tools of MCP resources,
+  `list_mcp_resources`, `list_mcp_resource_templates` and
+  `read_mcp_resource`, which reach only gradus's server, which serves none;
+  and the learner's own `AGENTS.md`, or `AGENTS.override.md`, of
+  `CODEX_HOME`, which Codex always adds to the prompt and gradus never reads.
+  Rejected: a `CODEX_HOME` of gradus's own, which leaves those files out —
+  the learner would sign in to Codex a second time, and the credentials
+  would lie in a folder gradus chose, against "never handles the learner's
+  credentials".
+- **The check, in place of `init`**, which Codex has not: its version is
+  asked, `codex --version`, before every call, and an older one, or one gradus
+  cannot read, refuses it; and the stream is watched — any item but a
+  message of the model, its reasoning, a warning of Codex's own and a call of
+  a tool of the request on gradus's server, such as a command, a change of
+  files or a search, stops the call, `locked`, and kills Codex's group of
+  processes. Codex's three tools of resources are allowed, count toward the
+  calls below, and are neither written nor given back. What a release gives
+  the model without its being used is not seen. A pre-release of 0.174.0
+  is older than it.
+- **The limit of turns**: `codex exec` has none. gradus allows 8 calls of
+  tools: the ninth stops the call, `turns`, before its `ToolUse` is written.
+  The time limit is the engine's, 5 minutes.
+- **The environment** passes `PATH`, `HOME`, `CODEX_HOME`, the locale, the
+  proxy in both cases, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
+  `NODE_EXTRA_CA_CERTS` — npm installs Codex as a program of Node that
+  starts it —, `TMPDIR`, `USER` and `LOGNAME`, unchanged and never read;
+  not `OPENAI_API_KEY`, `CODEX_API_KEY` or `OPENAI_BASE_URL`. Codex's traffic
+  is switched off by its configuration above, not by variables.
+- **A turn refused for its sign-in**, `401 Unauthorized` in what Codex
+  says, asks `codex login status`, with the switches of traffic and the
+  folder of logs of a call, which checks Codex's own sign-in: gradus takes
+  how it ended, never what it printed, which may name the account. An end
+  with 1 is the learner not signed in. Another failure does not ask: the
+  status ends with 1 for a `config.toml` it cannot read, too.
+- **The stream** gives a message whole, as `Message`, with no `Delta`: Codex
+  gives no pieces. A call of a tool is `ToolUse` when it starts and
+  `ToolResult` when it is done, under Codex's id of it, a result `failed`
+  for a refused input. Codex reports no share of the subscription.
+- Rejected: **`codex app-server`**, which would give the model gradus's tools
+  alone, as the client's, and the text in pieces — it is marked
+  experimental, has no `--ignore-user-config`, and reads the learner's
+  `config.toml` and starts its MCP servers.
+- **Not checked on a real model**: the owner has no ChatGPT plan. What a
+  plan's backend answers to gradus's catalog, how a sign-in that expired and
+  the limits of a plan are told, and the hosts Codex reaches are in the
+  debt of the plan.
+
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it.

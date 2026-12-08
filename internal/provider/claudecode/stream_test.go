@@ -434,15 +434,3 @@ func TestTheDefaults(t *testing.T) {
 		t.Errorf("defaults %+v", e)
 	}
 }
-
-func TestTailKeepsTheEnd(t *testing.T) {
-	tl := &tail{limit: 4}
-	for _, s := range []string{"ab", "cdef", "g"} {
-		if n, err := tl.Write([]byte(s)); n != len(s) || err != nil {
-			t.Fatal(n, err)
-		}
-	}
-	if string(tl.buf) != "defg" {
-		t.Errorf("tail %q", tl.buf)
-	}
-}

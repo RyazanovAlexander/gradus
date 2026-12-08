@@ -3,13 +3,12 @@ package claudecode
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/engine"
 )
 
 // LeastVersion is the oldest Claude Code gradus accepts: the one its lock was probed on. There is
@@ -388,28 +387,14 @@ func checkVersion(version string) error {
 		return &provider.LockError{Reason: fmt.Sprintf("Claude Code did not say its version: %q", version)}
 	}
 	least, _ := parseVersion(LeastVersion)
-	if slices.Compare(got, least) < 0 {
+	if engine.Older(got, least) {
 		return &provider.TooOldError{Version: version, Least: LeastVersion}
 	}
 	return nil
 }
 
-var versionPattern = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)`)
-
 // parseVersion reads the three numbers that begin a version, such as 2.1.331 of
 // "2.1.331 (Claude Code)".
 func parseVersion(version string) ([]int, bool) {
-	match := versionPattern.FindStringSubmatch(strings.TrimSpace(version))
-	if match == nil {
-		return nil, false
-	}
-	numbers := make([]int, 3)
-	for i, digits := range match[1:] {
-		n, err := strconv.Atoi(digits)
-		if err != nil {
-			return nil, false
-		}
-		numbers[i] = n
-	}
-	return numbers, true
+	return engine.ParseVersion(version)
 }

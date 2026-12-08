@@ -74,7 +74,7 @@ func TestACallWithToolsGivesClaudeCodeGradussServer(t *testing.T) {
 
 func TestACallWithToolsAndNoServerStartsNothing(t *testing.T) {
 	binary, out := stub(t, "exit 1", catFixture(t, "tools.jsonl"))
-	err := engine(binary).Call(context.Background(), withTools(), func(provider.Event) {})
+	err := newEngine(binary).Call(context.Background(), withTools(), func(provider.Event) {})
 	if !failedWith(err, "no command of gradus's MCP server") {
 		t.Errorf("error %v", err)
 	}

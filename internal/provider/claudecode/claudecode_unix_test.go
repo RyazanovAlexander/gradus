@@ -77,7 +77,7 @@ func learnerEnv() []string {
 	}
 }
 
-func engine(binary string) *Engine {
+func newEngine(binary string) *Engine {
 	return New(Config{Binary: binary, Environ: learnerEnv})
 }
 
@@ -107,7 +107,7 @@ func readOut(t *testing.T, out, name string) string {
 
 func TestACallRunsClaudeCodeLockedInAFolderOfItsOwn(t *testing.T) {
 	binary, out := stub(t, "exit 1", catFixture(t, "answer.jsonl"))
-	e := engine(binary)
+	e := newEngine(binary)
 	events, err := call(e, context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestTheResultEndsTheCall(t *testing.T) {
 	// ends with the result, and the answer stands.
 	binary, _ := stub(t, "exit 1", catFixture(t, "answer.jsonl")+"; sleep 30 & sleep 30")
 	began := time.Now()
-	events, err := call(engine(binary), context.Background())
+	events, err := call(newEngine(binary), context.Background())
 	if err != nil || len(events) != 4 {
 		t.Errorf("events %v, error %v", events, err)
 	}
@@ -166,7 +166,7 @@ func TestAResultStandsOnceTheCallIsStopped(t *testing.T) {
 	// The caller's context is done after the result came: the answer the call gave stands.
 	binary, _ := stub(t, "exit 1", catFixture(t, "answer.jsonl")+"; exec sleep 30")
 	ctx, cancel := context.WithCancel(context.Background())
-	err := engine(binary).Call(ctx, request(), func(ev provider.Event) {
+	err := newEngine(binary).Call(ctx, request(), func(ev provider.Event) {
 		if _, ok := ev.(provider.Quota); ok {
 			cancel()
 		}
@@ -180,7 +180,7 @@ func TestEachCallHasAnEmptyFolder(t *testing.T) {
 	// The stub lists its folder, then leaves a file in it, which the next call must not find.
 	listed := filepath.Join(t.TempDir(), "ls")
 	binary, out := stub(t, "exit 1", "ls -A > '"+listed+"'; echo left > left; "+catFixture(t, "answer.jsonl"))
-	e := engine(binary)
+	e := newEngine(binary)
 	var folders []string
 	for range 2 {
 		if _, err := call(e, context.Background()); err != nil {
@@ -197,7 +197,7 @@ func TestEachCallHasAnEmptyFolder(t *testing.T) {
 }
 
 func TestNoClaudeCodeIsNotFound(t *testing.T) {
-	_, err := call(engine(filepath.Join(t.TempDir(), "claude")), context.Background())
+	_, err := call(newEngine(filepath.Join(t.TempDir(), "claude")), context.Background())
 	if !errors.Is(err, provider.ErrNotFound) {
 		t.Errorf("error %v: want ErrNotFound", err)
 	}
@@ -208,7 +208,7 @@ func TestAClaudeCodeThatDoesNotStartFails(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("#!/no/such/shell\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := call(engine(binary), context.Background()); !failedWith(err, "start Claude Code") {
+	if _, err := call(newEngine(binary), context.Background()); !failedWith(err, "start Claude Code") {
 		t.Errorf("error %v", err)
 	}
 }
@@ -216,14 +216,14 @@ func TestAClaudeCodeThatDoesNotStartFails(t *testing.T) {
 func TestNoFolderForTheCallFails(t *testing.T) {
 	binary, _ := stub(t, "exit 1", catFixture(t, "answer.jsonl"))
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
-	if _, err := call(engine(binary), context.Background()); err == nil || !strings.Contains(err.Error(), "folder") {
+	if _, err := call(newEngine(binary), context.Background()); err == nil || !strings.Contains(err.Error(), "folder") {
 		t.Errorf("error %v", err)
 	}
 }
 
 func TestARequestThatLacksSomethingStartsNothing(t *testing.T) {
 	binary, out := stub(t, "exit 1", catFixture(t, "answer.jsonl"))
-	err := engine(binary).Call(context.Background(), provider.Request{}, func(provider.Event) {})
+	err := newEngine(binary).Call(context.Background(), provider.Request{}, func(provider.Event) {})
 	if err == nil {
 		t.Fatal("an empty request was called")
 	}
@@ -234,7 +234,7 @@ func TestARequestThatLacksSomethingStartsNothing(t *testing.T) {
 
 func TestNoSignInIsSaidByTheCall(t *testing.T) {
 	binary, _ := stub(t, "exit 1", catFixture(t, "not-signed-in.jsonl")+"; exit 1")
-	if _, err := call(engine(binary), context.Background()); !errors.Is(err, provider.ErrNotSignedIn) {
+	if _, err := call(newEngine(binary), context.Background()); !errors.Is(err, provider.ErrNotSignedIn) {
 		t.Errorf("error %v: want ErrNotSignedIn", err)
 	}
 }
@@ -243,7 +243,7 @@ func TestABreachOfTheLockKillsClaudeCode(t *testing.T) {
 	line := `{"type":"system","subtype":"init","claude_code_version":"2.1.331","tools":["Bash"],"mcp_servers":[],"plugins":[]}`
 	binary, _ := stub(t, "exit 1", "echo '"+line+"'; exec sleep 30")
 	began := time.Now()
-	_, err := call(engine(binary), context.Background())
+	_, err := call(newEngine(binary), context.Background())
 	var lock *provider.LockError
 	if !errors.As(err, &lock) {
 		t.Errorf("error %v: want a LockError", err)
@@ -303,7 +303,7 @@ func TestAStoppedCallEndsWithItsContext(t *testing.T) {
 	binary, _ := stub(t, "exit 1", "exec sleep 30")
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
-	if _, err := call(engine(binary), ctx); !errors.Is(err, context.Canceled) {
+	if _, err := call(newEngine(binary), ctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("error %v: want context.Canceled", err)
 	}
 }
@@ -331,7 +331,7 @@ func TestAFailureBeforeInitAsksTheVersion(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			binary, _ := stub(t, c.version, failing)
-			if _, err := call(engine(binary), context.Background()); !c.want(err) {
+			if _, err := call(newEngine(binary), context.Background()); !c.want(err) {
 				t.Errorf("error %v", err)
 			}
 		})
@@ -346,7 +346,7 @@ func TestAnEndWithoutAResultFails(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			binary, _ := stub(t, "echo 2.1.331; exit 0", body)
-			_, err := call(engine(binary), context.Background())
+			_, err := call(newEngine(binary), context.Background())
 			if !failedWith(err, "ended without an answer") {
 				t.Errorf("error %v", err)
 			}
@@ -357,7 +357,7 @@ func TestAnEndWithoutAResultFails(t *testing.T) {
 func TestTheVersionIsAskedInTheFoldersOwnEnvironment(t *testing.T) {
 	dir := t.TempDir()
 	binary, _ := stub(t, "env > '"+dir+"/env'; echo 2.1.331; exit 0", "exit 1")
-	if _, err := call(engine(binary), context.Background()); err == nil {
+	if _, err := call(newEngine(binary), context.Background()); err == nil {
 		t.Fatal("the call did not fail")
 	}
 	env, err := os.ReadFile(filepath.Join(dir, "env"))
@@ -380,7 +380,7 @@ func TestEventsComeAsTheyAreWritten(t *testing.T) {
 		"tail -n 1 '" + mustAbs(t, "testdata/answer.jsonl") + "'"
 	binary, _ := stub(t, "exit 1", body)
 	var texts []string
-	err := engine(binary).Call(context.Background(), request(), func(ev provider.Event) {
+	err := newEngine(binary).Call(context.Background(), request(), func(ev provider.Event) {
 		if d, ok := ev.(provider.Delta); ok {
 			texts = append(texts, d.Text)
 			if err := os.WriteFile(filepath.Join(dir, "seen"), nil, 0o600); err != nil {

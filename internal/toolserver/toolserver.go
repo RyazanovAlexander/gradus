@@ -1,5 +1,5 @@
 // Package toolserver is gradus's MCP server: the tools of a call of the model, as an engine — the
-// learner's Claude Code — reaches them (DECISIONS.md, entry 27). The engine starts it as a
+// learner's Claude Code or Codex — reaches them (DECISIONS.md, entry 27). The engine starts it as a
 // subcommand of gradus, over stdio, and it serves the tools it is given with their own Run: the
 // schema of each is given as it is, and its input is checked by gradus's own check, not the
 // SDK's.

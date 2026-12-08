@@ -245,7 +245,7 @@ Code would be.
 
 | Candidate | License, version | Own prompt | Only gradus's tools | Stream | Structured | Sign-in |
 |---|---|---|---|---|---|---|
-| [Codex CLI](https://github.com/openai/codex) | Apache-2.0, rust-v0.174.0, 2026-12-04; Rust binary | `model_instructions_file` replaces the built-in instructions ([config](https://learn.chatgpt.com/docs/config-file/config-reference)) | Shell, web search and others switch off one by one in the config; no switch for `apply_patch` was found. `app-server`, marked experimental, takes tools from the client | `exec --json` events; `app-server` JSON-RPC | `exec --output-schema` ([non-interactive](https://learn.chatgpt.com/docs/non-interactive-mode)) | ChatGPT plan or API key; local programs allowed (above) |
+| [Codex CLI](https://github.com/openai/codex) | Apache-2.0, rust-v0.174.0, 2026-12-04; Rust binary | `model_instructions_file` replaces the built-in instructions ([config](https://learn.chatgpt.com/docs/config-file/config-reference)) | Shell, web search and others switch off one by one in the config; no switch for `apply_patch` was found. `app-server`, marked experimental, takes tools from the client. The probe of 2026-12-08 (below) took `apply_patch` away with a catalog of the model of gradus's own | `exec --json` events; `app-server` JSON-RPC | `exec --output-schema` ([non-interactive](https://learn.chatgpt.com/docs/non-interactive-mode)) | ChatGPT plan or API key; local programs allowed (above) |
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) | Apache-2.0, v0.72.1, 2026-12-07; Node 20+ | `GEMINI_SYSTEM_MD`, a full replacement | `tools.core` is an allowlist; a policy `deny` hides a tool from the model | `-p --output-format stream-json` | none found | Google sign-in, API key, Vertex; Gemini models only; the terms above |
 | [opencode](https://github.com/anomalyco/opencode) | MIT, v2.4.5, 2026-12-04 | an agent's `system`, but project instructions are still added ([agents](https://opencode.ai/docs/agents/)) | `permissions` deny rules; not said that the model stops seeing the tools | `run --format json`, `serve` with SSE | none found | its own provider catalog, local models, ChatGPT sign-in; Claude through Claude Code |
 | [ACP](https://github.com/agentclientprotocol/agent-client-protocol) | Apache-2.0, schema v1.35.0, 2026-11-23 | `systemPrompt` in `session/new`, if the agent offers it | not in the protocol: the client can only refuse calls one by one ([session setup](https://agentclientprotocol.com/protocol/session-setup)) | `session/update` | none | the agent's |
@@ -322,8 +322,8 @@ asked for.
 
 ## The probe
 
-Outside the repository, in the session's scratch folder, on 2026-12-07; none
-of it is kept.
+Outside the repository, in the session's scratch folder, on 2026-12-07 and,
+for Codex, 2026-12-08; none of it is kept.
 
 - **Claude Code** 2.1.331, the owner's, unmodified, signed in with the
   owner's subscription, in the dev container. Five short calls, in an empty
@@ -340,6 +340,51 @@ of it is kept.
   `--output-format json` for the time. The MCP server is a Go program of 30
   lines with one tool, on the Go MCP SDK v1.9.0. What each call showed is in
   the table of "Claude Code as the engine".
+- **Codex** 0.174.0, `@openai/codex` from npm, on 2026-12-08, not signed
+  in: the owner has no ChatGPT plan. Codex was pointed by `-c` at a fake
+  Responses API on 127.0.0.1 that wrote down every request, with a proxy in
+  `HTTPS_PROXY` that wrote down every host asked and refused it, a new `HOME`
+  and `CODEX_HOME` for each run, and Codex's sources at the tag
+  `rust-v0.174.0` read for what the runs did not show. What it found:
+  - Unlocked, the model is given `exec`, JavaScript in V8 that calls the
+    tools inside it — `apply_patch`, `exec_command`, goals, MCP resources, a
+    clock —, beside `wait`, `request_user_input`, messages to the user and
+    `spawn_agent` with the rest of the agents; Codex's prompt, skills and the
+    role of an agent; and Codex reaches `github.com` (plugins) and
+    `ab.chatgpt.com` (analytics).
+  - The configuration on the command line switches off the shell, search,
+    goals, agents, skills, plugins, hooks, memories, images, the browser, the
+    suggestion of tools, sleeping and the question to the user; no host is
+    asked through the proxy then. `apply_patch`, the mode of `exec` and the
+    tools a model may try are no key of the configuration but fields of the
+    model in Codex's catalog: a catalog of the model of gradus's own, by
+    `model_catalog_json`, which Codex takes as it is and does not refresh,
+    leaves them off, and gives no shell.
+  - Locked so, with gradus's server, the model is given gradus's five tools,
+    in the namespace `mcp__gradus`, and three of Codex's own,
+    `list_mcp_resources`, `list_mcp_resource_templates` and
+    `read_mcp_resource`, which Codex gives whenever an MCP server is
+    configured and which reach only gradus's, which serves no resource. The
+    prompt is gradus's alone, but for `AGENTS.md`, or `AGENTS.override.md`, of
+    `CODEX_HOME`, which Codex always adds: no key, `--ignore-user-config`
+    among them, leaves it out. Codex simplifies the schemas, dropping
+    `pattern` and `maxLength`; a call of a tool of a server needs
+    `default_tools_approval_mode="approve"`, or it is refused under
+    `approval_policy="never"`.
+  - `--strict-config` refuses a key of `-c` Codex does not know, and
+    `--disable` an unknown feature: a renamed switch fails the call.
+  - No event of `exec --json` lists the model's tools or gives Codex's
+    version; the text of a message comes whole, `agent_message`, with no
+    pieces. A call of a tool is `mcp_tool_call`, with its server, tool,
+    arguments, result and status. Not signed in, Codex sends no
+    `Authorization`, retries for about ten seconds and ends `turn.failed`;
+    `codex login status` then ends with 1.
+  - `sqlite_home` and `log_dir` move Codex's databases and logs out of
+    `CODEX_HOME`, where only `installation_id` is left.
+  - `codex app-server`, still experimental, gives the model gradus's tools
+    alone, as tools of the client, and the text in pieces; but it has no
+    `--ignore-user-config`, reads the learner's `config.toml` and starts its
+    MCP servers.
 - **Weight of the Go libraries.** For each, a module of its own with an empty
   `main` that imports the library's core and adapters; `CGO_ENABLED=0`,
   `go build -trimpath -ldflags=-s`; the linked modules from

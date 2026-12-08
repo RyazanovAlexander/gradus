@@ -163,11 +163,12 @@ The agent loop is the only place where the model runs.
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
   is a short agent run with tools, not a single API request. With an API
   adapter the loop is gradus's own, of 8 turns at most; an engine runs its
-  own loop, bounded by gradus to 8 turns; either has 5 minutes a call (entry
-  27 of the decision log).
+  own loop, bounded by gradus to 8 turns, or, for Codex, which has no limit
+  of turns, to 8 calls of tools; either has 5 minutes a call (entry 27 of the
+  decision log).
 - **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
-  engine — the learner's Claude Code by default, or Codex if its tools can
-  be locked — started one process per call, locked to gradus's tools, which
+  engine — the learner's Claude Code by default, or the learner's Codex —
+  started one process per call, locked to gradus's tools, which
   it reaches through gradus's MCP server — gradus itself, which the engine
   starts as `gradus mcp` over stdio; or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
@@ -268,7 +269,7 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
-| LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, Codex if its tools can be locked, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
+| LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided for the chat, entry 29:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; later `verdict`, `graph_ops`, `lesson` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
 | State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
@@ -306,8 +307,9 @@ off; a done task moves to an archive under `docs/plan/`.
    the decision log: an own loop for an API adapter; an engine runs its own,
    bounded by gradus. No framework.
 2. **Which LLM provider first?** Decided on 2026-12-07, entry 27: the
-   learner's own Claude Code by default; Codex, if its tools can be locked,
-   an OpenAI-compatible API and Anthropic's messages as the learner chooses.
+   learner's own Claude Code by default; the learner's Codex, built on
+   2026-12-08 under the same entry; an OpenAI-compatible API and Anthropic's
+   messages, as the learner chooses.
 3. **htmx or an SPA?** Decided on 2026-12-07, entry 24 of the decision log:
    an SPA on React, built by Vite into the binary.
 4. **Starting level.** How the tutor determines what the learner already

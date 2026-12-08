@@ -25,8 +25,10 @@ have passed since the report.
 gradus runs on the learner's machine and lets a model run commands and write
 files there. By design the model runs only the commands the teacher's
 allowlist names and writes only inside the `workspace/` of the course it
-works in; an engine the learner signed in to, such as Claude Code, runs with
-gradus's tools only and with its telemetry switched off; the learner's API
+works in; an engine the learner signed in to, Claude Code or Codex, runs with
+gradus's tools only — and, for Codex, the three tools of its own that read
+the resources of gradus's MCP server, which serves none (entry 27 of
+`docs/DECISIONS.md`) — and with its telemetry switched off; the learner's API
 key leaves the machine only in the call to the provider the learner chose;
 gradus never touches the credentials of the learner's engines, Claude Code
 or Codex; and the web panel is served to the local machine only. A way
