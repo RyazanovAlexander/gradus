@@ -1,4 +1,4 @@
-// The icons of the frame and of the start screen, drawn as in the mockup, draft/mockup/Start.dc.html. Each
+// The icons of the frame, of the start screen and of the chat, drawn as in the mockup, draft/mockup/. Each
 // is hidden from a screen reader: the control that holds it has the name.
 
 /** The icon of gradus: three amber steps. */
@@ -66,6 +66,15 @@ export function ExampleIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="18" height="18" viewBox="0 0 18 18">
             <path d="M5 13 L13 5 M7 5 H13 V11" />
+        </svg>
+    );
+}
+
+/** A check: an answer sent. */
+export function CheckIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-check" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M3 8.5 L6.5 12 L13 4.5" />
         </svg>
     );
 }

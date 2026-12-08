@@ -1,0 +1,90 @@
+// The widgets as the screen reads them from the journal, in Node: the input of each tool against
+// the shape of its schema in internal/widget/schemas/, and the answers kept to a scale, a choice and
+// a free text.
+import { describe, expect, it } from 'vitest';
+
+import { answerOf, isAnswered, type Widget, widgetOf } from './widget';
+
+const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
+const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
+const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+
+describe('widgetOf', () => {
+    it('reads the input of each tool of the chat', () => {
+        expect(widgetOf('ask_scale', scale)).toEqual({ name: 'ask_scale', input: scale });
+        expect(widgetOf('ask_choice', choice)).toEqual({ name: 'ask_choice', input: { ...choice, multiple: false } });
+        expect(widgetOf('ask_choice', { ...choice, multiple: true })?.input).toMatchObject({ multiple: true });
+        expect(widgetOf('ask_text', { title: 'Где?' })).toEqual({ name: 'ask_text', input: { title: 'Где?' } });
+        expect(widgetOf('offer_replies', { replies: ['Да'] })).toEqual({
+            name: 'offer_replies',
+            input: { replies: ['Да'] },
+        });
+        expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
+    });
+
+    it('refuses an input not of the shape of its schema, and a tool that is none', () => {
+        const refused: [unknown, unknown][] = [
+            ['ask_scale', null],
+            ['ask_scale', []],
+            ['ask_scale', { ...scale, steps: ['один'] }],
+            ['ask_scale', { ...scale, steps: ['а', 'а'] }],
+            ['ask_scale', { ...scale, topics: [] }],
+            ['ask_scale', { ...scale, topics: [' '] }],
+            ['ask_scale', { ...scale, title: 'x'.repeat(201) }],
+            ['ask_scale', { ...scale, extra: 1 }],
+            ['ask_scale', { title: 'x', steps: scale.steps }],
+            ['ask_choice', { ...choice, multiple: 'yes' }],
+            ['ask_choice', { ...choice, options: Array.from({ length: 11 }, (_, i) => `${i}`) }],
+            ['ask_text', { title: ' ' }],
+            ['offer_replies', { replies: ['x'.repeat(121)] }],
+            ['draft_goal', { ...goal, finish: [] }],
+            ['draft_goal', { ...goal, why: 5 }],
+            ['run_command', { command: 'ls' }],
+            [5, {}],
+        ];
+        for (const [name, input] of refused) {
+            expect(widgetOf(name, input), JSON.stringify([name, input])).toBeNull();
+        }
+        // A bound counts characters, as JSON Schema does, not the units of a string.
+        expect(widgetOf('ask_text', { title: '😀'.repeat(200) })).not.toBeNull();
+    });
+});
+
+describe('answerOf', () => {
+    const asked = (name: string, input: unknown) => widgetOf(name, input) as Widget;
+
+    it('reads the answer kept to a scale, a choice and a free text', () => {
+        expect(answerOf(asked('ask_scale', scale), { steps: [1] })).toEqual({ steps: [1] });
+        expect(answerOf(asked('ask_choice', choice), { chosen: [1] })).toEqual({ chosen: [1] });
+        expect(answerOf(asked('ask_choice', { ...choice, multiple: true }), { chosen: [1, 0] })).toEqual({
+            chosen: [1, 0],
+        });
+        expect(answerOf(asked('ask_text', { title: 'Где?' }), { text: 'В сервисах' })).toEqual({ text: 'В сервисах' });
+    });
+
+    it('passes over an answer that does not fit its widget', () => {
+        const misfits: [Widget, unknown][] = [
+            [asked('ask_scale', scale), null],
+            [asked('ask_scale', scale), { steps: [2] }],
+            [asked('ask_scale', scale), { steps: [0, 0] }],
+            [asked('ask_scale', scale), { steps: [0.5] }],
+            [asked('ask_scale', scale), { steps: [0], more: 1 }],
+            [asked('ask_choice', choice), { chosen: [] }],
+            [asked('ask_choice', choice), { chosen: [0, 1] }],
+            [asked('ask_choice', { ...choice, multiple: true }), { chosen: [0, 0] }],
+            [asked('ask_choice', choice), { chosen: [2] }],
+            [asked('ask_text', { title: 'Где?' }), { text: ' ' }],
+            [asked('draft_goal', goal), {}],
+        ];
+        for (const [widget, answer] of misfits) {
+            expect(answerOf(widget, answer), JSON.stringify([widget.name, answer])).toBeNull();
+        }
+    });
+
+    it('says which widgets the learner answers', () => {
+        expect(isAnswered(asked('ask_scale', scale))).toBe(true);
+        expect(isAnswered(asked('ask_text', { title: 'Где?' }))).toBe(true);
+        expect(isAnswered(asked('draft_goal', goal))).toBe(false);
+        expect(isAnswered(asked('offer_replies', { replies: ['Да'] }))).toBe(false);
+    });
+});

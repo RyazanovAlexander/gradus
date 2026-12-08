@@ -1,7 +1,7 @@
 // The tests of screens.mjs and tutor.mjs: that the comparison sees what differs, that the page asks
-// the network for nothing, that gradus is started and stopped, that the tutor answers as the format
-// streams, and that the departures from the mockup are still needed. GRADUS names the binary of
-// gradus, as for mockup.test.mjs.
+// the network for nothing, that gradus is started and stopped, that the tutor answers and calls its
+// tools as the format streams them, with widgets gradus shows, and that the departures from the
+// mockup are still needed. GRADUS names the binary of gradus, as for mockup.test.mjs.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -25,7 +25,7 @@ import {
     steps,
     style,
 } from '../screens.mjs';
-import { ANSWERS, MODEL, pieces, serveTutor } from '../tutor.mjs';
+import { ANSWER_TO_SCALE, ANSWERS, CHOSEN, MODEL, pieces, STEPS, serveTutor, TOPICS, TURNS } from '../tutor.mjs';
 
 let browser;
 let page;
@@ -238,7 +238,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     }
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
-    assert.equal(steps(CHAT.departures).length, 1);
+    assert.equal(steps(CHAT.departures).length, 3);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -270,42 +270,86 @@ test('pieces cut a text into its words, each with the spaces after it', () => {
     }
 });
 
-test("the tutor streams the answer to the learner's turn as the OpenAI-compatible format does", async (t) => {
+test("the tutor streams its words and calls of tools on the learner's turn as the OpenAI-compatible format does", async (t) => {
     const tutor = await serveTutor();
     t.after(() => tutor.close());
     const ask = (body, url = `${tutor.baseURL}/chat/completions`) =>
         fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const user = (text) => ({ role: 'user', content: text });
-    for (const [i, answer] of ANSWERS.entries()) {
-        const messages = [{ role: 'system', content: 'S' }];
-        for (let turn = 0; turn <= i; turn++) {
-            messages.push(user(`turn ${turn}`));
-            if (turn < i) {
-                messages.push({ role: 'assistant', content: ANSWERS[turn] });
-            }
-        }
-        const response = await ask({ model: 'x', messages, stream: true });
+    // The chunks of a stream, read to its end.
+    const read = async (response) => {
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('content-type'), 'text/event-stream');
         const events = (await response.text()).split('\n\n').filter(Boolean);
         assert.ok(events.every((event) => event.startsWith('data: ')));
         const data = events.map((event) => event.slice('data: '.length));
         assert.equal(data.at(-1), '[DONE]');
-        const chunks = data.slice(0, -1).map((each) => JSON.parse(each));
-        assert.ok(chunks.length > 2);
-        assert.ok(chunks.every((chunk) => chunk.model === MODEL && chunk.choices[0].index === 0));
-        assert.equal(chunks.map((chunk) => chunk.choices[0].delta.content ?? '').join(''), answer);
+        const read = data.slice(0, -1).map((each) => JSON.parse(each));
+        assert.ok(read.every((chunk) => chunk.model === MODEL && chunk.choices[0].index === 0));
+        assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
+        return read.map((chunk) => chunk.choices[0]);
+    };
+    for (const [i, turn] of TURNS.entries()) {
+        const messages = [{ role: 'system', content: 'S' }];
+        for (let before = 0; before <= i; before++) {
+            messages.push(user(`turn ${before}`));
+            if (before < i) {
+                messages.push({ role: 'assistant', content: ANSWERS[before] });
+            }
+        }
+        const choices = await read(await ask({ model: 'x', messages, stream: true }));
+        assert.equal(choices.map((choice) => choice.delta.content ?? '').join(''), turn.text);
+        assert.equal(choices.at(-1).finish_reason, turn.calls.length > 0 ? 'tool_calls' : 'stop');
+        // The calls, put together from their pieces by their index, as the format's reader does.
+        const calls = [];
+        for (const piece of choices.flatMap((choice) => choice.delta.tool_calls ?? [])) {
+            calls[piece.index] ??= { id: piece.id, name: piece.function.name, args: '' };
+            calls[piece.index].args += piece.function.arguments;
+        }
         assert.deepEqual(
-            chunks.map((chunk) => chunk.choices[0].finish_reason),
-            [...chunks.slice(1).map(() => null), 'stop'],
+            calls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
+            turn.calls,
         );
+        assert.equal(new Set(calls.map((call) => call.id)).size, calls.length);
+        // Once the results of its tools come back, the turn ends with no more words.
+        messages.push({ role: 'tool', tool_call_id: 'call', content: 'shown' });
+        const after = await read(await ask({ model: 'x', messages, stream: true }));
+        assert.deepEqual(after, [{ index: 0, delta: {}, finish_reason: 'stop' }]);
     }
-    assert.equal((await ask({ messages: [user('a'), user('b'), user('c')], stream: true })).status, 400);
+    assert.deepEqual(ANSWERS, [TURNS[0].text, ANSWER_TO_SCALE, TURNS[2].text]);
+    assert.equal((await ask({ messages: [user('a'), user('b'), user('c'), user('d')], stream: true })).status, 400);
     assert.equal((await ask({ messages: [user('a')] })).status, 400);
     assert.equal((await ask({ messages: [], stream: true })).status, 400);
+    assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`, { method: 'POST', body: '{' })).status, 400);
     assert.equal((await ask({}, `${tutor.baseURL}/models`)).status, 404);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
+});
+
+test('the widgets of the tutor meet the schemas of gradus, which say what is shown', async () => {
+    // The bounds the comparison leans on: the mockup's scale, goal and replies fit their tools.
+    assert.equal(TOPICS.length, CHOSEN.length);
+    assert.ok(CHOSEN.every((step) => step >= 0 && step < STEPS.length));
+    const schemas = path.resolve(import.meta.dirname, '../../../internal/widget/schemas');
+    for (const call of TURNS.flatMap((turn) => turn.calls)) {
+        const schema = JSON.parse(await fs.readFile(path.join(schemas, `${call.name}.json`), 'utf8'));
+        assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
+        for (const [key, value] of Object.entries(call.input)) {
+            const property = schema.properties[key];
+            if (property.type === 'array') {
+                assert.ok(
+                    value.length >= property.minItems && value.length <= property.maxItems,
+                    `${call.name}.${key}`,
+                );
+                assert.ok(
+                    value.every((item) => [...item].length <= property.items.maxLength),
+                    `${call.name}.${key}`,
+                );
+            } else {
+                assert.ok([...value].length <= property.maxLength, `${call.name}.${key}`);
+            }
+        }
+    }
 });
 
 // What follows compares the real screens, as start.test.mjs does, and needs gradus.

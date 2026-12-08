@@ -4,8 +4,9 @@
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
 // The screens are the start screen and the course's chat. The chat's conversation is the mockup's:
-// gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words,
-// and the learner's are typed as the mockup has them.
+// gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words
+// and calls its tools for the mockup's widgets, and the learner's words and answers are given as the
+// mockup has them.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
 // the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
@@ -24,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { createServer } from '../mockup/serve.mjs';
-import { ANSWERS, MESSAGE, MODEL, REQUEST, serveTutor } from './tutor.mjs';
+import { ANSWER_TO_SCALE, ANSWERS, CHOSEN, GOAL, MESSAGE, MODEL, REPLIES, serveTutor, TOPICS } from './tutor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -127,15 +128,18 @@ const MESSAGE_FIELD = 'Сообщение тьютору';
 
 /**
  * The course's chat, draft/mockup/Main.dc.html, against the chat of a course gradus made from the
- * mockup's request, with the mockup's conversation: the request, the tutor's answer, the learner's
- * message, the tutor's answer.
+ * mockup's request, with the mockup's conversation: the request; the tutor's words and its scale,
+ * which the learner answers with the mockup's steps; the tutor's answer to the scale; the learner's
+ * message; the tutor's words, its draft of the goal and its ready replies.
  *
  * Its departures, each seen in the conversation: «Мои курсы» and «Наборы» on the rail, as on the
- * start screen. The widgets, cards in the stream, and the ready replies over the field are not drawn
- * yet: they come with the tools of the model. The course's name is its request until the tutor
- * drafts a goal (DECISIONS.md, entry 28), and the header cuts it to one line: a step over the
- * mockup, since no style changes a text. «Отправить» is muted while the field is empty, as «Начать
- * курс» is.
+ * start screen. A scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup
+ * leaves out: a step adds it to the mockup, since no style adds a text. The line «Набор» of «Цель
+ * курса» is not drawn while there are no kits (entry 29). The course's name is the subject of its
+ * goal's draft (entry 28), which says more than the mockup's name: a step. The conversation is taller
+ * than the mockup's window, and gradus follows it to its end, the newest message in sight and the
+ * field under it: a step scrolls the mockup there too. «Отправить» is muted while the field is
+ * empty, as «Начать курс» is.
  */
 export const CHAT = {
     name: 'the chat',
@@ -145,7 +149,8 @@ export const CHAT = {
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
         if (await page.locator('.chat').count()) {
-            await page.getByText(ANSWERS[1], { exact: true }).waitFor();
+            await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
+            await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
             await page.locator('input[aria-disabled="false"]').waitFor();
         }
     },
@@ -162,11 +167,18 @@ export const CHAT = {
                 .click();
             await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
             await page.getByText(ANSWERS[0], { exact: true }).waitFor();
-            const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
             await page.locator('input[aria-disabled="false"]').waitFor();
+            for (const [i, topic] of TOPICS.entries()) {
+                await page.getByLabel(topic, { exact: true }).fill(String(CHOSEN[i]));
+            }
+            await page.getByRole('button', { name: 'Отправить ответы', exact: true }).click();
+            await page.getByText(ANSWER_TO_SCALE, { exact: true }).waitFor();
+            await page.locator('input[aria-disabled="false"]').waitFor();
+            const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
             await field.fill(MESSAGE);
             await field.press('Enter');
-            await page.getByText(ANSWERS[1], { exact: true }).waitFor();
+            await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
+            await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
             return page.url();
         } finally {
             await context.close();
@@ -175,27 +187,46 @@ export const CHAT = {
     departures: [
         railColour('the conversation'),
         {
-            name: 'the widgets not drawn',
+            name: 'the tutor’s answer to the scale, which the mockup leaves out',
             seen: 'the conversation',
-            css: 'main section { display: none !important; }',
+            step: async (page, answer) => {
+                await page
+                    .locator('main section')
+                    .first()
+                    .evaluate((scale, text) => {
+                        const said = document.createElement('div');
+                        said.textContent = text;
+                        scale.parentElement.after(said);
+                    }, answer);
+            },
+            arg: ANSWER_TO_SCALE,
         },
         {
-            name: 'the ready replies not drawn',
+            name: 'the line «Набор» of «Цель курса» not drawn',
             seen: 'the conversation',
-            css: 'main + div > div:not(:has(> input)) { display: none !important; }',
+            css: 'section[aria-label="Цель курса"] > div:nth-child(2) > div:first-child > div:nth-child(4) { display: none !important; }',
         },
         {
-            name: 'the request as the course’s name, on one line',
+            name: 'the subject of the goal as the course’s name',
             seen: 'the conversation',
-            step: async (page, request) => {
+            step: async (page, subject) => {
                 await page.getByRole('heading', { level: 1 }).evaluate((title, text) => {
                     title.textContent = text;
-                    title.style.whiteSpace = 'nowrap';
-                    title.style.overflow = 'hidden';
-                    title.style.textOverflow = 'ellipsis';
-                }, request);
+                }, subject);
             },
-            arg: REQUEST,
+            arg: GOAL.subject,
+        },
+        {
+            name: 'the field at the bottom of the window, over the conversation',
+            seen: 'the conversation',
+            css: 'main + div { position: sticky; bottom: 0; background: #0f1114; }',
+        },
+        {
+            name: 'the conversation followed to its end',
+            seen: 'the conversation',
+            step: async (page) => {
+                await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
+            },
         },
         {
             name: '«Отправить» muted, not amber, while the field is empty',

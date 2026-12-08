@@ -1,19 +1,44 @@
 // The conversation of a course's chat, as the stream of its events gives it (DECISIONS.md, entry
-// 29): what is drawn — the learner's messages, the tutor's, and what to do about a call that ended
-// without an answer —, the message the model is writing, whether a call is under way, and the last
-// share of the learner's subscription. The screen draws it; this file holds no look.
+// 29): what is drawn — the learner's messages, the tutor's turns, and what to do about a call that
+// ended without an answer —, the widgets the tutor showed with the learner's answers to them, the
+// ready replies, the drafts of the goal and which are confirmed, the message the model is writing,
+// whether a call is under way, and the last share of the learner's subscription. The screen draws
+// it; this file holds no look.
 import type { Entry, Quota, StreamEvent } from './api';
+import { type Answer, answerOf, type GoalInput, type Widget, widgetOf } from './widget';
 
-/** One thing in the column of the chat, under the seq of the entry it comes from. */
+/**
+ * A part of a tutor's turn, in the order of the journal: a message, or a card, under the seq of the
+ * call of its tool. A card is drawn once its widget is shown.
+ */
+export type Part = { kind: 'text'; seq: number; text: string } | { kind: 'widget'; seq: number };
+
+/**
+ * One thing in the column of the chat, under the seq of the entry it begins with. A turn is all that
+ * one call of the model said and showed: its messages and cards, as many of each as it made.
+ */
 export type Item =
     | { kind: 'learner'; seq: number; text: string }
-    | { kind: 'tutor'; seq: number; text: string }
+    | { kind: 'turn'; call: number; seq: number; parts: Part[] }
     | { kind: 'outcome'; seq: number; outcome: string; detail: string };
+
+/**
+ * A call of a tool: its widget, null for one gradus does not draw; whether it is shown, which its
+ * result says; and the learner's last answer to it, with the seq of its entry, 0 for none.
+ */
+export type Shown = { widget: Widget | null; shown: boolean; answer: Answer | null; answered: number };
 
 export type Conversation = {
     /** The seq of the last entry taken: an entry given again, as a stream that comes back may, is passed over. */
     last: number;
     items: Item[];
+    /** The calls of tools by their seq. */
+    widgets: Record<number, Shown>;
+    /** The ready replies of the tutor's last call, while the learner has sent nothing after it. */
+    replies: { call: number; texts: string[] } | null;
+    /** The drafts of the goal shown, and those confirmed, each in order, by the seq of the call of its tool. */
+    drafts: number[];
+    confirmed: number[];
     /**
      * The seq of the call under way, 0 for none, or null while it is not known: before the stream
      * says it, and after a turn of the learner until the call it starts begins, or the stream says
@@ -25,9 +50,20 @@ export type Conversation = {
     quota: Quota | null;
 };
 
-export const empty: Conversation = { last: 0, items: [], call: null, writing: null, quota: null };
+export const empty: Conversation = {
+    last: 0,
+    items: [],
+    widgets: {},
+    replies: null,
+    drafts: [],
+    confirmed: [],
+    call: null,
+    writing: null,
+    quota: null,
+};
 
 const text = (data: Record<string, unknown>, key: string) => (typeof data[key] === 'string' ? data[key] : '');
+const number = (data: Record<string, unknown>, key: string) => (typeof data[key] === 'number' ? data[key] : 0);
 
 /** The conversation once the event has come. */
 export function reduce(state: Conversation, event: StreamEvent): Conversation {
@@ -57,6 +93,15 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
     }
 }
 
+/** The items with the part added to the turn of the call: the last item, if it is that turn, else a turn of its own. */
+function said(items: Item[], call: number, part: Part): Item[] {
+    const last = items.at(-1);
+    if (last?.kind === 'turn' && last.call === call) {
+        return [...items.slice(0, -1), { ...last, parts: [...last.parts, part] }];
+    }
+    return [...items, { kind: 'turn', call, seq: part.seq, parts: [part] }];
+}
+
 function take(state: Conversation, entry: Entry): Conversation {
     const next = { ...state, last: entry.seq };
     const { data, seq } = entry;
@@ -68,15 +113,50 @@ function take(state: Conversation, entry: Entry): Conversation {
                 items: [...state.items, { kind: 'learner', seq, text: text(data, 'request') }],
             };
         case 'message.sent':
-            return { ...next, call: null, items: [...state.items, { kind: 'learner', seq, text: text(data, 'text') }] };
-        case 'call.started':
-            return { ...next, call: seq, writing: null };
-        case 'call.message':
             return {
                 ...next,
-                items: [...state.items, { kind: 'tutor', seq, text: text(data, 'text') }],
-                writing: state.writing?.call === data.call ? null : state.writing,
+                call: null,
+                replies: null,
+                items: [...state.items, { kind: 'learner', seq, text: text(data, 'text') }],
             };
+        case 'call.started':
+            return { ...next, call: seq, writing: null, replies: null };
+        case 'call.message': {
+            const call = number(data, 'call');
+            return {
+                ...next,
+                items: said(state.items, call, { kind: 'text', seq, text: text(data, 'text') }),
+                writing: state.writing?.call === call ? null : state.writing,
+            };
+        }
+        case 'call.tool': {
+            const widget = widgetOf(data.name, data.input);
+            const widgets = { ...state.widgets, [seq]: { widget, shown: false, answer: null, answered: 0 } };
+            // The ready replies are no card: they stand over the field.
+            if (widget === null || widget.name === 'offer_replies') {
+                return { ...next, widgets };
+            }
+            return { ...next, widgets, items: said(state.items, number(data, 'call'), { kind: 'widget', seq }) };
+        }
+        case 'call.result':
+            return shown(next, number(data, 'tool'), number(data, 'call'), data.failed === false);
+        case 'widget.answered': {
+            const tool = number(data, 'tool');
+            const called = state.widgets[tool];
+            const answer = called?.widget ? answerOf(called.widget, data.answer) : null;
+            // A call of the model follows the answer, as one follows a message.
+            const answered = { ...next, call: null, replies: null };
+            if (called === undefined || answer === null) {
+                return answered;
+            }
+            return { ...answered, widgets: { ...state.widgets, [tool]: { ...called, answer, answered: seq } } };
+        }
+        case 'goal.confirmed': {
+            // No call follows: the goal confirmed calls no model.
+            const tool = number(data, 'tool');
+            const confirmed = state.drafts.includes(tool) ? [...state.confirmed, tool] : state.confirmed;
+            return { ...next, replies: null, confirmed };
+        }
         case 'call.ended': {
             const ended = {
                 ...next,
@@ -95,6 +175,52 @@ function take(state: Conversation, entry: Entry): Conversation {
     }
     // A type this screen does not draw, as a later one: taken, and not drawn.
     return next;
+}
+
+/** The conversation once the result of the call of a tool numbered tool, in the call, has come. */
+function shown(state: Conversation, tool: number, call: number, ok: boolean): Conversation {
+    const called = state.widgets[tool];
+    if (!ok || called?.widget == null || called.shown) {
+        return state;
+    }
+    const widget = called.widget;
+    const next = { ...state, widgets: { ...state.widgets, [tool]: { ...called, shown: true } } };
+    switch (widget.name) {
+        case 'offer_replies': {
+            const before = state.replies?.call === call ? state.replies.texts : [];
+            const texts = [...before, ...widget.input.replies.filter((reply) => !before.includes(reply))];
+            return { ...next, replies: { call, texts } };
+        }
+        case 'draft_goal':
+            return { ...next, drafts: [...state.drafts, tool] };
+    }
+    return next;
+}
+
+/** The goal of the draft numbered seq, if it is one shown. */
+export function goalOf(state: Conversation, seq: number): GoalInput | null {
+    const widget = state.widgets[seq]?.widget;
+    return state.drafts.includes(seq) && widget?.name === 'draft_goal' ? widget.input : null;
+}
+
+/**
+ * The course's name that its goal gives (DECISIONS.md, entry 28): the subject of the draft confirmed
+ * last or, while none is, of the latest draft; null before the first draft.
+ */
+export function nameOf(state: Conversation): string | null {
+    const seq = state.confirmed.at(-1) ?? state.drafts.at(-1);
+    return seq === undefined ? null : (goalOf(state, seq)?.subject ?? null);
+}
+
+/**
+ * What a draft of the goal is now: the latest one, not confirmed, a draft the learner may confirm;
+ * the one confirmed last, the goal; any other, replaced.
+ */
+export function markOf(state: Conversation, seq: number): 'draft' | 'confirmed' | 'replaced' {
+    if (state.confirmed.at(-1) === seq) {
+        return 'confirmed';
+    }
+    return state.drafts.at(-1) === seq ? 'draft' : 'replaced';
 }
 
 /**

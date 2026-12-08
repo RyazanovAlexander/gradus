@@ -3,7 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    answerWidget,
     CourseNotFound,
+    confirmGoal,
     createCourse,
     getCourse,
     ServerError,
@@ -117,6 +119,48 @@ describe('sendMessage', () => {
             answer(201, body);
             await expect(sendMessage('x', 'Go')).rejects.toMatchObject({ status: 201 });
         }
+    });
+});
+
+describe('answerWidget and confirmGoal', () => {
+    const entry = (type: string, data: Record<string, unknown>) => ({
+        seq: 7,
+        at: '2026-12-08T15:31:00.000+03:00',
+        by: 'learner',
+        type,
+        data,
+    });
+
+    it('post the answer to a widget, and the draft confirmed, as JSON to the course and return the entry written', async () => {
+        const answered = entry('widget.answered', { tool: 4, answer: { steps: [1, 0] } });
+        let fetch = answer(201, answered);
+        await expect(answerWidget('../x', 4, { steps: [1, 0] })).resolves.toEqual(answered);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/answers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":4,"answer":{"steps":[1,0]}}',
+        });
+        const confirmed = entry('goal.confirmed', { tool: 9 });
+        fetch = answer(201, confirmed);
+        await expect(confirmGoal('x', 9)).resolves.toEqual(confirmed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/goal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":9}',
+        });
+    });
+
+    it('say a refusal as a message does', async () => {
+        answer(409, { error: 'a later draft of the goal has replaced this one' });
+        await expect(confirmGoal('x', 9)).rejects.toBeInstanceOf(TutorBusy);
+        answer(400, { error: 'the answer does not fit its widget' });
+        const bad = answerWidget('x', 4, { text: '' });
+        await expect(bad).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(bad).rejects.toMatchObject({ status: 400, message: 'the answer does not fit its widget' });
+        answer(404, { error: 'there is no such course' });
+        await expect(answerWidget('x', 4, { chosen: [0] })).rejects.toBeInstanceOf(CourseNotFound);
+        answer(201, { error: 'no entry' });
+        await expect(confirmGoal('x', 9)).rejects.toMatchObject({ status: 201, message: 'no entry' });
     });
 });
 

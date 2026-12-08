@@ -1,0 +1,145 @@
+// The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entry 29): the
+// input of each tool, checked against the shape of its schema in internal/widget/schemas/, and the
+// learner's answer to a scale, a choice or a free text. A widget whose input is not of its shape is
+// not drawn: gradus's server does not show it either, and refuses an answer to it.
+//
+// The shapes are those of the schemas, bound for bound: an object of the properties named and no
+// other, each string not blank and not longer than its bound, each list of its count, its items
+// unique. Nothing here says what a widget asks.
+
+export type ScaleInput = { title: string; steps: string[]; topics: string[] };
+export type ChoiceInput = { title: string; options: string[]; multiple: boolean };
+export type TextInput = { title: string };
+export type RepliesInput = { replies: string[] };
+export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
+
+/** A widget: the name of its tool and its input. */
+export type Widget =
+    | { name: 'ask_scale'; input: ScaleInput }
+    | { name: 'ask_choice'; input: ChoiceInput }
+    | { name: 'ask_text'; input: TextInput }
+    | { name: 'offer_replies'; input: RepliesInput }
+    | { name: 'draft_goal'; input: GoalInput };
+
+/** An answer to a scale, a choice or a free text, as gradus keeps it: the steps from 0, the options chosen from 0, the text. */
+export type ScaleAnswer = { steps: number[] };
+export type ChoiceAnswer = { chosen: number[] };
+export type TextAnswer = { text: string };
+export type Answer = ScaleAnswer | ChoiceAnswer | TextAnswer;
+
+/** The longest free text, in bytes, as internal/widget's MaxText: as long as a message may be. */
+export const MAX_TEXT = 16 << 10;
+
+type Fields = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Fields =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Only the keys named, the required among them. */
+function keys(value: Fields, required: string[], optional: string[] = []): boolean {
+    const named = [...required, ...optional];
+    return Object.keys(value).every((key) => named.includes(key)) && required.every((key) => key in value);
+}
+
+/** Not blank, as the schemas' "\\S" reads in ECMAScript, and not longer than max code points. */
+function isText(value: unknown, max: number): value is string {
+    return typeof value === 'string' && /\S/u.test(value) && [...value].length <= max;
+}
+
+function isTexts(value: unknown, min: number, most: number, max: number): value is string[] {
+    return (
+        Array.isArray(value) &&
+        value.length >= min &&
+        value.length <= most &&
+        value.every((item) => isText(item, max)) &&
+        new Set(value).size === value.length
+    );
+}
+
+/** The widget of a call of a tool, or null for a tool that is none, or an input not of its shape. */
+export function widgetOf(name: unknown, input: unknown): Widget | null {
+    if (!isObject(input)) {
+        return null;
+    }
+    switch (name) {
+        case 'ask_scale':
+            return keys(input, ['title', 'steps', 'topics']) &&
+                isText(input.title, 200) &&
+                isTexts(input.steps, 2, 7, 60) &&
+                isTexts(input.topics, 1, 12, 120)
+                ? { name, input: { title: input.title, steps: input.steps, topics: input.topics } }
+                : null;
+        case 'ask_choice':
+            return keys(input, ['title', 'options'], ['multiple']) &&
+                isText(input.title, 200) &&
+                isTexts(input.options, 2, 10, 200) &&
+                (input.multiple === undefined || typeof input.multiple === 'boolean')
+                ? { name, input: { title: input.title, options: input.options, multiple: input.multiple === true } }
+                : null;
+        case 'ask_text':
+            return keys(input, ['title']) && isText(input.title, 200) ? { name, input: { title: input.title } } : null;
+        case 'offer_replies':
+            return keys(input, ['replies']) && isTexts(input.replies, 1, 4, 120)
+                ? { name, input: { replies: input.replies } }
+                : null;
+        case 'draft_goal':
+            return keys(input, ['subject', 'why', 'term', 'finish']) &&
+                isText(input.subject, 200) &&
+                isText(input.why, 500) &&
+                isText(input.term, 300) &&
+                isTexts(input.finish, 1, 7, 300)
+                ? {
+                      name,
+                      input: { subject: input.subject, why: input.why, term: input.term, finish: input.finish },
+                  }
+                : null;
+    }
+    return null;
+}
+
+const isIndex = (value: unknown, count: number): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < count;
+
+/**
+ * The answer to the widget as the journal keeps it, or null for one that does not fit the widget —
+ * kept by a gradus whose schemas were other —, which the card then does not show.
+ */
+export function answerOf(widget: Widget, answer: unknown): Answer | null {
+    if (!isObject(answer)) {
+        return null;
+    }
+    switch (widget.name) {
+        case 'ask_scale': {
+            const { steps } = answer;
+            return keys(answer, ['steps']) &&
+                Array.isArray(steps) &&
+                steps.length === widget.input.topics.length &&
+                steps.every((step) => isIndex(step, widget.input.steps.length))
+                ? { steps: steps as number[] }
+                : null;
+        }
+        case 'ask_choice': {
+            const { chosen } = answer;
+            return keys(answer, ['chosen']) &&
+                Array.isArray(chosen) &&
+                chosen.length > 0 &&
+                (widget.input.multiple || chosen.length === 1) &&
+                chosen.every((option) => isIndex(option, widget.input.options.length)) &&
+                new Set(chosen).size === chosen.length
+                ? { chosen: chosen as number[] }
+                : null;
+        }
+        case 'ask_text':
+            return keys(answer, ['text']) && typeof answer.text === 'string' && /\S/u.test(answer.text)
+                ? { text: answer.text }
+                : null;
+    }
+    return null;
+}
+
+/** Whether a widget is one the learner answers: a scale, a choice or a free text. */
+export function isAnswered(
+    widget: Widget,
+): widget is Extract<Widget, { name: 'ask_scale' } | { name: 'ask_choice' } | { name: 'ask_text' }> {
+    return widget.name === 'ask_scale' || widget.name === 'ask_choice' || widget.name === 'ask_text';
+}

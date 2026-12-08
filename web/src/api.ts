@@ -1,7 +1,9 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28 and 29): to
-// create one with the learner's request, to read one, to send the tutor a message, and to watch what
-// happens in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's
-// events as server-sent events.
+// create one with the learner's request, to read one, to send the tutor a message, to answer a
+// widget, to confirm a draft of the goal, and to watch what happens in one. The server answers in
+// JSON, and an error as {"error": "…"}; it streams a course's events as server-sent events.
+
+import type { Answer } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
 export type Course = {
@@ -59,7 +61,10 @@ export async function getCourse(id: string): Promise<Course> {
     return course(await fetch(`/api/courses/${encodeURIComponent(id)}`));
 }
 
-/** The tutor is still answering: the server refused the message, 409, and did not write it. */
+/**
+ * The server refused, 409, and wrote nothing: the tutor is still answering, or the draft of the goal
+ * is replaced or confirmed already.
+ */
 export class TutorBusy extends ServerError {}
 
 /** Who wrote an entry of the journal (DECISIONS.md, entry 30). */
@@ -76,16 +81,37 @@ export type Entry = {
 
 /** Sends the learner's message to the tutor; the server trims it and answers with the entry written. */
 export async function sendMessage(id: string, text: string): Promise<Entry> {
-    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/messages`, {
+    return post(id, 'messages', { text });
+}
+
+/**
+ * Sends the learner's answer to the widget whose call of a tool is numbered tool (DECISIONS.md,
+ * entry 29); the server checks it against the widget, writes it, and calls the tutor on it.
+ */
+export async function answerWidget(id: string, tool: number, answer: Answer): Promise<Entry> {
+    return post(id, 'answers', { tool, answer });
+}
+
+/**
+ * Confirms the draft of the goal whose call of a tool is numbered tool; the server writes it and
+ * calls no tutor. A draft replaced or confirmed already is refused, 409, as while the tutor answers.
+ */
+export async function confirmGoal(id: string, tool: number): Promise<Entry> {
+    return post(id, 'goal', { tool });
+}
+
+/** Posts the body as JSON to the course's path and returns the entry the server wrote. */
+async function post(id: string, path: string, body: unknown): Promise<Entry> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(body),
     });
-    const body: unknown = await response.json().catch(() => null);
-    if (response.ok && isEntry(body)) {
-        return body;
+    const answer: unknown = await response.json().catch(() => null);
+    if (response.ok && isEntry(answer)) {
+        return answer;
     }
-    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
     const message = said || `the server answered ${response.status}`;
     if (response.status === 404) {
         throw new CourseNotFound(message);

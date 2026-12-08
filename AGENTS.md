@@ -27,13 +27,14 @@ SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
-as the course's stream gives it and sends the learner's messages; the
-widgets are not drawn yet.
+as the course's stream gives it, with the cards of the tutor's widgets and
+its ready replies, sends the learner's messages and answers, and confirms the
+course's goal.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/screens/` the comparison of the start screen and of the chat with
 the mockup by snapshots, with a tutor of its own that answers in the
-mockup's words, which leaves what differs in `.screens/`. The design is in
+mockup's words and widgets, which leaves what differs in `.screens/`. The design is in
 `docs/`, the work plan in `RUN.md`, the interface mockup the owner agreed in
 `draft/mockup/`.
 

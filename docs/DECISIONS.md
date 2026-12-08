@@ -668,6 +668,28 @@ built:**
   field is empty, as «Начать курс» is. A departure may be a style or a step:
   each is left out in turn as before.
 
+**Decided since by the owner, on 2026-12-08, when the cards of the widgets
+were drawn:**
+
+- **The tutor of the comparison calls tools.** On the learner's first turn
+  it says the mockup's words and calls `ask_scale` with the mockup's topics
+  and steps; on the second, the answer to the scale, it says a line of its
+  own; on the third, the learner's message, it says the mockup's words and
+  calls `draft_goal` and `offer_replies` with the mockup's goal and ready
+  replies. The calls are streamed in the format's pieces, and gradus runs
+  them in its own loop (entry 27). The scale is answered with the mockup's
+  steps, as a learner moves its sliders.
+- **The departures of the chat** are now: «Мои курсы» and «Наборы» on the
+  rail; the tutor's answer to the scale, which the mockup leaves out — a
+  scale sent calls the tutor (entry 29) —, a step that adds it; the line
+  «Набор» of «Цель курса» not drawn while there are no kits (entry 29); the
+  subject of the goal as the course's name (entry 28), a step; the field at
+  the bottom of the window, over the conversation, and the conversation
+  followed to its end: the conversation is taller than the mockup's window,
+  and gradus keeps its newest message and the field in sight, a style and a
+  step; «Отправить» muted while the field is empty. The widgets and the ready
+  replies are no longer departures.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -1305,6 +1327,31 @@ fills in the frame of the call that entry 27 sets.
   nothing on it, and no way back to the chat yet; a checker of JSON Schema as
   a module — the schemas use a few keywords, and gradus's own check refuses
   any other.
+
+**Decided since by the owner, on 2026-12-08, when the cards were drawn:**
+
+- **A turn of the tutor** is all that one call of the model said and showed:
+  its messages and the cards of its widgets, in one column, in the order of
+  the journal — a call may say something, show two widgets and say
+  something again. A widget not shown — its result failed, or its input does
+  not meet its schema — is no card; the ready replies are no card either,
+  they stand over the field.
+- **A card before it is sent**, which the mockup does not draw, has its
+  fields, each the browser's own with the amber accent: the scale's sliders,
+  each at the first step until it is moved; the choice's radio buttons or,
+  for a choice of several, check boxes under «Можно выбрать несколько»; the
+  free text's field of several lines. Under them is the amber «Отправить
+  ответы», muted while a call runs or nothing is chosen or written. Sent, a
+  card shows the last answer of the journal with the mockup's «Ответы
+  отправлены» and «Изменить ответы»; these words are the same on every card.
+  «Изменить ответы», or a change of a field of the card, opens it again, with
+  «Отмена» beside «Отправить ответы». Rejected: the choice as pill buttons; a
+  slider at the middle step, or none until it is moved; «Ответ отправлен»
+  for a card of one answer.
+- **The marks of «Цель курса»**: «черновик» for the latest draft not
+  confirmed, with the buttons; «подтверждена» for the draft confirmed last,
+  with no buttons and the line «Маршрут по этой цели появится в следующей
+  версии gradus.»; «заменена» for any other, with neither.
 
 **Not decided here.** How a journal longer than the model's context is cut. «Проверить», «Пропустить» and a task
 in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
