@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-7","object":"chat.completion.chunk","created":1796817100,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"ask_text","arguments":"{\"title\":\"Зачем вам Go?\"}"}},{"function":{"name":"offer_replies","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-7","object":"chat.completion.chunk","created":1796817100,"model":"qwen3:8b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"stop"}]}
+
+data: [DONE]
+

@@ -890,6 +890,51 @@ messages was built:**
   call `failed` with the message written, as with the OpenAI-compatible
   format.
 
+**Decided since by the owner, on 2026-12-08, when the tools of an API were
+built:**
+
+- **The loop of an API**: a call makes 8 requests at most, one a turn of
+  the model, as many as an engine's turns. A turn that calls tools has its
+  calls run and their results sent with the next request; a turn that calls
+  none ends the call. If the eighth turn still calls tools, they are run —
+  their results are in the journal, the widgets shown — and the call ends
+  `turns`. Rejected: a limit of 4, which a model that a schema refuses
+  twice may spend; 16, unlike the engine's.
+- **Several calls in one turn** are all run, in the order the model gave
+  them: for each, its `ToolUse`, its tool run, its `ToolResult`; all their
+  results go in the next request, as both formats want. Nothing forbids
+  them: `parallel_tool_calls` and `disable_parallel_tool_use` are not every
+  provider's. Rejected: only the first call of a turn run and the rest
+  refused — a rule of the code the model would spend turns on.
+- **A call of a tool the request does not have** is given a result that
+  refuses it and names the tools there are; the loop goes on.
+- **A turn with no text after a turn of calls is an answer**: the widgets
+  may be all the tutor has to say. A call that gave neither text nor a call
+  is `failed`, as before. A text of spaces alone is no text: it is not
+  written, and Anthropic's format would not take it back.
+- **The calls of a turn stopped otherwise than at its end** — cut off at the
+  limit of length, refused — are not run: an input cut off is no input. The
+  text is written and the call ends `failed`, as before.
+- **The ids.** Within a call, a call of a tool keeps the id the API gave it;
+  one given none, or one a call of the conversation already has — a local
+  runtime may do either, numbering the calls of each turn from the start —,
+  is given `gradus_<turn>_<n>`. The journal keeps gradus's
+  own, `t` and the `seq` (entry 29), under which the history of a later
+  call gives the calls and their results back, in the messages of the
+  format: the OpenAI-compatible `tool_calls` and a message `tool` for each
+  result; Anthropic's `tool_use` and `tool_result`, with `is_error` for a
+  refused input, the results before the learner's text. An input that is no
+  JSON object is given back as `{}`.
+- **The thinking of Anthropic's models** is given back within the call as it
+  came, each block with its signature, in the order of the turn: today's
+  models cannot switch it off, and a turn that called tools has to be given
+  back whole. It is not written into the journal, and the history of a later
+  call holds none. Rejected: keeping it in the journal — it is the
+  provider's, bound to its model, and nothing gradus reads.
+- **The tools** are sent as the format names them — `tools` of `function`s
+  with `parameters`, or `tools` with `input_schema` —, each schema as it is,
+  and not at all for a request with none.
+
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it.

@@ -3,8 +3,8 @@
 // base URL, a model and, if the provider asks for one, a key. It is written on net/http, streams
 // the answer, and reads nothing from the environment: what it calls with is given to New.
 //
-// The loop of a call is gradus's own: one request a turn. Until gradus gives the model tools, a
-// turn is the whole call.
+// The loop of a call is gradus's own, api.Loop: one request a turn of the model, the calls of
+// tools it made run and their results sent with the next, as the format writes them.
 package anthropic
 
 import (
@@ -82,14 +82,15 @@ func (a *API) Name() string {
 	return Name
 }
 
-// Call asks the API for the tutor's turn and gives what the model says as it says it.
+// Call asks the API for the tutor's turn and gives what the model says as it says it: one request
+// a turn of the model, in gradus's own loop, api.Loop.
 func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
 	if err := req.Check(); err != nil {
 		return err
 	}
 	limited, cancel := context.WithTimeoutCause(ctx, a.timeout, provider.ErrTimeout)
 	defer cancel()
-	err := a.turn(limited, req, emit)
+	err := api.Loop(limited, req, a.conversation(req), emit)
 	switch {
 	case err == nil:
 		return nil
@@ -102,26 +103,110 @@ func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider
 }
 
 // messagesRequest is the body of a request: the model, the limit of tokens the format requires,
-// the system prompt, the conversation as messages, and the answer asked for as a stream.
+// the system prompt, the conversation as messages, the tools, and the answer asked for as a stream.
 type messagesRequest struct {
 	Model     string    `json:"model"`
 	MaxTokens int       `json:"max_tokens"`
 	System    string    `json:"system"`
 	Messages  []message `json:"messages"`
+	Tools     []tool    `json:"tools,omitempty"`
 	Stream    bool      `json:"stream"`
 }
 
+// message is a message: its content a text alone, or its blocks — the model's text, thinking and
+// calls of tools, or the results of its calls before the learner's text.
 type message struct {
 	Role    string `json:"role"`
-	Content string `json:"content"`
+	Content any    `json:"content"`
 }
 
-// turn is one request of the call and its stream read to the end.
-func (a *API) turn(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
-	var messages []message
-	for _, m := range api.Conversation(req.Turns) {
-		messages = append(messages, message{Role: string(m.Role), Content: m.Text})
+type tool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	InputSchema json.RawMessage `json:"input_schema"`
+}
+
+// The blocks of a message's content, each as the format writes it.
+type (
+	textBlock struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
 	}
+	toolUseBlock struct {
+		Type  string          `json:"type"`
+		ID    string          `json:"id"`
+		Name  string          `json:"name"`
+		Input json.RawMessage `json:"input"`
+	}
+	toolResultBlock struct {
+		Type      string `json:"type"`
+		ToolUseID string `json:"tool_use_id"`
+		Content   string `json:"content"`
+		IsError   bool   `json:"is_error,omitempty"`
+	}
+	thinkingBlock struct {
+		Type      string `json:"type"`
+		Thinking  string `json:"thinking"`
+		Signature string `json:"signature"`
+	}
+	redactedThinkingBlock struct {
+		Type string `json:"type"`
+		Data string `json:"data"`
+	}
+)
+
+// conversation is a call under way: the messages so far, the tools, the ids of the calls in them,
+// and the blocks of the model's last turn.
+type conversation struct {
+	api      *API
+	system   string
+	messages []message
+	tools    []tool
+	turns    int
+	ids      api.IDs
+	last     []any
+}
+
+var _ api.Format = (*conversation)(nil)
+
+// conversation is the request's context in the format's messages and tools.
+func (a *API) conversation(req provider.Request) *conversation {
+	c := &conversation{api: a, system: api.System(req)}
+	history := api.Conversation(req.Turns)
+	c.ids = api.Taken(history)
+	for _, m := range history {
+		c.messages = append(c.messages, messageOf(m))
+	}
+	for _, t := range req.Tools {
+		c.tools = append(c.tools, tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema})
+	}
+	return c
+}
+
+// messageOf is a message of the conversation as the format writes it: a text alone as a text;
+// otherwise blocks, the model's text before its calls, the results of its calls before the
+// learner's text.
+func messageOf(m api.Message) message {
+	if len(m.Calls) == 0 && len(m.Results) == 0 {
+		return message{Role: string(m.Role), Content: m.Text}
+	}
+	var blocks []any
+	for _, result := range m.Results {
+		blocks = append(blocks, toolResultBlock{Type: "tool_result", ToolUseID: result.ID, Content: result.Text, IsError: result.Failed})
+	}
+	if strings.TrimSpace(m.Text) != "" {
+		blocks = append(blocks, textBlock{Type: "text", Text: m.Text})
+	}
+	for _, call := range m.Calls {
+		blocks = append(blocks, toolUseBlock{Type: "tool_use", ID: call.ID, Name: call.Name, Input: provider.Object(call.Input)})
+	}
+	return message{Role: string(m.Role), Content: blocks}
+}
+
+// Turn is one request of the call and its stream read to the end.
+func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api.Answer, error) {
+	a := c.api
+	c.turns++
 	header := http.Header{}
 	header.Set("anthropic-version", Version)
 	if a.key != "" {
@@ -131,46 +216,85 @@ func (a *API) turn(ctx context.Context, req provider.Request, emit func(provider
 		URL:    a.url,
 		Header: header,
 		Key:    a.key,
-		Body:   messagesRequest{Model: a.model, MaxTokens: MaxTokens, System: api.System(req), Messages: messages, Stream: true},
+		Body:   messagesRequest{Model: a.model, MaxTokens: MaxTokens, System: c.system, Messages: c.messages, Tools: c.tools, Stream: true},
 	})
 	if err != nil {
-		return err
+		return api.Answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	s := &stream{emit: emit, model: a.model, key: a.key}
+	s := &stream{emit: emit, model: a.model, key: a.key, at: map[int]*part{}}
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true
 	case err != nil:
 		var failed *provider.FailedError
 		if errors.As(err, &failed) || errors.Is(err, provider.ErrRateLimited) {
-			return err
+			return api.Answer{}, err
 		}
-		return &provider.FailedError{Detail: "read the stream: " + err.Error()}
+		return api.Answer{}, &provider.FailedError{Detail: "read the stream: " + err.Error()}
 	}
-	return s.end()
+	answer, err := s.end()
+	if err != nil {
+		return api.Answer{}, err
+	}
+	c.ids.Give(answer.Calls, c.turns)
+	c.last = s.blocks(answer.Calls)
+	return answer, nil
+}
+
+// Answered adds the model's last turn, its blocks as they came, and the results of its calls.
+func (c *conversation) Answered(results []provider.ToolResult) {
+	c.messages = append(c.messages, message{Role: string(api.Assistant), Content: c.last},
+		messageOf(api.Message{Role: api.User, Results: results}))
 }
 
 // errDone is the stream's last event, message_stop, read.
 var errDone = errors.New("the stream is done")
 
 // event is an event of the stream, as far as gradus reads it: its type; the model that answers,
-// in message_start; a piece of the answer, in content_block_delta; why it ended, in
-// message_delta.
+// in message_start; the block that starts, in content_block_start; a piece of a block, in
+// content_block_delta; why it ended, in message_delta.
 type event struct {
 	Type    string `json:"type"`
 	Message struct {
 		Model string `json:"model"`
 	} `json:"message"`
+	Index        int `json:"index"`
+	ContentBlock struct {
+		Type      string          `json:"type"`
+		Text      string          `json:"text"`
+		Thinking  string          `json:"thinking"`
+		Signature string          `json:"signature"`
+		Data      string          `json:"data"`
+		ID        string          `json:"id"`
+		Name      string          `json:"name"`
+		Input     json.RawMessage `json:"input"`
+	} `json:"content_block"`
 	Delta struct {
-		Type       string `json:"type"`
-		Text       string `json:"text"`
-		StopReason string `json:"stop_reason"`
+		Type        string `json:"type"`
+		Text        string `json:"text"`
+		Thinking    string `json:"thinking"`
+		Signature   string `json:"signature"`
+		PartialJSON string `json:"partial_json"`
+		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
 }
 
 // read is the events gradus reads; it passes over the others.
-var read = map[string]bool{"message_start": true, "content_block_delta": true, "message_delta": true, "message_stop": true, "error": true}
+var read = map[string]bool{"message_start": true, "content_block_start": true, "content_block_delta": true, "message_delta": true, "message_stop": true, "error": true}
+
+// part is a block of the model's turn as its pieces come: text, thinking, thinking redacted, or a
+// call of a tool.
+type part struct {
+	kind      string
+	text      strings.Builder
+	signature string
+	data      string
+	id        string
+	name      string
+	given     json.RawMessage
+	input     strings.Builder
+}
 
 // stream is what a turn's stream gave so far.
 type stream struct {
@@ -178,15 +302,16 @@ type stream struct {
 	model   string
 	key     string
 	started bool
-	text    strings.Builder
+	parts   []*part
+	at      map[int]*part
 	reason  string
 	done    bool
 }
 
 // take is an event of the stream, by the name its "event" line gives it, or by its type if it
-// has none. An event of a type gradus does not read — ping, the start and the end of a block, one
-// Anthropic adds later — is passed over, as Anthropic's versions ask; so is a piece of a block
-// that is not text, such as the model's thinking.
+// has none. An event of a type gradus does not read — ping, the end of a block, one Anthropic adds
+// later — is passed over, as Anthropic's versions ask; so is a block of a kind gradus does not
+// read, and its pieces.
 func (s *stream) take(name, data string) error {
 	if name == "" {
 		var unnamed struct {
@@ -213,12 +338,10 @@ func (s *stream) take(name, data string) error {
 			s.model = e.Message.Model
 		}
 		s.start()
+	case "content_block_start":
+		s.open(e)
 	case "content_block_delta":
-		if e.Delta.Type == "text_delta" && e.Delta.Text != "" {
-			s.start()
-			s.text.WriteString(e.Delta.Text)
-			s.emit(provider.Delta{Text: e.Delta.Text})
-		}
+		s.piece(e)
 	case "message_delta":
 		if e.Delta.StopReason != "" {
 			s.reason = e.Delta.StopReason
@@ -227,6 +350,54 @@ func (s *stream) take(name, data string) error {
 		return errDone
 	}
 	return nil
+}
+
+// open is a block started: one of the kinds gradus reads is kept at its index, with what its
+// start holds — Anthropic gives it empty, but a runtime may give a text, or a call's input, whole.
+func (s *stream) open(e event) {
+	b := e.ContentBlock
+	switch b.Type {
+	case "text", "thinking", "redacted_thinking", "tool_use":
+	default:
+		return
+	}
+	p := &part{kind: b.Type, signature: b.Signature, data: b.Data, id: b.ID, name: b.Name, given: b.Input}
+	p.text.WriteString(b.Thinking)
+	s.at[e.Index] = p
+	s.parts = append(s.parts, p)
+	if b.Type == "text" && b.Text != "" {
+		s.start()
+		p.text.WriteString(b.Text)
+		s.emit(provider.Delta{Text: b.Text})
+	}
+}
+
+// piece is a piece of the block at its index: the text, which is given as it comes, the thinking
+// and its signature, or a piece of the input of a call. A piece of text whose block was not
+// started — a runtime may start none — starts one.
+func (s *stream) piece(e event) {
+	p := s.at[e.Index]
+	d := e.Delta
+	if p == nil && d.Type == "text_delta" {
+		p = &part{kind: "text"}
+		s.at[e.Index] = p
+		s.parts = append(s.parts, p)
+	}
+	if p == nil {
+		return
+	}
+	switch {
+	case d.Type == "text_delta" && p.kind == "text" && d.Text != "":
+		s.start()
+		p.text.WriteString(d.Text)
+		s.emit(provider.Delta{Text: d.Text})
+	case d.Type == "thinking_delta" && p.kind == "thinking":
+		p.text.WriteString(d.Thinking)
+	case d.Type == "signature_delta" && p.kind == "thinking":
+		p.signature += d.Signature
+	case d.Type == "input_json_delta" && p.kind == "tool_use":
+		p.input.WriteString(d.PartialJSON)
+	}
 }
 
 // failure is an error the provider met while streaming, in whatever shape it wrote it: the
@@ -257,29 +428,70 @@ func (s *stream) start() {
 	}
 }
 
-// end is the turn's end once its stream has: the message whole, if the stream got to its end,
-// and why the model stopped. A stream cut off before it gives no message: the journal keeps
-// messages whole. A model that stopped before any text — its limit spent on thinking — is told by
-// why it stopped.
-func (s *stream) end() error {
+// end is the turn's end once its stream has: its text and its calls, if the stream got to its end,
+// and why the model stopped. A stream cut off before it gives no turn: the journal keeps messages
+// whole.
+func (s *stream) end() (api.Answer, error) {
 	if !s.done && s.reason == "" {
-		return &provider.FailedError{Detail: "the stream ended before the answer did"}
+		return api.Answer{}, &provider.FailedError{Detail: "the stream ended before the answer did"}
 	}
-	stopped := stopError(s.reason)
-	if s.text.Len() == 0 {
-		if stopped != nil {
-			return stopped
+	var text strings.Builder
+	answer := api.Answer{Stop: stopError(s.reason)}
+	for _, p := range s.parts {
+		switch p.kind {
+		case "text":
+			text.WriteString(p.text.String())
+		case "tool_use":
+			answer.Calls = append(answer.Calls, api.Call{ID: p.id, Name: p.name, Input: p.inputJSON()})
 		}
-		return &provider.FailedError{Detail: "the model answered with no text"}
 	}
-	s.emit(provider.Message{Text: s.text.String()})
-	return stopped
+	answer.Text = text.String()
+	return answer, nil
 }
 
-// stopError is why the model stopped, as the end of a call: nil for the end of its turn.
+// inputJSON is the input of a call: its pieces joined; with none, the input its start gave, if it
+// gave one; an empty one as an empty object.
+func (p *part) inputJSON() json.RawMessage {
+	if p.input.Len() == 0 {
+		if len(p.given) > 0 && string(p.given) != "null" {
+			return p.given
+		}
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(p.input.String())
+}
+
+// blocks are the blocks of the turn as the model gave them, in order, to be given back within the
+// call: its thinking with its signature unchanged, as the format requires of a turn that called
+// tools, its text, and its calls under the ids the calls were given, an input that is no object
+// given back as an empty one.
+func (s *stream) blocks(calls []api.Call) []any {
+	var blocks []any
+	n := 0
+	for _, p := range s.parts {
+		switch p.kind {
+		case "text":
+			if strings.TrimSpace(p.text.String()) != "" {
+				blocks = append(blocks, textBlock{Type: "text", Text: p.text.String()})
+			}
+		case "thinking":
+			blocks = append(blocks, thinkingBlock{Type: "thinking", Thinking: p.text.String(), Signature: p.signature})
+		case "redacted_thinking":
+			blocks = append(blocks, redactedThinkingBlock{Type: "redacted_thinking", Data: p.data})
+		case "tool_use":
+			call := calls[n]
+			n++
+			blocks = append(blocks, toolUseBlock{Type: "tool_use", ID: call.ID, Name: call.Name, Input: provider.Object(call.Input)})
+		}
+	}
+	return blocks
+}
+
+// stopError is why the model stopped, as the end of a call: nil for the end of its turn and for
+// its calls of tools.
 func stopError(reason string) error {
 	switch reason {
-	case "", "end_turn":
+	case "", "end_turn", "tool_use":
 		return nil
 	case "max_tokens":
 		return &provider.FailedError{Detail: "the answer was cut off at the model's limit of length"}

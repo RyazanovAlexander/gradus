@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -48,5 +49,21 @@ func TestTheErrorsSayWhatHappened(t *testing.T) {
 func TestTheEventsAreEvents(t *testing.T) {
 	for _, e := range []Event{Started{}, Delta{}, Message{}, Quota{}} {
 		e.event()
+	}
+}
+
+func TestAnInputIsGivenBackAsAnObject(t *testing.T) {
+	for input, want := range map[string]string{
+		`{"title":"Go"}`: `{"title":"Go"}`,
+		`{}`:             `{}`,
+		``:               `{}`,
+		`null`:           `{}`,
+		`[1]`:            `{}`,
+		`"text"`:         `{}`,
+		`{"title":`:      `{}`,
+	} {
+		if got := string(Object(json.RawMessage(input))); got != want {
+			t.Errorf("Object(%q) is %s, want %s", input, got, want)
+		}
 	}
 }

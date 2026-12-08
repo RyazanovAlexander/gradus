@@ -4,8 +4,8 @@
 // net/http, streams the answer, and reads nothing from the environment: what it calls with is
 // given to New.
 //
-// The loop of a call is gradus's own: one request a turn. Until gradus gives the model tools, a
-// turn is the whole call.
+// The loop of a call is gradus's own, api.Loop: one request a turn of the model, the calls of
+// tools it made run and their results sent with the next, as the format writes them.
 package openai
 
 import (
@@ -72,14 +72,15 @@ func (a *API) Name() string {
 	return Name
 }
 
-// Call asks the API for the tutor's turn and gives what the model says as it says it.
+// Call asks the API for the tutor's turn and gives what the model says as it says it: one request
+// a turn of the model, in gradus's own loop, api.Loop.
 func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
 	if err := req.Check(); err != nil {
 		return err
 	}
 	limited, cancel := context.WithTimeoutCause(ctx, a.timeout, provider.ErrTimeout)
 	defer cancel()
-	err := a.turn(limited, req, emit)
+	err := api.Loop(limited, req, a.conversation(req), emit)
 	switch {
 	case err == nil:
 		return nil
@@ -92,25 +93,114 @@ func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider
 }
 
 // chatRequest is the body of a request: the model, the system prompt and the conversation as
-// messages, and the answer asked for as a stream. No limit of tokens is sent: OpenAI has
-// replaced max_tokens, and a local runtime keeps a limit of its own.
+// messages, the tools, and the answer asked for as a stream. No limit of tokens is sent: OpenAI
+// has replaced max_tokens, and a local runtime keeps a limit of its own.
 type chatRequest struct {
 	Model    string        `json:"model"`
 	Messages []chatMessage `json:"messages"`
+	Tools    []chatTool    `json:"tools,omitempty"`
 	Stream   bool          `json:"stream"`
 }
 
+// chatMessage is a message: the system prompt, the learner's, the model's with its calls of
+// tools, or the result of one call, "tool".
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string     `json:"role"`
+	Content    string     `json:"content"`
+	ToolCalls  []toolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
 }
 
-// turn is one request of the call and its stream read to the end.
-func (a *API) turn(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
-	messages := []chatMessage{{Role: "system", Content: api.System(req)}}
-	for _, m := range api.Conversation(req.Turns) {
-		messages = append(messages, chatMessage{Role: string(m.Role), Content: m.Text})
+// MarshalJSON writes the message with its content, which the format requires, but for a message
+// of the model's calls with no text, which has none.
+func (m chatMessage) MarshalJSON() ([]byte, error) {
+	type plain chatMessage
+	if m.Content != "" || len(m.ToolCalls) == 0 {
+		return json.Marshal(plain(m))
 	}
+	return json.Marshal(struct {
+		plain
+		Content string `json:"content,omitempty"`
+	}{plain: plain(m)})
+}
+
+type toolCall struct {
+	ID       string       `json:"id"`
+	Type     string       `json:"type"`
+	Function functionCall `json:"function"`
+}
+
+// functionCall is a call's tool and its input, which the format gives as a string of JSON.
+type functionCall struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+type chatTool struct {
+	Type     string       `json:"type"`
+	Function functionTool `json:"function"`
+}
+
+type functionTool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Parameters  json.RawMessage `json:"parameters"`
+}
+
+// conversation is a call under way: the messages so far, the tools, the ids of the calls in them,
+// and the model's last turn.
+type conversation struct {
+	api      *API
+	messages []chatMessage
+	tools    []chatTool
+	turns    int
+	ids      api.IDs
+	last     api.Answer
+}
+
+var _ api.Format = (*conversation)(nil)
+
+// conversation is the request's context in the format's messages and tools.
+func (a *API) conversation(req provider.Request) *conversation {
+	c := &conversation{api: a, messages: []chatMessage{{Role: "system", Content: api.System(req)}}}
+	history := api.Conversation(req.Turns)
+	c.ids = api.Taken(history)
+	for _, m := range history {
+		c.messages = append(c.messages, messages(m)...)
+	}
+	for _, t := range req.Tools {
+		c.tools = append(c.tools, chatTool{Type: "function", Function: functionTool{Name: t.Name, Description: t.Description, Parameters: t.Schema}})
+	}
+	return c
+}
+
+// messages is a message of the conversation as the format writes it: the model's text and calls in
+// one message; the results of its calls each in a message of its own, then the learner's text.
+func messages(m api.Message) []chatMessage {
+	if m.Role == api.Assistant {
+		message := chatMessage{Role: "assistant", Content: m.Text}
+		for _, call := range m.Calls {
+			message.ToolCalls = append(message.ToolCalls, toolCall{ID: call.ID, Type: "function", Function: functionCall{
+				Name:      call.Name,
+				Arguments: string(provider.Object(call.Input)),
+			}})
+		}
+		return []chatMessage{message}
+	}
+	var out []chatMessage
+	for _, result := range m.Results {
+		out = append(out, chatMessage{Role: "tool", ToolCallID: result.ID, Content: result.Text})
+	}
+	if m.Text != "" {
+		out = append(out, chatMessage{Role: "user", Content: m.Text})
+	}
+	return out
+}
+
+// Turn is one request of the call and its stream read to the end.
+func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api.Answer, error) {
+	a := c.api
+	c.turns++
 	header := http.Header{}
 	if a.key != "" {
 		header.Set("Authorization", "Bearer "+a.key)
@@ -119,41 +209,68 @@ func (a *API) turn(ctx context.Context, req provider.Request, emit func(provider
 		URL:    a.url,
 		Header: header,
 		Key:    a.key,
-		Body:   chatRequest{Model: a.model, Messages: messages, Stream: true},
+		Body:   chatRequest{Model: a.model, Messages: c.messages, Tools: c.tools, Stream: true},
 	})
 	if err != nil {
-		return err
+		return api.Answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	s := &stream{emit: emit, model: a.model, key: a.key}
+	s := &stream{emit: emit, model: a.model, key: a.key, at: map[int]*pending{}}
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true
 	case err != nil:
 		var failed *provider.FailedError
 		if errors.As(err, &failed) {
-			return err
+			return api.Answer{}, err
 		}
-		return &provider.FailedError{Detail: "read the stream: " + err.Error()}
+		return api.Answer{}, &provider.FailedError{Detail: "read the stream: " + err.Error()}
 	}
-	return s.end()
+	answer, err := s.end()
+	if err != nil {
+		return api.Answer{}, err
+	}
+	c.ids.Give(answer.Calls, c.turns)
+	c.last = answer
+	return answer, nil
+}
+
+// Answered adds the model's last turn and the results of its calls.
+func (c *conversation) Answered(results []provider.ToolResult) {
+	c.messages = append(c.messages, messages(api.Message{Role: api.Assistant, Text: c.last.Text, Calls: c.last.Calls})...)
+	c.messages = append(c.messages, messages(api.Message{Role: api.User, Results: results})...)
 }
 
 // errDone is the stream's last event, "[DONE]", read.
 var errDone = errors.New("the stream is done")
 
-// chunk is an event of the stream: the model that answers, a piece of the text of the first
-// choice and why it ended, or an error the provider met while streaming.
+// chunk is an event of the stream: the model that answers, a piece of the text and of the calls of
+// tools of the first choice and why it ended, or an error the provider met while streaming.
 type chunk struct {
 	Model   string `json:"model"`
 	Choices []struct {
 		Index int `json:"index"`
 		Delta struct {
-			Content string `json:"content"`
+			Content   string `json:"content"`
+			ToolCalls []struct {
+				Index    int    `json:"index"`
+				ID       string `json:"id"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Error json.RawMessage `json:"error"`
+}
+
+// pending is a call of a tool whose pieces are still coming.
+type pending struct {
+	id        string
+	name      string
+	arguments strings.Builder
 }
 
 // stream is what a turn's stream gave so far.
@@ -163,6 +280,8 @@ type stream struct {
 	key     string
 	started bool
 	text    strings.Builder
+	calls   []*pending
+	at      map[int]*pending
 	reason  string
 	done    bool
 }
@@ -198,6 +317,9 @@ func (s *stream) take(_, data string) error {
 			s.text.WriteString(choice.Delta.Content)
 			s.emit(provider.Delta{Text: choice.Delta.Content})
 		}
+		for _, piece := range choice.Delta.ToolCalls {
+			s.piece(piece.Index, piece.ID, piece.Function.Name, piece.Function.Arguments)
+		}
 		if choice.FinishReason != "" {
 			s.reason = choice.FinishReason
 		}
@@ -205,22 +327,47 @@ func (s *stream) take(_, data string) error {
 	return nil
 }
 
-// end is the turn's end once its stream has: the message whole, if the stream got to its end,
-// and why the model stopped. A stream cut off before it gives no message: the journal keeps
-// messages whole.
-func (s *stream) end() error {
+// piece is a piece of a call of a tool at the index. The first piece of a call gives its id and its
+// name, the rest of the pieces of its input, and may give the id and the name again. A piece at an
+// index taken is a call of its own if it gives another id, or, with no id, a name once the input
+// of the call there is whole: a runtime that streams each call whole may number none.
+func (s *stream) piece(index int, id, name, arguments string) {
+	p := s.at[index]
+	if p == nil || id != "" && p.id != "" && id != p.id || id == "" && name != "" && p.name != "" && json.Valid([]byte(p.arguments.String())) {
+		p = &pending{id: id}
+		s.at[index] = p
+		s.calls = append(s.calls, p)
+	}
+	if p.id == "" {
+		p.id = id
+	}
+	if p.name == "" {
+		p.name = name
+	}
+	p.arguments.WriteString(arguments)
+}
+
+// end is the turn's end once its stream has: its text and its calls, if the stream got to its end,
+// and why the model stopped. A stream cut off before it gives no turn: the journal keeps messages
+// whole. A runtime may end a turn of calls with "stop", as with its end.
+func (s *stream) end() (api.Answer, error) {
 	if !s.done && s.reason == "" {
-		return &provider.FailedError{Detail: "the stream ended before the answer did"}
+		return api.Answer{}, &provider.FailedError{Detail: "the stream ended before the answer did"}
 	}
-	if s.text.Len() == 0 {
-		return &provider.FailedError{Detail: "the model answered with no text"}
+	answer := api.Answer{Text: s.text.String()}
+	for _, p := range s.calls {
+		input := p.arguments.String()
+		if input == "" {
+			input = "{}"
+		}
+		answer.Calls = append(answer.Calls, api.Call{ID: p.id, Name: p.name, Input: json.RawMessage(input)})
 	}
-	s.emit(provider.Message{Text: s.text.String()})
 	switch s.reason {
-	case "", "stop":
-		return nil
+	case "", "stop", "tool_calls":
 	case "length":
-		return &provider.FailedError{Detail: "the answer was cut off at the model's limit of length"}
+		answer.Stop = &provider.FailedError{Detail: "the answer was cut off at the model's limit of length"}
+	default:
+		answer.Stop = &provider.FailedError{Detail: "the model stopped its answer: " + s.reason}
 	}
-	return &provider.FailedError{Detail: "the model stopped its answer: " + s.reason}
+	return answer, nil
 }

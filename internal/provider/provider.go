@@ -114,6 +114,18 @@ type ToolUse struct {
 	Input json.RawMessage
 }
 
+// Object is the input of a call of a tool as a conversation gives it back to the model: as it was,
+// if it is a JSON object, and an empty one otherwise — the journal keeps what the model gave, a
+// text that was no JSON among it, while every format takes an object alone. The result of such a
+// call says what was wrong with it.
+func Object(input json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(input, &fields) != nil || fields == nil {
+		return json.RawMessage("{}")
+	}
+	return input
+}
+
 // ToolResult is the result of the call of a tool with the id: the text the model was given, and
 // whether the input was refused.
 type ToolResult struct {

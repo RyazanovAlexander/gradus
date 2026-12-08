@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -227,20 +228,46 @@ func TestTurnsOfOneRoleInARowAreOneMessage(t *testing.T) {
 		{By: provider.Learner, At: at(2), Text: "К собеседованию"},
 		{By: provider.Learner, At: at(3), Text: "Staff"},
 		{By: provider.Learner, At: at(4), Text: "Ау?"},
-		// A call of a tool and its result are no message yet.
-		{By: provider.Tutor, At: at(4), Tool: &provider.ToolUse{ID: "t6", Name: "ask_text", Input: []byte(`{"title":"T"}`)}},
-		{By: provider.Gradus, At: at(4), Result: &provider.ToolResult{ID: "t6", Text: "shown"}},
 		{By: provider.Tutor, At: at(5), Text: "Понял."},
 		{By: provider.Tutor, At: at(5), Text: "Начнём."},
 	}
 	want := []Message{
-		{User, "2026-12-08 15:00 +03:00\nGo"},
-		{Assistant, "Зачем?"},
-		{User, "2026-12-08 15:02 +03:00\nК собеседованию\n\n2026-12-08 15:03 +03:00\nStaff\n\n2026-12-08 15:04 +03:00\nАу?"},
-		{Assistant, "Понял.\n\nНачнём."},
+		{Role: User, Text: "2026-12-08 15:00 +03:00\nGo"},
+		{Role: Assistant, Text: "Зачем?"},
+		{Role: User, Text: "2026-12-08 15:02 +03:00\nК собеседованию\n\n2026-12-08 15:03 +03:00\nStaff\n\n2026-12-08 15:04 +03:00\nАу?"},
+		{Role: Assistant, Text: "Понял.\n\nНачнём."},
 	}
 	if got := Conversation(turns); !reflect.DeepEqual(got, want) {
-		t.Errorf("the messages are\n%q\nwant\n%q", got, want)
+		t.Errorf("the messages are\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestACallOfAToolIsTheModelsAndItsResultTheUsers(t *testing.T) {
+	at := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	scale := &provider.ToolUse{ID: "t4", Name: "ask_scale", Input: json.RawMessage(`{"title":"T"}`)}
+	replies := &provider.ToolUse{ID: "t6", Name: "offer_replies", Input: json.RawMessage(`"no JSON object"`)}
+	turns := []provider.Turn{
+		{By: provider.Learner, At: at, Text: "Go"},
+		{By: provider.Tutor, At: at, Text: "Оцените темы."},
+		{By: provider.Tutor, At: at, Tool: scale},
+		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t4", Text: "shown"}},
+		{By: provider.Tutor, At: at, Tool: replies},
+		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t6", Text: "refused", Failed: true}},
+		{By: provider.Learner, At: at, Text: "Ответ на t4"},
+		{By: provider.Tutor, At: at, Tool: scale},
+		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t4", Text: "shown"}},
+	}
+	want := []Message{
+		{Role: User, Text: "2026-12-08 15:00 +00:00\nGo"},
+		{Role: Assistant, Text: "Оцените темы.", Calls: []Call{{ID: "t4", Name: "ask_scale", Input: json.RawMessage(`{"title":"T"}`)}}},
+		{Role: User, Results: []provider.ToolResult{{ID: "t4", Text: "shown"}}},
+		{Role: Assistant, Calls: []Call{{ID: "t6", Name: "offer_replies", Input: json.RawMessage(`{}`)}}},
+		{Role: User, Text: "2026-12-08 15:00 +00:00\nОтвет на t4", Results: []provider.ToolResult{{ID: "t6", Text: "refused", Failed: true}}},
+		{Role: Assistant, Calls: []Call{{ID: "t4", Name: "ask_scale", Input: json.RawMessage(`{"title":"T"}`)}}},
+		{Role: User, Results: []provider.ToolResult{{ID: "t4", Text: "shown"}}},
+	}
+	if got := Conversation(turns); !reflect.DeepEqual(got, want) {
+		t.Errorf("the messages are\n%+v\nwant\n%+v", got, want)
 	}
 }
 

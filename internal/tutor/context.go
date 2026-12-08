@@ -67,7 +67,7 @@ func request(entries []journal.Entry, system string, now time.Time) (provider.Re
 		case widget.TypeTool:
 			call, _ := widgets.Call(entry.Seq)
 			id := widget.ID(entry.Seq)
-			turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: object(call.Input)}
+			turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: provider.Object(call.Input)}
 			result, ok := results[entry.Seq]
 			if !ok {
 				result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
@@ -99,18 +99,6 @@ func request(entries []journal.Entry, system string, now time.Time) (provider.Re
 		req.Turns = append(req.Turns, turn)
 	}
 	return req, nil
-}
-
-// object is the input of a call of a tool as the conversation gives it back to the model: as it
-// was, if it is a JSON object, and an empty one otherwise — the journal keeps what the model gave,
-// a text that was no JSON among it, while every format takes an object alone. The result of such
-// a call says what was wrong with it.
-func object(input json.RawMessage) json.RawMessage {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(input, &fields) != nil || fields == nil {
-		return json.RawMessage("{}")
-	}
-	return input
 }
 
 func decode(entry journal.Entry, data any) error {

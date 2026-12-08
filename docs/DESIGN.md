@@ -162,8 +162,9 @@ The agent loop is the only place where the model runs.
   of the decision log).
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
   is a short agent run with tools, not a single API request. With an API
-  adapter the loop is gradus's own; an engine runs its own loop, bounded by
-  gradus to 8 turns and 5 minutes a call (entry 27 of the decision log).
+  adapter the loop is gradus's own, of 8 turns at most; an engine runs its
+  own loop, bounded by gradus to 8 turns; either has 5 minutes a call (entry
+  27 of the decision log).
 - **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
   engine — the learner's Claude Code by default, or Codex if its tools can
   be locked — started one process per call, locked to gradus's tools, which
@@ -265,7 +266,7 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
-| Agent loop | **Decided, entry 27:** an own loop for an API adapter; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
+| Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, Codex if its tools can be locked, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided for the chat, entry 29:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; later `verdict`, `graph_ops`, `lesson` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
