@@ -115,7 +115,7 @@ default, or through an API (entry 27 of the decision log).
         |                        journal, solution             |
         |  append                     ^                        |  executes
         v                             |  reads                 v
-4 · Disk: state/ and workspace/ in the folder of each course
+4 · Disk: state/ and workspace/ in the folder of each course; teacher/ in the binary
     state/                       teacher/                  workspace/ and toolchain
     journal.jsonl, graph.json,   prompt.md, teacher.yaml   task, tests, solution
     lesson.md                                              go test -race, go vet
@@ -199,9 +199,13 @@ The agent loop is the only place where the model runs.
 
 ### Layer 4 · Disk
 
-- `teacher/` — the "teacher" is a folder: `prompt.md` (base graph, practices,
-  pedagogy, how to verify) and `teacher.yaml` (allowed commands, paths)
-  **(proposed for `teacher.yaml`)**.
+- `teacher/` — the "teacher" is a folder of the repository, embedded into the
+  binary (entry 9 of the decision log): `prompt.md` and `teacher.yaml`
+  (allowed commands, paths) **(proposed for `teacher.yaml`)**. Today
+  `prompt.md` is the system prompt of a course's chat, the same for every
+  subject: until the goal is confirmed no kit is chosen. A subject's base
+  graph, practices and how to verify come with the kit, in question since
+  the interface mockup.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),

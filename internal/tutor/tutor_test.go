@@ -16,6 +16,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
 // answer is what the fake model says on every call: the call begun, its text in two pieces and
@@ -158,7 +159,7 @@ func TestACourseCreatedCallsTheModelOnItsRequest(t *testing.T) {
 		t.Fatalf("the model was called %d times", len(requests))
 	}
 	req := requests[0]
-	if req.System != systemPrompt || req.System == "" || req.Now.IsZero() {
+	if req.System != teacher.Prompt || req.System == "" || req.Now.IsZero() {
 		t.Errorf("the request is %+v", req)
 	}
 	if len(req.Turns) != 1 || req.Turns[0].By != provider.Learner || req.Turns[0].Text != "Конкурентность в Go" ||

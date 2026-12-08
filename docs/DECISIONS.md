@@ -132,6 +132,30 @@ distribution work and no value yet.
 **Not rejected, only postponed.** Packaged environments may return when there
 are several subjects with different toolchains or third-party teachers.
 
+**Decided since by the owner, on 2026-12-08, when the tutor's prompt was
+written:** where the teacher's prompt lies while the mockup's kit, which
+holds the tutor's prompt, is not built.
+
+- **The teacher is the folder `teacher/` of the repository**, embedded into
+  the binary. Its `prompt.md` is the system prompt of a course's chat, from
+  the request to the goal confirmed (entry 29), and the same for every
+  subject: until the goal is confirmed no kit is chosen, since the model
+  chooses the kit by the request and the learner confirms it with the goal.
+  A subject's own prompt — its practices, how it is verified — comes with
+  the kit; `teacher.yaml`, with what the model may run (entry 14).
+- **The prompt is light**: who the tutor is, where the course stands, what
+  the goal holds, and what the chat's tools are for — one way to answer a
+  turn, a card or ready replies, after the tutor's words. How to find out
+  where the learner stands, and what to ask, is the model's (entries 3 and
+  29). A test holds that every tool the prompt names is one the model is
+  given.
+- Rejected: **a folder on the learner's disk**, written from the binary on
+  the first start and chosen by a flag `-teacher` — more code, and one
+  learner has no need to edit it; **the prompt in `internal/tutor`**, as
+  before — no folder of a teacher to grow into the kit.
+- The difference with the mockup — a kit in a container, chosen by the model
+  — stays as [draft/mockup/README.md](../draft/mockup/README.md) holds it.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -754,6 +778,13 @@ quoted, the candidates and the probe this entry rests on.
   chose, and nothing else. That an engine with these switches reaches only
   its vendor's hosts is checked by hand, through a proxy, when the tutor is
   first tried on a real model.
+  Checked on 2026-12-08, on Claude Code 2.1.331 with `claude-opus-5-5`,
+  through `tools/hostlog/` (`just proxy`), a proxy that logs the host of
+  each tunnel and decrypts nothing, with no `NO_PROXY` or `ALL_PROXY` set:
+  a course from its request to the goal confirmed, five calls, and two
+  calls more reached `api.anthropic.com:443` alone, and the connections of
+  Claude Code and of `gradus mcp`, taken every second, went nowhere but
+  through the proxy. Codex is not checked: the debt of the plan holds it.
 - **gradus never handles the learner's credentials** for Claude or another
   engine: it offers no sign-in to claude.ai, and does not read, store or pass
   on the files of `~/.claude` or of Codex's `~/.codex`, the keychain,
@@ -1337,6 +1368,8 @@ fills in the frame of the call that entry 27 sets.
   clock.
 - **The system prompt**, until the teacher's prompt, is a few lines of
   gradus's own that say who the tutor is and nothing of how to teach.
+  Amended on 2026-12-08: the system prompt is now the teacher's, the
+  folder `teacher/` of entry 9.
 
 **Decided since by the owner, on 2026-12-08, when the tools were built:**
 

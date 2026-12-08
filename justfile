@@ -99,6 +99,15 @@ check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint 
 run *args: build
     go run ./cmd/gradus "$@"
 
+# The check by hand of what an engine reaches (DECISIONS.md, entry 27): start gradus with
+# HTTPS_PROXY and HTTP_PROXY set to http://127.0.0.1:8159, and NO_PROXY and ALL_PROXY unset in
+# both cases, since a host NO_PROXY names goes past it; each host the engine asks for is a line on
+# the terminal. It listens only on this machine and decrypts nothing. Ctrl+C stops it.
+# Run the proxy that logs the hosts an engine reaches, on 127.0.0.1:8159 or -addr.
+[positional-arguments]
+proxy *args:
+    go run ./tools/hostlog "$@"
+
 # The packages already in node_modules/ are taken as they are: `npm ci` runs only where there are
 # none, so a run of gradus neither needs the network nor reinstalls them. ci-build always installs.
 # Build the interface into web/dist/, installing the npm packages if there are none.

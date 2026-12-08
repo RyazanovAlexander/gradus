@@ -24,7 +24,8 @@ own interface to the model, with a fake provider for the tests in
 gradus's MCP server of them, which an engine starts as `gradus mcp`.
 `internal/tutor`
 calls the model on the triggers of the chat, with the context put together
-from the journal, and writes the call into it. The interface is an
+from the journal, and writes the call into it; its system prompt is the
+teacher's, `teacher/prompt.md`, embedded into the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
@@ -34,6 +35,8 @@ its ready replies, sends the learner's messages and answers, and confirms the
 course's goal.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
+`tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
+check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen and of the chat with
 the mockup by snapshots, with a tutor of its own that answers in the
 mockup's words and widgets, which leaves what differs in `.screens/`. The design is in

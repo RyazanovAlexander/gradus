@@ -14,7 +14,6 @@ package tutor
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +26,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
 // The types of the entries of a call (entry 30: a new kind of event is a new type).
@@ -69,12 +69,6 @@ var (
 	ErrStopping = errors.New("gradus is stopping: no call of the model is started")
 )
 
-// systemPrompt is the system prompt of every call until the teacher's prompt comes: it says who
-// the model is and nothing of how to teach.
-//
-//go:embed system.md
-var systemPrompt string
-
 // Tutor calls the model in the learner's courses.
 type Tutor struct {
 	ctx      context.Context
@@ -110,7 +104,7 @@ func New(ctx context.Context, store *course.Store, p provider.Provider) *Tutor {
 		ctx:      ctx,
 		store:    store,
 		provider: p,
-		system:   systemPrompt,
+		system:   teacher.Prompt,
 		now:      time.Now,
 		logf:     log.Printf,
 		rooms:    map[string]*room{},
