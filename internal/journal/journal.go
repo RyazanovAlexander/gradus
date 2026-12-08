@@ -188,7 +188,9 @@ func Read(path string) ([]Entry, error) {
 		if err := decoder.Decode(&entry); err != nil {
 			return nil, fmt.Errorf("read the journal %s: line %d: %w", path, number, err)
 		}
-		if decoder.More() {
+		// More would take a closing brace or bracket for the end of the line: what follows the entry
+		// is looked at itself.
+		if len(bytes.TrimSpace(line[decoder.InputOffset():])) != 0 {
 			return nil, fmt.Errorf("read the journal %s: line %d holds more than one entry", path, number)
 		}
 		if err := check(entry, int64(number)); err != nil {

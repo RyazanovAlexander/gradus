@@ -237,6 +237,8 @@ func TestReadIsStrict(t *testing.T) {
 		"no data":              {strings.Replace(first, `,"data":{"request":"Go"}`, "", 1) + "\n", "not an object"},
 		"an unknown field":     {strings.Replace(first, `"seq":1`, `"seq":1,"id":"x"`, 1) + "\n", "unknown field"},
 		"two entries per line": {first + first + "\n", "more than one entry"},
+		"a brace after it":     {first + "}\n", "more than one entry"},
+		"a bracket after it":   {first + " ]\n", "more than one entry"},
 		"an empty line":        {first + "\n\n", "line 2"},
 	}
 	for name, c := range cases {
