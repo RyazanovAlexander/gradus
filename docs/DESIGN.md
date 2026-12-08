@@ -227,10 +227,13 @@ The agent loop is the only place where the model runs.
   sandbox of the OS — Landlock with a seccomp filter on Linux, `sandbox-exec`
   on macOS — with an environment of gradus's own and no download, that lets
   it write only in the workspace and a cache of gradus's own, read only
-  those, the toolchain and what a program needs to start, and create no
-  socket; where there is no sandbox, or Landlock is older than ABI 6, `run`
-  refuses (entries 14 and 31 of the decision log). The allowlist alone would not hold: `go test` runs the code the
-  model wrote. This is a safety boundary, not a pedagogical one. The chat
+  those, the toolchain and what a program needs to start — not `/proc` —,
+  and create no socket; where there is no sandbox, or Landlock is older than
+  ABI 6, `run` refuses (entries 14 and 31 of the decision log). The list
+  names the start of each command, its flags and whether paths follow, and
+  the program is the toolchain's. The allowlist alone would not hold: `go
+  test` runs the code the model wrote. With no lesson open `write_file`
+  writes nothing. This is a safety boundary, not a pedagogical one. The chat
   has none of them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
   29); with the route and the lesson, `change_route`, `start_lesson` and
@@ -266,7 +269,9 @@ The agent loop is the only place where the model runs.
     own, and gradus deletes nothing here (entry 32). A course has it once it
     has a task.
 - The subject's toolchain is installed on the machine (for Go: `go test -race`,
-  `go vet`); no image is pulled (entry 31). A task of Go uses the standard
+  `go vet`); no image is pulled (entry 31). Its builds, temporary files and
+  module cache go to gradus's own cache, `~/.cache/gradus` on Linux and
+  `~/Library/Caches/gradus` on macOS, which may be deleted at any time. A task of Go uses the standard
   library alone for now: the sandbox downloads no module (entry 32).
 
 ## State **(decided by entries 28 and 32, except the date of a node and the intermediate runs)**
@@ -346,9 +351,9 @@ repetition happens when the LLM decides it is needed or when the learner asks.
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 29 and 32:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict` | Free-form JSON with parsing: more fragile and provider-dependent |
-| Execution | **Decided, entry 31:** `os/exec` with a timeout and a command allowlist from the teacher config, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, `sandbox-exec` on macOS —, and no `run` where there is none | A container for the model's commands, once a subject needs a toolchain the learner cannot install, or third-party teachers appear |
+| Execution | **Decided, entry 31:** `os/exec` with a timeout and a command allowlist from the teacher config, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, set by gradus's own helper, `gradus sandbox`, through `golang.org/x/sys`, `sandbox-exec` on macOS —, and no `run` where there is none | A container for the model's commands, once a subject needs a toolchain the learner cannot install, or third-party teachers appear |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
-| Teacher | `prompt.md` and `teacher.yaml` | — |
+| Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |
 
 ## Development environment
 

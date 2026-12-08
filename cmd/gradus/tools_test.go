@@ -19,6 +19,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
 // newCourse is a course with a draft of the goal, confirmed if asked, and the start of a call after
@@ -164,7 +165,7 @@ func chat() []string {
 }
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
-	s := serve(t, toolset.ServerArgs(newCourse(t, false)))
+	s := serve(t, serverArgs(newCourse(t, false)))
 	if names := s.tools(); !slices.Equal(names, chat()) {
 		t.Errorf("the tools are %q, want %q", names, chat())
 	}
@@ -177,8 +178,8 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 // TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route too,
 // and a change builds on the call's earlier one, which the server keeps in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
-	s := serve(t, toolset.ServerArgs(newCourse(t, true)))
-	want := append(chat(), route.Name)
+	s := serve(t, serverArgs(newCourse(t, true)))
+	want := append(chat(), route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)
@@ -197,9 +198,10 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 
 func TestTheSubcommandTakesTheCourseAndTheCall(t *testing.T) {
 	cases := map[string][]string{
-		"no arguments":  nil,
-		"a flag of its": {"-port", "1"},
-		"no call":       {"-course", "/c"},
+		"no arguments":     nil,
+		"a flag of its":    {"-port", "1"},
+		"no call":          {"-course", "/c"},
+		"a relative cache": {"-course", "/c", "-call", "1", "-cache", "c"},
 	}
 	for name, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -215,8 +217,8 @@ func TestTheSubcommandTakesTheCourseAndTheCall(t *testing.T) {
 func TestTheSubcommandFailsOnAJournalItCannotRead(t *testing.T) {
 	folder, call := newCourse(t, false)
 	for _, args := range [][]string{
-		toolset.ServerArgs(filepath.Join(t.TempDir(), "none"), 1),
-		toolset.ServerArgs(folder, call+1),
+		serverArgs(filepath.Join(t.TempDir(), "none"), 1),
+		serverArgs(folder, call+1),
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := serveTools(context.Background(), args, strings.NewReader(""), &stdout, &stderr); code != exitError {
@@ -226,4 +228,9 @@ func TestTheSubcommandFailsOnAJournalItCannotRead(t *testing.T) {
 			t.Errorf("%q: stdout %q, stderr %q", args, stdout.String(), stderr.String())
 		}
 	}
+}
+
+// serverArgs are the server's arguments for a call on the course, with no cache.
+func serverArgs(folder string, call int64) []string {
+	return toolset.ServerArgs(folder, call, "")
 }

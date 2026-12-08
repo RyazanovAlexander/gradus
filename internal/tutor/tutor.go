@@ -77,6 +77,9 @@ type Tutor struct {
 	system   string
 	now      func() time.Time
 	logf     func(format string, args ...any)
+	// execution is what the tools of execution need besides the course: gradus's cache and its own
+	// program. With none, run is refused.
+	execution toolset.Execution
 
 	calls sync.WaitGroup
 
@@ -109,6 +112,12 @@ func New(ctx context.Context, store *course.Store, p provider.Provider) *Tutor {
 		logf:     log.Printf,
 		rooms:    map[string]*room{},
 	}
+}
+
+// Execute gives the tools of execution of the tutor's calls gradus's cache and its own program
+// (package toolset). It is set before the first call.
+func (t *Tutor) Execute(ex toolset.Execution) {
+	t.execution = ex
 }
 
 // Store is the store of the courses.
@@ -350,13 +359,14 @@ func (c *running) do() error {
 	if err != nil {
 		return err
 	}
-	req, err := request(entries, t.system, t.now())
+	folder := t.store.Folder(c.id)
+	req, err := request(t.ctx, folder, t.execution, entries, t.system, t.now())
 	if err != nil {
 		return err
 	}
 	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
 	// to this call's start (entry 32).
-	req.Server = toolset.ServerArgs(t.store.Folder(c.id), c.call)
+	req.Server = toolset.ServerArgs(folder, c.call, t.execution.Cache)
 	return t.provider.Call(t.ctx, req, c.take)
 }
 

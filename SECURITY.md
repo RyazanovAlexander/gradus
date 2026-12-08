@@ -29,8 +29,8 @@ the course it works in; each command, and the code it runs, runs in a
 sandbox of the OS — Landlock with a seccomp filter on Linux, `sandbox-exec`
 on macOS — with an environment of gradus's own, that writes only in that
 workspace and a cache of gradus's own, reads only those, the toolchain and
-what a program needs to start, and creates no socket, and where there is no
-such sandbox no command runs (entry 31 of `docs/DECISIONS.md`); an engine the learner signed in to, Claude Code or Codex, runs with
+what a program needs to start — not `/proc` —, and creates no socket, and
+where there is no such sandbox no command runs (entry 31 of `docs/DECISIONS.md`); an engine the learner signed in to, Claude Code or Codex, runs with
 gradus's tools only — and, for Codex, the three tools of its own that read
 the resources of gradus's MCP server, which serves none (entry 27 of
 `docs/DECISIONS.md`) — and with its telemetry switched off; the learner's API

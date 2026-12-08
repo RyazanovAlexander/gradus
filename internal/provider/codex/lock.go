@@ -2,7 +2,9 @@ package codex
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider/engine"
 )
@@ -64,7 +66,7 @@ func (e *Engine) args(f files, tools, server []string) []string {
 		"log_dir=" + quote(f.state),
 	}
 	if len(tools) > 0 {
-		config = append(config, "mcp_servers."+serverName+"="+mcpServer(tools, server))
+		config = append(config, "mcp_servers."+serverName+"="+mcpServer(tools, server, e.timeout))
 	}
 	for _, c := range config {
 		args = append(args, "-c", c)
@@ -78,12 +80,15 @@ func (e *Engine) args(f files, tools, server []string) []string {
 // mcpServer is gradus's MCP server as Codex's configuration gives it, a table of TOML: the command
 // it starts and speaks to over stdio, server, with the arguments of the call, which name the course
 // and the call the server builds its tools for (entry 32); required to start; the tools of the
-// request alone enabled; and their calls approved, since no one is asked.
-func mcpServer(tools, server []string) string {
+// request alone enabled; their calls approved, since no one is asked; and each waited for as long as
+// the call of the model, timeout, rather than Codex's minute: run is ended first by its own
+// limit, teacher.yaml's (DECISIONS.md, entry 31).
+func mcpServer(tools, server []string, timeout time.Duration) string {
 	return "{command=" + quote(server[0]) +
 		",args=" + quoteList(server[1:]) +
 		",required=true" +
 		`,default_tools_approval_mode="approve"` +
+		",tool_timeout_sec=" + strconv.FormatInt(int64(timeout.Seconds()), 10) +
 		",enabled_tools=" + quoteList(tools) + "}"
 }
 

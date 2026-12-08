@@ -7,7 +7,9 @@
 //
 // `gradus mcp -course DIR -call N` is gradus's MCP server of the tools of a call of the model, over
 // stdio, which an engine — Claude Code or Codex — starts by itself with the course and the call
-// gradus names in its configuration; the learner never runs it.
+// gradus names in its configuration; the learner never runs it. `gradus sandbox` is the helper that
+// starts a command of the model in the sandbox of the OS and watches it (package sandbox); gradus
+// alone runs it.
 package main
 
 import (
@@ -30,7 +32,9 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
+	"github.com/RyazanovAlexander/gradus/internal/sandbox"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
@@ -51,9 +55,25 @@ func coursesDir(flagged string) (string, error) {
 	return filepath.Join(home, defaultCourses), nil
 }
 
+// cacheDir is gradus's own cache, where the toolchain of the model's commands keeps its builds and
+// temporary files: under the OS's cache of the learner, ~/.cache/gradus on Linux and
+// ~/Library/Caches/gradus on macOS. With no such folder there is none, and the model's commands
+// are refused.
+func cacheDir() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		log.Printf("gradus has no cache for the toolchain, so the model's commands are refused: %v", err)
+		return ""
+	}
+	return filepath.Join(dir, "gradus")
+}
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == toolsCommand {
 		os.Exit(serveTools(context.Background(), os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == sandbox.Command {
+		os.Exit(sandbox.Main(os.Args[2:]))
 	}
 	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -98,14 +118,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// An engine is given gradus's tools by this very program, which it starts as gradus's MCP
-	// server: gradus mcp.
-	var self string
-	if *providerFlag == claudecode.Name || *providerFlag == codex.Name {
-		var err error
-		if self, err = os.Executable(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "gradus: its own program, which the engine starts as the server of gradus's tools, is not found: %v\n", err)
-			return exitError
-		}
+	// server, gradus mcp; and the sandbox of the model's commands is set by it, gradus sandbox.
+	self, err := os.Executable()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus: its own program, which serves the model's tools and sets the sandbox of its commands, is not found: %v\n", err)
+		return exitError
 	}
 	// The key is read here, by the name gradus gives it, and passed to the adapter: nothing else
 	// reads the environment for it (entry 27).
@@ -149,6 +166,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
 	tu := tutor.New(ctx, course.NewStore(dir), model)
+	tu.Execute(toolset.Execution{Cache: cacheDir(), Self: self})
 	err = server.Serve(ctx, listener, tu)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before

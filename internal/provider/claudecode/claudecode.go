@@ -149,7 +149,7 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 			return fmt.Errorf("write the configuration of gradus's MCP server: %w", err)
 		}
 	}
-	env := engineEnv(e.environ())
+	env := engineEnv(e.environ(), e.timeout)
 
 	limited, cancelTime := context.WithTimeoutCause(ctx, e.timeout, provider.ErrTimeout)
 	defer cancelTime()

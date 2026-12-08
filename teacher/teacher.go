@@ -2,7 +2,7 @@
 // the binary. Its prompt is the system prompt of a course's chat (entry 29), and once the course's
 // goal is confirmed its part for the route follows it (entry 32). It is the same for every subject:
 // before the goal no kit is chosen, and a subject's own prompt — its practices, how it is verified —
-// comes with the kit. What the model may run, teacher.yaml, comes with the execution (entry 14).
+// comes with the kit. What the model may run is its list, teacher.yaml (entries 14 and 31): Commands.
 package teacher
 
 import _ "embed"

@@ -1,6 +1,7 @@
 package toolset
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
 const goal = `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Месяц","finish":["Нахожу гонку"]}`
@@ -59,7 +61,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := For(entries)
+	set, err := For(context.Background(), store.Folder(id), Execution{}, entries)
 	if err != nil || !slices.Equal(names(set.Tools), chat) || set.Route != nil {
 		t.Errorf("For before the goal is confirmed = %v, %v, %v", names(set.Tools), set.Route, err)
 	}
@@ -69,8 +71,8 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err = For(entries)
-	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name)) || set.Route == nil {
+	set, err = For(context.Background(), store.Folder(id), Execution{}, entries)
+	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
 }
@@ -90,11 +92,11 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), started.Seq)
+	tools, err := Load(context.Background(), store.Folder(id), started.Seq, Execution{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := tools[len(tools)-1].Run
+	run := byName(t, tools, route.Name).Run
 	if text, failed := run(json.RawMessage(`{"reason":"r","add":[{"node":"b","title":"B","after":["a"]}]}`)); failed {
 		t.Fatalf("a change on the route of the journal failed: %s", text)
 	}
@@ -120,19 +122,19 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), call)
-	if err != nil || len(tools) != len(widget.Tools())+1 {
+	tools, err := Load(context.Background(), store.Folder(id), call, Execution{})
+	if err != nil || len(tools) != len(widget.Tools())+4 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
-	tools, err = Load(store.Folder(id), call-2)
+	tools, err = Load(context.Background(), store.Folder(id), call-2, Execution{})
 	if err != nil || len(tools) != len(widget.Tools()) {
 		t.Errorf("Load before the confirmation = %v, %v", names(tools), err)
 	}
-	if _, err := Load(store.Folder(id), call+1); err == nil {
+	if _, err := Load(context.Background(), store.Folder(id), call+1, Execution{}); err == nil {
 		t.Error("Load of a call past the journal's end")
 	}
-	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1); err == nil {
+	if _, err := Load(context.Background(), filepath.Join(t.TempDir(), "none"), 1, Execution{}); err == nil {
 		t.Error("Load of no course")
 	}
 }
@@ -144,33 +146,75 @@ func TestForFailsOnAJournalItCannotTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries[3].Data = json.RawMessage(`{"tool":99}`)
-	if _, err := For(entries); err == nil {
+	if _, err := For(context.Background(), store.Folder(id), Execution{}, entries); err == nil {
 		t.Error("For took a result of no call")
 	}
 }
 
 func TestTheServerArgsAreReadBack(t *testing.T) {
-	args := ServerArgs("/home/a/gradus/courses/2026-12-08-153012-k7f2", 12)
-	if want := []string{"-course", "/home/a/gradus/courses/2026-12-08-153012-k7f2", "-call", "12"}; !slices.Equal(args, want) {
+	args := ServerArgs("/home/a/gradus/courses/2026-12-08-153012-k7f2", 12, "/home/a/.cache/gradus")
+	if want := []string{"-course", "/home/a/gradus/courses/2026-12-08-153012-k7f2", "-call", "12", "-cache", "/home/a/.cache/gradus"}; !slices.Equal(args, want) {
 		t.Errorf("ServerArgs = %q", args)
 	}
-	folder, call, err := ParseServerArgs(args)
-	if err != nil || folder != "/home/a/gradus/courses/2026-12-08-153012-k7f2" || call != 12 {
-		t.Errorf("ParseServerArgs = %q, %d, %v", folder, call, err)
+	folder, call, cache, err := ParseServerArgs(args)
+	if err != nil || folder != "/home/a/gradus/courses/2026-12-08-153012-k7f2" || call != 12 || cache != "/home/a/.cache/gradus" {
+		t.Errorf("ParseServerArgs = %q, %d, %q, %v", folder, call, cache, err)
+	}
+	if _, _, cache, err := ParseServerArgs(ServerArgs("/c", 3, "")); err != nil || cache != "" {
+		t.Errorf("no cache: %q, %v", cache, err)
 	}
 	refused := map[string][]string{
-		"no arguments":    nil,
-		"no call":         {"-course", "/c"},
-		"no course":       {"-call", "3"},
-		"a relative path": {"-course", "c", "-call", "3"},
-		"call zero":       {"-course", "/c", "-call", "0"},
-		"no number":       {"-course", "/c", "-call", "three"},
-		"a flag unknown":  {"-course", "/c", "-call", "3", "-x"},
-		"an argument":     {"-course", "/c", "-call", "3", "more"},
+		"no arguments":     nil,
+		"no call":          {"-course", "/c"},
+		"no course":        {"-call", "3"},
+		"a relative path":  {"-course", "c", "-call", "3"},
+		"call zero":        {"-course", "/c", "-call", "0"},
+		"no number":        {"-course", "/c", "-call", "three"},
+		"a flag unknown":   {"-course", "/c", "-call", "3", "-x"},
+		"an argument":      {"-course", "/c", "-call", "3", "more"},
+		"a relative cache": {"-course", "/c", "-call", "3", "-cache", "cache"},
 	}
 	for name, args := range refused {
-		if _, _, err := ParseServerArgs(args); err == nil {
+		if _, _, _, err := ParseServerArgs(args); err == nil {
 			t.Errorf("%s: ParseServerArgs(%q) took them", name, args)
 		}
+	}
+}
+
+// byName is the tool of the name among tools.
+func byName(t *testing.T, tools []provider.Tool, name string) provider.Tool {
+	t.Helper()
+	for _, tool := range tools {
+		if tool.Name == name {
+			return tool
+		}
+	}
+	t.Fatalf("no tool %s among %v", name, names(tools))
+	return provider.Tool{}
+}
+
+// The tools of execution of a call work on the course's workspace/; with no lesson open
+// write_file writes nothing, and with no cache run runs nothing.
+func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
+	store, id, call := newCourse(t, true)
+	folder := store.Folder(id)
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(folder), "lesson"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "lesson", "main.go"), []byte("package main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tools, err := Load(context.Background(), folder, call, Execution{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := byName(t, tools, workspace.ReadName).Run(json.RawMessage(`{"path":"lesson/main.go"}`)); failed || text != "package main\n" {
+		t.Errorf("read_file = %q, %v", text, failed)
+	}
+	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"lesson/main.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Errorf("write_file = %q, %v", text, failed)
+	}
+	if text, failed := byName(t, tools, workspace.RunName).Run(json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
+		t.Errorf("run = %q, %v", text, failed)
 	}
 }

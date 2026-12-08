@@ -187,7 +187,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	if len(events) != 4 {
 		t.Errorf("events %v", events)
 	}
-	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,default_tools_approval_mode="approve",` +
+	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,default_tools_approval_mode="approve",tool_timeout_sec=300,` +
 		`enabled_tools=["ask_scale","ask_choice","ask_text","offer_replies","draft_goal"]}`
 	if args := readOut(t, out, "args"); !strings.Contains(args, "-c\n"+want+"\n") {
 		t.Errorf("arguments %s lack %s", args, want)

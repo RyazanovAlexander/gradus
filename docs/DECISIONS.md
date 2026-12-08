@@ -1818,6 +1818,71 @@ lesson.
 alone, for now; fetching by gradus and reading the learner's cache of modules
 are rejected there.
 
+**Decided since by the owner, on 2026-12-08, when the sandbox was built:**
+
+- **The dev container takes the sandbox.** Probed first: its kernel has
+  Landlock at ABI 10, and Docker's seccomp profile lets a process set a
+  ruleset and a filter of its own over Docker's. In the sandbox a write
+  outside, a read of the home and of `~/.claude`, another process's
+  `/proc`, TCP, UDP, a socket file, an abstract socket, a signal outside and
+  `io_uring` were refused, and `go test -race` ran. The dev container is not
+  changed. The first two items of "Not covered, and known" are closed.
+- **`golang.org/x/sys` is a direct dependency**, at the version the module
+  had already, for the calls, constants and structures of Landlock, seccomp
+  and `prctl` on amd64 and arm64.
+- **`teacher.yaml` is read by `go.yaml.in/yaml/v3`**, the YAML project's
+  own line of `yaml.v3`, a new dependency at an exact version, strictly: a
+  field it does not know fails it, and a list that cannot be read is a fault
+  of gradus, found by its first test. It holds the limit of time, two
+  minutes, and the commands, each **the start of a list of arguments, the
+  flags that may follow it, and whether paths may follow those**: a flag
+  that takes a value only as `-flag=value`; a path relative, inside the
+  folder the command runs in, after the flags. `go test -exec`, `-toolexec`,
+  `-o`, `-C`, `-modfile`, `-overlay` and `-args` are refused by not being on
+  it.
+- **The program is the toolchain's**: `go` is found on gradus's own `PATH`
+  and its links followed, and the command's program is taken from that
+  toolchain's `bin/`, never from the workspace or the cache; nothing runs
+  outside the sandbox to find it.
+- **No `/proc`** is read, narrower than "its own `/proc`" above: a program
+  starts without it, `go test -race` among them, and Landlock would leave
+  the command lines of the learner's other processes readable in it.
+- **The filter refuses `socketpair` too**, with `socket` and `io_uring`, and
+  `setsid` and `setpgid`, so that no process leaves the group the limit
+  kills; another architecture than gradus's, and x32 on amd64, kill the
+  process. macOS has no such refusal: a process there that leaves its group
+  outlives the limit, still in the sandbox.
+- **gradus's cache is the OS's cache of the learner**, `os.UserCacheDir()`
+  and `gradus` in it — `~/.cache/gradus` on Linux, `~/Library/Caches/gradus`
+  on macOS —, one for every course: the toolchain's builds, its `GOPATH`, its
+  temporary files and the command's home. It is given to `gradus mcp` by its
+  arguments, `-cache DIR`, since an engine starts it with an environment of
+  its own. With no such folder `run` refuses.
+- **gradus starts the command through a helper of its own**, `gradus
+  sandbox`, the leader of a group of processes: on Linux it sets
+  `no_new_privs`, Landlock and the filter on the thread it keeps and starts
+  the command from it; on macOS it starts `sandbox-exec`. It stays to watch:
+  the group is killed at the command's limit, when the call ends, and when
+  gradus is gone. A helper that cannot set the sandbox reports it on a pipe,
+  and the command does not run.
+- **macOS's profile is checked by CI**, a job on a runner of macOS that runs
+  the same tests of refusal; a test that finds no sandbox fails there rather
+  than skips. The profile lets a command read the attributes of any file, not
+  its contents: a program walks the folders above its own.
+- **`write_file` with no lesson open is refused** (entry 32); the tools of
+  execution are given once the goal is confirmed, before the lesson is
+  built.
+- **An engine waits for a call of a tool as long as for the call**, five
+  minutes by default — Claude Code by `MCP_TOOL_TIMEOUT`, Codex by
+  `tool_timeout_sec` rather than its minute —, so that `run` is ended by its
+  own limit.
+
+Rejected then: a list of whole commands, which would not let the model run
+one test or repeat a run (`-run=`, `-count=`); `/proc` readable; the program
+found on the command's own `PATH`; a cache beside the folder of courses,
+which is the learner's data, not a cache; the sandbox as a task of its own,
+apart from the tools.
+
 **Rejected.**
 
 - **The allowlist alone**, entry 14 as it stood: it holds only while the

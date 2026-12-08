@@ -1,13 +1,15 @@
 # The checks every pull request and every commit of main pass. The checks of the code are the ci-
 # recipes of the justfile and mockup-test, run in the toolchain stage of .devcontainer/Dockerfile,
 # so CI runs what the dev container runs, with the same tools. Actions are pinned by SHA with the
-# version beside it; Dependabot moves both.
+# version beside it; Dependabot moves both. A branch with no pull request yet is checked by hand:
+# gh workflow run ci.yml --ref <branch>.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -186,6 +188,37 @@ jobs:
             coverage/lcov.info
           if-no-files-found: ignore
           retention-days: 1
+
+  # The sandbox of macOS, sandbox-exec with gradus's profile (DECISIONS.md, entry 31), which the dev
+  # container and the job Checks, on Linux, cannot run: the tests of the packages that run the
+  # model's commands, on a runner of macOS. Go is the dev container's version, its archive checked
+  # against the sum go.dev/dl lists; both are raised by hand with GO_VERSION of the Dockerfile.
+  # GRADUS_SANDBOX_REQUIRED fails a test that finds no sandbox, rather than skipping it.
+  macos:
+    name: Sandbox on macOS
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Go
+        env:
+          GO_VERSION: 1.27.4
+          GO_SHA256: 91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4
+        run: |
+          archive="$RUNNER_TEMP/go.tar.gz"
+          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+              -o "$archive" "https://go.dev/dl/go${GO_VERSION}.darwin-arm64.tar.gz"
+          echo "${GO_SHA256}  ${archive}" | shasum -a 256 --check --strict
+          tar -C "$RUNNER_TEMP" -xzf "$archive"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+
+      - name: Test
+        env:
+          GRADUS_SANDBOX_REQUIRED: "1"
+        run: go test -race -count=1 ./internal/sandbox/... ./internal/workspace/... ./teacher/...
 
   # The whole image of the dev container, both stages: the job Checks builds the toolchain stage
   # alone, and a raised base image, a Go that gopls does not build with or a mistyped sum would

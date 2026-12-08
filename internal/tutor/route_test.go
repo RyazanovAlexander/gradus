@@ -17,6 +17,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -68,6 +69,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 		{provider.Message{Text: "Начнём"}},
 	}}
 	tu, _, _ := newTutor(t, s)
+	tu.Execute(toolset.Execution{Cache: "/home/a/.cache/gradus", Self: "/usr/local/bin/gradus"})
 	created, err := tu.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -132,13 +134,13 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	// Once it is: change_route too, the teacher's part for the route, and the route as it stands
 	// after the conversation, gradus's.
 	building := requests[1]
-	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name)) || building.System != teacher.Prompt+"\n\n"+teacher.Route {
+	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route {
 		t.Errorf("the call on the goal confirmed was given %v, %q", toolNames(building.Tools), building.System)
 	}
 	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say() {
 		t.Errorf("the last turn of the call on the goal confirmed is %+v", last)
 	}
-	if want := toolset.ServerArgs(tu.Store().Folder(id), 7); !slices.Equal(building.Server, want) {
+	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "/home/a/.cache/gradus"); !slices.Equal(building.Server, want) {
 		t.Errorf("the server's arguments are %q, want %q", building.Server, want)
 	}
 	// The next call is given the route the journal leaves.
@@ -179,7 +181,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	add(journal.Gradus, TypeCallEnded, CallEnded{Call: call, Outcome: OutcomeAnswered})
 	add(journal.Learner, course.TypeMessage, course.Message{Text: "Дальше"})
 
-	req, err := request(all, "system", at)
+	req, err := request(context.Background(), "/course", toolset.Execution{}, all, "system", at)
 	if err != nil {
 		t.Fatal(err)
 	}

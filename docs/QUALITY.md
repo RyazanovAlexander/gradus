@@ -130,13 +130,18 @@ Three workflows in `.github/workflows/`.
 | `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile`, which pulls Playwright's image for the browser, and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
 | `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |
+| `ci.yml` | Sandbox on macOS | on a runner of macOS, `macos-15`, with Go of the Dockerfile's version from its archive checked against its sum, the tests of `internal/sandbox`, `internal/workspace` and `teacher`: the profile of `sandbox-exec`, which no Linux runs; `GRADUS_SANDBOX_REQUIRED` fails a test that finds no sandbox | pull request, push to `main` |
 | `codeql.yml` | analyze (actions), analyze (go), analyze (javascript-typescript) | CodeQL with the `security-extended` queries over the workflows, the Go code and the JavaScript and TypeScript, `draft/` left out; for Go an empty page stands in for the build of the interface | pull request, push to `main` |
 | `scorecard.yml` | Scorecard | OpenSSF Scorecard, published | push to `main`, weekly |
 
 CI runs the checks in the image the dev container is built from, so a check
-that is green in the container is green in CI unless the code differs. The job
-Checks keeps Go's module and build caches, golangci-lint's and npm's between
-runs; the toolchain stage itself is built on every run.
+that is green in the container is green in CI unless the code differs. The
+tests of the sandbox (entry 31) run where the kernel has Landlock at ABI 6:
+the dev container has it, and a runner of Linux with an older kernel skips
+them, saying why; macOS has its own job. Every job of `ci.yml` also runs by
+hand on a branch with no pull request yet: `gh workflow run ci.yml --ref
+<branch>`. The job Checks keeps Go's module and build caches, golangci-lint's
+and npm's between runs; the toolchain stage itself is built on every run.
 
 ## The services
 

@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["command", "dir"],
+  "properties": {
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": { "type": "string", "maxLength": 400, "pattern": "\\S" }
+    },
+    "dir": { "type": "string", "maxLength": 400, "pattern": "\\S" }
+  }
+}

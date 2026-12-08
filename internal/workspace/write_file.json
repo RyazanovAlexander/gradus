@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path", "content"],
+  "properties": {
+    "path": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+    "content": { "type": "string", "maxLength": 65536 }
+  }
+}

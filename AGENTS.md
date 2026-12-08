@@ -25,7 +25,12 @@ course's route — `change_route` and the graph as a projection of the
 journal —, both checked against their JSON Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
-as `gradus mcp` with the course's folder and the call.
+as `gradus mcp` with the course's folder, the call and gradus's cache;
+`internal/workspace` holds the tools of execution — `write_file`,
+`read_file` and `run` on the course's `workspace/` —, and `internal/sandbox`
+the sandbox of the OS each command runs in, set on Linux by gradus's own
+helper, `gradus sandbox`; `teacher/teacher.yaml` lists what the model may
+run.
 `internal/tutor`
 calls the model on the triggers of the chat and on the goal confirmed, with
 the context put together from the journal, and writes the call into it; its
@@ -94,9 +99,10 @@ which leaves what differs in `.screens/`. The design is in `docs/`, the work pla
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside the course's `workspace/`;
-  every command runs in the sandbox of the OS, and where there is none it
-  does not run (`docs/DECISIONS.md`, entry 31).
+  teacher's allowlist; file writes stay inside the course's `workspace/`,
+  and a command's also in gradus's own cache of the toolchain; every command
+  runs in the sandbox of the OS, and where there is none it does not run
+  (`docs/DECISIONS.md`, entry 31).
   An engine runs with none of its own tools, only gradus's, in a directory of
   gradus's own; if it shows, or the model uses, any other tool, MCP server
   or plugin than entry 27 accepts, the call is stopped.

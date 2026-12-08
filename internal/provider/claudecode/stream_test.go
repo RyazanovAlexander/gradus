@@ -348,9 +348,9 @@ func TestTheEngineGetsOnlyWhatItNeeds(t *testing.T) {
 		"NODE_EXTRA_CA_CERTS=/etc/ca.pem", "SSL_CERT_FILE=/etc/ssl.pem", "TMPDIR=/tmp/l", "USER=learner", "LOGNAME=learner",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1",
 		"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1",
-		"CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1", "ENABLE_CLAUDEAI_MCP_SERVERS=false",
+		"CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "MCP_TOOL_TIMEOUT=300000",
 	}
-	if got := engineEnv(environ); !slices.Equal(got, want) {
+	if got := engineEnv(environ, 5*time.Minute); !slices.Equal(got, want) {
 		t.Errorf("environment\n%q\nwant\n%q", got, want)
 	}
 }

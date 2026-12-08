@@ -35,7 +35,8 @@ SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
 # Go builds the core, and is the toolchain of the first subject too: the teacher runs
 # `go test -race` and `go vet` on the learner's solutions. The race detector needs cgo, and the
-# base image already has gcc.
+# base image already has gcc. The job "Sandbox on macOS" of ci.yml installs the same version: raised
+# there with its sum too.
 ARG GO_VERSION=1.27.4
 # just runs the checks: the recipes of the justfile are what CI calls.
 ARG JUST_VERSION=1.58.0

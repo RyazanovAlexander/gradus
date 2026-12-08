@@ -173,6 +173,13 @@ func JournalPath(folder string) string {
 	return filepath.Join(folder, stateDir, journalFile)
 }
 
+// WorkspacePath is the course's workspace/, in its folder: the files of its lessons, which the
+// learner opens in their editor and the model's tools of execution reach (DECISIONS.md, entry 31).
+// It is made by the first lesson.
+func WorkspacePath(folder string) string {
+	return filepath.Join(folder, "workspace")
+}
+
 // Create makes a course with the request: its folder, its state/ and its journal, whose first
 // entry is the request, the learner's. The request is trimmed of spaces; an empty one, or one
 // longer than MaxRequest, is refused.

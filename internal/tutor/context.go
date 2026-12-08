@@ -1,6 +1,7 @@
 package tutor
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -19,10 +20,10 @@ const notShown = "gradus has no result of this call: nothing was shown."
 
 // request is the context of a call, put together from the course's journal (entries 29 and 32):
 // the system prompt, the conversation whole and in order with the time of each turn, now, and the
-// tools of the call. The request, the messages of the learner, the answers to the widgets and the
-// goal confirmed are the learner's turns; the messages of the model and its calls of tools the
-// tutor's; the result of a call of a tool gradus's, under gradus's id of the call; the starts and
-// ends of calls are no turn. An entry of a type gradus does not know fails the call, as a line it
+// tools of the call, on the course in the folder. The request, the messages of the learner, the
+// answers to the widgets and the goal confirmed are the learner's turns; the messages of the model
+// and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's id of
+// the call; the starts and ends of calls are no turn. An entry of a type gradus does not know fails the call, as a line it
 // cannot read fails the journal: the model would be given a conversation with a hole in it.
 //
 // Once the goal is confirmed, the system prompt adds the teacher's part for the route, and the
@@ -31,8 +32,8 @@ const notShown = "gradus has no result of this call: nothing was shown."
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none.
-func request(entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
-	set, err := toolset.For(entries)
+func request(ctx context.Context, folder string, ex toolset.Execution, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
+	set, err := toolset.For(ctx, folder, ex, entries)
 	if err != nil {
 		return provider.Request{}, err
 	}

@@ -246,10 +246,10 @@ func TestTheFlagsLockTheEngine(t *testing.T) {
 }
 
 func TestTheFlagsGiveGradussServerItsTools(t *testing.T) {
-	e := New(Config{Model: "gpt-test", Server: []string{`/opt/my "gradus"\bin`, "mcp"}})
+	e := New(Config{Model: "gpt-test", Server: []string{`/opt/my "gradus"\bin`, "mcp"}, Timeout: 7 * time.Minute})
 	got := e.args(files{}, []string{"ask_text", "draft_goal"}, []string{`/opt/my "gradus"\bin`, "mcp", "-course", "/home/a/gradus/courses/c", "-call", "7"})
 	want := `mcp_servers.gradus={command="/opt/my \"gradus\"\\bin",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,` +
-		`default_tools_approval_mode="approve",enabled_tools=["ask_text","draft_goal"]}`
+		`default_tools_approval_mode="approve",tool_timeout_sec=420,enabled_tools=["ask_text","draft_goal"]}`
 	if i := slices.Index(got, want); i < 1 || got[i-1] != "-c" {
 		t.Errorf("flags %q lack %s", got, want)
 	}

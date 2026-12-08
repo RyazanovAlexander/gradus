@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -18,16 +19,22 @@ const toolsCommand = "mcp"
 
 // serveTools serves the tools of a call over stdin and stdout until the engine closes them, and
 // says on stderr why it could not. It takes the course's folder and the call, `-course DIR -call
-// N`, as gradus wrote them into the engine's configuration for the call: it reads the course's
+// N -cache DIR`, as gradus wrote them into the engine's configuration for the call: it reads the course's
 // journal once, up to the call's start, and serves the tools of the call on it, which keep what
 // they do in this process's memory, as long as the call (entry 32).
 func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	folder, call, err := toolset.ParseServerArgs(args)
+	folder, call, cache, err := toolset.ParseServerArgs(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitUsage
 	}
-	tools, err := toolset.Load(folder, call)
+	// The sandbox of run is set by this very program (package sandbox).
+	self, err := os.Executable()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
+		return exitError
+	}
+	tools, err := toolset.Load(ctx, folder, call, toolset.Execution{Cache: cache, Self: self})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError
