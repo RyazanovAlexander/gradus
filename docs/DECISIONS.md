@@ -17,8 +17,11 @@ difference by entry, is in
 and "Where the documents differ". An entry on that list reads as it stood
 before the mockup, and a task that rests on it stops and asks. Where a later
 entry has taken part of the mockup in, that part is settled: entry 25 holds
-the frame of the interface, which replaces part of entry 10; the rest of
-entry 10 is still in question.
+the frame of the interface, which replaces part of entry 10; entry 28 holds
+a course as a folder with its journal, which takes in part of entry 12;
+entry 29 holds the course's chat — what calls the model, the widgets, the
+starting level —, which takes in part of entries 7 and 10 and decides entry
+16. The rest of entries 7, 10 and 12 is still in question.
 
 ---
 
@@ -96,6 +99,12 @@ the graph) have no entry point.
 **Rejected.** A file watcher that sends an event envelope to the LLM on every
 save, with debounce and deduplication.
 
+**Amended by entry 29.** In the course's chat the model is called on a course
+created, on the learner's message and on a widget sent; not on the goal
+confirmed. A question or "stuck" is a message of the chat, which answers the
+proposed addition there. A finished task, «Проверить», and «Пропустить» are
+to be decided with the lesson.
+
 ## 8. Single-user, local, no server — Accepted
 
 **Decision.** The whole application runs on the learner's machine. The only
@@ -146,6 +155,11 @@ mockup (the note at the top of this log). That the local process serves the
 interface, that state lives in files and that the interface only renders
 them, and what is rejected here, stand.
 
+**Superseded in part by entry 29.** A course's chat, with the tutor's
+widgets, is one of the pages, and the learner's message there calls the
+model: a question or "stuck" needs no button. The tabs, the buttons Check and
+Skip, and the route are still in question.
+
 ## 11. No fixed repetition schedule — Accepted
 
 **Decision.** There is no spaced-repetition requirement. Revisiting happens
@@ -163,7 +177,7 @@ and pass it into the context. It is data for the model's decision, not a rule.
 It matters most for leaf nodes that nothing else builds on, and for
 non-hierarchical subjects.
 
-## 12. Journal as source of truth, graph as projection — Proposed
+## 12. Journal as source of truth, graph as projection — Proposed; the journal accepted by entry 28
 
 **Decision.** Keep a raw append-only journal (code, test output, time, hints,
 verdicts, graph operations). The model changes the graph by emitting operations
@@ -175,6 +189,11 @@ mistakes are reversible. The route stays explainable and can be rolled back.
 The model's freedom to restructure is not reduced.
 
 **Rejected.** The model returning a complete new graph state on each call.
+
+**Accepted in part by entry 28.** The journal: one for each course, appended
+to only, the source of truth that the context of every call is put together
+from. The graph as a projection of the model's operations, and mastery
+derived from the journal, stay proposed until the route is built.
 
 ## 13. Log intermediate test runs locally — Proposed
 
@@ -192,6 +211,9 @@ from a fifteenth attempt, and that is the main signal for reshaping the route.
 **Why.** Without a container the model executes commands on the learner's own
 machine. This is a safety boundary and does not limit how the model builds the
 course.
+
+**Amended by entry 28.** Each course has a `workspace/` of its own, and
+`write_file` writes only inside that of the course it works in.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -225,9 +247,14 @@ the owner, own loop or framework and the first provider, entry 27 decides:
 no framework, the learner's Claude Code first. The rest of this entry stands
 as it was.
 
-## 16. Starting level — Deferred
+## 16. Starting level — Accepted by entry 29
 
-How the tutor determines what the learner already knows is not decided.
+How the tutor determines what the learner already knows was deferred on
+2026-12-06.
+
+**Decided on 2026-12-08 by entry 29.** The model finds it out, in the chat,
+through widgets; gradus gives the primitives and fixes no method. The
+answers are recorded as the learner's words, «со слов».
 
 ## 17. iPad — Deferred
 
@@ -504,9 +531,9 @@ snapshots.
 **Open.** How the types of the JSON are kept the same on both sides. How the
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
-choice is between the server and the SPA. The widgets:
-[draft/mockup/README.md](../draft/mockup/README.md), "What is open", 5. The
-layout of the graph. The IDE's server: the same list, 9.
+choice is between the server and the SPA. The layout of the graph. The
+IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
+open", 9. The widgets, open here at first, are decided by entry 29.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -545,7 +572,9 @@ first screen was chosen when its building was planned.
 stands beside the dialog «Новый курс», which asks «Что и зачем хотите
 изучить?» too. The button «Новый курс на этом наборе» of «Наборы». The finish
 of a course. The pages behind the rail and what is on them. All are in the
-README of the mockup, "What is open" and "Where the documents differ".
+README of the mockup, "What is open" and "Where the documents differ". On
+2026-12-08 entry 28 decided the request and the dialog, and entry 29 the
+finish, written down and confirmed, and the course's chat as a page.
 
 **Rejected.**
 
@@ -733,3 +762,168 @@ ports save little over it.
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
 their products?": the debt of the plan holds it. The numbers of the limits
 on turns and time.
+
+## 28. A course is a folder, and its journal is the source of truth — Accepted
+
+Decided by the owner on 2026-12-08, for the first conversation with the
+tutor: from the request to the course's goal, confirmed.
+
+**Decision.**
+
+- **A request creates a course.** Sending the request of the start screen
+  creates a course at once and opens its chat. The dialog «Новый курс» of the
+  interface mockup does the same with a name and context added; its «Что и
+  зачем хотите изучить?» is the request. Both record the same event: the
+  course created, with its request.
+- **A course is a folder** on the learner's machine, under one folder of
+  courses. `<course>/state/` holds `journal.jsonl` and the projections rebuilt
+  from it; `<course>/workspace/` holds the course's current task, once it has
+  one.
+- **A course's journal is the source of truth.** It is only appended to:
+  nothing in it is rewritten or deleted. Everything that happened in the
+  course is there — what the learner wrote and answered, what the model was
+  called on and what it answered, what gradus did —, and every entry says
+  whose it is: the learner's, the model's or gradus's. The context of every
+  call of the model is put together from it (entry 27), and every projection
+  is rebuilt from it.
+- **A course's name** is the one the learner gave it, in «Название» of the
+  dialog. A course made from the start screen has none, and its name is the
+  subject of its goal (entry 29): of the draft while the goal is not
+  confirmed, of the confirmed goal after. Until the first draft it is the
+  text of the request, cut by the screen that shows it.
+- **A course whose goal is not confirmed opens its chat**, wherever it is
+  opened from. Until the goal is confirmed the chat is the course's only
+  page.
+
+**Why.**
+
+- Several courses, each a folder, is what the owner decided with the
+  mockup; one `state/` and one `workspace/` hold one course. Keeping both
+  inside the course's folder keeps the names the documents use, and the line
+  between what gradus keeps and where the model may write.
+- The journal: the reason of entry 12, a better model can read the whole
+  history again; and entry 27, under which no engine keeps a session, so
+  gradus holds the conversation.
+- The name: what the learner typed is not replaced behind their back. A
+  course made from the start screen has no name of its own, and the subject
+  of the goal is a name the learner confirms. A tool to name the course would
+  be one more thing for the model to do.
+- The chat first: a course with no confirmed goal has no route and no
+  lesson, so its page would show nothing.
+
+**Rejected.**
+
+- One `state/` and one `workspace/` for everything, as `docs/DESIGN.md` had
+  it: they hold one course.
+- A course's folder without `state/`, the journal beside `workspace/`: it
+  renames what the documents call `state/` and blurs the line between what
+  gradus keeps and where the model writes.
+- The start screen opening the dialog «Новый курс», filled with the request:
+  a second step, while the dialog itself says that the details are settled in
+  the chat, «Детали тьютор уточнит в чате курса».
+- A tool of the model to name the course.
+
+**Not decided here.** Where the folder of courses lies, how the learner
+changes it and how a course's folder is named. The format of an entry of the
+journal. What the request is when «Что и зачем хотите изучить?» of the
+dialog, which the mockup marks optional, is left empty. Where a course whose
+goal is confirmed opens while it has no route yet, and what «Подтвердить и
+построить маршрут» shows then. What «В архив» and «Удалить» do to a course's
+folder. The way from a course's page back to its chat. The button «Новый
+курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
+holds it, Proposed.
+
+## 29. The course's chat: what calls the model, the widgets and the contract of a call — Accepted
+
+Decided by the owner on 2026-12-08, for the course's chat of the interface
+mockup, `Main.dc.html`: from the course created to its goal confirmed. It
+fills in the frame of the call that entry 27 sets.
+
+**Decision.**
+
+- **What calls the model**: a course created, a message of the learner in
+  the chat, a widget sent — sent again after «Изменить ответы» too. A ready
+  reply is a message. Nothing else does: not a save, not a timer, not the
+  goal confirmed, which is only recorded while there is no route to build
+  from it.
+- **Widgets are primitives the model combines.** gradus draws a few shapes,
+  and the model fills them in:
+  - a scale: topics, each with steps the model names;
+  - a choice among options the model gives;
+  - a free text;
+  - ready replies to the model's turn, above the field; a click sends the
+    reply's text as the learner's message;
+  - «Цель курса», a draft of the goal: «Предмет», «Зачем», «Срок и время» and
+    «Финиш: что вы будете уметь», the abilities. The learner confirms it with
+    «Подтвердить и построить маршрут», or asks for a change with «Изменить»,
+    which is a message to the tutor. The goal confirmed is the course's
+    finish, written down. The mockup's line «Набор» is not drawn while there
+    are no kits.
+
+  A widget sent stays in the chat with its answers. What a widget asks, and
+  when, is the model's: gradus has no fixed question and no fixed reply.
+- **The starting level is the model's to find out** (entry 16): it asks in
+  the chat, through widgets, a scale among them. The answers are the
+  learner's words, «со слов».
+- **The tools.** Each primitive and the draft of the goal is a tool of the
+  model, described once by JSON Schema (entry 27). A call of such a tool
+  returns at once that the widget is shown; the learner's answer comes with
+  the next call. What the tutor says to the learner is the model's text. In
+  the chat no tool reads or writes a file.
+- **The context of a call**: the teacher's prompt, as the system prompt; the
+  course's journal, whole and in order, as a conversation — the request, the
+  messages, the tutor's text, each call of a tool followed by its result,
+  the learner's answers to the widgets as the learner's turns, the drafts of
+  the goal and its confirmation —, with the time of each entry; today's
+  date; and the tools. Nothing else: no file, nothing of `workspace/`.
+- **What the journal records** (entry 28): the course created, with its
+  request; each message of the learner; each answer to a widget; the goal
+  confirmed; and of each call, what called it, the provider and the model,
+  its start and its end, how it ended — an answer, an error, or a stop by the
+  lock of entry 27, with the reason —, the tutor's text, and each call of a
+  tool with its input and its result, under an id of gradus's own. An answer
+  to a widget names the call of the tool that showed it. No credentials, and
+  nothing of an engine's environment.
+- **Where a fact came from.** An entry of the learner is the learner's
+  words, «со слов». «Подтверждено делом» needs something executed, which the
+  chat does not do.
+
+**Why.**
+
+- What calls the model: the chat of the mockup answers a message and a
+  widget, and a course just created has to be answered first. Entry 7's
+  reason stands: the learner acts, then the model is called.
+- Primitives, not any HTML the model writes: a page that will run commands
+  should not run a script a model wrote, and answers of a known shape go into
+  the journal as they are. The model still decides what to ask (entry 3).
+- The starting level: the owner decided with the mockup that the model works
+  out how to learn what the learner knows, as it does the rest of the
+  pedagogy.
+- The whole journal as the context: no engine keeps a session (entry 27),
+  and a conversation up to a goal is short. The times and today's date: the
+  model has no sense of time, and a goal has a term («Срок и время»).
+- An id of gradus's own for each call of a tool: every provider's format
+  pairs a call of a tool with its result, and the ids of one provider mean
+  nothing to another.
+- No call on the goal confirmed: there is no route to build yet, and a
+  subscription's quota is shared with the learner's own work.
+
+**Rejected.**
+
+- Any HTML or script the model writes, as a widget: see "Why".
+- Ready replies fixed in the interface: pedagogy in code.
+- A tool that waits inside the call for the learner's answer: an engine's
+  process would stay open, against its time limit, while the learner thinks.
+- A widget forced by `tool_choice`, or an answer shaped by Claude Code's
+  `--json-schema`: not every provider has them (entry 27).
+- The proposal of `docs/DESIGN.md`, open question 4 — two or three questions,
+  then diagnostic tasks by a binary search over the base graph — written into
+  code: it fixes a pedagogy. The model may still choose it.
+- A call of the model on the goal confirmed, while there is no route.
+
+**Not decided here.** The names and schemas of the tools. How a journal
+longer than the model's context is cut. «Проверить», «Пропустить» and a task
+in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
+and whether a course reaches its finish with nodes «со слов» (entry 22). How
+the tutor confirms that the finish is reached. How the chat renders the
+tutor's Markdown (entry 24, "Open").

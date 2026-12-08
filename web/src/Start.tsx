@@ -5,8 +5,8 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// Sending a request is not decided yet (draft/mockup/README.md, "What is open", 1): «Начать курс»
-// is shown, takes the focus and does nothing. It is a button marked aria-disabled, drawn muted as the
+// Sending a request creates a course and opens its chat (DECISIONS.md, entry 28), which is not
+// built yet: «Начать курс» is shown, takes the focus and does nothing. It is a button marked aria-disabled, drawn muted as the
 // unavailable items of the frame are, and the field is in no form, so Enter sends nothing either.
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';

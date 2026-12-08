@@ -58,13 +58,13 @@ start screen with the mockup by snapshots, which leaves what differs in
   add fixed schedules, fixed task formats or fixed scoring rules.
 - **Do not call the LLM outside the agreed triggers.** No calls on file save or
   on a timer.
-- **The journal is append-only.** Never rewrite or delete entries in
-  `state/journal.jsonl`. Derived files are rebuilt from it.
+- **The journal is append-only.** Never rewrite or delete entries in a
+  course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside `workspace/`. An engine runs
-  with none of its own tools, only gradus's, in a directory of gradus's own;
-  if it shows any other tool, MCP server or plugin than entry 27 accepts, the
-  call is stopped.
+  teacher's allowlist; file writes stay inside the course's `workspace/`.
+  An engine runs with none of its own tools, only gradus's, in a directory of
+  gradus's own; if it shows any other tool, MCP server or plugin than entry
+  27 accepts, the call is stopped.
 - **Ask before adding a dependency.** The harness is meant to stay thin.
 - **Exact versions only.** No `latest`, floating tags or ranges. Images are
   pinned by tag and digest, actions by SHA with the version beside it, a

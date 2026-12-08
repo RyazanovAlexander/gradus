@@ -116,18 +116,20 @@ when it is shown again — a field in it is empty again.
 ## The flow
 
 gradus opens on the start screen, as the owner decided on 2026-12-07: entry
-25 of [docs/DECISIONS.md](../../docs/DECISIONS.md). What sending its request
-does, and how it stands beside the dialog «Новый курс», is open: "What is
-open", 1. The flow drawn from «Мои курсы» on:
+25 of [docs/DECISIONS.md](../../docs/DECISIONS.md). Sending its request
+creates a course and opens its chat, as «Создать курс» of the dialog «Новый
+курс» does: entry 28, decided on 2026-12-08. The flow drawn from «Мои курсы»
+on:
 
 1. «Мои курсы» → the button «Новый курс» → the dialog «Новый курс».
 2. «Создать курс» → the course's chat, where the tutor asks what it needs.
 3. «Подтвердить и построить маршрут» → the course's page.
 4. «Продолжить урок» → the lesson. Its arrow leads back to the course's page.
 
-A card of «Мои курсы» opens the course's page. Where the card of a course
-whose goal is not confirmed yet should lead is open. «Мои курсы» and «Наборы»
-are reached from every screen by the rail.
+A card of «Мои курсы» opens the course's page; the card of a course whose
+goal is not confirmed yet opens its chat (entry 28), though the mockup has it
+lead to the page. «Мои курсы» and «Наборы» are reached from every screen by
+the rail.
 
 ## The screens
 
@@ -157,7 +159,8 @@ The rail, and in the centre of the page:
 - the field, labelled «Что и зачем вы хотите изучить» for a screen reader,
   with the placeholder «Опишите, что и зачем хотите изучить», and the button
   «Начать курс», an arrow. In the mockup it leads to the course's chat,
-  `Main.dc.html`; what it does in gradus is open;
+  `Main.dc.html`; in gradus it creates the course and opens its chat too
+  (entry 28 of [docs/DECISIONS.md](../../docs/DECISIONS.md));
 - three examples: «Конкурентность в Go для собеседования на Staff», «Go с
   нуля: написать свой HTTP-сервис», «Профилирование и ускорение кода на Go».
   A click puts the full text of the request in the field.
@@ -220,6 +223,11 @@ in the stream of the chat:
 
 Over the field are two ready replies: «Хватит вопросов, давайте задачу» and
 «Указать срок собеседования».
+
+In gradus the widgets are primitives the model fills in, the ready replies
+among them, and the model's turn is what offers them: entry 29 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md). The line «Набор» of «Цель
+курса» is not drawn while there are no kits.
 
 ### The course's page — `CourseHome.dc.html`
 
@@ -307,8 +315,10 @@ the colours, the icon and the words are gradus's own.
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
 [docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
 as entry 22, where the IDE stands in the page, as entry 24, the rail and a
-request that is a subject and a goal, as entry 25, and a note that names the
-entries the rest puts in question.
+request that is a subject and a goal, as entry 25, a course's state as a
+folder with its journal, as entry 28, the chat with its widgets, the finish
+written down and confirmed and the model finding out the starting level, as
+entry 29, and a note that names the entries the rest puts in question.
 
 **The product**
 
@@ -369,25 +379,24 @@ that meets a conflict between the mockup and a document that is not in it
 stops and asks just the same, and the conflict is added here. A difference
 the documents take in leaves the table: on 2026-12-07 entry 25 of the
 decision log took the rail and its panel, and a request that is a subject and
-a goal.
+a goal; on 2026-12-08 entries 28 and 29 took several courses, each a folder,
+the finish written down and confirmed, and the starting level, and narrowed
+the rows of the pages and of what the tutor answers to what is left of them.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
 | Everything runs in a container of the kit, whose image holds the toolchain and the IDE | "A teacher is a folder", no image; "a learner needs no container" | entries 9 and 19; DESIGN, principle 5, the diagram of "Architecture", "Layer 4 · Disk", "Stack" (Execution, Teacher), "Development environment", "Out of scope for now" (teacher Docker images) |
 | The IDE is in the browser, part of the kit | Any editor, beside the panel; no editor of gradus's own | entry 10; DESIGN, "Core loop", step 2, and "Layer 1 · Learner" |
-| Pages behind the rail: a chat with widgets, a page of the course, a lesson | Three tabs, Lesson, Dialog and Route, and three buttons, Check, Question / stuck and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
+| Pages behind the rail: a page of the course and a lesson | Tabs, Lesson and Route, and the buttons Check and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
 | The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
 | A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
 | The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
-| A course has a finish, written down and confirmed by the learner | A goal the route leads to; no finish | DESIGN, "Goal" and "Core loop" |
-| Several courses, each a folder | One `state/` and one `workspace/` | DESIGN, "Layer 4 · Disk" |
-| A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entry 12; DESIGN, "State" |
+| A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | The image is pulled, and a repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
-| The tutor answers the creation of a course, a message of the chat, a widget sent, «Проверить» and «Пропустить» | Called when the learner finishes a task; a question or "stuck" is proposed; "Only the buttons call the LLM" | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
-| The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside `workspace/`" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
+| The tutor answers «Проверить» and «Пропустить» of a lesson | Called when the learner finishes a task, "Check"; the buttons Check and Skip | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
+| The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside the `workspace/` of the course it works in" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
 | The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
-| The model decides how to learn the starting level; the mockup shows scales, marked «со слов» | Deferred | entry 16; DESIGN, open question 4 |
 | The IDE of the kit | "hands-on practice in your own editor" | [README.md](../../README.md) |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
@@ -404,9 +413,10 @@ entry 7 holds.
    first screen: the owner decided so on 2026-12-07, entry 25 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md), and the recommendation to
    drop it is rejected there.
-   - What is left to decide: what sending its request does, and how it
-     stands beside the dialog «Новый курс», whose «Что и зачем хотите
-     изучить?» asks the same; and the button «Новый курс на этом наборе» of
+   - Decided on 2026-12-08, entry 28: sending its request creates a course
+     and opens its chat; the dialog «Новый курс» does the same with a name
+     and context, and its «Что и зачем хотите изучить?» is the request.
+   - What is left to decide: the button «Новый курс на этом наборе» of
      «Наборы», which lets the learner choose a kit, while the owner decided
      that the model chooses it.
    - Recommendation for the button: drop it; «Наборы» only shows what kits
@@ -422,18 +432,24 @@ entry 7 holds.
    - What is left to decide: what each of the two does to the folder and its
      journal, or whether «Удалить» stays at all.
 4. **A course whose goal is not confirmed.** It has no route and no lesson
-   yet, so its card should open its chat, not its page. The course's page
-   also has no way back to the chat the course began in.
-5. **The widgets.** What the tutor may show in the chat.
-   - Options: (a) a set of primitives the model combines — a scale, a choice,
-     free text, a task in the workspace; (b) any HTML the model writes.
-   - Recommendation: (a). A page that can run commands should not run a
-     script a model wrote, and answers of one shape go into the journal as
-     they are.
+   yet.
+   - Decided on 2026-12-08, entry 28: it opens its chat, wherever it is
+     opened from, not its page.
+   - What is left to decide: the course's page has no way back to the chat
+     the course began in.
+5. **The widgets.** What the tutor may show in the chat. Decided on
+   2026-12-08, entry 29: (a), a set of primitives the model combines — a
+   scale, a choice, free text, ready replies and «Цель курса» —, not (b),
+   any HTML the model writes. A page that can run commands should not run a
+   script a model wrote, and answers of one shape go into the journal as
+   they are. A task in the workspace, as a primitive, comes with the lesson.
 6. **Where what gradus knows came from.** The mockup marks «со слов» and
-   «подтверждено делом». The contract of the model's call
-   ([DESIGN.md](../../docs/DESIGN.md), open question 5) does not hold the
-   mark yet.
+   «подтверждено делом».
+   - Decided on 2026-12-08, entry 29, for the chat: every entry of the
+     journal says whose it is, and the learner's entries are «со слов».
+   - What is left to decide: the state of a node of the route, and how the
+     contract of a call ([DESIGN.md](../../docs/DESIGN.md), open question 5)
+     carries it once something is executed.
 7. **Context.** Where the files and the folder are kept, what the tutor does
    with them, and how a repository is taken: a clone is a network call.
 8. **More than one kit.** The model chooses the kit and the learner confirms
