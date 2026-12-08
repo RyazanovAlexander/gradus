@@ -8,14 +8,18 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`). The interface is an SPA in `web/`, built by Vite
-into `web/dist/`, which the Go package `web` embeds; for now it holds the frame
-of the screens and the start screen. `tools/mockup/` holds the runtime that
-opens the mockup, with its tests; `tools/licenses/` the check of the npm
-packages' licenses and of `NOTICE`; `tools/screens/` the comparison of the
-start screen with the mockup by snapshots, which leaves what differs in
-`.screens/`. The design is in `docs/`, the work plan in
-`RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
+from the binary (`just run`) and creates and reads the courses;
+`internal/course` keeps the courses, one folder each, and `internal/journal`
+the journal of a course, only appended to. The interface is an SPA in `web/`,
+built by Vite into `web/dist/`, which the Go package `web` embeds; for now it
+holds the frame of the screens, the start screen, whose request creates a
+course, and the chat of a course, which shows only its name yet.
+`tools/mockup/` holds the runtime that opens the mockup, with its tests;
+`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
+`tools/screens/` the comparison of the start screen with the mockup by
+snapshots, which leaves what differs in `.screens/`. The design is in
+`docs/`, the work plan in `RUN.md`, the interface mockup the owner agreed in
+`draft/mockup/`.
 
 ## Read first
 

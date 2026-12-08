@@ -191,8 +191,10 @@ The agent loop is the only place where the model runs.
 - `teacher/` — the "teacher" is a folder: `prompt.md` (base graph, practices,
   pedagogy, how to verify) and `teacher.yaml` (allowed commands, paths)
   **(proposed for `teacher.yaml`)**.
-- A folder of courses, and in it one folder for each course (entry 28 of the
-  decision log), which holds:
+- A folder of courses, `~/gradus/courses` or the one the flag `-courses`
+  names, and in it one folder for each course, named by the time it was
+  created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
+  which holds:
   - `state/` — `journal.jsonl` (append-only log of everything that happened
     in the course), `graph.json` and `lesson.md` (projections the interface
     renders);
@@ -207,7 +209,10 @@ The agent loop is the only place where the model runs.
   to (entry 28 of the decision log). It stores raw evidence: the learner's
   messages and answers, the model's calls and answers, code, test output,
   time, hints, verdicts. Every entry says whose it is: the learner's, the
-  model's or gradus's. The context of every call is put together from it.
+  model's or gradus's. An entry is one line of JSON, an envelope — its
+  number, which is gradus's id for it, its time, its author, its type — and
+  the data of its type (entry 30). The context of every call is put together
+  from it.
   Mastery scores are derived from it. A better
   model can later re-evaluate the whole history, which makes today's LLM
   mistakes reversible.

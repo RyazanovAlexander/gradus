@@ -35,8 +35,8 @@ const AWAY = { x: VIEWPORT.width - 1, y: VIEWPORT.height - 1 };
  * What gradus draws otherwise than the mockup by the owner's decision, each as a style laid over the
  * mockup, with the state it is seen in. «Мои курсы» and «Наборы», on the rail and in the panel, have
  * no screens yet: they are drawn in the secondary colour, with no highlight under the pointer.
- * «Начать курс» sends nothing yet: it is drawn muted, not amber. A test fails where one no longer
- * changes its state, so that none outlives its reason.
+ * «Начать курс» has nothing to send while the field is empty: it is drawn muted then, not amber. A
+ * test fails where one no longer changes its state, so that none outlives its reason.
  */
 export const DEPARTURES = [
     {
@@ -55,9 +55,9 @@ export const DEPARTURES = [
         css: 'nav a[href="CourseList.dc.html"]:not([aria-label]), nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
     },
     {
-        name: '«Начать курс» muted, not amber',
+        name: '«Начать курс» muted, not amber, while the field is empty',
         seen: 'the start',
-        css: 'a[aria-label="Начать курс"] { background: #23272e !important; } a[aria-label="Начать курс"] svg { stroke: #a3abb6 !important; }',
+        css: ':has(> input:placeholder-shown) > a[aria-label="Начать курс"] { background: #23272e !important; } :has(> input:placeholder-shown) > a[aria-label="Начать курс"] svg { stroke: #a3abb6 !important; }',
     },
 ];
 

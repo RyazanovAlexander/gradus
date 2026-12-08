@@ -1,6 +1,7 @@
 // Package server is the HTTP server of gradus: it listens on 127.0.0.1 alone and serves the
 // interface from the binary itself, the build that package web embeds, so the page takes nothing
-// from the network.
+// from the network; and it answers the interface on the learner's courses, which it keeps in a
+// course.Store.
 package server
 
 import (
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -23,8 +25,9 @@ import (
 // so that the two run side by side.
 const DefaultPort = 8158
 
-// The timeouts of a connection. A request reads only its headers and no body, and a page is
-// written at once; a stream of updates, when the server has one, sets its own write deadline.
+// The timeouts of a connection. A request reads its headers and a body of maxBody, 128 KiB, at most,
+// and a page is written at once; a stream of updates, when the server has one, sets its own write
+// deadline.
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
@@ -61,14 +64,21 @@ func Listen(port int) (net.Listener, error) {
 	return net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 }
 
-// Handler answers the requests from the build of the interface embedded in the binary: its page
-// at /, the files the page loads at /assets/, and 404 at any other path.
-func Handler() http.Handler {
-	return handler(web.Dist())
+// Handler answers the requests from the build of the interface embedded in the binary — its page
+// at / and at the chat of each course, /courses/{id}, the files the page loads at /assets/ — and
+// those of the interface on the courses, at /api/courses; 404 at any other path.
+func Handler(courses *course.Store) http.Handler {
+	return handler(web.Dist(), courses)
 }
 
-// handler answers from the files of a build: index.html and assets/.
-func handler(files fs.FS) http.Handler {
+// handler answers from the files of a build, index.html and assets/, and from the courses.
+//
+// A page of another site, open in the learner's browser, can send a request to 127.0.0.1 too. It
+// cannot read the answer, but a request that changes something would be done: a course created
+// and, once there is a model, the learner's quota spent. CrossOriginProtection refuses, 403, a
+// request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
+// by an Origin that is not the Host.
+func handler(files fs.FS, courses *course.Store) http.Handler {
 	mux := http.NewServeMux()
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +95,8 @@ func handler(files fs.FS) http.Handler {
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	return withHeaders(loopbackHost(mux))
+	routeCourses(mux, files, courses)
+	return withHeaders(loopbackHost(http.NewCrossOriginProtection().Handler(mux)))
 }
 
 // serveFile writes the file of the build with its type, or 404 if the build has no such file.
@@ -173,8 +184,8 @@ func newServer(handler http.Handler) *http.Server {
 // Serve answers on the listener until ctx is done, then stops and returns nil. The requests under
 // way have five seconds to finish; those that have not are cut off, and Serve says so. A failure
 // to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener) error {
-	return serve(ctx, listener, Handler())
+func Serve(ctx context.Context, listener net.Listener, courses *course.Store) error {
+	return serve(ctx, listener, Handler(courses))
 }
 
 func serve(ctx context.Context, listener net.Listener, handler http.Handler) error {

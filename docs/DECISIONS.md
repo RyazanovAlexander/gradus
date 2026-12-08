@@ -21,7 +21,7 @@ the frame of the interface, which replaces part of entry 10; entry 28 holds
 a course as a folder with its journal, which takes in part of entry 12;
 entry 29 holds the course's chat — what calls the model, the widgets, the
 starting level —, which takes in part of entries 7 and 10 and decides entry
-16. The rest of entries 7, 10 and 12 is still in question.
+16; entry 30 holds where the courses lie and the shape of the journal. The rest of entries 7, 10 and 12 is still in question.
 
 ---
 
@@ -610,8 +610,8 @@ entry 24 brought, and no other; its tests run by Node's own test runner.
 - **The departures the owner decided are laid over the mockup** before it is
   drawn, written in one place, `tools/screens/screens.mjs`: «Мои курсы» and
   «Наборы», on the rail and in the panel, in the secondary colour with no
-  highlight; «Начать курс» muted, not amber; the focus in the field once an
-  example is chosen. The rest of the screen is compared whole. Each departure
+  highlight; «Начать курс» muted, not amber, while the field is empty (entry
+  30); the focus in the field once an example is chosen. The rest of the screen is compared whole. Each departure
   is left out in turn, in the state it is seen in, and a test fails where the
   mockup without it is still drawn as gradus: none outlives its reason.
 - `ci-web-mockup` is part of `just check`, and CI runs it as a step of its
@@ -823,9 +823,11 @@ tutor: from the request to the course's goal, confirmed.
   the chat, «Детали тьютор уточнит в чате курса».
 - A tool of the model to name the course.
 
-**Not decided here.** Where the folder of courses lies, how the learner
-changes it and how a course's folder is named. The format of an entry of the
-journal. What the request is when «Что и зачем хотите изучить?» of the
+**Decided since by entry 30:** where the folder of courses lies, how the
+learner changes it, how a course's folder is named, and the format of an
+entry of the journal.
+
+**Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
 dialog, which the mockup marks optional, is left empty. Where a course whose
 goal is confirmed opens while it has no route yet, and what «Подтвердить и
 построить маршрут» shows then. What «В архив» and «Удалить» do to a course's
@@ -927,3 +929,85 @@ in `workspace/`. The states of a node, «со слов» and «подтверж�
 and whether a course reaches its finish with nodes «со слов» (entry 22). How
 the tutor confirms that the finish is reached. How the chat renders the
 tutor's Markdown (entry 24, "Open").
+
+## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
+
+Decided by the owner on 2026-12-08, when the first course was built: what
+entry 28 left open about the folder of courses and the journal. The format
+of an entry was left by the owner to the agent, on one condition: the call
+of the model, its results and the answers to the widgets (entry 29) are
+written into the journal later without a change of the format.
+
+**Decision.**
+
+- **The folder of courses** is `~/gradus/courses`, under the learner's home
+  folder. The flag `-courses DIR` names another. gradus makes it with the
+  first course, not when it starts, and prints where it is when it starts.
+- **A course's folder** is named by the local date and time of its creation
+  and four random characters, `2026-12-08-153012-k7f2`. The name is the
+  course's id, in the address of its chat, `/courses/<id>`, and never
+  changes, while the course's name does (entry 28). A name of another shape
+  names no course, so no id leads out of the folder of courses.
+- **The folders and the journal are the learner's alone**: folders `0700`,
+  the journal `0600`.
+- **An entry of the journal** is one line of JSON, an envelope that never
+  changes, and data whose shape its type sets:
+
+  ```json
+  {"seq":1,"at":"2026-12-08T15:30:12.345+03:00","by":"learner","type":"course.created","data":{"request":"…"}}
+  ```
+
+  - `seq` — the entry's number: 1 for the first, one more for each next.
+    It is the id gradus gives an entry, and an entry refers to another by
+    it. A call of a tool is known by the `seq` of the entry that records
+    it: that is the id of gradus's own of entry 29, which its result and
+    the answer to its widget name.
+  - `at` — when it was written, in the learner's time zone, to the
+    millisecond: the time of each entry that entry 29 puts into the context.
+  - `by` — `learner`, `model` or `gradus` (entry 28).
+  - `type` and `data` — what happened, and an object of what is kept of it.
+    The first entry of every journal is `course.created`, the learner's,
+    with the request. A new kind of event is a new type, brought by the
+    change that first writes it; the envelope stays.
+- **Appending.** The journal is made only where there is none, so a second
+  creation never cuts it short; an entry is written at its end in one write
+  and on the disk before gradus goes on. Nothing in gradus can rewrite or
+  delete an entry.
+- **Reading is strict.** A line that is not a whole entry, numbered next,
+  of a known author, fails the read with its number: what follows it could
+  not be trusted to be what happened.
+
+**Why.**
+
+- The folder in sight: the learner opens a course's `workspace/` in their
+  own editor, and a hidden folder is hard to find there. A flag, since entry
+  27 has no file of settings.
+- The time in the name: in a list of folders the courses stand in the order
+  they were made; the tail keeps two courses of one second apart. The
+  course's name changes and may be long, so the folder is not named by it.
+- One envelope: whatever shape a later event has, the context of a call
+  and the projections read every entry the same way, and an event added
+  later changes no reader of the others.
+- The number as the id: it is gradus's own, unique in the course and never
+  reused, which the ids of a provider are not (entry 29), and it needs no
+  second field.
+- Strict reading: the journal is the source of truth, and a line that cannot
+  be read is a fault to see, not to step over.
+
+**Rejected.**
+
+- The folder of courses under `$XDG_DATA_HOME`, `~/.local/share/gradus`:
+  hidden from the learner's editor.
+- The folder of courses in the folder gradus is started from: another one
+  at every start from elsewhere.
+- A course's folder named by a random id alone: the list of folders says
+  nothing of when each course was made. Named by its request, transliterated:
+  long, and apart from the course's name once the goal names it.
+- A field `id` beside `seq`, or the ids a provider gives its calls: a second
+  number for the same entry, or ids that mean nothing to another provider.
+- Entries without an envelope, each type with fields of its own: every
+  reader would have to know every type.
+
+**Not decided here.** Two processes of gradus over one folder of courses,
+and a journal cut off by a crash in the middle of an entry: the debt of the
+plan holds them.

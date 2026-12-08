@@ -1,6 +1,7 @@
 //go:build unix
 
-// The signal is sent by syscall.Kill, which Windows has not.
+// The signal is sent by syscall.Kill, which Windows has not; the home folder is $HOME, which on
+// Windows it is not.
 
 package main
 
@@ -10,6 +11,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -72,12 +74,16 @@ func (s started) exit(t *testing.T) string {
 func TestASignalStopsTheServer(t *testing.T) {
 	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
 		t.Run(signal.String(), func(t *testing.T) {
-			s := start(t, "-port", "0")
+			courses := t.TempDir()
+			s := start(t, "-port", "0", "-courses", courses)
 
 			first := s.line(t)
 			url := strings.Fields(strings.TrimPrefix(first, "gradus is at "))[0]
 			if !strings.HasPrefix(url, "http://127.0.0.1:") {
 				t.Fatalf("the first line is %q, want the address on 127.0.0.1", first)
+			}
+			if second := s.line(t); second != "The courses are kept in "+courses+"." {
+				t.Fatalf("the second line is %q, want the folder of courses", second)
 			}
 			response, err := http.Get(url)
 			if err != nil {
@@ -101,5 +107,36 @@ func TestASignalStopsTheServer(t *testing.T) {
 				t.Errorf("the last line is %q", last)
 			}
 		})
+	}
+}
+
+func TestTheFolderOfCourses(t *testing.T) {
+	t.Setenv("HOME", "/home/learner")
+	if dir, err := coursesDir(""); err != nil || dir != "/home/learner/gradus/courses" {
+		t.Errorf("without a flag the folder of courses is %q, %v", dir, err)
+	}
+	if dir, err := coursesDir("/srv/courses"); err != nil || dir != "/srv/courses" {
+		t.Errorf("-courses /srv/courses is %q, %v", dir, err)
+	}
+	wd, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := coursesDir("my/courses"); err != nil || dir != filepath.Join(wd, "my", "courses") {
+		t.Errorf("-courses my/courses is %q, %v, want it made absolute", dir, err)
+	}
+}
+
+func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
+	t.Setenv("HOME", "")
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-port", "0"}, &stdout, &stderr); code != exitError {
+		t.Fatalf("the exit code is %d, want %d", code, exitError)
+	}
+	if !strings.Contains(stderr.String(), "-courses DIR") {
+		t.Errorf("stderr is %q, want it to name -courses", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("it printed %q before it failed", stdout.String())
 	}
 }

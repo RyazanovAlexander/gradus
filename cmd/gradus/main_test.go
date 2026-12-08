@@ -38,6 +38,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"-port", "70000"}, exitUsage, "from 0 to 65535"},
 		{[]string{"-port", "-1"}, exitUsage, "from 0 to 65535"},
 		{[]string{"-h"}, exitOK, "-port"},
+		{[]string{"-h"}, exitOK, "-courses"},
 	}
 	for _, c := range cases {
 		var stdout, stderr bytes.Buffer

@@ -12,7 +12,7 @@ export function mount(page: Document): void {
     }
     createRoot(root).render(
         <StrictMode>
-            <App />
+            <App path={window.location.pathname} />
         </StrictMode>,
     );
 }

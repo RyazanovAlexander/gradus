@@ -17,6 +17,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -68,7 +69,7 @@ func TestListenRefusesAPortOutOfRange(t *testing.T) {
 // get sends a request with the method to the path of the handler, at the host.
 func get(t *testing.T, method, host, path string) *http.Response {
 	t.Helper()
-	return getFrom(t, Handler(), method, host, path)
+	return getFrom(t, testHandler(t), method, host, path)
 }
 
 func getFrom(t *testing.T, handler http.Handler, method, host, path string) *http.Response {
@@ -167,7 +168,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 		"assets/sub/b.js":  {Data: []byte("b")},
 		"secret.js":        {Data: []byte("secret")},
 	}
-	handler := handler(files)
+	handler := handler(files, course.NewStore(t.TempDir()))
 	for address, contentType := range map[string]string{
 		"/assets/a.js":  "text/javascript; charset=utf-8",
 		"/assets/a.css": "text/css; charset=utf-8",
@@ -192,7 +193,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 }
 
 func TestABuildWithoutAPageIsNotFoundAtTheRoot(t *testing.T) {
-	response := getFrom(t, handler(fstest.MapFS{}), http.MethodGet, "127.0.0.1:8158", "/")
+	response := getFrom(t, handler(fstest.MapFS{}, course.NewStore(t.TempDir())), http.MethodGet, "127.0.0.1:8158", "/")
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET / is %d, want 404", response.StatusCode)
 	}
@@ -200,7 +201,7 @@ func TestABuildWithoutAPageIsNotFoundAtTheRoot(t *testing.T) {
 
 func TestHeadAnswersWithoutTheBody(t *testing.T) {
 	// The server, not the handler, leaves the body out: the request goes over a connection.
-	srv := httptest.NewServer(Handler())
+	srv := httptest.NewServer(testHandler(t))
 	t.Cleanup(srv.Close)
 	response, err := http.Head(srv.URL + "/")
 	if err != nil {
@@ -268,7 +269,7 @@ func TestServeStopsWhenTheContextIsDone(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener) }()
+	go func() { served <- Serve(ctx, listener, course.NewStore(t.TempDir())) }()
 
 	response, err := http.Get(url)
 	if err != nil {
@@ -309,7 +310,7 @@ func stopping(t *testing.T, handler http.Handler) (string, context.CancelFunc, <
 }
 
 func TestAStopDoesNotWaitForAConnectionThatSentNoRequest(t *testing.T) {
-	addr, cancel, served := stopping(t, Handler())
+	addr, cancel, served := stopping(t, testHandler(t))
 
 	// A browser opens a connection in advance and may send nothing on it, or not all of it.
 	conn, err := net.Dial("tcp", addr)
@@ -384,8 +385,14 @@ func TestServeReturnsAFailureToServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = listener.Close()
-	err = Serve(context.Background(), listener)
+	err = Serve(context.Background(), listener, course.NewStore(t.TempDir()))
 	if err == nil || errors.Is(err, http.ErrServerClosed) {
 		t.Fatalf("Serve on a closed listener returned %v, want its failure", err)
 	}
+}
+
+// testHandler is the handler of the embedded build over a folder of courses of the test's own.
+func testHandler(t *testing.T) http.Handler {
+	t.Helper()
+	return Handler(course.NewStore(t.TempDir()))
 }
