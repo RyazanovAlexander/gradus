@@ -118,7 +118,7 @@ Three workflows in `.github/workflows/`.
 
 | Workflow | Check | What it does | When |
 |---|---|---|---|
-| `ci.yml` | Secrets | gitleaks over the whole history of the commit | pull request, push to `main` |
+| `ci.yml` | Secrets | gitleaks over the whole history of the commit; `.gitleaksignore` names, by fingerprint and with the reason, the findings of old commits that are no secret | pull request, push to `main` |
 | `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile`, which pulls Playwright's image for the browser, and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
 | `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |

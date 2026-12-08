@@ -1,0 +1,69 @@
+# Findings of gitleaks in the history that are no secret, by their fingerprints. Each is known by
+# its commit, which no later change can fix: the history of a merged branch is not rewritten.
+#
+# - internal/provider/claudecode/testdata/*.jsonl: api_message_id in streams of Claude Code
+#   recorded for the tests — the id of a message of the model, which opens no account. The
+#   fixtures now carry msg_1 and msg_2 in its place.
+# - internal/provider/api/api_test.go: sk-live-abc123, a made-up key the test of its redaction
+#   uses. The test now uses the-key-the-key.
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:3
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:4
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:5
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:7
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:8
+229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:9
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:10
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:11
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:12
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:13
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:14
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:15
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:16
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:17
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:18
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:19
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:20
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:21
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:22
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:23
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:24
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:25
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:26
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:27
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:28
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:29
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:3
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:30
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:31
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:32
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:33
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:34
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:36
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:37
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:38
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:4
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:42
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:43
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:44
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:45
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:46
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:47
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:48
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:49
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:5
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:50
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:51
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:52
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:53
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:54
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:55
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:56
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:57
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:59
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:6
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:60
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:61
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:7
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:8
+6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:9
+d07a7590c800c23a9f4e71bf6166418e26de4f8b:internal/provider/api/api_test.go:generic-api-key:250

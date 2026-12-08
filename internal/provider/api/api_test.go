@@ -272,13 +272,13 @@ func TestACallOfAToolIsTheModelsAndItsResultTheUsers(t *testing.T) {
 }
 
 func TestWhatTheServerSaidHoldsNoKey(t *testing.T) {
-	body := `{"error":{"message":"Invalid API key: sk-live-abc123, sk-live-abc123"}}`
-	if got := Detail([]byte(body), "sk-live-abc123"); got != "Invalid API key: [the key], [the key]" {
+	body := `{"error":{"message":"Invalid API key: the-key-the-key, the-key-the-key"}}`
+	if got := Detail([]byte(body), "the-key-the-key"); got != "Invalid API key: [the key], [the key]" {
 		t.Errorf("the detail is %q", got)
 	}
 	server := serve(t, http.StatusUnauthorized, body)
-	_, err := Send(context.Background(), server.Client(), Post{URL: server.URL, Key: "sk-live-abc123", Body: struct{}{}})
-	if !errors.Is(err, provider.ErrUnauthorized) || strings.Contains(err.Error(), "sk-live") {
+	_, err := Send(context.Background(), server.Client(), Post{URL: server.URL, Key: "the-key-the-key", Body: struct{}{}})
+	if !errors.Is(err, provider.ErrUnauthorized) || strings.Contains(err.Error(), "the-key") {
 		t.Errorf("a refusal that echoes the key is %v", err)
 	}
 	if got := Redact("no key here", ""); got != "no key here" {
