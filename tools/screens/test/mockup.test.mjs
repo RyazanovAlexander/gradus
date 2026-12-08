@@ -1,8 +1,12 @@
 // gradus's screens against the interface mockup, state by state: the start screen against
-// draft/mockup/Start.dc.html, the course's chat against draft/mockup/Main.dc.html, its
-// conversation had with the tutor of tutor.mjs, and the course's page against
-// draft/mockup/CourseHome.dc.html, its route built by the same tutor. The check of
-// `just ci-web-mockup`. GRADUS names the binary to compare, which the recipe builds.
+// draft/mockup/Start.dc.html, «Мои курсы» with no course against draft/mockup/Courses.dc.html, the
+// course's chat against draft/mockup/Main.dc.html, its conversation had with the tutor of tutor.mjs,
+// the course's page against draft/mockup/CourseHome.dc.html, its route built by the same tutor, and
+// «Мои курсы» with courses against draft/mockup/CourseList.dc.html. The check of `just
+// ci-web-mockup`. GRADUS names the binary to compare, which the recipe builds.
+//
+// Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
+// screen makes is not seen on another.
 //
 // A state that differs fails and leaves in .screens/ the mockup's snapshot, gradus's and their
 // difference, red over gradus's.
@@ -14,32 +18,39 @@ import { after, before, test } from 'node:test';
 
 import { compare, launch, OUT, record, SCREENS, serveGradus, serveMockup, shoot, steps, style } from '../screens.mjs';
 
+const binary = process.env.GRADUS;
 let browser;
 let page;
 let mockup;
-let gradus;
+const servers = [];
 
 before(async () => {
-    const binary = process.env.GRADUS;
     assert.ok(binary, 'GRADUS names no binary of gradus to compare: run just ci-web-mockup, which builds it.');
     await fs.rm(OUT, { recursive: true, force: true });
     browser = await launch();
     page = await browser.newPage();
     mockup = await serveMockup();
-    gradus = await serveGradus(binary);
 });
 
 after(async () => {
-    await gradus?.close();
+    for (const gradus of servers) {
+        await gradus.close();
+    }
     await mockup?.close();
     await browser?.close();
 });
 
 for (const screen of SCREENS) {
-    // The page of gradus the screen is at: the conversation of the chat is had once, for all its states.
+    // The page of gradus the screen is at, in a gradus of its own: what it is prepared with, the
+    // conversation of the chat, say, is had once, for all its states, and if it fails, it fails them
+    // all, not tried again for each.
     let url;
-    const at = async () => {
-        url ??= screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url;
+    const at = () => {
+        url ??= (async () => {
+            const gradus = await serveGradus(binary);
+            servers.push(gradus);
+            return screen.prepare ? screen.prepare(browser, gradus.url) : gradus.url;
+        })();
         return url;
     };
     for (const state of screen.states) {

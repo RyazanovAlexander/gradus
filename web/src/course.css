@@ -1,9 +1,8 @@
 /*
  * The look of the course's page: the styles of draft/mockup/CourseHome.dc.html, value for value, with
- * the colours of frame.css. Where gradus departs from it by the owner's decision: «Мои курсы» does
- * nothing yet and looks as the mockup draws it; «Чат с тьютором» under the goal, which the mockup does
- * not draw; «Продолжить урок» muted while there is no lesson; the finish as high as its abilities, one
- * a line.
+ * the colours of frame.css. Where gradus departs from it by the owner's decision: «Чат с тьютором»
+ * under the goal, which the mockup does not draw; «Продолжить урок» muted while there is no lesson;
+ * the finish as high as its abilities, one a line.
  */
 
 .course {
@@ -30,20 +29,16 @@
     gap: 6px;
 }
 
-/* «Мои курсы»: a link in the mockup; until its screen comes, a button that does nothing. */
+/* «Мои курсы»: the way back to the list of the courses. */
 .course-back {
     align-self: flex-start;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
     font-size: 14px;
-    cursor: default;
+    color: var(--text-secondary);
+    text-decoration: none;
 }
 
 .course-title {

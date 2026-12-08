@@ -13,11 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
@@ -141,7 +143,9 @@ func (s *Store) held(id string) (*held, bool) {
 	if !idPattern.MatchString(id) {
 		return nil, false
 	}
-	if _, err := os.Stat(s.journalPath(id)); err != nil {
+	// Only a journal that is not there makes no course: one that cannot be looked at, for its
+	// folder's mode say, is a course whose journal cannot be read, and reading it says why.
+	if _, err := os.Stat(s.journalPath(id)); errors.Is(err, fs.ErrNotExist) {
 		return nil, false
 	}
 	h := &held{}
@@ -254,6 +258,11 @@ func (s *Store) Get(id string) (Course, error) {
 	if err != nil {
 		return Course{}, err
 	}
+	return courseOf(id, entries)
+}
+
+// courseOf is the course with the id as its journal's entries tell it.
+func courseOf(id string, entries []journal.Entry) (Course, error) {
 	if len(entries) == 0 || entries[0].Type != TypeCreated {
 		return Course{}, fmt.Errorf("the journal of the course %s does not begin with %s", id, TypeCreated)
 	}
@@ -272,6 +281,79 @@ func (s *Store) Get(id string) (Course, error) {
 		name = created.Request
 	}
 	return Course{ID: id, Name: name, Created: entries[0].At}, nil
+}
+
+// Listed is what the list of courses shows of a course: the course, when its journal was last
+// appended to, and whether its route has a node, so that it opens its page and not its chat
+// (DECISIONS.md, entry 32). A course whose journal cannot be read is listed all the same, Broken,
+// by its id and with the time of its creation the id says: it is not hidden, and opened, it shows
+// what is wrong.
+type Listed struct {
+	Course
+	Changed time.Time `json:"changed"`
+	Routed  bool      `json:"routed"`
+	Broken  bool      `json:"broken,omitempty"`
+}
+
+// List is every course in the folder of courses: those changed last first, then those created last,
+// and those whose journal cannot be read after the rest. A folder of another name, or with no
+// journal, is no course; nor is one whose journal has no entry yet, a course Create is still making.
+// With no folder of courses yet there are none, and the folder is not made.
+//
+// Each course is read from its journal whole, as Get reads it: a learner's courses are a few, and
+// the list is read when a page asks for it, not on a timer. Should their journals grow large, what
+// the list shows can be kept by the store as it appends.
+func (s *Store) List() ([]Listed, error) {
+	dirs, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []Listed{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the folder of courses: %w", err)
+	}
+	out := []Listed{}
+	for _, dir := range dirs {
+		id := dir.Name()
+		if !dir.IsDir() || !idPattern.MatchString(id) {
+			continue
+		}
+		entries, err := s.Entries(id)
+		if errors.Is(err, ErrNotFound) || (err == nil && len(entries) == 0) {
+			continue
+		}
+		out = append(out, listed(id, entries, err))
+	}
+	slices.SortFunc(out, func(a, b Listed) int {
+		switch {
+		case a.Broken && !b.Broken:
+			return 1
+		case b.Broken && !a.Broken:
+			return -1
+		case !a.Changed.Equal(b.Changed):
+			return b.Changed.Compare(a.Changed)
+		case !a.Created.Equal(b.Created):
+			return b.Created.Compare(a.Created)
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
+	return out, nil
+}
+
+// listed is the course with the id as the list shows it, from its journal's entries, or from the
+// error of reading them.
+func listed(id string, entries []journal.Entry, err error) Listed {
+	if err == nil {
+		var got Course
+		if got, err = courseOf(id, entries); err == nil {
+			var graph *route.Graph
+			if graph, err = route.Read(entries); err == nil {
+				return Listed{Course: got, Changed: entries[len(entries)-1].At, Routed: len(graph.Nodes()) > 0}
+			}
+		}
+	}
+	// The id matched idPattern, so it begins with the time it was created at.
+	created, _ := time.ParseInLocation(idLayout, id[:len(idLayout)], time.Local)
+	return Listed{Course: Course{ID: id, Name: id, Created: created}, Changed: created, Broken: true}
 }
 
 // Entries are the entries of the journal of the course with the id, in order, read strictly

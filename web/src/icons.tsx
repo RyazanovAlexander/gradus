@@ -1,6 +1,6 @@
-// The icons of the frame, of the start screen, of the chat and of the course's page, drawn as in
-// the mockup, draft/mockup/. Each is hidden from a screen reader: the control that holds it has
-// the name.
+// The icons of the frame, of the start screen, of the chat, of the course's page and of «Мои
+// курсы», drawn as in the mockup, draft/mockup/. Each is hidden from a screen reader: the control
+// that holds it has the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -112,6 +112,73 @@ export function AddedIcon() {
     return (
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
             <path d="M8 3 V13 M3 8 H13" />
+        </svg>
+    );
+}
+
+/** Lines and stops: a course with a route, on its card in «Мои курсы». */
+export function RoutedCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M4 6 H16 M4 10 H16 M4 14 H16 M7 4 V8 M13 8 V12 M9 12 V16" />
+        </svg>
+    );
+}
+
+/** Bars: a course whose goal is still settled in its chat, on its card in «Мои курсы». */
+export function ChatCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M3 16 H17 M5 16 V10 M9 16 V5 M13 16 V12 M17 16 V8" />
+        </svg>
+    );
+}
+
+/** A plus: «Новый курс». */
+export function NewCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-new" width="18" height="18" viewBox="0 0 20 20">
+            <path d="M10 4 V16 M4 10 H16" />
+        </svg>
+    );
+}
+
+/** A branching path: the route, a point of «Мои курсы» with no course. */
+export function RoutePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M5.5 5 H10 V15 H14.5 M10 10 H14.5" />
+            <circle cx="4" cy="5" r="1.5" />
+            <circle cx="16" cy="10" r="1.5" />
+            <circle cx="16" cy="15" r="1.5" />
+        </svg>
+    );
+}
+
+/** Angle brackets: practice, a point of «Мои курсы» with no course. */
+export function CodePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M7 6 L3 10 L7 14 M13 6 L17 10 L13 14" />
+        </svg>
+    );
+}
+
+/** A check: the check of a solution, a point of «Мои курсы» with no course. */
+export function CheckPointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M4 10.5 L8 14.5 L16 5.5" />
+        </svg>
+    );
+}
+
+/** A laptop: the learner's machine, a point of «Мои курсы» with no course. */
+export function MachinePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <rect x="4" y="4.5" width="12" height="8" rx="1.5" />
+            <path d="M2.5 15.5 H17.5" />
         </svg>
     );
 }

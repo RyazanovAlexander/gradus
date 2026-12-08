@@ -8,7 +8,7 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`), creates and reads the courses, takes the
+from the binary (`just run`), lists, creates and reads the courses, takes the
 learner's messages and streams what happens in a course over SSE;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
@@ -37,16 +37,17 @@ holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, with the cards of the tutor's widgets and
 its ready replies, sends the learner's messages and answers, and confirms the
-course's goal; and the page of a course with a route, its goal and the graph
-of its route.
+course's goal; the page of a course with a route, its goal and the graph
+of its route; and «Мои курсы», the list of the courses, and with none what a
+course is.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
-`tools/screens/` the comparison of the start screen, of the chat and of the
-course's page with the mockup by snapshots, with a tutor of its own that
-answers in the mockup's words and widgets and builds its route, which leaves
-what differs in `.screens/`. The design is in `docs/`, the work plan in
+`tools/screens/` the comparison of the start screen, of «Мои курсы», of the
+chat and of the course's page with the mockup by snapshots, with a tutor of
+its own that answers in the mockup's words and widgets and builds its route,
+which leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first

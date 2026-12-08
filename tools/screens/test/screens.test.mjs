@@ -11,7 +11,9 @@ import { after, before, test } from 'node:test';
 
 import {
     CHAT,
+    COURSES,
     compare,
+    EMPTY,
     launch,
     offline,
     PAGE,
@@ -365,12 +367,19 @@ const withGradus = { skip: binary ? false : 'GRADUS names no binary of gradus: r
 test('with gradus', withGradus, async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
-    const gradus = await serveGradus(binary);
-    t.after(() => gradus.close());
+    // Each screen in a gradus of its own, as the comparison draws it.
     const urls = new Map();
-    const at = async (screen) => {
+    // A screen prepared once, a failure too: it is not tried again for each test.
+    const at = (screen) => {
         if (!urls.has(screen)) {
-            urls.set(screen, screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url);
+            urls.set(
+                screen,
+                (async () => {
+                    const gradus = await serveGradus(binary);
+                    t.after(() => gradus.close());
+                    return screen.prepare ? screen.prepare(browser, gradus.url) : gradus.url;
+                })(),
+            );
         }
         return urls.get(screen);
     };
@@ -410,6 +419,8 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
         assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
         assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
+        assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
+        assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

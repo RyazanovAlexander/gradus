@@ -215,7 +215,7 @@ describe('Start in the browser', () => {
         renderStart();
         const order = [
             screen.getByRole('button', { name: 'Открыть панель' }),
-            screen.getByRole('button', { name: 'Мои курсы' }),
+            screen.getByRole('link', { name: 'Мои курсы' }),
             screen.getByRole('button', { name: 'Наборы' }),
             field(),
             send(),
@@ -292,9 +292,12 @@ describe('Start in the browser', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
     });
 
-    it('names no other address', async () => {
+    it('names no other address than gradus’s own pages', async () => {
         const { container } = renderStart();
         await userEvent.click(example(examples[0].label));
-        expect(container.querySelector('[href], [src]')).toBeNull();
+        expect(container.querySelector('[src]')).toBeNull();
+        expect([...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'))).toEqual([
+            '/courses',
+        ]);
     });
 });

@@ -1,10 +1,12 @@
 // The frame in Chromium: its tooltips, its panel and the keyboard, with real events from the
 // pointer and the keys, and its look as the stylesheet draws it.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { Frame } from './Frame';
+import type { ListedCourse } from './api';
+import { Frame, type ReadCourses } from './Frame';
 import css from './frame.css?raw';
+import type { Screen } from './paths';
 
 afterEach(async () => {
     cleanup();
@@ -12,16 +14,23 @@ afterEach(async () => {
     await userEvent.unhover(document.body);
 });
 
-const renderFrame = () =>
+const renderFrame = ({
+    screen: shown = { kind: 'start' },
+    readCourses = async () => [],
+}: {
+    screen?: Screen;
+    readCourses?: ReadCourses;
+} = {}) =>
     render(
-        <Frame>
+        <Frame screen={shown} readCourses={readCourses}>
             <main>
                 <button type="button">кнопка экрана</button>
             </main>
         </Frame>,
     );
 
-const named = (name: string) => screen.getByRole('button', { name });
+/** The item with the name: «Мои курсы» is a link, the rest are buttons. */
+const named = (name: string) => screen.getByRole(name === 'Мои курсы' ? 'link' : 'button', { name });
 const tooltip = () => screen.queryByRole('tooltip');
 /** The icon the button shows: the icon of gradus has the class icon-logo. */
 const icon = (button: HTMLElement) => button.querySelector('svg')?.getAttribute('class');
@@ -143,20 +152,42 @@ describe('Frame in the browser', () => {
         expect(tooltip()).toBeNull();
     });
 
-    it('does nothing when an unavailable item is clicked, and draws it in the secondary colour', async () => {
+    it('does nothing when «Наборы» is clicked, and draws it in the secondary colour', async () => {
         renderFrame();
         const before = location.href;
-        for (const name of ['Мои курсы', 'Наборы']) {
-            const item = named(name);
-            // Playwright waits for an element marked aria-disabled to be enabled before it clicks it.
-            await userEvent.click(item, { force: true });
-            expect(location.href).toBe(before);
-            expect(screen.queryByRole('button', { name: 'Свернуть панель' })).toBeNull();
-            expect(getComputedStyle(item).color).toBe(secondaryColour);
-            expect(getComputedStyle(item).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-            expect(getComputedStyle(item).cursor).toBe('default');
-        }
+        const item = named('Наборы');
+        // Playwright waits for an element marked aria-disabled to be enabled before it clicks it.
+        await userEvent.click(item, { force: true });
+        expect(location.href).toBe(before);
+        expect(screen.queryByRole('button', { name: 'Свернуть панель' })).toBeNull();
+        expect(getComputedStyle(item).color).toBe(secondaryColour);
+        expect(getComputedStyle(item).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(getComputedStyle(item).cursor).toBe('default');
         expect(getComputedStyle(named('Открыть панель')).color).toBe(textColour);
+    });
+
+    it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page', async () => {
+        const background = () => getComputedStyle(named('Мои курсы')).backgroundColor;
+        renderFrame();
+        const link = named('Мои курсы');
+        expect(link.getAttribute('href')).toBe('/courses');
+        expect(getComputedStyle(link).color).toBe(textColour);
+        expect(getComputedStyle(link).textDecorationLine).toBe('none');
+        expect(background()).toBe('rgba(0, 0, 0, 0)');
+        await userEvent.hover(link);
+        expect(background()).toBe(hoverColour);
+        await userEvent.unhover(link);
+        cleanup();
+        renderFrame({ screen: { kind: 'courses' } });
+        expect(background()).toBe(hoverColour);
+        expect(named('Мои курсы').getAttribute('aria-current')).toBe('page');
+        cleanup();
+        renderFrame({ screen: { kind: 'course', id: 'a' } });
+        expect(background()).toBe(hoverColour);
+        expect(named('Мои курсы').getAttribute('aria-current')).toBeNull();
+        cleanup();
+        renderFrame({ screen: { kind: 'chat', id: 'a' } });
+        expect(background()).toBe('rgba(0, 0, 0, 0)');
     });
 
     it('opens the panel in place of the rail, with the focus on «Свернуть панель»', async () => {
@@ -169,22 +200,80 @@ describe('Frame in the browser', () => {
         const panel = screen.getByRole('navigation', { name: 'Разделы' });
         expect(panel.textContent).toContain('gradus');
         expect(screen.getByRole('heading', { level: 2, name: 'Недавние' }).checkVisibility()).toBe(true);
-        expect(screen.getByText('Курсы появятся здесь, когда вы создадите первый.').checkVisibility()).toBe(true);
+        expect((await screen.findByText('Курсы появятся здесь, когда вы создадите первый.')).checkVisibility()).toBe(
+            true,
+        );
         expect(tooltip()).toBeNull();
     });
 
-    it('shows «Мои курсы» and «Наборы» in the panel as text, unavailable and in the secondary colour', async () => {
+    it('shows «Наборы» in the panel as text, unavailable and in the secondary colour', async () => {
         renderFrame();
         await userEvent.click(named('Открыть панель'));
-        for (const name of ['Мои курсы', 'Наборы']) {
-            const item = named(name);
-            expect(item.textContent).toBe(name);
-            expect(item.getAttribute('aria-disabled')).toBe('true');
-            // Playwright waits for an element marked aria-disabled to be enabled before it clicks it.
-            await userEvent.click(item, { force: true });
-            expect(getComputedStyle(item).color).toBe(secondaryColour);
-        }
+        const item = named('Наборы');
+        expect(item.textContent).toBe('Наборы');
+        expect(item.getAttribute('aria-disabled')).toBe('true');
+        // Playwright waits for an element marked aria-disabled to be enabled before it clicks it.
+        await userEvent.click(item, { force: true });
+        expect(getComputedStyle(item).color).toBe(secondaryColour);
         expect(named('Свернуть панель')).toBeInstanceOf(HTMLButtonElement);
+    });
+
+    it('shows «Мои курсы» in the panel as a link to the list, lit and current on the list alone', async () => {
+        renderFrame();
+        await userEvent.click(named('Открыть панель'));
+        const link = named('Мои курсы');
+        expect(link.textContent).toBe('Мои курсы');
+        expect(link.getAttribute('href')).toBe('/courses');
+        expect(link.getAttribute('aria-current')).toBeNull();
+        expect(getComputedStyle(link).color).toBe(textColour);
+        expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        cleanup();
+        renderFrame({ screen: { kind: 'courses' } });
+        await userEvent.click(named('Открыть панель'));
+        expect(named('Мои курсы').getAttribute('aria-current')).toBe('page');
+        expect(getComputedStyle(named('Мои курсы')).backgroundColor).toBe(hoverColour);
+        expect(getComputedStyle(named('Мои курсы')).fontWeight).toBe('600');
+    });
+
+    it('lists every course under «Недавние», as read when the panel opens, each where it opens, the open one current', async () => {
+        const courses: ListedCourse[] = [
+            { id: 'a', name: 'Конкурентность в Go', created: '', changed: '', routed: true },
+            { id: 'b', name: 'Профилирование', created: '', changed: '', routed: false },
+            { id: 'c', name: 'c', created: '', changed: '', routed: false, broken: true },
+        ];
+        let reads = 0;
+        renderFrame({
+            screen: { kind: 'chat', id: 'b' },
+            readCourses: async () => {
+                reads++;
+                return courses;
+            },
+        });
+        expect(reads).toBe(0);
+        await userEvent.click(named('Открыть панель'));
+        const recent = screen.getByRole('region', { name: 'Недавние' });
+        const links = await within(recent).findAllByRole('link');
+        expect(reads).toBe(1);
+        expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+            ['Конкурентность в Go', '/courses/a'],
+            ['Профилирование', '/courses/b/chat'],
+            ['c', '/courses/c'],
+        ]);
+        expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([null, 'page', null]);
+        expect(getComputedStyle(links[1] as HTMLElement).backgroundColor).toBe(hoverColour);
+        expect(getComputedStyle(links[1] as HTMLElement).fontWeight).toBe('600');
+        expect(getComputedStyle(links[0] as HTMLElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(within(recent).queryByText('Курсы появятся здесь, когда вы создадите первый.')).toBeNull();
+        for (const link of links) {
+            expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        }
+    });
+
+    it('says so under «Недавние» when the courses cannot be read', async () => {
+        renderFrame({ readCourses: async () => Promise.reject(new Error('down')) });
+        await userEvent.click(named('Открыть панель'));
+        expect(await screen.findByText('Не удалось загрузить курсы.')).toBeTruthy();
+        expect(screen.queryByText('Курсы появятся здесь, когда вы создадите первый.')).toBeNull();
     });
 
     it('folds the panel back into the rail, with the focus on «Открыть панель» and no tooltip after a click', async () => {
@@ -234,13 +323,17 @@ describe('Frame in the browser', () => {
 
     it('makes every target at least 44 × 44 px, and the rail 64 px wide', async () => {
         renderFrame();
-        const targets = () => screen.getAllByRole('button').filter((b) => b.textContent !== 'кнопка экрана');
-        const atLeast44 = (button: HTMLElement) => {
-            const box = button.getBoundingClientRect();
-            expect(box.width, button.textContent ?? '').toBeGreaterThanOrEqual(44);
-            expect(box.height, button.textContent ?? '').toBeGreaterThanOrEqual(44);
+        const targets = () =>
+            [...screen.getAllByRole('button'), ...screen.getAllByRole('link')].filter(
+                (b) => b.textContent !== 'кнопка экрана',
+            );
+        const atLeast44 = (target: HTMLElement) => {
+            const box = target.getBoundingClientRect();
+            expect(box.width, target.textContent ?? '').toBeGreaterThanOrEqual(44);
+            expect(box.height, target.textContent ?? '').toBeGreaterThanOrEqual(44);
         };
         expect(screen.getByRole('navigation').getBoundingClientRect().width).toBe(64);
+        expect(targets()).toHaveLength(3);
         targets().forEach(atLeast44);
         await userEvent.click(named('Открыть панель'));
         expect(targets()).toHaveLength(3);
@@ -261,10 +354,16 @@ describe('Frame in the browser', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
     });
 
-    it('names no other address, in the rail or in the panel', async () => {
-        const { container } = renderFrame();
-        expect(container.querySelector('[href], [src]')).toBeNull();
+    it('names no other address than gradus’s own pages, in the rail or in the panel', async () => {
+        const { container } = renderFrame({
+            readCourses: async () => [{ id: 'a', name: 'Go', created: '', changed: '', routed: true }],
+        });
+        const addresses = () => [...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'));
+        expect(container.querySelector('[src]')).toBeNull();
+        expect(addresses()).toEqual(['/courses']);
         await userEvent.click(named('Открыть панель'));
-        expect(container.querySelector('[href], [src]')).toBeNull();
+        await screen.findByRole('link', { name: 'Go' });
+        expect(container.querySelector('[src]')).toBeNull();
+        expect(addresses()).toEqual(['/courses', '/courses/a']);
     });
 });

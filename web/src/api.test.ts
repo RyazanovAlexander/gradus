@@ -9,6 +9,7 @@ import {
     createCourse,
     getCourse,
     getRoute,
+    listCourses,
     ServerError,
     type StreamEvent,
     sendMessage,
@@ -127,6 +128,50 @@ describe('getCourse', () => {
         const failure = getCourse('x');
         await expect(failure).rejects.toBeInstanceOf(ServerError);
         await expect(failure).rejects.toMatchObject({ message: 'read the journal: line 1' });
+    });
+});
+
+describe('listCourses', () => {
+    const listed = [
+        { ...course, changed: '2026-12-08T16:00:00+03:00', routed: true },
+        {
+            ...course,
+            id: '2026-12-08-153012-aaaa',
+            name: '2026-12-08-153012-aaaa',
+            changed: course.created,
+            routed: false,
+            broken: true,
+        },
+    ];
+
+    it('reads the courses in the order the server gives them', async () => {
+        const fetch = answer(200, listed);
+        await expect(listCourses()).resolves.toEqual(listed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses');
+        answer(200, []);
+        await expect(listCourses()).resolves.toEqual([]);
+    });
+
+    it('fails with what the server said, or on an answer that is not a list of courses', async () => {
+        answer(500, { error: 'read the folder of courses: not a directory' });
+        const failure = listCourses();
+        await expect(failure).rejects.toBeInstanceOf(ServerError);
+        await expect(failure).rejects.toMatchObject({
+            status: 500,
+            message: 'read the folder of courses: not a directory',
+        });
+        for (const body of [
+            course,
+            [course],
+            [{ ...course, changed: 1, routed: true }],
+            [{ ...course, changed: course.created, routed: 'yes' }],
+            [{ ...course, changed: course.created, routed: false, broken: 1 }],
+        ]) {
+            answer(200, body);
+            await expect(listCourses()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        }
+        answer(502, 'Bad Gateway');
+        await expect(listCourses()).rejects.toMatchObject({ status: 502 });
     });
 });
 

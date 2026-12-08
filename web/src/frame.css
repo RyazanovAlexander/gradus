@@ -101,6 +101,7 @@ body {
     color: var(--text);
     font: inherit;
     cursor: pointer;
+    text-decoration: none;
 }
 
 .rail-button.active {
@@ -181,6 +182,13 @@ body {
     font: inherit;
     text-align: left;
     cursor: pointer;
+    text-decoration: none;
+}
+
+/* The item of the screen that is open. */
+.panel-item.current {
+    background: var(--hover);
+    font-weight: 600;
 }
 
 .recent {
@@ -203,6 +211,31 @@ body {
     font-size: 14px;
     line-height: 20px;
     color: var(--text-secondary);
+}
+
+/* «Недавние» with courses: each a line of its own, the course open lit. */
+.recent-listed {
+    gap: 4px;
+    padding: 0;
+}
+
+.recent-listed .recent-title {
+    padding: 0 12px 4px;
+}
+
+.recent-course {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 22px;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.recent-course.current {
+    background: var(--hover);
+    font-weight: 600;
 }
 
 /*

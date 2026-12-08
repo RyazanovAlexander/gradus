@@ -71,9 +71,11 @@ describe('CoursePage in the browser', () => {
         const title = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(screen.getByRole('main').contains(title)).toBe(true);
         expect(screen.getByText('Цель: Пройти собеседование на позицию Staff Golang').checkVisibility()).toBe(true);
-        const back = within(screen.getByRole('main')).getByRole('button', { name: 'Мои курсы' });
-        expect(back.getAttribute('aria-disabled')).toBe('true');
+        const back = within(screen.getByRole('main')).getByRole('link', { name: 'Мои курсы' });
+        expect(back.getAttribute('href')).toBe('/courses');
         expect(back.getBoundingClientRect().height).toBe(44);
+        expect(getComputedStyle(back).color).toBe('rgb(163, 171, 182)');
+        expect(getComputedStyle(back).textDecorationLine).toBe('none');
         const chat = screen.getByRole('link', { name: 'Чат с тьютором' });
         expect(chat.getAttribute('href')).toBe(`/courses/${course.id}/chat`);
         expect(chat.getBoundingClientRect().height).toBe(44);

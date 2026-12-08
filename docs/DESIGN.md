@@ -144,6 +144,13 @@ The agent loop is the only place where the model runs.
   browser under a rail of icons with tooltips, which opens into a panel. The
   first page is the start screen, whose one field asks what the learner wants
   to learn and why (entry 25 of the decision log).
+- **«Мои курсы»** (entries 25 and 26 of the decision log): the list of the
+  courses at `/courses`, a card for each, those changed last first; a card
+  says where the course is — its goal still settled in the chat, or its
+  route before the first lesson — and opens the course where it opens.
+  «Новый курс» leads to the start screen while there is no dialog. The
+  panel's «Недавние» holds the same courses. With no course the page says
+  what a course is.
 - **The course's chat** (entry 29 of the decision log): one column of
   messages under the course's name and a field at the bottom. The tutor's
   answer comes in a stream, and the tutor asks through widgets, cards in the

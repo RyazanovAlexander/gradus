@@ -1,8 +1,8 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
-// 32): to create one with the learner's request, to read one and its route, to send the tutor a
-// message, to answer a widget, to confirm a draft of the goal, and to watch what happens in one. The
-// server answers in JSON, and an error as {"error": "…"}; it streams a course's events as
-// server-sent events.
+// 32): to list them, to create one with the learner's request, to read one and its route, to send
+// the tutor a message, to answer a widget, to confirm a draft of the goal, and to watch what happens
+// in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
+// as server-sent events.
 
 import type { Answer, GoalInput } from './widget';
 
@@ -60,6 +60,36 @@ export async function createCourse(request: string): Promise<Course> {
 /** Reads the course with the id. */
 export async function getCourse(id: string): Promise<Course> {
     return course(await fetch(`/api/courses/${encodeURIComponent(id)}`));
+}
+
+/**
+ * A course as the list of the courses gives it: the course, when its journal was last appended to,
+ * whether its route has a node, and whether its journal cannot be read — such a course is named by
+ * its id.
+ */
+export type ListedCourse = Course & { changed: string; routed: boolean; broken?: boolean };
+
+/** Reads the courses, those changed last first, as the server orders them. */
+export async function listCourses(): Promise<ListedCourse[]> {
+    const response = await fetch('/api/courses');
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(body) && body.every(isListed)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+function isListed(value: unknown): value is ListedCourse {
+    if (!isCourse(value)) {
+        return false;
+    }
+    const { changed, routed, broken } = value as Record<string, unknown>;
+    return (
+        typeof changed === 'string' &&
+        typeof routed === 'boolean' &&
+        (broken === undefined || typeof broken === 'boolean')
+    );
 }
 
 /**

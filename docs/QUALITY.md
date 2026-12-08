@@ -39,7 +39,7 @@ interface and starts gradus on 127.0.0.1.
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
-| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, its course's chat and its course's page with the mockup's, `draft/mockup/Start.dc.html`, `Main.dc.html` and `CourseHome.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat and its course's page with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html` and `CourseHome.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
@@ -57,16 +57,21 @@ it has no `npm`.
 the binary and of the mockup side by side in the same browser, at the size
 the mockup draws it at, its `$preview`, in each state it names. The start
 screen, against `Start.dc.html` at 1440 × 900: the start, the tooltip of
-each item of the rail, the panel open, an example chosen. The course's chat,
+each item of the rail, the panel open, an example chosen. «Мои курсы» with
+no course, against `Courses.dc.html` at 1440 × 900. The course's chat,
 against `Main.dc.html` at 1440 × 1340: the mockup's conversation, and a
 message typed in the field. The course's page, against `CourseHome.dc.html`
 at 1440 × 1060: the page of the same course once its goal is confirmed and
-its route built. For the chat and the page gradus is started with
-`-provider openai` against `tools/screens/tutor.mjs`, an OpenAI-compatible
-API on 127.0.0.1 with no package that answers in the mockup's words and
-builds the mockup's route, and with `-courses` in a temporary folder; the
-course is made from the start screen, the learner's message typed and the
-goal confirmed, as a learner does. No snapshot is
+its route built. «Мои курсы» with courses, against `CourseList.dc.html` at
+1440 × 900: a course still in its chat and the course with the route, the
+list and the panel open. Each screen is drawn by a gradus of its own, started
+with `-provider openai` against `tools/screens/tutor.mjs`, an
+OpenAI-compatible API on 127.0.0.1 with no package that answers in the
+mockup's words and builds the mockup's route, and with `-courses` in a
+temporary folder of its own; a course is made from the start screen, the
+learner's message typed and the goal confirmed, as a learner does. Before a
+snapshot the whole page is painted anew, so that both are drawn as a page
+drawn at once. No snapshot is
 kept: the mockup, served by `tools/mockup/`, is the reference. The page asks
 the network for nothing, so the mockup takes the system's font, as gradus
 does. The two must be the same to the pixel; where the owner decided that

@@ -102,11 +102,13 @@ How it is made:
 `just mockup-test` runs the tests of both; `just check` and CI run it too
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
-The start screen, the course's chat and the course's page are also the
-reference of a check: `just ci-web-mockup` draws `Start.dc.html`,
-`Main.dc.html` and `CourseHome.dc.html` beside gradus's start screen, chat
-and course's page, the chat with the mockup's conversation and the page with
-the mockup's route, and fails where a pixel differs, but for the departures the owner decided, which
+The start screen, «Мои курсы», the course's chat and the course's page are
+also the reference of a check: `just ci-web-mockup` draws `Start.dc.html`,
+`Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html` and
+`CourseHome.dc.html` beside gradus's start screen, list of courses with none
+and with two, chat and course's page, the chat with the mockup's
+conversation and the page with the mockup's route, and fails where a pixel
+differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
 any of these files is a change of what gradus must look like.
@@ -130,7 +132,9 @@ on:
 
 A card of «Мои курсы» opens the course's page; the card of a course whose
 goal is not confirmed yet opens its chat (entry 28), though the mockup has it
-lead to the page. «Мои курсы» and «Наборы» are reached from every screen by
+lead to the page. While there is no dialog, «Новый курс» of «Мои курсы»
+leads to the start screen, whose request creates a course: decided on
+2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached from every screen by
 the rail.
 
 ## The screens
@@ -297,8 +301,9 @@ The IDE is not built: entry 31 of [docs/DECISIONS.md](../../docs/DECISIONS.md)
 decided that the learner writes code in their own editor. Its place on the
 lesson's page — where the task's files lie, what replaces the terminal — is
 a departure from this screen, agreed with the owner when the lesson is
-built. So are the words that promise an IDE: «практика в IDE» of «Мои
-курсы» with no course, «IDE в браузере» of «Наборы». The widget of the
+built. So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
+«практика в IDE» of «Мои курсы» with no course says «практика в вашем
+редакторе», decided on 2026-12-08, entry 26. The widget of the
 lesson, «Проверить» and «Пропустить», and the chat beside it stand: entry 32
 decides what they record and call.
 
@@ -420,7 +425,9 @@ what is pulled to the clone of a repository; the same day entry 32 took the
 route and the lesson — the pages of the course and of a lesson, the whole
 graph, the graph built from the request's goal, «Проверить» and «Пропустить»
 — and with them four rows, and narrowed the row of the check by doing to the
-words that promise it.
+words that promise it; the same day entry 26 took those words, «Решения
+проверяются запуском, где это возможно» of «Мои курсы» with no course, and
+the row with them.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
@@ -428,7 +435,6 @@ words that promise it.
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
-| The screens promise «Решения проверяются запуском, а не на глаз» | Entry 32: a solution is run where it can be, and the verdict marked; one judged by eye stands, as «проверено на глаз», and every verdict is judged where there is no sandbox (entry 31) | entries 6 and 32; the words of «Мои курсы» with no course, agreed with the owner when the screen is built |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.
@@ -512,6 +518,9 @@ entry 7 holds.
     learner cannot install.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
+    - Decided on 2026-12-08, entry 26: until the lesson gives the current
+      node, the line says where the course is — «Цель уточняется в чате»
+      while it has no route, «Вы ещё не начинали» once it has one.
 12. **Not drawn:**
     - the verdict after «Проверить», which entry 32 decides but does not
       draw;

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // newStore is a store in a folder of courses that does not exist yet, inside the test's own.
@@ -429,5 +431,216 @@ func TestNothingIsKeptForAnIDThatNamesNoCourse(t *testing.T) {
 	}
 	if !s.Has(created.ID) {
 		t.Error("the course created is not there")
+	}
+}
+
+// call appends a call of the tool with its input and its result to the course's journal, as a call
+// of the model does, and returns the call's seq.
+func call(t *testing.T, s *Store, id, name, input string) int64 {
+	t.Helper()
+	entry, err := s.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: name, Input: json.RawMessage(input)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: entry.Seq, Text: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	return entry.Seq
+}
+
+func TestThereAreNoCoursesBeforeTheFirst(t *testing.T) {
+	s := newStore(t)
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Errorf("List = %#v, want an empty list", got)
+	}
+	if _, err := os.Stat(s.Dir()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("List made the folder of courses: %v", err)
+	}
+}
+
+func TestAListedCourseIsAsItsJournalSays(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, widget.Goal, `{"subject":"Профилирование кода на Go","why":"w","term":"t","finish":["f"]}`)
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"}]}`)
+	entries, err := s.Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := NewStore(s.Dir()).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Listed{
+		Course:  Course{ID: created.ID, Name: "Профилирование кода на Go", Created: created.Created},
+		Changed: entries[len(entries)-1].At,
+		Routed:  true,
+	}
+	if len(got) != 1 || got[0].ID != want.ID || got[0].Name != want.Name || !got[0].Created.Equal(want.Created) ||
+		!got[0].Changed.Equal(want.Changed) || !got[0].Routed || got[0].Broken {
+		t.Errorf("List = %+v, want %+v", got, want)
+	}
+}
+
+// write puts a journal with the lines into the course's folder of the id, as gradus writes one.
+func write(t *testing.T, s *Store, id string, lines ...string) {
+	t.Helper()
+	state := filepath.Join(s.Dir(), id, "state")
+	if err := os.MkdirAll(state, journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	content := strings.Join(lines, "\n")
+	if content != "" {
+		content += "\n"
+	}
+	if err := os.WriteFile(filepath.Join(state, "journal.jsonl"), []byte(content), journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// createdLine and sentLine are lines of a journal: the course created with the request, and a message.
+func createdLine(at, request string) string {
+	return `{"seq":1,"at":"` + at + `","by":"learner","type":"course.created","data":{"request":"` + request + `"}}`
+}
+
+func sentLine(at string) string {
+	return `{"seq":2,"at":"` + at + `","by":"learner","type":"message.sent","data":{"text":"Ещё"}}`
+}
+
+func TestTheCoursesAreListedTheOneChangedLastFirst(t *testing.T) {
+	s := newStore(t)
+	write(t, s, "2026-12-08-100000-aaaa", createdLine("2026-12-08T10:00:00Z", "A"), sentLine("2026-12-08T12:00:00Z"))
+	// Changed at the same time: the one created later first.
+	write(t, s, "2026-12-08-110000-bbbb", createdLine("2026-12-08T11:00:00Z", "B"))
+	write(t, s, "2026-12-08-090000-cccc", createdLine("2026-12-08T09:00:00Z", "C"), sentLine("2026-12-08T11:00:00Z"))
+	// Created and changed at the same time: by their ids, the later first.
+	write(t, s, "2026-12-08-080000-dddd", createdLine("2026-12-08T08:00:00Z", "D"))
+	write(t, s, "2026-12-08-080000-eeee", createdLine("2026-12-08T08:00:00Z", "E"))
+	// A course Create is still making: its journal has no entry yet.
+	write(t, s, "2026-12-08-130000-ffff")
+
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, each := range got {
+		names = append(names, each.Name)
+		if each.Broken || each.Routed {
+			t.Errorf("listed %+v, want a course read whole, with no route", each)
+		}
+	}
+	if strings.Join(names, " ") != "A B C E D" {
+		t.Errorf("List = %v, want A B C E D", names)
+	}
+	if !got[0].Created.Equal(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)) ||
+		!got[0].Changed.Equal(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)) {
+		t.Errorf("the first listed is %+v, want created at 10:00 and changed at 12:00", got[0])
+	}
+}
+
+func TestACourseThatCannotBeLookedAtIsListedBroken(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root looks into a folder whatever its mode")
+	}
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(s.Dir(), created.ID, "state")
+	if err := os.Chmod(state, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(state, journal.DirMode) })
+
+	got, err := NewStore(s.Dir()).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != created.ID || !got[0].Broken {
+		t.Errorf("List = %+v, want the course, broken", got)
+	}
+}
+
+func TestOnlyTheFoldersOfCoursesAreListed(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"notes", "2026-12-08-153012-ab", filepath.Join("2026-12-08-153012-eeee", "state")} {
+		if err := os.MkdirAll(filepath.Join(s.Dir(), dir), journal.DirMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(s.Dir(), "2026-12-08-153012-ffff"), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != created.ID {
+		t.Errorf("List = %+v, want the one course", got)
+	}
+}
+
+func TestACourseWhoseJournalCannotBeReadIsListedLast(t *testing.T) {
+	s := newStore(t)
+	s.now = func() time.Time { return time.Date(2026, 12, 7, 9, 0, 0, 0, time.Local) }
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"2026-12-08-153012-bbbb": `{"seq":1,"at":"2026-12-08T15:30:12+03:00","by":"learner","type":"message","data":{}}` + "\n",
+		"2026-12-08-153012-dddd": "{\n",
+		"2026-12-08-153012-eeee": `{"seq":1,"at":"2026-12-08T15:30:12+03:00","by":"learner","type":"course.created","data":{"request":"Go"}}` + "\n" +
+			`{"seq":2,"at":"2026-12-08T15:30:13+03:00","by":"model","type":"call.tool","data":1}` + "\n",
+	}
+	for id, content := range cases {
+		state := filepath.Join(s.Dir(), id, "state")
+		if err := os.MkdirAll(state, journal.DirMode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(state, "journal.jsonl"), []byte(content), journal.FileMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 4 || got[0].ID != created.ID || got[0].Broken {
+		t.Fatalf("List = %+v, want the course that can be read first, though it is older", got)
+	}
+	want := time.Date(2026, 12, 8, 15, 30, 12, 0, time.Local)
+	for _, each := range got[1:] {
+		if _, bad := cases[each.ID]; !bad || !each.Broken || each.Name != each.ID || each.Routed ||
+			!each.Created.Equal(want) || !each.Changed.Equal(want) {
+			t.Errorf("listed %+v, want a course by its id, broken, created and changed when its id says", each)
+		}
+	}
+}
+
+func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
+	s := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Dir()), journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.Dir(), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.List(); err == nil {
+		t.Errorf("List = %+v, want an error", got)
 	}
 }

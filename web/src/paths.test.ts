@@ -1,7 +1,7 @@
 // The paths of the interface's pages: what a path shows, and the path of each page of a course.
 import { describe, expect, it } from 'vitest';
 
-import { chatPath, coursePath, screenOf } from './paths';
+import { chatPath, coursePath, coursesPath, openingPath, screenOf } from './paths';
 
 describe('paths', () => {
     it('gives the page and the chat of a course, the id escaped into one segment', () => {
@@ -11,16 +11,23 @@ describe('paths', () => {
         expect(chatPath('a/b')).toBe('/courses/a%2Fb/chat');
     });
 
+    it('opens a course with a route at its page, one without at its chat, and one that cannot be read at its page', () => {
+        expect(openingPath({ id: 'a', routed: true })).toBe('/courses/a');
+        expect(openingPath({ id: 'a', routed: false })).toBe('/courses/a/chat');
+        expect(openingPath({ id: 'a', routed: false, broken: true })).toBe('/courses/a');
+    });
+
     it('takes the screen from the path, and the start screen from any other', () => {
+        expect(screenOf(coursesPath)).toEqual({ kind: 'courses' });
         expect(screenOf('/courses/2026-12-08-153012-k7f2')).toEqual({ kind: 'course', id: '2026-12-08-153012-k7f2' });
         expect(screenOf('/courses/a%2Fb/chat')).toEqual({ kind: 'chat', id: 'a/b' });
         for (const path of [
             '/',
-            '/courses',
             '/courses/',
             '/courses/a/b',
             '/courses/a/chat/x',
             '/x/courses/a',
+            '/x/courses',
             '/courses/%E0%A4%A',
             '/courses/%E0%A4%A/chat',
         ]) {

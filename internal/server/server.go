@@ -68,9 +68,9 @@ func Listen(port int) (net.Listener, error) {
 }
 
 // Handler answers the requests from the build of the interface embedded in the binary — its page
-// at /, at the page of each course, /courses/{id}, and at its chat, /courses/{id}/chat, the files
-// the page loads at /assets/ — and those of the interface on the courses, at /api/courses; 404 at
-// any other path.
+// at /, at the list of courses, /courses, at the page of each course, /courses/{id}, and at its
+// chat, /courses/{id}/chat, the files the page loads at /assets/ — and those of the interface on
+// the courses, at /api/courses; 404 at any other path.
 func Handler(tu *tutor.Tutor) http.Handler {
 	return handler(web.Dist(), tu)
 }

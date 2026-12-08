@@ -26,6 +26,14 @@ describe('App', () => {
         expect(html).not.toContain('start-title');
     });
 
+    it('opens «Мои курсы» at its path, in the frame', () => {
+        const html = renderToStaticMarkup(<App path="/courses" />);
+        expect(html).toContain('<nav aria-label="Разделы" class="rail">');
+        expect(html).toContain('<main class="courses">');
+        expect(html).toContain('aria-current="page"');
+        expect(html).not.toContain('start-title');
+    });
+
     it('takes nothing from another address', () => {
         expect(renderToStaticMarkup(<App path="/" />)).not.toMatch(/(?:https?:)?\/\//);
     });

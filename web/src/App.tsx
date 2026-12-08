@@ -1,8 +1,9 @@
 // The interface of gradus: the frame of the screens, with the rail and its panel, around the screen
-// of the page's path (paths.ts) — the page of a course, its chat, which the server gives only for a
-// course that is there, and the start screen at any other.
+// of the page's path (paths.ts) — «Мои курсы», the page of a course, its chat, which the server gives
+// only for a course that is there, and the start screen at any other.
 import { Chat } from './Chat';
 import { CoursePage } from './CoursePage';
+import { Courses } from './Courses';
 import { Frame } from './Frame';
 import { screenOf } from './paths';
 import { Start } from './Start';
@@ -11,8 +12,10 @@ export function App({ path }: { path: string }) {
     const screen = screenOf(path);
     // A screen of another course is another screen, with nothing of the one before.
     return (
-        <Frame>
-            {screen.kind === 'course' ? (
+        <Frame screen={screen}>
+            {screen.kind === 'courses' ? (
+                <Courses />
+            ) : screen.kind === 'course' ? (
                 <CoursePage key={screen.id} id={screen.id} />
             ) : screen.kind === 'chat' ? (
                 <Chat key={screen.id} id={screen.id} />

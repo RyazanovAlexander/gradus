@@ -355,3 +355,57 @@ func TestAMessageThatIsNotOneIsRefused(t *testing.T) {
 	}
 	answer(t, message(t, handler, created.ID, `{"text": "Ещё"}`, nil), http.StatusServiceUnavailable, &failure)
 }
+
+func TestTheCoursesAreListedWithTheirPage(t *testing.T) {
+	handler, store := courses(t)
+	var got []course.Listed
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusOK, &got)
+	if got == nil || len(got) != 0 {
+		t.Errorf("GET /api/courses with no course is %#v, want an empty list", got)
+	}
+
+	first, err := store.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := store.Create("Go с нуля")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusOK, &got)
+	// The order is the store's, and its tests hold it: two courses made at once may be changed in
+	// the same millisecond.
+	names := map[string]string{}
+	for _, each := range got {
+		if each.Routed || each.Broken || each.Changed.IsZero() {
+			t.Errorf("listed %+v, want a course read whole, with no route", each)
+		}
+		names[each.ID] = each.Name
+	}
+	if len(got) != 2 || names[first.ID] != "Профилирование" || names[second.ID] != "Go с нуля" {
+		t.Errorf("GET /api/courses is %+v, want the two courses", got)
+	}
+
+	want, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses"), "text/html; charset=utf-8"); !bytes.Equal(body, want) {
+		t.Errorf("/courses is not the page of the build:\n%s", body)
+	}
+}
+
+func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
+	handler, store := courses(t)
+	if err := os.MkdirAll(filepath.Dir(store.Dir()), journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.Dir(), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusInternalServerError, &got)
+	if got["error"] == "" {
+		t.Errorf("the answer is %v, want what failed", got)
+	}
+}

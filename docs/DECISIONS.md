@@ -684,6 +684,13 @@ README of the mockup, "What is open" and "Where the documents differ". On
 2026-12-08 entry 28 decided the request and the dialog, and entry 29 the
 finish, written down and confirmed, and the course's chat as a page.
 
+**Decided since by the owner, on 2026-12-08, when «Мои курсы» was built.**
+«Мои курсы» of the rail and of the panel lead to the list of the courses, at
+`/courses`; it is lit where the mockup lights it, on the list and on a
+course's page. «Недавние» of the panel holds every course, as the list
+orders them, each leading where the course opens, the one open lit. What
+the list shows and where it departs from the mockup is in entry 26.
+
 **Rejected.**
 
 - One panel of three tabs, Lesson, Dialog and Route, next to the editor
@@ -810,6 +817,43 @@ built:**
   another; no arrow to the finish from a node another builds on; the finish
   with the abilities of the goal, one a line. Each is left out in turn as
   before.
+
+**Decided since by the owner, on 2026-12-08, when «Мои курсы» was built:**
+
+- **«Мои курсы» is compared too**, in both its states, each at the mockup's
+  `$preview`, 1440 × 900: with no course, against `Courses.dc.html`; with
+  courses, against `CourseList.dc.html`, the list and the panel open. The
+  courses are two the comparison makes as a learner does: one from the
+  example «Профилирование и ускорение кода на Go», whose goal is still
+  settled in its chat, and after it the course of the chat's conversation,
+  its goal confirmed and its route built.
+- **Each screen is drawn by a gradus of its own**, with a folder of courses
+  of its own, so that the courses one screen makes are not seen on another,
+  and the list with no course has none. A state whose act draws the
+  mockup's screen anew, the panel opened, takes the departures' steps after
+  it. Before a snapshot the whole page is painted anew: once many changes
+  were made to a page, Chrome drew an edge of the rail a shade otherwise,
+  and not the same from one load to the next.
+- **What the list shows**, decided with it: a card for each course, those
+  changed last first, opening the course where it opens (entry 32). Its
+  second line and its icon say where the course is: «Цель уточняется в
+  чате» and the mockup's grey icon while the course has no route, «Вы ещё не
+  начинали» and its amber icon once it has one, until the lesson gives the
+  current node for «Вы здесь: «…»». «Новый курс» leads to the start screen,
+  whose request creates a course (entry 28), while there is no dialog. The
+  pinning, the search, the sorting and the menu of a course are not built:
+  «В архив» and «Удалить» are not decided (the mockup's README, "What is
+  open", 3). With no course, the points say «Короткая теория и сразу
+  практика в вашем редакторе» (entry 31) and «Решения проверяются запуском,
+  где это возможно» (entry 32).
+- **The departures of «Мои курсы»**: «Наборы» on the rail and in the panel,
+  as on the other screens, which now draw «Мои курсы» as the mockup does;
+  with no course, the dialog «Новый курс» not there and the two points
+  above; with courses, no search and no sorting, one grid of cards with no
+  sections, no pinning and no menu, the two courses the comparison makes and
+  not the mockup's three, their names the subject of the goal and the
+  request (entry 28), «Вы ещё не начинали», and «Недавние» with every
+  course. Each is left out in turn as before.
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 

@@ -3,11 +3,12 @@
 // be the same to the pixel. The mockup is the reference as it is in draft/mockup/, served by
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
-// The screens are the start screen, the course's chat and the course's page. The chat's conversation
-// is the mockup's: gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the
-// mockup's words and calls its tools for the mockup's widgets, and the learner's words and answers
-// are given as the mockup has them; once the goal is confirmed, the tutor builds the mockup's route,
-// and the chat opens the course's page.
+// The screens are the start screen, «Мои курсы» with no course and with courses, the course's chat
+// and the course's page. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs,
+// an OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
+// widgets, and the learner's words and answers are given as the mockup has them; once the goal is
+// confirmed, the tutor builds the mockup's route, and the chat opens the course's page. Each screen
+// is drawn by a gradus of its own, so that the courses one makes are not seen on another.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
 // the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
@@ -36,11 +37,11 @@ export const OUT = path.resolve(HERE, '../../.screens');
 /** A point with nothing under it, in a page of the size: the pointer waits there, so it lights nothing it should not. */
 const away = (viewport) => ({ x: viewport.width - 1, y: viewport.height - 1 });
 
-/** «Мои курсы» and «Наборы» have no screens yet: on the rail they are drawn in the secondary colour. */
+/** «Наборы» has no screen yet: on the rail it is drawn in the secondary colour. */
 const railColour = (seen) => ({
-    name: '«Мои курсы» and «Наборы» on the rail in the secondary colour',
+    name: '«Наборы» on the rail in the secondary colour',
     seen,
-    css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { color: #a3abb6 !important; }',
+    css: 'nav a[aria-label="Наборы"] { color: #a3abb6 !important; }',
 });
 
 const FIELD = 'Что и зачем вы хотите изучить';
@@ -73,10 +74,10 @@ function example(label, request) {
 /**
  * The start screen, draft/mockup/Start.dc.html, against gradus's page at /.
  *
- * Its departures, each a style laid over the mockup, with the state it is seen in: «Мои курсы» and
- * «Наборы», on the rail and in the panel, have no screens yet: they are drawn in the secondary
- * colour, with no highlight under the pointer. «Начать курс» has nothing to send while the field is
- * empty: it is drawn muted then, not amber.
+ * Its departures, each a style laid over the mockup, with the state it is seen in: «Наборы», on the
+ * rail and in the panel, has no screen yet: it is drawn in the secondary colour, with no highlight
+ * under the pointer. «Начать курс» has nothing to send while the field is empty: it is drawn muted
+ * then, not amber.
  *
  * Its states, what is done to the page before its snapshot: `mockup`, where there is one, is a
  * departure of the owner's, done to the mockup alone after `act`.
@@ -89,14 +90,14 @@ export const START = {
     departures: [
         railColour('the start'),
         {
-            name: '«Мои курсы» and «Наборы» on the rail with no highlight under the pointer',
-            seen: 'the tooltip of «Мои курсы»',
-            css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { background: transparent !important; }',
+            name: '«Наборы» on the rail with no highlight under the pointer',
+            seen: 'the tooltip of «Наборы»',
+            css: 'nav a[aria-label="Наборы"] { background: transparent !important; }',
         },
         {
-            name: '«Мои курсы» and «Наборы» in the panel in the secondary colour',
+            name: '«Наборы» in the panel in the secondary colour',
             seen: 'the panel open',
-            css: 'nav a[href="CourseList.dc.html"]:not([aria-label]), nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
+            css: 'nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
         },
         {
             name: '«Начать курс» muted, not amber, while the field is empty',
@@ -156,9 +157,9 @@ async function converse(page, url) {
  * which the learner answers with the mockup's steps; the tutor's answer to the scale; the learner's
  * message; the tutor's words, its draft of the goal and its ready replies.
  *
- * Its departures, each seen in the conversation: «Мои курсы» and «Наборы» on the rail, as on the
- * start screen. A scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup
- * leaves out: a step adds it to the mockup, since no style adds a text. The line «Набор» of «Цель
+ * Its departures, each seen in the conversation: «Наборы» on the rail, as on the start screen. A
+ * scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup leaves out: a step
+ * adds it to the mockup, since no style adds a text. The line «Набор» of «Цель
  * курса» is not drawn while there are no kits (entry 29). The course's name is the subject of its
  * goal's draft (entry 28), which says more than the mockup's name: a step. The conversation is taller
  * than the mockup's window, and gradus follows it to its end, the newest message in sight and the
@@ -252,6 +253,17 @@ export const CHAT = {
     ],
 };
 
+/**
+ * The conversation of the chat had in gradus at `url`, then the goal confirmed: the tutor builds the
+ * mockup's route, and the chat opens the course's page by itself.
+ */
+async function route(page, url) {
+    await converse(page, url);
+    await page.getByRole('button', { name: 'Подтвердить и построить маршрут', exact: true }).click();
+    await page.waitForURL(/\/courses\/[^/]+$/);
+    await page.getByRole('region', { name: 'Маршрут курса' }).waitFor();
+}
+
 /** The nodes the mockup draws «подтверждено делом» and «вы здесь», which verdicts and the lesson give. */
 const PROVEN = ['Горутины и планировщик', 'Каналы и select', 'context и отмена', 'Модель памяти и гонки данных'];
 
@@ -266,10 +278,10 @@ const say = (selector, text) => async (page) => {
  * The course's page, draft/mockup/CourseHome.dc.html, against gradus's page of the course whose
  * conversation the chat had, once its goal is confirmed and the tutor has built the mockup's route.
  *
- * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: «Мои
- * курсы» and «Наборы» on the rail, as on the other screens, «Мои курсы» not lit; the course's name
- * the subject of the goal; the goal its «зачем» as it is; «Чат с тьютором» under it; the block of the
- * lesson before the first lesson, «Продолжить урок» muted; the nodes that verdicts and the lesson
+ * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: «Наборы»
+ * on the rail, as on the other screens; the course's name the subject of the goal; the goal its
+ * «зачем» as it is; «Чат с тьютором» under it; the block of the lesson before the first lesson,
+ * «Продолжить урок» muted; the nodes that verdicts and the lesson
  * make «подтверждено делом» and «вы здесь» drawn as nodes ahead, and counted so; a title too long
  * for its node cut at its end, on one line — the mockup's fit in its font, Inter, and two of them
  * not in the system's —; «добавлен» on a node added from another; no arrow to the finish from a node
@@ -290,10 +302,7 @@ export const PAGE = {
         try {
             const page = await context.newPage();
             await offline(page, url);
-            await converse(page, url);
-            await page.getByRole('button', { name: 'Подтвердить и построить маршрут', exact: true }).click();
-            await page.waitForURL(/\/courses\/[^/]+$/);
-            await page.getByRole('region', { name: 'Маршрут курса' }).waitFor();
+            await route(page, url);
             return page.url();
         } finally {
             await context.close();
@@ -301,11 +310,6 @@ export const PAGE = {
     },
     departures: [
         railColour('the page'),
-        {
-            name: '«Мои курсы» on the rail not lit',
-            seen: 'the page',
-            css: 'nav a[aria-label="Мои курсы"] { background: transparent !important; }',
-        },
         {
             name: 'the subject of the goal as the course’s name',
             seen: 'the page',
@@ -426,8 +430,194 @@ export const PAGE = {
     states: [{ name: 'the page', act: async () => {} }],
 };
 
+/** The page of «Мои курсы» of the gradus at `url`. */
+const list = (url) => new URL('courses', url).href;
+
+/** Opens the panel and waits for its third link: in the mockup a course of «Недавние», in gradus the second. */
+const openPanel = async (page, viewport) => {
+    await page.getByLabel('Открыть панель', { exact: true }).click();
+    await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
+    await page.locator('nav').getByRole('link').nth(2).waitFor();
+    await page.mouse.move(away(viewport).x, away(viewport).y);
+};
+
+/**
+ * «Мои курсы» with no course, draft/mockup/Courses.dc.html, against gradus's list of courses at
+ * /courses, in a gradus with none.
+ *
+ * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: «Наборы» on the
+ * rail, as on the other screens; the dialog «Новый курс», which the mockup draws
+ * open, not there — «Новый курс» leads to the start screen; the points that promise practice in an
+ * IDE and a check by running say practice in the learner's editor (entry 31) and a check by running
+ * where it can be run (entry 32).
+ */
+export const EMPTY = {
+    name: '«Мои курсы» with no course',
+    mockup: 'Courses.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: (page) =>
+        page
+            .getByRole('heading', { level: 2, name: 'Курс — это разговор с тьютором и маршрут к вашей цели' })
+            .waitFor(),
+    prepare: async (_browser, url) => list(url),
+    departures: [
+        railColour('the list with no course'),
+        {
+            name: 'the dialog «Новый курс» not there',
+            seen: 'the list with no course',
+            step: async (page) => {
+                await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
+                await page.getByRole('dialog').waitFor({ state: 'detached' });
+            },
+        },
+        {
+            name: 'the points of practice and of the check as entries 31 and 32 have them',
+            seen: 'the list with no course',
+            step: async (page) => {
+                await page.getByText('Короткая теория и сразу практика в IDE', { exact: true }).evaluate((point) => {
+                    point.textContent = 'Короткая теория и сразу практика в вашем редакторе';
+                });
+                await page
+                    .getByText('Решения проверяются запуском, а не на глаз', { exact: true })
+                    .evaluate((point) => {
+                        point.textContent = 'Решения проверяются запуском, где это возможно';
+                    });
+            },
+        },
+    ],
+    // Its panel, with no course, is the start screen's: compared there.
+    states: [{ name: 'the list with no course', act: async () => {} }],
+};
+
+/** The request of the course still in its chat, made from the start screen's example. */
+const PROFILING = 'Научи меня профилировать и ускорять код на Go.';
+
+/**
+ * «Мои курсы» with courses, draft/mockup/CourseList.dc.html, against gradus's list of the courses
+ * the comparison makes: one from the example «Профилирование и ускорение кода на Go», whose goal is
+ * still settled in its chat, and after it the course of the chat's conversation, its goal confirmed
+ * and its route built, so changed last and listed first.
+ *
+ * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: «Наборы» on the
+ * rail and in the panel; no search and no sorting; one grid of cards, with no sections, no pinning
+ * and no menu of a course; the two courses the comparison makes, not the mockup's three; their names
+ * the subject of the goal and the request (entry 28); «Вы ещё не начинали» on the course with a route
+ * until the lesson gives the current node; «Недавние» with every course.
+ */
+export const COURSES = {
+    name: '«Мои курсы» with courses',
+    mockup: 'CourseList.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: (page) => page.getByRole('link', { name: /Цель уточняется в чате/ }).waitFor(),
+    prepare: async (browser, url) => {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await offline(page, url);
+            await page.goto(url);
+            await page.getByRole('button', { name: 'Профилирование и ускорение кода на Go', exact: true }).click();
+            await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
+            await page.getByText(ANSWERS[0], { exact: true }).waitFor();
+            await page.locator('input[aria-disabled="false"]').waitFor();
+            await route(page, url);
+            return list(url);
+        } finally {
+            await context.close();
+        }
+    },
+    departures: [
+        railColour('the list'),
+        {
+            name: '«Наборы» in the panel in the secondary colour',
+            seen: 'the panel open',
+            css: 'nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
+        },
+        {
+            name: 'no search and no sorting',
+            seen: 'the list',
+            css: 'button[aria-label="Поиск по курсам"], button[aria-label="Сортировка"] { display: none !important; }',
+        },
+        {
+            name: 'one grid of cards, with no sections, no pinning and no menu',
+            seen: 'the list',
+            step: async (page) => {
+                await page.locator('main').evaluate((main) => {
+                    const [pinned, rest] = main.querySelectorAll('section');
+                    const grid = pinned.querySelector('div');
+                    const card = rest.querySelector('a');
+                    // The pinned card is its link alone, drawn as any other card.
+                    const held = grid.firstElementChild;
+                    const link = held.querySelector('a');
+                    link.style.cssText = card.style.cssText;
+                    held.replaceWith(link);
+                    grid.append(...rest.querySelectorAll('a'));
+                    rest.remove();
+                    pinned.querySelector('h2').remove();
+                });
+            },
+        },
+        {
+            name: 'the two courses the comparison makes, not the mockup’s three',
+            seen: 'the list',
+            step: async (page) => {
+                await page.getByRole('link', { name: /Go с нуля/ }).evaluate((card) => card.remove());
+            },
+        },
+        {
+            name: 'the names of the courses the subject of the goal and the request',
+            seen: 'the list',
+            step: async (page, names) => {
+                await page.locator('main').evaluate((main, [subject, request]) => {
+                    for (const name of main.querySelectorAll('a span[style*="font-weight: 500"]')) {
+                        if (name.textContent === 'Конкурентность в Go') {
+                            name.textContent = subject;
+                        } else if (name.textContent === 'Профилирование кода на Go') {
+                            name.textContent = request;
+                        }
+                    }
+                }, names);
+            },
+            arg: [GOAL.subject, PROFILING],
+        },
+        {
+            name: '«Вы ещё не начинали» on the course with a route, before its first lesson',
+            seen: 'the list',
+            step: async (page) => {
+                await page.getByText('Вы здесь: «Модель памяти и гонки данных»', { exact: true }).evaluate((line) => {
+                    line.textContent = 'Вы ещё не начинали';
+                });
+            },
+        },
+    ],
+    states: [
+        { name: 'the list', act: async () => {} },
+        {
+            name: 'the panel open',
+            act: openPanel,
+            // Opening the panel draws the mockup's screen anew: the departures' steps are done after it.
+            redraws: true,
+            // «Недавние» holds every course, each by its name, as the list has them: the mockup's one
+            // course, renamed, and the other after it.
+            mockup: async (page) => {
+                await page
+                    .locator('nav')
+                    .getByRole('link', { name: 'Конкурентность в Go', exact: true })
+                    .evaluate(
+                        (link, [subject, request]) => {
+                            link.textContent = subject;
+                            const other = link.cloneNode();
+                            other.textContent = request;
+                            link.after(other);
+                        },
+                        [GOAL.subject, PROFILING],
+                    );
+            },
+        },
+    ],
+};
+
 /** The screens compared. */
-export const SCREENS = [START, CHAT, PAGE];
+export const SCREENS = [START, EMPTY, CHAT, PAGE, COURSES];
 
 /** The style that lays the departures over the mockup. */
 export function style(departures) {
@@ -559,9 +749,27 @@ export async function offline(page, origin) {
 }
 
 /**
+ * Paints the whole page anew, the background of its root changed for two frames and changed back:
+ * once many changes have been made to a page, Chrome may draw what they left untouched with edges
+ * smoothed a shade otherwise than a page drawn at once, and not the same from one load to the next.
+ * Painted whole, both snapshots are drawn as a page drawn at once.
+ */
+async function repaint(page) {
+    await page.evaluate(async () => {
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const root = document.documentElement;
+        root.style.backgroundColor = 'rgb(1, 2, 3)';
+        await frames();
+        root.style.backgroundColor = '';
+        await frames();
+    });
+}
+
+/**
  * The snapshot of `screen` at `url` in `state`, a PNG, at the size of the screen. `style` is laid
- * over the page once it is drawn, and `steps` are done to it then; `mockup` says whether the page
- * is the mockup, which takes the state's step of its own.
+ * over the page once it is drawn, and `steps` are done to it then — or, for a state that `redraws`
+ * the screen, after its `act`, which would draw the mockup anew without them; `mockup` says whether
+ * the page is the mockup, which takes the state's step of its own.
  */
 export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
     const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
@@ -579,16 +787,25 @@ export async function shoot(browser, url, screen, state, { style, steps = [], mo
                 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
             }, style);
         }
-        for (const step of steps) {
-            await step(page);
+        const depart = async () => {
+            for (const step of steps) {
+                await step(page);
+            }
+        };
+        if (!state.redraws) {
+            await depart();
         }
         const { x, y } = away(screen.viewport);
         await page.mouse.move(x, y);
         await state.act(page, screen.viewport);
+        if (state.redraws) {
+            await depart();
+        }
         if (mockup && state.mockup) {
             await state.mockup(page);
         }
         await page.evaluate(() => document.fonts.ready);
+        await repaint(page);
         return await page.screenshot({ caret: 'hide', animations: 'disabled' });
     } finally {
         await context.close();

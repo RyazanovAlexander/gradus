@@ -4,19 +4,19 @@
 // route to the finish, from top to bottom (graph.ts). The route is the model's, as the projection of
 // the journal keeps it (DECISIONS.md, entry 32); the page only draws it.
 //
-// Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entries 26 and 32):
-// «Мои курсы» has no screen yet, so its way back is drawn and does nothing; a link «Чат с тьютором»
-// under the goal leads back to the chat the course began in; the goal is its «зачем» as it is; until
-// there is a lesson, the block of the lesson says so and «Продолжить урок» is muted; a node added
-// from another is «добавлен», since gradus does not know whether a gap or a question added it; the
-// finish is «Финиш: что вы будете уметь» with the abilities of the goal, one a line.
+// Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entries 26 and 32): a
+// link «Чат с тьютором» under the goal leads back to the chat the course began in; the goal is its
+// «зачем» as it is; until there is a lesson, the block of the lesson says so and «Продолжить урок» is
+// muted; a node added from another is «добавлен», since gradus does not know whether a gap or a
+// question added it; the finish is «Финиш: что вы будете уметь» with the abilities of the goal, one
+// a line.
 import { useEffect, useId, useState } from 'react';
 
 import './course.css';
 import { type Course, CourseNotFound, getCourse, getRoute, type Route } from './api';
 import { type Box, counts, type Kind, layout } from './graph';
 import { AddedIcon, BackIcon, ForwardIcon, SaidIcon } from './icons';
-import { chatPath, type Open } from './paths';
+import { chatPath, coursesPath, type Open } from './paths';
 
 type State =
     | { kind: 'loading' }
@@ -87,10 +87,10 @@ export function CoursePage({
         <main className="course">
             <div className="course-column">
                 <div className="course-head">
-                    <button type="button" className="course-back" aria-disabled="true">
+                    <a className="course-back" href={coursesPath}>
                         <BackIcon />
                         <span>Мои курсы</span>
-                    </button>
+                    </a>
                     {state.kind === 'ready' && (
                         <>
                             <h1 className="course-title">{state.course.name}</h1>
