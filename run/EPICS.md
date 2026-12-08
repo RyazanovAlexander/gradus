@@ -6,7 +6,7 @@ The epics that are not taken yet ([RUN.md](../RUN.md), "Epics").
   order the epics are taken in, until the owner decides otherwise.
 - Read when the next epic is chosen and planned, not by each task. Once an
   epic is split into tasks, they go to `RUN.md` and its row leaves.
-- Numbers are not reused: next — E3.
+- Numbers are not reused: next — E4.
 
 ## Epics for later
 
