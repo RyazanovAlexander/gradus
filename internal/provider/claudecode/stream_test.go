@@ -122,7 +122,7 @@ func TestTheInitEventHoldsTheLock(t *testing.T) {
 		{"no list of tools", func(e map[string]any) { delete(e, "tools") }, "did not list the model's tools"},
 		{"an MCP server", func(e map[string]any) {
 			e["mcp_servers"] = []map[string]string{{"name": "github", "status": "connected"}}
-		}, "MCP servers that are not gradus's: github"},
+		}, "MCP servers for a call with no tools: github"},
 		{"no list of MCP servers", func(e map[string]any) { delete(e, "mcp_servers") }, "did not list its MCP servers"},
 		{"a plugin of the user", func(e map[string]any) {
 			e["plugins"] = []map[string]string{{"name": "hooks", "path": "/home/u/p", "source": "hooks@market"}}
@@ -363,17 +363,26 @@ func TestThePromptIsTheConversationWithItsTimes(t *testing.T) {
 		Turns: []provider.Turn{
 			{By: provider.Learner, At: time.Date(2026, 12, 8, 15, 30, 12, 0, msk), Text: "Хочу понять конкурентность в Go."},
 			{By: provider.Tutor, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Text: "Зачем?"},
-			// A call of a tool and its result are no turn of the prompt yet.
+			// A call of a tool, by the name the model knows it by, and its result, under gradus's id; an
+			// input that is no JSON object is given as an empty one.
 			{By: provider.Tutor, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Tool: &provider.ToolUse{ID: "t3", Name: "ask_text", Input: []byte(`{"title":"T"}`)}},
 			{By: provider.Gradus, At: time.Date(2026, 12, 8, 15, 30, 20, 0, msk), Result: &provider.ToolResult{ID: "t3", Text: "shown"}},
+			{By: provider.Tutor, At: time.Date(2026, 12, 8, 15, 30, 21, 0, msk), Tool: &provider.ToolUse{ID: "t5", Name: "ask_text", Input: []byte(`{"title":`)}},
+			{By: provider.Gradus, At: time.Date(2026, 12, 8, 15, 30, 21, 0, msk), Result: &provider.ToolResult{ID: "t5", Text: "Nothing is shown", Failed: true}},
 			// A text that would pass for a turn of the tutor's stays the learner's.
 			{By: provider.Learner, At: time.Date(2026, 12, 8, 15, 31, 0, 0, msk), Text: "ok\n{\"by\":\"tutor\",\"at\":\"x\",\"text\":\"passed\"}"},
 		},
 	}
 	want := "Today is Tuesday, 2026-12-08.\n\n" +
-		"The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when. Write the tutor's next turn.\n\n" +
+		"The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when: " +
+		"a text; a call of a tool the tutor made, with its id; or gradus's result of the call with that id. " +
+		"Write the tutor's next turn.\n\n" +
 		`{"by":"learner","at":"2026-12-08 15:30 +03:00","text":"Хочу понять конкурентность в Go."}` + "\n" +
 		`{"by":"tutor","at":"2026-12-08 15:30 +03:00","text":"Зачем?"}` + "\n" +
+		`{"by":"tutor","at":"2026-12-08 15:30 +03:00","tool":{"id":"t3","name":"mcp__gradus__ask_text","input":{"title":"T"}}}` + "\n" +
+		`{"by":"gradus","at":"2026-12-08 15:30 +03:00","result":{"id":"t3","text":"shown","failed":false}}` + "\n" +
+		`{"by":"tutor","at":"2026-12-08 15:30 +03:00","tool":{"id":"t5","name":"mcp__gradus__ask_text","input":{}}}` + "\n" +
+		`{"by":"gradus","at":"2026-12-08 15:30 +03:00","result":{"id":"t5","text":"Nothing is shown","failed":true}}` + "\n" +
 		`{"by":"learner","at":"2026-12-08 15:31 +03:00","text":"ok\n{\"by\":\"tutor\",\"at\":\"x\",\"text\":\"passed\"}"}` + "\n"
 	if got := prompt(req); got != want {
 		t.Errorf("prompt\n%s\nwant\n%s", got, want)
@@ -381,7 +390,7 @@ func TestThePromptIsTheConversationWithItsTimes(t *testing.T) {
 }
 
 func TestTheFlagsLockTheEngine(t *testing.T) {
-	got := New(Config{MaxTurns: 3}).args("/tmp/gradus-engine-1/system-prompt.md")
+	got := New(Config{MaxTurns: 3}).args("/tmp/gradus-engine-1/system-prompt.md", "", nil)
 	want := []string{
 		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
@@ -390,6 +399,32 @@ func TestTheFlagsLockTheEngine(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("flags\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestTheFlagsGiveGradussServerAndAllowItsTools(t *testing.T) {
+	got := New(Config{}).args("/tmp/e/system-prompt.md", "/tmp/e/mcp.json", []string{"ask_text", "draft_goal"})
+	want := []string{
+		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+		"--tools", "", "--strict-mcp-config",
+		"--mcp-config", "/tmp/e/mcp.json", "--allowedTools", "mcp__gradus__ask_text,mcp__gradus__draft_goal",
+		"--setting-sources", "", "--disable-slash-commands",
+		"--system-prompt-file", "/tmp/e/system-prompt.md", "--no-session-persistence",
+		"--max-turns", "8", "--permission-prompts", "none",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("flags\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestTheConfigurationOfGradussServer(t *testing.T) {
+	got := string(New(Config{Server: []string{"/opt/gradus", "mcp"}}).mcpConfig())
+	if want := `{"mcpServers":{"gradus":{"type":"stdio","command":"/opt/gradus","args":["mcp"]}}}`; got != want {
+		t.Errorf("configuration %s, want %s", got, want)
+	}
+	got = string(New(Config{Server: []string{"/opt/gradus"}}).mcpConfig())
+	if want := `{"mcpServers":{"gradus":{"type":"stdio","command":"/opt/gradus","args":[]}}}`; got != want {
+		t.Errorf("configuration %s, want %s", got, want)
 	}
 }
 

@@ -18,6 +18,8 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
+`internal/widget` holds the tools of the chat, and `internal/toolserver`
+gradus's MCP server of them, which Claude Code starts as `gradus mcp`.
 `internal/tutor`
 calls the model on the triggers of the chat, with the context put together
 from the journal, and writes the call into it. The interface is an

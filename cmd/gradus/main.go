@@ -4,6 +4,9 @@
 // -provider names: the learner's own Claude Code by default, or an API — OpenAI-compatible or of
 // Anthropic's messages — at -base-url, asking for -model, with the key of GRADUS_API_KEY if the
 // API needs one.
+//
+// `gradus mcp` is gradus's MCP server of the chat's tools, over stdio, which Claude Code starts by
+// itself; the learner never runs it.
 package main
 
 import (
@@ -47,6 +50,9 @@ func coursesDir(flagged string) (string, error) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == toolsCommand {
+		os.Exit(serveTools(context.Background(), os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -89,6 +95,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "gradus: -port takes a number from 0 to 65535, not %d\n", *port)
 		return exitUsage
 	}
+	// Claude Code is given gradus's tools by this very program, which it starts as gradus's MCP
+	// server: gradus mcp.
+	var self string
+	if *providerFlag == claudecode.Name {
+		var err error
+		if self, err = os.Executable(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "gradus: its own program, which Claude Code starts as the server of gradus's tools, is not found: %v\n", err)
+			return exitError
+		}
+	}
 	// The key is read here, by the name gradus gives it, and passed to the adapter: nothing else
 	// reads the environment for it (entry 27).
 	model, using, err := chooseProvider(choice{
@@ -96,6 +112,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		baseURL: *baseURLFlag,
 		model:   *modelFlag,
 		key:     strings.TrimSpace(os.Getenv(api.KeyEnv)),
+		self:    self,
 	})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)

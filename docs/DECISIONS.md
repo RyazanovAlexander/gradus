@@ -333,6 +333,16 @@ TypeScript too. They came on 2026-12-07 with the interface's packages, all
 but the check of the licenses of `package-lock.json`, which came the same day
 after them, with a `NOTICE` of the npm packages the binary is built from.
 
+**Amended by the owner on 2026-12-08**, when the first Go module came into
+the binary with the MCP SDK (entry 27): `NOTICE` names the Go libraries the
+binary is built from too, before the npm packages, each with its version, its
+license and the text of its license file, from the report of go-licenses on
+`cmd/gradus` — the tool that checks their licenses already —, made for
+linux/amd64 on every machine, so that `NOTICE` does not depend on the one it
+is made on. `ci-web-licenses` holds it up to date, as it does the npm part.
+Rejected: leaving the Go modules out of `NOTICE` until gradus is offered to
+others — their licenses ask for their notice wherever the binary goes.
+
 **Rejected.** Calling NovaTrail's shared workflows, which this setup is
 modelled on: the repository stands under no brand (entry 18) and would follow
 another project's releases. Its checks that have nothing to hold here: the
@@ -934,6 +944,51 @@ built:**
 - **The tools** are sent as the format names them — `tools` of `function`s
   with `parameters`, or `tools` with `input_schema` —, each schema as it is,
   and not at all for a request with none.
+
+**Decided since by the owner, on 2026-12-08, when gradus's tools reached
+Claude Code:**
+
+- **gradus's MCP server is gradus itself**, `gradus mcp`, which Claude Code
+  starts over stdio: the binary's own path, from `os.Executable`, in a
+  configuration written for the call, `mcp.json`, `0600`, in the folder of
+  the call beside the system prompt, outside the empty directory Claude Code
+  runs in. The server is named `gradus` there, and serves the chat's tools,
+  each schema as it is, with the same `Run` as an API's loop: their input is
+  checked by gradus's own check, not the SDK's, and a refused input is a
+  result with `isError`, not a fault of the protocol. It lives in Claude
+  Code's group of processes and is killed with it. The server's process is
+  given Claude Code's environment, which gradus chose. Rejected: HTTP on
+  127.0.0.1 — a port that every process of the machine can reach, the
+  engine's proxy variables, which may send a request to 127.0.0.1 through
+  the proxy, and a server to keep alive for each call; a relay from stdio to
+  a socket served inside gradus — two parts for one.
+- **The flags of a call with tools** add `--mcp-config` with that file and
+  `--allowedTools` naming each tool, `mcp__gradus__<tool>`, joined by
+  commas; `--tools ""` and `--strict-mcp-config` stay. A call with no tools
+  is given neither, as before.
+- **The check of `init`** for a call with tools: the model's tools are
+  exactly `mcp__gradus__<tool>` for each tool of the request, none more and
+  none fewer; the MCP servers are exactly one, `gradus`, `connected`. Any
+  other tool, any other server, gradus's server missing, listed twice or in
+  another state stops the call, `locked`, with the reason: a server that
+  serves other tools than the request's, such as a gradus replaced on disk
+  while it runs, among them. A call with no tools still takes no tool and no
+  server. A call with tools and no command of the server starts nothing.
+- **The calls and their results** come from the stream: each `tool_use`
+  block of a message of the model is `ToolUse`, its text before it given
+  first as its own message, by the name without `mcp__gradus__`; each
+  `tool_result` block of a message of the user's side is `ToolResult`, under
+  the id of its call, its text — the content as a text, or its text blocks,
+  a line each — and `is_error` as whether it failed. The adapter makes up no
+  result: a call left without one fails the call of the model (entry 29). A
+  text of spaces alone is no message, and a call that gave neither a message
+  nor a call of a tool ends `failed`, as with an API.
+- **The history in the prompt** gives a call of a tool and its result as
+  turns, one line of JSON each, as the texts are: the tutor's
+  `{"tool": {"id", "name", "input"}}`, by gradus's id, `t` and the `seq`, and
+  by the name the model knows the tool by, `mcp__gradus__<tool>`; gradus's
+  `{"result": {"id", "text", "failed"}}`. An input that is no JSON object is
+  given as `{}`, as with an API.
 
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in

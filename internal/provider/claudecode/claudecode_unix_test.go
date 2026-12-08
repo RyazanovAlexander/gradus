@@ -42,6 +42,7 @@ cat > '%[2]s/stdin'
 previous=
 for argument in "$@"; do
     if [ "$previous" = --system-prompt-file ]; then cat "$argument" > '%[2]s/system'; fi
+    if [ "$previous" = --mcp-config ]; then cat "$argument" > '%[2]s/mcp'; fi
     previous=$argument
 done
 %[3]s
@@ -125,7 +126,7 @@ func TestACallRunsClaudeCodeLockedInAFolderOfItsOwn(t *testing.T) {
 	}
 
 	args := strings.Split(strings.TrimSuffix(readOut(t, out, "args"), "\n"), "\n")
-	if want := e.args(filepath.Join(root, systemFile)); !slices.Equal(args, want) {
+	if want := e.args(filepath.Join(root, systemFile), "", nil); !slices.Equal(args, want) {
 		t.Errorf("arguments\n%q\nwant\n%q", args, want)
 	}
 	if system := readOut(t, out, "system"); system != request().System {
@@ -375,6 +376,7 @@ func TestEventsComeAsTheyAreWritten(t *testing.T) {
 	second := strings.Replace(first, "one", "two", 1)
 	body := "head -n 1 '" + mustAbs(t, "testdata/answer.jsonl") + "'; echo '" + first + "'; " +
 		"while [ ! -f '" + dir + "/seen' ]; do sleep 0.01; done; echo '" + second + "'; " +
+		"echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"onetwo\"}]}}'; " +
 		"tail -n 1 '" + mustAbs(t, "testdata/answer.jsonl") + "'"
 	binary, _ := stub(t, "exit 1", body)
 	var texts []string

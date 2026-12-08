@@ -168,7 +168,8 @@ The agent loop is the only place where the model runs.
 - **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
   engine — the learner's Claude Code by default, or Codex if its tools can
   be locked — started one process per call, locked to gradus's tools, which
-  it reaches through an MCP server of gradus; or an API adapter on
+  it reaches through gradus's MCP server — gradus itself, which the engine
+  starts as `gradus mcp` over stdio; or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
   llama.cpp) or Anthropic's messages. The learner chooses by flags —
   `-provider`, `-base-url`, `-model` — with the key of an API in

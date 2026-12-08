@@ -34,7 +34,7 @@ interface and starts gradus on 127.0.0.1.
 | `ci-test` | `go test -race`, with the coverage of every package written to `coverage/go.out` | a test fails or the race detector reports |
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
 | `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
-| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
+| `ci-web-licenses` | the check of `tools/licenses/` over every package of `package-lock.json`, the tools of development too, and over `NOTICE`, with the report of go-licenses on `cmd/gradus` | a package's license expression is not satisfied by `ALLOWED_LICENSES` — one license of an OR, every license of an AND — and [licenses.json](../licenses.json) does not except the package with that very license, or does and the binary is built from it; a package names no license; `NOTICE` is not what `just notice` would write |
 | `ci-web-lint` | Biome by [biome.json](../biome.json) over `web/`, `tools/licenses/`, `tools/screens/` and the configuration at the root; `tsc --noEmit` by [tsconfig.json](../tsconfig.json) and, for `tools/licenses/`, by its own, which alone knows the types of Node | Biome reports, a warning too, or would format a file otherwise; a type does not check; the browser of `.devcontainer/Dockerfile` is not the one `playwright` of the lock drives: another tag of Playwright's image, or another revision of Chrome Headless Shell than playwright-core's `browsers.json` names, or `node_modules/` holds another `playwright` than the lock |
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
@@ -89,11 +89,15 @@ of `licenses.json` names a package, or a prefix of names ended by `*`, the
 license it is let in under and the reason. It holds only for a tool of
 development, a package npm marks `dev` in the lock: a package the binary is
 built from fails under an exception too. Once the package's license is
-another, the exception no longer holds. `NOTICE` lists the packages the
-binary is built from — the `dependencies` of `package.json` and theirs,
-the packages npm does not mark `dev` in the lock — with the texts of their
-license files from `node_modules/`. It is committed: after such a package
-changes, `just notice` writes it anew. `licenses.json` names Chrome Headless
+another, the exception no longer holds. `NOTICE` lists what the binary is
+built from, each with the texts of its license files: first the Go libraries
+that go-licenses reports on `cmd/gradus`, gradus's own module left out, by
+the template `tools/licenses/go-report.tpl` and for linux/amd64 whatever the
+machine, since the libraries it names depend on the platform; then the npm
+packages — the `dependencies` of `package.json` and theirs, the packages npm
+does not mark `dev` in the lock — with their files from `node_modules/`. It
+is committed: after a Go module or such a package changes, `just notice`
+writes it anew. `licenses.json` names Chrome Headless
 Shell too, the browser below: it is no package of the lock, so the check
 matches the entry with none, and the entry is there so that every exception
 stands in one list.

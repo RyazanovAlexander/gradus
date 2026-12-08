@@ -1,6 +1,7 @@
 // The licenses of the npm packages, as package-lock.json records them: which of them the licenses
-// gradus may be built from allow, and the NOTICE of the packages the binary is built from. Nothing
-// here reads a file; main.ts does, and hands the contents in.
+// gradus may be built from allow; and the NOTICE of what the binary is built from, the Go libraries
+// of go-licenses' report and the npm packages. Nothing here reads a file; main.ts does, and hands
+// the contents in.
 
 /** A package of package-lock.json, as much of it as the check reads. */
 export interface LockPackage {
@@ -254,30 +255,82 @@ function compare(a: string, b: string): number {
     return a < b ? -1 : 1;
 }
 
+/** A Go library the binary is built from, as go-licenses reports it: its name, its version, its licenses and the files of their texts. */
+export interface GoLibrary {
+    readonly name: string;
+    readonly version: string;
+    readonly license: string;
+    readonly files: readonly string[];
+}
+
+/**
+ * The Go libraries of go-licenses' report on the binary, a line each as tools/licenses/go-report.tpl
+ * writes it: the name, the version, the license and the file of its text, split by tabs. A library
+ * reported under several licenses, as a file that grants some of its code under one and the rest
+ * under another, is one library, its licenses joined by AND in order of name. Sorted by name and
+ * version.
+ */
+export function parseGoReport(report: string): GoLibrary[] {
+    const libraries = new Map<string, { name: string; version: string; licenses: Set<string>; files: Set<string> }>();
+    for (const line of report.split('\n')) {
+        if (line.trim() === '') {
+            continue;
+        }
+        const fields = line.split('\t');
+        const [name, version, license, file] = fields;
+        if (fields.length !== 4 || !name || !version || !license || !file) {
+            throw new Error(
+                `the report of the Go modules has a line that is not a name, a version, a license and a file: ${JSON.stringify(line)}`,
+            );
+        }
+        const key = `${name}@${version}`;
+        const library = libraries.get(key) ?? { name, version, licenses: new Set<string>(), files: new Set<string>() };
+        library.licenses.add(license);
+        library.files.add(file);
+        libraries.set(key, library);
+    }
+    return [...libraries.values()]
+        .map(({ name, version, licenses, files }) => ({
+            name,
+            version,
+            license: [...licenses].sort(compare).join(' AND '),
+            files: [...files].sort(compare),
+        }))
+        .sort((a, b) => compare(a.name, b.name) || compare(a.version, b.version));
+}
+
 /** The names of the files a package keeps its license text in: LICENSE, LICENCE.md, COPYING, LICENSE-MIT. */
 export const LICENSE_FILE = /^(?:licen[cs]e|copying)(?:[-.][^/]*)?$/i;
 
 const RULE = '='.repeat(80);
 
+/** A part of NOTICE: what it names — a Go library or an npm package —, its version and its license, and the texts of its license files. */
+export interface NoticeEntry {
+    readonly name: string;
+    readonly version: string;
+    readonly license: string;
+    readonly texts: readonly string[];
+}
+
 /**
- * NOTICE: the packages the binary is built from, each with its version, its license and the texts
- * of its license files, in the order given. Line ends are LF, whatever the files have.
+ * NOTICE: the Go libraries the binary is built from, then the npm packages its interface is built
+ * with, each with its version, its license and the texts of its license files, in the order given.
+ * Line ends are LF, whatever the files have.
  */
-export function renderNotice(
-    packages: readonly { readonly pkg: Shipped; readonly texts: readonly string[] }[],
-): string {
+export function renderNotice(go: readonly NoticeEntry[], npm: readonly NoticeEntry[]): string {
     const lines = [
         'gradus',
         '',
-        'The binary of gradus embeds its interface, which is built with the npm packages',
-        'below. Each is named with its version and its license, and the text of its',
-        'license follows.',
+        'The binary of gradus is built from the Go modules below, and embeds its',
+        'interface, which is built with the npm packages after them. Each is named',
+        'with its version and its license, and the text of its license follows.',
         '',
-        'This file is written by `just notice` from package-lock.json and the packages',
-        'installed in node_modules/; `just check` fails when it is out of date.',
+        'This file is written by `just notice` from the report of go-licenses on',
+        'cmd/gradus, package-lock.json and the packages installed in node_modules/;',
+        '`just check` fails when it is out of date.',
     ];
-    for (const { pkg, texts } of packages) {
-        lines.push('', RULE, `${pkg.name} ${pkg.version} — ${pkg.license}`, RULE);
+    for (const { name, version, license, texts } of [...go, ...npm]) {
+        lines.push('', RULE, `${name} ${version} — ${license}`, RULE);
         for (const text of texts) {
             lines.push('', text.replace(/\r\n?/g, '\n').trimEnd());
         }

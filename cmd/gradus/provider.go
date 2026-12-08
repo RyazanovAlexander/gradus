@@ -20,6 +20,8 @@ type choice struct {
 	baseURL string
 	model   string
 	key     string
+	// self is gradus's own program, which Claude Code starts as the server of its tools.
+	self string
 }
 
 // chooseProvider is the provider the learner chose (DECISIONS.md, entry 27), and the line that
@@ -31,7 +33,7 @@ func chooseProvider(c choice) (provider.Provider, string, error) {
 		if c.baseURL != "" || c.model != "" {
 			return nil, "", fmt.Errorf("-base-url and -model are for a provider of an API, not %s", c.name)
 		}
-		return claudecode.New(claudecode.Config{}), "The model is called through Claude Code, the learner's own.", nil
+		return claudecode.New(claudecode.Config{Server: []string{c.self, toolsCommand}}), "The model is called through Claude Code, the learner's own.", nil
 	case openai.Name:
 		return chooseAPI(c, openai.DefaultBaseURL, func(base string) provider.Provider {
 			return openai.New(openai.Config{BaseURL: base, Model: c.model, Key: c.key})

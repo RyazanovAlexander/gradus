@@ -58,6 +58,22 @@ if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH/c
 fi
 '''
 
+# The report of go-licenses on the binary, for NOTICE: each Go library it is built from but gradus's
+# own module, with its version, its license and the file of its text, a line each, as
+# tools/licenses/go-report.tpl writes it, into $go_report, which is removed on exit. go-licenses is
+# built for the machine and run for linux/amd64, whatever the machine: the libraries it names depend
+# on the platform, and NOTICE has to be the same on every one. What it says besides reaches the
+# terminal only when it fails. The recipe sets $go_licenses first.
+go_report := '''
+go_report="$(mktemp)"
+go_report_log="$(mktemp)"
+trap 'rm -f "$go_report" "$go_report_log"' EXIT
+if ! go run -exec "env GOOS=linux GOARCH=amd64" "$go_licenses" report ./cmd/gradus --ignore "$(go list -m)" --template tools/licenses/go-report.tpl > "$go_report" 2> "$go_report_log"; then
+    cat "$go_report_log" >&2
+    exit 1
+fi
+'''
+
 # A recipe that needs Node fails where there is none, rather than passing with nothing run.
 no_node := '''
 if ! command -v node > /dev/null; then
@@ -170,24 +186,34 @@ ci-licenses:
 # ALLOWED_LICENSES does not satisfy fails, unless it is a tool of development, which the lock marks
 # dev, and licenses.json names it with that very license and a reason. NOTICE, which lists the
 # packages the binary is built from with their license texts, must be what `just notice` writes
-# from the lock and node_modules/. The check is tools/licenses/main.ts, which Node runs itself.
+# from go-licenses' report on the binary, the lock and node_modules/. The check is
+# tools/licenses/main.ts, which Node runs itself.
 # Check the licenses of the npm packages, and that NOTICE is up to date.
 ci-web-licenses:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_module }}
+    {{ no_build }}
     {{ no_node }}
     {{ no_packages }}
-    node tools/licenses/main.ts check --allowed="{{ ALLOWED_LICENSES }}"
+    go_licenses="{{ GO_LICENSES }}"
+    {{ go_report }}
+    node tools/licenses/main.ts check --allowed="{{ ALLOWED_LICENSES }}" --go="$go_report"
 
-# NOTICE is committed: after a package of package.json's dependencies, or one of theirs, changes,
-# run this and commit what it writes, or ci-web-licenses fails.
-# Write NOTICE: the npm packages the binary is built from, with their license texts.
+# NOTICE is committed: after a Go module the binary is built from changes, or a package of
+# package.json's dependencies or one of theirs, run this and commit what it writes, or
+# ci-web-licenses fails.
+# Write NOTICE: the Go modules and the npm packages the binary is built from, with their license texts.
 notice:
     #!/usr/bin/env bash
     set -euo pipefail
+    {{ no_module }}
+    {{ no_build }}
     {{ no_node }}
     {{ no_packages }}
-    node tools/licenses/main.ts notice
+    go_licenses="{{ GO_LICENSES }}"
+    {{ go_report }}
+    node tools/licenses/main.ts notice --go="$go_report"
 
 # Biome by biome.json lints the interface, the check of the npm licenses and the comparison with the
 # mockup, and fails on a file it would format otherwise, a warning too. tsc checks the types and
