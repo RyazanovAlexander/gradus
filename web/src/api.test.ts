@@ -1,8 +1,17 @@
-// The client of the courses in Node, with fetch replaced: what it sends, and what it makes of each
-// answer.
+// The client of the courses in Node, with fetch and EventSource replaced: what it sends, and what it
+// makes of each answer and of each event of a course's stream.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CourseNotFound, createCourse, getCourse, ServerError } from './api';
+import {
+    CourseNotFound,
+    createCourse,
+    getCourse,
+    ServerError,
+    type StreamEvent,
+    sendMessage,
+    TutorBusy,
+    watchCourse,
+} from './api';
 
 const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
 
@@ -67,5 +76,125 @@ describe('getCourse', () => {
         const failure = getCourse('x');
         await expect(failure).rejects.toBeInstanceOf(ServerError);
         await expect(failure).rejects.toMatchObject({ message: 'read the journal: line 1' });
+    });
+});
+
+describe('sendMessage', () => {
+    const entry = {
+        seq: 5,
+        at: '2026-12-08T15:31:00.000+03:00',
+        by: 'learner',
+        type: 'message.sent',
+        data: { text: 'Что такое канал?' },
+    };
+
+    it('posts the text as JSON to the course and returns the entry written', async () => {
+        const fetch = answer(201, entry);
+        await expect(sendMessage('../x', 'Что такое канал?')).resolves.toEqual(entry);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"text":"Что такое канал?"}',
+        });
+    });
+
+    it('says that the tutor is still answering, apart from other refusals', async () => {
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = sendMessage('x', 'Go');
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ status: 409, message: 'the tutor is still answering' });
+        answer(413, 'too long');
+        const long = sendMessage('x', 'Go');
+        await expect(long).rejects.toBeInstanceOf(ServerError);
+        await expect(long).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(long).rejects.toMatchObject({ status: 413, message: 'the server answered 413' });
+        answer(404, { error: 'there is no such course' });
+        await expect(sendMessage('x', 'Go')).rejects.toBeInstanceOf(CourseNotFound);
+    });
+
+    it('fails on an answer that is not an entry', async () => {
+        for (const body of [{ ...entry, by: 'someone' }, { ...entry, data: [] }, { ...entry, seq: '5' }, null]) {
+            answer(201, body);
+            await expect(sendMessage('x', 'Go')).rejects.toMatchObject({ status: 201 });
+        }
+    });
+});
+
+/** An EventSource of the test's own: it keeps the listeners, and the test dispatches to them. */
+class FakeSource {
+    readyState = 0;
+    closed = false;
+    listeners = new Map<string, ((event: Event) => void)[]>();
+    addEventListener(name: string, listener: (event: Event) => void) {
+        this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+    }
+    close() {
+        this.closed = true;
+    }
+    emit(name: string, data?: unknown) {
+        const event = new MessageEvent(name, { data: typeof data === 'string' ? data : JSON.stringify(data) });
+        for (const listener of this.listeners.get(name) ?? []) {
+            listener(event);
+        }
+    }
+}
+
+describe('watchCourse', () => {
+    const watching = () => {
+        const source = new FakeSource();
+        const open = vi.fn(() => source);
+        const events: StreamEvent[] = [];
+        const stop = watchCourse('../x', (event) => events.push(event), open);
+        return { source, open, events, stop };
+    };
+    const entry = { seq: 1, at: '2026-12-08T15:30:12.345+03:00', by: 'learner', type: 'course.created', data: {} };
+    const quota = { status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: '2026-12-08T20:00:00Z' }] };
+
+    it('opens the stream of the course and gives each event of it', () => {
+        const { source, open, events } = watching();
+        expect(open).toHaveBeenCalledWith('/api/courses/..%2Fx/events');
+        source.emit('entry', entry);
+        source.emit('call', { call: 2 });
+        source.emit('delta', { call: 2, text: 'При' });
+        source.emit('partial', { call: 2, text: 'Привет' });
+        source.emit('quota', quota);
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] });
+        expect(events).toEqual([
+            { kind: 'entry', entry },
+            { kind: 'call', call: 2 },
+            { kind: 'delta', call: 2, text: 'При' },
+            { kind: 'partial', call: 2, text: 'Привет' },
+            { kind: 'quota', quota },
+            { kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] } },
+        ]);
+    });
+
+    it('passes over an event whose data is not of its shape', () => {
+        const { source, events } = watching();
+        source.emit('entry', '{');
+        source.emit('entry', '[]');
+        source.emit('entry', { ...entry, by: 'model?' });
+        source.emit('call', { call: '2' });
+        source.emit('delta', { call: 2 });
+        source.emit('partial', { text: 'x' });
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour' }] });
+        source.emit('quota', { status: 'allowed', windows: [null] });
+        source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour', used: 1, resetsAt: 5 }] });
+        source.emit('quota', { status: 'allowed' });
+        for (const listener of source.listeners.get('entry') ?? []) {
+            listener(new MessageEvent('entry', { data: 5 }));
+        }
+        expect(events).toEqual([]);
+    });
+
+    it('says whether a broken stream is opened again or broken for good, and stops', () => {
+        const { source, events, stop } = watching();
+        source.emit('error');
+        source.readyState = 2;
+        source.emit('error');
+        expect(events).toEqual([{ kind: 'lost' }, { kind: 'closed' }]);
+        expect(source.closed).toBe(false);
+        stop();
+        expect(source.closed).toBe(true);
     });
 });

@@ -18,6 +18,9 @@ var heartbeat = 15 * time.Second
 
 // The data of the events of the stream but entry, which is the journal's entry as it is.
 type (
+	callData struct {
+		Call int64 `json:"call"`
+	}
 	textData struct {
 		Call int64  `json:"call"`
 		Text string `json:"text"`
@@ -39,6 +42,10 @@ type (
 //   - entry — an entry of the journal, with its seq as the event's id. First every entry after
 //     the one Last-Event-ID names, all of them without it, then each as it is written. A browser
 //     that comes again sends the id of the last one it was given, and is given what it missed.
+//   - call — {"call"}: the seq of the call of the model under way, 0 if none is: when the page
+//     came, after the entries it is given first, so that a call.started with no call.ended, which
+//     a crash of gradus leaves, is known for no call under way; then 0 again where no entry says
+//     that no call runs — a call that could not start, or whose end could not be written.
 //   - delta — {"call", "text"}: the next piece of the message the model is writing.
 //   - partial — {"call", "text"}: the whole of that message so far, given to a page that comes
 //     while it is written; it replaces what the page has of it.
@@ -112,6 +119,8 @@ func (s *eventStream) event(event tutor.Event) error {
 	switch e := event.(type) {
 	case tutor.Entry:
 		return s.send("entry", strconv.FormatInt(e.Seq, 10), e.Entry)
+	case tutor.Call:
+		return s.send("call", "", callData(e))
 	case tutor.Delta:
 		return s.send("delta", "", textData(e))
 	case tutor.Partial:

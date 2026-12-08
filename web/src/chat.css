@@ -1,6 +1,7 @@
 /*
- * The look of the course's chat: the styles of draft/mockup/Main.dc.html for its header and its
- * column, value for value, with the colours of frame.css.
+ * The look of the course's chat: the styles of draft/mockup/Main.dc.html for its header, its column
+ * and its field, value for value, with the colours of frame.css. «Отправить» departs from it: it is
+ * drawn muted while it has nothing to send, by the owner's decision, as «Начать курс» is.
  */
 
 .chat {
@@ -40,7 +41,140 @@
     gap: 24px;
 }
 
+/* A message of the learner: a bubble on the right. Its line breaks are kept, as the tutor's are. */
+.chat-learner {
+    align-self: flex-end;
+    max-width: 620px;
+    box-sizing: border-box;
+    padding: 12px 18px;
+    border-radius: 22px;
+    background: var(--hover);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* A turn of the tutor: its text, plain on the left, and later the widgets under it. */
+.chat-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.chat-tutor {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* What to do about a call that ended without an answer, and what the provider said: no line of the mockup. */
+.chat-outcome {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-advice,
+.chat-detail,
 .chat-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.chat-detail {
+    font-size: 13px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/*
+ * The field under the column. It stays at the bottom of the window, on the colour of the page, and a
+ * long conversation goes under it; while the conversation is short, it stands where the mockup draws it.
+ */
+.chat-compose {
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 0 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--page);
+}
+
+/* The share of the learner's subscription: a line the mockup has no place for (DECISIONS.md, entry 27). */
+.chat-quota {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.chat-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 24px;
+    border-radius: 32px;
+    background: var(--field);
+    border: 1px solid var(--border);
+}
+
+.chat-input {
+    flex: 1 1 200px;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    outline-offset: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+}
+
+.chat-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
+/* Closed while the tutor answers: what is in it is drawn secondary. */
+.chat-input[aria-disabled="true"] {
+    color: var(--text-secondary);
+}
+
+/* The mockup draws it amber, #F2B866, with a dark arrow; unavailable, it is muted. */
+.chat-send {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 24px;
+    background: var(--accent);
+    color: var(--page);
+    cursor: pointer;
+}
+
+.chat-send[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.chat-send .icon {
+    stroke-width: 2;
+}
+
+/* A message that was not sent, under the field: the mockup has no such line. */
+.chat-error {
     margin: 0;
     color: var(--text-secondary);
 }

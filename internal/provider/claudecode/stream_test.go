@@ -306,6 +306,15 @@ func TestQuotaWindowsAreInOrderOfName(t *testing.T) {
 	}
 }
 
+func TestAWindowWithNoResetHasNoTimeOfIt(t *testing.T) {
+	event := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.2}}}}`
+	events, _, _ := run([]string{event})
+	want := []provider.Event{provider.Quota{Status: "allowed", Windows: []provider.Window{{Name: "five_hour", Used: 0.2}}}}
+	if !reflect.DeepEqual(events, want) {
+		t.Errorf("events %#v, want %#v", events, want)
+	}
+}
+
 func TestAVersionIsReadFromItsNumbers(t *testing.T) {
 	for in, want := range map[string][]int{
 		"2.1.331 (Claude Code)\n": {2, 1, 331},

@@ -1,7 +1,7 @@
 // The interface in Chromium: the start screen and a course's chat in the frame of the screens,
 // rendered by Testing Library into a real page and found there as a person with a screen reader
 // would find it, by its role and its name.
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
@@ -33,11 +33,67 @@ describe('App in the browser', () => {
             'fetch',
             vi.fn(async () => Response.json(course)),
         );
+        vi.stubGlobal(
+            'EventSource',
+            class {
+                readyState = 0;
+                addEventListener() {}
+                close() {}
+            },
+        );
         render(<App path={`/courses/${course.id}`} />);
         const heading = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(heading.checkVisibility()).toBe(true);
         const rail = screen.getByRole('navigation', { name: 'Разделы' });
         expect(rail.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
-        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Сообщение тьютору' }).checkVisibility()).toBe(true);
+    });
+
+    it('makes the chat of another course anew, with nothing of the one before', async () => {
+        const sources: { url: string; listeners: Map<string, (event: Event) => void> }[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                Response.json({ id: url.split('/').at(-1), name: url, created: '2026-12-08T15:30:12+03:00' }),
+            ),
+        );
+        vi.stubGlobal(
+            'EventSource',
+            class {
+                readyState = 0;
+                listeners = new Map<string, (event: Event) => void>();
+                constructor(url: string) {
+                    sources.push({ url, listeners: this.listeners });
+                }
+                addEventListener(name: string, listener: (event: Event) => void) {
+                    this.listeners.set(name, listener);
+                }
+                close() {}
+            },
+        );
+        const say = (index: number, text: string) =>
+            act(() =>
+                sources[index]?.listeners.get('entry')?.(
+                    new MessageEvent('entry', {
+                        data: JSON.stringify({
+                            seq: 1,
+                            at: '2026-12-08T15:30:12+03:00',
+                            by: 'learner',
+                            type: 'course.created',
+                            data: { request: text },
+                        }),
+                    }),
+                ),
+            );
+        const { rerender } = render(<App path="/courses/first" />);
+        await vi.waitFor(() => expect(sources).toHaveLength(1));
+        await say(0, 'Первый курс');
+        expect(screen.getByText('Первый курс').checkVisibility()).toBe(true);
+        rerender(<App path="/courses/second" />);
+        await vi.waitFor(() => expect(sources).toHaveLength(2));
+        expect(sources[1]?.url).toBe('/api/courses/second/events');
+        expect(screen.queryByText('Первый курс')).toBeNull();
+        await say(1, 'Второй курс');
+        expect(screen.getByText('Второй курс').checkVisibility()).toBe(true);
     });
 });

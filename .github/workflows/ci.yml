@@ -142,7 +142,7 @@ jobs:
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: docker exec toolchain just mockup-test
 
-      # The start screen of the binary against the mockup, by snapshots in the stage's browser.
+      # The screens of the binary against the mockup, by snapshots in the stage's browser.
       - name: Mockup comparison
         id: mockup-comparison
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

@@ -194,11 +194,16 @@ func (s *stream) fail(err error) {
 	}
 }
 
-// quota is the share of the subscription a rate_limit_event gives, its windows in order of name.
+// quota is the share of the subscription a rate_limit_event gives, its windows in order of name. A
+// window that says no time of its reset has none, not the start of 1970.
 func quota(l line) provider.Quota {
 	q := provider.Quota{Status: l.RateLimit.Status}
 	for name, w := range l.RateLimit.Windows {
-		q.Windows = append(q.Windows, provider.Window{Name: name, Used: w.Utilization, ResetsAt: time.Unix(w.ResetsAt, 0)})
+		window := provider.Window{Name: name, Used: w.Utilization}
+		if w.ResetsAt != 0 {
+			window.ResetsAt = time.Unix(w.ResetsAt, 0)
+		}
+		q.Windows = append(q.Windows, window)
 	}
 	slices.SortFunc(q.Windows, func(a, b provider.Window) int { return strings.Compare(a.Name, b.Name) })
 	return q

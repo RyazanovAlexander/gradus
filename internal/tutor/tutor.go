@@ -178,10 +178,12 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 }
 
 // startOrSay starts the call caused by the entry, or says on the log why it could not; r's lock
-// is held. The entry that called the model stays in the journal with no call after it.
+// is held. The entry that called the model stays in the journal with no call after it, and the
+// watchers are told that no call is under way: no entry says so.
 func (t *Tutor) startOrSay(id string, r *room, cause int64) {
 	if err := t.start(id, r, cause); err != nil {
 		t.logf("gradus: the model was not called in the course %s: %v — write to the tutor again", id, err)
+		r.send(Call{})
 	}
 }
 
@@ -320,11 +322,13 @@ func (c *running) end(err error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
-		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)
-	}
 	r.call = 0
 	r.partial.Reset()
+	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
+		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)
+		// No entry tells the watchers that the call ended: they are told so.
+		r.send(Call{})
+	}
 }
 
 // Wait stops the starting of calls and waits for those under way to end, which they do once the

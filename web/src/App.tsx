@@ -22,5 +22,6 @@ export function courseOf(path: string): string | null {
 
 export function App({ path }: { path: string }) {
     const course = courseOf(path);
-    return <Frame>{course === null ? <Start /> : <Chat id={course} />}</Frame>;
+    // A chat of another course is another chat, with nothing of the one before.
+    return <Frame>{course === null ? <Start /> : <Chat key={course} id={course} />}</Frame>;
 }

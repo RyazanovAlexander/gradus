@@ -24,11 +24,14 @@ from the journal, and writes the call into it. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
-course, and the chat of a course, which shows only its name yet.
+course, and the chat of a course, which shows the conversation with the tutor
+as the course's stream gives it and sends the learner's messages; the
+widgets are not drawn yet.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
-`tools/screens/` the comparison of the start screen with the mockup by
-snapshots, which leaves what differs in `.screens/`. The design is in
+`tools/screens/` the comparison of the start screen and of the chat with
+the mockup by snapshots, with a tutor of its own that answers in the
+mockup's words, which leaves what differs in `.screens/`. The design is in
 `docs/`, the work plan in `RUN.md`, the interface mockup the owner agreed in
 `draft/mockup/`.
 
@@ -105,7 +108,7 @@ Every task ends the same way, whatever its size.
    for Go and for the interface, lint and formatting, the tests — Go's with
    the race detector — and known vulnerabilities; the licenses of the Go
    packages; the tests of the mockup's runtime; and the comparison of the
-   start screen with the mockup. What can run locally runs first: CI
+   screens with the mockup. What can run locally runs first: CI
    confirms, it does not find.
 4. **Then `/code-review high`, one round.** Fix what it finds and do not rerun
    it; after the fixes run `just check` again and end with it green. A small

@@ -1,11 +1,15 @@
 // The comparison of gradus's screens with the interface mockup by snapshots: both are drawn in the
-// same Chrome Headless Shell, state by state, at the size the mockup is drawn at, and must be the
-// same to the pixel. The mockup is the reference as it is in draft/mockup/, served by
+// same Chrome Headless Shell, state by state, at the size the mockup draws the screen at, and must
+// be the same to the pixel. The mockup is the reference as it is in draft/mockup/, served by
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
+// The screens are the start screen and the course's chat. The chat's conversation is the mockup's:
+// gradus calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words,
+// and the learner's are typed as the mockup has them.
+//
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
-// DEPARTURES and in the step `mockup` of a state, and applied to the mockup before it is drawn; the
-// rest of the screen is compared whole.
+// the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
+// it is drawn; the rest of the screen is compared whole.
 //
 // The page asks the network for nothing: a request to another address than the server's own is
 // aborted, so the mockup takes the system's font, as gradus does.
@@ -13,58 +17,29 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 
 import { createServer } from '../mockup/serve.mjs';
+import { ANSWERS, MESSAGE, MODEL, REQUEST, serveTutor } from './tutor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** Where a comparison that failed leaves its snapshots: ignored by git. */
 export const OUT = path.resolve(HERE, '../../.screens');
 
-/** The size the mockup is drawn at, its `$preview`. */
-export const VIEWPORT = { width: 1440, height: 900 };
+/** A point with nothing under it, in a page of the size: the pointer waits there, so it lights nothing it should not. */
+const away = (viewport) => ({ x: viewport.width - 1, y: viewport.height - 1 });
 
-/** A point with nothing under it: the pointer waits there, so it lights nothing it should not. */
-const AWAY = { x: VIEWPORT.width - 1, y: VIEWPORT.height - 1 };
-
-/**
- * What gradus draws otherwise than the mockup by the owner's decision, each as a style laid over the
- * mockup, with the state it is seen in. «Мои курсы» and «Наборы», on the rail and in the panel, have
- * no screens yet: they are drawn in the secondary colour, with no highlight under the pointer.
- * «Начать курс» has nothing to send while the field is empty: it is drawn muted then, not amber. A
- * test fails where one no longer changes its state, so that none outlives its reason.
- */
-export const DEPARTURES = [
-    {
-        name: '«Мои курсы» and «Наборы» on the rail in the secondary colour',
-        seen: 'the start',
-        css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { color: #a3abb6 !important; }',
-    },
-    {
-        name: '«Мои курсы» and «Наборы» on the rail with no highlight under the pointer',
-        seen: 'the tooltip of «Мои курсы»',
-        css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { background: transparent !important; }',
-    },
-    {
-        name: '«Мои курсы» and «Наборы» in the panel in the secondary colour',
-        seen: 'the panel open',
-        css: 'nav a[href="CourseList.dc.html"]:not([aria-label]), nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
-    },
-    {
-        name: '«Начать курс» muted, not amber, while the field is empty',
-        seen: 'the start',
-        css: ':has(> input:placeholder-shown) > a[aria-label="Начать курс"] { background: #23272e !important; } :has(> input:placeholder-shown) > a[aria-label="Начать курс"] svg { stroke: #a3abb6 !important; }',
-    },
-];
-
-/** The style that lays `departures` over the mockup. */
-export function style(departures = DEPARTURES) {
-    return departures.map((departure) => departure.css).join('\n');
-}
+/** «Мои курсы» and «Наборы» have no screens yet: on the rail they are drawn in the secondary colour. */
+const railColour = (seen) => ({
+    name: '«Мои курсы» and «Наборы» on the rail in the secondary colour',
+    seen,
+    css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { color: #a3abb6 !important; }',
+});
 
 const FIELD = 'Что и зачем вы хотите изучить';
 
@@ -78,9 +53,9 @@ function hover(label) {
 function example(label, request) {
     return {
         name: `the example «${label}» chosen`,
-        act: async (page) => {
+        act: async (page, viewport) => {
             await page.getByRole('button', { name: label, exact: true }).click();
-            await page.mouse.move(AWAY.x, AWAY.y);
+            await page.mouse.move(away(viewport).x, away(viewport).y);
             const field = await page.getByLabel(FIELD, { exact: true }).elementHandle();
             await page.waitForFunction(([input, text]) => input.value === text, [field, request]);
         },
@@ -94,29 +69,168 @@ function example(label, request) {
 }
 
 /**
- * The states of the start screen that are compared: what is done to the page before its snapshot.
- * `mockup`, where there is one, is a departure of the owner's, done to the mockup alone after `act`.
+ * The start screen, draft/mockup/Start.dc.html, against gradus's page at /.
+ *
+ * Its departures, each a style laid over the mockup, with the state it is seen in: «Мои курсы» and
+ * «Наборы», on the rail and in the panel, have no screens yet: they are drawn in the secondary
+ * colour, with no highlight under the pointer. «Начать курс» has nothing to send while the field is
+ * empty: it is drawn muted then, not amber.
+ *
+ * Its states, what is done to the page before its snapshot: `mockup`, where there is one, is a
+ * departure of the owner's, done to the mockup alone after `act`.
  */
-export const STATES = [
-    { name: 'the start', act: async () => {} },
-    { name: 'the tooltip of «Открыть панель»', act: hover('Открыть панель') },
-    { name: 'the tooltip of «Мои курсы»', act: hover('Мои курсы') },
-    { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
-    {
-        name: 'the panel open',
-        act: async (page) => {
-            await page.getByLabel('Открыть панель', { exact: true }).click();
-            await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
-            await page.mouse.move(AWAY.x, AWAY.y);
+export const START = {
+    name: 'the start screen',
+    mockup: 'Start.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: (page) => page.getByRole('heading', { name: 'Чему хотите научиться?' }).waitFor(),
+    departures: [
+        railColour('the start'),
+        {
+            name: '«Мои курсы» and «Наборы» on the rail with no highlight under the pointer',
+            seen: 'the tooltip of «Мои курсы»',
+            css: 'nav a[aria-label="Мои курсы"], nav a[aria-label="Наборы"] { background: transparent !important; }',
         },
-    },
-    example(
-        'Конкурентность в Go для собеседования на Staff',
-        'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
-    ),
-    example('Профилирование и ускорение кода на Go', 'Научи меня профилировать и ускорять код на Go.'),
-];
+        {
+            name: '«Мои курсы» and «Наборы» in the panel in the secondary colour',
+            seen: 'the panel open',
+            css: 'nav a[href="CourseList.dc.html"]:not([aria-label]), nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
+        },
+        {
+            name: '«Начать курс» muted, not amber, while the field is empty',
+            seen: 'the start',
+            css: ':has(> input:placeholder-shown) > a[aria-label="Начать курс"] { background: #23272e !important; } :has(> input:placeholder-shown) > a[aria-label="Начать курс"] svg { stroke: #a3abb6 !important; }',
+        },
+    ],
+    states: [
+        { name: 'the start', act: async () => {} },
+        { name: 'the tooltip of «Открыть панель»', act: hover('Открыть панель') },
+        { name: 'the tooltip of «Мои курсы»', act: hover('Мои курсы') },
+        { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
+        {
+            name: 'the panel open',
+            act: async (page, viewport) => {
+                await page.getByLabel('Открыть панель', { exact: true }).click();
+                await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
+                await page.mouse.move(away(viewport).x, away(viewport).y);
+            },
+        },
+        example(
+            'Конкурентность в Go для собеседования на Staff',
+            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
+        ),
+        example('Профилирование и ускорение кода на Go', 'Научи меня профилировать и ускорять код на Go.'),
+    ],
+};
 
+const MESSAGE_FIELD = 'Сообщение тьютору';
+
+/**
+ * The course's chat, draft/mockup/Main.dc.html, against the chat of a course gradus made from the
+ * mockup's request, with the mockup's conversation: the request, the tutor's answer, the learner's
+ * message, the tutor's answer.
+ *
+ * Its departures, each seen in the conversation: «Мои курсы» and «Наборы» on the rail, as on the
+ * start screen. The widgets, cards in the stream, and the ready replies over the field are not drawn
+ * yet: they come with the tools of the model. The course's name is its request until the tutor
+ * drafts a goal (DECISIONS.md, entry 28), and the header cuts it to one line: a step over the
+ * mockup, since no style changes a text. «Отправить» is muted while the field is empty, as «Начать
+ * курс» is.
+ */
+export const CHAT = {
+    name: 'the chat',
+    mockup: 'Main.dc.html',
+    viewport: { width: 1440, height: 1340 },
+    // The mockup's title, or gradus's once the conversation is all there and the field open.
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        if (await page.locator('.chat').count()) {
+            await page.getByText(ANSWERS[1], { exact: true }).waitFor();
+            await page.locator('input[aria-disabled="false"]').waitFor();
+        }
+    },
+    // The course is made once, through the start screen, as the learner makes one, and the
+    // conversation is had in it; each state opens it anew.
+    prepare: async (browser, url) => {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await offline(page, url);
+            await page.goto(url);
+            await page
+                .getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true })
+                .click();
+            await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
+            await page.getByText(ANSWERS[0], { exact: true }).waitFor();
+            const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
+            await page.locator('input[aria-disabled="false"]').waitFor();
+            await field.fill(MESSAGE);
+            await field.press('Enter');
+            await page.getByText(ANSWERS[1], { exact: true }).waitFor();
+            return page.url();
+        } finally {
+            await context.close();
+        }
+    },
+    departures: [
+        railColour('the conversation'),
+        {
+            name: 'the widgets not drawn',
+            seen: 'the conversation',
+            css: 'main section { display: none !important; }',
+        },
+        {
+            name: 'the ready replies not drawn',
+            seen: 'the conversation',
+            css: 'main + div > div:not(:has(> input)) { display: none !important; }',
+        },
+        {
+            name: 'the request as the course’s name, on one line',
+            seen: 'the conversation',
+            step: async (page, request) => {
+                await page.getByRole('heading', { level: 1 }).evaluate((title, text) => {
+                    title.textContent = text;
+                    title.style.whiteSpace = 'nowrap';
+                    title.style.overflow = 'hidden';
+                    title.style.textOverflow = 'ellipsis';
+                }, request);
+            },
+            arg: REQUEST,
+        },
+        {
+            name: '«Отправить» muted, not amber, while the field is empty',
+            seen: 'the conversation',
+            css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
+        },
+    ],
+    states: [
+        { name: 'the conversation', act: async () => {} },
+        {
+            name: 'a message typed',
+            act: async (page) => {
+                await page.getByLabel(MESSAGE_FIELD, { exact: true }).fill('Когда собеседование?');
+            },
+        },
+    ],
+};
+
+/** The screens compared. */
+export const SCREENS = [START, CHAT];
+
+/** The style that lays the departures over the mockup. */
+export function style(departures) {
+    return departures
+        .filter((departure) => departure.css)
+        .map((departure) => departure.css)
+        .join('\n');
+}
+
+/** The steps over the mockup that the departures take, done once it is drawn. */
+export function steps(departures) {
+    return departures
+        .filter((departure) => departure.step)
+        .map((departure) => (page) => departure.step(page, departure.arg));
+}
 /** The mockup's server on a free port of 127.0.0.1: its address and how to stop it. */
 export async function serveMockup(options) {
     const server = createServer(options);
@@ -132,14 +246,14 @@ export async function serveMockup(options) {
 }
 
 /**
- * gradus, the binary at `binary`, on a free port of 127.0.0.1: the address it prints, and how to
- * stop it. Fails if it ends, or says nothing of its address within `timeout` ms. If it ends later,
- * before it is stopped, what it said goes to the console: the pages that then fail to load would
- * not say why.
+ * gradus, the binary at `binary`, on a free port of 127.0.0.1, with the flags `args` besides: the
+ * address it prints, and how to stop it. Fails if it ends, or says nothing of its address within
+ * `timeout` ms. If it ends later, before it is stopped, what it said goes to the console: the pages
+ * that then fail to load would not say why.
  */
-export function startGradus(binary, { timeout = 10_000 } = {}) {
+export function startGradus(binary, { args = [], timeout = 10_000 } = {}) {
     return new Promise((resolve, reject) => {
-        const child = spawn(binary, ['-port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(binary, ['-port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
         let settled = false;
@@ -190,6 +304,35 @@ export function startGradus(binary, { timeout = 10_000 } = {}) {
     });
 }
 
+/**
+ * gradus as the comparison runs it: its model the tutor of tutor.mjs, and its courses in a folder of
+ * its own, which is removed when it is stopped, so that no course of the learner's is touched.
+ */
+export async function serveGradus(binary) {
+    const tutor = await serveTutor();
+    const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+    const stop = async () => {
+        await tutor.close();
+        await fs.rm(courses, { recursive: true, force: true });
+    };
+    try {
+        const gradus = await startGradus(binary, {
+            args: ['-provider', 'openai', '-base-url', tutor.baseURL, '-model', MODEL, '-courses', courses],
+        });
+        return {
+            url: gradus.url,
+            courses,
+            close: async () => {
+                await gradus.close();
+                await stop();
+            },
+        };
+    } catch (error) {
+        await stop();
+        throw error;
+    }
+}
+
 /** Chrome Headless Shell, the browser of the image, which playwright finds by PLAYWRIGHT_BROWSERS_PATH. */
 export function launch() {
     return chromium.launch();
@@ -204,16 +347,17 @@ export async function offline(page, origin) {
 }
 
 /**
- * The snapshot of the screen at `url` in `state`, a PNG. `style` is laid over the page once it is
- * drawn; `mockup` says whether the page is the mockup, which takes the state's step of its own.
+ * The snapshot of `screen` at `url` in `state`, a PNG, at the size of the screen. `style` is laid
+ * over the page once it is drawn, and `steps` are done to it then; `mockup` says whether the page
+ * is the mockup, which takes the state's step of its own.
  */
-export async function shoot(browser, url, state, { style, mockup = false } = {}) {
-    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
+    const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
     try {
         const page = await context.newPage();
         await offline(page, url);
         await page.goto(url);
-        await page.getByRole('heading', { name: 'Чему хотите научиться?' }).waitFor();
+        await screen.ready(page);
         if (style) {
             // A sheet of the CSSOM, not a <style>: the policy of gradus's pages lets no inline style
             // in, and it is not loosened for a snapshot.
@@ -223,8 +367,12 @@ export async function shoot(browser, url, state, { style, mockup = false } = {})
                 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
             }, style);
         }
-        await page.mouse.move(AWAY.x, AWAY.y);
-        await state.act(page);
+        for (const step of steps) {
+            await step(page);
+        }
+        const { x, y } = away(screen.viewport);
+        await page.mouse.move(x, y);
+        await state.act(page, screen.viewport);
         if (mockup && state.mockup) {
             await state.mockup(page);
         }

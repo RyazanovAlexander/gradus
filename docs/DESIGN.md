@@ -155,8 +155,9 @@ The agent loop is the only place where the model runs.
 - **HTTP server and session**: serves the interface, receives the learner's
   messages, widgets and button presses,
   streams updates over SSE, renders the state files. A course's stream
-  gives the entries of its journal, the pieces of the message the model is
-  writing and the share of the subscription; one call runs in a course at a
+  gives the entries of its journal, the call under way when the page came,
+  the pieces of the message the model is writing and the share of the
+  subscription; one call runs in a course at a
   time, in gradus's own context, so a tab closed does not end it (entry 29
   of the decision log).
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"

@@ -6,7 +6,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 )
 
-// Event is what a watcher of a course is given: Entry, Delta, Partial or Quota.
+// Event is what a watcher of a course is given: Entry, Call, Delta, Partial or Quota.
 type Event interface {
 	event()
 }
@@ -14,6 +14,16 @@ type Event interface {
 // Entry is an entry of the course's journal, once it is written.
 type Entry struct {
 	journal.Entry
+}
+
+// Call is the call of the model under way in the course, Call being the seq of its
+// TypeCallStarted, or 0 when none is. A watcher is given it after the entries of its backlog, so
+// that a TypeCallStarted with no TypeCallEnded, which a crash of gradus leaves in the journal (entry
+// 29), is known for a call that no longer runs. The calls after it are known by their entries, but
+// where no entry can say it: a call that could not start after the entry that called it, and one
+// whose end could not be written, are followed by Call 0.
+type Call struct {
+	Call int64
 }
 
 // Delta is the next piece of the text the model is writing in the call numbered Call. The pieces
@@ -39,6 +49,7 @@ type Quota struct {
 }
 
 func (Entry) event()   {}
+func (Call) event()    {}
 func (Delta) event()   {}
 func (Partial) event() {}
 func (Quota) event()   {}
@@ -49,8 +60,9 @@ const watchBuffer = 256
 // Watch is a watcher of a course: what was there when it came, then what comes.
 type Watch struct {
 	// Backlog is what the watcher is given first: the entries of the journal after the one it
-	// asked for, then the text of the message the model is writing, if one is under way, and the
-	// last share of the subscription, if gradus knows one.
+	// asked for; then the call under way, if any, as Call, always; then the text of the message
+	// the model is writing, if one is under way, and the last share of the subscription, if gradus
+	// knows one.
 	Backlog []Event
 	// Events are the events after the backlog, in order. It is closed when the watcher is let go:
 	// by Close, or because it fell behind by more than it holds, and then comes again for what it
@@ -82,6 +94,7 @@ func (t *Tutor) Watch(id string, after int64) (*Watch, error) {
 			w.Backlog = append(w.Backlog, Entry{entry})
 		}
 	}
+	w.Backlog = append(w.Backlog, Call{Call: r.call})
 	if r.call != 0 && r.partial.Len() > 0 {
 		w.Backlog = append(w.Backlog, Partial{Call: r.call, Text: r.partial.String()})
 	}

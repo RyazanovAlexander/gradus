@@ -531,7 +531,8 @@ snapshots.
 **Open.** How the types of the JSON are kept the same on both sides. How the
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
-choice is between the server and the SPA. The layout of the graph. The
+choice is between the server and the SPA; until then the chat draws the
+tutor's text as text (entry 29). The layout of the graph. The
 IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
 open", 9. The widgets, open here at first, are decided by entry 29.
 
@@ -630,6 +631,32 @@ pngjs. Masks over the departures: a change there would pass unseen. A
 tolerance of colour or of a share of pixels: none was needed, and it would let
 a small change through. The comparison in the dev container alone: the
 image of CI has the same tools.
+
+**Decided since by the owner, on 2026-12-08, when the course's chat was
+built:**
+
+- **The chat is compared too**, against `Main.dc.html`, at its `$preview`,
+  1440 × 1340: each screen at the size the mockup draws it at. Its states:
+  the mockup's conversation — the request, the tutor's answer, the learner's
+  message, the tutor's answer — with the field empty, and with a message
+  typed in it.
+- **The tutor is a stand-in API.** `tools/screens/tutor.mjs`, an
+  OpenAI-compatible API on 127.0.0.1 with no package, answers the learner's
+  first and second turns in the mockup's words, streamed in pieces. gradus is
+  started against it with `-provider openai`, and with `-courses` in a
+  temporary folder, removed after; the course is made from the start screen
+  and the message typed in the chat, as a learner does. The code of the
+  product is not changed for the comparison. Rejected: a stand-in `claude`
+  on `PATH` — the comparison would hang on Claude Code's format and the check
+  of its `init`, for the one line of the quota, which the tests of the
+  screen in Chromium check instead.
+- **The departures of the chat**, each seen in the conversation: «Мои курсы»
+  and «Наборы» on the rail in the secondary colour, as on the start screen;
+  the widgets and the ready replies not drawn, until the tools of the model
+  bring them; the course's name the request, on one line (entry 28), a step
+  over the mockup, since no style changes a text; «Отправить» muted while the
+  field is empty, as «Начать курс» is. A departure may be a style or a step:
+  each is left out in turn as before.
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
@@ -1084,6 +1111,19 @@ fills in the frame of the call that entry 27 sets.
   comes during it; `quota`. A page that comes again is given what it
   missed. The stream sets its write deadline anew for each write and beats
   every 15 seconds; it ends with the page or with gradus.
+
+  Added by the owner on 2026-12-08, with the screen of the chat: `call`,
+  `{"call"}`, the `seq` of the call under way when the page came, 0 for
+  none, given on every connection, after the entries and before `partial`.
+  A `call.started` with no `call.ended`, which a crash leaves, then closes
+  the field no longer. The calls after it are known by their entries, and
+  where no entry can say that no call runs — a call that could not start
+  after the entry that called it, or whose end could not be written —
+  `call` 0 says it. The screen does not know whether a call runs from a
+  turn of the learner until the call begins or `call` says that none did. Rejected: a field of the course's `GET`, which grows stale once
+  gradus starts again and is asked anew on every connection; telling a call
+  cut off by the time of its start, which leaves the screen to guess by the
+  clock.
 - **The system prompt**, until the teacher's prompt, is a few lines of
   gradus's own that say who the tutor is and nothing of how to teach.
 
@@ -1092,7 +1132,9 @@ longer than the model's context is cut. «Проверить», «Пропуст
 in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
 and whether a course reaches its finish with nodes «со слов» (entry 22). How
 the tutor confirms that the finish is reached. How the chat renders the
-tutor's Markdown (entry 24, "Open").
+tutor's Markdown (entry 24, "Open"): until it is decided, the chat draws the
+tutor's text as text, its line breaks kept, with no markup (decided by the
+owner on 2026-12-08, with the screen of the chat).
 
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 

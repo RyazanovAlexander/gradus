@@ -181,8 +181,8 @@ func TestAMessageCallsTheModelOnTheWholeConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	if len(w.Backlog) != 1 {
-		t.Fatalf("the backlog after the call is %+v, want the quota alone", w.Backlog)
+	if len(w.Backlog) != 2 || w.Backlog[0] != (Call{}) {
+		t.Fatalf("the backlog after the call is %+v, want no call under way and the quota", w.Backlog)
 	}
 	w.Backlog = nil
 	sent, err := tu.Send(created.ID, "  Что такое канал?\n")
@@ -428,7 +428,7 @@ func TestAWatcherWhoComesDuringAMessageIsGivenItsTextSoFar(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer second.Close()
-	if len(second.Backlog) != 1 || second.Backlog[0] != (Partial{Call: 2, Text: "Привет"}) {
+	if len(second.Backlog) != 2 || second.Backlog[0] != (Call{Call: 2}) || second.Backlog[1] != (Partial{Call: 2, Text: "Привет"}) {
 		t.Errorf("the backlog after the call started is %+v", second.Backlog)
 	}
 	close(hold)
@@ -444,6 +444,46 @@ func TestAWatcherWhoComesDuringAMessageIsGivenItsTextSoFar(t *testing.T) {
 			t.Errorf("the backlog after the call has %+v", event)
 		}
 	}
+}
+
+func TestACallACrashCutOffIsNoCallUnderWay(t *testing.T) {
+	tu, _, _ := newTutor(t, &fake.Provider{Events: answer})
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a crash leaves: the call started, and never ended.
+	if _, err := tu.Store().Append(created.ID, journal.Gradus, TypeCallStarted, CallStarted{Cause: 1, Provider: "fake"}); err != nil {
+		t.Fatal(err)
+	}
+	w, err := tu.Watch(created.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	var got []string
+	for _, event := range w.Backlog {
+		got = append(got, fmt.Sprintf("%T %+v", event, event))
+	}
+	if len(w.Backlog) != 3 || w.Backlog[0].(Entry).Seq != 1 || w.Backlog[1].(Entry).Seq != 2 || w.Backlog[2] != (Call{}) {
+		t.Errorf("the backlog is\n%s\nwant the two entries, then no call under way", strings.Join(got, "\n"))
+	}
+	// The learner can write again, and the call it makes is under way.
+	hold := make(chan struct{})
+	tu.provider = &fake.Provider{Events: answer[:1], Hold: hold}
+	if _, err := tu.Send(created.ID, "Привет"); err != nil {
+		t.Fatal(err)
+	}
+	again, err := tu.Watch(created.ID, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if len(again.Backlog) != 1 || again.Backlog[0] != (Call{Call: 4}) {
+		t.Errorf("the backlog during the call is %+v, want the call 4 under way", again.Backlog)
+	}
+	close(hold)
+	waitEnded(t, tu, created.ID, 4)
 }
 
 func TestTheLastQuotaIsGivenToEveryWatcher(t *testing.T) {
@@ -463,7 +503,7 @@ func TestTheLastQuotaIsGivenToEveryWatcher(t *testing.T) {
 	}
 	defer w.Close()
 	want := Quota{answer[4].(provider.Quota)}
-	if len(w.Backlog) != 1 || fmt.Sprint(w.Backlog[0]) != fmt.Sprint(want) {
+	if len(w.Backlog) != 2 || w.Backlog[0] != (Call{}) || fmt.Sprint(w.Backlog[1]) != fmt.Sprint(want) {
 		t.Errorf("the backlog of another course is %+v, want %+v", w.Backlog, want)
 	}
 }
@@ -494,7 +534,7 @@ func TestAWatcherThatFallsBehindIsLetGo(t *testing.T) {
 			t.Fatal(err)
 		}
 		other.Close()
-		if len(other.Backlog) == 1 && len(other.Backlog[0].(Partial).Text) == len(many) {
+		if len(other.Backlog) == 2 && len(other.Backlog[1].(Partial).Text) == len(many) {
 			break
 		}
 		time.Sleep(time.Millisecond)
@@ -604,6 +644,11 @@ func TestTheEndOfACallThatIsNotWrittenIsSaid(t *testing.T) {
 	if _, err := tu.Send(created.ID, "Go"); err != nil {
 		t.Fatal(err)
 	}
+	w, err := tu.Watch(created.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -614,6 +659,14 @@ func TestTheEndOfACallThatIsNotWrittenIsSaid(t *testing.T) {
 	if !strings.Contains(l.String(), "is not in its journal") {
 		t.Errorf("the log is %q", l.String())
 	}
+	// No entry says that the call ended: the watcher is told that none is under way.
+	if len(w.Backlog) != 1 || w.Backlog[0] != (Call{Call: 3}) {
+		t.Fatalf("the backlog during the call is %+v", w.Backlog)
+	}
+	w.Backlog = nil
+	if event, ok := next(t, w); !ok || event != (Call{}) {
+		t.Errorf("the watcher was given %+v, %v, want no call under way", event, ok)
+	}
 }
 
 func TestACallThatCannotStartIsSaidAndTheEntryStays(t *testing.T) {
@@ -622,6 +675,12 @@ func TestACallThatCannotStartIsSaidAndTheEntryStays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w, err := tu.Watch(created.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	w.Backlog = nil
 	// gradus begins to stop between the check of a message and the start of its call.
 	r := tu.room(created.ID)
 	r.mu.Lock()
@@ -636,6 +695,10 @@ func TestACallThatCannotStartIsSaidAndTheEntryStays(t *testing.T) {
 	if r.call != 0 {
 		t.Error("the course is held by a call that did not start")
 	}
+	// No entry says that no call started: the watcher is told so.
+	if event, ok := next(t, w); !ok || event != (Call{}) {
+		t.Errorf("the watcher was given %+v, %v, want no call under way", event, ok)
+	}
 }
 
 func TestANewQuotaReachesTheWatchersOfEveryCourse(t *testing.T) {
@@ -649,6 +712,10 @@ func TestANewQuotaReachesTheWatchersOfEveryCourse(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
+	if len(w.Backlog) != 1 || w.Backlog[0] != (Call{}) {
+		t.Fatalf("the backlog of a course with no call is %+v", w.Backlog)
+	}
+	w.Backlog = nil
 	if _, err := tu.Create("Go"); err != nil {
 		t.Fatal(err)
 	}

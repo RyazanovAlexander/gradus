@@ -146,7 +146,7 @@ func TestTheStreamGivesTheJournalThenWhatHappens(t *testing.T) {
 	if s.response.StatusCode != http.StatusOK || s.response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("the stream is %d, %s", s.response.StatusCode, s.response.Header.Get("Content-Type"))
 	}
-	s.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`)
+	s.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`, `call {"call":0}`)
 
 	if _, err := tu.Send(created.ID, "Привет"); err != nil {
 		t.Fatal(err)
@@ -176,7 +176,7 @@ func TestAPageThatComesAgainIsGivenWhatItMissed(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := watch(t, addr, created.ID, nil)
-	first.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`)
+	first.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`, `call {"call":0}`)
 	if _, err := tu.Send(created.ID, "Привет"); err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +192,7 @@ func TestAPageThatComesAgainIsGivenWhatItMissed(t *testing.T) {
 	again := watch(t, addr, created.ID, map[string]string{"Last-Event-ID": "2"})
 	again.says(t,
 		`entry 3 {"seq":3,"at":…,"by":"gradus","type":"call.started","data":{"cause":2,"provider":"fake"}}`,
+		`call {"call":3}`,
 		`partial {"call":3,"text":"Привет"}`,
 		`quota {"status":"allowed","windows":[]}`,
 	)
@@ -229,7 +230,7 @@ func TestTheStreamOutlivesTheWriteTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := watch(t, addr, created.ID, nil)
-	s.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`)
+	s.says(t, `entry 1 {"seq":1,"at":…,"by":"learner","type":"course.created","data":{"request":"Go"}}`, `call {"call":0}`)
 	// Two beats, each later than the write timeout of the one before.
 	for range 2 {
 		if event, ok := s.next(t); !ok || event.comment != "ping" {
