@@ -30,7 +30,7 @@ const notShown = "gradus has no result of this call: nothing was shown."
 // conversation with a hole in it.
 //
 // Once the goal is confirmed, the system prompt adds the teacher's part for the route and the
-// lesson, and the conversation ends with a turn of gradus's: the route as it stands, with the last
+// lesson and the subject's part, and the conversation ends with a turn of gradus's: the route as it stands, with the last
 // verdict on each node and the node of the open lesson marked, and the open lesson.
 //
 // Every format gives the result of a call of a tool before anything else the model says or is
@@ -130,7 +130,7 @@ func request(ctx context.Context, folder string, ex toolset.Execution, entries [
 	// change them.
 	if set.Route != nil {
 		open, _ := set.Lessons.Open()
-		req.System += "\n\n" + teacher.Route
+		req.System += "\n\n" + teacher.Route + "\n\n" + teacher.Go
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say()})
 	}
 	return req, nil

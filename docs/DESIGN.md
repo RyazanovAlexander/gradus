@@ -265,7 +265,8 @@ The agent loop is the only place where the model runs.
   (allowed commands, paths; entries 14 and 31). Today
   `prompt.md` is the system prompt of a course's chat, the same for every
   subject: until the goal is confirmed no kit is chosen. Once it is, the
-  prompt adds the part of the route and the lesson (entry 32). A subject's
+  prompt adds the part of the route and the lesson, `route.md`, and the
+  subject's part, `go.md` (entries 9 and 32). A subject's
   practices and how to verify come with the kit, and its prompt may suggest
   a graph in words, but no base graph is kept as data: a folder like
   `teacher/`, not an image (entry 31); more than one kit is still open.

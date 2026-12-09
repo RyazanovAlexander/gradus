@@ -41,7 +41,8 @@ calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
 journal, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
-once the goal is confirmed, embedded into the binary. The interface is an
+and the subject's `teacher/go.md` once the goal is confirmed, embedded into
+the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a

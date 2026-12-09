@@ -187,6 +187,14 @@ a kit, is a folder in the binary. The difference with the mockup that the
 last point names is closed for the container; the model choosing a kit stays
 open, with more than one kit.
 
+**Decided since by the owner, on 2026-12-09, when the prompt of the route
+and the lesson was written (entry 32):** until there is more than one kit,
+the subject's own prompt is `teacher/go.md`, beside `prompt.md`, `route.md`
+and `teacher.yaml`: what is Go's alone — a task's module and how code with
+goroutines is checked —, added after the part of the route once the goal
+is confirmed. `prompt.md` and `route.md` stay the same for every subject.
+Rejected: the lines of Go in `route.md`.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -1812,7 +1820,15 @@ differ").
     at the cache below, its temporary folder inside that cache, the locale —
     and nothing inherited: no API key, no variable of an engine, no home;
     for Go, no download of a module or of a toolchain (`GOPROXY=off`,
-    `GOTOOLCHAIN=local`, `GOENV=off`);
+    `GOTOOLCHAIN=local`, `GOENV=off`), and, since 2026-12-09, Go's
+    telemetry off, by its file of mode in the home of the cache — go reads
+    no variable for it, and with none it counted into the cache and started
+    a child the sandbox refused, whose failure went into the output of
+    every run, as the first try of the lesson on a real model showed.
+    gradus writes that file with the learner's rights, in a cache the
+    sandbox writes links into: so through the cache's own root, which
+    follows no link out of it, and by a file put in place by a rename, only
+    when it does not say off already;
   - on Linux, by Landlock with a seccomp filter: writes only inside the
     course's `workspace/`, a cache of gradus's own for the toolchain, which
     holds its temporary files too, and `/dev/null`; reads only those, the
@@ -2119,7 +2135,9 @@ differ"). It amends entry 27 for what the tools of a call share.
     lesson.
 
   Once a goal is confirmed the system prompt adds the teacher's part for
-  the route and the lesson, from `teacher/`.
+  the route and the lesson, from `teacher/`, and, since 2026-12-09, the
+  subject's part after it (below, "when the prompt of the route and the
+  lesson was written").
 - **A course with a route opens its page** (entry 28), wherever it is opened
   from; before, its chat.
 
@@ -2488,3 +2506,45 @@ screen was built:**
   output alone. A verdict is the call of `give_verdict` whose result did not
   fail, on the lesson open then. The check's call is the call whose cause
   is the entry `lesson.checked`.
+
+**Decided since by the owner, on 2026-12-09, when the prompt of the route
+and the lesson was written:**
+
+- **The system prompt of a call after the goal** is three parts of
+  `teacher/`, in order: `prompt.md`, `route.md` and the subject's part,
+  `go.md` (entry 9). Before the goal it is `prompt.md` alone.
+- **`prompt.md` holds before the goal and after it**: a course begins with
+  its goal, and what the tutor cannot do in the chat — see files, run code,
+  set tasks — is said of the time until the goal is confirmed. Its lines
+  of one way to answer a turn stay as they were: a wording that the card
+  ends the turn and nothing is written after it was tried on Claude Code
+  and made the tutor write its whole turn again under each card.
+- **`route.md` stays the same for every subject**, and adds to the
+  contract only facts of the state and the triggers: on a goal confirmed
+  with no route yet, the whole route in one change; the route changed as
+  the model learns what the learner can do, and as they ask; that
+  «Продолжить урок» is a button of the course's page and of the lesson's
+  screen, not a ready reply, which would send a message; to run what
+  would show the solution wrong, not only what shows it works; nothing
+  written over the learner's files, a test of the model's own in a file of
+  its own; and the limits of a call — 8 turns and 8 calls of tools, the
+  fewest of the providers (entry 27) — with what fits in one. A test holds
+  the numbers to the code's.
+- **The subject's part, `go.md`**, holds what is Go's alone: a task's
+  `go.mod` with no `require` and the standard library, moved from
+  `route.md`, and that code with goroutines is checked by `go test -race`,
+  whose detector sees only a race that happens while it runs, so the test
+  runs the goroutines at the same time. A test holds that every command it
+  names is one `teacher.yaml` allows. Rejected: the lines of Go in
+  `route.md` — the part of the route would be Go's, and the kit's part
+  would have nowhere to grow from.
+- **Tried on a real model**, `claude-opus-5-5`, on 2026-12-09: on Claude
+  Code 2.1.331, through the proxy of entry 27, and on Anthropic's messages,
+  each from the request to a lesson checked. The route was built whole in
+  one change; a lesson was `start_lesson` and a `write_file` a file; a
+  solution with a race that passes without `-race` was given «неверно»,
+  `executed`, on `go test -race`, on both, on Anthropic's messages in a
+  lesson not about goroutines; the fixed one «верно», `executed`, and its
+  node «подтверждено делом». The model put a test of its own into a file of
+  its own. No call ended on its limits. The proxy saw `api.anthropic.com`
+  alone. The line under a card stays: the debt of the plan.

@@ -48,3 +48,42 @@ func TestTheRoutesPartNamesItsTool(t *testing.T) {
 		t.Errorf("the teacher's part for the route does not name %s", route.Name)
 	}
 }
+
+// The prompt stays true once the goal is confirmed: what the tutor cannot do in the chat is said of
+// the time before it, when the teacher's part for the route, which gives the tools of execution,
+// is not added yet.
+func TestThePromptLimitsTheChatToTheTimeBeforeTheGoal(t *testing.T) {
+	if !strings.Contains(Prompt, "Until the goal is confirmed you cannot see the learner's files, run code, or set tasks") {
+		t.Error("the prompt does not say that the tutor cannot run code until the goal is confirmed")
+	}
+	if strings.Contains(Prompt, "This is the start of a course") {
+		t.Error("the prompt says it is the start of a course, which it is not once the goal is confirmed")
+	}
+}
+
+// The subject's part names the command that checks code with goroutines, and every command it
+// names in backquotes is one the teacher's list allows: a command the list refuses would send the
+// model to a run that fails.
+func TestTheSubjectsPartNamesCommandsTheListAllows(t *testing.T) {
+	if strings.TrimSpace(Go) == "" {
+		t.Fatal("the subject's part is blank")
+	}
+	programs := map[string]bool{}
+	for _, command := range Commands.Commands {
+		programs[command.Run[0]] = true
+	}
+	named := map[string]bool{}
+	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(Go, -1) {
+		argv := strings.Fields(m[1])
+		if len(argv) == 0 || !programs[argv[0]] {
+			continue
+		}
+		named[m[1]] = true
+		if err := Commands.Allow(argv); err != nil {
+			t.Errorf("the subject's part names %q, which the list refuses: %v", m[1], err)
+		}
+	}
+	if !named["go test -race"] {
+		t.Errorf("the subject's part does not name go test -race; it names %v", named)
+	}
+}

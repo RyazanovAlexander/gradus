@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -449,7 +450,9 @@ func toolchain(workspace, cache string) (string, error) {
 // goEnv is the environment of a command of Go: the toolchain's path and its settings pointing at
 // gradus's cache, which holds its temporary files too, and nothing of the learner's — no key, no
 // variable of an engine, no home; and no download of a module or of a toolchain. The folders of
-// the cache are made.
+// the cache are made. Go's telemetry is off: with no mode in its home, go takes "local", counts
+// into the cache and starts a child of its own, which the sandbox forbids and whose failure goes
+// into the output the model reads. go reads the mode from a file alone, not from the environment.
 func goEnv(goroot, cache string) ([]string, error) {
 	dirs := map[string]string{
 		"GOCACHE":  filepath.Join(cache, "go-build"),
@@ -462,6 +465,9 @@ func goEnv(goroot, cache string) ([]string, error) {
 			return nil, err
 		}
 	}
+	if err := telemetryOff(cache, filepath.Join(goConfigDir(runtime.GOOS, "home"), "go", "telemetry")); err != nil {
+		return nil, fmt.Errorf("go's telemetry is not turned off in the cache: %w", err)
+	}
 	return []string{
 		"PATH=" + filepath.Join(goroot, "bin") + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin",
 		"GOROOT=" + goroot,
@@ -470,10 +476,59 @@ func goEnv(goroot, cache string) ([]string, error) {
 		"GOTMPDIR=" + dirs["GOTMPDIR"],
 		"TMPDIR=" + dirs["GOTMPDIR"],
 		"HOME=" + dirs["HOME"],
+		"XDG_CONFIG_HOME=" + goConfigDir("linux", dirs["HOME"]),
 		"GOPROXY=off",
 		"GOTOOLCHAIN=local",
 		"GOENV=off",
 		"GOWORK=off",
 		"LANG=C.UTF-8",
 	}, nil
+}
+
+// goConfigDir is where go, on the OS named goos, looks for its settings in the home given, as
+// os.UserConfigDir finds it there: on macOS in the home's Library, elsewhere in the XDG_CONFIG_HOME
+// goEnv sets, inside the home.
+func goConfigDir(goos, home string) string {
+	if goos == "darwin" {
+		return filepath.Join(home, "Library", "Application Support")
+	}
+	return filepath.Join(home, ".config")
+}
+
+// telemetryMode is the mode of Go's telemetry the cache holds: off.
+const telemetryMode = "off\n"
+
+// telemetryOff makes the file of the mode of Go's telemetry in dir, counted from the cache, say
+// off. The commands of the sandbox write in the cache, links among what they may make, and gradus
+// writes here with the learner's rights, outside the sandbox: so it writes through the cache's own
+// root, which follows no link out of it. The file is replaced, not written over, and only when it
+// does not say off already: a go that reads it while another run turns it off reads it whole.
+func telemetryOff(cache, dir string) error {
+	root, err := os.OpenRoot(cache)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	mode := filepath.Join(dir, "mode")
+	if info, err := root.Lstat(mode); err == nil && info.Mode().IsRegular() {
+		if data, err := root.ReadFile(mode); err == nil && string(data) == telemetryMode {
+			return nil
+		}
+	}
+	if err := root.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return err
+	}
+	temporary := mode + "." + hex.EncodeToString(b[:])
+	if err := root.WriteFile(temporary, []byte(telemetryMode), 0o600); err != nil {
+		return err
+	}
+	if err := root.Rename(temporary, mode); err != nil {
+		_ = root.Remove(temporary)
+		return err
+	}
+	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -315,6 +316,11 @@ func TestRun(t *testing.T) {
 	if failed || !strings.Contains(text, "exited with code 0") {
 		t.Fatalf("a correct solution: %s", text)
 	}
+	// Go's telemetry is off in the sandbox: its child, which the sandbox forbids, says nothing into
+	// the output the model and the learner read.
+	if strings.Contains(text, "telemetry") {
+		t.Errorf("the run speaks of telemetry: %s", text)
+	}
 	m := runID.FindStringSubmatch(text)
 	if m == nil {
 		t.Fatalf("no id: %s", text)
@@ -416,6 +422,17 @@ func TestGoEnv(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cache, "tmp")); err != nil {
 		t.Error(err)
+	}
+	// Go's telemetry is off where go looks for its mode on this OS.
+	home := filepath.Join(cache, "home")
+	if !strings.Contains(joined, "XDG_CONFIG_HOME="+filepath.Join(home, ".config")) {
+		t.Errorf("no XDG_CONFIG_HOME in the home: %q", env)
+	}
+	if mode, err := os.ReadFile(filepath.Join(goConfigDir(runtime.GOOS, home), "go", "telemetry", "mode")); err != nil || strings.TrimSpace(string(mode)) != "off" {
+		t.Errorf("the mode of Go's telemetry: %q, %v", mode, err)
+	}
+	if got := goConfigDir("darwin", "/h"); got != "/h/Library/Application Support" {
+		t.Errorf("on macOS go looks in %s", got)
 	}
 	if _, err := goEnv("/go", filepath.Join(cache, "tmp", "x\x00")); err == nil {
 		t.Error("a cache that cannot be made")
@@ -531,5 +548,83 @@ func TestWriteAsksTheLessonAtEachWrite(t *testing.T) {
 	}
 	if text, failed := New(context.Background(), Env{Workspace: root}).Tools()[0].Run(input); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("with no Lesson: %q, %v", text, failed)
+	}
+}
+
+// TestGoEnvFollowsNoLink: a command of the sandbox may leave links in the cache, and gradus turns
+// telemetry off with the learner's rights. A link that leads out of the cache writes nothing
+// there: the file of the mode is replaced, not written through, and a folder that is a link out
+// refuses the run.
+func TestGoEnvFollowsNoLink(t *testing.T) {
+	outside := t.TempDir()
+	learners := filepath.Join(outside, "authorized_keys")
+	if err := os.WriteFile(learners, []byte("the learner's\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache := t.TempDir()
+	dir := filepath.Join(goConfigDir(runtime.GOOS, filepath.Join(cache, "home")), "go", "telemetry")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mode := filepath.Join(dir, "mode")
+	if err := os.Symlink(learners, mode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goEnv("/go", cache); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(learners); string(data) != "the learner's\n" {
+		t.Errorf("the learner's file was written through the link: %q", data)
+	}
+	if info, err := os.Lstat(mode); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("the mode is not a file of its own: %v, %v", info, err)
+	}
+
+	cache = t.TempDir()
+	home := filepath.Join(cache, "home")
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(goConfigDir(runtime.GOOS, home))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goEnv("/go", cache); err == nil {
+		t.Error("a folder of the cache that leads out of it is taken")
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+		t.Errorf("written outside the cache: %v", entries)
+	}
+}
+
+// TestGoEnvLeavesTheModeThatIsOff: a mode that says off is not written again, so a go that reads
+// it while another run starts never reads it cut short.
+func TestGoEnvLeavesTheModeThatIsOff(t *testing.T) {
+	cache := t.TempDir()
+	if _, err := goEnv("/go", cache); err != nil {
+		t.Fatal(err)
+	}
+	mode := filepath.Join(goConfigDir(runtime.GOOS, filepath.Join(cache, "home")), "go", "telemetry", "mode")
+	before, err := os.Stat(mode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goEnv("/go", cache); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(mode)
+	if err != nil || !os.SameFile(before, after) {
+		t.Errorf("the mode was replaced: %v", err)
+	}
+	if err := os.WriteFile(mode, []byte("local"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goEnv("/go", cache); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(mode); string(data) != telemetryMode {
+		t.Errorf("a mode turned back on stays %q", data)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(mode)); len(entries) != 1 {
+		t.Errorf("a temporary file is left: %v", entries)
 	}
 }
