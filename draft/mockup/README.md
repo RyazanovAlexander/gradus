@@ -42,6 +42,9 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `Course.dc.html` | 5 · Урок: IDE и чат | a lesson: the IDE and the chat with the tutor |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the catalogue of kits, with one kit |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
+| `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
+| `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
+| `FinishList.dc.html` | Мои курсы: финиш достигнут | «Мои курсы» with the finish reached on one course |
 | `canvas.json` | — | the boards, their titles and places on the canvas, and its one note, in Russian |
 
 Each `*.dc.html` is one screen. Its markup is in `<x-dc>`, its styles inline
@@ -49,8 +52,15 @@ but for the few rules of the helmet's `<style>`: the colours of links and of
 placeholders. Its state and behaviour are in the class `Component` of the
 script after it: what a screen draws is the values of its `renderVals`.
 
-The files stay as published. Four things in them are left over from earlier
-drafts and decide nothing:
+The three boards of the finish, `FinishChat.dc.html`, `FinishHome.dc.html`
+and `FinishList.dc.html`, were drawn here, after the 20th version, by entry
+34 of [docs/DECISIONS.md](../../docs/DECISIONS.md), and `canvas.json` took
+their boards: the canvas on claude.ai does not have them. They are made of the
+published screens' markup — the rail, the panel, the cards, the graph — and
+draw what entry 34 left to the mockup: see "The finish".
+
+The published files stay as published. Four things in them are left over from
+earlier drafts and decide nothing:
 
 - the scripts of several screens still compute values for a button «Новый
   курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
@@ -112,7 +122,9 @@ lesson the mockup's, and fails where a pixel
 differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
-any of these files is a change of what gradus must look like.
+any of these files is a change of what gradus must look like. The boards of
+the finish are not a reference yet: the screen of the finish, when it is
+built, adds them to the check.
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
@@ -270,6 +282,9 @@ nodes yet, so a percentage would claim a precision the route does not have.
 | крупная тема | крупная тема | a dashed border `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
 
 The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
+Once the finish is confirmed it has a check, and no node is current: the
+node of an open lesson is drawn by what is known of it (entry 34,
+`FinishHome.dc.html`).
 
 Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
 mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
@@ -321,6 +336,65 @@ card of the chat after the tutor's words: «Вердикт · проверено
 «Вердикт · на глаз», «Верно» in amber or «Неверно» in red, and the runs it
 rests on; the lesson's card then says «Урок · пройден», or «Урок ·
 пропущен» after «Пропустить» (decided on 2026-12-08, entry 32).
+
+### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
+
+Drawn by entry 34 of [docs/DECISIONS.md](../../docs/DECISIONS.md) and agreed
+by the owner on 2026-12-09: the model proposes the finish,
+the learner confirms it. The example is the course of the other screens at
+its end: of its nine nodes six «подтверждено делом», «Проектирование под
+ограничения» «проверено на глаз», «sync.Cond» «со слов», and «Паттерны
+конкурентности» a large topic never split. The three boards lead to each
+other as the course's chat, page and «Мои курсы» do.
+
+**The chat**, `FinishChat.dc.html`. The header has the course's name and
+«Маршрут». The card of a proposal, **«Финиш курса»**, is drawn as «Цель
+курса» is:
+
+- the heading «Финиш курса» and its mark: «предложение», «достигнут» in
+  amber once confirmed, «заменено» once a later proposal replaced it;
+- the tutor's words, the `summary` of `propose_finish`;
+- the counts of the course's page, «Подтверждено делом: 6 · проверено на
+  глаз: 1 · со слов: 1 · впереди: 1 крупная тема»;
+- «Не подтверждено делом» and the nodes not proven by doing, each with the
+  swatch of its state from the legend and the state after a dash: «—
+  проверено на глаз», «— со слов», «— крупная тема». A node not begun would be
+  «— не начат»;
+- while it is the proposal, the buttons «Подтвердить финиш» and «Ещё не
+  готов», and the line «После финиша курс остаётся открытым: можно
+  повторять, спрашивать и поставить новую цель»;
+- once confirmed, no buttons: a check and «Финиш достигнут 9 декабря 2026,
+  18:40»; replaced, no buttons and no line.
+
+«Ещё не готов» puts «Ещё не готов к финишу: » at the beginning of the field,
+before what is typed there unless it begins so already, the cursor at the
+end, and sends nothing, as «Изменить» of «Цель курса» does. The
+conversation drawn: the tutor's words and a proposal, replaced; the learner's
+«Ещё не готов к финишу: Mutex и WaitGroup я знаю только на словах — давайте
+проверим.»; the tutor's words that a short lesson checked it by a run; the
+proposal again, which «Подтвердить финиш» confirms. A reload draws the
+proposal again. No ready replies are drawn: the model offers them.
+
+**The course's page**, `FinishHome.dc.html`, as gradus draws it: the link
+«Мои курсы», the name, the goal and «Чат с тьютором»; the block of the
+lesson between lessons, «Урок закрыт», «Следующий урок», «Тьютор выберет его
+по маршруту» and «Продолжить урок» — the course stays open —; «Маршрут» with
+its counts, the legend with «проверено на глаз» and the graph in its states.
+No node is current. The node of the finish has a check. Under the graph, the
+card of the finish:
+
+- a check and «Финиш достигнут · 9 декабря 2026», in amber;
+- the heading, the finish of the goal: «Готов к собеседованию на Staff»;
+- the counts, as over the graph;
+- «Что вы умеете», the abilities of «Цель курса»;
+- «Не подтверждено делом», the same nodes as in the chat's card;
+- «Курс открыт: можно повторять темы перед собеседованием или поставить
+  новую цель в чате с тьютором».
+
+**«Мои курсы»**, `FinishList.dc.html`: the second line of a course at its
+finish is «Финиш достигнут · 9 декабря». With a lesson open it is «Вы здесь:
+«…»», as on the card of «Go с нуля»: where the learner is now matters more
+than what was reached.
 
 ### «Наборы» — `Kits.dc.html`
 
@@ -547,18 +621,16 @@ entry 7 holds.
       «Следующий урок — по маршруту».
     - Decided on 2026-12-09, entry 34: once the finish is confirmed, the line
       says the finish is reached, but with a lesson open, which keeps «Вы
-      здесь: «…»». The words are drawn with the finish.
+      здесь: «…»». Drawn the same day: «Финиш достигнут · 9 декабря»,
+      `FinishList.dc.html`.
 12. **Not drawn:**
     - the verdict after «Проверить», which entry 32 decides but does not
       draw — drawn since by the owner's decision, a departure: "A lesson";
     - the state «проверено на глаз» of a node (entry 32) — drawn since by
       the owner's decision, a departure: "The states of a node";
     - the finish: how the tutor confirms that the goal is reached — decided
-      on 2026-12-09, entry 34, not drawn yet: the proposal's card in the
-      chat with «Подтвердить финиш» and a way to say «not ready», the card of
-      the finish on the course's page reached, with the counts by state and
-      the nodes not proven by doing, and the line of «Мои курсы». The words
-      and the look are to be drawn here and agreed with the owner;
+      on 2026-12-09, entry 34, drawn and agreed by the owner the same day:
+      "The finish";
     - the dialog with context added;
     - «Настройки», the archive, the search and the sorting;
     - a load, an error and a failed call of the model;

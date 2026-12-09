@@ -3081,5 +3081,7 @@ was never split.
   ask nor revise, and a next goal would start a course from nothing.
 
 **Not decided here.** The words and the look of the finish — the card in the
-chat, the page, the line of «Мои курсы» —, which the mockup draws first. The
-bounds of `propose_finish`, when it is built. Which package holds the tool.
+chat, the page, the line of «Мои курсы» —, which the mockup draws first:
+drawn and agreed by the owner on 2026-12-09, `draft/mockup/README.md`, "The
+finish". The bounds of `propose_finish`, when it is built. Which package
+holds the tool.
