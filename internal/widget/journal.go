@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -166,6 +167,11 @@ func (w *Widgets) Confirmable(seq int64) error {
 // to (entry 32).
 func (w *Widgets) Confirmed() bool {
 	return len(w.confirmed) > 0
+}
+
+// IsConfirmed says whether the draft of the goal numbered seq was ever confirmed.
+func (w *Widgets) IsConfirmed(seq int64) bool {
+	return slices.Contains(w.confirmed, seq)
 }
 
 // Name is the course's name that its goal gives (entry 28): the subject of the draft confirmed

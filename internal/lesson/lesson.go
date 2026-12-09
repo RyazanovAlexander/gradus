@@ -20,6 +20,7 @@ package lesson
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -29,6 +30,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -123,9 +125,39 @@ func read(raw json.RawMessage) (input, error) {
 	return in, err
 }
 
+// How a lesson was closed, as its history tells it: by a verdict that its solution is right,
+// skipped, replaced by the next lesson opened while it was open, or by a change of the route that
+// removed its node.
+const (
+	ClosedRight    = "right"
+	ClosedSkipped  = "skipped"
+	ClosedReplaced = "replaced"
+	ClosedRoute    = "route"
+)
+
+// Given is a verdict on a lesson and when it was given: the time of its result's entry, at which the
+// lesson's projection keeps it.
+type Given struct {
+	route.Verdict
+	At time.Time
+}
+
+// Opened is a lesson of the journal with its history: the verdicts on it, in order, and how it was
+// closed — empty while it is open. removed says that a change of the route removed its node while
+// nothing else had closed it: the lesson is closed so once nothing else closes it before the next
+// lesson is opened, or the journal ends, as the projection, which knows the route as the journal
+// leaves it alone, keeps it.
+type Opened struct {
+	Lesson
+	Verdicts []Given
+	Closed   string
+	removed  bool
+}
+
 // Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
-// folders of all, and the last verdict on the lessons of each node. It is safe to use from several
-// goroutines: the tools of one call may be run at once.
+// folders of all, the last verdict on the lessons of each node, and the lessons of the journal with
+// their history. It is safe to use from several goroutines: the tools of one call may be run at
+// once.
 type Lessons struct {
 	graph *route.Graph
 
@@ -134,13 +166,16 @@ type Lessons struct {
 	closed   bool
 	dirs     []string
 	verdicts map[string]route.Verdict
+	history  []Opened
 }
 
 // Read are the lessons of a course's journal, on its route, the graph the same journal leaves: each
 // start_lesson and give_verdict whose result did not fail and whose input meets this gradus's
 // schema, in order, and each lesson.skipped. A call whose input it refuses, written by another
 // gradus, is passed over, as a widget whose input no longer meets its schema is not shown (entry
-// 29). An entry of a call, a result or a skip whose data cannot be read fails it.
+// 29). An entry of a call, a result or a skip whose data cannot be read fails it. A change of the
+// route that the graph says it applied, and that removes the open lesson's node, closes the lesson
+// in its history.
 func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 	l := &Lessons{graph: graph}
 	calls := map[int64]widget.ToolCall{}
@@ -151,7 +186,7 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			if data.Name == Name || data.Name == VerdictName {
+			if data.Name == Name || data.Name == VerdictName || data.Name == route.Name {
 				calls[entry.Seq] = data
 			}
 		case widget.TypeResult:
@@ -164,7 +199,7 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			if !ok || data.Failed {
 				continue
 			}
-			l.replay(data.Tool, call)
+			l.replay(data.Tool, call, entry.At)
 		case TypeSkipped:
 			var data Skipped
 			if err := decode(entry, &data); err != nil {
@@ -176,20 +211,70 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 	return l, nil
 }
 
-// replay applies the call of a tool numbered seq, whose result did not fail, as Read reads it; l is
-// not shared yet. A verdict is on the lesson open when it was given: one whose input is read here is
-// one gradus kept, its runs checked.
-func (l *Lessons) replay(seq int64, call widget.ToolCall) {
+// replay applies the call of a tool numbered seq, whose result did not fail and was written at, as
+// Read reads it, and keeps the history of the lessons; l is not shared yet. A verdict is on the
+// lesson open when it was given: one whose input is read here is one gradus kept, its runs checked.
+func (l *Lessons) replay(seq int64, call widget.ToolCall, at time.Time) {
 	switch call.Name {
 	case Name:
 		if in, err := read(call.Input); err == nil {
+			l.close(l.ended())
 			l.open(Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task})
+			l.history = append(l.history, Opened{Lesson: *l.last})
 		}
 	case VerdictName:
 		if in, err := readVerdict(call.Input); err == nil && l.last != nil && !l.closed {
-			l.give(l.last.Node, markOf(in))
+			v := markOf(in)
+			l.give(l.last.Node, v)
+			h := &l.history[len(l.history)-1]
+			h.Verdicts = append(h.Verdicts, Given{Verdict: v, At: at})
+			if v.Passed {
+				l.close(ClosedRight)
+			}
+		}
+	case route.Name:
+		if brief, err := route.BriefOf(call.Input); err == nil && l.last != nil && l.graph.Applied(seq) &&
+			slices.Contains(brief.Remove, l.last.Node) {
+			l.history[len(l.history)-1].removed = true
 		}
 	}
+}
+
+// close says in the history how the last lesson opened was closed, unless it was closed before; l
+// is not shared yet.
+func (l *Lessons) close(how string) {
+	if n := len(l.history); n > 0 && l.history[n-1].Closed == "" {
+		l.history[n-1].Closed = how
+	}
+}
+
+// ended is how the last lesson opened is closed when another is opened while nothing else closed it:
+// by the route, if a change removed its node, else replaced.
+func (l *Lessons) ended() string {
+	if n := len(l.history); n > 0 && l.history[n-1].removed {
+		return ClosedRoute
+	}
+	return ClosedReplaced
+}
+
+// All are the lessons of the journal Read read, with their history, in the order of the calls
+// that opened them, which is where each begins in the journal: the provider may give the results of
+// two calls of one call of the model in the other order, and the projection opens a lesson at its
+// result. The one left open, if any, is the open one; a lesson the call under way opens is not among
+// them.
+func (l *Lessons) All() []Opened {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make([]Opened, len(l.history))
+	for i, h := range l.history {
+		h.Verdicts = slices.Clone(h.Verdicts)
+		if h.Closed == "" && h.removed {
+			h.Closed = ClosedRoute
+		}
+		out[i] = h
+	}
+	slices.SortStableFunc(out, func(a, b Opened) int { return cmp.Compare(a.Seq, b.Seq) })
+	return out
 }
 
 func decode(entry journal.Entry, data any) error {

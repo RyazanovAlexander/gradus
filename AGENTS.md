@@ -39,7 +39,7 @@ run.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
-journal, and writes the call into it; its
+journal, shortened by its lessons on a long course, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
 and the subject's `teacher/go.md` once the goal is confirmed, embedded into
 the binary. The interface is an

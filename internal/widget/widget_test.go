@@ -243,6 +243,9 @@ func TestReadNamesTheCourse(t *testing.T) {
 	if err := w.Confirmable(1); !errors.Is(err, ErrConfirmed) {
 		t.Errorf("Confirmable of a draft confirmed = %v, want ErrConfirmed", err)
 	}
+	if !w.IsConfirmed(1) || w.IsConfirmed(2) {
+		t.Error("IsConfirmed says another draft is confirmed")
+	}
 	w, err = Read(entries(t,
 		TypeTool, called(Goal, goalIn),
 		TypeResult, Result{Tool: 1, Text: "shown"},

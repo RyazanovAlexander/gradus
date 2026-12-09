@@ -142,18 +142,20 @@ type changed struct {
 	After *[]string `json:"after"`
 }
 
-// Graph is the route of a course: its nodes in the order they were added, and every key ever
-// given, so that none is given twice. It is safe to use from several goroutines: the tools of one
-// call may be run at once.
+// Graph is the route of a course: its nodes in the order they were added, every key ever given, so
+// that none is given twice, and the calls of change_route of the journal it was read from that it
+// applied, by their seq. It is safe to use from several goroutines: the tools of one call may be
+// run at once.
 type Graph struct {
-	mu    sync.Mutex
-	nodes []Node
-	given map[string]bool
+	mu      sync.Mutex
+	nodes   []Node
+	given   map[string]bool
+	applied map[int64]bool
 }
 
 // New is a route with no node.
 func New() *Graph {
-	return &Graph{given: map[string]bool{}}
+	return &Graph{given: map[string]bool{}, applied: map[int64]bool{}}
 }
 
 // Read is the route of a course's journal: each change_route whose result did not fail, applied in
@@ -181,8 +183,11 @@ func Read(entries []journal.Entry) (*Graph, error) {
 			}
 			input, ok := calls[data.Tool]
 			delete(calls, data.Tool)
-			if ok && !data.Failed {
-				_, _ = g.Change(input)
+			if !ok || data.Failed {
+				continue
+			}
+			if _, err := g.Change(input); err == nil {
+				g.applied[data.Tool] = true
 			}
 		}
 	}
@@ -194,6 +199,44 @@ func decode(entry journal.Entry, data any) error {
 		return fmt.Errorf("the journal's entry %d, %s: %w", entry.Seq, entry.Type, err)
 	}
 	return nil
+}
+
+// Applied says whether the call of change_route numbered seq, in the journal the route was read
+// from, changed the route: its result did not fail, and this gradus applied it.
+func (g *Graph) Applied(seq int64) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.applied[seq]
+}
+
+// Brief is a change of the route in short, as an older lesson of a long course tells it
+// (DECISIONS.md, entry 33): the keys it adds, changes, removes and marks as covered by the
+// learner's words, and its reason.
+type Brief struct {
+	Add    []string `json:"add,omitempty"`
+	Change []string `json:"change,omitempty"`
+	Remove []string `json:"remove,omitempty"`
+	Said   []string `json:"said,omitempty"`
+	Reason string   `json:"reason"`
+}
+
+// BriefOf is the change the input of change_route gives, in short, or why its input is refused.
+func BriefOf(input json.RawMessage) (Brief, error) {
+	if err := changeSchema.Check(input); err != nil {
+		return Brief{}, err
+	}
+	var c change
+	if err := json.Unmarshal(input, &c); err != nil {
+		return Brief{}, err
+	}
+	b := Brief{Remove: c.Remove, Said: c.Said, Reason: c.Reason}
+	for _, a := range c.Add {
+		b.Add = append(b.Add, a.Node)
+	}
+	for _, ch := range c.Change {
+		b.Change = append(b.Change, ch.Node)
+	}
+	return b, nil
 }
 
 // Nodes are the route's nodes, in the order they were added.

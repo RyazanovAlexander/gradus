@@ -58,6 +58,34 @@ func SayChecked(c Checked) string {
 		"many files more the folder held, not named:\n" + snapshot
 }
 
+// SayCheckedShort is the solution handed in as an earlier lesson of a long course gives it to the
+// model (DECISIONS.md, entry 33): the lesson, and the files of the snapshot by their paths and sizes
+// alone, as JSON, after mark, which says what is left out: the bytes of text the snapshot held,
+// which TextSize counts.
+func SayCheckedShort(c Checked, mark string) string {
+	files := make([]workspace.File, 0, len(c.Files)+len(c.Omitted))
+	for _, f := range c.Files {
+		files = append(files, workspace.File{Path: f.Path, Size: int64(len(f.Text))})
+	}
+	files = append(files, c.Omitted...)
+	listing := plain(struct {
+		Files []workspace.File `json:"files"`
+		More  int              `json:"more"`
+	}{files, c.More})
+	return "Asked to check the solution of the lesson " + widget.ID(c.Lesson) + ": «Проверить». The files of its " +
+		"folder then, each with its path, counted from the workspace, and its size; more, how many files more the " +
+		"folder held, not named. Their text " + mark + "\n" + listing
+}
+
+// TextSize is how many bytes of text the snapshot holds.
+func TextSize(s workspace.Snapshot) int {
+	n := 0
+	for _, f := range s.Files {
+		n += len(f.Text)
+	}
+	return n
+}
+
 // plain is v as JSON for the model to read: <, > and & as they are, not escaped for HTML, since the
 // text holds code — a channel's <- among it.
 func plain(v any) string {
@@ -197,6 +225,7 @@ func (l *Lessons) give(node string, v route.Verdict) {
 func (l *Lessons) skip(seq int64) {
 	if l.last != nil && l.last.Seq == seq {
 		l.closed = true
+		l.close(ClosedSkipped)
 	}
 }
 

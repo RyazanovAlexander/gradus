@@ -2624,27 +2624,36 @@ third: the text is Russian, code and JSON.
   - the snapshot of «Проверить» names its files by their paths and sizes,
     without their text;
   - the content of `write_file` is left out, its path kept;
-  - the output of `run` and the text of `read_file` are left out, the first
-    line of the result kept: the run's id, its command and its code of exit;
+  - the output of `run` is left out, the head of its result kept: the
+    run's id, its command and its code of exit;
+  - the text of `read_file` is left out, its path kept in its call;
   - the theory and the task of `start_lesson` are left out, its node, title
     and folder kept.
 
   Each call of a tool is still followed by its result (entry 27). What is
   left out is said in its place by a mark of gradus's, which says how many
-  bytes it held and that `read_file` reads a file as it is now. The tutor's
-  words and the other calls of tools are given whole.
+  bytes it held and, but for the theory and the task, which are no file,
+  that `read_file` reads a file as it is now. A result
+  that failed, a refusal, is given whole. The tutor's words and the other
+  calls of tools are given whole.
 - **An older lesson** is one text of gradus's in the place of its first
   entry: its node and title, each verdict with its mark and its date, how it
   closed — right, skipped, replaced, or closed by a change of the route —,
-  and each change of the route made in it, by the keys it added, changed and
-  removed, and its reason. After the text come the learner's turns of the
-  lesson, in their order. Its calls of tools, their results and the tutor's
+  and each change of the route made in it, by the keys it added, changed,
+  removed and marked as said, and its reason. After the text come the
+  learner's messages and answers to the widgets in the lesson, in their
+  order; a lesson asked for, «Проверить» and «Пропустить» are not given:
+  the text says them. Its calls of tools, their results and the tutor's
   words are not given; the route as it stands is given after the journal
   anyway. Turns of the learner that then follow one another are one turn
   for a provider that wants roles to alternate: how they are joined is a
   detail of the build.
 - **`change_route` whole**, with its result, in the opening, in the current
   lesson and in the three before it.
+- **A draft of the goal the learner confirmed**, `draft_goal` with its
+  result, and the confirmation are given whole in every lesson, an older one
+  too. Decided by the orchestrator on the owner's behalf on 2026-12-09, when
+  it was built; awaits the owner's reading.
 - **The learner's words are given whole in every lesson**, in their order:
   the messages and the answers to the widgets.
 - **The bound** is gradus's own, the same for every provider, on what the
@@ -2687,6 +2696,10 @@ third: the text is Russian, code and JSON.
   and its result stay as every format wants them, and the model sees that
   something was there. The risk: the model may copy the mark into its own
   `write_file`; the probe of a long course is to see it.
+- A goal confirmed whole wherever it is: the goal may be drafted anew and
+  confirmed in the middle of a course (entry 32), the route leads to it, and
+  neither the opening, which holds the first goal, nor the route after the
+  journal says it.
 - gradus's own bound, not a model's window: gradus does not choose the
   learner's model or plan, a local model's window may be small, and a
   subscription's quota and an API's bill grow with every character of every
@@ -2728,3 +2741,39 @@ third: the text is Russian, code and JSON.
   loop sends the whole context on each of its turns (`run/DEBT.md`).
 - A way for the model to read what the journal holds and the workspace no
   longer does — an earlier attempt, the output of a run.
+
+**Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
+when the context of a long course was built; awaits the owner's reading:**
+
+- **The bound** is 150,000 characters for a course of 30 lessons, and 1,000
+  for each lesson past them, held by a test of `internal/tutor` on a
+  synthetic course of lessons the size of the probe's: the system prompt,
+  the tools and the conversation are counted, the request of the course,
+  the learner's messages and the answers to the widgets are not. That
+  course is given in about 86 thousand characters at 30 lessons and 97
+  thousand at 60, about 360 more a lesson, while its journal holds 1.9
+  million bytes at 30. The courses of the measurement above, made of the
+  probe's lessons, are given in 61 to 118 thousand characters at 30 lessons,
+  against 0.49 to 1.34 million whole.
+- **The lessons**, their verdicts with their times and how each closed, are
+  read by the projection of the lessons, in the order of the calls that
+  opened them: a provider may give the results of two lessons opened in one
+  call in the other order, and then the last lesson and the open one are
+  both whole. A lesson whose node a change applied by the route removed is
+  closed by the route unless a verdict or a skip closes it before the next
+  lesson or the end of the journal, as the projection keeps the verdicts.
+  The time of a verdict is that of its result's entry, at which the
+  projection keeps it.
+- **The head of a run** that a shortened lesson keeps is the result's up to
+  its output — the run's id, its command, which may hold a line break, and
+  its code of exit —, not its first line.
+- **The text of an older lesson** is a line of JSON; what its fields mean is
+  said once, before the line of the first older lesson. The calls whose
+  raw evidence is left out keep their other fields, in the order of their
+  names.
+- **`read_file`** in the three lessons keeps none of its text, since its
+  first line is the file's, not the result's; **a result that failed** is a
+  refusal, short, and stays whole; **a change of the route** in an older
+  lesson's line names the keys it marked as said too, else a change that
+  only marks one would name none; **a lesson asked for, «Проверить» and
+  «Пропустить»** of an older lesson are not given: its line says them.

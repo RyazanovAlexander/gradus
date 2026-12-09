@@ -296,6 +296,12 @@ func TestReadIsTheChangesWhoseResultDidNotFail(t *testing.T) {
 	if got := keys(g); got != "goroutines< sync<goroutines channels< context<channels design<sync,context cond<sync" {
 		t.Errorf("the route is %s", got)
 	}
+	// The calls 2 and 8 changed the route; 6 failed, and 4 is no change of it.
+	for seq, want := range map[int64]bool{2: true, 4: false, 6: false, 8: true} {
+		if g.Applied(seq) != want {
+			t.Errorf("Applied(%d) = %v", seq, !want)
+		}
+	}
 }
 
 func TestReadPassesOverAChangeThisGradusDoesNotApply(t *testing.T) {
@@ -316,6 +322,12 @@ func TestReadPassesOverAChangeThisGradusDoesNotApply(t *testing.T) {
 	}
 	if got := keys(g); got != "goroutines< sync<goroutines channels< context<channels design<sync,context" || !g.Nodes()[2].Said {
 		t.Errorf("the route is %s", got)
+	}
+	// Only the first change and the last were applied.
+	for seq, want := range map[int64]bool{2: true, 4: false, 6: false, 8: false, 10: false, 12: true} {
+		if g.Applied(seq) != want {
+			t.Errorf("Applied(%d) = %v", seq, !want)
+		}
 	}
 }
 
@@ -352,5 +364,24 @@ func TestHas(t *testing.T) {
 	g := built(t)
 	if !g.Has("design") || g.Has("nothing") || New().Has("design") {
 		t.Error("Has says what the route does not hold")
+	}
+}
+
+func TestBriefOfGivesTheKeysAndTheReason(t *testing.T) {
+	b, err := BriefOf(json.RawMessage(`{"reason":"Пробел в sync",
+		"add":[{"node":"cond","title":"sync.Cond","after":["goroutines"],"from":"sync"}],
+		"change":[{"node":"design","area":false}],"remove":["channels"],"said":["sync"]}`))
+	want := Brief{Add: []string{"cond"}, Change: []string{"design"}, Remove: []string{"channels"}, Said: []string{"sync"}, Reason: "Пробел в sync"}
+	if err != nil || !reflect.DeepEqual(b, want) {
+		t.Errorf("BriefOf = %+v, %v", b, err)
+	}
+	raw, _ := json.Marshal(Brief{Said: []string{"sync"}, Reason: "r"})
+	if string(raw) != `{"said":["sync"],"reason":"r"}` {
+		t.Errorf("a brief is given as %s", raw)
+	}
+	for _, input := range []string{`{"reason":"r","split":["x"]}`, `[]`} {
+		if _, err := BriefOf(json.RawMessage(input)); err == nil {
+			t.Errorf("BriefOf(%s) is not refused", input)
+		}
 	}
 }

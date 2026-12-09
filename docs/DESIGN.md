@@ -233,14 +233,15 @@ The agent loop is the only place where the model runs.
   every provider, while the journal itself does not change (entry 33): the
   course's opening and the current lesson whole; the three lessons before
   it without their raw evidence — a snapshot by paths and sizes, the files
-  written and the output of runs left out, each said by a mark of
+  written and read and the output of runs left out, each said by a mark of
   gradus's, the theory and the task left out —; each older lesson as one
   line of gradus's — its node, title, verdicts with their marks and dates,
   how it closed, its changes of the route by their keys and reasons —,
-  followed by the learner's turns of the lesson. The learner's words are
-  given whole in every lesson. What the model and gradus write is held to
-  about 150 thousand characters for a course of 30 lessons, and each lesson
-  more adds about a line; the learner's words are not counted in it.
+  followed by the learner's messages and answers in the lesson. The
+  learner's words, and a draft of the goal the learner confirmed, are given
+  whole in every lesson. What the model and gradus write is held to 150
+  thousand characters for a course of 30 lessons, and each lesson more adds
+  at most 1,000; the learner's words are not counted in it.
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only

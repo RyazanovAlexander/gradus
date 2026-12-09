@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -287,4 +289,126 @@ func appendCall(t *testing.T, entries []journal.Entry, name string, input json.R
 	return append(entries,
 		journal.Entry{Seq: tool, By: journal.Model, Type: widget.TypeTool, Data: call},
 		journal.Entry{Seq: tool + 1, By: journal.Gradus, Type: widget.TypeResult, Data: result})
+}
+
+func TestAllIsTheHistoryOfTheLessons(t *testing.T) {
+	entries := journalOf(t,
+		buildRoute,                                                      // 2
+		call{Name, start("memory", "a"), false},                         // 4: judged wrong, then right by running
+		call{VerdictName, verdict(false), false},                        // 6
+		call{VerdictName, verdict(true, "r"), false},                    // 8
+		call{Name, start("sync", "b"), true},                            // 10: refused, no lesson
+		call{Name, json.RawMessage(`{"node":"sync","dir":"c"}`), false}, // 12: another gradus's, no lesson
+		call{Name, start("sync", "d"), false},                           // 14: replaced
+		call{Name, start("memory", "e"), false},                         // 16: skipped
+	)
+	entries = skipped(t, entries, 16)                                                                                                     // 18
+	entries = appendCall(t, entries, Name, start("sync", "f"))                                                                            // 19: closed by the route
+	entries = appendCall(t, entries, route.Name, json.RawMessage(`{"reason":"r","remove":["memory"]}`))                                   // 21: not its node
+	entries = appendCall(t, entries, route.Name, json.RawMessage(`{"reason":"r","add":[{"node":"sync","title":"S"}],"remove":["sync"]}`)) // 23: refused by the checks
+	entries = appendCall(t, entries, route.Name, json.RawMessage(`{"reason":"r","add":[{"node":"x","title":"X"}],"remove":["sync"]}`))    // 25
+	entries = appendCall(t, entries, Name, start("x", "g"))                                                                               // 27: open, with a verdict
+	entries = appendCall(t, entries, VerdictName, verdict(false))                                                                         // 29
+	base := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+	for i := range entries {
+		entries[i].At = base.Add(time.Duration(entries[i].Seq) * time.Minute)
+	}
+	all := project(t, entries).All()
+	var got []string
+	for _, o := range all {
+		line := fmt.Sprintf("%d %s %s %s:", o.Seq, o.Node, o.Dir, o.Closed)
+		for _, v := range o.Verdicts {
+			line += fmt.Sprintf(" %v/%s@%s", v.Passed, v.Mark, v.At.Format("15:04"))
+		}
+		got = append(got, line)
+	}
+	want := []string{
+		"4 memory a right: false/judged@15:37 true/executed@15:39",
+		"14 sync d replaced:",
+		"16 memory e skipped:",
+		"19 sync f route:",
+		"27 x g : false/judged@16:00",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("All =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if all[0].Theory != "Гонка данных — …" || all[0].Title == "" {
+		t.Errorf("the first lesson is %+v", all[0].Lesson)
+	}
+	// What All gives is a copy.
+	l := project(t, entries)
+	l.All()[0].Verdicts[0].Passed = true
+	if l.All()[0].Verdicts[0].Passed {
+		t.Error("All gives the history itself")
+	}
+	if got := project(t, journalOf(t, buildRoute)).All(); len(got) != 0 {
+		t.Errorf("a course with no lesson has %+v", got)
+	}
+}
+
+func TestSayCheckedShortGivesThePathsAndSizes(t *testing.T) {
+	c := Checked{Lesson: 4, Snapshot: workspace.Snapshot{
+		Files:   []workspace.Text{{Path: "a/counter.go", Text: "package counter\n"}, {Path: "a/c_test.go", Text: "пакет"}},
+		Omitted: []workspace.File{{Path: "a/big", Size: 70000}},
+		More:    2,
+	}}
+	if n := TextSize(c.Snapshot); n != 26 {
+		t.Errorf("TextSize = %d", n)
+	}
+	got := SayCheckedShort(c, "[left out]")
+	if !strings.Contains(got, "lesson t4: «Проверить»") || !strings.Contains(got, "Their text [left out]\n") ||
+		!strings.HasSuffix(got, `{"files":[{"path":"a/counter.go","size":16},{"path":"a/c_test.go","size":10},{"path":"a/big","size":70000}],"more":2}`) {
+		t.Errorf("SayCheckedShort = %q", got)
+	}
+	if strings.Contains(got, "package counter") {
+		t.Error("the text of a file is given")
+	}
+}
+
+func TestTheHistoryClosesALessonAsTheProjectionDoes(t *testing.T) {
+	// A verdict whose result came after the change that removed the lesson's node is kept by the
+	// projection: the history keeps it too, and the lesson closed by it.
+	entries := journalOf(t, buildRoute, call{Name, start("memory", "a"), false}) // 4
+	removal := json.RawMessage(`{"reason":"r","remove":["memory"]}`)
+	entries = appendCall(t, entries, route.Name, removal)             // 6
+	entries = appendCall(t, entries, VerdictName, verdict(true, "r")) // 8
+	l := project(t, entries)
+	all := l.All()
+	if len(all) != 1 || all[0].Closed != ClosedRight || len(all[0].Verdicts) != 1 {
+		t.Errorf("the history is %+v", all)
+	}
+	if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": {Passed: true, Mark: route.Executed}}) {
+		t.Errorf("the verdicts are %+v", got)
+	}
+	// The node removed and nothing more: the last lesson is closed by the route, as Open says.
+	l = project(t, appendCall(t, journalOf(t, buildRoute, call{Name, start("memory", "a"), false}), route.Name, removal))
+	if all := l.All(); len(all) != 1 || all[0].Closed != ClosedRoute || isOpen(l) {
+		t.Errorf("the history is %+v", all)
+	}
+}
+
+func TestAllIsInTheOrderOfTheCalls(t *testing.T) {
+	// Two lessons opened in one call, the second's result written first: the first is open.
+	entries := journalOf(t, buildRoute)
+	at := entries[len(entries)-1].At
+	for _, e := range []struct {
+		typ  string
+		data any
+	}{
+		{widget.TypeTool, widget.ToolCall{Call: 1, Name: Name, Input: start("memory", "a")}}, // 4
+		{widget.TypeTool, widget.ToolCall{Call: 1, Name: Name, Input: start("sync", "b")}},   // 5
+		{widget.TypeResult, widget.Result{Call: 1, Tool: 5, Text: "…"}},
+		{widget.TypeResult, widget.Result{Call: 1, Tool: 4, Text: "…"}},
+	} {
+		raw, _ := json.Marshal(e.data)
+		entries = append(entries, journal.Entry{Seq: int64(len(entries) + 1), At: at, Type: e.typ, Data: raw})
+	}
+	l := project(t, entries)
+	all := l.All()
+	if len(all) != 2 || all[0].Seq != 4 || all[0].Closed != "" || all[1].Seq != 5 || all[1].Closed != ClosedReplaced {
+		t.Errorf("the history is %+v", all)
+	}
+	if open, ok := l.Open(); !ok || open.Seq != 4 {
+		t.Errorf("the open lesson is %+v, %v", open, ok)
+	}
 }
