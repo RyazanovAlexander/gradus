@@ -1016,6 +1016,16 @@ at the end of the epic; each may be overturned:
 - **The departures of «Мои курсы» at the finish**: those of «Мои курсы» with
   courses, in the list, and the date of the finish.
 
+**Decided since by the owner, on 2026-12-09, by the frame of the lesson**
+with the IDE (entry 35, "Decided since … by the frame of the lesson"): the
+point of «Мои курсы» with no course «практика в вашем редакторе» is a
+departure until the lesson's screen with the IDE is built, and ends then:
+gradus says the mockup's «Короткая теория и сразу практика в IDE» again. The
+boards of the lesson with the IDE take the place of `Course.dc.html` in the
+comparison when that screen is built, with the workbench of the boards
+drawn in place of the live IDE for the snapshot; until then
+`Course.dc.html` is compared, as above.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -2797,6 +2807,35 @@ and `give_verdict`:
   whose node a change applied by the route removed is closed by the route in
   its history whichever of the two results the journal holds first.
 
+**Decided since by the owner, on 2026-12-09, by the frame of the lesson**
+with the IDE of entry 35, drawn in the mockup
+([draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
+IDE"). It takes effect when the lesson's screen with the IDE is built: entry
+35 is not built yet, and until it is, the lesson's screen is as above.
+
+- **Nothing of the lesson's screen above stays beside the IDE.** The
+  lesson's folder — its whole path, «Скопировать путь», «Откройте её в
+  своём редакторе» and its files with their sizes — and the runs of the
+  lesson's last check in the terminal's place leave the page: code-server
+  takes the whole main area beside the chat. The IDE's explorer shows the
+  lesson's files, its terminal the learner's own runs; the model's runs
+  stay where they are, in the verdict's card in the chat, each its command
+  and its code of exit. The top line, the chat from the lesson on with
+  «Весь разговор», the card of the lesson, «Проверить», «Пропустить» and
+  the verdict stand as decided above. `GET /api/courses/{id}/lesson/files`,
+  which the folder alone reads, is left with no reader on the page.
+- **The states of the IDE take its place**, the chat beside them working:
+  Docker missing or not answering, the learner not in its group, the image
+  not built, building or failed, the container starting or fallen. The
+  image is built from the lesson's page alone, by «Собрать среду» there.
+  Entry 35, "Decided since … by the frame of the lesson".
+
+Rejected: **the lesson's folder and the runs of the last check kept beside
+the IDE** — the IDE's explorer and terminal show the files and the
+learner's runs, the model's runs are in the verdict's card, and with no
+editor of the learner's own there is no path to copy: kept, they would
+repeat the IDE in a narrower main area.
+
 ## 33. The context of a long course and the date of a node — Accepted
 
 Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
@@ -3871,3 +3910,53 @@ Rejected after the probe of the container:
 - **code-server's grace of a reconnection as it is, three hours**: the
   extension host and gopls of each page gone stay as long, about 140 MB
   each.
+
+**Decided since by the owner, on 2026-12-09, by the frame of the lesson**,
+drawn in the mockup before the lesson's screen with the IDE is built
+([draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
+IDE"), and agreed by the owner the same day, its eight boards as drawn. Like
+the rest of this entry, it is not built yet.
+
+- **No lesson is worked without the IDE, but its page opens.** Where the
+  decision above says that without Docker no lesson opens, and that a
+  lesson does not open without code-server, it reads so: the lesson's page
+  opens with the IDE's state in the IDE's place — Docker missing, the image
+  not built, the container starting or fallen —, and the chat and the
+  lesson's card stay beside it.
+- **The IDE takes the whole main area** of the lesson's page, beside the
+  course's chat, which «Чат» hides and shows. Nothing stands beside it: not
+  the lesson's folder with its path and files, nor the runs of the last
+  check, which entry 32 had in its place (entry 32, "Decided since … by the
+  frame of the lesson"). The model's runs are in the verdict's card in the
+  chat.
+- **The states of the IDE are drawn in its place**, one board each, the
+  chat beside them as it is: Docker missing or its daemon not answering,
+  which gradus says to install; Docker there but the learner not in its
+  group, which gradus says how to join, and that the group is root on the
+  machine; the image not built; the image building, with its step and its
+  output; its build failed, with the tail of its output and «Собрать
+  снова»; the container starting; the container fallen, with
+  «Перезапустить».
+- **The image is built from the lesson's page alone**, in the IDE's place,
+  by «Собрать среду», the learner's explicit action. Before it, the page
+  says what the course's environment is, that it is built once on this
+  machine, about how long it takes and how much it downloads and takes on
+  disk, and the hosts named above that it downloads from. **The chat and the
+  lesson's card work while it builds.** What «Проверить» does while there
+  is no container is open ([docs/DESIGN.md](DESIGN.md), "Open questions",
+  7): the boards draw it as it is, and decide nothing of it.
+- **The build keeps BuildKit's cache**: no `--no-cache`, so that the steps
+  done stay, and «Собрать снова» after a failed build goes on from the step
+  that failed, as the board of the failure says.
+- **The workbench in the frame is a placeholder** of code-server's, drawn
+  in the mockup's markup; the comparison of the lesson's screen (entry 26)
+  puts the same drawing in place of the live IDE for its snapshot.
+- **The words that promise the IDE are right again**: «Короткая теория и
+  сразу практика в IDE» of «Мои курсы» with no course, which gradus says as
+  «практика в вашем редакторе» by a departure of entry 26, and «IDE в
+  браузере» of «Наборы». The departure ends when the lesson's screen with
+  the IDE is built (entry 26, "Decided since … by the frame of the lesson").
+
+Rejected: **the lesson's folder and the runs of the last check kept beside
+the IDE** — entry 32, "Decided since … by the frame of the lesson", says
+why.

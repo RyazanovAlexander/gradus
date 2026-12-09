@@ -205,10 +205,20 @@ The agent loop is the only place where the model runs.
   course's page leads to it, and with no lesson open asks the LLM for one
   first. Decided by entry 35, not built yet: the folder's path, its files
   and the runs give way to the IDE, in an iframe beside the chat, opened on
-  the course's `workspace/`; the lesson does not open without it. How the
-  page holds it, and its states — Docker missing, the image not built,
-  building or failed, the container starting, the container fallen —, is
-  drawn in the mockup first.
+  the course's `workspace/`; no lesson is worked without it. Drawn in
+  the mockup, decided and agreed by the owner on 2026-12-09, by the frame of
+  the lesson (entries 32 and 35, "Decided since … by the frame of the lesson"):
+  the IDE takes the whole main area, with nothing beside it — the IDE's
+  explorer and terminal show the files and the learner's runs, the model's
+  runs are in the verdict's card —; its states take its place — Docker
+  missing or out of the learner's reach, the image not built, building or
+  failed, the container starting, the container fallen —, with the chat
+  working beside them, so that the lesson's page opens without the IDE; and
+  the image is built from the lesson's page alone, by the learner's «Собрать
+  среду». It takes effect when the screen is built, and with it the words
+  that promise the IDE — «практика в IDE» of «Мои курсы» with no course,
+  which gradus says as «практика в вашем редакторе» until then, and «IDE в
+  браузере» of «Наборы» — are right again (entries 26 and 35).
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go` and gopls (entry 35 of the decision log). It
   runs in a container of the course, which holds it and the subject's
@@ -560,9 +570,15 @@ off; a done task moves to an archive under `docs/plan/`.
    otherwise on 2026-12-09: code-server in the browser, on the lesson's
    page, in a container of the course built on the learner's machine, which
    is also the boundary of the model's commands. How the lesson's page holds
-   the IDE, and its states — Docker missing, the image not built, building
-   or failed, the container starting or fallen —, is drawn in the mockup
-   before it is built. Entry 32 decides the mark of where a fact came from
+   the IDE, and its states — Docker missing or out of reach, the image not
+   built, building or failed, the container starting or fallen —, is drawn
+   in the mockup and agreed by the owner on 2026-12-09, before it is built:
+   [draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
+   IDE". Open with it: whether a build of the image may be cancelled, and
+   what becomes of one when the learner leaves the page; what «Проверить»
+   does while there is no container — no Docker, no image, a build running
+   —, since the model's commands run in it, while the chat and the lesson's
+   card work beside the IDE's state. Entry 32 decides the mark of where a fact came from
    on a node of the route, and the way from a course's page back to its chat. Each
    with its options is in [draft/mockup/README.md](../draft/mockup/README.md),
    "What is open". Which

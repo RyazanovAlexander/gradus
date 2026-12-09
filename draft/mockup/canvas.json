@@ -74,6 +74,78 @@
       "x": -1520,
       "y": 1020
     },
+    "Lesson.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5a · Урок с IDE",
+      "w": 1440,
+      "x": 1520,
+      "y": 2440
+    },
+    "LessonBuildFailed.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5f · Урок: сборка не удалась",
+      "w": 1440,
+      "x": 3040,
+      "y": 3540
+    },
+    "LessonBuilding.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5e · Урок: среда собирается",
+      "w": 1440,
+      "x": 1520,
+      "y": 3540
+    },
+    "LessonFallen.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5h · Урок: IDE остановилась",
+      "w": 1440,
+      "x": 6080,
+      "y": 3540
+    },
+    "LessonNoAccess.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5c · Урок: нет доступа к Docker",
+      "w": 1440,
+      "x": 4560,
+      "y": 2440
+    },
+    "LessonNoDocker.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5b · Урок: нет Docker",
+      "w": 1440,
+      "x": 3040,
+      "y": 2440
+    },
+    "LessonNoImage.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5d · Урок: среда не собрана",
+      "w": 1440,
+      "x": 6080,
+      "y": 2440
+    },
+    "LessonStarting.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5g · Урок: IDE запускается",
+      "w": 1440,
+      "x": 4560,
+      "y": 3540
+    },
     "Main.dc.html": {
       "expand": "fill",
       "h": 1340,
@@ -114,6 +186,14 @@
   "order": [
     "Main.dc.html",
     "Course.dc.html",
+    "Lesson.dc.html",
+    "LessonNoDocker.dc.html",
+    "LessonNoAccess.dc.html",
+    "LessonNoImage.dc.html",
+    "LessonBuilding.dc.html",
+    "LessonBuildFailed.dc.html",
+    "LessonStarting.dc.html",
+    "LessonFallen.dc.html",
     "Start.dc.html",
     "Kits.dc.html",
     "Courses.dc.html",
