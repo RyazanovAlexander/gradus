@@ -1794,9 +1794,76 @@ written into the journal later without a change of the format.
 - Entries without an envelope, each type with fields of its own: every
   reader would have to know every type.
 
-**Not decided here.** Two processes of gradus over one folder of courses,
-and a journal cut off by a crash in the middle of an entry: the debt of the
-plan holds them.
+**Not decided here.** Two processes of gradus over one folder of courses:
+the debt of the plan holds it. A journal cut off in the middle of an entry
+is decided below.
+
+**Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
+when a journal cut off on its last line was built; awaits the owner's
+reading:**
+
+- **A last line cut off is set aside, not cut away.** A journal whose last
+  line no newline ends — gradus or the machine stopped in the middle of an
+  entry, or the disk failed during its write — is read up to the entry
+  before it, and the course opens. The line is whatever the failed write
+  left, even a whole entry without its newline: the append that wrote it failed,
+  and its entry was never given to anyone. It is set aside only after a
+  whole entry: a journal with no entry whole has no course created, and is
+  still refused.
+- **gradus marks it before it goes on.** When gradus next appends to the
+  course, as it opens the journal for that, it first writes, in one write
+  and one wait for the disk, a newline that ends the line cut off and an
+  entry of its own, `line.set_aside`, numbered next, whose data name where
+  the line begins, in bytes from the start of the file, and how long it is:
+  `{"offset": 1234, "bytes": 40}`. The next entries follow it. Every byte
+  that was in the file stays as it was, and what gradus writes goes at its
+  end, so the journal is still only appended to.
+- **Reading stays strict.** A line that is no entry is passed over in two
+  places only: at the end, with no newline after it; and right before the
+  entry `line.set_aside` of gradus's, numbered next, that names its place
+  and its length. That entry may be the last line, cut off before its own
+  newline alone: it sets the line before it aside all the same, and is set
+  aside in turn, as any last line cut off. A line that is no entry anywhere
+  else, a whole last line that is no entry, and an entry `line.set_aside`
+  that sets aside no such line still fail the read with their number. The
+  number of a line in the file and the number of an entry are no longer the
+  same past a line set aside: a fault is said by the line.
+- **What the learner and the model are told.** The learner, nothing: the
+  chat shows the course as its whole entries leave it, as after a crash
+  with no line cut off, and the interface mockup draws no such event. The
+  log of gradus says it once, when the line is set aside: the course, the
+  line and the entry that sets it aside. The model, nothing: `line.set_aside`
+  is no turn of the conversation, as the start and the end of a call are
+  not. The entry is not sent to a page open when it is written, and a page
+  opened later is given it with the rest and draws nothing of it; and it
+  counts, as any entry, for when the course was last changed, by which
+  «Мои курсы» orders the courses.
+- **Not covered, and known.** If the write that sets the line aside is
+  itself cut off after its first newline and before its last, short of the
+  whole entry, the line cut off before it is now a whole line that is no
+  entry, and the journal is refused, as it was before. It takes a second
+  failure in the one write that follows the first.
+
+**Why.** The course is the learner's months of work, and it must not be
+lost to an interface because one append failed; the append-only rule
+forbids taking the line away; and a mark gradus writes keeps the reading
+strict elsewhere, so that a fault in the middle of the journal is still
+seen and not stepped over. One write for the newline and the entry keeps
+the window of a second failure as narrow as one append's.
+
+**Rejected.**
+
+- Cutting the line away (truncating the file): a rewrite of the journal.
+- Copying the journal without the line and putting the copy in its place:
+  a rewrite too, and a window in which the journal is neither the old one
+  nor the new.
+- A file beside the journal that lists the lines set aside: a second source
+  of truth beside the journal, against entry 28.
+- Passing over any line that is no entry, wherever it is: the reading would
+  no longer be strict, and a fault in the middle would be stepped over in
+  silence.
+- A line in the chat that says the last event was lost: the mockup draws
+  none, and a crash with no line cut off is told nothing either.
 
 ## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted
 

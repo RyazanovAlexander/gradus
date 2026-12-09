@@ -487,6 +487,55 @@ func TestACallACrashCutOffIsNoCallUnderWay(t *testing.T) {
 	waitEnded(t, tu, created.ID, 4)
 }
 
+func TestALineCutOffIsSetAsideAndIsNoTurn(t *testing.T) {
+	p := &fake.Provider{Events: answer}
+	tu, _, _ := newTutor(t, p)
+	// The course was made by gradus before it stopped, while it wrote the call started.
+	created, err := course.NewStore(tu.Store().Dir()).Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(course.JournalPath(tu.Store().Folder(created.ID)), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(`{"seq":2,"at":"2026-12-08T15:30:13.000+03:00","by":"gradus","type":"call.sta`); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := tu.Send(created.ID, "Привет"); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitEnded(t, tu, created.ID, 4); got.Outcome != OutcomeAnswered {
+		t.Fatalf("the call ended %+v", got)
+	}
+	var types []string
+	all, err := tu.Store().Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range all {
+		types = append(types, entry.Type)
+	}
+	if got := strings.Join(types, " "); got != "course.created line.set_aside message.sent call.started call.message call.ended" {
+		t.Fatalf("the journal reads %s", got)
+	}
+	requests := p.Requests()
+	if len(requests) != 1 {
+		t.Fatalf("the model was called %d times", len(requests))
+	}
+	var turns []string
+	for _, turn := range requests[0].Turns {
+		turns = append(turns, fmt.Sprintf("%s %s", turn.By, turn.Text))
+	}
+	if got := strings.Join(turns, "\n"); got != "learner Go\nlearner Привет" {
+		t.Errorf("the model was given\n%s\nwant the request and the message alone", got)
+	}
+}
+
 func TestTheLastQuotaIsGivenToEveryWatcher(t *testing.T) {
 	tu, _, _ := newTutor(t, &fake.Provider{Events: answer})
 	first, err := tu.Create("Go")

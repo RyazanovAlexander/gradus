@@ -62,8 +62,9 @@ func (c cut) of(seq int64) (tier, int) {
 // the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of its
 // folder and a lesson skipped are the learner's turns; the messages of the model and its calls of
 // tools the tutor's; the result of a call of a tool gradus's, under gradus's id of the call; the
-// starts and ends of calls are no turn. An entry of a type gradus does not know fails the call, as a
-// line it cannot read fails the journal: the model would be given a conversation with a hole in it.
+// starts and ends of calls, and a line cut off that gradus set aside, are no turn. An entry of a type
+// gradus does not know fails the call, as a line it cannot read fails the journal: the model would be
+// given a conversation with a hole in it.
 //
 // The journal is cut by the lessons of the projection of the lessons, always, the same way for
 // every provider (entry 33). The opening, before the first lesson, and the current lesson — the
@@ -167,8 +168,9 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 			turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: input}
 			req.Turns = append(req.Turns, turn, result)
 			continue
-		case widget.TypeResult, TypeCallStarted, TypeCallEnded:
-			// A result follows its call; the starts and ends of calls are no turn.
+		case widget.TypeResult, TypeCallStarted, TypeCallEnded, journal.TypeSetAside:
+			// A result follows its call; the starts and ends of calls are no turn, nor is a line cut off
+			// that gradus set aside (DECISIONS.md, entry 30).
 			continue
 		case widget.TypeAnswered:
 			var data widget.Answered

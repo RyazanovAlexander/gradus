@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -108,6 +109,7 @@ type Store struct {
 	dir  string
 	now  func() time.Time
 	tail func() string
+	logf func(format string, args ...any)
 
 	mu      sync.Mutex
 	courses map[string]*held
@@ -121,7 +123,7 @@ type held struct {
 
 // NewStore is the store of the courses in dir.
 func NewStore(dir string) *Store {
-	return &Store{dir: dir, now: time.Now, tail: randomTail, courses: map[string]*held{}}
+	return &Store{dir: dir, now: time.Now, tail: randomTail, logf: log.Printf, courses: map[string]*held{}}
 }
 
 // Dir is the folder of courses.
@@ -403,7 +405,8 @@ func (s *Store) Entries(id string) ([]journal.Entry, error) {
 // does, and returns it; a course that is not there is ErrNotFound. The journal is opened, and so
 // read, by the first append of the process. An append that fails lets it go: the next one opens it
 // again and goes on after what is in the file, whatever the failure left there, or fails to read
-// it and says so.
+// it and says so. A last line cut off, which the journal sets aside as it is opened, is said in
+// gradus's log, once.
 func (s *Store) Append(id string, by journal.Author, typ string, data any) (journal.Entry, error) {
 	h, ok := s.held(id)
 	if !ok {
@@ -418,6 +421,10 @@ func (s *Store) Append(id string, by journal.Author, typ string, data any) (jour
 		}
 		if err != nil {
 			return journal.Entry{}, err
+		}
+		if aside, ok := j.Aside(); ok {
+			s.logf("gradus: the journal of the course %s: line %d was cut off; entry %d sets it aside, and it stays in the file",
+				id, aside.Line, aside.Entry.Seq)
 		}
 		h.journal = j
 	}

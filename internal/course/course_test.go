@@ -3,6 +3,7 @@ package course
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -667,5 +668,69 @@ func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
 	}
 	if got, err := s.List(); err == nil {
 		t.Errorf("List = %+v, want an error", got)
+	}
+}
+
+func TestACourseWhoseJournalWasCutOffOpensAndGoesOn(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := JournalPath(s.Folder(created.ID))
+	// gradus stopped while it wrote the learner's message.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(`{"seq":2,"at":"2026-12-08T15:30:13`); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// gradus started again.
+	s = NewStore(s.Dir())
+	var logged []string
+	s.logf = func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }
+	if got, err := s.Get(created.ID); err != nil || got.Name != "Go" {
+		t.Fatalf("Get = %+v, %v: want the course", got, err)
+	}
+	listed, err := s.List()
+	if err != nil || len(listed) != 1 || listed[0].Broken {
+		t.Fatalf("List = %+v, %v: want the course, not broken", listed, err)
+	}
+	if len(logged) != 0 {
+		t.Errorf("reading the course logged %q", logged)
+	}
+
+	for _, text := range []string{"Привет", "Ещё"} {
+		if _, err := s.Append(created.ID, journal.Learner, TypeMessage, Message{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "gradus: the journal of the course " + created.ID + ": line 2 was cut off; entry 2 sets it aside, and it stays in the file"
+	if len(logged) != 1 || logged[0] != want {
+		t.Errorf("gradus logged %q, want once %q", logged, want)
+	}
+	entries, err := s.Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 4 || entries[1].Type != journal.TypeSetAside || entries[1].By != journal.Gradus ||
+		entries[2].Type != TypeMessage || entries[3].Seq != 4 {
+		t.Fatalf("the journal reads %+v", entries)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(after), string(before)) {
+		t.Errorf("the line cut off is not in the journal as it was:\n%s", after)
 	}
 }

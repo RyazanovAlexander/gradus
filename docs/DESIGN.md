@@ -314,7 +314,9 @@ The agent loop is the only place where the model runs.
   from it.
   Mastery scores are derived from it. A better
   model can later re-evaluate the whole history, which makes today's LLM
-  mistakes reversible.
+  mistakes reversible. A last line cut off by a crash is set aside, never
+  cut away: gradus ends it and appends an entry of its own that names it
+  (entry 30).
 - **The graph is a projection of the journal** (entry 32). The model does not
   return a new graph. It changes it by one tool, `change_route`, whose call
   adds, changes, removes nodes and marks them «со слов», with a reason; gradus
