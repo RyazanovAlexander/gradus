@@ -14,7 +14,7 @@
     "runArgs": [
         "--network=gradus"
     ],
-    // Docker in Docker (DECISIONS.md, entry 35, Proposed): the container of a course is tested
+    // Docker in Docker (DECISIONS.md, entry 35): the container of a course is tested
     // here, so the dev container runs a Docker daemon of its own, which needs it privileged.
     // dockerd.sh starts the daemon each time the container starts; vscode reaches it through the
     // group docker (the Dockerfile).

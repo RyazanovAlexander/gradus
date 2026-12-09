@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the dev container's own Docker daemon (DECISIONS.md, entry 35, Proposed): the container of a
+# Starts the dev container's own Docker daemon (DECISIONS.md, entry 35): the container of a
 # course, which gradus builds and starts through Docker, is tested here, where it is developed.
 # devcontainer.json runs this, as root through sudo, each time the container starts; the container
 # is privileged, which a daemon inside it needs. A daemon already running is left as it is.
@@ -17,7 +17,19 @@ fi
 # since the list was read fails alone. VS Code may still be starting processes into the root while
 # this runs, and one that lands there after the move makes the write fail, busy: the move and the
 # write are tried again, a few times.
+#
+# All of it only where /sys/fs/cgroup is this container's own tree: this shell at the root of its
+# cgroup namespace, `0::/`, or in the group `init` an earlier run of this script moved it to. A
+# container started with the host's cgroup namespace sees the host's tree there instead, and moving
+# its processes would move the host's: then nothing is touched and the daemon is not started.
 if [[ -f /sys/fs/cgroup/cgroup.controllers ]]; then
+    cgroup="$(cat /proc/self/cgroup)"
+    if [[ "$cgroup" != "0::/" && "$cgroup" != "0::/init" ]]; then
+        echo "dockerd.sh: /proc/self/cgroup is \"${cgroup}\", not the root of a cgroup namespace of" \
+            "the container's own (0::/): /sys/fs/cgroup may be the host's, and is left as it is;" \
+            "dockerd is not started" >&2
+        exit 1
+    fi
     mkdir -p /sys/fs/cgroup/init
     controllers="$(sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers)"
     nested=false

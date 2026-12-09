@@ -338,6 +338,27 @@ card of the chat after the tutor's words: «Вердикт · проверено
 rests on; the lesson's card then says «Урок · пройден», or «Урок ·
 пропущен» after «Пропустить» (decided on 2026-12-08, entry 32).
 
+Decided since on 2026-12-09, entry 35: the IDE comes back. It is
+code-server, Coder's server of VS Code in the browser, in an iframe on the
+lesson's page beside the chat, opened on the course's `workspace/`, from a
+container of the course that gradus builds on the learner's machine; it is
+the only editor, and a lesson does not open without it. It is not built
+yet, and this screen's placeholder is not what it will look like: the frame
+of the lesson with the IDE is drawn first, and agreed with the owner, before
+it is built. What the frame is to settle:
+
+- the IDE in the main area: code-server's own workbench — its files, its
+  editor, its terminal —, framed whole, not drawn part by part; and whether
+  the lesson's folder and the runs of its last check, which stand there now,
+  stay beside it;
+- the states of the IDE, which this screen does not draw: Docker missing,
+  which gradus says to install; the image not built, which the learner's
+  explicit action builds; the image building, and its build failed; the
+  container starting; the container fallen;
+- the words that promise an IDE, departures since entries 26 and 31:
+  «практика в IDE» of «Мои курсы» with no course, which gradus says as
+  «практика в вашем редакторе», and «IDE в браузере» of «Наборы».
+
 ### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
 
 Drawn by entry 34 of [docs/DECISIONS.md](../../docs/DECISIONS.md) and agreed
@@ -460,9 +481,10 @@ the colours, the icon and the words are gradus's own.
 
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
 [docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
-as entry 22, decided since by entry 34, where the IDE stands in the page, as entry 24, until entry 31
-decided otherwise — no kit's container, no IDE, the learner's own editor —,
-the rail and a
+as entry 22, decided since by entry 34, where the IDE stands in the page, as
+entry 24, until entry 31 decided otherwise — no kit's container, no IDE, the
+learner's own editor — and entry 35 brought the IDE back, from a container
+of the course, the rail and a
 request that is a subject and a goal, as entry 25, a course's state as a
 folder with its journal, as entry 28, the chat with its widgets, the finish
 written down and confirmed and the model finding out the starting level, as
@@ -515,6 +537,14 @@ their own editor; a kit is a folder in the binary. A kit for an area, its
 registry and the model choosing it stand as above, for when there is more
 than one.
 
+Decided since on 2026-12-09, entry 35: the IDE in the browser comes back,
+code-server, from a container of the course that gradus builds on the
+learner's machine from a Dockerfile in the binary. The container holds the
+IDE and the subject's toolchain, not gradus and not an engine, and the
+model's commands run in it, in place of the sandbox of the OS; the core
+stays a binary on the machine, and Docker becomes a requirement of it. The
+kit's container of the points above, with the core in it, stays rejected.
+
 **The interface**
 
 - A rail of icons with tooltips, which opens into a panel; the application's
@@ -524,7 +554,8 @@ than one.
 - «Мои курсы» lists the courses; a course opens its page, with the graph from
   top to bottom, the progress and «Продолжить урок».
 - The lesson is the IDE with a chat that can be hidden, and no graph. Entry
-  31 keeps the chat and drops the IDE: the learner's own editor.
+  31 keeps the chat and drops the IDE: the learner's own editor. Entry 35
+  brings the IDE back: code-server in an iframe, beside the chat.
 - The catalogue of kits is named «Наборы».
 
 **Put off by the owner**: which comes first when the two clash, speed or
@@ -551,7 +582,11 @@ graph, the graph built from the request's goal, «Проверить» and «П�
 — and with them four rows, and narrowed the row of the check by doing to the
 words that promise it; the same day entry 26 took those words, «Решения
 проверяются запуском, где это возможно» of «Мои курсы» with no course, and
-the row with them.
+the row with them. On 2026-12-09 entry 35 brought the IDE in the browser
+back, from a container of the course that holds it and the toolchain, not
+the core: the lesson of this mockup stands again, but for how the page holds
+the IDE and its states, which the frame of the lesson is to draw ("What is
+open", 9 and 10).
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
@@ -643,14 +678,25 @@ entry 7 holds.
 9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
    their own editor; the iframe of entry 24 is gone.
-   Under review since 2026-12-09 by entry 35, Proposed: code-server in an
-   iframe on the lesson's page, from a container of the course.
+   - Decided otherwise on 2026-12-09, entry 35: code-server, in an iframe
+     on the lesson's page beside the chat, served by gradus under `/ide/`
+     of its own origin from a container of the course; the only editor, and
+     no lesson opens without it.
+   - What is left to the frame of the lesson: the IDE on the page, its
+     states — Docker missing, the image not built, building or failed, the
+     container starting or fallen —, and the words that promise it ("A
+     lesson").
 10. **The image.** Decided on 2026-12-08, entry 31: none for now. A container
     for the model's commands comes back when a subject needs a toolchain the
     learner cannot install.
-    Under review since 2026-12-09 by entry 35, Proposed: an image of
-    code-server and the toolchain, built on the learner's machine, whose
-    container runs the model's commands too.
+    - Decided otherwise on 2026-12-09, entry 35: an image of code-server and
+      the subject's toolchain — Go, its extension and gopls, a C compiler for
+      `go test -race` —, built on the learner's machine, by the learner's
+      explicit action, from a Dockerfile in the binary; no image is
+      released. Its container, with no network, runs the IDE and the
+      model's commands; gradus and the engines stay on the machine.
+    - What is left to the frame: how the learner is asked to build the
+      image, and what the page shows while it builds and if it fails.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
     - Decided on 2026-12-08, entry 26: until the lesson gives the current
@@ -685,7 +731,8 @@ A sketch for the plan. The owner chooses the order.
   what the owner decided, entry by entry, with what was rejected kept; the
   table above is the list. Until then nothing here is built.
 - **The kit `go`**: the tutor's prompt and the commands it may run, in a
-  folder of the binary; no image and no IDE (entry 31).
+  folder of the binary; no image and no IDE (entry 31), and since entry 35
+  the image of the course's container, with code-server and the toolchain.
 - **The core**: the journal and the courses' folders, the agent loop, the
   model's contract with its widgets and the mark of where a fact came from,
   the choice of a kit.

@@ -218,11 +218,12 @@ RUN echo "claude code ${CLAUDE_CODE_VERSION}" \
     && claude --version \
     && npm cache clean --force
 
-# Docker in Docker (DECISIONS.md, entry 35, Proposed): the IDE of a lesson and the model's
+# Docker in Docker (DECISIONS.md, entry 35): the IDE of a lesson and the model's
 # commands are to run in a container of the course, built and started through the learner's
 # Docker, and that container is the product's boundary, so it is tested where it is developed. The
 # container runs a daemon of its own, which .devcontainer/dockerd.sh starts each time the container
-# starts, privileged by devcontainer.json; not the host's socket, which would give the host away.
+# starts, privileged by devcontainer.json; not the host's socket, so that its images, containers and
+# paths stay its own. Privileged, it is root on the host all the same (entry 35).
 # Only here: nothing the toolchain stage runs needs Docker. Docker's static release,
 # docker-<version>.tgz — dockerd, containerd, runc and the CLI —, and the buildx plugin, which
 # `docker build` builds with. The sums are the .sha256 Docker publishes beside each archive and the

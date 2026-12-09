@@ -143,8 +143,15 @@ Three workflows in `.github/workflows/`.
 | `scorecard.yml` | Scorecard | OpenSSF Scorecard, published | push to `main`, weekly |
 
 CI runs the checks in the image the dev container is built from, so a check
-that is green in the container is green in CI unless the code differs. The
-tests of the sandbox (entry 31) run where the kernel has Landlock at ABI 6:
+that is green in the container is green in CI unless the code differs, or
+the container does: the dev container is privileged since entry 35, for
+its own Docker — no seccomp profile of Docker's, every capability —, while
+CI runs the toolchain stage unprivileged, under Docker's default seccomp
+profile. A check that needs a privilege, or that a filter of seccomp
+refuses, may pass in the dev container and fail in CI; the tests of the
+sandbox of the OS may behave so, until the container of entry 35 replaces
+it.
+The tests of the sandbox (entry 31) run where the kernel has Landlock at ABI 6:
 the dev container has it, and a runner of Linux with an older kernel skips
 them, saying why; macOS has its own job. Every job of `ci.yml` also runs by
 hand on a branch with no pull request yet: `gh workflow run ci.yml --ref
