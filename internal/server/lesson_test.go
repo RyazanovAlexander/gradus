@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
@@ -155,5 +157,106 @@ func TestTheFilesOfTheOpenLessonAreListed(t *testing.T) {
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-08-153012-zzzz/lesson/files"), http.StatusNotFound, &failure)
 	if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/2026-12-08-153012-zzzz/lesson"); response.StatusCode != http.StatusNotFound {
 		t.Errorf("the lesson of no course is %d, want 404", response.StatusCode)
+	}
+}
+
+func TestALessonIsCheckedAndSkipped(t *testing.T) {
+	hold := make(chan struct{})
+	tu := newTutor(t, context.Background(), &fake.Provider{Hold: hold})
+	handler, store := Handler(tu), tu.Store()
+	id := routed(t, store)
+	check, skip := "/api/courses/"+id+"/lesson/check", "/api/courses/"+id+"/lesson/skip"
+	var failure struct{ Error string }
+	answer(t, postTo(t, handler, check, `{"lesson": 3}`, nil), http.StatusConflict, &failure)
+	if failure.Error != lesson.ErrClosed.Error() {
+		t.Errorf("a check with no lesson: %q", failure.Error)
+	}
+
+	tool := called(t, store, id, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З"}`, false)
+	folder := filepath.Join(course.WorkspacePath(store.Folder(id)), "lessons", "01")
+	// A file in the place of the lesson's folder: the check is refused.
+	if err := os.MkdirAll(filepath.Dir(folder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	answer(t, postTo(t, handler, check, `{"lesson": `+strconv.FormatInt(tool, 10)+`}`, nil), http.StatusConflict, &failure)
+	if !strings.HasPrefix(failure.Error, lesson.ErrFolder.Error()) {
+		t.Errorf("a check of a folder that is a file: %q", failure.Error)
+	}
+	if err := os.Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "counter.go"), []byte("package counter\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"lesson": ` + strconv.FormatInt(tool, 10) + `}`
+	var checked journal.Entry
+	answer(t, postTo(t, handler, check, body, nil), http.StatusCreated, &checked)
+	if checked.Type != lesson.TypeChecked || checked.By != journal.Learner ||
+		string(checked.Data) != `{"lesson":`+strconv.FormatInt(tool, 10)+`,"files":[{"path":"lessons/01/counter.go","text":"package counter\n"}],"omitted":[],"more":0}` {
+		t.Errorf("the entry is %+v: %s", checked, checked.Data)
+	}
+	// While the tutor answers, neither is written.
+	for _, path := range []string{check, skip} {
+		answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &failure)
+		if failure.Error != tutor.ErrBusy.Error() {
+			t.Errorf("%s while the tutor answers: %q", path, failure.Error)
+		}
+	}
+	close(hold)
+	ended(t, tu, id, checked.Seq+1)
+
+	answer(t, postTo(t, handler, skip, `{"lesson": 2}`, nil), http.StatusConflict, &failure)
+	if failure.Error != lesson.ErrAnother.Error() {
+		t.Errorf("a skip of another lesson: %q", failure.Error)
+	}
+	var skipped journal.Entry
+	answer(t, postTo(t, handler, skip, body, nil), http.StatusCreated, &skipped)
+	if skipped.Type != lesson.TypeSkipped || string(skipped.Data) != `{"lesson":`+strconv.FormatInt(tool, 10)+`}` {
+		t.Errorf("the entry is %+v: %s", skipped, skipped.Data)
+	}
+	ended(t, tu, id, skipped.Seq+1)
+	var got courseRoute
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/route"), http.StatusOK, &got)
+	if got.Lesson != nil || !got.Begun || got.Nodes[0].Known != "" {
+		t.Errorf("after the skip the route is %+v", got)
+	}
+
+	// A verdict on the next lesson: the node is proven.
+	called(t, store, id, lesson.Name, `{"node":"memory","title":"ещё","dir":"lessons/02","theory":"Т","task":"З"}`, false)
+	called(t, store, id, lesson.VerdictName, `{"passed":true,"runs":["run-0123456789abcdef"]}`, false)
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/route"), http.StatusOK, &got)
+	if got.Lesson != nil || got.Nodes[0].Known != route.Proven {
+		t.Errorf("after the verdict the route is %+v", got)
+	}
+}
+
+func TestACheckThatIsNotOneIsRefused(t *testing.T) {
+	handler, store := courses(t)
+	id := routed(t, store)
+	for _, path := range []string{"/api/courses/" + id + "/lesson/check", "/api/courses/" + id + "/lesson/skip"} {
+		for _, c := range []struct {
+			name, path, body string
+			status           int
+		}{
+			{"no lesson", path, `{}`, http.StatusBadRequest},
+			{"a lesson of no number", path, `{"lesson": 0}`, http.StatusBadRequest},
+			{"a lesson that is no number", path, `{"lesson": "t3"}`, http.StatusBadRequest},
+			{"a field", path, `{"lesson": 3, "files": []}`, http.StatusBadRequest},
+			{"no course", strings.Replace(path, id, "2026-12-08-153012-zzzz", 1), `{"lesson": 3}`, http.StatusNotFound},
+		} {
+			if response := postTo(t, handler, c.path, c.body, nil); response.StatusCode != c.status {
+				t.Errorf("%s, %s: the answer is %d, want %d", path, c.name, response.StatusCode, c.status)
+			}
+		}
+	}
+	entries, err := store.Entries(id)
+	if err != nil || len(entries) != 6 {
+		t.Errorf("a refused check was written: %d entries, %v", len(entries), err)
 	}
 }

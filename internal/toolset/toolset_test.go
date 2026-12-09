@@ -73,7 +73,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	set, err = For(context.Background(), store.Folder(id), Execution{}, entries)
-	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
+	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
 }
@@ -124,7 +124,7 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools, err := Load(context.Background(), store.Folder(id), call, Execution{})
-	if err != nil || len(tools) != len(widget.Tools())+5 {
+	if err != nil || len(tools) != len(widget.Tools())+6 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
@@ -272,6 +272,14 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"one/test.go","content":""}`)); failed {
 		t.Fatalf("write_file in the lesson of the journal = %q", text)
+	}
+	// A verdict is on the call's lesson and names the call's runs alone: this call ran none.
+	verdict := byName(t, tools, lesson.VerdictName).Run
+	if text, failed := verdict(json.RawMessage(`{"passed":true,"runs":["run-0123456789abcdef"]}`)); !failed || !strings.Contains(text, "no run of this call") {
+		t.Errorf("give_verdict on a run of no call = %q, %v", text, failed)
+	}
+	if text, failed := verdict(json.RawMessage(`{"passed":false,"runs":[]}`)); failed || !strings.Contains(text, "wrong, judged") {
+		t.Errorf("give_verdict judged = %q, %v", text, failed)
 	}
 	if _, failed := byName(t, tools, route.Name).Run(json.RawMessage(`{"reason":"r","remove":["a"]}`)); failed {
 		t.Fatal("the node is not removed")

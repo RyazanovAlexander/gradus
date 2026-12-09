@@ -27,7 +27,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/sandbox"
@@ -226,14 +225,16 @@ func (s *State) read(in readInput) (string, error) {
 	case info.Size() > ReadLimit:
 		return "", fmt.Errorf("%q has %d bytes, more than the %d read_file reads", in.Path, info.Size(), ReadLimit)
 	}
-	data, err := root.ReadFile(path)
-	if err != nil {
+	data, err := readFile(root, path)
+	switch {
+	case errors.Is(err, errNotRegular):
+		return "", fmt.Errorf("%q is not a file", in.Path)
+	case errors.Is(err, errTooLarge):
+		return "", fmt.Errorf("%q has more than the %d bytes read_file reads", in.Path, ReadLimit)
+	case err != nil:
 		return "", err
 	}
-	if len(data) > ReadLimit {
-		return "", fmt.Errorf("%q has more than the %d bytes read_file reads", in.Path, ReadLimit)
-	}
-	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+	if !isText(data) {
 		return "", fmt.Errorf("%q is not text", in.Path)
 	}
 	return string(data), nil

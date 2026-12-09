@@ -1,8 +1,9 @@
 // Package toolset is the tools of a call of the model (DECISIONS.md, entry 32): which the call has,
 // and the state they share, built from the course's journal. Until the course's goal is confirmed
 // they are the chat's; once it is, change_route too, on the route as the journal leaves it,
-// start_lesson, on the lessons the journal holds, and the tools of execution, write_file, read_file
-// and run, on the course's workspace/ (entry 31).
+// start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
+// the call, and the tools of execution, write_file, read_file and run, on the course's workspace/
+// (entry 31).
 //
 // The tools of a call share its state: a change of the route is checked against the graph that the
 // call's earlier changes left, a lesson is opened on a node of that graph, and write_file writes in
@@ -54,9 +55,9 @@ type Execution struct {
 
 // For are the tools of a call on the course in the folder, whose journal holds the entries, up to
 // the call's start: the chat's, and once the goal is confirmed change_route on the route the
-// journal leaves, start_lesson on the lessons it holds, and write_file, read_file and run on the
-// course's workspace/, whose work ends with ctx, the call's. write_file writes in the folder of the
-// lesson open when it writes.
+// journal leaves, start_lesson on the lessons it holds, give_verdict on the open lesson and the runs
+// of the call, and write_file, read_file and run on the course's workspace/, whose work ends with
+// ctx, the call's. write_file writes in the folder of the lesson open when it writes.
 func For(ctx context.Context, folder string, ex Execution, entries []journal.Entry) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
@@ -81,7 +82,7 @@ func For(ctx context.Context, folder string, ex Execution, entries []journal.Ent
 		Self:      ex.Self,
 		Commands:  teacher.Commands,
 	})
-	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder))), files.Tools()...)
+	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran)), files.Tools()...)
 	return Set{Tools: tools, Route: graph, Lessons: lessons}, nil
 }
 

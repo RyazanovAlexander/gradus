@@ -8,7 +8,10 @@
 // lesson opened is a call of a tool, as every call is (entry 29). The open lesson is the last
 // start_lesson whose result did not fail and whose input meets this gradus's schema, while its
 // node is in the route; since a key of the route is never given again, a node removed never comes
-// back, and a lesson it closed stays closed.
+// back, and a lesson it closed stays closed. A verdict that the solution is right, give_verdict, and
+// «Пропустить», lesson.skipped, close it too; «Проверить», lesson.checked, hands its solution in.
+// The last verdict on a lesson of a node is what is known of the learner on it, marked by gradus
+// executed or judged by the runs it names.
 //
 // gradus checks what keeps the learner's work whole — the node is in the route, the folder lies
 // inside the workspace, is new, and neither holds nor lies inside an earlier lesson's folder —, not
@@ -119,24 +122,27 @@ func read(raw json.RawMessage) (input, error) {
 	return in, err
 }
 
-// Lessons are the lessons of a course, on its route: the last one opened, and the folders of all.
-// It is safe to use from several goroutines: the tools of one call may be run at once.
+// Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
+// folders of all, and the last verdict on the lessons of each node. It is safe to use from several
+// goroutines: the tools of one call may be run at once.
 type Lessons struct {
 	graph *route.Graph
 
-	mu   sync.Mutex
-	last *Lesson
-	dirs []string
+	mu       sync.Mutex
+	last     *Lesson
+	closed   bool
+	dirs     []string
+	verdicts map[string]route.Verdict
 }
 
 // Read are the lessons of a course's journal, on its route, the graph the same journal leaves: each
-// start_lesson whose result did not fail and whose input meets this gradus's schema. One whose
-// input it refuses, written by another gradus, is passed over, as a widget whose input no longer
-// meets its schema is not shown (entry 29). An entry of a call or a result whose data cannot be read
-// fails it.
+// start_lesson and give_verdict whose result did not fail and whose input meets this gradus's
+// schema, in order, and each lesson.skipped. A call whose input it refuses, written by another
+// gradus, is passed over, as a widget whose input no longer meets its schema is not shown (entry
+// 29). An entry of a call, a result or a skip whose data cannot be read fails it.
 func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 	l := &Lessons{graph: graph}
-	calls := map[int64]json.RawMessage{}
+	calls := map[int64]widget.ToolCall{}
 	for _, entry := range entries {
 		switch entry.Type {
 		case widget.TypeTool:
@@ -144,25 +150,45 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			if data.Name == Name {
-				calls[entry.Seq] = data.Input
+			if data.Name == Name || data.Name == VerdictName {
+				calls[entry.Seq] = data
 			}
 		case widget.TypeResult:
 			var data widget.Result
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			raw, ok := calls[data.Tool]
+			call, ok := calls[data.Tool]
 			delete(calls, data.Tool)
 			if !ok || data.Failed {
 				continue
 			}
-			if in, err := read(raw); err == nil {
-				l.open(Lesson{Seq: data.Tool, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task})
+			l.replay(data.Tool, call)
+		case TypeSkipped:
+			var data Skipped
+			if err := decode(entry, &data); err != nil {
+				return nil, err
 			}
+			l.skip(data.Lesson)
 		}
 	}
 	return l, nil
+}
+
+// replay applies the call of a tool numbered seq, whose result did not fail, as Read reads it; l is
+// not shared yet. A verdict is on the lesson open when it was given: one whose input is read here is
+// one gradus kept, its runs checked.
+func (l *Lessons) replay(seq int64, call widget.ToolCall) {
+	switch call.Name {
+	case Name:
+		if in, err := read(call.Input); err == nil {
+			l.open(Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task})
+		}
+	case VerdictName:
+		if in, err := readVerdict(call.Input); err == nil && l.last != nil && !l.closed {
+			l.give(l.last.Node, markOf(in))
+		}
+	}
 }
 
 func decode(entry journal.Entry, data any) error {
@@ -190,14 +216,21 @@ func overlap(a, b string) bool {
 // open makes the lesson the open one; l's lock is held, or l is not shared yet.
 func (l *Lessons) open(lesson Lesson) {
 	l.last = &lesson
+	l.closed = false
 	l.dirs = append(l.dirs, lesson.Dir)
 }
 
-// Open is the open lesson, if one is: the last one opened, while its node is in the route.
+// Open is the open lesson, if one is: the last one opened, while it is not closed — by a verdict
+// that its solution is right, or skipped — and its node is in the route.
 func (l *Lessons) Open() (Lesson, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.last == nil || !l.graph.Has(l.last.Node) {
+	return l.openLocked()
+}
+
+// openLocked is Open; l's lock is held.
+func (l *Lessons) openLocked() (Lesson, bool) {
+	if l.last == nil || l.closed || !l.graph.Has(l.last.Node) {
 		return Lesson{}, false
 	}
 	return *l.last, true
@@ -224,14 +257,14 @@ func (l *Lessons) Say() string {
 	if !ok {
 		return "No lesson is open."
 	}
-	line, _ := json.Marshal(struct {
+	line := plain(struct {
 		Lesson string `json:"lesson"`
 		Node   string `json:"node"`
 		Title  string `json:"title"`
 		Dir    string `json:"dir"`
 	}{widget.ID(open.Seq), open.Node, open.Title, open.Dir})
 	return "The open lesson, as JSON — the id of the call that opened it, its node, its task in a line and its " +
-		"folder in the workspace:\n" + string(line)
+		"folder in the workspace:\n" + line
 }
 
 // Tool is start_lesson on these lessons, in the course's workspace, absolute: its schema, and its

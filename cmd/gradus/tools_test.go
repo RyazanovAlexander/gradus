@@ -177,12 +177,12 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 }
 
 // TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route,
-// start_lesson and the tools of execution too; a change builds on the call's earlier one, a lesson
-// opens on the route so changed, and a file is written into its folder: the server keeps what the
-// call did in its memory.
+// start_lesson, give_verdict and the tools of execution too; a change builds on the call's earlier
+// one, a lesson opens on the route so changed, a file is written into its folder, and a verdict
+// closes it: the server keeps what the call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, true)))
-	want := append(chat(), route.Name, lesson.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
+	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)
@@ -202,6 +202,17 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	}
 	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package one"}`); failed {
 		t.Errorf("write_file in the lesson gave %q", text)
+	}
+	// A verdict on a run the call never ran is refused; one on none is kept, judged, and closes the
+	// lesson for the call's later writes.
+	if text, failed := s.call(lesson.VerdictName, `{"passed":true,"runs":["run-0123456789abcdef"]}`); !failed || !strings.Contains(text, "no run of this call") {
+		t.Errorf("a verdict on no run gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(lesson.VerdictName, `{"passed":true,"runs":[]}`); failed || !strings.Contains(text, "right, judged") {
+		t.Errorf("a verdict judged gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":""}`); !failed || !strings.Contains(text, "no lesson is open") {
+		t.Errorf("write_file after the verdict gave %q, %v", text, failed)
 	}
 	s.end()
 }

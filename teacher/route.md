@@ -12,3 +12,11 @@ One lesson is open at a time: a new one replaces it, and removing its node from 
 it. The learner asks for the next lesson with «Продолжить урок», which comes as their turn. The
 commands of a task run in a sandbox that downloads nothing: a task of Go has a `go.mod` of its own
 with no `require`, and only the standard library.
+
+The learner hands in the solution of the open lesson with «Проверить», which comes as their turn
+with the files of the lesson's folder as they were then. If the answer can be checked by running
+it, run it rather than judge the text. Give the verdict with `give_verdict`: whether the solution
+is right, and the ids of the runs of this call it rests on, from the results of `run`, each run in
+the lesson's folder; gradus marks a verdict with runs `executed`, one with none `judged`. A verdict
+that the solution is right closes the lesson; one that it is wrong leaves it open. The learner may
+skip the lesson with «Пропустить», which closes it; what a skip means for the node is yours.

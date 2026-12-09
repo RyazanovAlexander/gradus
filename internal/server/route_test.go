@@ -79,7 +79,8 @@ func TestACourseWithARouteOpensItsPage(t *testing.T) {
 	}
 	for i, n := range got.Nodes {
 		w := want[i]
-		if n.Key != w.Key || n.Title != w.Title || n.Area != w.Area || n.From != w.From || n.Said != w.Said || len(n.After) != len(w.After) {
+		if n.Key != w.Key || n.Title != w.Title || n.Area != w.Area || n.From != w.From || n.Said != w.Said || len(n.After) != len(w.After) ||
+			(n.Known == route.SaidSo) != w.Said {
 			t.Errorf("node %d is %+v, want %+v", i, n, w)
 		}
 	}

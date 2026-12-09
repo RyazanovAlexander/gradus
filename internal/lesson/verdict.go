@@ -1,0 +1,224 @@
+package lesson
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/schema"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
+)
+
+// VerdictName is the name of the tool that gives the verdict on the open lesson.
+const VerdictName = "give_verdict"
+
+// The learner's entries of a lesson (DECISIONS.md, entry 32), each of which calls the model.
+const (
+	// TypeChecked is «Проверить»: the solution of the open lesson handed in, with the snapshot of
+	// its folder. Its data is Checked.
+	TypeChecked = "lesson.checked"
+	// TypeSkipped is «Пропустить»: the open lesson closed with no verdict. Its data is Skipped.
+	TypeSkipped = "lesson.skipped"
+)
+
+// Checked is the data of TypeChecked: the lesson, by the seq of the call of the tool that opened
+// it, and its folder as it was then.
+type Checked struct {
+	Lesson int64 `json:"lesson"`
+	workspace.Snapshot
+}
+
+// Skipped is the data of TypeSkipped: the lesson, by the seq of the call of the tool that opened it.
+type Skipped struct {
+	Lesson int64 `json:"lesson"`
+}
+
+// ErrAnother refuses «Проверить» and «Пропустить» on a lesson that is not the open one: a page left
+// open while the lesson was replaced or closed.
+var ErrAnother = errors.New("the lesson named is not the open one: it was replaced or closed since")
+
+// ErrFolder refuses «Проверить» when the open lesson's folder cannot be read as read_file reads: a
+// link on the way to it, a file in its place, a folder the learner may not read.
+var ErrFolder = errors.New("the lesson's folder cannot be read")
+
+// SayChecked is the solution handed in, as the learner's turn gives it to the model: the lesson,
+// and the snapshot of its folder as JSON.
+func SayChecked(c Checked) string {
+	snapshot := plain(c.Snapshot)
+	return "Asked to check the solution of the lesson " + widget.ID(c.Lesson) + ": «Проверить». The files of its " +
+		"folder as they were then, as JSON: files, each with its path, counted from the workspace, and its text; " +
+		"omitted, the files whose text is not given — too large, not text, or a link — with their sizes; more, how " +
+		"many files more the folder held, not named:\n" + snapshot
+}
+
+// plain is v as JSON for the model to read: <, > and & as they are, not escaped for HTML, since the
+// text holds code — a channel's <- among it.
+func plain(v any) string {
+	var out strings.Builder
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(v)
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// SaySkipped is the lesson skipped, as the learner's turn gives it to the model.
+func SaySkipped(s Skipped) string {
+	return "Skipped the lesson " + widget.ID(s.Lesson) + ": «Пропустить». The lesson is closed."
+}
+
+// verdictDescription is what the tool is for, as the model is given it: what a verdict records and
+// what gradus does with it, nothing of how to verify.
+const verdictDescription = "Give the verdict on the solution of the open lesson: passed, whether it is right, and " +
+	"runs, the ids of the runs of this call of yours it rests on, as the results of run say them, each run in the " +
+	"lesson's folder or below it. gradus marks the verdict: executed when it names runs, judged when it names " +
+	"none. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open. What you " +
+	"say of it is your words. With no lesson open, or an id that is no run of this call or ran elsewhere, it is " +
+	"refused, and you may give it again. The result says the verdict kept and its mark, or why it was refused."
+
+//go:embed give_verdict.json
+var rawVerdictSchema []byte
+
+// verdictSchema is the schema of the tool, read once: one that cannot be read is a fault of gradus,
+// found by its first test.
+var verdictSchema = func() *schema.Schema {
+	s, err := schema.Parse(rawVerdictSchema)
+	if err != nil {
+		panic(fmt.Sprintf("the schema of %s: %v", VerdictName, err))
+	}
+	return s
+}()
+
+// compactVerdictSchema is the schema as the model is given it.
+var compactVerdictSchema = func() json.RawMessage {
+	var out bytes.Buffer
+	if err := json.Compact(&out, rawVerdictSchema); err != nil {
+		panic(fmt.Sprintf("the schema of %s: %v", VerdictName, err))
+	}
+	return out.Bytes()
+}()
+
+// verdictInput is the input of the tool.
+type verdictInput struct {
+	Passed bool     `json:"passed"`
+	Runs   []string `json:"runs"`
+}
+
+// readVerdict checks the input against the schema and reads it.
+func readVerdict(raw json.RawMessage) (verdictInput, error) {
+	var in verdictInput
+	if err := verdictSchema.Check(raw); err != nil {
+		return in, err
+	}
+	err := json.Unmarshal(raw, &in)
+	return in, err
+}
+
+// markOf is the mark of a verdict that names the runs: the runs are checked already.
+func markOf(in verdictInput) route.Verdict {
+	if len(in.Runs) > 0 {
+		return route.Verdict{Passed: in.Passed, Mark: route.Executed}
+	}
+	return route.Verdict{Passed: in.Passed, Mark: route.Judged}
+}
+
+// VerdictTool is give_verdict on these lessons: its schema, and its Run, which checks the verdict
+// against the open lesson and the runs of the call, which ran says by their ids, marks it and
+// keeps it — a verdict that the solution is right closes the lesson.
+func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provider.Tool {
+	return provider.Tool{
+		Name:        VerdictName,
+		Description: verdictDescription,
+		Schema:      compactVerdictSchema,
+		Run: func(raw json.RawMessage) (string, bool) {
+			v, err := l.judge(raw, ran)
+			if err != nil {
+				return "No verdict is given: " + err.Error() + ".", true
+			}
+			right, closed := "wrong", "The lesson stays open."
+			if v.Passed {
+				right, closed = "right", "The lesson is closed."
+			}
+			return fmt.Sprintf("The verdict is kept: the solution is %s, %s. %s", right, v.Mark, closed), false
+		},
+	}
+}
+
+// judge checks the verdict the input gives and keeps it on the open lesson, or says why not.
+func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (route.Verdict, error) {
+	in, err := readVerdict(raw)
+	if err != nil {
+		return route.Verdict{}, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	open, ok := l.openLocked()
+	if !ok {
+		return route.Verdict{}, errors.New("no lesson is open, and a verdict is on the open lesson's solution")
+	}
+	for _, id := range in.Runs {
+		var run workspace.Run
+		ok := false
+		if ran != nil {
+			run, ok = ran(id)
+		}
+		switch {
+		case !ok:
+			return route.Verdict{}, fmt.Errorf("%q is no run of this call: a verdict names the runs whose results it was given", id)
+		case run.Dir != open.Dir && !workspace.Within(open.Dir, run.Dir):
+			return route.Verdict{}, fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
+		}
+	}
+	v := markOf(in)
+	l.give(open.Node, v)
+	return v, nil
+}
+
+// give keeps the verdict on the open lesson, of the node: the node's last verdict, and a verdict
+// that the solution is right closes the lesson; l's lock is held, or l is not shared yet.
+func (l *Lessons) give(node string, v route.Verdict) {
+	if l.verdicts == nil {
+		l.verdicts = map[string]route.Verdict{}
+	}
+	l.verdicts[node] = v
+	if v.Passed {
+		l.closed = true
+	}
+}
+
+// skip closes the lesson opened by the call of the tool numbered seq, if it is the last one
+// opened; l's lock is held, or l is not shared yet.
+func (l *Lessons) skip(seq int64) {
+	if l.last != nil && l.last.Seq == seq {
+		l.closed = true
+	}
+}
+
+// Named is the open lesson, if it is the one opened by the call of the tool numbered seq: with none
+// open it fails with ErrClosed, and with another with ErrAnother.
+func (l *Lessons) Named(seq int64) (Lesson, error) {
+	open, ok := l.Open()
+	switch {
+	case !ok:
+		return Lesson{}, ErrClosed
+	case open.Seq != seq:
+		return Lesson{}, ErrAnother
+	}
+	return open, nil
+}
+
+// Verdicts are the last verdicts on the lessons of each node, by the node's key.
+func (l *Lessons) Verdicts() map[string]route.Verdict {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make(map[string]route.Verdict, len(l.verdicts))
+	for node, v := range l.verdicts {
+		out[node] = v
+	}
+	return out
+}

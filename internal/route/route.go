@@ -77,6 +77,43 @@ type Node struct {
 	Said  bool     `json:"said,omitempty"`
 }
 
+// The marks of a verdict, gradus's (entry 32): reached by running, when the verdict names runs of
+// its call in the lesson's folder, or by judging, when it names none.
+const (
+	Executed = "executed"
+	Judged   = "judged"
+)
+
+// Verdict is the last verdict on a lesson of a node: whether the solution was right, and its mark.
+type Verdict struct {
+	Passed bool   `json:"passed"`
+	Mark   string `json:"mark"`
+}
+
+// What is known of the learner on a node, as Known gives it.
+const (
+	Proven      = "proven"
+	JudgedRight = "judged"
+	SaidSo      = "said"
+)
+
+// Known is what is known of the learner on the node, from the last verdict on a lesson of it, if
+// there is one (entry 32): Proven, «подтверждено делом», for «верно» reached by running;
+// JudgedRight, «проверено на глаз», for «верно» reached by judging; nothing for «неверно». With no
+// verdict, SaidSo, «со слов», when the model marked the node so: a mark said never overrides a
+// verdict.
+func Known(n Node, v Verdict, ok bool) string {
+	switch {
+	case !ok && n.Said:
+		return SaidSo
+	case !ok || !v.Passed:
+		return ""
+	case v.Mark == Executed:
+		return Proven
+	}
+	return JudgedRight
+}
+
 // change is the input of the tool.
 type change struct {
 	Reason string    `json:"reason"`
@@ -384,16 +421,19 @@ func (g *Graph) Has(key string) bool {
 	return slices.ContainsFunc(g.nodes, func(n Node) bool { return n.Key == key })
 }
 
-// said is a node as gradus tells the model of it: its marks, and whether it is the current one.
+// said is a node as gradus tells the model of it: its marks, the last verdict on a lesson of it, and
+// whether it is the current one.
 type said struct {
 	Node
-	Current bool `json:"current,omitempty"`
+	Verdict *Verdict `json:"verdict,omitempty"`
+	Current bool     `json:"current,omitempty"`
 }
 
 // Say is the route as gradus tells the model of it, after the conversation (entry 32): each node's
-// key, title, what it builds on and its marks, one node a line, as JSON; the node with the key
-// current, that of the open lesson, is marked so. With no lesson open, current is empty.
-func (g *Graph) Say(current string) string {
+// key, title, what it builds on, its marks and the last verdict on a lesson of it, from verdicts by
+// the node's key, one node a line, as JSON; the node with the key current, that of the open lesson,
+// is marked so. With no lesson open, current is empty.
+func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	nodes := g.Nodes()
 	if len(nodes) == 0 {
 		return "The route of the course, as it stands: it has no node yet."
@@ -401,12 +441,19 @@ func (g *Graph) Say(current string) string {
 	var b strings.Builder
 	b.WriteString("The route of the course, as it stands: one node on each line, as JSON — its key, its title, " +
 		"the nodes it builds on (after), whether it is a large topic (area), the node it was added from (from), " +
-		"whether the learner's words cover it (said), and whether it is the node of the open lesson (current). " +
+		"whether the learner's words cover it (said), the last verdict on a lesson of it (verdict: whether the " +
+		"solution was right, passed, and its mark, executed when it rests on runs, judged when on none), and " +
+		"whether it is the node of the open lesson (current). " +
 		"The finish is the confirmed goal, which every node no other builds on leads to.\n")
+	// One node a line, <, > and & as they are: the model reads the titles, not a page.
+	encoder := json.NewEncoder(&b)
+	encoder.SetEscapeHTML(false)
 	for _, n := range nodes {
-		line, _ := json.Marshal(said{Node: n, Current: current != "" && n.Key == current})
-		b.Write(line)
-		b.WriteByte('\n')
+		node := said{Node: n, Current: current != "" && n.Key == current}
+		if v, ok := verdicts[n.Key]; ok {
+			node.Verdict = &v
+		}
+		_ = encoder.Encode(node)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }

@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -58,6 +59,12 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	})
 	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
 		askLesson(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson/check", func(w http.ResponseWriter, r *http.Request) {
+		actOnLesson(w, r, tu.Check)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson/skip", func(w http.ResponseWriter, r *http.Request) {
+		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu)
@@ -185,6 +192,32 @@ func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
+// actOnLesson takes {"lesson": n}, the open lesson by the seq of the call of the tool that opened
+// it, and writes that the learner handed in its solution — «Проверить», with the snapshot of its
+// folder — or skipped it — «Пропустить» —, which calls the model (DECISIONS.md, entry 32), and
+// answers 201 with the entry. A lesson not named is refused, 400; with no lesson open, on another lesson — a
+// page left open while the lesson was replaced —, with a folder that cannot be read and while the
+// tutor answers, it is refused, 409, and not written.
+func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64) (journal.Entry, error)) {
+	var body struct {
+		Lesson int64 `json:"lesson"`
+	}
+	const shape = `{"lesson": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Lesson < 1 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson")
+		return
+	}
+	entry, err := act(r.PathValue("id"), body.Lesson)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
 // readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
 // answers why not and returns false; a body larger than maxBody is refused with tooLong. A body
 // that is not JSON is refused before it is read: a page of another site can send a form or text
@@ -222,7 +255,8 @@ func fail(w http.ResponseWriter, err error) {
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
-		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed):
+		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

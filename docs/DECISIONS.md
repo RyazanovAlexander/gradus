@@ -2373,3 +2373,49 @@ built:**
   its current node's title, `current`, and `begun`: a card's second line is
   «Вы здесь: «…»» with a lesson open and «Следующий урок — по маршруту»
   between lessons.
+
+**Decided since by the owner, on 2026-12-08, when the check of a lesson
+was built:**
+
+- **The work is split in two**: the check's core — the requests, the
+  snapshot, `give_verdict`, the journal and the projection — first; its
+  screen — the buttons, the verdict drawn, the runs in the terminal's
+  place, «проверено на глаз» on the course's page — after, as the lesson
+  was (`RUN.md`).
+- **The snapshot of «Проверить»** is `lesson.checked {lesson, files,
+  omitted, more}`: the lesson's folder read as `read_file` reads, no link
+  followed and nothing outside the workspace, a link on the way to the
+  folder refusing the check. `files` holds the text of a file of 64 KiB at
+  most, as `read_file` reads, and 256 KiB of text in all; a file past
+  either, one that is not text — not UTF-8, or with a NUL —, a link and
+  anything but a regular file are in `omitted` with their sizes. 200 files
+  are named, as the lesson's screen names them, and `more` counts the rest.
+  Paths are counted from the workspace, as `read_file` takes them. A folder
+  the learner deleted is an empty snapshot. Rejected: the files past 200
+  left out with nothing said — the model would not know of them.
+- **The requests** are `POST /api/courses/{id}/lesson/check` and
+  `POST /api/courses/{id}/lesson/skip`, with the body `{"lesson": n}`, the
+  `seq` of the call of the tool that opened the lesson, answered `201` with
+  the entry; a body that names no lesson, `400`; with no lesson open, on
+  another lesson, with a folder that cannot be read and while a call runs,
+  `409`.
+- **The learner's turns**: «Asked to check the solution of the lesson
+  t12: «Проверить».», with the snapshot as JSON; «Skipped the lesson t12:
+  «Пропустить». The lesson is closed.».
+- **`give_verdict`** takes `passed`, a boolean, and `runs`, a list of 20
+  ids at most, both required. A run rests the verdict when it ran in the
+  open lesson's folder or below it, compared as written, not in one case:
+  a run elsewhere is refused, and the model may run again. A verdict is on
+  the lesson open when it is given, one the same call opened among them;
+  after a verdict «верно» closed it, the next is refused. The result says
+  the verdict, its mark and whether the lesson is closed.
+- **What is known of a node** is given as gradus keeps it: the route's
+  nodes at `GET /api/courses/{id}/route` carry `known` — `proven`,
+  `judged`, `said`, or nothing —, and the route in the context gives the
+  model each node's last verdict, `verdict: {passed, mark}`, beside its
+  mark `said`.
+- **The teacher's part** for the route, `teacher/route.md`, adds the lines
+  of the check's contract — «Проверить» as the learner's turn with the
+  files, entry 6's line to run rather than judge, `give_verdict` and its
+  mark, what closes the lesson, «Пропустить» —, no pedagogy, until the
+  prompt of the route and the lesson is written.

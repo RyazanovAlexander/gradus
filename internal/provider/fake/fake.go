@@ -18,9 +18,12 @@ const Name = "fake"
 //
 // With RunTools, each ToolUse of Events is followed by its result as the request's tool of its
 // name gives it, as an API's loop runs the tools, so that the tools' own Run is what a test sees;
-// a tool the request does not have gives a result that fails.
+// a tool the request does not have gives a result that fails. After, if set, is given the results
+// of the tools so far once Events are given, and its events follow, their tools run too: a call of
+// a tool may name what an earlier result said, as a run's id.
 type Provider struct {
 	Events   []provider.Event
+	After    func([]provider.ToolResult) []provider.Event
 	Err      error
 	Hold     <-chan struct{}
 	RunTools bool
@@ -44,13 +47,27 @@ func (p *Provider) Call(ctx context.Context, req provider.Request, emit func(pro
 	if err := req.Check(); err != nil {
 		return err
 	}
-	for _, event := range p.Events {
-		if err := ctx.Err(); err != nil {
-			return err
+	var results []provider.ToolResult
+	give := func(events []provider.Event) error {
+		for _, event := range events {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			emit(event)
+			if use, ok := event.(provider.ToolUse); ok && p.RunTools {
+				result := run(req.Tools, use)
+				results = append(results, result)
+				emit(result)
+			}
 		}
-		emit(event)
-		if use, ok := event.(provider.ToolUse); ok && p.RunTools {
-			emit(run(req.Tools, use))
+		return nil
+	}
+	if err := give(p.Events); err != nil {
+		return err
+	}
+	if p.After != nil {
+		if err := give(p.After(results)); err != nil {
+			return err
 		}
 	}
 	if p.Hold != nil {

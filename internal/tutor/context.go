@@ -22,15 +22,16 @@ const notShown = "gradus has no result of this call: nothing was shown."
 // request is the context of a call, put together from the course's journal (entries 29 and 32):
 // the system prompt, the conversation whole and in order with the time of each turn, now, and the
 // tools of the call, on the course in the folder. The request, the messages of the learner, the
-// answers to the widgets, the goal confirmed and a lesson asked for are the learner's turns; the
-// messages of the model and its calls of tools the tutor's; the result of a call of a tool
-// gradus's, under gradus's id of the call; the starts and ends of calls are no turn. An entry of a
-// type gradus does not know fails the call, as a line it cannot read fails the journal: the model
-// would be given a conversation with a hole in it.
+// answers to the widgets, the goal confirmed, a lesson asked for, a solution handed in with the
+// snapshot of its folder and a lesson skipped are the learner's turns; the messages of the model
+// and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's id
+// of the call; the starts and ends of calls are no turn. An entry of a type gradus does not know
+// fails the call, as a line it cannot read fails the journal: the model would be given a
+// conversation with a hole in it.
 //
 // Once the goal is confirmed, the system prompt adds the teacher's part for the route and the
-// lesson, and the conversation ends with a turn of gradus's: the route as it stands, its node of
-// the open lesson marked, and the open lesson.
+// lesson, and the conversation ends with a turn of gradus's: the route as it stands, with the last
+// verdict on each node and the node of the open lesson marked, and the open lesson.
 //
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
@@ -108,6 +109,18 @@ func request(ctx context.Context, folder string, ex toolset.Execution, entries [
 			turn.By, turn.Text = provider.Learner, widget.SayConfirmed(data.Tool)
 		case lesson.TypeAsked:
 			turn.By, turn.Text = provider.Learner, lesson.SayAsked()
+		case lesson.TypeChecked:
+			var data lesson.Checked
+			if err := decode(entry, &data); err != nil {
+				return provider.Request{}, err
+			}
+			turn.By, turn.Text = provider.Learner, lesson.SayChecked(data)
+		case lesson.TypeSkipped:
+			var data lesson.Skipped
+			if err := decode(entry, &data); err != nil {
+				return provider.Request{}, err
+			}
+			turn.By, turn.Text = provider.Learner, lesson.SaySkipped(data)
 		default:
 			return provider.Request{}, fmt.Errorf("the journal's entry %d is of the type %q, which gradus does not know", entry.Seq, entry.Type)
 		}
@@ -118,7 +131,7 @@ func request(ctx context.Context, folder string, ex toolset.Execution, entries [
 	if set.Route != nil {
 		open, _ := set.Lessons.Open()
 		req.System += "\n\n" + teacher.Route
-		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: set.Route.Say(open.Node) + "\n\n" + set.Lessons.Say()})
+		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say()})
 	}
 	return req, nil
 }

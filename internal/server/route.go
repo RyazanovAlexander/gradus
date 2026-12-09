@@ -18,11 +18,12 @@ import (
 
 // courseRoute is what the course's page shows (DECISIONS.md, entry 32): the confirmed goal, the
 // finish the route leads to, null before one is confirmed; the route's nodes, as the projection of
-// the journal keeps them; the open lesson, null with none, whose node is the current one; and
-// whether a lesson was ever opened. How a node's marks are drawn together is the page's.
+// the journal keeps them, each with what is known of the learner on it; the open lesson, null with
+// none, whose node is the current one; and whether a lesson was ever opened. How a node's marks
+// are drawn together is the page's.
 type courseRoute struct {
 	Goal   *widget.GoalInput `json:"goal"`
-	Nodes  []route.Node      `json:"nodes"`
+	Nodes  []routeNode       `json:"nodes"`
 	Lesson *openLesson       `json:"lesson"`
 	Begun  bool              `json:"begun"`
 }
@@ -32,6 +33,13 @@ type courseRoute struct {
 type openLesson struct {
 	lesson.Lesson
 	Path string `json:"path"`
+}
+
+// routeNode is a node of the route and what is known of the learner on it, route.Known: «proven»,
+// «judged» or «said», and nothing when nothing is known.
+type routeNode struct {
+	route.Node
+	Known string `json:"known,omitempty"`
 }
 
 // routeOf reads the course's goal, route and lesson from its journal.
@@ -52,7 +60,12 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	out := courseRoute{Nodes: graph.Nodes(), Begun: lessons.Begun()}
+	verdicts := lessons.Verdicts()
+	out := courseRoute{Nodes: []routeNode{}, Begun: lessons.Begun()}
+	for _, n := range graph.Nodes() {
+		v, ok := verdicts[n.Key]
+		out.Nodes = append(out.Nodes, routeNode{Node: n, Known: route.Known(n, v, ok)})
+	}
 	if goal, ok := widgets.Goal(); ok {
 		out.Goal = &goal
 	}

@@ -1,15 +1,16 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
 // entries 29 and 32) — the course created, a message of the learner, an answer to a widget, the
-// goal confirmed and a lesson asked for — it puts the context of the call together from the
-// course's journal, calls the provider with the tools of the call, package toolset, and writes into
-// the journal what happened: the call started, each message of the model, each call of a tool and
-// its result, and how the call ended. Whoever watches a course is given the entries as they are
-// written, and between them the pieces of the text the model is writing and the share of the
-// learner's subscription that is used.
+// goal confirmed, a lesson asked for, a solution handed in and a lesson skipped — it puts the
+// context of the call together from the course's journal, calls the provider with the tools of the
+// call, package toolset, and writes into the journal what happened: the call started, each
+// message of the model, each call of a tool and its result, and how the call ended. Whoever watches
+// a course is given the entries as they are written, and between them the pieces of the text the
+// model is writing and the share of the learner's subscription that is used.
 //
 // A call runs in the context gradus was started with, not in that of the request that made it: a
 // tab closed does not end it, and only gradus stopping does (entry 27). A course has one call at a
-// time: a message, an answer, a confirmation or a lesson asked for while one runs is refused.
+// time: a message, an answer, a confirmation, a lesson asked for, checked or skipped while
+// one runs is refused.
 package tutor
 
 import (
@@ -29,6 +30,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -247,6 +249,54 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 		}
 		return lesson.TypeAsked, lesson.Asked{}, nil
 	})
+}
+
+// Check writes into the course's journal that the learner handed in the solution of the open lesson
+// — «Проверить» —, with the snapshot of the lesson's folder as it is, and calls the model on it,
+// which checks it and gives its verdict (entry 32). The lesson is named by the seq of the call of
+// the tool that opened it: with no lesson open it is refused with lesson.ErrClosed, on another with
+// lesson.ErrAnother, with a folder that cannot be read with lesson.ErrFolder, and while a call of
+// the course runs with ErrBusy; a refusal is not written.
+// Once the entry is written, it is returned: a call that could not be started is said on the log.
+func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
+	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
+		open, err := t.named(entries, seq)
+		if err != nil {
+			return "", nil, err
+		}
+		snapshot, err := workspace.Snap(course.WorkspacePath(t.store.Folder(id)), open.Dir)
+		if err != nil {
+			return "", nil, fmt.Errorf("%w: %w", lesson.ErrFolder, err)
+		}
+		return lesson.TypeChecked, lesson.Checked{Lesson: seq, Snapshot: snapshot}, nil
+	})
+}
+
+// Skip writes into the course's journal that the learner skipped the open lesson — «Пропустить» —,
+// which closes it, and calls the model on it: what the skip means for the node is the model's
+// (entry 32). It is refused as Check is.
+func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
+	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
+		if _, err := t.named(entries, seq); err != nil {
+			return "", nil, err
+		}
+		return lesson.TypeSkipped, lesson.Skipped{Lesson: seq}, nil
+	})
+}
+
+// named is the open lesson of the journal, if it is the one opened by the call of the tool
+// numbered seq: lesson.ErrClosed with none open, the goal not confirmed among the reasons, and
+// lesson.ErrAnother with another.
+func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error) {
+	graph, err := route.Read(entries)
+	if err != nil {
+		return lesson.Lesson{}, err
+	}
+	lessons, err := lesson.Read(entries, graph)
+	if err != nil {
+		return lesson.Lesson{}, err
+	}
+	return lessons.Named(seq)
 }
 
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,

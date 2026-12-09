@@ -1,6 +1,9 @@
 package workspace
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -134,6 +137,131 @@ func TestFilesRefused(t *testing.T) {
 		_, err := Files(c.workspace, dir, FilesLimit)
 		if err == nil || !strings.Contains(err.Error(), says) {
 			t.Errorf("Files(%q) = %v, want an error that says %q", dir, err, says)
+		}
+	}
+}
+
+func TestSnap(t *testing.T) {
+	c := newCourse(t, "lessons/one")
+	lesson := filepath.Join(c.workspace, "lessons", "one")
+	write(t, filepath.Join(lesson, "counter.go"), "package counter\n")
+	write(t, filepath.Join(lesson, "binary"), "a\x00b")
+	write(t, filepath.Join(lesson, "latin1"), "caf\xe9")
+	write(t, filepath.Join(lesson, "large"), strings.Repeat("x", ReadLimit+1))
+	write(t, filepath.Join(lesson, "sub", "task.md"), "# Задача\n")
+	write(t, filepath.Join(lesson, "sub", "empty"), "")
+	write(t, filepath.Join(c.outside, "secret"), "outside")
+	// Links, to a file outside the workspace and to a file inside it, are named, not read.
+	for name, target := range map[string]string{
+		"to-secret":  filepath.Join(c.outside, "secret"),
+		"to-counter": filepath.Join(lesson, "counter.go"),
+	} {
+		if err := os.Symlink(target, filepath.Join(lesson, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	size := func(name string) int64 {
+		info, err := os.Lstat(filepath.Join(lesson, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+
+	got, err := Snap(c.workspace, "lessons/one/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Snapshot{
+		Files: []Text{
+			{Path: "lessons/one/counter.go", Text: "package counter\n"},
+			{Path: "lessons/one/sub/empty", Text: ""},
+			{Path: "lessons/one/sub/task.md", Text: "# Задача\n"},
+		},
+		Omitted: []File{
+			{Path: "lessons/one/binary", Size: 3},
+			{Path: "lessons/one/large", Size: ReadLimit + 1},
+			{Path: "lessons/one/latin1", Size: 4},
+			{Path: "lessons/one/to-counter", Size: size("to-counter")},
+			{Path: "lessons/one/to-secret", Size: size("to-secret")},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Snap = %+v, want %+v", got, want)
+	}
+}
+
+func TestSnapBounds(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	lesson := filepath.Join(c.workspace, "lesson-1")
+	// Five files of 60 KiB: four fit in the text of a snapshot, the fifth does not, and a small one
+	// after it still does.
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		write(t, filepath.Join(lesson, name), strings.Repeat(name, 60<<10))
+	}
+	write(t, filepath.Join(lesson, "f"), "small")
+	got, err := Snap(c.workspace, "lesson-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts []string
+	for _, f := range got.Files {
+		texts = append(texts, f.Path)
+	}
+	if want := []string{"lesson-1/a", "lesson-1/b", "lesson-1/c", "lesson-1/d", "lesson-1/f"}; !reflect.DeepEqual(texts, want) {
+		t.Errorf("the files with their text: %v, want %v", texts, want)
+	}
+	if want := []File{{Path: "lesson-1/e", Size: 60 << 10}}; !reflect.DeepEqual(got.Omitted, want) || got.More != 0 {
+		t.Errorf("omitted %+v and %d more, want %+v and none", got.Omitted, got.More, want)
+	}
+
+	for i := range FilesLimit {
+		write(t, filepath.Join(lesson, "many", fmt.Sprintf("%03d", i)), "x")
+	}
+	got, err = Snap(c.workspace, "lesson-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got.Files) + len(got.Omitted); n != FilesLimit || got.More != 6 {
+		t.Errorf("%d files named and %d more, want %d and 6", n, got.More, FilesLimit)
+	}
+}
+
+func TestSnapMissingAndRefused(t *testing.T) {
+	c := newCourse(t, "")
+	got, err := Snap(c.workspace, "lesson-1")
+	if err != nil || got.Files == nil || got.Omitted == nil || len(got.Files)+len(got.Omitted)+got.More != 0 {
+		t.Errorf("Snap of no folder = %+v, %v; want an empty snapshot", got, err)
+	}
+	if err := os.Symlink(c.outside, filepath.Join(c.workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(c.outside, "lesson", "secret"), "outside")
+	for dir, says := range map[string]string{
+		"../outside":  "no path inside the workspace",
+		"link/lesson": "is a link",
+	} {
+		if _, err := Snap(c.workspace, dir); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("Snap(%q) = %v, want an error that says %q", dir, err, says)
+		}
+	}
+}
+
+func TestReadFileChangedSinceListed(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	lesson := filepath.Join(c.workspace, "lesson-1")
+	write(t, filepath.Join(lesson, "large"), strings.Repeat("x", ReadLimit+1))
+	if err := os.MkdirAll(filepath.Join(lesson, "folder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(lesson)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	for name, want := range map[string]error{"large": errTooLarge, "folder": errNotRegular, "gone": fs.ErrNotExist} {
+		if _, err := readFile(root, name); !errors.Is(err, want) {
+			t.Errorf("readFile(%s) = %v, want %v", name, err, want)
 		}
 	}
 }

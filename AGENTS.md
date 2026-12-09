@@ -9,8 +9,8 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
 from the binary (`just run`), lists, creates and reads the courses, takes the
-learner's messages and «Продолжить урок» and streams what happens in a course
-over SSE;
+learner's messages, «Продолжить урок», «Проверить» and «Пропустить» and
+streams what happens in a course over SSE;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
@@ -23,21 +23,23 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
 `internal/widget` holds the tools of the chat, `internal/route` the
 course's route — `change_route` and the graph as a projection of the
-journal —, `internal/lesson` the lesson — `start_lesson`, its folder and the
-open lesson as a projection of the journal —, all checked against their
-JSON Schema by `internal/schema`;
+journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
+`give_verdict` with its mark, «Проверить» and «Пропустить», and the open
+lesson and the verdicts as a projection of the journal —, all checked against
+their JSON Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's cache;
 `internal/workspace` holds the tools of execution — `write_file`,
-`read_file` and `run` on the course's `workspace/` —, and `internal/sandbox`
+`read_file` and `run` on the course's `workspace/`, and the snapshot of a
+lesson's folder that «Проверить» hands in —, and `internal/sandbox`
 the sandbox of the OS each command runs in, set on Linux by gradus's own
 helper, `gradus sandbox`; `teacher/teacher.yaml` lists what the model may
 run.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
-lesson asked for, with the context put together from the journal, and writes
-the call into it; its
+lesson asked for, checked or skipped, with the context put together from the
+journal, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
 once the goal is confirmed, embedded into the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`

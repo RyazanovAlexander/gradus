@@ -185,7 +185,7 @@ func TestToolIsSafeToRunAtOnce(t *testing.T) {
 	for i := range 20 {
 		wg.Go(func() {
 			run(json.RawMessage(fmt.Sprintf(`{"reason":"r","add":[{"node":"n%d","title":"N"}]}`, i)))
-			_ = g.Say("n1")
+			_ = g.Say("n1", nil)
 			_ = g.Has("n1")
 		})
 	}
@@ -196,16 +196,62 @@ func TestToolIsSafeToRunAtOnce(t *testing.T) {
 }
 
 func TestSayGivesTheRouteAsItStands(t *testing.T) {
-	if got := New().Say(""); got != "The route of the course, as it stands: it has no node yet." {
+	if got := New().Say("", nil); got != "The route of the course, as it stands: it has no node yet." {
 		t.Errorf("Say of no route = %q", got)
 	}
-	lines := strings.Split(built(t).Say("design"), "\n")
+	lines := strings.Split(built(t).Say("design", nil), "\n")
 	if len(lines) != 6 || !strings.HasPrefix(lines[0], "The route of the course, as it stands:") {
 		t.Fatalf("Say = %q", lines)
 	}
 	if lines[1] != `{"node":"goroutines","title":"Горутины и планировщик","said":true}` ||
 		lines[5] != `{"node":"design","title":"Проектирование под ограничения","area":true,"after":["sync","context"],"current":true}` {
 		t.Errorf("Say = %q", lines)
+	}
+}
+
+func TestSayGivesTheVerdicts(t *testing.T) {
+	lines := strings.Split(built(t).Say("", map[string]Verdict{
+		"goroutines": {Passed: false, Mark: Executed},
+		"gone":       {Passed: true, Mark: Judged},
+	}), "\n")
+	if !strings.Contains(lines[0], "verdict") {
+		t.Errorf("the verdict is not explained: %q", lines[0])
+	}
+	if lines[1] != `{"node":"goroutines","title":"Горутины и планировщик","said":true,"verdict":{"passed":false,"mark":"executed"}}` ||
+		strings.Contains(strings.Join(lines[2:], "\n"), "verdict") {
+		t.Errorf("Say = %q", lines)
+	}
+}
+
+func TestSayGivesTitlesAsTheyAre(t *testing.T) {
+	g := New()
+	if _, err := g.Change(json.RawMessage(`{"reason":"r","add":[{"node":"ch","title":"<-ch & select"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.Say("", nil); !strings.HasSuffix(got, "\n"+`{"node":"ch","title":"<-ch & select"}`) {
+		t.Errorf("Say = %q", got)
+	}
+}
+
+func TestKnown(t *testing.T) {
+	plain, said := Node{Key: "n"}, Node{Key: "n", Said: true}
+	for _, c := range []struct {
+		node Node
+		v    Verdict
+		ok   bool
+		want string
+	}{
+		{plain, Verdict{}, false, ""},
+		{said, Verdict{}, false, SaidSo},
+		{plain, Verdict{Passed: true, Mark: Executed}, true, Proven},
+		{said, Verdict{Passed: true, Mark: Executed}, true, Proven},
+		{said, Verdict{Passed: true, Mark: Judged}, true, JudgedRight},
+		{said, Verdict{Passed: false, Mark: Executed}, true, ""},
+		{plain, Verdict{Passed: false, Mark: Judged}, true, ""},
+	} {
+		if got := Known(c.node, c.v, c.ok); got != c.want {
+			t.Errorf("Known(%+v, %+v, %v) = %q, want %q", c.node, c.v, c.ok, got, c.want)
+		}
 	}
 }
 

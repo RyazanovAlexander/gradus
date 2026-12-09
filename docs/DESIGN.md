@@ -219,9 +219,10 @@ The agent loop is the only place where the model runs.
   chat: the teacher prompt as the system prompt, the course's journal, whole
   and in order, as a conversation, with the time of each entry, and today's
   date; nothing else (entry 29 of the decision log). Once the course has a
-  goal, also the route as it stands, after the journal, its node of the
-  open lesson marked, and the open lesson; and the learner's solution as
-  the files of the lesson's folder that «Проверить» recorded (entry 32).
+  goal, also the route as it stands, after the journal, the last verdict
+  on each node and the node of the open lesson marked, and the open lesson;
+  and the learner's solution as the files of the lesson's folder that
+  «Проверить» recorded, within its bounds (entry 32).
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only
@@ -419,7 +420,9 @@ off; a done task moves to an archive under `docs/plan/`.
    lesson, entry 32 decides the same: the tools, the triggers, the context
    and the verdict, and that a task uses the standard library alone while
    the sandbox downloads nothing (entry 31). Still open: how a journal
-   longer than the model's context is cut.
+   longer than the model's context is cut. The snapshots of «Проверить»
+   weigh most in it: each is given whole in every later call, up to 256 KiB
+   of text.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first
