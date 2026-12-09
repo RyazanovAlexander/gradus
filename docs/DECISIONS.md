@@ -2704,17 +2704,19 @@ third: the text is Russian, code and JSON.
   that failed, a refusal, is given whole. The tutor's words and the other
   calls of tools are given whole.
 - **An older lesson** is one text of gradus's in the place of its first
-  entry: its node and title, each verdict with its mark and its date, how it
-  closed — right, skipped, replaced, or closed by a change of the route —,
-  and each change of the route made in it, by the keys it added, changed,
-  removed and marked as said, and its reason. After the text come the
-  learner's messages and answers to the widgets in the lesson, in their
-  order; a lesson asked for, «Проверить» and «Пропустить» are not given:
-  the text says them. Its calls of tools, their results and the tutor's
-  words are not given; the route as it stands is given after the journal
-  anyway. Turns of the learner that then follow one another are one turn
-  for a provider that wants roles to alternate: how they are joined is a
-  detail of the build.
+  entry: its node and title, its folder and the paths of its files — those
+  of its last «Проверить» whose text it held, or with none those written
+  in it, as many as fit in 300 characters, and how many files more —, each
+  verdict with its mark and its date, how it closed — right, skipped,
+  replaced, or closed by a change of the route —, and each change of the
+  route made in it, by the keys it added, changed, removed and marked as
+  said, and its reason. After the text come the learner's messages and
+  answers to the widgets in the lesson, in their order; a lesson asked
+  for, «Проверить» and «Пропустить» are not given: the text says them. Its
+  calls of tools, their results and the tutor's words are not given; the
+  route as it stands is given after the journal anyway. Turns of the
+  learner that then follow one another are one turn for a provider that
+  wants roles to alternate: how they are joined is a detail of the build.
 - **`change_route` whole**, with its result, in the opening, in the current
   lesson and in the three before it.
 - **A draft of the goal the learner confirmed**, `draft_goal` with its
@@ -2850,3 +2852,35 @@ when the date of a node was built; awaits the owner's reading:** the date is
 read from the journal alone; a verdict given in a call has none until its
 result is written, and the route of that call was told before it; the date
 is written in the layout of the time of a turn, one constant of gradus's.
+
+**Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
+after the probe of a long course; awaits the owner's reading:**
+
+- **The probe** went through six lessons of the owner's course on Claude
+  Code. Asked in the sixth about the solution of the first, which was
+  given as a line by then, the tutor guessed six paths for `read_file` —
+  the folder right once, the file never —, each refused, six of the 8 calls
+  of entry 27, and answered by "the usual scheme" of the task rather than by
+  the learner's solution, as if it were what was discussed then. The line
+  named neither the lesson's folder nor its files, and no tool lists a
+  folder: "the model has the folder", said above, did not hold.
+- **An older lesson's line names its folder and the paths of its files**:
+  those of its last «Проверить» whose text it held, or, with none, those of
+  `write_file` in it that did not fail, cleaned as a snapshot writes them,
+  each once, with no size, whole, from the workspace; as many as fit in 300
+  characters of paths, so that a line stays a line however long they are,
+  and how many files more there are, not named: past the 300, those a
+  snapshot named without their text — a link among them, which `read_file`
+  refuses, and a snapshot does not tell one apart —, and those past its
+  limit. The legend says what they are. It costs 100 to 350 characters a
+  lesson, by the length of its paths: the test's course of 30 lessons, its
+  paths about 90 characters long, is given in about 100 thousand
+  characters, and 60 in about 122 thousand, about 740 a lesson; the probe's
+  lessons, repeated to 30, in about 127 thousand, within the bound.
+  Asked the same once more, with the line, the tutor read the first lesson's
+  file at its first call of `read_file` and answered by the learner's own
+  solution.
+- **The return to a summary of a lesson written by the model** ("Not decided
+  here") is not met by this probe: what the tutor lacked was the paths, not
+  a summary. Return if, with the paths, the tutor still forgets its older
+  lessons.

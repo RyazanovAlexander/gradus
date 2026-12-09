@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -123,6 +124,17 @@ func (c *longCourse) change(reason string, add []string, remove []string) {
 
 func writeLongCourse(t *testing.T, lessons int, open bool) []journal.Entry {
 	t.Helper()
+	return writeLongCourseIn(t, lessons, open, func(name string) string { return "lessons/" + name })
+}
+
+// deepDir is a lesson's folder that makes the paths of its files about 90 characters long.
+func deepDir(name string) string {
+	return "lessons/" + name + "-" + strings.Repeat("deep/", 15)[:69]
+}
+
+// writeLongCourseIn is writeLongCourse with the folder of each lesson named by dir.
+func writeLongCourseIn(t *testing.T, lessons int, open bool, dir func(name string) string) []journal.Entry {
+	t.Helper()
 	c := &longCourse{t: t, at: time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)}
 	start := c.at
 	c.learner(course.TypeCreated, course.Created{Request: filler("Запрос ученика", 300)})
@@ -148,10 +160,10 @@ func writeLongCourse(t *testing.T, lessons int, open bool) []journal.Entry {
 
 		c.learner(lesson.TypeAsked, lesson.Asked{})
 		c.say(filler("Тьютор открывает урок "+name, 850))
-		opened := c.tool(lesson.Name, map[string]string{"node": fmt.Sprintf("L%d", k), "title": "Урок " + name, "dir": "lessons/" + name,
+		opened := c.tool(lesson.Name, map[string]string{"node": fmt.Sprintf("L%d", k), "title": "Урок " + name, "dir": dir(name),
 			"theory": filler("Теория урока "+name, 2500), "task": filler("Задача урока "+name, 600)}, "The lesson is open.")
 		for i, size := range []int{300, 600, 2800} {
-			path := fmt.Sprintf("lessons/%s/file%d.go", name, i)
+			path := fmt.Sprintf("%s/file%d.go", dir(name), i)
 			c.tool(workspace.WriteName, map[string]string{"path": path, "content": filler("Файл "+name, size)},
 				fmt.Sprintf("%s is written: %d bytes.", path, size))
 		}
@@ -171,10 +183,10 @@ func writeLongCourse(t *testing.T, lessons int, open bool) []journal.Entry {
 
 		snapshot := workspace.Snapshot{}
 		for i, size := range []int{300, 600, 2800} {
-			snapshot.Files = append(snapshot.Files, workspace.Text{Path: fmt.Sprintf("lessons/%s/file%d.go", name, i), Text: filler("Решение "+name, size)})
+			snapshot.Files = append(snapshot.Files, workspace.Text{Path: fmt.Sprintf("%s/file%d.go", dir(name), i), Text: filler("Решение "+name, size)})
 		}
 		c.learner(lesson.TypeChecked, lesson.Checked{Lesson: opened, Snapshot: snapshot})
-		c.tool(workspace.ReadName, map[string]string{"path": "lessons/" + name + "/file2.go"}, filler("Прочитано "+name, 2800))
+		c.tool(workspace.ReadName, map[string]string{"path": dir(name) + "/file2.go"}, filler("Прочитано "+name, 2800))
 		wrong := c.run(name+"a", filler("Вывод "+name, 9000))
 		c.tool(lesson.VerdictName, map[string]any{"passed": false, "runs": []string{wrong}}, "The verdict is kept: the solution is wrong, executed. The lesson stays open.")
 		c.say(filler("Тьютор разбирает ошибку "+name, 1200))
@@ -197,7 +209,7 @@ func writeLongCourse(t *testing.T, lessons int, open bool) []journal.Entry {
 			continue
 		}
 		c.learner(lesson.TypeChecked, lesson.Checked{Lesson: opened, Snapshot: snapshot})
-		c.tool(workspace.WriteName, map[string]string{"path": "lessons/" + name + "/tutor_test.go", "content": filler("Тест тьютора "+name, 600)}, "written")
+		c.tool(workspace.WriteName, map[string]string{"path": dir(name) + "/tutor_test.go", "content": filler("Тест тьютора "+name, 600)}, "written")
 		right := c.run(name+"b", filler("Вывод "+name, 1500))
 		c.tool(lesson.VerdictName, map[string]any{"passed": true, "runs": []string{right}}, "The verdict is kept: the solution is right, executed. The lesson is closed.")
 		var remove []string
@@ -263,10 +275,12 @@ func longRequest(t *testing.T, entries []journal.Entry) provider.Request {
 	return req
 }
 
+// TestTheContextOfALongCourseKeepsItsBound, on lessons whose files have paths of about 90 characters:
+// an older lesson's line names as many as fit its budget.
 func TestTheContextOfALongCourseKeepsItsBound(t *testing.T) {
 	sizes := map[int]int{}
 	for _, n := range []int{30, 60} {
-		entries := writeLongCourse(t, n, false)
+		entries := writeLongCourseIn(t, n, false, deepDir)
 		size, words := contextSize(t, longRequest(t, entries), entries)
 		whole, _ := contextSize(t, longRequest(t, entries[:firstLesson(t, entries)]), entries[:firstLesson(t, entries)])
 		t.Logf("%d lessons: the journal %d bytes, the context %d characters, the learner's words %d more; the opening %d", n, journalSize(entries), size, words, whole)
@@ -384,11 +398,11 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 	if len(told) != 2 || !strings.Contains(told[0], "The lessons before the last four") || strings.Contains(told[1], "The lessons before") {
 		t.Fatalf("the older lessons are told as %q", told)
 	}
-	if !strings.HasSuffix(told[0], `"node":"L1","title":"Урок 01","verdicts":[{"passed":false,"mark":"executed","at":"2026-09-02 10:31 +00:00"},{"passed":true,"mark":"executed","at":"2026-09-02 10:41 +00:00"}],"closed":"right","changes":[{"add":["L3"],"reason":"`+filler("Следующая тема 01", 200)+`"}]}`) {
+	if !strings.HasSuffix(told[0], `"node":"L1","title":"Урок 01","dir":"lessons/01","files":["lessons/01/file0.go","lessons/01/file1.go","lessons/01/file2.go"],"verdicts":[{"passed":false,"mark":"executed","at":"2026-09-02 10:31 +00:00"},{"passed":true,"mark":"executed","at":"2026-09-02 10:41 +00:00"}],"closed":"right","changes":[{"add":["L3"],"reason":"`+filler("Следующая тема 01", 200)+`"}]}`) {
 		t.Errorf("the first lesson is told as %q", told[0])
 	}
 	for _, name := range []string{"01", "02"} {
-		for _, gone := range []string{"Тьютор разбирает ошибку " + name, "Теория урока " + name, "Вывод " + name, "Урок " + name + `","dir"`, "Тьютор принимает ответ " + name} {
+		for _, gone := range []string{"Тьютор разбирает ошибку " + name, "Теория урока " + name, "Вывод " + name, "Решение " + name, "Файл " + name, "lessons/" + name + "/tutor_test.go", "Тьютор принимает ответ " + name} {
 			if has(gone) {
 				t.Errorf("the older lesson %s gives %q", name, gone)
 			}
@@ -411,6 +425,104 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 	}
 	checkPairs(t, req)
 	checkRoles(t, req)
+}
+
+// TestAnOlderLessonNamesItsFolderAndFiles: the line of an older lesson names its folder and the paths
+// of its files, so that read_file can read them — those of its last «Проверить» whose text it held,
+// or with none those written in it, each once as a snapshot writes it, a failed write left out — as
+// many as fit pathsBudget characters, and counts the rest: past the budget, named by the snapshot
+// without their text, or not named by it at all.
+func TestAnOlderLessonNamesItsFolderAndFiles(t *testing.T) {
+	c := &longCourse{t: t, at: time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)}
+	c.learner(course.TypeCreated, course.Created{Request: "Курс по Go"})
+	draft := c.draft("Конкурентность в Go")
+	c.end()
+	c.learner(widget.TypeConfirmed, widget.Confirmed{Tool: draft})
+	c.change("Маршрут", []string{"L1", "L2", "L3", "L4", "L5", "L6"}, nil)
+	c.end()
+	open := func(k int) int64 {
+		c.learner(lesson.TypeAsked, lesson.Asked{})
+		return c.tool(lesson.Name, map[string]string{"node": fmt.Sprintf("L%d", k), "title": fmt.Sprintf("Урок %02d", k),
+			"dir": fmt.Sprintf("lessons/%02d", k), "theory": "Теория", "task": "Задача"}, "The lesson is open.")
+	}
+	write := func(path string) {
+		c.tool(workspace.WriteName, map[string]string{"path": path, "content": "package x"}, path+" is written.")
+	}
+
+	// The first lesson is not handed in: the files written in it, each once, the failed one left out,
+	// as many as the budget holds — paths of 90 characters, three of five.
+	open(1)
+	long := func(i int) string { return fmt.Sprintf("lessons/01/%s%02d.go", strings.Repeat("d", 74), i) }
+	for i := range 5 {
+		write(long(i))
+	}
+	write("./" + long(0))
+	write("lessons/01/sub/../" + strings.TrimPrefix(long(1), "lessons/01/"))
+	failed := c.add(journal.Model, widget.TypeTool, widget.ToolCall{Call: c.call, Name: workspace.WriteName, Input: json.RawMessage(`{"path":"../x.go","content":"x"}`)})
+	c.add(journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: failed, Text: "Nothing is written: outside the workspace.", Failed: true})
+	c.end()
+
+	// The second is handed in twice: the files of its last snapshot whose text it held, written or
+	// not; those it named without their text and those past its limit are counted.
+	second := open(2)
+	write("lessons/02/b.go")
+	c.end()
+	c.learner(lesson.TypeChecked, lesson.Checked{Lesson: second, Snapshot: workspace.Snapshot{Files: []workspace.Text{{Path: "lessons/02/a.go", Text: "a"}}}})
+	c.end()
+	c.learner(lesson.TypeChecked, lesson.Checked{Lesson: second, Snapshot: workspace.Snapshot{
+		Files: []workspace.Text{{Path: "lessons/02/c.go", Text: "c"}}, Omitted: []workspace.File{{Path: "lessons/02/link", Size: 9}}, More: 4}})
+	c.end()
+	for k := 3; k <= 6; k++ {
+		open(k)
+		c.end()
+	}
+
+	req := longRequest(t, c.entries)
+	var told []string
+	for _, line := range turnLines(req) {
+		if strings.Contains(line, ", in short:\n") {
+			told = append(told, line)
+		}
+	}
+	if len(told) != 2 {
+		t.Fatalf("the older lessons are told as %q", told)
+	}
+	files, _ := json.Marshal([]string{long(0), long(1), long(2)})
+	if want := `"title":"Урок 01","dir":"lessons/01","files":` + string(files) + `,"more":2,"closed":"replaced"}`; !strings.HasSuffix(told[0], want) {
+		t.Errorf("the first lesson is told as %q, not ending in %q", told[0], want)
+	}
+	if want := `"title":"Урок 02","dir":"lessons/02","files":["lessons/02/c.go"],"more":5,"closed":"replaced"}`; !strings.HasSuffix(told[1], want) {
+		t.Errorf("the second lesson is told as %q, not ending in %q", told[1], want)
+	}
+	if legend := "as many as fit in " + strconv.Itoa(pathsBudget) + " characters"; !strings.Contains(told[0], legend) || strings.Contains(told[1], legend) {
+		t.Errorf("the legend before the first line alone does not say %q: %q", legend, told)
+	}
+}
+
+// TestAnOlderLessonKeepsItsPathsInTheBudget: however long its paths, the line names no more of them
+// than pathsBudget characters; a path longer than the budget is counted, not named.
+func TestAnOlderLessonKeepsItsPathsInTheBudget(t *testing.T) {
+	for _, size := range []int{1, 90, pathsBudget, pathsBudget + 1, 400} {
+		p := lessonPaths{checked: map[int]checkedFiles{}, written: map[int][]int64{}, paths: map[int64]string{}}
+		results := map[int64]provider.Turn{}
+		for seq := int64(1); seq <= 20; seq++ {
+			path := strings.Repeat("п", max(size-2, 0)) + fmt.Sprintf("%02d", seq)
+			raw, _ := json.Marshal(map[string]string{"path": path})
+			p.write(0, seq, raw)
+			results[seq] = provider.Turn{Result: &provider.ToolResult{}}
+		}
+		named, more := p.of(0, results)
+		total := 0
+		for _, path := range named {
+			total += utf8.RuneCountInString(path)
+		}
+		if total > pathsBudget || len(named)+more != 20 {
+			t.Errorf("paths of %d characters: %d named in %d characters, %d more", size, len(named), total, more)
+		}
+		if size > pathsBudget && len(named) != 0 {
+			t.Errorf("a path of %d characters is named past the budget", size)
+		}
+	}
 }
 
 // checkPairs: each call of a tool is followed at once by its result, and no result comes elsewhere

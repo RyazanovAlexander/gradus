@@ -3,9 +3,13 @@ package tutor
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -56,6 +60,83 @@ func (c cut) of(seq int64) (tier, int) {
 	return lined, i
 }
 
+// index is the index of the lesson opened by the call numbered seq, -1 if no lesson is.
+func (c cut) index(seq int64) int {
+	return slices.IndexFunc(c, func(o lesson.Opened) bool { return o.Seq == seq })
+}
+
+// pathsBudget is how many characters of paths an older lesson's line names at most, so that a line
+// stays a line whatever its paths; the files past it are counted, not named.
+const pathsBudget = 300
+
+// lessonPaths are the files of the lessons, by their index, that an older lesson's line names, so
+// that read_file can read them (entry 33): those of its last «Проверить» whose text it held, or with
+// none, those of the calls of write_file in it that did not fail.
+type lessonPaths struct {
+	checked map[int]checkedFiles
+	written map[int][]int64
+	paths   map[int64]string
+}
+
+// checkedFiles are the files of a snapshot: the paths of those whose text it holds, which read_file
+// reads, and how many more it had — named with their size alone, which may be a link or a file
+// read_file refuses, or not named at all.
+type checkedFiles struct {
+	paths []string
+	more  int
+}
+
+// check keeps the files of the snapshot of a «Проверить» of the lesson i, in place of an earlier
+// one's.
+func (p lessonPaths) check(i int, snapshot workspace.Snapshot) {
+	files := checkedFiles{paths: []string{}, more: len(snapshot.Omitted) + snapshot.More}
+	for _, file := range snapshot.Files {
+		files.paths = append(files.paths, file.Path)
+	}
+	p.checked[i] = files
+}
+
+// write keeps the path of the call of write_file numbered seq in the lesson i, with slashes and
+// cleaned, as a snapshot has it; an input it cannot read names none.
+func (p lessonPaths) write(i int, seq int64, input json.RawMessage) {
+	var in struct {
+		Path string `json:"path"`
+	}
+	if json.Unmarshal(input, &in) != nil || in.Path == "" {
+		return
+	}
+	p.written[i] = append(p.written[i], seq)
+	p.paths[seq] = filepath.ToSlash(filepath.Clean(filepath.FromSlash(in.Path)))
+}
+
+// of are the paths the line of the lesson i names, each once, in order, as many as fit pathsBudget
+// characters, and how many files more there are; a write whose result failed or is not in the
+// journal wrote nothing.
+func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) {
+	files, checked := p.checked[i]
+	if !checked {
+		for _, seq := range p.written[i] {
+			if result, ok := results[seq]; ok && !result.Result.Failed {
+				files.paths = append(files.paths, p.paths[seq])
+			}
+		}
+	}
+	var once []string
+	for _, path := range files.paths {
+		if !slices.Contains(once, path) {
+			once = append(once, path)
+		}
+	}
+	named, size := 0, 0
+	for _, path := range once {
+		if size += utf8.RuneCountInString(path); size > pathsBudget {
+			break
+		}
+		named++
+	}
+	return once[:named], len(once) - named + files.more
+}
+
 // request is the context of a call, put together from the course's journal (entries 29, 32 and 33):
 // the system prompt, the conversation in order with the time of each turn, now, and the tools of
 // the call, on the course in the folder. The request, the messages of the learner, the answers to
@@ -73,10 +154,10 @@ func (c cut) of(seq int64) (tier, int) {
 // content of write_file, the theory and the task of start_lesson, the output of run after its first
 // line and the text of read_file, each in its place a mark of gradus's that says how many bytes were
 // left out; a result that failed is given whole. An older lesson is a line of gradus's in the place
-// of its first entry — its node and title, its verdicts with their marks and times, how it was
-// closed and the changes of the route made in it —, and after it the learner's messages and answers
-// in it; a draft of the goal the learner confirmed, with its result and the confirmation, is given
-// whole wherever it is.
+// of its first entry — its node and title, its folder and the paths of its files, its verdicts with
+// their marks and times, how it was closed and the changes of the route made in it —, and after it
+// the learner's messages and answers in it; a draft of the goal the learner confirmed, with its
+// result and the confirmation, is given whole wherever it is.
 //
 // Once the goal is confirmed, the system prompt adds the teacher's part for the route and the
 // lesson and the subject's part, and the conversation ends with a turn of gradus's: the route as it
@@ -102,8 +183,18 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 	}
 	results := map[int64]provider.Turn{}
 	changes := map[int][]route.Brief{}
+	files := lessonPaths{checked: map[int]checkedFiles{}, written: map[int][]int64{}, paths: map[int64]string{}}
 	for _, entry := range entries {
 		switch entry.Type {
+		case lesson.TypeChecked:
+			// The files an older lesson's line names: those of its last «Проверить».
+			var data lesson.Checked
+			if err := decode(entry, &data); err != nil {
+				return provider.Request{}, err
+			}
+			if i := lessons.index(data.Lesson); i >= 0 {
+				files.check(i, data.Snapshot)
+			}
 		case widget.TypeResult:
 			var data widget.Result
 			if err := decode(entry, &data); err != nil {
@@ -117,6 +208,9 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 				if brief, err := route.BriefOf(call.Input); err == nil {
 					changes[i] = append(changes[i], brief)
 				}
+			} else if t == lined && call.Name == workspace.WriteName {
+				// Or, with none, those written in it.
+				files.write(i, entry.Seq, call.Input)
 			}
 		}
 	}
@@ -124,7 +218,8 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 	for _, entry := range entries {
 		t, i := lessons.of(entry.Seq)
 		if t == lined && entry.Seq == lessons[i].Seq {
-			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: entry.At, Text: sayLesson(lessons[i], changes[i], legend)})
+			paths, more := files.of(i, results)
+			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: entry.At, Text: sayLesson(lessons[i], paths, more, changes[i], legend)})
 			legend = false
 		}
 		turn := provider.Turn{At: entry.At}
@@ -325,8 +420,12 @@ func runHead(input json.RawMessage, text string) (string, bool) {
 
 // lessonLegend says, once, before the line of the first older lesson, what such a line holds: the
 // last four are the current lesson and those near it.
-const lessonLegend = "The lessons before the last four are given in short by gradus, each as a line of JSON in the " +
-	"place where it was opened: the id of the call that opened it (lesson), its node and title; each verdict on " +
+var lessonLegend = "The lessons before the last four are given in short by gradus, each as a line of JSON in the " +
+	"place where it was opened: the id of the call that opened it (lesson), its node and title; its folder (dir) " +
+	"and the paths of its files (files) — those of its last «Проверить» whose text it held, or with none those " +
+	"written in it —, as many as fit in " + strconv.Itoa(pathsBudget) + " characters, and how many files more it had, " +
+	"not named (more): past those characters, or named by «Проверить» without their text, which read_file may " +
+	"refuse; each verdict on " +
 	"it — whether the solution was right (passed), its mark, executed when it rests on runs, judged when on none, " +
 	"and when it was given (at); how it was closed (closed: right, by a verdict that the solution is right; " +
 	"skipped, by «Пропустить»; replaced, by the next lesson; route, by a change of the route that removed its " +
@@ -335,17 +434,21 @@ const lessonLegend = "The lessons before the last four are given in short by gra
 	"and answers in it follow its line, and a draft of the goal confirmed in it is given whole. The files of its " +
 	"folder are in the workspace, as read_file reads them now.\n\n"
 
-// sayLesson is an older lesson as gradus tells it, with the legend before it if legend is true; each
-// verdict as the route tells it, with its time.
-func sayLesson(o lesson.Opened, changes []route.Brief, legend bool) string {
+// sayLesson is an older lesson as gradus tells it, with the legend before it if legend is true: its
+// folder and the paths of its files, more of them left unnamed, and each verdict as the route tells
+// it, with its time.
+func sayLesson(o lesson.Opened, files []string, more int, changes []route.Brief, legend bool) string {
 	told := struct {
 		Lesson   string            `json:"lesson"`
 		Node     string            `json:"node"`
 		Title    string            `json:"title"`
+		Dir      string            `json:"dir"`
+		Files    []string          `json:"files,omitempty"`
+		More     int               `json:"more,omitempty"`
 		Verdicts []json.RawMessage `json:"verdicts,omitempty"`
 		Closed   string            `json:"closed"`
 		Changes  []route.Brief     `json:"changes,omitempty"`
-	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Closed: o.Closed, Changes: changes}
+	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Dir: o.Dir, Files: files, More: more, Closed: o.Closed, Changes: changes}
 	for _, v := range o.Verdicts {
 		told.Verdicts = append(told.Verdicts, v.Told())
 	}
