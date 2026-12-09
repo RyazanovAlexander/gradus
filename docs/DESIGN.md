@@ -23,8 +23,10 @@ their own editor — no kit's container and no IDE in the browser (entry 31),
 and the route and the lesson: the graph the model builds from the goal and
 changes by its tool, the lesson, «Проверить» and «Пропустить», and the
 verdict with its mark (entry 32). On 2026-12-09 it took in how a course of
-many lessons is given to the model, and the date of a node (entry 33). It
-does not hold yet: more than one kit, the finish reached. The mockup's README lists the places
+many lessons is given to the model, and the date of a node (entry 33), and
+the finish: proposed by the model, confirmed by the learner, blocked by no
+state of the nodes (entry 34). It
+does not hold yet: more than one kit. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
 is not built from.
@@ -87,6 +89,12 @@ has a route.
    toward the learner's goal: it compresses the route when things are easy,
    and adds intermediate or side nodes when things are hard or when the
    learner asked a question.
+5. When the LLM judges the goal reached, it proposes the finish, a card of
+   the chat, and the learner confirms it (entry 34). gradus blocks no finish
+   by the state of the nodes: the finish shows what is proven by doing, what
+   was judged by eye, what rests on the learner's word and what is still
+   ahead. The course stays
+   open after it: lessons go on, and a new goal confirmed changes the route.
 
 Triggers for an LLM call:
 
@@ -102,8 +110,10 @@ Triggers for an LLM call:
 - The learner finished a task, «Проверить», or skips it, «Пропустить»
   (entry 32). What a skip means is the model's.
 
-A question in a lesson is a message of the chat. The LLM is never called on
-file save or on a timer.
+A question in a lesson is a message of the chat, and so is "I know this",
+which the model marks «со слов» or checks by a short lesson (entry 34). The
+finish confirmed calls no model. The LLM is never called on file save or on
+a timer.
 
 ## Architecture
 
@@ -303,7 +313,7 @@ The agent loop is the only place where the model runs.
   `~/Library/Caches/gradus` on macOS, which may be deleted at any time. A task of Go uses the standard
   library alone for now: the sandbox downloads no module (entry 32).
 
-## State **(decided by entries 28, 32 and 33, except the intermediate runs)**
+## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
 
 - **The journal is the source of truth**, one for each course, only appended
   to (entry 28 of the decision log). It stores raw evidence: the learner's
@@ -343,6 +353,12 @@ The agent loop is the only place where the model runs.
   none until its result is written. This is data, not a rule: the model has
   no sense of time, and without the date it cannot decide whether something
   needs revisiting.
+- **The finish is a projection of the journal too** (entry 34): the model's
+  proposal is a call of the tool `propose_finish`, the learner's
+  confirmation the entry `finish.confirmed`, and the course is at its finish
+  when its latest confirmation comes after its latest goal confirmed. What
+  is known of the nodes at the finish is the route's projection up to the
+  confirmation. The finish locks nothing.
 - **Intermediate test runs are logged locally without calling the LLM**, so the
   model can tell "solved first try" from "solved on the fifteenth attempt"
   **(deferred, entry 13)**: the learner runs tests in their own terminal,
@@ -387,7 +403,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no IDE in the page, the learner's own editor (entry 31) | — |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
-| Model output | **Decided, entries 29 and 32:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict` | Free-form JSON with parsing: more fragile and provider-dependent |
+| Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 31:** `os/exec` with a timeout and a command allowlist from the teacher config, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, set by gradus's own helper, `gradus sandbox`, through `golang.org/x/sys`, `sandbox-exec` on macOS —, and no `run` where there is none | A container for the model's commands, once a subject needs a toolchain the learner cannot install, or third-party teachers appear |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |
@@ -466,4 +482,7 @@ off; a done task moves to an archive under `docs/plan/`.
    mark of where a fact came from on a node of the route, and the way from a
    course's page back to its chat. Each with its options is in
    [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
-   comes first, speed or proof, is entry 22 of the decision log.
+   comes first, speed or proof, entry 22 of the decision log, was decided
+   on 2026-12-09 by entry 34, with the finish: the model's, by the goal, and
+   the finish shows what is proven; how the finish looks is drawn in the
+   mockup first.

@@ -28,7 +28,9 @@ editor of entry 10 and the IDE of entry 24; entry 32 holds the route and the
 lesson — the graph built from the goal and changed by the model's tool, the
 lesson, «Проверить» and «Пропустить», the verdict and its mark —, which takes
 in entries 2, 5, 6, 7 and 12, the route and the lesson of entry 10, and puts
-entry 13 off. Still in question: entry 8, for the catalogue of kits and the
+entry 13 off; entry 34 holds the finish — proposed by the model, confirmed
+by the learner, blocked by no state of the nodes —, which decides entry 22.
+Still in question: entry 8, for the catalogue of kits and the
 clone of a repository, and what deleting or archiving a course does to its
 journal (entries 12 and 28).
 
@@ -129,6 +131,10 @@ to be decided with the lesson.
 which builds the route; on «Продолжить урок» with no lesson open; on
 «Проверить», the finished task; and on «Пропустить». A question in a lesson is
 a message of the chat. No save and no timer calls it.
+
+**Amended by entry 34.** The finish confirmed, `finish.confirmed`, calls no
+model; no trigger is added for the finish, which the model proposes in a
+call that runs anyway.
 
 ## 8. Single-user, local, no server — Accepted
 
@@ -478,7 +484,7 @@ runs an epic, measurements of the sessions. A program that checks the numbers
 and the links of the plan: the documents check is rejected in entry 20, and
 the rules that open each file hold them.
 
-## 22. Speed or proof when the two clash — Deferred
+## 22. Speed or proof when the two clash — Accepted by entry 34
 
 Which comes first is not decided: the shortest way to the goal, or proof by
 doing at every step. The case that raises it: a learner says "I know this,
@@ -502,6 +508,14 @@ were decided: no task of that work builds the finish. The projection keeps
 «со слов», «проверено на глаз» and «подтверждено делом» apart, so either
 answer fits later. «Пропустить» calls the model and marks nothing by itself.
 Return with the work that builds the finish.
+
+**Decided by entry 34**, on 2026-12-09, when the finish was decided: gradus
+blocks no finish by the state of the nodes, and a course may reach it with
+nodes «со слов» and «проверено на глаз»; the finish shows what is known of
+each node and names those not proven by doing. Which comes first is the
+model's, by the goal; proof first is a line of the teacher's prompt, not
+code. "I know this" is the learner's message, and the tutor marks it
+`said` or checks it by a short lesson.
 
 ## 23. The mockup is opened by gradus's own runtime and tested in `check` — Proposed
 
@@ -1694,7 +1708,8 @@ fills in the frame of the call that entry 27 sets.
 **Not decided here.** How a journal longer than the model's context is cut
 (decided since by entry 33). «Проверить», «Пропустить» and a task in
 `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
-and whether a course reaches its finish with nodes «со слов» (entry 22). How
+and whether a course reaches its finish with nodes «со слов» (entry 22;
+decided since by entry 34). How
 the tutor confirms that the finish is reached. How the chat renders the
 tutor's Markdown (entry 24, "Open"): until it is decided, the chat draws the
 tutor's text as text, its line breaks kept, with no markup (decided by the
@@ -1710,6 +1725,12 @@ chat's, and in the lesson they read and write the course's `workspace/`;
 before, no tool reads or writes a file, as above. «Проверить», «Пропустить», a
 task in `workspace/` and the states of a node are decided there; the finish
 and entry 22 are not.
+
+**Amended by entry 34**, on 2026-12-09. The tutor confirms that the finish
+is reached by proposing it, `propose_finish`, a card of the chat, and the
+learner confirms it, `finish.confirmed`, as a draft of the goal and its
+confirmation; it calls no model. A `draft_goal` after the finish is a later
+draft, as any: confirmed, it gives the course a new goal with no finish.
 
 **Amended by entry 33**, on 2026-12-09. The journal is no longer given whole
 to a call: once a course has lessons, its older lessons are shortened as
@@ -2262,7 +2283,8 @@ differ"). It amends entry 27 for what the tools of a call share.
 - The standard library: the sandbox downloads nothing (entry 31), and it
   covers the subject.
 - A skip that marks nothing: whether a skip counts as «со слов» is the
-  question of entry 22, deferred; the model decides it each time.
+  question of entry 22, deferred; the model decides it each time
+  (decided since by entry 34).
 - «Продолжить урок» as a trigger: the next lesson is a learner's step, and a
   verdict followed by a route changed and a lesson written in one call would
   pass Codex's 8 calls of tools.
@@ -2295,7 +2317,8 @@ differ"). It amends entry 27 for what the tools of a call share.
 - A skip marking the node «со слов» by itself: see "Why".
 
 **Not decided here.** Whether a course reaches its finish with nodes «со
-слов», and how the tutor confirms the finish (entry 22). The date of a
+слов», and how the tutor confirms the finish (entry 22;
+decided since by entry 34). The date of a
 node's last success (entry 11) and how a journal longer than the model's
 context is cut (decided since by entry 33). The screen of a verdict, which
 the mockup does not draw, and how «проверено на глаз» is drawn (decided
@@ -2634,6 +2657,12 @@ and the lesson was written:**
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
   alone. The line under a card stays: the debt of the plan.
 
+**Amended by entry 34**, on 2026-12-09. Once a goal is confirmed the model
+has `propose_finish` too, besides the tools of the route and the lesson;
+gradus's turn after the journal says the finish confirmed, or that the goal
+has none yet. Whether a course reaches its finish with nodes «со слов», and
+how the tutor confirms the finish, are decided there.
+
 **Amended by entry 33**, on 2026-12-09. The context of a call gives the
 journal shortened, its older lessons as entry 33 says, and the route after
 it gives each node's last verdict with its time, `verdict: {passed, mark,
@@ -2884,3 +2913,173 @@ after the probe of a long course; awaits the owner's reading:**
   here") is not met by this probe: what the tutor lacked was the paths, not
   a summary. Return if, with the paths, the tutor still forgets its older
   lessons.
+
+**Amended by entry 34**, on 2026-12-09: gradus's turn after the journal says
+the finish of the course, so that a finish confirmed in an older lesson,
+whose calls of tools are not given, is still seen; an older lesson's
+`finish.confirmed` is not given, as a lesson asked for is not: gradus's turn
+says it.
+
+## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
+
+Decided by the owner on 2026-12-09, before the finish was built, from the
+options the agent laid out with a recommendation; the text awaits the
+owner's reading line by line. It decides whether a
+course may reach its finish with nodes «со слов» and «проверено на глаз»
+(entry 22), what the tutor does when the learner says "I know this", who
+says the finish is reached and how the journal records it, what the
+learner sees, and what becomes of the course after. It decides entry 22 and
+what entries 29 and 32 left open of the finish.
+
+The example the options were weighed on: the owner's course, concurrency in
+Go for an interview for Staff, a route of twelve nodes. Near its end eight
+are «подтверждено делом»; «Проектирование под ограничения» is «проверено на
+глаз», a task of design with nothing to run; «Каналы и select» and
+«sync.Cond» are «со слов», the learner said "I know this"; one large topic
+was never split.
+
+**Decision.**
+
+- **gradus blocks no finish by the state of the nodes.** A course may reach
+  its finish with nodes «со слов», «проверено на глаз» and large topics:
+  whether the goal is reached is the model's to judge, by the goal — its
+  «Зачем» and its term among it. What gradus does is to show the finish as
+  it is: what is known of each node, counted, and the nodes not proven by
+  doing named (below). Entry 22's suggestion, proof first, lives in the
+  teacher's prompt as the model's choice, not in code.
+- **"I know this" is the learner's message.** No button says it: the
+  mockup's «Это я знаю» is a ready reply the model offers. The tutor
+  chooses what to do with it — mark the nodes `said` with `change_route`,
+  or check them by a short lesson, whose verdict «верно» reached by running
+  makes them «подтверждено делом» —, and both exist already. The teacher's
+  part for the route, `teacher/route.md`, is to say the facts, with the
+  lines of the finish: `said` is the learner's word and proves nothing; a
+  short lesson can check it; a learner who declines the check keeps it as
+  their word. No code beyond those lines.
+- **The finish is proposed by the model and confirmed by the learner**, as
+  the goal is drafted and confirmed (entry 29):
+  - `propose_finish {summary}` — a tool of the model, given with the tools
+    of the route once a goal is confirmed (entry 32): a card in the chat,
+    the tutor's words of why the goal is reached in `summary`, and what
+    gradus knows of the route beside them. Its result says that the card
+    is shown, or, for an input that does not meet its schema or a route
+    with no node, why not; the model may call again. Its bounds are set
+    when it is built, as a message's are.
+  - The learner confirms it, «Подтвердить финиш», or says they are not
+    ready, which opens the field «Напишите тьютору» with a beginning of
+    the text, as «Изменить» of the goal does, and sends nothing by itself.
+    The words and the look are the mockup's, drawn first and agreed with
+    the owner.
+  - Only the latest proposal shown may be confirmed, and once; an earlier
+    one is replaced. A proposal made before the latest goal confirmed is
+    not confirmed: it was about another goal. An open lesson neither stops
+    the finish nor is closed by it.
+- **The journal**: the proposal is a `call.tool` with its `call.result`, as
+  every call of a tool is (entry 29); no new type of the model's. The
+  confirmation is a new entry of the learner's, `finish.confirmed {tool}`,
+  `tool` the `seq` of the proposal's `call.tool`, as `goal.confirmed` is.
+  It is sent by `POST /api/courses/{id}/finish` with `{"tool": n}`,
+  answered `201` with the entry; a body that names no proposal is `400`;
+  a proposal not the latest shown, one confirmed already, one before the
+  latest goal confirmed, and a call running are `409`.
+- **The finish confirmed calls no model.** There is nothing to build, and a
+  subscription's quota is shared with the learner's own work; the learner
+  may write to the tutor. No trigger is added (entry 7): the model proposes
+  the finish in any call once a goal is confirmed, after a verdict among
+  them, within the 8 calls of tools of entry 27 — a check takes 3 to 4,
+  the proposal one more.
+- **The projection**: the course is at its finish when its latest
+  `finish.confirmed` comes after its latest `goal.confirmed`. It lives in
+  memory, as the route does. What is known of the nodes at the finish is
+  the route's projection up to the confirmation; before it, a proposal's
+  card shows the route as it stands.
+- **What the model sees**: gradus's turn after the journal (entry 32) says
+  each finish confirmed — its time, the proposal it confirmed and the goal
+  it reached, the `seq` of that goal's `goal.confirmed` — and whether the
+  goal confirmed last has one yet. `finish.confirmed` is the learner's turn
+  that names the proposal, as a confirmation of the goal is; in an older
+  lesson of a long course (entry 33), whose calls of tools are not given,
+  the lines of gradus's turn are what say it, an earlier goal's finish
+  among them.
+- **What the learner sees**, drawn in the mockup first and agreed with the
+  owner:
+  - in the chat, the proposal's card: the tutor's words, the counts of the
+    course's page — «подтверждено делом», «проверено на глаз», «со слов»
+    and what is ahead, the nodes not begun and the large topics —, the
+    nodes not proven by doing by their titles, the large topics among
+    them, and the two buttons; confirmed, it says the finish is reached and
+    when, with no buttons; an earlier one says it was replaced. At the
+    finish no node is current: the node of an open lesson is counted by
+    what is known of it, as any other;
+  - on the course's page, the card of the finish under the graph says it
+    is reached and when, with the abilities of the goal, the same counts
+    and the same nodes; the graph keeps its states;
+  - in «Мои курсы», a card's second line says the finish is reached, but
+    with a lesson open, when it says «Вы здесь: «…»» as before (entry 32):
+    where the learner is now matters more than what was reached.
+- **After the finish the course stays open.** The finish is a fact of the
+  journal, not a lock: the chat, the lessons, «Проверить» and the changes of
+  the route go on as before, and what comes next — revising before the
+  interview, going deeper — is the model's with the learner. A new goal is
+  a `draft_goal` confirmed, which calls the model to change the route for
+  it (entry 32) — extend it, or build its new part anew, as the model
+  judges —: no key is given again and the verdicts stand. The course's
+  page then shows the new goal with no finish; the earlier finish stays in
+  the chat. The teacher's prompt is to say, with the lines of the finish,
+  that after the finish the tutor may offer a new goal if the learner wants
+  to go on, and what it does with a goal confirmed on a route that has
+  nodes already: `route.md` speaks today only of a route with none.
+
+**Why.**
+
+- No block by the states: a rule of what counts as done is pedagogy in code
+  (entry 3, `AGENTS.md`). Proof first in code would never let the example
+  finish — the task of design has nothing to run, the large topic is never
+  proven — nor any subject where nothing runs. The model reads the goal:
+  for an interview a false "I know" costs more than ten minutes, for a
+  learner short of time the order may be the other.
+- The states shown at the finish: the product's value is proof instead of a
+  feeling (`draft/mockup/README.md`, "What the owner decided"). A finish
+  that does not say what rests on the learner's word would hide the
+  difference the projection keeps (entry 32).
+- "I know this" left to the model: both answers are built — `said` and a
+  lesson —, and which fits is the pedagogy the model owns. Fixed replies in
+  the interface are rejected by entry 29.
+- The model proposes, the learner confirms: the finish was written down and
+  confirmed by the learner (entry 29); that it is reached is said by both
+  too. The model alone would record a finish the learner disagrees with,
+  with no way back; the learner alone could press it on the third lesson,
+  and the finish would say nothing the tutor judged.
+- The proposal as a call of a tool and the confirmation as the learner's
+  entry: the same shape as the draft of the goal and `goal.confirmed`, read
+  by the same parts of gradus; a change of the route already needs no new
+  type of the model's (entry 32).
+- No call on the confirmation: the same reason as entry 29 gave for the goal
+  confirmed while there was no route.
+- The course open after: an interview is prepared up to its day, and a
+  course with its history, its verdicts and its folders is worth more to a
+  next goal than a new course from nothing. Entry 32 already lets a later
+  goal be confirmed and the route be changed for it.
+
+**Rejected.**
+
+- Proof first, in code: gradus refusing the finish while a node is not
+  «подтверждено делом». See "Why".
+- Speed with nothing shown: the finish with no count of what is proven —
+  the learner would read a finish as proof.
+- The learner's choice in the goal, a field of `draft_goal` — "prove
+  everything" or "faster": a fixed format of the learner's answer (entry
+  29), and the learner can say it in «Зачем».
+- The finish by gradus, from the state of the route — every node proven or
+  said: a rule of teaching in code, and the large topics would hold it.
+- The finish by the model alone, a tool that records it: see "Why".
+- The finish by the learner alone, a button «Курс пройден»: see "Why".
+- A button «Я это знаю» in the lesson or on the page: a reply fixed in the
+  interface (entry 29).
+- A call of the model on the finish confirmed: see "Why".
+- The course closed after the finish, read only: the learner could neither
+  ask nor revise, and a next goal would start a course from nothing.
+
+**Not decided here.** The words and the look of the finish — the card in the
+chat, the page, the line of «Мои курсы» —, which the mockup draws first. The
+bounds of `propose_finish`, when it is built. Which package holds the tool.

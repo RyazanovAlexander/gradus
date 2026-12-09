@@ -351,7 +351,7 @@ the colours, the icon and the words are gradus's own.
 
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
 [docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
-as entry 22, where the IDE stands in the page, as entry 24, until entry 31
+as entry 22, decided since by entry 34, where the IDE stands in the page, as entry 24, until entry 31
 decided otherwise — no kit's container, no IDE, the learner's own editor —,
 the rail and a
 request that is a subject and a goal, as entry 25, a course's state as a
@@ -420,7 +420,7 @@ than one.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry
-22 of the decision log, Deferred.
+22 of the decision log, decided on 2026-12-09 by entry 34: "What is open", 2.
 
 ## Where the documents differ
 
@@ -476,14 +476,20 @@ entry 7 holds.
      that the model chooses it.
    - Recommendation for the button: drop it; «Наборы» only shows what kits
      there are.
-2. **Speed or proof.** Put off by the owner: entry 22 of
+2. **Speed or proof.** Put off by the owner, decided since by entry 34:
+   entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
    gives it a place: a skipped node is not blocked and is not proven.
    - Decided on 2026-12-08, entry 32: «Пропустить» closes the lesson, calls
      the model and marks nothing by itself; the projection keeps «со слов»,
      «проверено на глаз» and «подтверждено делом» apart.
-   - What is left to decide, kept deferred: whether a course may reach its
-     finish with such nodes — with the work that builds the finish.
+   - Decided on 2026-12-09, entry 34: a course may reach its finish with
+     such nodes. gradus blocks no finish by the state of the nodes; the
+     model proposes the finish and the learner confirms it, and the finish
+     shows what is proven by doing, what was judged by eye and what rests
+     on the learner's word. «Это я знаю» stays a ready reply the model
+     offers, a message: the tutor marks the node «со слов» or checks it by
+     a short lesson.
 3. **A course that is deleted or archived.** The menu of a course has «В
    архив» and «Удалить», and a course's folder holds its journal, which is
    never deleted.
@@ -539,12 +545,20 @@ entry 7 holds.
     - Decided on 2026-12-08, entry 32, when the lesson was built: with a
       lesson open, the mockup's «Вы здесь: «…»», its node; between lessons,
       «Следующий урок — по маршруту».
+    - Decided on 2026-12-09, entry 34: once the finish is confirmed, the line
+      says the finish is reached, but with a lesson open, which keeps «Вы
+      здесь: «…»». The words are drawn with the finish.
 12. **Not drawn:**
     - the verdict after «Проверить», which entry 32 decides but does not
       draw — drawn since by the owner's decision, a departure: "A lesson";
     - the state «проверено на глаз» of a node (entry 32) — drawn since by
       the owner's decision, a departure: "The states of a node";
-    - the finish: how the tutor confirms that the goal is reached;
+    - the finish: how the tutor confirms that the goal is reached — decided
+      on 2026-12-09, entry 34, not drawn yet: the proposal's card in the
+      chat with «Подтвердить финиш» and a way to say «not ready», the card of
+      the finish on the course's page reached, with the counts by state and
+      the nodes not proven by doing, and the line of «Мои курсы». The words
+      and the look are to be drawn here and agreed with the owner;
     - the dialog with context added;
     - «Настройки», the archive, the search and the sorting;
     - a load, an error and a failed call of the model;
