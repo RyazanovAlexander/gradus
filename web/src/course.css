@@ -333,6 +333,8 @@
 
 .course-node-judged .icon-node {
     stroke: var(--accent);
+    /* The eye's line, as draft/mockup/FinishHome.dc.html draws it. */
+    stroke-width: 1.75;
 }
 
 .course-node-said {
@@ -388,6 +390,11 @@
     background: var(--text);
     color: var(--page);
     border-radius: 12px;
+}
+
+/* The check of the finish reached (DECISIONS.md, entry 34). */
+.course-finish .icon-node {
+    stroke: var(--page);
 }
 
 .course-finish-title {

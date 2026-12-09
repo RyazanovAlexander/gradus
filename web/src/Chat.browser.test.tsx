@@ -69,7 +69,7 @@ const answered: [Entry, Entry, Entry, Entry] = [
     entry(4, 'call.ended', { call: 2, model: 'm', outcome: 'answered' }),
 ];
 
-const noRoute: Route = { goal: null, nodes: [], lesson: null, begun: false };
+const noRoute: Route = { goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] };
 
 const renderChat = ({
     read = async () => course,
@@ -537,7 +537,14 @@ describe('Chat in the browser', () => {
 });
 
 describe('Chat and the course’s route', () => {
-    const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }], lesson: null, begun: false };
+    const routed: Route = {
+        goal: null,
+        nodes: [{ node: 'a', title: 'Горутины' }],
+        lesson: null,
+        begun: false,
+        finish: null,
+        proposals: [],
+    };
 
     it('leads to the course’s page from its header once the course has a route, the name still on one line', async () => {
         renderChat({ readRoute: async () => routed });
@@ -655,6 +662,8 @@ describe('Chat and the lessons', () => {
         nodes,
         lesson: { seq, ...lesson, path: '/home/l/workspace/lessons/01' },
         begun: true,
+        finish: null,
+        proposals: [],
     });
 
     it('draws the open lesson as the mockup does: the node, the theory, the task, and the buttons closed while the call runs', async () => {
@@ -697,7 +706,10 @@ describe('Chat and the lessons', () => {
 
     it('says that a lesson no longer open is closed, with no buttons, and names it by its task once its node is gone', async () => {
         const s = stream();
-        renderChat({ watch: s.watch, readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: true }) });
+        renderChat({
+            watch: s.watch,
+            readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: true, finish: null, proposals: [] }),
+        });
         await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
         await s.entries(...opening);
         const card = await screen.findByRole('region', { name: 'Урок' });
@@ -958,7 +970,14 @@ describe('Chat, the route and a lesson in one call', () => {
         const s = stream();
         const open = vi.fn();
         let failing = true;
-        const routed: Route = { goal: null, nodes: [{ node: 'a', title: 'Горутины' }], lesson: null, begun: true };
+        const routed: Route = {
+            goal: null,
+            nodes: [{ node: 'a', title: 'Горутины' }],
+            lesson: null,
+            begun: true,
+            finish: null,
+            proposals: [],
+        };
         const readRoute = vi.fn(async () => {
             if (failing) {
                 throw new Error('the server answered 502');

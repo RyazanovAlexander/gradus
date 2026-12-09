@@ -39,7 +39,7 @@ interface and starts gradus on 127.0.0.1.
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
-| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat, its course's page and its lesson with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html` and `Course.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat, its course's page, its lesson and its finish with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html` and `Course.dc.html`, and the finish with `FinishChat.dc.html`, `FinishHome.dc.html` and `FinishList.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
@@ -66,10 +66,15 @@ route built and its lesson opened. «Мои курсы» with courses, against
 `CourseList.dc.html` at 1440 × 900: a course still in its chat and the course
 with the route and the lesson, the list and the panel open. The lesson,
 against `Course.dc.html` at 1440 × 900: the same course's lesson, a question
-asked in its chat, with the chat shown and hidden. Each screen is drawn by a gradus of its own, started
+asked in its chat, with the chat shown and hidden. The finish, against
+`FinishChat.dc.html` at 1440 × 1400, `FinishHome.dc.html` at 1440 × 1440 and
+`FinishList.dc.html` at 1440 × 900: the same course taken on to its finish —
+the chat with the proposal, with «Ещё не готов» pressed and with the finish
+confirmed; the page and «Мои курсы» at the finish. Each screen is drawn by a gradus of its own, started
 with `-provider openai` against `tools/screens/tutor.mjs`, an
 OpenAI-compatible API on 127.0.0.1 with no package that answers in the
-mockup's words, builds the mockup's route and opens the mockup's lesson,
+mockup's words, builds the mockup's route, opens the mockup's lesson and
+proposes the finish, counting the learner's turns of each course itself,
 and with `-courses` in a temporary folder of its own; a course is made from
 the start screen, the learner's message typed, the goal confirmed and
 «Продолжить урок» pressed, as a learner does. Before a

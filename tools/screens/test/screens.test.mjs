@@ -14,6 +14,10 @@ import {
     COURSES,
     compare,
     EMPTY,
+    FINISH_CHAT,
+    FINISH_LIST,
+    FINISH_PAGE,
+    FINISHED_CHAT,
     LESSON,
     launch,
     offline,
@@ -35,11 +39,18 @@ import {
     ANSWERS,
     answerTo,
     CHOSEN,
+    DESIGN,
+    FINISH_ASK,
+    FINISH_WORDS,
+    LEAKS,
     MODEL,
+    NOT_READY,
     PROVEN,
     pieces,
     runID,
     STEPS,
+    SUMMARIES,
+    SYNC,
     serveTutor,
     TOPICS,
     TURNS,
@@ -260,6 +271,9 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(CHAT.departures).length, 3);
     assert.equal(steps(PAGE.departures).length, 6);
     assert.equal(steps(LESSON.departures).length, 3);
+    assert.equal(steps(FINISH_CHAT.departures).length, 3);
+    assert.equal(steps(FINISHED_CHAT.departures).length, 4);
+    assert.equal(steps(FINISH_PAGE.departures).length, 6);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -421,6 +435,74 @@ test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «�
     assert.deepEqual(answerTo(messages), { text: '', calls: [] });
 });
 
+test('the tutor counts the turns of the learner of each course, not the messages of a call', async (t) => {
+    const tutor = await serveTutor();
+    t.after(() => tutor.close());
+    const ask = async (messages) => {
+        const response = await fetch(`${tutor.baseURL}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: 'x', messages, stream: true }),
+        });
+        const events = (await response.text()).split('\n\n').filter((each) => each.startsWith('data: {'));
+        return events.map((each) => JSON.parse(each.slice('data: '.length)).choices[0].delta.content ?? '').join('');
+    };
+    const user = (text) => ({ role: 'user', content: text });
+    // A request refused, here one not streamed, uses no turn up.
+    const refused = await fetch(`${tutor.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'x', messages: [user('Go')] }),
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(await ask([user('Go')]), TURNS[0].text);
+    // Another course begins at its first turn.
+    assert.equal(await ask([user('Профилирование')]), TURNS[0].text);
+    // A long course gives its older lessons in short, with fewer messages of the learner: the turn
+    // is the next of the course all the same.
+    assert.equal(await ask([user('Go'), { role: 'assistant', content: 'a' }, user('b')]), ANSWER_TO_SCALE);
+    assert.equal(await ask([user('Go'), user('c')]), TURNS[2].text);
+    // A step of the same call is no turn.
+    assert.equal(
+        await ask([user('Go'), user('c'), { role: 'assistant', content: 'd' }, { role: 'tool', content: 'e' }]),
+        '',
+    );
+    assert.equal(await ask([user('Go'), user('f')]), TURNS[3].text);
+});
+
+test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
+    // After the mockup's lesson and the question in it, eight turns: its check, «Утечки горутин»,
+    // «Проектирование под ограничения», the first proposal, the short lesson and its check.
+    const finish = TURNS.slice(12);
+    assert.equal(finish.length, 8);
+    assert.deepEqual(finish[0].calls[0].input.dir, 'memory-race');
+    assert.deepEqual(finish[1].calls[0], { name: 'start_lesson', input: LEAKS.lesson });
+    assert.deepEqual(finish[2].calls[0].input.dir, LEAKS.lesson.dir);
+    assert.deepEqual(
+        finish[3].calls.map((call) => call.name),
+        ['change_route', 'start_lesson', 'write_file'],
+    );
+    assert.deepEqual(finish[3].calls[0].input.change, [{ node: 'design', area: false }]);
+    assert.deepEqual(finish[3].calls[1].input, DESIGN.lesson);
+    // Judged by reading: the verdict rests on no run.
+    assert.deepEqual(finish[4].calls, [{ name: 'give_verdict', input: { passed: true, runs: [] } }]);
+    assert.deepEqual(finish[5], {
+        text: FINISH_WORDS[0],
+        calls: [{ name: 'propose_finish', input: { summary: SUMMARIES[0] } }],
+    });
+    assert.deepEqual(finish[6].calls[0], { name: 'start_lesson', input: SYNC.lesson });
+    assert.equal(finish[6].text, '');
+    const proposed = finish[7].next('Run run-0a: gofmt -l . exited with code 0, with no output.');
+    assert.deepEqual(proposed, {
+        text: FINISH_WORDS[1],
+        calls: [
+            { name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+            { name: 'propose_finish', input: { summary: SUMMARIES[1] } },
+        ],
+    });
+    assert.ok(FINISH_ASK && NOT_READY);
+});
+
 test('the widgets of the tutor meet the schemas of gradus, which say what is shown', async () => {
     // The bounds the comparison leans on: the mockup's scale, goal and replies fit their tools.
     assert.equal(TOPICS.length, CHOSEN.length);
@@ -433,6 +515,7 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
             give_verdict: path.join(internal, 'lesson', 'give_verdict.json'),
             write_file: path.join(internal, 'workspace', 'write_file.json'),
             run: path.join(internal, 'workspace', 'run.json'),
+            propose_finish: path.join(internal, 'finish', 'propose_finish.json'),
         })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
     // The calls of each turn, and of the step after its results.
     const steps = TURNS.flatMap((turn) => [
@@ -527,6 +610,12 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
         assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
         assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-file { padding-left: 17px; }' }));
+        assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
+        assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
+        assert.ok(await differs(FINISH_PAGE, FINISH_PAGE.states[0], { look: '.finish-card { padding: 25px; }' }));
+        assert.ok(
+            await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
+        );
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

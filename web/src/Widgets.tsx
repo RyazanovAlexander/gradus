@@ -16,16 +16,21 @@
 //
 // The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard);
 // the card of a verdict, give_verdict, which the mockup does not draw, as the owner decided
-// (VerdictCard).
+// (VerdictCard). The card of a proposal of the finish, propose_finish, is drawn as
+// draft/mockup/FinishChat.dc.html draws it (FinishCard).
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
+import './finish.css';
+import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } from './api';
 import { exitOf, type Run, type Shown, type Verdict } from './conversation';
+import { finishTime, unproven } from './finish';
+import { counts } from './graph';
 import { CheckIcon } from './icons';
 import {
     type Answer,
     type ChoiceAnswer,
     type ChoiceInput,
+    type FinishInput,
     type GoalInput,
     type LessonInput,
     MAX_TEXT,
@@ -661,6 +666,186 @@ export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }
                         );
                     })}
                 </ul>
+            )}
+        </section>
+    );
+}
+
+/**
+ * What the card of a proposal says when «Подтвердить финиш» failed: each refusal of the server by
+ * what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already, a later
+ * goal —, or the tutor still answering, or a failure.
+ */
+function finishFailure(error: unknown): string {
+    if (!(error instanceof TutorBusy)) {
+        return 'Не удалось подтвердить финиш. Попробуйте ещё раз.';
+    }
+    switch (error.why) {
+        case 'replaced':
+            return 'Это предложение уже заменено: тьютор предложил финиш позже.';
+        case 'confirmed':
+            return 'Финиш уже подтверждён.';
+        case 'before-goal':
+            return 'Это предложение было о прежней цели: после него подтверждена новая.';
+    }
+    return 'Финиш сейчас не подтвердить: тьютор ещё отвечает.';
+}
+
+/** What a proposal of the finish is now: conversation.ts, finishMarkOf. */
+export type FinishMark = 'proposed' | 'reached' | 'replaced';
+
+const finishMarks: Record<FinishMark, string> = { proposed: 'предложение', reached: 'достигнут', replaced: 'заменено' };
+
+/**
+ * The counts of the nodes and those not proven by doing, as the cards of the finish draw them
+ * (DECISIONS.md, entry 34): the line of the course's page, with no node current, then «Не
+ * подтверждено делом» and the nodes, each with the swatch of its state and the state after a dash;
+ * nothing of them when every node is proven.
+ */
+export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
+    return (
+        <div className="finish-facts">
+            <div className="finish-counts">{counts(nodes)}</div>
+            <Unproven nodes={nodes} />
+        </div>
+    );
+}
+
+/** «Не подтверждено делом» and its nodes, or nothing when every node is proven. */
+export function Unproven({ nodes }: { nodes: RouteNode[] }) {
+    const left = unproven(nodes);
+    if (left.length === 0) {
+        return null;
+    }
+    return (
+        <>
+            <div className="finish-label">Не подтверждено делом</div>
+            <ul aria-label="Не подтверждено делом" className="finish-list">
+                {left.map(({ node, kind, state }) => (
+                    <li key={node.node} className="finish-item">
+                        <span className={`finish-swatch finish-swatch-${kind}`} />
+                        <span>
+                            {`${node.title} `}
+                            <span className="finish-state">{`— ${state}`}</span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+/**
+ * «Финиш курса»: a proposal of the finish (DECISIONS.md, entry 34), as draft/mockup/FinishChat.dc.html
+ * draws it — the tutor's words, the counts of the route and the nodes not proven by doing (`nodes`,
+ * null while they are not read), and, as the mark says it is now: the proposal the learner may
+ * confirm, with «Подтвердить финиш», which calls no model, and «Ещё не готов», which opens the field
+ * of the chat with the beginning of an answer; the finish reached, with a check and when it was
+ * confirmed (`at`); or a proposal replaced, with neither.
+ */
+export function FinishCard({
+    proposal,
+    mark,
+    nodes,
+    at,
+    last,
+    closed,
+    confirm,
+    notReady,
+    stale,
+}: {
+    proposal: FinishInput;
+    mark: FinishMark;
+    nodes: RouteNode[] | null;
+    at: string | null;
+    last: number;
+    closed: boolean;
+    confirm: () => Promise<Entry>;
+    notReady: () => void;
+    stale: () => void;
+}) {
+    // The seq of the confirmation on its way, 0 until the server has answered: the card waits for
+    // the stream to go past it, as «Цель курса» does.
+    const [pending, setPending] = useState<number | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const busy = useRef(false);
+    const heading = useId();
+    const unavailable = closed || pending !== null;
+
+    useEffect(() => {
+        if (pending !== null && pending > 0 && last >= pending) {
+            setPending(null);
+        }
+    }, [last, pending]);
+
+    const submit = async () => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending(0);
+        setFailure(null);
+        try {
+            setPending((await confirm()).seq);
+        } catch (error) {
+            setPending(null);
+            if (error instanceof TutorBusy) {
+                // A later proposal, a finish or a goal may have come since the route was read.
+                stale();
+            }
+            setFailure(finishFailure(error));
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    return (
+        <section className="chat-card" aria-labelledby={heading}>
+            <div className="chat-goal-head">
+                <h2 id={heading} className="chat-card-title">
+                    Финиш курса
+                </h2>
+                <span className={mark === 'reached' ? 'chat-goal-mark chat-goal-confirmed' : 'chat-goal-mark'}>
+                    {finishMarks[mark]}
+                </span>
+            </div>
+            <div className="finish-summary">{proposal.summary}</div>
+            {nodes !== null && <FinishFacts nodes={nodes} />}
+            {mark === 'proposed' && (
+                <>
+                    <div className="chat-goal-actions">
+                        <button
+                            type="button"
+                            className="chat-goal-confirm"
+                            aria-disabled={unavailable}
+                            onClick={submit}
+                        >
+                            Подтвердить финиш
+                        </button>
+                        <button
+                            type="button"
+                            className="chat-card-button"
+                            aria-disabled={closed}
+                            onClick={() => !closed && notReady()}
+                        >
+                            Ещё не готов
+                        </button>
+                    </div>
+                    <p className="chat-goal-note">
+                        После финиша курс остаётся открытым: можно повторять, спрашивать и поставить новую цель.
+                    </p>
+                </>
+            )}
+            {mark === 'reached' && at !== null && (
+                <div className="chat-card-done">
+                    <CheckIcon />
+                    <span>{`Финиш достигнут ${finishTime(at)}`}</span>
+                </div>
+            )}
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
             )}
         </section>
     );

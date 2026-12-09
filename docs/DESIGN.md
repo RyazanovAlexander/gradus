@@ -487,5 +487,6 @@ off; a done task moves to an archive under `docs/plan/`.
    comes first, speed or proof, entry 22 of the decision log, was decided
    on 2026-12-09 by entry 34, with the finish: the model's, by the goal, and
    the finish shows what is proven; how the finish looks is drawn in the
-   mockup and agreed by the owner on 2026-12-09:
+   mockup and agreed by the owner on 2026-12-09, and built the same day,
+   with the departures entries 26 and 34 name:
    [draft/mockup/README.md](../draft/mockup/README.md), "The finish".

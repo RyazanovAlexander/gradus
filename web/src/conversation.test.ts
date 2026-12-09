@@ -11,6 +11,8 @@ import {
     empty,
     endOf,
     exitOf,
+    finishedAt,
+    finishMarkOf,
     fromLesson,
     goalOf,
     keptVerdict,
@@ -18,6 +20,7 @@ import {
     lessonOf,
     markOf,
     nameOf,
+    proposalOf,
     quotaLine,
     readRun,
     reduce,
@@ -827,5 +830,75 @@ describe('a check of a lesson', () => {
         expect(runsOf(state, kept ?? (null as never))).toHaveLength(1);
         expect(state.handed).toEqual({ 7: 13 });
         expect(run([entry(20, 'lesson.skipped', { lesson: 7 }, 'learner')], state).handed).toEqual({ 7: 20 });
+    });
+});
+
+describe('the finish', () => {
+    const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+    const tool = (seq: number, call: number, name: string, input: unknown): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name, input }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),
+    ];
+    const opening: StreamEvent[] = [
+        entry(1, 'course.created', { request: 'Go' }, 'learner'),
+        entry(2, 'call.started', { cause: 1 }),
+        ...tool(3, 2, 'draft_goal', goal),
+        entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+        entry(6, 'goal.confirmed', { tool: 3 }, 'learner'),
+        entry(7, 'call.started', { cause: 6 }),
+        ...tool(8, 7, 'propose_finish', { summary: 'Готово.' }),
+        // A proposal refused is not shown, and one not of its shape is not drawn.
+        entry(10, 'call.tool', { call: 7, name: 'propose_finish', input: { summary: 'Нет.' } }, 'model'),
+        entry(11, 'call.result', { call: 7, tool: 10, text: 'refused', failed: true }),
+        ...tool(12, 7, 'propose_finish', { summary: ' ' }),
+        ...tool(14, 7, 'propose_finish', { summary: 'Теперь готово.' }),
+        entry(16, 'call.ended', { call: 7, outcome: 'answered' }),
+        { kind: 'call', call: 0 },
+    ];
+
+    it('draws each proposal shown as a card of its turn, the latest the one to confirm', () => {
+        const state = run(opening);
+        expect(state.proposals).toEqual([8, 14]);
+        expect(proposalOf(state, 8)).toEqual({ summary: 'Готово.' });
+        expect(proposalOf(state, 10)).toBeNull();
+        expect(proposalOf(state, 12)).toBeNull();
+        expect(proposalOf(state, 3)).toBeNull();
+        expect(finishMarkOf(state, 8)).toBe('replaced');
+        expect(finishMarkOf(state, 14)).toBe('proposed');
+        expect(finishedAt(state, 14)).toBeNull();
+        const turn = state.items.at(-1);
+        expect(turn?.kind === 'turn' && turn.parts.map((part) => part.seq)).toEqual([8, 10, 14]);
+    });
+
+    it('takes a confirmation as the learner’s turn that calls no model, and marks the finish reached', () => {
+        const replied = run([
+            ...opening.slice(0, -2),
+            ...tool(16, 7, 'offer_replies', { replies: ['Ещё не готов'] }),
+            entry(18, 'call.ended', { call: 7, outcome: 'answered' }),
+            { kind: 'call', call: 0 },
+        ]);
+        expect(replied.replies?.texts).toEqual(['Ещё не готов']);
+        const state = run([entry(19, 'finish.confirmed', { tool: 14 }, 'learner')], replied);
+        // No call follows: the field stays open.
+        expect(state.call).toBe(0);
+        expect(state.replies).toBeNull();
+        expect(state.finishes).toEqual([{ tool: 14, seq: 19, at }]);
+        expect(finishMarkOf(state, 14)).toBe('reached');
+        expect(finishedAt(state, 14)).toBe(at);
+        expect(state.items.at(-1)?.kind).toBe('turn');
+        // A confirmation of no proposal shown is passed over.
+        expect(run([entry(20, 'finish.confirmed', { tool: 3 }, 'learner')], state).finishes).toHaveLength(1);
+    });
+
+    it('takes a proposal made before the latest goal confirmed for replaced: it was about another goal', () => {
+        const state = run(
+            [
+                ...tool(17, 7, 'draft_goal', { ...goal, why: 'Другое' }),
+                entry(19, 'goal.confirmed', { tool: 17 }, 'learner'),
+            ],
+            run(opening),
+        );
+        expect(state.goal).toBe(19);
+        expect(finishMarkOf(state, 14)).toBe('replaced');
     });
 });

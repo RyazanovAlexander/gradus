@@ -3,12 +3,14 @@
 // ended without an answer —, the widgets the tutor showed with the learner's answers to them, the
 // ready replies, the drafts of the goal and which are confirmed, the lessons the tutor opened and the
 // learner's asks for one (entry 32), the solutions handed in and the lessons skipped, the tutor's
-// runs and its verdicts, the message the model is writing, whether a call is under way, and the last
-// share of the learner's subscription. The screen draws it; this file holds no look.
+// runs and its verdicts, the proposals of the finish and the finishes confirmed (entry 34), the
+// message the model is writing, whether a call is under way, and the last share of the learner's
+// subscription. The screen draws it; this file holds no look.
 import type { Entry, Quota, StreamEvent } from './api';
 import {
     type Answer,
     answerOf,
+    type FinishInput,
     type GoalInput,
     type LessonInput,
     runOf,
@@ -82,6 +84,12 @@ export type Conversation = {
     /** The drafts of the goal shown, and those confirmed, each in order, by the seq of the call of its tool. */
     drafts: number[];
     confirmed: number[];
+    /** The seq of the learner's last goal.confirmed, 0 for none: a proposal of the finish before it was about another goal. */
+    goal: number;
+    /** The proposals of the finish shown, in the order of their calls, by the seq of the call of its tool. */
+    proposals: number[];
+    /** The finishes confirmed, in order: the proposal each confirmed, and the seq and time of its entry. */
+    finishes: { tool: number; seq: number; at: string }[];
     /** The lessons shown, by the seq of the call of start_lesson, in the order of their calls. */
     lessons: number[];
     /** The learner's asks for the next lesson, «Продолжить урок», by the seq of their entries. */
@@ -121,6 +129,9 @@ export const empty: Conversation = {
     replies: null,
     drafts: [],
     confirmed: [],
+    goal: 0,
+    proposals: [],
+    finishes: [],
     lessons: [],
     asked: [],
     preparing: false,
@@ -283,7 +294,16 @@ function take(state: Conversation, entry: Entry): Conversation {
             // A call of the model follows, which builds the route (DECISIONS.md, entry 32).
             const tool = number(data, 'tool');
             const confirmed = state.drafts.includes(tool) ? [...state.confirmed, tool] : state.confirmed;
-            return { ...next, call: null, replies: null, confirmed };
+            return { ...next, call: null, replies: null, confirmed, goal: seq };
+        }
+        case 'finish.confirmed': {
+            // «Подтвердить финиш», the learner's turn, which calls no model (DECISIONS.md, entry 34): the
+            // call under way stays as it was, and is none. It is not drawn: the proposal's card says it.
+            const tool = number(data, 'tool');
+            if (!state.proposals.includes(tool)) {
+                return next;
+            }
+            return { ...next, replies: null, finishes: [...state.finishes, { tool, seq, at: entry.at }] };
         }
         case 'call.ended': {
             const ended = {
@@ -331,6 +351,9 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
         case 'start_lesson':
             // In the order of their calls, as gradus keeps the lessons: the last is that of the latest call.
             return { ...next, lessons: [...state.lessons, tool].sort((a, b) => a - b) };
+        case 'propose_finish':
+            // In the order of their calls, as gradus keeps them: only the latest may be confirmed.
+            return { ...next, proposals: [...state.proposals, tool].sort((a, b) => a - b) };
     }
     return next;
 }
@@ -504,6 +527,30 @@ export function fromLesson(state: Conversation, open: number | null): number {
 export function nameOf(state: Conversation): string | null {
     const seq = state.confirmed.at(-1) ?? state.drafts.at(-1);
     return seq === undefined ? null : (goalOf(state, seq)?.subject ?? null);
+}
+
+/** The proposal of the finish of the call numbered seq, if it is one shown. */
+export function proposalOf(state: Conversation, seq: number): FinishInput | null {
+    const widget = state.widgets[seq]?.widget;
+    return state.proposals.includes(seq) && widget?.name === 'propose_finish' ? widget.input : null;
+}
+
+/**
+ * What a proposal of the finish is now (DECISIONS.md, entry 34), as gradus's internal/finish says
+ * it may be confirmed: one confirmed, `reached`; the latest shown, made after the latest goal
+ * confirmed, `proposed`, which the learner may confirm; any other — replaced by a later one, or made
+ * before the latest goal and so about another —, `replaced`.
+ */
+export function finishMarkOf(state: Conversation, seq: number): 'proposed' | 'reached' | 'replaced' {
+    if (state.finishes.some((done) => done.tool === seq)) {
+        return 'reached';
+    }
+    return state.proposals.at(-1) === seq && seq > state.goal ? 'proposed' : 'replaced';
+}
+
+/** When the learner confirmed the proposal of the finish numbered seq, or null while it is not. */
+export function finishedAt(state: Conversation, seq: number): string | null {
+    return state.finishes.find((done) => done.tool === seq)?.at ?? null;
 }
 
 /**

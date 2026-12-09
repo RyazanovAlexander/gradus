@@ -237,7 +237,7 @@ func TestReadFails(t *testing.T) {
 
 // What is known of the nodes at the finish is the route's projection up to the confirmation: a
 // verdict after it does not change it.
-func TestThenIsTheRouteAtTheFinish(t *testing.T) {
+func TestUptoTheFinishIsTheRouteAtIt(t *testing.T) {
 	c := newCourse(t)
 	c.goal()
 	c.call(route.Name, buildRoute, false)
@@ -249,7 +249,7 @@ func TestThenIsTheRouteAtTheFinish(t *testing.T) {
 	if !ok {
 		t.Fatal("no finish")
 	}
-	graph, lessons, err := Then(c.entries, done)
+	graph, lessons, err := Upto(c.entries, done.Seq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,8 +266,8 @@ func TestThenIsTheRouteAtTheFinish(t *testing.T) {
 	if _, open := lessons.Open(); !open {
 		t.Error("the lesson open at the finish is not")
 	}
-	// The whole journal knows them.
-	if graph, lessons, err := Then(c.entries, Finish{Seq: 1000}); err != nil || len(lessons.Verdicts()) != 1 || !graph.Nodes()[1].Said {
+	// Past the journal, and at 0, the whole journal knows them.
+	if graph, lessons, err := Upto(c.entries, 1000); err != nil || len(lessons.Verdicts()) != 1 || !graph.Nodes()[1].Said {
 		t.Errorf("Then past the journal = %v", err)
 	}
 }
@@ -275,5 +275,40 @@ func TestThenIsTheRouteAtTheFinish(t *testing.T) {
 func TestSayConfirmedGivesTheProposalsWords(t *testing.T) {
 	if got := SayConfirmed(12, "Цель достигнута."); got != "Confirmed the proposal of the finish t12: «Подтвердить финиш». The proposal, whose call is not given here, said:\nЦель достигнута." {
 		t.Errorf("SayConfirmed = %q", got)
+	}
+}
+
+// A card shows the route as the owner decided when the finish's screen was built: a replaced
+// proposal as at its result, the latest one that may be confirmed as it stands, a confirmed one as
+// at its confirmation, and one made before the latest goal as at its result.
+func TestCardsSayWhichRouteEachShows(t *testing.T) {
+	c := newCourse(t)
+	c.goal()
+	c.call(route.Name, buildRoute, false)
+	if cards := c.read().Cards(); len(cards) != 0 {
+		t.Errorf("the cards before a proposal are %+v", cards)
+	}
+	replaced := c.propose()
+	c.call(Name, `{"summary":" "}`, false) // refused by the schema: no card
+	c.call(Name, `{"summary":"Готово."}`, true)
+	latest := c.propose()
+	f := c.read()
+	want := []Card{{Tool: replaced, Upto: replaced + 1}, {Tool: latest, Upto: 0}}
+	if got := f.Cards(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the cards are %+v, want %+v", got, want)
+	}
+	confirmed := c.confirm(latest)
+	late := c.propose()
+	c.goal()
+	want = []Card{{Tool: replaced, Upto: replaced + 1}, {Tool: latest, Upto: confirmed}, {Tool: late, Upto: late + 1}}
+	if got := c.read().Cards(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the cards are %+v, want %+v", got, want)
+	}
+	// Upto 0 is the journal as it stands.
+	if graph, _, err := Upto(c.entries, 0); err != nil || len(graph.Nodes()) != 2 {
+		t.Errorf("Upto 0 = %v", err)
+	}
+	if graph, _, err := Upto(c.entries, 1); err != nil || len(graph.Nodes()) != 0 {
+		t.Errorf("Upto 1 = %v", err)
 	}
 }

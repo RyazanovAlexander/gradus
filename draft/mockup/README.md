@@ -112,19 +112,20 @@ How it is made:
 `just mockup-test` runs the tests of both; `just check` and CI run it too
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
-The start screen, «Мои курсы», the course's chat, the course's page and the
-lesson are also the reference of a check: `just ci-web-mockup` draws
+The start screen, «Мои курсы», the course's chat, the course's page, the
+lesson and the finish are also the reference of a check: `just ci-web-mockup` draws
 `Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`,
-`CourseHome.dc.html` and `Course.dc.html` beside gradus's start screen, list
-of courses with none and with two, chat, course's page and lesson, the chat
-with the mockup's conversation, the page with the mockup's route and the
-lesson the mockup's, and fails where a pixel
+`CourseHome.dc.html`, `Course.dc.html`, `FinishChat.dc.html`,
+`FinishHome.dc.html` and `FinishList.dc.html` beside gradus's start screen, list
+of courses with none and with two, chat, course's page, lesson and finish, the chat
+with the mockup's conversation, the page with the mockup's route, the
+lesson the mockup's and the finish the mockup's, and fails where a pixel
 differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
 any of these files is a change of what gradus must look like. The boards of
-the finish are not a reference yet: the screen of the finish, when it is
-built, adds them to the check.
+the finish joined the check when the screen of the finish was built: "The
+finish".
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
@@ -395,6 +396,40 @@ card of the finish:
 finish is «Финиш достигнут · 9 декабря». With a lesson open it is «Вы здесь:
 «…»», as on the card of «Go с нуля»: where the learner is now matters more
 than what was reached.
+
+**Built since**, with the departures and the answers the owner delegated on
+2026-12-09 and confirms at the end of the epic (entries 26 and 34 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), "Decided since … when the
+finish's screen was built"), each to be reread and overturned:
+
+- The card of a proposal shows the route gradus gives for it: one that may
+  still be confirmed as the route stands, one replaced — by a later proposal,
+  or made before the latest goal confirmed — as it was when it was shown, as
+  the first card of `FinishChat.dc.html` is drawn, and one confirmed as it was
+  at its confirmation. No node is current in it. A proposal made before the
+  latest goal confirmed, never confirmed, is «заменено», with no buttons.
+- «Ещё не готов к финишу: » alone may be sent: it says the learner is not
+  ready. «Отправить» is amber then, as the board draws it.
+- The page's card of the finish has the goal's «зачем», as it is, for its
+  heading — the goal has no line of its own for the finish, and none is added
+  to `draft_goal` —, and its last line says nothing of what the goal was for:
+  «Курс открыт: можно повторять темы или поставить новую цель в чате с
+  тьютором.»
+- The eye of «проверено на глаз» is drawn with the board's line, 1.75 px, on
+  the course's page as in the card.
+- Departures of the chat at the finish: the cards of the short lesson, which
+  the board tells in the tutor's words alone — a lesson and a verdict are
+  cards in gradus (entry 32) —; the conversation before the first proposal,
+  the learner's message it answers and, out of sight, the rest of the course;
+  the field at the bottom of the window and the conversation followed to its
+  end, as in the chat; «Отправить» muted while the field is empty; with the
+  finish confirmed, the date and the time of the comparison's run.
+- Departures of the page at the finish: those of the course's page — «Наборы»
+  on the rail, the course's name, the goal's «зачем», a title cut at its end,
+  no arrow from «Паттерны конкурентности» to the finish, the finish with the
+  abilities one a line, its check kept —; the card's heading, its date and its
+  last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
+  courses, and the date.
 
 ### «Наборы» — `Kits.dc.html`
 

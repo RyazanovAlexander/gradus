@@ -302,9 +302,9 @@ mockup-test:
     node --test 'tools/mockup/test/*.test.mjs'
 
 # The screens of gradus, the binary built here from the working tree — the start screen, «Мои курсы»,
-# the course's chat, the course's page and the lesson — against draft/mockup/Start.dc.html,
-# Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html and Course.dc.html, which
-# tools/mockup/ serves:
+# the course's chat, the course's page, the lesson and the finish — against draft/mockup/Start.dc.html,
+# Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Course.dc.html,
+# FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, which tools/mockup/ serves:
 # each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
 # each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
 # answers in the mockup's words, and keeps its courses in a temporary folder. They must

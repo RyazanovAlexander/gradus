@@ -22,6 +22,10 @@ describe('widgetOf', () => {
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
         expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
+        expect(widgetOf('propose_finish', { summary: 'Готово.' })).toEqual({
+            name: 'propose_finish',
+            input: { summary: 'Готово.' },
+        });
     });
 
     it('refuses an input not of the shape of its schema, and a tool that is none', () => {
@@ -48,6 +52,10 @@ describe('widgetOf', () => {
             ['start_lesson', { ...lesson, task: ' ' }],
             ['start_lesson', { ...lesson, extra: 1 }],
             ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],
+            ['propose_finish', { summary: ' ' }],
+            ['propose_finish', { summary: 'x'.repeat(16385) }],
+            ['propose_finish', { summary: 'Готово.', extra: 1 }],
+            ['propose_finish', {}],
             ['run_command', { command: 'ls' }],
             [5, {}],
         ];

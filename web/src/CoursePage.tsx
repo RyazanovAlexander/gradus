@@ -14,13 +14,33 @@
 // (entry 32): «подтверждено делом» as the mockup draws it; «проверено на глаз», which it does not
 // draw, with a solid amber border and an eye, in the legend after «подтверждено делом» and in the
 // counts after it while there is any (the owner's decisions of 2026-12-08 and 2026-12-09).
+//
+// At the finish (entry 34, draft/mockup/FinishHome.dc.html) no node is current — the open lesson's
+// is drawn by what is known of it —, the finish of the graph has a check, and under the graph the
+// card of the finish says when it was reached, the goal's «зачем» as its heading, the counts and the
+// nodes not proven by doing as they were then, and the abilities of the goal; by the owner's
+// decisions when the finish's screen was built, its heading is the goal's «зачем» as it is, and its
+// last line says nothing of what the goal was for.
 import { useEffect, useId, useRef, useState } from 'react';
 
 import './course.css';
-import { askLesson, type Course, CourseNotFound, type Entry, getCourse, getRoute, type Route, TutorBusy } from './api';
+import {
+    askLesson,
+    type Course,
+    CourseNotFound,
+    type Entry,
+    getCourse,
+    getRoute,
+    type Reached,
+    type Route,
+    TutorBusy,
+} from './api';
+import { finishDate } from './finish';
 import { type Box, counts, type Kind, layout } from './graph';
-import { AddedIcon, BackIcon, CurrentIcon, EyeIcon, ForwardIcon, ProvenIcon, SaidIcon } from './icons';
+import { AddedIcon, BackIcon, CheckIcon, CurrentIcon, EyeIcon, ForwardIcon, ProvenIcon, SaidIcon } from './icons';
 import { chatPath, coursesPath, lessonPath, type Open, openPage } from './paths';
+import { Unproven } from './Widgets';
+import type { GoalInput } from './widget';
 
 type State =
     | { kind: 'loading' }
@@ -131,6 +151,9 @@ export function CoursePage({
                     <>
                         <LessonBlock id={id} route={state.route} ask={ask} readRoute={readRoute} go={go} />
                         <RouteSection route={state.route} />
+                        {state.route.finish !== null && state.route.goal !== null && (
+                            <FinishSection finish={state.route.finish} goal={state.route.goal} />
+                        )}
                     </>
                 )}
             </div>
@@ -139,7 +162,8 @@ export function CoursePage({
 }
 
 function RouteSection({ route }: { route: Route }) {
-    const current = route.lesson?.node ?? null;
+    // At the finish no node is current (DECISIONS.md, entry 34).
+    const current = route.finish === null ? (route.lesson?.node ?? null) : null;
     const drawn = layout(route.nodes, current);
     const arrowHead = useId();
     return (
@@ -202,6 +226,7 @@ function RouteSection({ route }: { route: Route }) {
                         <Node key={box.node.node} box={box} />
                     ))}
                     <div className="course-finish">
+                        {route.finish !== null && <ProvenIcon />}
                         <span>
                             <b className="course-finish-title">Финиш: что вы будете уметь</b>
                             {(route.goal?.finish ?? []).map((ability, i) => (
@@ -214,6 +239,43 @@ function RouteSection({ route }: { route: Route }) {
                         </span>
                     </div>
                 </div>
+            </div>
+        </section>
+    );
+}
+
+/**
+ * The card of the finish reached (DECISIONS.md, entry 34): when, the goal's «зачем», the counts and
+ * the nodes not proven by doing as they were when the learner confirmed it, the abilities of the
+ * goal, and that the course stays open.
+ */
+function FinishSection({ finish, goal }: { finish: Reached; goal: GoalInput }) {
+    return (
+        <section aria-label="Финиш курса" className="finish-card">
+            <div className="finish-head">
+                <div className="finish-reached">
+                    <CheckIcon />
+                    <span>{`Финиш достигнут · ${finishDate(finish.at)}`}</span>
+                </div>
+                <h2 className="finish-title">{goal.why}</h2>
+                <div className="finish-counts">{counts(finish.nodes)}</div>
+            </div>
+            <div className="finish-columns">
+                <div className="finish-column">
+                    <div className="finish-label">Что вы умеете</div>
+                    <ul className="finish-abilities">
+                        {goal.finish.map((ability, i) => (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: the abilities are drawn anew with the goal, and two may be the same
+                            <li key={i}>{ability}</li>
+                        ))}
+                    </ul>
+                </div>
+                <div className="finish-column">
+                    <Unproven nodes={finish.nodes} />
+                </div>
+            </div>
+            <div className="finish-open">
+                Курс открыт: можно повторять темы или поставить новую цель в чате с тьютором.
             </div>
         </section>
     );

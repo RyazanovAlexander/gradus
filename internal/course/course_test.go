@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -732,5 +733,62 @@ func TestACourseWhoseJournalWasCutOffOpensAndGoesOn(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(after), string(before)) {
 		t.Errorf("the line cut off is not in the journal as it was:\n%s", after)
+	}
+}
+
+// A course says when its finish was confirmed, the finish of the goal confirmed last: a later goal
+// confirmed has none until its own (DECISIONS.md, entry 34).
+func TestAListedCourseSaysItsFinish(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := func() *time.Time {
+		t.Helper()
+		got, err := NewStore(s.Dir()).List()
+		if err != nil || len(got) != 1 {
+			t.Fatalf("List = %+v, %v", got, err)
+		}
+		return got[0].Finished
+	}
+	draft := call(t, s, created.ID, widget.Goal, `{"subject":"Go","why":"w","term":"t","finish":["f"]}`)
+	if _, err := s.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: draft}); err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"}]}`)
+	proposal := call(t, s, created.ID, finish.Name, `{"summary":"Готово."}`)
+	if got := finished(); got != nil {
+		t.Errorf("a proposal not confirmed is listed as the finish at %v", got)
+	}
+	confirmed, err := s.Append(created.ID, journal.Learner, finish.TypeConfirmed, finish.Confirmed{Tool: proposal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := finished(); got == nil || !got.Equal(confirmed.At) {
+		t.Errorf("the finish is listed at %v, want %v", got, confirmed.At)
+	}
+	again := call(t, s, created.ID, widget.Goal, `{"subject":"Go","why":"w2","term":"t","finish":["f"]}`)
+	if _, err := s.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: again}); err != nil {
+		t.Fatal(err)
+	}
+	if got := finished(); got != nil {
+		t.Errorf("a new goal is listed with the earlier finish at %v", got)
+	}
+}
+
+// A confirmation of the finish that names no proposal is a journal that cannot be read.
+func TestACourseWhoseFinishCannotBeReadIsListedBroken(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(created.ID, journal.Learner, finish.TypeConfirmed, finish.Confirmed{Tool: 1}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewStore(s.Dir()).List()
+	if err != nil || len(got) != 1 || !got[0].Broken {
+		t.Errorf("List = %+v, %v, want the course broken", got, err)
 	}
 }

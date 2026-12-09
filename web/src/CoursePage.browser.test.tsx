@@ -47,6 +47,8 @@ const route: Route = {
     ],
     lesson: null,
     begun: false,
+    finish: null,
+    proposals: [],
 };
 
 /** The open lesson, on the node «sync: Mutex, WaitGroup». */
@@ -340,7 +342,10 @@ describe('CoursePage in the browser', () => {
 
     it('opens the chat when the course has no route', async () => {
         const open = vi.fn();
-        renderPage({ readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: false }), open });
+        renderPage({
+            readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] }),
+            open,
+        });
         await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     });
@@ -364,7 +369,14 @@ describe('CoursePage in the browser', () => {
 
     it('draws a route with no goal confirmed with a finish of its title alone', async () => {
         renderPage({
-            readRoute: async () => ({ goal: null, nodes: [{ node: 'a', title: 'A' }], lesson: null, begun: false }),
+            readRoute: async () => ({
+                goal: null,
+                nodes: [{ node: 'a', title: 'A' }],
+                lesson: null,
+                begun: false,
+                finish: null,
+                proposals: [],
+            }),
         });
         const finish = (await screen.findByText('Финиш: что вы будете уметь')).closest('.course-finish') as HTMLElement;
         expect(finish.textContent).toBe('Финиш: что вы будете уметь');

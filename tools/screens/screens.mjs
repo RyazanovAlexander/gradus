@@ -4,13 +4,13 @@
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
 // The screens are the start screen, «Мои курсы» with no course and with courses, the course's chat,
-// the course's page and the lesson. The chat's conversation is the mockup's: gradus calls a tutor of
+// the course's page, the lesson, and the finish — the chat, the page and «Мои курсы» at it. The chat's conversation is the mockup's: gradus calls a tutor of
 // tutor.mjs, an OpenAI-compatible API that answers with the mockup's words and calls its tools for
 // the mockup's widgets, and the learner's words and answers are given as the mockup has them; once
 // the goal is confirmed, the tutor builds the mockup's route, and the chat opens the course's page;
 // «Продолжить урок» there has the tutor open a lesson on each node the mockup draws «подтверждено
 // делом», which «Проверить» has it check by a run, and then the mockup's lesson, whose files it
-// writes. Each screen
+// writes; past it, the tutor takes the course to the finish the mockup draws. Each screen
 // is drawn by a gradus of its own, so that the courses one makes are not seen on another.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
@@ -35,14 +35,20 @@ import {
     ANSWER_TO_SCALE,
     ANSWERS,
     CHOSEN,
+    DESIGN,
     FILES,
+    FINISH_ASK,
+    FINISH_WORDS,
     GOAL,
+    LEAKS,
     LESSON_REPLIES,
     MESSAGE,
     MODEL,
+    NOT_READY,
     PROVEN,
     QUESTION,
     REPLIES,
+    SYNC,
     serveTutor,
     TOPICS,
 } from './tutor.mjs';
@@ -63,6 +69,13 @@ const railColour = (seen) => ({
 });
 
 const FIELD = 'Что и зачем вы хотите изучить';
+
+/** «Отправить» of the chat has nothing to send while the field is empty: it is drawn muted then. */
+const sendMuted = (seen) => ({
+    name: '«Отправить» muted, not amber, while the field is empty',
+    seen,
+    css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
+});
 
 function hover(label) {
     return async (page) => {
@@ -364,21 +377,33 @@ export const PAGE = {
             await context.close();
         }
     },
-    departures: [
-        railColour('the page'),
+    departures: [],
+    states: [{ name: 'the page', act: async () => {} }],
+};
+
+PAGE.departures = pageDepartures('the page');
+
+/**
+ * The departures of the course's page seen in the state `seen` (DECISIONS.md, entries 26 and 32);
+ * `finished`, those of the page at its finish, whose mockup draws «Чат с тьютором», «проверено на
+ * глаз» in the legend and no node added from another.
+ */
+function pageDepartures(seen, finished = false) {
+    const all = [
+        railColour(seen),
         {
             name: 'the subject of the goal as the course’s name',
-            seen: 'the page',
+            seen,
             step: say('main h1', GOAL.subject),
         },
         {
             name: 'the goal its «зачем» as it is',
-            seen: 'the page',
+            seen,
             step: say('main h1 + div', `Цель: ${GOAL.why}`),
         },
         {
             name: '«Чат с тьютором» under the goal',
-            seen: 'the page',
+            seen,
             step: async (page) => {
                 await page.locator('main h1 + div').evaluate((goal) => {
                     const link = document.createElement('a');
@@ -392,7 +417,7 @@ export const PAGE = {
         },
         {
             name: '«проверено на глаз» in the legend after «подтверждено делом»',
-            seen: 'the page',
+            seen,
             step: async (page) => {
                 // The legend's, the first: the nodes' come after it.
                 await page
@@ -411,12 +436,12 @@ export const PAGE = {
         },
         {
             name: 'a title too long for its node cut at its end, on one line',
-            seen: 'the page',
+            seen,
             css: 'section[aria-label="Маршрут курса"] div[style*="position: absolute"] > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }',
         },
         {
             name: '«добавлен» on a node added from another',
-            seen: 'the page',
+            seen,
             step: async (page) => {
                 await page.getByText('добавлен: найден пробел', { exact: true }).evaluate((state) => {
                     state.textContent = 'добавлен';
@@ -425,12 +450,12 @@ export const PAGE = {
         },
         {
             name: 'no arrow to the finish from a node another builds on',
-            seen: 'the page',
+            seen,
             css: 'svg[aria-label="От темы «Паттерны конкурентности» к финишу"] { display: none !important; }',
         },
         {
             name: 'the finish with the abilities of the goal, one a line',
-            seen: 'the page',
+            seen,
             step: async (page, finish) => {
                 await page.getByText(/^Финиш: /).evaluate((title, abilities) => {
                     const card = title.closest('div');
@@ -455,14 +480,19 @@ export const PAGE = {
                         line.append(document.createElement('br'), said);
                         text.append(line);
                     }
-                    card.replaceChildren(text);
+                    card.replaceChildren(...card.querySelectorAll(':scope > svg'), text);
                 }, finish);
             },
             arg: GOAL.finish,
         },
-    ],
-    states: [{ name: 'the page', act: async () => {} }],
-};
+    ];
+    const drawn = [
+        '«Чат с тьютором» under the goal',
+        '«проверено на глаз» in the legend after «подтверждено делом»',
+        '«добавлен» on a node added from another',
+    ];
+    return finished ? all.filter((departure) => !drawn.includes(departure.name)) : all;
+}
 
 /** The page of «Мои курсы» of the gradus at `url`. */
 const list = (url) => new URL('courses', url).href;
@@ -832,8 +862,470 @@ export const LESSON = {
     ],
 };
 
+/**
+ * The lesson of `lesson` had, then the finish: on the lesson's screen «Проверить» on the mockup's
+ * lesson, «Продолжить урок» and «Проверить» on «Утечки горутин», and on «Проектирование под
+ * ограничения», which the tutor checks by reading; then, in the course's chat, the learner's message,
+ * which the first proposal of the finish answers; «Ещё не готов» and the mockup's words sent, which
+ * the short lesson on «sync: Mutex, WaitGroup» answers; and «Проверить» on its card, which proposes
+ * the finish again. With `confirm`, «Подтвердить финиш» on it. Returns the path of the course's chat.
+ */
+async function finish(page, url, { confirm = false } = {}) {
+    await lesson(page, url);
+    const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
+    const check = async (verdict) => {
+        await chat.locator('section[aria-label="Урок"] button[aria-disabled="false"]').first().waitFor();
+        await chat.getByRole('button', { name: 'Проверить', exact: true }).click();
+        await chat.getByRole('region', { name: 'Вердикт' }).getByText(verdict).waitFor();
+        await page.getByRole('region', { name: 'Урок не открыт' }).waitFor();
+    };
+    const next = async (title) => {
+        await page
+            .getByRole('region', { name: 'Урок не открыт' })
+            .getByRole('button', { name: 'Продолжить урок', exact: true })
+            .click();
+        await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+    };
+    await check('Вердикт · проверено запуском');
+    await next(LEAKS.title);
+    await check('Вердикт · проверено запуском');
+    await next(DESIGN.title);
+    await check('Вердикт · на глаз');
+
+    const chatPath = page.url().replace(/\/lesson$/, '/chat');
+    await page.goto(chatPath);
+    const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
+    await page.locator('input[aria-disabled="false"]').waitFor();
+    await field.fill(FINISH_ASK);
+    await field.press('Enter');
+    await page.locator('button[aria-disabled="false"]', { hasText: 'Ещё не готов' }).click();
+    await field.press('End');
+    await field.pressSequentially(NOT_READY);
+    await field.press('Enter');
+    const short = page.getByRole('region', { name: 'Урок' }).last();
+    await short.locator('button[aria-disabled="false"]').first().waitFor();
+    await short.getByRole('button', { name: 'Проверить', exact: true }).click();
+    await page.getByText(FINISH_WORDS[1], { exact: true }).waitFor();
+    const confirmable = page.locator('button[aria-disabled="false"]', { hasText: 'Подтвердить финиш' });
+    await confirmable.waitFor();
+    if (confirm) {
+        await confirmable.click();
+        await page.getByText(/^Финиш достигнут /).waitFor();
+    }
+    return chatPath;
+}
+
+/** The time zones a finish may be drawn in: 26 hours apart, so the day of a moment differs in them. */
+const ZONES = ['Etc/GMT+12', 'Etc/GMT-14'];
+
+/**
+ * The time of the finish in the course of the chat at `chat`, and a time zone where its day is not
+ * the mockup's, 9 December: in it, the date of the finish departs from the mockup's whatever day the
+ * comparison runs on. Each part of the date is said as gradus says it (web/src/finish.ts).
+ */
+async function finishedIn(page, chat) {
+    const at = await page.evaluate(
+        async (course) => {
+            const response = await fetch(`/api/courses/${course}/route`);
+            return (await response.json()).finish.at;
+        },
+        /\/courses\/([^/]+)\/chat$/.exec(chat)[1],
+    );
+    const parts = (timeZone) =>
+        Object.fromEntries(
+            new Intl.DateTimeFormat('ru-RU', {
+                timeZone,
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+            })
+                .formatToParts(new Date(at))
+                .map(({ type, value }) => [type, value]),
+        );
+    const zone = ZONES.find((each) => !(parts(each).day === '9' && parts(each).month === 'декабря'));
+    const { day, month, year, hour, minute } = parts(zone);
+    return {
+        zone,
+        day: `${day} ${month}`,
+        date: `${day} ${month} ${year}`,
+        time: `${day} ${month} ${year}, ${hour}:${minute}`,
+    };
+}
+
+/**
+ * The date of the finish in the mockup, the text `board`, said as gradus says the date of the
+ * comparison's run: `said` gives it from the screen's `finished`.
+ */
+const dated = (screen, seen, board, said) => ({
+    name: 'the date of the finish, that of the comparison’s run',
+    seen,
+    step: async (page) => {
+        await page.getByText(board, { exact: true }).evaluate((element, text) => {
+            element.textContent = text;
+        }, said(screen.finished));
+    },
+});
+
+/**
+ * The finish of a gradus, prepared with `confirm` or not: the path of its chat; with `confirm`, the
+ * screen's time zone and the date of its finish (finishedIn); and the height of the conversation
+ * before the first proposal as the chat draws it at the screen's size, which `before` gives the
+ * mockup.
+ */
+async function finished(screen, browser, url, confirm) {
+    const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
+    try {
+        const page = await context.newPage();
+        await offline(page, url);
+        const chat = await finish(page, url, { confirm });
+        if (confirm) {
+            const { zone, ...when } = await finishedIn(page, chat);
+            screen.timezone = zone;
+            screen.finished = when;
+        }
+        await page.goto(chat);
+        await finishReady(confirm)(page);
+        screen.before = await page.locator('main').evaluate((main) => {
+            const proposal = [...main.querySelectorAll('section')].find((card) =>
+                card.textContent.startsWith('Финиш курса'),
+            );
+            const look = getComputedStyle(main);
+            const top = main.getBoundingClientRect().top + Number.parseFloat(look.paddingTop);
+            return proposal.closest('.chat-turn').getBoundingClientRect().top - top - Number.parseFloat(look.rowGap);
+        });
+        return chat;
+    } finally {
+        await context.close();
+    }
+}
+
+/**
+ * The conversation before the first proposal, which draft/mockup/FinishChat.dc.html leaves out: in
+ * gradus, the whole course's, which ends with the learner's message the proposal answers. That
+ * message is laid over the mockup, drawn as the mockup draws the learner's, and above it a block as
+ * tall as the rest of the conversation in gradus, out of sight: both are scrolled alike to their
+ * ends, so the header and the rail leave the window, and Chrome draws the rest of both alike —
+ * scrolled otherwise, it smooths the edges of a few corners a shade otherwise.
+ */
+const before = (screen, seen) => ({
+    name: 'the conversation before the first proposal: the learner’s message, and out of sight the rest',
+    seen,
+    step: async (page) => {
+        await page.locator('main').evaluate(
+            (main, [height, asked]) => {
+                const learner = [...main.children].find((child) =>
+                    child.textContent.startsWith('Ещё не готов к финишу:'),
+                );
+                const message = learner.cloneNode();
+                message.textContent = asked;
+                main.prepend(message);
+                const gap = Number.parseFloat(getComputedStyle(main).rowGap);
+                const block = document.createElement('div');
+                block.style.cssText = `flex-shrink: 0; height: ${height - gap - message.getBoundingClientRect().height}px`;
+                main.prepend(block);
+            },
+            [screen.before, FINISH_ASK],
+        );
+    },
+});
+
+/**
+ * The cards of the short lesson on «sync: Mutex, WaitGroup», which draft/mockup/FinishChat.dc.html
+ * tells in the tutor's words alone, «Проверили коротким уроком», while in gradus a lesson and a
+ * verdict are cards (DECISIONS.md, entry 32): the lesson's card, passed, after the learner's message,
+ * and the verdict's, its run, after the tutor's words, before the second proposal. Drawn as gradus's
+ * LessonCard and VerdictCard are, in web/src/chat.css.
+ */
+const shortLesson = (seen) => ({
+    name: 'the cards of the short lesson, which the mockup tells in words',
+    seen,
+    step: async (page) => {
+        await page.locator('main').evaluate(
+            (main, { title, theory, task }) => {
+                const element = (tag, css, text) => {
+                    const made = document.createElement(tag);
+                    made.style.cssText = css;
+                    if (text !== undefined) {
+                        made.textContent = text;
+                    }
+                    return made;
+                };
+                const card =
+                    'box-sizing: border-box; padding: 16px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column';
+                const mark = (text) => element('div', 'font-size: 13px; color: #A3ABB6', text);
+                const lesson = element('section', `${card}; gap: 12px`);
+                const head = element('div', 'display: flex; flex-direction: column; gap: 2px');
+                head.append(
+                    mark('Урок · пройден'),
+                    element('h2', 'margin: 0; font-size: 17px; line-height: 24px; font-weight: 600', title),
+                );
+                const text = (label, said) => {
+                    const line = element('div', 'white-space: pre-wrap; overflow-wrap: anywhere');
+                    line.append(element('b', '', label), ` ${said}`);
+                    return line;
+                };
+                lesson.append(head, text('Теория.', theory), text('Задача.', task));
+                const turn = element('div', 'display: flex; flex-direction: column; gap: 14px');
+                turn.append(lesson);
+                const learner = [...main.children].find((child) =>
+                    child.textContent.startsWith('Ещё не готов к финишу:'),
+                );
+                const second = main.lastElementChild;
+                learner.after(turn);
+
+                const verdict = element('section', `${card}; gap: 8px`);
+                const runs = element(
+                    'ul',
+                    'margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px',
+                );
+                const run = element(
+                    'li',
+                    'display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; line-height: 20px',
+                );
+                run.append(
+                    element(
+                        'code',
+                        'min-width: 0; overflow-wrap: anywhere; color: #D5DAE3; font-family: "JetBrains Mono", ui-monospace, Menlo, monospace',
+                        'gofmt -l .',
+                    ),
+                    element('span', 'color: #A3ABB6', 'код выхода 0'),
+                );
+                runs.append(run);
+                verdict.append(
+                    mark('Вердикт · проверено запуском'),
+                    element('div', 'font-size: 28px; line-height: 34px; font-weight: 600; color: #F2B866', 'Верно'),
+                    runs,
+                );
+                second.firstElementChild.after(verdict);
+            },
+            { title: SYNC.title, theory: SYNC.lesson.theory, task: SYNC.lesson.task },
+        );
+    },
+});
+
+/** The field of the chat at the bottom of the window, and the conversation followed to its end, as in CHAT. */
+const followed = (seen) => [
+    {
+        name: 'the field at the bottom of the window, over the conversation',
+        seen,
+        css: 'main + div { position: sticky; bottom: 0; background: #0f1114; }',
+    },
+    {
+        name: 'the conversation followed to its end',
+        seen,
+        step: async (page) => {
+            await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
+        },
+    },
+];
+
+/** Waits for the chat at the finish: the mockup's title, or gradus's two proposals, counted. */
+const finishReady = (confirmed) => async (page) => {
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    if (await page.locator('.chat').count()) {
+        await page.getByText(/^Подтверждено делом: 6 /).waitFor();
+        await page.locator('input[aria-disabled="false"]').waitFor();
+        if (confirmed) {
+            await page.getByText(/^Финиш достигнут /).waitFor();
+        }
+    }
+};
+
+/**
+ * The course's chat at its finish, draft/mockup/FinishChat.dc.html, against the chat of the course
+ * whose lesson LESSON compares, taken on to the finish as the mockup draws it: the first proposal,
+ * replaced, the learner not ready, the short lesson, and the second proposal, to confirm.
+ *
+ * Its departures (DECISIONS.md, entries 26 and 34), each a style or a step over the mockup: the cards
+ * of the short lesson, which the mockup tells in words; the field at the bottom of the window and the
+ * conversation followed to its end, as in the chat — the conversation is the whole course's —;
+ * «Отправить» muted while the field is empty. The header, the rail and the conversation before the
+ * first proposal are scrolled out of sight. «Ещё не готов» opens the field as the mockup does, and
+ * «Отправить» is amber then: the beginning alone may be sent.
+ */
+export const FINISH_CHAT = {
+    name: 'the chat at its finish',
+    mockup: 'FinishChat.dc.html',
+    viewport: { width: 1440, height: 1400 },
+    ready: finishReady(false),
+    prepare: (browser, url) => finished(FINISH_CHAT, browser, url, false),
+    departures: [],
+    states: [
+        { name: 'the proposal', act: async () => {} },
+        {
+            name: '«Ещё не готов» pressed',
+            act: async (page) => {
+                await page.getByRole('button', { name: 'Ещё не готов', exact: true }).click();
+                await page.waitForFunction((text) => document.activeElement?.value === text, 'Ещё не готов к финишу: ');
+            },
+            // «Ещё не готов» draws the mockup's screen anew: the departures' steps are done after it.
+            redraws: true,
+        },
+    ],
+};
+FINISH_CHAT.departures = [
+    before(FINISH_CHAT, 'the proposal'),
+    shortLesson('the proposal'),
+    ...followed('the proposal'),
+    sendMuted('the proposal'),
+];
+
+/**
+ * The course's chat with its finish confirmed, draft/mockup/FinishChat.dc.html with «Подтвердить
+ * финиш» pressed, against the chat of a gradus of its own whose finish was confirmed as it was
+ * prepared: the mockup's button is pressed in the state, gradus has none.
+ *
+ * Its departures are those of the chat at its finish but «Отправить», and the date and the time of
+ * the finish, that of the comparison's run, drawn in a time zone where its day is not the mockup's.
+ */
+export const FINISHED_CHAT = {
+    name: 'the chat with its finish confirmed',
+    mockup: 'FinishChat.dc.html',
+    viewport: { width: 1440, height: 1400 },
+    ready: finishReady(true),
+    prepare: (browser, url) => finished(FINISHED_CHAT, browser, url, true),
+    departures: [],
+    states: [
+        {
+            name: 'the finish confirmed',
+            act: async (page) => {
+                const confirm = page.getByRole('button', { name: 'Подтвердить финиш', exact: true });
+                if (await confirm.count()) {
+                    await confirm.click();
+                }
+                await page.getByText(/^Финиш достигнут /).waitFor();
+            },
+            // The date is the mockup's once «Подтвердить финиш» draws it.
+            redraws: true,
+        },
+    ],
+};
+FINISHED_CHAT.departures.push(
+    before(FINISHED_CHAT, 'the finish confirmed'),
+    shortLesson('the finish confirmed'),
+    ...followed('the finish confirmed'),
+    sendMuted('the finish confirmed'),
+    dated(
+        FINISHED_CHAT,
+        'the finish confirmed',
+        'Финиш достигнут 9 декабря 2026, 18:40',
+        (when) => `Финиш достигнут ${when.time}`,
+    ),
+);
+
+/**
+ * The course's page at its finish, draft/mockup/FinishHome.dc.html, against the page of the course
+ * whose finish the chat confirmed.
+ *
+ * Its departures (DECISIONS.md, entries 26 and 34), each a style or a step over the mockup: those of
+ * the course's page — «Наборы» on the rail, the course's name the subject of the goal, the goal its
+ * «зачем» as it is, a title too long for its node cut at its end, no arrow to the finish from a node
+ * another builds on, the finish with the abilities of the goal, one a line, its check kept —; and of
+ * the card of the finish: its heading the goal's «зачем» as it is, the date of the comparison's run,
+ * and its last line with nothing of what the goal was for.
+ */
+export const FINISH_PAGE = {
+    name: 'the course’s page at its finish',
+    mockup: 'FinishHome.dc.html',
+    viewport: { width: 1440, height: 1440 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        await page.getByRole('region', { name: 'Финиш курса' }).waitFor();
+    },
+    prepare: async (browser, url) => (await finished(FINISH_PAGE, browser, url, true)).replace(/\/chat$/, ''),
+    departures: [],
+    states: [{ name: 'the page at its finish', act: async () => {} }],
+};
+FINISH_PAGE.departures = [
+    ...pageDepartures('the page at its finish', true),
+    {
+        name: 'the heading of the card of the finish the goal’s «зачем» as it is',
+        seen: 'the page at its finish',
+        step: async (page, why) => {
+            await page
+                .getByRole('region', { name: 'Финиш курса' })
+                .getByRole('heading', { level: 2 })
+                .evaluate((heading, text) => {
+                    heading.textContent = text;
+                }, why);
+        },
+        arg: GOAL.why,
+    },
+    dated(
+        FINISH_PAGE,
+        'the page at its finish',
+        'Финиш достигнут · 9 декабря 2026',
+        (when) => `Финиш достигнут · ${when.date}`,
+    ),
+    {
+        name: 'the last line of the card of the finish, with nothing of what the goal was for',
+        seen: 'the page at its finish',
+        step: say(
+            'section[aria-label="Финиш курса"] > div:last-child',
+            'Курс открыт: можно повторять темы или поставить новую цель в чате с тьютором.',
+        ),
+    },
+];
+
+/**
+ * «Мои курсы» at a finish, draft/mockup/FinishList.dc.html, against gradus's list of the courses
+ * COURSES makes, the course with a route taken to its finish, confirmed, and no lesson open.
+ *
+ * Its departures are those of «Мои курсы» with courses (DECISIONS.md, entry 26), and the date of the
+ * finish, that of the comparison's run.
+ */
+export const FINISH_LIST = {
+    name: '«Мои курсы» at a finish',
+    mockup: 'FinishList.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: (page) => page.getByRole('link', { name: /Финиш достигнут/ }).waitFor(),
+    prepare: async (browser, url) => {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await offline(page, url);
+            await page.goto(url);
+            await page.getByRole('button', { name: 'Профилирование и ускорение кода на Go', exact: true }).click();
+            await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
+            await page.getByText(ANSWERS[0], { exact: true }).waitFor();
+            await page.locator('input[aria-disabled="false"]').waitFor();
+        } finally {
+            await context.close();
+        }
+        await finished(FINISH_LIST, browser, url, true);
+        return list(url);
+    },
+    departures: [],
+    states: [{ name: 'the list at a finish', act: async () => {} }],
+};
+FINISH_LIST.departures = [
+    ...COURSES.departures
+        .filter((departure) => departure.seen === 'the list')
+        .map((departure) => ({ ...departure, seen: 'the list at a finish' })),
+    dated(
+        FINISH_LIST,
+        'the list at a finish',
+        'Финиш достигнут · 9 декабря',
+        (when) => `Финиш достигнут · ${when.day}`,
+    ),
+];
+
 /** The screens compared. */
-export const SCREENS = [START, EMPTY, CHAT, PAGE, COURSES, LESSON];
+export const SCREENS = [
+    START,
+    EMPTY,
+    CHAT,
+    PAGE,
+    COURSES,
+    LESSON,
+    FINISH_CHAT,
+    FINISHED_CHAT,
+    FINISH_PAGE,
+    FINISH_LIST,
+];
 
 /** The style that lays the departures over the mockup. */
 export function style(departures) {
@@ -988,7 +1480,12 @@ async function repaint(page) {
  * the page is the mockup, which takes the state's step of its own.
  */
 export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
-    const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
+    // A screen of the finish is drawn in the time zone its preparing chose: there the day of the finish is not the mockup's.
+    const context = await browser.newContext({
+        viewport: screen.viewport,
+        deviceScaleFactor: 1,
+        timezoneId: screen.timezone,
+    });
     try {
         const page = await context.newPage();
         await offline(page, url);

@@ -54,7 +54,11 @@ describe('App in the browser', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) =>
-                Response.json(url.endsWith('/route') ? { goal: null, nodes: [], lesson: null, begun: false } : course),
+                Response.json(
+                    url.endsWith('/route')
+                        ? { goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] }
+                        : course,
+                ),
             ),
         );
         vi.stubGlobal(

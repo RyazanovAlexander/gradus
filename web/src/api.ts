@@ -1,7 +1,7 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
 // 32): to list them, to create one with the learner's request, to read one, its route and the files
 // of its open lesson, to send the tutor a message, to answer a widget, to confirm a draft of the
-// goal, to ask for the next lesson, to hand in its solution or skip it, and to watch what happens
+// goal or a proposal of the finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, and to watch what happens
 // in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
 // as server-sent events.
 
@@ -17,11 +17,15 @@ export type Course = {
 /** The server has no course with the id. */
 export class CourseNotFound extends Error {}
 
-/** The server refused or failed: its status and what it said. */
+/**
+ * The server refused or failed: its status and what it said, and, for a refusal it names, the word
+ * that names it — of a confirmation of the finish, `replaced`, `confirmed` or `before-goal`.
+ */
 export class ServerError extends Error {
     constructor(
         readonly status: number,
         message: string,
+        readonly why: string = '',
     ) {
         super(message);
     }
@@ -66,14 +70,16 @@ export async function getCourse(id: string): Promise<Course> {
 /**
  * A course as the list of the courses gives it: the course, when its journal was last appended to,
  * whether its route has a node, the title of its current node — the open lesson's —, whether a
- * lesson was ever opened in it, and whether its journal cannot be read — such a course is named by
- * its id.
+ * lesson was ever opened in it, when the learner confirmed the finish of its goal confirmed last —
+ * none while it has none (DECISIONS.md, entry 34) —, and whether its journal cannot be read — such a
+ * course is named by its id.
  */
 export type ListedCourse = Course & {
     changed: string;
     routed: boolean;
     current?: string;
     begun?: boolean;
+    finished?: string;
     broken?: boolean;
 };
 
@@ -92,11 +98,12 @@ function isListed(value: unknown): value is ListedCourse {
     if (!isCourse(value)) {
         return false;
     }
-    const { changed, routed, current, begun, broken } = value as Record<string, unknown>;
+    const { changed, routed, current, begun, finished, broken } = value as Record<string, unknown>;
     return (
         typeof changed === 'string' &&
         typeof routed === 'boolean' &&
         (current === undefined || typeof current === 'string') &&
+        (finished === undefined || typeof finished === 'string') &&
         (begun === undefined || typeof begun === 'boolean') &&
         (broken === undefined || typeof broken === 'boolean')
     );
@@ -141,10 +148,32 @@ export type OpenLesson = {
 };
 
 /**
- * The course's route: the confirmed goal, which is its finish, or null before one is; its nodes; the
- * open lesson, whose node is the current one, or null; and whether a lesson was ever opened.
+ * The finish of the goal confirmed last (DECISIONS.md, entry 34): when the learner confirmed it, and
+ * the nodes as they were then, each with what was known of the learner on it.
  */
-export type Route = { goal: GoalInput | null; nodes: RouteNode[]; lesson: OpenLesson | null; begun: boolean };
+export type Reached = { at: string; nodes: RouteNode[] };
+
+/**
+ * A proposal of the finish shown in the chat, by the seq of the call of its tool, with the nodes its
+ * card counts and names: a confirmed one as at its confirmation, one that may still be confirmed as
+ * the route stands, any other as when it was shown.
+ */
+export type Proposal = { tool: number; nodes: RouteNode[] };
+
+/**
+ * The course's route: the confirmed goal, which is its finish, or null before one is; its nodes; the
+ * open lesson, whose node is the current one, or null; whether a lesson was ever opened; the finish
+ * of the goal confirmed last, or null; and the proposals of the finish shown, in the order of their
+ * calls.
+ */
+export type Route = {
+    goal: GoalInput | null;
+    nodes: RouteNode[];
+    lesson: OpenLesson | null;
+    begun: boolean;
+    finish: Reached | null;
+    proposals: Proposal[];
+};
 
 /** Reads the route of the course with the id. */
 export async function getRoute(id: string): Promise<Route> {
@@ -167,14 +196,34 @@ function isRoute(value: unknown): value is Route {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { goal, nodes, lesson, begun } = value as Record<string, unknown>;
+    const { goal, nodes, lesson, begun, finish, proposals } = value as Record<string, unknown>;
     return (
         (goal === null || isGoal(goal)) &&
-        Array.isArray(nodes) &&
-        nodes.every(isNode) &&
+        isNodes(nodes) &&
         (lesson === null || isLesson(lesson)) &&
-        typeof begun === 'boolean'
+        typeof begun === 'boolean' &&
+        (finish === null || isReached(finish)) &&
+        Array.isArray(proposals) &&
+        proposals.every(isProposal)
     );
+}
+
+const isNodes = (value: unknown): value is RouteNode[] => Array.isArray(value) && value.every(isNode);
+
+function isReached(value: unknown): value is Reached {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { at, nodes } = value as Record<string, unknown>;
+    return typeof at === 'string' && isNodes(nodes);
+}
+
+function isProposal(value: unknown): value is Proposal {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { tool, nodes } = value as Record<string, unknown>;
+    return typeof tool === 'number' && isNodes(nodes);
 }
 
 function isLesson(value: unknown): value is OpenLesson {
@@ -301,6 +350,16 @@ export async function confirmGoal(id: string, tool: number): Promise<Entry> {
 }
 
 /**
+ * Confirms the proposal of the finish shown by the call of a tool numbered tool — «Подтвердить
+ * финиш» (DECISIONS.md, entry 34) —: the server writes it, and calls no model. A proposal not the
+ * latest, confirmed already or made before the latest goal confirmed is refused, 409, with the word
+ * that names which, as while the tutor answers, with none.
+ */
+export async function confirmFinish(id: string, tool: number): Promise<Entry> {
+    return post(id, 'finish', { tool });
+}
+
+/**
  * Asks for the next lesson — «Продолжить урок» with no lesson open —: the server writes it and calls
  * the tutor, which opens one. While a lesson is open, before the goal is confirmed, and while the
  * tutor answers, it is refused, 409.
@@ -340,12 +399,13 @@ async function post(id: string, path: string, body: unknown): Promise<Entry> {
         return answer;
     }
     const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
+    const why = typeof answer === 'object' && answer !== null && 'why' in answer ? String(answer.why) : '';
     const message = said || `the server answered ${response.status}`;
     if (response.status === 404) {
         throw new CourseNotFound(message);
     }
     if (response.status === 409) {
-        throw new TutorBusy(response.status, message);
+        throw new TutorBusy(response.status, message, why);
     }
     throw new ServerError(response.status, message);
 }

@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -20,12 +22,31 @@ import (
 // finish the route leads to, null before one is confirmed; the route's nodes, as the projection of
 // the journal keeps them, each with what is known of the learner on it; the open lesson, null with
 // none, whose node is the current one; and whether a lesson was ever opened. How a node's marks
-// are drawn together is the page's.
+// are drawn together is the page's. With them, the finish (entry 34): the finish of the goal
+// confirmed last, null with none, and the proposals of the finish shown, each with the nodes its
+// card in the chat shows.
 type courseRoute struct {
-	Goal   *widget.GoalInput `json:"goal"`
-	Nodes  []routeNode       `json:"nodes"`
-	Lesson *openLesson       `json:"lesson"`
-	Begun  bool              `json:"begun"`
+	Goal      *widget.GoalInput `json:"goal"`
+	Nodes     []routeNode       `json:"nodes"`
+	Lesson    *openLesson       `json:"lesson"`
+	Begun     bool              `json:"begun"`
+	Finish    *reached          `json:"finish"`
+	Proposals []proposal        `json:"proposals"`
+}
+
+// reached is the finish of the goal confirmed last: when the learner confirmed it, and the nodes
+// as they were then, each with what was known of the learner on it — what the card of the finish
+// on the course's page counts and names, whatever came after (entry 34).
+type reached struct {
+	At    time.Time   `json:"at"`
+	Nodes []routeNode `json:"nodes"`
+}
+
+// proposal is a proposal of the finish shown in the chat, by the seq of the call of its tool, with
+// the nodes its card counts and names, as finish.Cards says which.
+type proposal struct {
+	Tool  int64       `json:"tool"`
+	Nodes []routeNode `json:"nodes"`
 }
 
 // openLesson is the open lesson, with the whole path of its folder, which the learner opens in
@@ -42,7 +63,18 @@ type routeNode struct {
 	Known string `json:"known,omitempty"`
 }
 
-// routeOf reads the course's goal, route and lesson from its journal.
+// nodesOf are the nodes of the route, each with what the lessons know of the learner on it.
+func nodesOf(graph *route.Graph, lessons *lesson.Lessons) []routeNode {
+	verdicts := lessons.Verdicts()
+	out := []routeNode{}
+	for _, n := range graph.Nodes() {
+		v, ok := verdicts[n.Key]
+		out = append(out, routeNode{Node: n, Known: route.Known(n, v, ok)})
+	}
+	return out
+}
+
+// routeOf reads the course's goal, route, lesson and finish from its journal.
 func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	entries, err := tu.Store().Entries(id)
 	if err != nil {
@@ -60,18 +92,44 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	verdicts := lessons.Verdicts()
-	out := courseRoute{Nodes: []routeNode{}, Begun: lessons.Begun()}
-	for _, n := range graph.Nodes() {
-		v, ok := verdicts[n.Key]
-		out.Nodes = append(out.Nodes, routeNode{Node: n, Known: route.Known(n, v, ok)})
+	finishes, err := finish.Read(entries)
+	if err != nil {
+		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
+	out := courseRoute{Nodes: nodesOf(graph, lessons), Begun: lessons.Begun(), Proposals: []proposal{}}
 	if goal, ok := widgets.Goal(); ok {
 		out.Goal = &goal
 	}
 	if open, ok := lessons.Open(); ok {
 		folder := course.WorkspacePath(tu.Store().Folder(id))
 		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir))}
+	}
+	// What is known at a point of the journal, read once for each point.
+	at := map[int64][]routeNode{0: out.Nodes}
+	nodesAt := func(seq int64) ([]routeNode, error) {
+		if nodes, ok := at[seq]; ok {
+			return nodes, nil
+		}
+		graph, lessons, err := finish.Upto(entries, seq)
+		if err != nil {
+			return nil, fmt.Errorf("the journal of the course %s: %w", id, err)
+		}
+		at[seq] = nodesOf(graph, lessons)
+		return at[seq], nil
+	}
+	if done, ok := finishes.Reached(); ok {
+		nodes, err := nodesAt(done.Seq)
+		if err != nil {
+			return courseRoute{}, err
+		}
+		out.Finish = &reached{At: done.At, Nodes: nodes}
+	}
+	for _, card := range finishes.Cards() {
+		nodes, err := nodesAt(card.Upto)
+		if err != nil {
+			return courseRoute{}, err
+		}
+		out.Proposals = append(out.Proposals, proposal{Tool: card.Tool, Nodes: nodes})
 	}
 	return out, nil
 }

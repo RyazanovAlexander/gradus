@@ -2,12 +2,16 @@
 // an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
 // widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
 // goal is confirmed, opens and checks by a run a lesson on each node the mockup draws «подтверждено
-// делом», then opens the lesson of draft/mockup/Course.dc.html and answers the question in it, one
-// turn after another, by how many turns the learner has had. gradus calls
+// делом», then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
+// for the finish of draft/mockup/FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html,
+// checks that lesson and the rest of the route, proposes the finish, checks «sync: Mutex, WaitGroup»
+// by a short lesson when the learner is not ready, and proposes it again — one turn after another,
+// by how many turns the learner has had. gradus calls
 // it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
 // 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
 // same words and calls.
-// It takes no package and keeps nothing.
+// It takes no package, and keeps nothing but how many turns of the learner it has answered in each
+// course.
 //
 // Run alone, it listens on the port it is given, 8159 by default, for gradus run by hand:
 //
@@ -175,9 +179,27 @@ export function runID(result) {
 }
 
 /**
+ * The turn of «Проверить» on the lesson in the folder dir: it runs gofmt there, and, given the run's
+ * result, says `words` and gives the verdict «верно» that rests on it — with no id in the result, one
+ * judged, which the comparison then sees —, then makes the calls `after`.
+ */
+function checked(dir, words = VERDICT_WORDS, after = []) {
+    return {
+        text: '',
+        calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir } }],
+        next: (result) => {
+            const id = runID(result);
+            return {
+                text: words,
+                calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }, ...after],
+            };
+        },
+    };
+}
+
+/**
  * The turns of a lesson on a node of PROVEN: «Продолжить урок» opens it and writes its file;
- * «Проверить» runs gofmt in its folder, and, given the run's result, gives the verdict «верно» that
- * rests on it — with no id in the result, one judged, which the comparison then sees.
+ * «Проверить» checks it by a run.
  */
 function proven({ lesson, file }) {
     return [
@@ -188,18 +210,17 @@ function proven({ lesson, file }) {
                 { name: 'write_file', input: file },
             ],
         },
-        {
-            text: '',
-            calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir: lesson.dir } }],
-            next: (result) => {
-                const id = runID(result);
-                return {
-                    text: VERDICT_WORDS,
-                    calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }],
-                };
-            },
-        },
+        checked(lesson.dir),
     ];
+}
+
+/** A lesson on the node, of the shape of those of PROVEN, in a folder of its own. */
+function short(node, title, dir) {
+    return {
+        title,
+        lesson: { node, title: `Задача: ${title}`, dir, theory: `Теория: ${title}.`, task: `Задача: ${title}.` },
+        file: { path: `${dir}/${dir}.go`, content: `package ${dir}\n` },
+    };
 }
 
 /** The tutor's words when it opens the lesson, the mockup's. */
@@ -212,13 +233,55 @@ export const ANSWER =
     'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
 export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
 
+/** The lessons of the finish: «Утечки горутин» and the short one on «sync: Mutex, WaitGroup», checked by a run. */
+export const LEAKS = short('leaks', 'Утечки горутин', 'leaks');
+export const SYNC = short('sync', 'sync: Mutex, WaitGroup', 'sync');
+
+/** «Проектирование под ограничения», a lesson checked by reading: a task of design has nothing to run. */
+export const DESIGN = short('design', 'Проектирование под ограничения', 'design');
+
+/**
+ * The change of the route before it: the large topic split into a node, and «sync.Cond» marked as the
+ * learner's word, as draft/mockup/FinishHome.dc.html draws them.
+ */
+export const SPLIT = {
+    reason: 'Проектирование разберём задачей, sync.Cond — с ваших слов',
+    change: [{ node: 'design', area: false }],
+    said: ['cond'],
+};
+
+/** The tutor's words on a verdict judged by reading, which the mockup does not draw. */
+export const VERDICT_EYE = 'Решение верное: я прочитал его, запускать здесь нечего.';
+
+/** The learner's message the first proposal of the finish answers, which the mockup does not draw. */
+export const FINISH_ASK = 'Что ещё осталось до цели?';
+
+/** The tutor's words before each proposal of the finish, the mockup's. */
+export const FINISH_WORDS = [
+    'Кажется, цель курса достигнута. Вот что я вижу по маршруту — подтвердите, если согласны.',
+    'Проверили коротким уроком: решение с Mutex и WaitGroup верно, тесты прошли под детектором гонок. Узел подтверждён делом. Предлагаю финиш ещё раз.',
+];
+
+/** The summary of each proposal of the finish, the mockup's. */
+export const SUMMARIES = [
+    'Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держатся «sync: Mutex, WaitGroup» и «sync.Cond», а «Паттерны конкурентности» мы отдельно не разбирали.',
+    'Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держится только «sync.Cond», а «Паттерны конкурентности» остались крупной темой: их можно разобрать и после финиша.',
+];
+
+/** What the learner types after the beginning «Ещё не готов» puts in the field, the mockup's. */
+export const NOT_READY = 'Mutex и WaitGroup я знаю только на словах — давайте проверим.';
+
 /**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
  * tools it calls after them; and, for a turn with `next`, what it does once the results of those
  * tools come back, given their text. The first turn is the request, the second the answer to the
  * scale, the third the learner's message, the fourth the goal confirmed, which builds the route; then
  * «Продолжить урок» and «Проверить» for each lesson of PROVEN; then «Продолжить урок», which opens
- * the mockup's lesson and writes its files, and last the learner's question in the lesson.
+ * the mockup's lesson and writes its files, and the learner's question in the lesson. Then the
+ * finish: «Проверить» on the mockup's lesson; «Продолжить урок» and «Проверить» on «Утечки горутин»,
+ * and on «Проектирование под ограничения», which the tutor splits into a node and checks by reading;
+ * the learner's message, which the first proposal answers; «Ещё не готов» sent, which the short
+ * lesson answers; and «Проверить» on it, which proposes the finish again.
  */
 export const TURNS = [
     {
@@ -251,6 +314,32 @@ export const TURNS = [
         ],
     },
     { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
+    // The finish: the mockup's lesson checked by a run, and «Утечки горутин» opened and checked.
+    checked(LESSON.dir),
+    ...proven(LEAKS),
+    // «Проектирование под ограничения» split into a node and checked by reading, and «sync.Cond» the
+    // learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.
+    {
+        text: `Открываю урок «${DESIGN.lesson.title}».`,
+        calls: [
+            { name: 'change_route', input: SPLIT },
+            { name: 'start_lesson', input: DESIGN.lesson },
+            { name: 'write_file', input: DESIGN.file },
+        ],
+    },
+    { text: VERDICT_EYE, calls: [{ name: 'give_verdict', input: { passed: true, runs: [] } }] },
+    // The learner asks what is left, and the tutor proposes the finish.
+    { text: FINISH_WORDS[0], calls: [{ name: 'propose_finish', input: { summary: SUMMARIES[0] } }] },
+    // The learner is not ready: the short lesson on «sync: Mutex, WaitGroup», with no words.
+    {
+        text: '',
+        calls: [
+            { name: 'start_lesson', input: SYNC.lesson },
+            { name: 'write_file', input: SYNC.file },
+        ],
+    },
+    // «Проверить» on it: the verdict, and the finish proposed again.
+    checked(SYNC.lesson.dir, FINISH_WORDS[1], [{ name: 'propose_finish', input: { summary: SUMMARIES[1] } }]),
 ];
 
 /** The tutor's words in the chat of the mockup, turn by turn, to the draft of the goal. */
@@ -288,20 +377,28 @@ export function chunks({ text, calls }, turn) {
     return out;
 }
 
+/** The messages of the tutor's call after the learner's last turn, the last `user`. */
+function afterLearner(messages) {
+    return messages.slice(messages.findLastIndex((m) => m?.role === 'user') + 1);
+}
+
+/** Whether the messages begin a call on a turn of the learner: no message of the tutor after it yet. */
+export function isNewTurn(messages) {
+    return !afterLearner(messages).some((m) => m?.role === 'assistant');
+}
+
 /**
- * What the tutor answers to the messages of a request: the turn of the learner's last, by the number
- * of the turns, `user`; once the results of its tools come back — messages `tool` after it —, the
- * turn's `next` given their text, the first time, or else the end of the turn, with no more words.
- * Undefined past the turns there are.
+ * What the tutor answers to the messages of a request: the turn of the learner's numbered `turns`,
+ * by default the number of the messages `user`; once the results of its tools come back — messages
+ * `tool` after it —, the turn's `next` given their text, the first time, or else the end of the turn,
+ * with no more words. Undefined past the turns there are.
  */
-export function answerTo(messages) {
-    const turns = messages.filter((m) => m?.role === 'user').length;
+export function answerTo(messages, turns = messages.filter((m) => m?.role === 'user').length) {
     const turn = TURNS[turns - 1];
     if (turn === undefined) {
         return undefined;
     }
-    const last = messages.findLastIndex((m) => m?.role === 'user');
-    const after = messages.slice(last + 1);
+    const after = afterLearner(messages);
     const steps = after.filter((m) => m?.role === 'assistant').length;
     if (steps === 0) {
         return turn;
@@ -317,8 +414,14 @@ export function answerTo(messages) {
  * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
  * as a stream of the format's chunks. A request of no stream, with no turn of the learner, or past
  * the turns there are, is refused, 400; any other path is 404.
+ *
+ * The turns are counted by the server, for each course by its request, the first message `user`:
+ * a call that begins on a turn of the learner is the next one. A long course gives its older lessons
+ * in short (DECISIONS.md, entry 33), without their «Проверить» and «Продолжить урок», so the messages
+ * of a call no longer count the learner's turns.
  */
 export function createTutor() {
+    const counted = new Map();
     return http.createServer(async (request, response) => {
         if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
             response.writeHead(404, { 'Content-Type': 'application/json' });
@@ -336,8 +439,11 @@ export function createTutor() {
             body = null;
         }
         const messages = Array.isArray(body?.messages) ? body.messages : [];
-        const turns = messages.filter((m) => m?.role === 'user').length;
-        const turn = answerTo(messages);
+        // A request with no turn of the learner is none of a course's.
+        const first = messages.find((m) => m?.role === 'user');
+        const course = JSON.stringify(first?.content ?? null);
+        const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
+        const turn = answerTo(messages, turns);
         if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(
@@ -345,6 +451,8 @@ export function createTutor() {
             );
             return;
         }
+        // Only a turn answered is counted: a request refused uses none up.
+        counted.set(course, turns);
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
         const send = (data) => response.write(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
         // The ids of the calls are of the turn and of its step: a step after results is another message.

@@ -182,7 +182,8 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 // writes that the learner confirmed it — «Подтвердить финиш» —, which calls no model (DECISIONS.md,
 // entry 34), and answers 201 with the entry. A body that names no proposal shown is refused, 400; a
 // proposal not the latest shown, one confirmed already, one made before the latest goal confirmed,
-// and any while the tutor answers, 409; a refusal is not written.
+// and any while the tutor answers, 409 — the first three with the word `why` that names which
+// (finishRefusals) —; a refusal is not written.
 func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct {
 		Tool *int64 `json:"tool"`
@@ -274,9 +275,28 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 	return true
 }
 
+// finishRefusals are the refusals of a confirmation of the finish, 409, each with the word the
+// answer names it by, `why`, so that the screen says which it is (DECISIONS.md, entry 34): a later
+// proposal replaced it, it is confirmed already — from another page, say —, or a later goal was
+// confirmed after it.
+var finishRefusals = []struct {
+	err error
+	why string
+}{
+	{finish.ErrNotLatest, "replaced"},
+	{finish.ErrConfirmed, "confirmed"},
+	{finish.ErrBeforeGoal, "before-goal"},
+}
+
 // fail answers with the status the error of the store or the tutor means; a fault of the disk is
 // 500, and is written to the log too, where the learner who started gradus sees it.
 func fail(w http.ResponseWriter, err error) {
+	for _, refusal := range finishRefusals {
+		if errors.Is(err, refusal.err) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "why": refusal.why})
+			return
+		}
+	}
 	switch {
 	case errors.Is(err, course.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
@@ -286,8 +306,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
 		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
-		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder),
-		errors.Is(err, finish.ErrNotLatest), errors.Is(err, finish.ErrConfirmed), errors.Is(err, finish.ErrBeforeGoal):
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

@@ -8,7 +8,9 @@
 // grid with no sections; a card's second line and its icon say where the course is — the node of its
 // open lesson, «Вы здесь: «…»», as the mockup has it; between lessons, «Следующий урок — по
 // маршруту»; its route before the first lesson, «Вы ещё не начинали»; or its goal still settled in
-// its chat, «Цель уточняется в чате»; a card opens the course where it opens (entry 32); the
+// its chat, «Цель уточняется в чате»; at the finish of its goal confirmed last, with no lesson open,
+// «Финиш достигнут · 9 декабря», as draft/mockup/FinishList.dc.html draws it (entry 34) — with one
+// open, «Вы здесь: «…»» all the same; a card opens the course where it opens (entry 32); the
 // points of the list with no course promise practice in the learner's own editor (entry 31) and a
 // check by running where it can be run (entry 32).
 import { type ReactNode, useEffect, useState } from 'react';
@@ -16,6 +18,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import './courses.css';
 import { type ListedCourse, listCourses } from './api';
 import type { ReadCourses } from './Frame';
+import { finishDay } from './finish';
 import {
     ChatCourseIcon,
     CheckPointIcon,
@@ -91,11 +94,13 @@ function Card({ course }: { course: ListedCourse }) {
         ? 'Не удалось прочитать курс'
         : course.current
           ? `Вы здесь: «${course.current}»`
-          : course.routed && course.begun
-            ? 'Следующий урок — по маршруту'
-            : course.routed
-              ? 'Вы ещё не начинали'
-              : 'Цель уточняется в чате';
+          : course.finished
+            ? `Финиш достигнут · ${finishDay(course.finished)}`
+            : course.routed && course.begun
+              ? 'Следующий урок — по маршруту'
+              : course.routed
+                ? 'Вы ещё не начинали'
+                : 'Цель уточняется в чате';
     return (
         <a className="courses-card" href={openingPath(course)}>
             <span className={course.routed ? 'courses-mark courses-mark-routed' : 'courses-mark'}>

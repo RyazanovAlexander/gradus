@@ -74,18 +74,23 @@ describe('Courses in the browser', () => {
         ]);
     });
 
-    it('says where a course with a route is: the node of its open lesson, the next lesson, or none begun', async () => {
+    it('says where a course with a route is: the node of its open lesson, its finish, the next lesson, or none begun', async () => {
         const routed = listed[0] as ListedCourse;
         renderList(async () => [
             { ...routed, id: 'a', current: 'Модель памяти и гонки данных', begun: true },
             { ...routed, id: 'b', begun: true },
             { ...routed, id: 'c', begun: false },
+            // At the finish, but with a lesson open: where the learner is now (DECISIONS.md, entry 34).
+            { ...routed, id: 'd', begun: true, finished: new Date(2026, 11, 9, 18, 40).toISOString() },
+            { ...routed, id: 'e', current: 'sync.Cond', begun: true, finished: '2026-12-09T18:40:00+03:00' },
         ]);
         const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');
         expect(cards.map((card) => card.textContent?.slice(routed.name.length))).toEqual([
             'Вы здесь: «Модель памяти и гонки данных»',
             'Следующий урок — по маршруту',
             'Вы ещё не начинали',
+            'Финиш достигнут · 9 декабря',
+            'Вы здесь: «sync.Cond»',
         ]);
     });
 

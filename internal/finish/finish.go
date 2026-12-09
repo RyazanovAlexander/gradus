@@ -140,6 +140,7 @@ type goal struct {
 type Finishes struct {
 	proposals map[int64]bool
 	shown     []int64
+	results   map[int64]int64
 	goals     []goal
 	finishes  []Finish
 }
@@ -149,7 +150,7 @@ type Finishes struct {
 // fail and its input meets this gradus's schema. An entry of these types whose data cannot be read,
 // or a confirmation that names no proposal, fails the read with its number.
 func Read(entries []journal.Entry) (*Finishes, error) {
-	f := &Finishes{proposals: map[int64]bool{}}
+	f := &Finishes{proposals: map[int64]bool{}, results: map[int64]int64{}}
 	calls := map[int64]json.RawMessage{}
 	for _, entry := range entries {
 		switch entry.Type {
@@ -174,6 +175,7 @@ func Read(entries []journal.Entry) (*Finishes, error) {
 			f.proposals[data.Tool] = true
 			if !data.Failed && CheckInput(input) == nil {
 				f.shown = append(f.shown, data.Tool)
+				f.results[data.Tool] = entry.Seq
 			}
 		case widget.TypeConfirmed:
 			var data widget.Confirmed
@@ -306,14 +308,46 @@ func SayConfirmed(tool int64, summary string) string {
 	return said
 }
 
-// Then are the route and the lessons as the journal left them when the finish was confirmed: what
-// is known of each node at the finish (entry 34). What came after it does not change them.
-func Then(entries []journal.Entry, done Finish) (*route.Graph, *lesson.Lessons, error) {
-	i, found := slices.BinarySearchFunc(entries, done.Seq, func(e journal.Entry, seq int64) int { return cmp.Compare(e.Seq, seq) })
-	if found {
-		i++
+// Card is a proposal shown, by the seq of the call of its tool, and the route its card in the
+// chat shows, as the projection of the journal up to the entry numbered Upto, 0 for the journal as
+// it stands (DECISIONS.md, entry 34, as decided when the finish's screen was built): a proposal
+// confirmed shows what is known at its finish, up to the confirmation; one that may still be
+// confirmed, the route as it stands, since that is what a confirmation records; any other — replaced
+// by a later proposal or made before the latest goal confirmed — the route as it was when it was
+// shown, up to its result.
+type Card struct {
+	Tool int64
+	Upto int64
+}
+
+// Cards are the proposals shown, in the order of their calls, each with the route its card shows.
+func (f *Finishes) Cards() []Card {
+	tools := slices.Sorted(slices.Values(f.shown))
+	out := make([]Card, 0, len(tools))
+	for _, tool := range tools {
+		card := Card{Tool: tool, Upto: f.results[tool]}
+		if i := slices.IndexFunc(f.finishes, func(done Finish) bool { return done.Proposal == tool }); i >= 0 {
+			card.Upto = f.finishes[i].Seq
+		} else if f.Confirmable(tool) == nil {
+			card.Upto = 0
+		}
+		out = append(out, card)
 	}
-	before := entries[:i]
+	return out
+}
+
+// Upto are the route and the lessons as the journal left them at the entry numbered seq, with that
+// entry; 0 is the journal as it stands. Up to a finish confirmed, they are what is known of each
+// node at the finish (entry 34): what came after it does not change them.
+func Upto(entries []journal.Entry, seq int64) (*route.Graph, *lesson.Lessons, error) {
+	before := entries
+	if seq > 0 {
+		i, found := slices.BinarySearchFunc(entries, seq, func(e journal.Entry, seq int64) int { return cmp.Compare(e.Seq, seq) })
+		if found {
+			i++
+		}
+		before = entries[:i]
+	}
 	graph, err := route.Read(before)
 	if err != nil {
 		return nil, nil, err

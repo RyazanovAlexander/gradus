@@ -934,6 +934,60 @@ built:**
   checked is not compared: the mockup draws no verdict, and the output of a
   run is not the same from one run to the next; the browser's tests hold it.
 
+**Decided since, on 2026-12-09, when the finish's screen was built** — the
+answers and the departures the owner delegated in the session and confirms
+at the end of the epic; each may be overturned:
+
+- **The finish is compared too**, against the three boards of entry 34, each
+  at its `$preview`, each by a gradus of its own: `FinishChat.dc.html`, 1440 ×
+  1400, the proposal to confirm and «Ещё не готов» pressed, and, in a gradus
+  whose finish was confirmed as it was prepared, the finish confirmed — «Подтвердить
+  финиш» is pressed in the mockup alone —; `FinishHome.dc.html`, 1440 × 1440,
+  the page at the finish; `FinishList.dc.html`, 1440 × 900, «Мои курсы» with
+  the course at its finish and the course still in its chat.
+- **The tutor of the comparison takes the course to the finish**: after the
+  mockup's lesson and its question, «Проверить» on it; «Утечки горутин»
+  opened and checked by a run; «Проектирование под ограничения» made a node
+  by `change_route`, with «sync.Cond» marked `said`, opened and checked by
+  reading, `runs: []`; the learner's message, which the first proposal of the
+  finish answers in the mockup's words; «Ещё не готов» with the mockup's
+  words sent, which a short lesson on «sync: Mutex, WaitGroup» answers; its
+  «Проверить», which the verdict and the second proposal answer. The page
+  then draws the board's route. The tutor counts the learner's turns of each
+  course itself, by its request: a long course gives its older lessons in
+  short (entry 33), without their «Проверить» and «Продолжить урок», so the
+  messages of a call no longer count them.
+- **The date of the finish** is the comparison's run: a departure that writes
+  it over the board's. So that the departure departs whatever day the check
+  runs — the boards say 9 December 2026 —, the screens of the confirmed finish
+  are drawn in a time zone, `Etc/GMT+12` or `Etc/GMT-14`, 26 hours apart,
+  where the day of the finish is not the 9th of December.
+- **The departures of the chat at the finish**: the cards of the short
+  lesson — «Урок · пройден» after the learner's message, «Вердикт · проверено
+  запуском» with `gofmt -l .` and «код выхода 0» after the tutor's words —,
+  which the board tells in words alone, while a lesson and a verdict are
+  cards (entry 32), a step; the conversation before the first proposal, which
+  the board leaves out: the learner's message it answers, drawn as the board
+  draws the learner's, and above it, out of sight, a block as tall as the rest
+  of the course's conversation in gradus, so that both are scrolled alike to
+  their ends — scrolled otherwise, Chrome smooths a few corners a shade
+  otherwise —, a step; the field at the bottom of the window and the
+  conversation followed to its end, as in the chat; «Отправить» muted while
+  the field is empty; with the finish confirmed, its date and time. The
+  header and the rail are out of the window, and no departure draws them.
+- **The departures of the page at the finish**: those of the course's page
+  that its board does not draw already — «Наборы» on the rail, the subject of
+  the goal as the course's name, the goal its «зачем» as it is, a title too
+  long for its node cut at its end, no arrow to the finish from «Паттерны
+  конкурентности», the finish with the abilities of the goal one a line, its
+  check kept —; the heading of the card of the finish, the goal's «зачем» as
+  it is; its date; its last line, «Курс открыт: можно повторять темы или
+  поставить новую цель в чате с тьютором.» (entry 34). «Чат с тьютором»,
+  «проверено на глаз» in the legend and «добавлен» are no longer departures
+  there: the board draws them as gradus does.
+- **The departures of «Мои курсы» at the finish**: those of «Мои курсы» with
+  courses, in the list, and the date of the finish.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -3163,3 +3217,45 @@ comes after:
   course, whose calls of tools are not given (entry 33), is the learner's
   turn with the proposal's words, so that it names nothing the model cannot
   see.
+
+**Decided since, on 2026-12-09, when the finish's screen was built** — the
+answers the owner delegated in the session and confirms at the end of the
+epic; each may be overturned:
+
+- **What the page and the list are given.** `GET /api/courses/{id}/route`
+  gives `finish`, null or `{at, nodes}` — the finish of the goal confirmed
+  last, when it was confirmed and the nodes with what was known of each then
+  —, and `proposals`, `[{tool, nodes}]`, each proposal shown in the order of
+  the calls with the nodes its card counts and names. The list of courses
+  gives `finished`, the time of that finish, left out with none.
+- **The route a card shows**: a proposal that may still be confirmed, the
+  route as it stands, since that is what a confirmation records (above); one
+  confirmed, the route at its confirmation; any other — replaced by a later
+  proposal, or made before the latest goal confirmed — the route as it was at
+  its result, as the board draws its first card. `internal/finish` says which
+  (`Cards`). Rejected: every card the route as it stands — the cards replaced
+  would all say the same, and the board would differ.
+- **No node is current in a card**, a proposal's too: the open lesson's is
+  counted by what is known of it.
+- **A proposal made before the latest goal confirmed**, never confirmed, is
+  «заменено», with no buttons, as a proposal a later one replaced.
+- **«Ещё не готов к финишу: » alone may be sent**: it says the learner is not
+  ready; «Изменить в цели: » alone still may not. «Отправить» is amber then,
+  as the board draws it.
+- **The heading of the page's card of the finish** is the goal's «зачем» as
+  it is: the board's «Готов к собеседованию на Staff» has no field of the
+  goal behind it. Rejected: a field of the finish in `draft_goal` — a change
+  of the model's contract for one line —, and a heading of gradus's own.
+- **The last line of that card** says nothing of what the goal was for:
+  «Курс открыт: можно повторять темы или поставить новую цель в чате с
+  тьютором.»
+- **The eye of «проверено на глаз»** is drawn with the board's line, 1.75 px,
+  on the course's page too.
+- The words the board does not draw, when «Подтвердить финиш» is refused or
+  fails: the server's answer, 409, names which refusal it is, `why` —
+  `replaced`, «Это предложение уже заменено: тьютор предложил финиш позже.»;
+  `confirmed`, from another page, «Финиш уже подтверждён.»; `before-goal`,
+  «Это предложение было о прежней цели: после него подтверждена новая.» —,
+  and a call running names none: «Финиш сейчас не подтвердить: тьютор ещё
+  отвечает.» Each reads the route again. A failure: «Не удалось подтвердить
+  финиш. Попробуйте ещё раз.»

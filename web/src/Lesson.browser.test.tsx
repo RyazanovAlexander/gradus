@@ -79,8 +79,8 @@ const nodes = [
     { node: 'sync', title: 'sync: Mutex, WaitGroup' },
     { node: 'memory', title: 'Модель памяти и гонки данных', after: ['sync'] },
 ];
-const withLesson: Route = { goal: null, nodes, lesson, begun: true };
-const withNone: Route = { goal: null, nodes, lesson: null, begun: false };
+const withLesson: Route = { goal: null, nodes, lesson, begun: true, finish: null, proposals: [] };
+const withNone: Route = { goal: null, nodes, lesson: null, begun: false, finish: null, proposals: [] };
 
 /** The course before the lesson: its request and the tutor's answer. */
 const before: Entry[] = [

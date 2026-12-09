@@ -21,6 +21,10 @@
 // line over the field, which the mockup has no place for (entry 27). Once the course has a route, a
 // link «Маршрут» in the header leads to the course's page, which the chat opens by itself when the
 // call that built the first route ends (entry 32).
+//
+// The card of a proposal of the finish (entry 34) counts and names the route as gradus gives it for
+// that card; «Ещё не готов» on it opens the field with the beginning of an answer, as «Изменить» of
+// «Цель курса» does, and that beginning alone may be sent: it says that the learner is not ready.
 import { type FormEvent, type ReactNode, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './chat.css';
@@ -29,6 +33,7 @@ import {
     type Course,
     CourseNotFound,
     checkLesson,
+    confirmFinish,
     confirmGoal,
     type Entry,
     getCourse,
@@ -47,19 +52,22 @@ import {
     type Conversation,
     empty,
     endOf,
+    finishedAt,
+    finishMarkOf,
     goalOf,
     type Item,
     keptVerdict,
     lessonOf,
     markOf,
     nameOf,
+    proposalOf,
     quotaLine,
     reduce,
     runsOf,
 } from './conversation';
 import { SendIcon, SendSmallIcon } from './icons';
 import { coursePath, type Open, openPage } from './paths';
-import { AnswerCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
+import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
 /** The course as the screen has it: loading, read, not there, or not read. */
@@ -92,6 +100,12 @@ export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
 
 /** What «Изменить» of «Цель курса» opens the field with. */
 export const AMEND = 'Изменить в цели: ';
+
+/**
+ * What «Ещё не готов» of a proposal of the finish opens the field with: sent alone, it says that the
+ * learner is not ready (the owner's decision when the finish's screen was built).
+ */
+export const NOT_READY = 'Ещё не готов к финишу: ';
 
 /** A text with nothing to send: blank, or only what «Изменить» opened the field with. */
 const blank = (text: string) => text.trim() === '' || text.trim() === AMEND.trim();
@@ -148,10 +162,12 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
     const [read, setRead] = useState<RouteRead | null>(null);
     const settled = conversation.settled;
     const lessons = conversation.live ? conversation.lessons.length : 0;
+    // A finish confirmed calls no model, and fixes what its card shows: the route is read again.
+    const finishes = conversation.live ? conversation.finishes.length : 0;
     useEffect(() => {
         let current = true;
         // Asked before anything happened in the course since the screen came.
-        const first = settled === 0 && lessons === 0 && again === 0;
+        const first = settled === 0 && lessons === 0 && finishes === 0 && again === 0;
         readRoute(id).then(
             (route) => current && setRead({ route, first, settled, lessons, again }),
             () => {},
@@ -159,7 +175,7 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
         return () => {
             current = false;
         };
-    }, [id, readRoute, settled, lessons, again]);
+    }, [id, readRoute, settled, lessons, finishes, again]);
     return read;
 }
 
@@ -174,6 +190,7 @@ export function Chat({
     open = openPage,
     check = checkLesson,
     skip = skipLesson,
+    finish = confirmFinish,
 }: {
     id: string;
     read?: Read;
@@ -181,6 +198,7 @@ export function Chat({
     send?: Send;
     answer?: AnswerWidget;
     confirm?: Confirm;
+    finish?: Confirm;
     readRoute?: ReadRoute;
     open?: Open;
     check?: LessonAct;
@@ -230,6 +248,7 @@ export function Chat({
                 send={send}
                 answer={answer}
                 confirm={confirm}
+                finish={finish}
                 check={check}
                 skip={skip}
                 stale={() => setStale((n) => n + 1)}
@@ -261,6 +280,7 @@ export function ChatColumn({
     send,
     answer,
     confirm,
+    finish = confirmFinish,
     check,
     skip,
     stale,
@@ -276,6 +296,7 @@ export function ChatColumn({
     send: Send;
     answer: AnswerWidget;
     confirm: Confirm;
+    finish?: Confirm;
     check: LessonAct;
     skip: LessonAct;
     stale: () => void;
@@ -300,7 +321,8 @@ export function ChatColumn({
     const field = useId();
     const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLDivElement>(null);
-    // How many times «Изменить» of the goal was pressed: each moves the cursor to the end of the field.
+    // How many times «Изменить» of the goal, or «Ещё не готов» of the finish, was pressed: each moves
+    // the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
     const waiting = sending !== null && (sending === 0 || conversation.last < sending);
@@ -421,11 +443,21 @@ export function ChatColumn({
     /** Sends the answer to the widget numbered tool: a turn of the learner, which calls the tutor. */
     const answerTo = (tool: number) => (given: Answer) => calling(() => answer(id, tool, given));
 
-    const amend = () => {
+    /**
+     * Opens the field with the beginning, before what is typed there unless it begins so already; the
+     * other beginning, if the field begins with it, gives way to it.
+     */
+    const begin = (beginning: string) => () => {
         if (closed) {
             return;
         }
-        setMessage((text) => (text.startsWith(AMEND) ? text : AMEND + text));
+        setMessage((text) => {
+            if (text.startsWith(beginning)) {
+                return text;
+            }
+            const other = [AMEND, NOT_READY].find((each) => text.startsWith(each));
+            return beginning + (other === undefined ? text : text.slice(other.length));
+        });
         setAmended((n) => n + 1);
     };
 
@@ -453,7 +485,10 @@ export function ChatColumn({
                 route,
                 answer: answerTo(part.seq),
                 confirm: () => calling(() => confirm(id, part.seq)),
-                amend,
+                // A finish confirmed calls no model: the field does not wait for a call.
+                finish: () => finish(id, part.seq),
+                amend: begin(AMEND),
+                notReady: begin(NOT_READY),
                 check: () => calling(() => check(id, part.seq)),
                 skip: () => calling(() => skip(id, part.seq)),
                 stale,
@@ -575,7 +610,9 @@ function drawCard(
         route: Route | null;
         answer: (answer: Answer) => Promise<Entry>;
         confirm: () => Promise<Entry>;
+        finish: () => Promise<Entry>;
         amend: () => void;
+        notReady: () => void;
         check: () => Promise<Entry>;
         skip: () => Promise<Entry>;
         stale: () => void;
@@ -611,6 +648,28 @@ function drawCard(
                 handed={conversation.handed[seq] ?? 0}
                 check={on.check}
                 skip={on.skip}
+                stale={on.stale}
+            />
+        );
+    }
+    const proposal = proposalOf(conversation, seq);
+    if (proposal !== null) {
+        const mark = finishMarkOf(conversation, seq);
+        // The nodes gradus gives for this card; until the route is read again, the route as it
+        // stands, which is what a proposal not replaced shows.
+        const given = on.route?.proposals.find((each) => each.tool === seq)?.nodes;
+        const nodes = given ?? (mark === 'replaced' ? null : (on.route?.nodes ?? null));
+        return (
+            <FinishCard
+                key={seq}
+                proposal={proposal}
+                mark={mark}
+                nodes={nodes}
+                at={finishedAt(conversation, seq)}
+                last={on.last}
+                closed={on.closed}
+                confirm={on.finish}
+                notReady={on.notReady}
                 stale={on.stale}
             />
         );

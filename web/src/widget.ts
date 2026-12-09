@@ -1,6 +1,7 @@
 // The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entries 29 and
 // 32): the input of each tool, checked against the shape of its schema in internal/widget/schemas/
-// or, for the lesson's start_lesson, in internal/lesson/, and the learner's answer to a scale, a
+// or, for the lesson's start_lesson, in internal/lesson/, and for the proposal of the finish,
+// propose_finish, in internal/finish/ (entry 34), and the learner's answer to a scale, a
 // choice or a free text. A widget whose input is not of its shape is not drawn: gradus's server does
 // not show it either, and refuses an answer to it.
 //
@@ -14,6 +15,7 @@ export type TextInput = { title: string };
 export type RepliesInput = { replies: string[] };
 export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
 export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string };
+export type FinishInput = { summary: string };
 
 /** A widget: the name of its tool and its input. */
 export type Widget =
@@ -22,7 +24,8 @@ export type Widget =
     | { name: 'ask_text'; input: TextInput }
     | { name: 'offer_replies'; input: RepliesInput }
     | { name: 'draft_goal'; input: GoalInput }
-    | { name: 'start_lesson'; input: LessonInput };
+    | { name: 'start_lesson'; input: LessonInput }
+    | { name: 'propose_finish'; input: FinishInput };
 
 /** An answer to a scale, a choice or a free text, as gradus keeps it: the steps from 0, the options chosen from 0, the text. */
 export type ScaleAnswer = { steps: number[] };
@@ -113,6 +116,10 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                           task: input.task,
                       },
                   }
+                : null;
+        case 'propose_finish':
+            return keys(input, ['summary']) && isText(input.summary, 16384)
+                ? { name, input: { summary: input.summary } }
                 : null;
     }
     return null;
