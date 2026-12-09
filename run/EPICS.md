@@ -12,4 +12,3 @@ The epics that are not taken yet ([RUN.md](../RUN.md), "Epics").
 
 | ID | Epic | Result | Basis |
 |---|---|---|---|
-| E6 | IDE в браузере | Ученик выбирает IDE, видит её в браузере, в интерфейсе gradus, и пишет код урока в ней. Пересматривает запись 31 — «The lesson's page holds no IDE and no editor of its own» — и отвергнутый там контейнер набора с IDE в браузере; что изменилось — решение владельца (2026-12-09) работать в IDE в браузере. Первая задача — решение записью DECISIONS.md: какие IDE на выбор; где работает её сервер — машина ученика или контейнер; граница исполнения для её терминала и задач (запись 31); учётные данные движков; лицензии, расширение Go вне Marketplace, новая зависимость (AGENTS.md: «Ask before adding a dependency»). | DECISIONS.md: записи 9, 10, 24, 25, 31; README макета: «A lesson» (`Course.dc.html`), «What is open» 9, 10; AGENTS.md: «Keep the execution boundary», «Never handle the learner's credentials»; E5 |
