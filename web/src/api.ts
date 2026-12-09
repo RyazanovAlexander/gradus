@@ -1,7 +1,8 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
 // 32): to list them, to create one with the learner's request, to read one, its route and the files
 // of its open lesson, to send the tutor a message, to answer a widget, to confirm a draft of the
-// goal, to ask for the next lesson, and to watch what happens in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
+// goal, to ask for the next lesson, to hand in its solution or skip it, and to watch what happens
+// in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
 // as server-sent events.
 
 import type { Answer, GoalInput } from './widget';
@@ -102,9 +103,17 @@ function isListed(value: unknown): value is ListedCourse {
 }
 
 /**
+ * What is known of the learner on a node (DECISIONS.md, entry 32), as gradus gives it: «подтверждено
+ * делом», a verdict «верно» reached by running; «проверено на глаз», one reached by judging; «со
+ * слов», the model's mark with no verdict. Nothing, when nothing is known.
+ */
+export type Known = 'proven' | 'judged' | 'said';
+
+/**
  * A node of the course's route as the projection of its journal keeps it (DECISIONS.md, entry 32):
  * the model's key, its title, whether it is a large topic, the nodes it builds on, the node it was
- * added from, and whether the model marked it as covered by the learner's words.
+ * added from, whether the model marked it as covered by the learner's words, and what is known of
+ * the learner on it, which a verdict decides over that mark.
  */
 export type RouteNode = {
     node: string;
@@ -113,6 +122,7 @@ export type RouteNode = {
     after?: string[];
     from?: string;
     said?: boolean;
+    known?: Known;
 };
 
 /**
@@ -238,14 +248,15 @@ function isNode(value: unknown): value is RouteNode {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { node, title, area, after, from, said } = value as Record<string, unknown>;
+    const { node, title, area, after, from, said, known } = value as Record<string, unknown>;
     return (
         typeof node === 'string' &&
         typeof title === 'string' &&
         (area === undefined || typeof area === 'boolean') &&
         (after === undefined || isStrings(after)) &&
         (from === undefined || typeof from === 'string') &&
-        (said === undefined || typeof said === 'boolean')
+        (said === undefined || typeof said === 'boolean') &&
+        (known === undefined || known === 'proven' || known === 'judged' || known === 'said')
     );
 }
 
@@ -296,6 +307,25 @@ export async function confirmGoal(id: string, tool: number): Promise<Entry> {
  */
 export async function askLesson(id: string): Promise<Entry> {
     return post(id, 'lesson', {});
+}
+
+/**
+ * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson —
+ * «Проверить» —: the server writes it with the snapshot of the lesson's folder and calls the tutor,
+ * which checks it (DECISIONS.md, entry 32). With no lesson open, on another lesson, with a folder
+ * that cannot be read and while the tutor answers, it is refused, 409.
+ */
+export async function checkLesson(id: string, lesson: number): Promise<Entry> {
+    return post(id, 'lesson/check', { lesson });
+}
+
+/**
+ * Skips the open lesson whose call of start_lesson is numbered lesson — «Пропустить» —: the server
+ * writes it, which closes the lesson, and calls the tutor. With no lesson open, on another lesson
+ * and while the tutor answers, it is refused, 409.
+ */
+export async function skipLesson(id: string, lesson: number): Promise<Entry> {
+    return post(id, 'lesson/skip', { lesson });
 }
 
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */

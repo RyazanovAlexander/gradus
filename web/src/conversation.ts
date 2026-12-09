@@ -2,16 +2,29 @@
 // 29): what is drawn — the learner's messages, the tutor's turns, and what to do about a call that
 // ended without an answer —, the widgets the tutor showed with the learner's answers to them, the
 // ready replies, the drafts of the goal and which are confirmed, the lessons the tutor opened and the
-// learner's asks for one (entry 32), the message the model is writing, whether a call is under way,
-// and the last share of the learner's subscription. The screen draws it; this file holds no look.
+// learner's asks for one (entry 32), the solutions handed in and the lessons skipped, the tutor's
+// runs and its verdicts, the message the model is writing, whether a call is under way, and the last
+// share of the learner's subscription. The screen draws it; this file holds no look.
 import type { Entry, Quota, StreamEvent } from './api';
-import { type Answer, answerOf, type GoalInput, type LessonInput, type Widget, widgetOf } from './widget';
+import {
+    type Answer,
+    answerOf,
+    type GoalInput,
+    type LessonInput,
+    runOf,
+    verdictOf,
+    type Widget,
+    widgetOf,
+} from './widget';
 
 /**
  * A part of a tutor's turn, in the order of the journal: a message, or a card, under the seq of the
- * call of its tool. A card is drawn once its widget is shown.
+ * call of its tool. A card is drawn once its widget is shown; a verdict's, once gradus kept it.
  */
-export type Part = { kind: 'text'; seq: number; text: string } | { kind: 'widget'; seq: number };
+export type Part =
+    | { kind: 'text'; seq: number; text: string }
+    | { kind: 'widget'; seq: number }
+    | { kind: 'verdict'; seq: number };
 
 /**
  * One thing in the column of the chat, under the seq of the entry it begins with. A turn is all that
@@ -27,6 +40,29 @@ export type Item =
  * result says; and the learner's last answer to it, with the seq of its entry, 0 for none.
  */
 export type Shown = { widget: Widget | null; shown: boolean; answer: Answer | null; answered: number };
+
+/**
+ * What a run gave, as its result says it (internal/workspace/workspace.go, said): its id; the code
+ * it exited with, null when it was killed at its limit; its output, or only its end, `truncated`,
+ * when it was long. A result not of that shape is all output, with no id and no code.
+ */
+export type Ran = { id: string; code: number | null; killed: boolean; output: string; truncated: boolean };
+
+/**
+ * A run of the tutor (DECISIONS.md, entry 32): the call of the model it came in, its command and
+ * its folder, and what it gave, null while it runs; one that gradus refused did not run.
+ */
+export type Run = { call: number; command: string[]; dir: string; ran: Ran | null; refused: boolean };
+
+/**
+ * A verdict of the tutor, give_verdict: the call it came in, whether the solution is right, the ids
+ * of the runs it rests on — none for one judged by eye —, whether gradus kept it, which its result
+ * says, and then the lesson it is on, by the seq of the call of start_lesson that opened it.
+ */
+export type Verdict = { call: number; passed: boolean; runs: string[]; kept: boolean; lesson: number };
+
+/** A solution handed in, «Проверить»: the seq of its entry, its lesson, and the call it started, null until that starts. */
+export type Check = { seq: number; lesson: number; call: number | null };
 
 export type Conversation = {
     /** The seq of the last entry taken: an entry given again, as a stream that comes back may, is passed over. */
@@ -45,6 +81,17 @@ export type Conversation = {
     asked: number[];
     /** Whether the learner's last ask for a lesson waits for its call to end. */
     preparing: boolean;
+    /** The tutor's runs and its verdicts, by the seq of the call of their tools. */
+    runs: Record<number, Run>;
+    verdicts: Record<number, Verdict>;
+    /** The solutions handed in, in order; the lessons a verdict «верно» closed, and those skipped. */
+    checks: Check[];
+    passed: number[];
+    skipped: number[];
+    /** The seq of the learner's last «Проверить» or «Пропустить» of each lesson, by the lesson. */
+    handed: Record<number, number>;
+    /** Whether the learner's last solution handed in waits for its call to end: the tutor checks it. */
+    checking: boolean;
     /**
      * The seq of the call under way, 0 for none, or null while it is not known: before the stream
      * says it, and after a turn of the learner until the call it starts begins, or the stream says
@@ -70,6 +117,13 @@ export const empty: Conversation = {
     lessons: [],
     asked: [],
     preparing: false,
+    runs: {},
+    verdicts: {},
+    checks: [],
+    passed: [],
+    skipped: [],
+    handed: {},
+    checking: false,
     call: null,
     writing: null,
     quota: null,
@@ -90,8 +144,9 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
                 ...state,
                 live: true,
                 call: event.call,
-                // None runs: an ask for a lesson waits for no call.
+                // None runs: an ask for a lesson, or a solution handed in, waits for no call.
                 preparing: event.call === 0 ? false : state.preparing,
+                checking: event.call === 0 ? false : state.checking,
                 writing: state.writing?.call === event.call ? state.writing : null,
             };
         case 'delta':
@@ -107,7 +162,7 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
             // What runs is not known until the stream comes back and says it.
             return { ...state, call: null };
         case 'closed':
-            return { ...state, call: null, writing: null, preparing: false };
+            return { ...state, call: null, writing: null, preparing: false, checking: false };
     }
 }
 
@@ -137,8 +192,14 @@ function take(state: Conversation, entry: Entry): Conversation {
                 replies: null,
                 items: [...state.items, { kind: 'learner', seq, text: text(data, 'text') }],
             };
-        case 'call.started':
-            return { ...next, call: seq, writing: null, replies: null };
+        case 'call.started': {
+            // A call a solution handed in caused is the check's.
+            const cause = number(data, 'cause');
+            const checks = state.checks.map((check) =>
+                check.seq === cause && check.call === null ? { ...check, call: seq } : check,
+            );
+            return { ...next, call: seq, writing: null, replies: null, checks };
+        }
         case 'call.message': {
             const call = number(data, 'call');
             return {
@@ -148,6 +209,20 @@ function take(state: Conversation, entry: Entry): Conversation {
             };
         }
         case 'call.tool': {
+            const call = number(data, 'call');
+            // A run and a verdict are no widgets: input not of their shape, gradus refused.
+            if (data.name === 'run') {
+                const input = runOf(data.input);
+                return input === null
+                    ? next
+                    : { ...next, runs: { ...state.runs, [seq]: { call, ...input, ran: null, refused: false } } };
+            }
+            if (data.name === 'give_verdict') {
+                const input = verdictOf(data.input);
+                return input === null
+                    ? next
+                    : { ...next, verdicts: { ...state.verdicts, [seq]: { call, ...input, kept: false, lesson: 0 } } };
+            }
             const widget = widgetOf(data.name, data.input);
             const widgets = { ...state.widgets, [seq]: { widget, shown: false, answer: null, answered: 0 } };
             // The ready replies are no card: they stand over the field.
@@ -156,8 +231,19 @@ function take(state: Conversation, entry: Entry): Conversation {
             }
             return { ...next, widgets, items: said(state.items, number(data, 'call'), { kind: 'widget', seq }) };
         }
-        case 'call.result':
-            return shown(next, number(data, 'tool'), number(data, 'call'), data.failed === false);
+        case 'call.result': {
+            const tool = number(data, 'tool');
+            const ok = data.failed === false;
+            const run = state.runs[tool];
+            if (run !== undefined) {
+                return ran(next, tool, run, ok, text(data, 'text'));
+            }
+            const verdict = state.verdicts[tool];
+            if (verdict !== undefined) {
+                return ok ? kept(next, tool, verdict) : next;
+            }
+            return shown(next, tool, number(data, 'call'), ok);
+        }
         case 'widget.answered': {
             const tool = number(data, 'tool');
             const called = state.widgets[tool];
@@ -173,6 +259,19 @@ function take(state: Conversation, entry: Entry): Conversation {
             // The learner's turn, which calls the tutor for the next lesson (DECISIONS.md, entry 32): it
             // is not drawn, as a confirmation of the goal is not.
             return { ...next, call: null, replies: null, asked: [...state.asked, seq], preparing: true };
+        case 'lesson.checked': {
+            // «Проверить», the learner's turn, which calls the tutor to check the solution (DECISIONS.md,
+            // entry 32): not drawn, as an ask for a lesson is not; the tutor checks it until its call ends.
+            const check = { seq, lesson: number(data, 'lesson'), call: null };
+            const handed = { ...state.handed, [check.lesson]: seq };
+            return { ...next, call: null, replies: null, checks: [...state.checks, check], handed, checking: true };
+        }
+        case 'lesson.skipped': {
+            // «Пропустить», the learner's turn, which closes the lesson and calls the tutor: not drawn.
+            const lesson = number(data, 'lesson');
+            const handed = { ...state.handed, [lesson]: seq };
+            return { ...next, call: null, replies: null, skipped: [...state.skipped, lesson], handed };
+        }
         case 'goal.confirmed': {
             // A call of the model follows, which builds the route (DECISIONS.md, entry 32).
             const tool = number(data, 'tool');
@@ -183,6 +282,7 @@ function take(state: Conversation, entry: Entry): Conversation {
             const ended = {
                 ...next,
                 preparing: false,
+                checking: false,
                 settled: state.live ? state.settled + 1 : state.settled,
                 call: state.call === data.call ? 0 : state.call,
                 writing: state.writing?.call === data.call ? null : state.writing,
@@ -221,6 +321,129 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
             return { ...next, lessons: [...state.lessons, tool] };
     }
     return next;
+}
+
+/** The conversation once the result of the run numbered tool has come: what it gave, or that it was refused. */
+function ran(state: Conversation, tool: number, run: Run, ok: boolean, result: string): Conversation {
+    if (run.ran !== null || run.refused) {
+        return state;
+    }
+    const done: Run = ok ? { ...run, ran: readRun(run.command, result) } : { ...run, refused: true };
+    return { ...state, runs: { ...state.runs, [tool]: done } };
+}
+
+/**
+ * What a run gave, read from its result as internal/workspace/workspace.go says it: «Run <id>:
+ * <command>», then « exited with code N» or « was killed at its limit of …», then «, with no
+ * output.» or the output after the first line. A result of another shape is all output.
+ */
+export function readRun(command: string[], said: string): Ran {
+    const other: Ran = { id: '', code: null, killed: false, output: said, truncated: false };
+    const head = /^Run (run-[0-9a-f]+): /.exec(said);
+    const id = head?.[1];
+    const line = command.join(' ');
+    if (head === null || id === undefined || !said.startsWith(line, head[0].length)) {
+        return other;
+    }
+    const rest = said.slice(head[0].length + line.length);
+    const exited = /^ exited with code (-?\d+)/.exec(rest);
+    const killed = rest.startsWith(' was killed at its limit of ');
+    if (exited === null && !killed) {
+        return other;
+    }
+    const code = exited === null ? null : Number(exited[1]);
+    const out = rest.indexOf('\n');
+    if (out < 0) {
+        return { id, code, killed, output: '', truncated: false };
+    }
+    const truncated = /\. The last \d+ bytes of its output:$/.test(rest.slice(0, out));
+    return { id, code, killed, output: rest.slice(out + 1), truncated };
+}
+
+/**
+ * The conversation once gradus has kept the verdict numbered tool: on the open lesson, the last one
+ * shown — a verdict is kept on no other —, drawn in the turn of its call; «верно» closes the lesson.
+ */
+function kept(state: Conversation, tool: number, verdict: Verdict): Conversation {
+    const lesson = state.lessons.at(-1);
+    if (verdict.kept || lesson === undefined) {
+        return state;
+    }
+    return {
+        ...state,
+        verdicts: { ...state.verdicts, [tool]: { ...verdict, kept: true, lesson } },
+        passed: verdict.passed ? [...state.passed, lesson] : state.passed,
+        items: said(state.items, verdict.call, { kind: 'verdict', seq: tool }),
+    };
+}
+
+/**
+ * The parts of a turn in the order they are drawn: the journal's, but a verdict after the tutor's
+ * words that follow it, up to the next card drawn (the owner's decision of 2026-12-08) — the tutor
+ * may give the verdict before it says it. A widget not shown draws nothing, so holds back no
+ * verdict. `writing`, the message the model is writing in the turn, is its last words, under the
+ * seq 0, so that a verdict stands after it as it will once it is written.
+ */
+export function arranged(state: Conversation, parts: Part[], writing: string | null = null): Part[] {
+    const all: Part[] = writing === null ? parts : [...parts, { kind: 'text', seq: 0, text: writing }];
+    const out: Part[] = [];
+    let held: Part[] = [];
+    for (const part of all) {
+        if (part.kind === 'verdict') {
+            held.push(part);
+        } else if (part.kind === 'text') {
+            out.push(part);
+        } else if (state.widgets[part.seq]?.shown && state.widgets[part.seq]?.widget != null) {
+            out.push(...held, part);
+            held = [];
+        }
+    }
+    return [...out, ...held];
+}
+
+/** The verdict kept of the call of give_verdict numbered seq, if it is one. */
+export function keptVerdict(state: Conversation, seq: number): Verdict | null {
+    const verdict = state.verdicts[seq];
+    return verdict?.kept ? verdict : null;
+}
+
+/** The runs a verdict rests on, in the order it names them, each once: those of its call with the ids named. */
+export function runsOf(state: Conversation, verdict: Verdict): Run[] {
+    const runs = Object.values(state.runs).filter((run) => run.call === verdict.call && run.ran !== null);
+    return [...new Set(verdict.runs)].flatMap((id) => runs.filter((run) => run.ran?.id === id).slice(0, 1));
+}
+
+/**
+ * The last check of the lesson opened by the call of start_lesson numbered lesson, and the runs of
+ * the call it started, in the order of the journal — those gradus refused left out, one still
+ * running with nothing it gave yet —; null when the lesson was never checked.
+ */
+export function lastCheck(state: Conversation, lesson: number): { check: Check; runs: Run[] } | null {
+    const check = state.checks.findLast((each) => each.lesson === lesson);
+    if (check === undefined) {
+        return null;
+    }
+    const runs = Object.entries(state.runs)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([, run]) => run)
+        .filter((run) => check.call !== null && run.call === check.call && !run.refused);
+    return { check, runs };
+}
+
+/** How a run ended, in the screen's words: the code it exited with, or its limit; null when its result did not say. */
+export function exitOf(ran: Ran): string | null {
+    if (ran.killed) {
+        return 'остановлен по пределу времени';
+    }
+    return ran.code === null ? null : `код выхода ${ran.code}`;
+}
+
+/** How a lesson no longer open ended: passed by a verdict «верно», skipped, or closed otherwise. */
+export function endOf(state: Conversation, lesson: number): 'passed' | 'skipped' | 'closed' {
+    if (state.passed.includes(lesson)) {
+        return 'passed';
+    }
+    return state.skipped.includes(lesson) ? 'skipped' : 'closed';
 }
 
 /** The goal of the draft numbered seq, if it is one shown. */

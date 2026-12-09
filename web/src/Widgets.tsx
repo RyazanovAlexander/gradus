@@ -14,11 +14,13 @@
 // chat; the draft confirmed says so; a draft a later one replaced says that. The line «Набор» of
 // the mockup is not drawn while there are no kits.
 //
-// The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard).
+// The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard);
+// the card of a verdict, give_verdict, which the mockup does not draw, as the owner decided
+// (VerdictCard).
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
-import type { Shown } from './conversation';
+import { exitOf, type Run, type Shown, type Verdict } from './conversation';
 import { CheckIcon } from './icons';
 import {
     type Answer,
@@ -474,19 +476,103 @@ export function GoalCard({
     );
 }
 
+/** How a lesson no longer open ended: conversation.ts, endOf. */
+export type End = 'passed' | 'skipped' | 'closed';
+
+const ends: Record<End, string> = { passed: 'Урок · пройден', skipped: 'Урок · пропущен', closed: 'Урок · закрыт' };
+
 /**
  * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: «Урок ·
  * текущий узел» and the title of the lesson's node, its theory and its task, drawn as the tutor's
- * text is, and «Проверить» and «Пропустить», which are muted until the check of a lesson is built. A
- * lesson no longer open — replaced by another, or closed by a change of the route — says «Урок ·
- * закрыт», with no buttons, by the owner's decision.
+ * text is, and «Проверить», which hands the solution in, and «Пропустить», which closes the lesson;
+ * each calls the tutor, and both are closed while a call runs. From «Проверить» until its call ends
+ * the card says that the tutor checks the solution. A lesson no longer open says how it ended, by
+ * the owner's decisions: «Урок · пройден» after a verdict «верно», «Урок · пропущен» after
+ * «Пропустить», else «Урок · закрыт» — replaced by another, or closed by a change of the route —,
+ * with no buttons.
  */
-export function LessonCard({ lesson, title, open }: { lesson: LessonInput; title: string; open: boolean }) {
+export function LessonCard({
+    lesson,
+    title,
+    open,
+    end,
+    last,
+    closed,
+    checking,
+    handed,
+    check,
+    skip,
+    stale,
+}: {
+    lesson: LessonInput;
+    title: string;
+    open: boolean;
+    end: End;
+    last: number;
+    closed: boolean;
+    checking: boolean;
+    /** The seq of the learner's last «Проверить» or «Пропустить» of the lesson the stream gave, 0 for none. */
+    handed: number;
+    check: () => Promise<Entry>;
+    skip: () => Promise<Entry>;
+    stale: () => void;
+}) {
+    // What is on its way, and the seq of its entry, 0 until the server has answered: the card waits
+    // for the stream to go past it, as «Цель курса» does.
+    const [pending, setPending] = useState<{ what: 'check' | 'skip'; seq: number } | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    // A press whose sending failed when the server may have written it all the same: the answer was
+    // lost, or was no entry. Should the stream give one of this lesson after `handed` was this, it
+    // was sent, and the failure goes.
+    const [unsure, setUnsure] = useState<number | null>(null);
+    const busy = useRef(false);
+    const unavailable = closed || checking || pending !== null;
+
+    useEffect(() => {
+        if (pending !== null && pending.seq > 0 && last >= pending.seq) {
+            setPending(null);
+        }
+    }, [last, pending]);
+
+    useEffect(() => {
+        if (unsure !== null && handed > unsure) {
+            setUnsure(null);
+            setFailure(null);
+        }
+    }, [handed, unsure]);
+
+    const act = async (what: 'check' | 'skip') => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending({ what, seq: 0 });
+        setFailure(null);
+        setUnsure(null);
+        try {
+            const entry = await (what === 'check' ? check() : skip());
+            setPending({ what, seq: entry.seq });
+        } catch (error) {
+            setPending(null);
+            if (error instanceof TutorBusy) {
+                // The lesson may have been replaced or closed since the route was read.
+                stale();
+            }
+            // A refusal of the server wrote nothing; another failure may have come after the write.
+            if (!refused(error)) {
+                setUnsure(handed);
+            }
+            setFailure(failed(what, error));
+        } finally {
+            busy.current = false;
+        }
+    };
+
     return (
         <section className="chat-card chat-lesson" aria-label="Урок">
             <div className="chat-lesson-head">
                 <div className={open ? 'chat-lesson-mark chat-lesson-open' : 'chat-lesson-mark'}>
-                    {open ? 'Урок · текущий узел' : 'Урок · закрыт'}
+                    {open ? 'Урок · текущий узел' : ends[end]}
                 </div>
                 <h2 className="chat-card-title">{title}</h2>
             </div>
@@ -500,13 +586,81 @@ export function LessonCard({ lesson, title, open }: { lesson: LessonInput; title
             </div>
             {open && (
                 <div className="chat-lesson-actions">
-                    <button type="button" className="chat-lesson-check" aria-disabled="true">
+                    <button
+                        type="button"
+                        className="chat-lesson-check"
+                        aria-disabled={unavailable}
+                        onClick={() => void act('check')}
+                    >
                         Проверить
                     </button>
-                    <button type="button" className="chat-lesson-skip" aria-disabled="true">
+                    <button
+                        type="button"
+                        className="chat-lesson-skip"
+                        aria-disabled={unavailable}
+                        onClick={() => void act('skip')}
+                    >
                         Пропустить
                     </button>
                 </div>
+            )}
+            {open && (checking || pending?.what === 'check') && (
+                <p className="chat-lesson-checking" aria-live="polite">
+                    Тьютор проверяет решение…
+                </p>
+            )}
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** What the card says when «Проверить» or «Пропустить» failed. */
+function failed(what: 'check' | 'skip', error: unknown): string {
+    if (what === 'check') {
+        return error instanceof TutorBusy
+            ? 'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.'
+            : 'Не удалось сдать решение. Попробуйте ещё раз.';
+    }
+    return error instanceof TutorBusy
+        ? 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'
+        : 'Не удалось пропустить урок. Попробуйте ещё раз.';
+}
+
+/**
+ * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by the
+ * owner's decision of 2026-12-08: «Вердикт · проверено запуском» for one that rests on runs,
+ * «Вердикт · на глаз» for one judged by reading; «Верно» or «Неверно», large — amber and red, the
+ * colours the mockup gives what was proven and what failed —; and under it the runs it rests on,
+ * each its command and how it ended.
+ */
+export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }) {
+    const executed = verdict.runs.length > 0;
+    return (
+        <section className="chat-card chat-verdict" aria-label="Вердикт">
+            <div className="chat-lesson-mark">{executed ? 'Вердикт · проверено запуском' : 'Вердикт · на глаз'}</div>
+            <div
+                className={
+                    verdict.passed ? 'chat-verdict-word chat-verdict-right' : 'chat-verdict-word chat-verdict-wrong'
+                }
+            >
+                {verdict.passed ? 'Верно' : 'Неверно'}
+            </div>
+            {runs.length > 0 && (
+                <ul aria-label="Запуски" className="chat-verdict-runs">
+                    {runs.map((run) => {
+                        const exit = run.ran === null ? null : exitOf(run.ran);
+                        return (
+                            <li key={run.ran?.id ?? run.command.join(' ')} className="chat-verdict-run">
+                                <code className="chat-verdict-command">{run.command.join(' ')}</code>
+                                {exit !== null && <span className="chat-verdict-exit">{exit}</span>}
+                            </li>
+                        );
+                    })}
+                </ul>
             )}
         </section>
     );

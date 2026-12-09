@@ -7,8 +7,10 @@
 // By the owner's decisions of 2026-12-08: the folder is its whole path, with «Скопировать путь»,
 // «Откройте её в своём редакторе» and its files as the disk holds them, their names and sizes —
 // read again when the screen comes, when a call of the model ends and when the learner comes back
-// to the window from their editor; the place of the mockup's terminal is empty until the check of a
-// lesson is built. With no lesson open, the screen says that the tutor prepares one while a call
+// to the window from their editor. In the place of the mockup's terminal, under the folder, the runs
+// of the lesson's last check, by the owner's decision of 2026-12-09: each its command and its output
+// as the tutor was given it, and how it ended; nothing before the lesson is first checked, and while
+// the tutor checks with nothing run yet, that it checks. With no lesson open, the screen says that the tutor prepares one while a call
 // runs — «Продолжить урок» of the course's page brings the learner here as it asks for one —, and
 // else «Урок не открыт», with «Продолжить урок». The chat begins at the tutor's turn that opened the
 // lesson, or after the learner's last ask for one, with «Весь разговор», the way to the whole
@@ -19,6 +21,7 @@ import './lesson.css';
 import {
     answerWidget,
     askLesson,
+    checkLesson,
     confirmGoal,
     getCourse,
     getLessonFiles,
@@ -27,6 +30,7 @@ import {
     NoLesson,
     type OpenLesson,
     sendMessage,
+    skipLesson,
     TutorBusy,
     type Watch,
     watchCourse,
@@ -35,6 +39,7 @@ import {
     type AnswerWidget,
     ChatColumn,
     type Confirm,
+    type LessonAct,
     type Read,
     type ReadRoute,
     type Send,
@@ -42,7 +47,7 @@ import {
     useRoute,
 } from './Chat';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf } from './conversation';
+import { type Conversation, exitOf, fromLesson, lastCheck, nameOf } from './conversation';
 import { counted } from './graph';
 import { BackLargeIcon, ChatIcon, ForwardIcon } from './icons';
 import { chatPath, coursePath } from './paths';
@@ -84,6 +89,8 @@ export function Lesson({
     readFiles = getLessonFiles,
     ask = askLesson,
     copy = clipboard,
+    check = checkLesson,
+    skip = skipLesson,
 }: {
     id: string;
     read?: Read;
@@ -95,10 +102,12 @@ export function Lesson({
     readFiles?: ReadFiles;
     ask?: AskLesson;
     copy?: Copy;
+    check?: LessonAct;
+    skip?: LessonAct;
 }) {
     const { state, conversation, lost } = useCourse(id, read, watch);
-    // Each refusal of «Продолжить урок», and each answer of the folder of another lesson, reads the
-    // route again: a lesson may have been opened or closed since.
+    // Each refusal of «Продолжить урок», «Проверить» or «Пропустить», and each answer of the folder
+    // of another lesson, reads the route again: a lesson may have been opened or closed since.
     const [stale, setStale] = useState(0);
     const again = useCallback(() => setStale((n) => n + 1), []);
     const route = useRoute(id, readRoute, conversation, stale)?.route ?? null;
@@ -171,15 +180,18 @@ export function Lesson({
                         </p>
                     )}
                     {lesson !== null ? (
-                        <Folder
-                            key={lesson.seq}
-                            id={id}
-                            lesson={lesson}
-                            settled={conversation.settled}
-                            readFiles={readFiles}
-                            copy={copy}
-                            stale={again}
-                        />
+                        <>
+                            <Folder
+                                key={lesson.seq}
+                                id={id}
+                                lesson={lesson}
+                                settled={conversation.settled}
+                                readFiles={readFiles}
+                                copy={copy}
+                                stale={again}
+                            />
+                            <Terminal conversation={conversation} lesson={lesson.seq} lost={lost} />
+                        </>
                     ) : (
                         ready &&
                         route !== null &&
@@ -214,6 +226,9 @@ export function Lesson({
                         send={send}
                         answer={answer}
                         confirm={confirm}
+                        check={check}
+                        skip={skip}
+                        stale={again}
                         from={from}
                         side
                     >
@@ -347,6 +362,44 @@ function Folder({
                         )}
                     </ul>
                 ))}
+        </section>
+    );
+}
+
+/**
+ * The runs of the last check of the lesson opened by the call of start_lesson numbered lesson, in the
+ * place of the mockup's terminal: each its command, its output as the tutor was given it — its end,
+ * when it was long — and how it ended; a run still running, its command alone. Nothing before the
+ * lesson is first checked; while the tutor checks with nothing run yet, that it checks. The output
+ * is not coloured: that would be reading what a command says.
+ */
+function Terminal({ conversation, lesson, lost }: { conversation: Conversation; lesson: number; lost: boolean }) {
+    const last = lastCheck(conversation, lesson);
+    if (last === null) {
+        return null;
+    }
+    const checking = !lost && conversation.checking && last.check === conversation.checks.at(-1);
+    return (
+        <section aria-label="Терминал" className="lesson-terminal">
+            <div className="lesson-terminal-label">Терминал</div>
+            {last.runs.length === 0 && checking && <p className="lesson-terminal-note">Тьютор проверяет решение…</p>}
+            {last.runs.length === 0 && !checking && !lost && (
+                <p className="lesson-terminal-note">Проверка ничего не запускала.</p>
+            )}
+            {last.runs.map((run, i) => {
+                const exit = run.ran === null ? null : exitOf(run.ran);
+                return (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the runs of a check only grow, in the order of the journal
+                    <div key={i} className="lesson-run">
+                        <div className="lesson-run-command">{`$ ${run.command.join(' ')}`}</div>
+                        {run.ran?.truncated && <div className="lesson-run-note">…</div>}
+                        {run.ran !== null && run.ran.output !== '' && (
+                            <pre className="lesson-run-output">{run.ran.output}</pre>
+                        )}
+                        {exit !== null && <div className="lesson-run-note">{exit}</div>}
+                    </div>
+                );
+            })}
         </section>
     );
 }

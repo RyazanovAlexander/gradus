@@ -36,7 +36,7 @@ const route: Route = {
     },
     nodes: [
         { node: 'goroutines', title: 'Горутины и планировщик' },
-        { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true },
+        { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true, known: 'said' },
         {
             node: 'design',
             title: 'Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании',
@@ -218,16 +218,69 @@ describe('CoursePage in the browser', () => {
         expect(
             within(section).getByText('Подтверждено делом: 0 · со слов: 1 · впереди: 2 узла и 1 крупная тема'),
         ).not.toBeNull();
-        for (const text of [
+        // The mockup's legend, and «проверено на глаз» after «подтверждено делом».
+        const legend = section.querySelector('.course-legend') as HTMLElement;
+        expect([...legend.children].map((item) => item.textContent)).toEqual([
             'подтверждено делом',
+            'проверено на глаз',
             'со слов, не проверено',
             'текущий',
             'не начат',
             'добавлен по вопросу или пробелу',
             'крупная тема',
-        ]) {
-            expect(within(section).getAllByText(text).length, text).toBeGreaterThan(0);
-        }
+        ]);
+        const swatch = (i: number) => getComputedStyle(legend.children[i]?.firstElementChild as HTMLElement);
+        expect(swatch(0).backgroundColor).toBe('rgb(242, 184, 102)');
+        expect([swatch(1).backgroundColor, swatch(1).borderTopStyle, swatch(1).borderTopColor]).toEqual([
+            'rgb(24, 27, 32)',
+            'solid',
+            'rgb(242, 184, 102)',
+        ]);
+    });
+
+    it('draws what verdicts made known of the nodes, and counts the nodes checked by eye only when there are any', async () => {
+        const known = (node: Route['nodes'][number]): Route['nodes'][number] =>
+            node.node === 'goroutines'
+                ? { ...node, known: 'proven' }
+                : node.node === 'sync'
+                  ? { ...node, known: 'judged' }
+                  : node;
+        renderPage({ readRoute: async () => ({ ...route, nodes: route.nodes.map(known) }) });
+        await screen.findByTitle('sync.Cond');
+        expect(
+            screen.getByText(
+                'Подтверждено делом: 1 · проверено на глаз: 1 · со слов: 0 · впереди: 1 узел и 1 крупная тема',
+            ),
+        ).not.toBeNull();
+        const proven = node('Горутины и планировщик');
+        expect(proven.textContent).toBe('Горутины и планировщикподтверждено делом');
+        const look = getComputedStyle(proven);
+        expect([look.backgroundColor, look.color]).toEqual(['rgb(242, 184, 102)', 'rgb(15, 17, 20)']);
+        expect(getComputedStyle(within(proven).getByText('подтверждено делом')).color).toBe('rgb(15, 17, 20)');
+        expect(proven.querySelector('svg path')?.getAttribute('d')).toBe('M3 8.5 L6.5 12 L13 4.5');
+        const judged = node('sync: Mutex, WaitGroup');
+        expect(judged.textContent).toBe('sync: Mutex, WaitGroupпроверено на глаз');
+        const eye = getComputedStyle(judged);
+        expect([eye.backgroundColor, eye.borderTopStyle, eye.borderTopWidth, eye.borderTopColor]).toEqual([
+            'rgb(24, 27, 32)',
+            'solid',
+            '2px',
+            'rgb(242, 184, 102)',
+        ]);
+        expect(getComputedStyle(within(judged).getByText('проверено на глаз')).color).toBe('rgb(242, 184, 102)');
+        expect(judged.querySelector('svg')).not.toBeNull();
+
+        // None checked by eye: the line is the mockup's.
+        cleanup();
+        renderPage({
+            readRoute: async () => ({
+                ...route,
+                nodes: route.nodes.map((node) => (node.node === 'goroutines' ? { ...node, known: 'proven' } : node)),
+            }),
+        });
+        expect(
+            await screen.findByText('Подтверждено делом: 1 · со слов: 1 · впереди: 1 узел и 1 крупная тема'),
+        ).not.toBeNull();
     });
 
     it('draws each node where the route puts it, in the look of its kind', async () => {

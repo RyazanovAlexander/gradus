@@ -164,3 +164,33 @@ export function isAnswered(
 ): widget is Extract<Widget, { name: 'ask_scale' } | { name: 'ask_choice' } | { name: 'ask_text' }> {
     return widget.name === 'ask_scale' || widget.name === 'ask_choice' || widget.name === 'ask_text';
 }
+
+/** The input of a run of the check, `run`, as internal/workspace/run.json shapes it: the command's arguments and its folder. */
+export type RunInput = { command: string[]; dir: string };
+
+/** The input of a verdict, `give_verdict`, as internal/lesson/give_verdict.json shapes it. */
+export type VerdictInput = { passed: boolean; runs: string[] };
+
+/** Not blank, and not longer than max code points, with no bound on whether two are the same. */
+const isEach = (value: unknown, most: number, max: number, min = 0): value is string[] =>
+    Array.isArray(value) && value.length >= min && value.length <= most && value.every((item) => isText(item, max));
+
+/** The input of a call of run, or null for one not of its shape, which gradus refuses and does not run. */
+export function runOf(input: unknown): RunInput | null {
+    return isObject(input) &&
+        keys(input, ['command', 'dir']) &&
+        isEach(input.command, 40, 400, 1) &&
+        isText(input.dir, 400)
+        ? { command: input.command, dir: input.dir }
+        : null;
+}
+
+/** The input of a call of give_verdict, or null for one not of its shape, which gradus refuses. */
+export function verdictOf(input: unknown): VerdictInput | null {
+    return isObject(input) &&
+        keys(input, ['passed', 'runs']) &&
+        typeof input.passed === 'boolean' &&
+        isEach(input.runs, 20, 40)
+        ? { passed: input.passed, runs: input.runs }
+        : null;
+}

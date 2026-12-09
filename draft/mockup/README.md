@@ -276,6 +276,11 @@ mockup does not draw, «проверено на глаз»: a verdict «верн
 judging, not by running. How it is drawn is a departure agreed with the
 owner when the course's page is built: decided on 2026-12-08, entry 32 —
 with the verdict, which gives it; until then the legend is the mockup's.
+Drawn since, with the check's screen: the background of «не начат», a solid
+amber border `#F2B866` of 2 px — «со слов» has a dashed one, «подтверждено
+делом» a fill — and an eye; in the legend after «подтверждено делом», and in
+the counts «проверено на глаз: N» after «Подтверждено делом» while N is more
+than 0.
 
 ### A lesson — `Course.dc.html`
 
@@ -303,13 +308,19 @@ decided that the learner writes code in their own editor. Its place on the
 lesson's page is a departure from this screen, decided with the owner when
 the lesson was built, on 2026-12-08, entry 32: the lesson's folder, its whole
 path with «Скопировать путь», «Откройте её в своём редакторе» and its files
-with their sizes; the terminal's place is empty until the check of a lesson
-is built. So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
+with their sizes; the terminal's place holds the runs of the lesson's last
+check — «$ command», its output as it is, with no colour, and its code of
+exit —, and nothing before the lesson is first checked (decided on
+2026-12-09, entry 32). So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
 «практика в IDE» of «Мои курсы» with no course says «практика в вашем
 редакторе», decided on 2026-12-08, entry 26. The widget of the
 lesson, «Проверить» and «Пропустить», and the chat beside it stand: entry 32
 decides what they record and call; the chat begins at the lesson, with
-«Весь разговор» over it.
+«Весь разговор» over it. The verdict, which this screen does not draw, is a
+card of the chat after the tutor's words: «Вердикт · проверено запуском» or
+«Вердикт · на глаз», «Верно» in amber or «Неверно» in red, and the runs it
+rests on; the lesson's card then says «Урок · пройден», or «Урок ·
+пропущен» after «Пропустить» (decided on 2026-12-08, entry 32).
 
 ### «Наборы» — `Kits.dc.html`
 
@@ -530,8 +541,9 @@ entry 7 holds.
       «Следующий урок — по маршруту».
 12. **Not drawn:**
     - the verdict after «Проверить», which entry 32 decides but does not
-      draw;
-    - the state «проверено на глаз» of a node (entry 32);
+      draw — drawn since by the owner's decision, a departure: "A lesson";
+    - the state «проверено на глаз» of a node (entry 32) — drawn since by
+      the owner's decision, a departure: "The states of a node";
     - the finish: how the tutor confirms that the goal is reached;
     - the dialog with context added;
     - «Настройки», the archive, the search and the sorting;

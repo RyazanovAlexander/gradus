@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { type Course, CourseNotFound, type Entry, type Route, ServerError, type StreamEvent, TutorBusy } from './api';
-import { Chat, type Send } from './Chat';
+import { Chat, type LessonAct, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
 import { Frame } from './Frame';
@@ -77,16 +77,29 @@ const renderChat = ({
     watch = stream().watch,
     readRoute = async () => noRoute,
     open = vi.fn(),
+    check = vi.fn<LessonAct>(),
+    skip = vi.fn<LessonAct>(),
 }: {
     read?: (id: string) => Promise<Course>;
     send?: Send;
     watch?: ReturnType<typeof stream>['watch'];
     readRoute?: (id: string) => Promise<Route>;
     open?: (path: string) => void;
+    check?: LessonAct;
+    skip?: LessonAct;
 } = {}) =>
     render(
         <Frame>
-            <Chat id={course.id} read={read} watch={watch} send={send} readRoute={readRoute} open={open} />
+            <Chat
+                id={course.id}
+                read={read}
+                watch={watch}
+                send={send}
+                readRoute={readRoute}
+                open={open}
+                check={check}
+                skip={skip}
+            />
         </Frame>,
     );
 
@@ -644,7 +657,7 @@ describe('Chat and the lessons', () => {
         begun: true,
     });
 
-    it('draws the open lesson as the mockup does: the node, the theory, the task, and the buttons muted', async () => {
+    it('draws the open lesson as the mockup does: the node, the theory, the task, and the buttons closed while the call runs', async () => {
         const s = stream();
         const readRoute = vi.fn(async () => openOn(8));
         renderChat({ watch: s.watch, readRoute });
@@ -693,6 +706,238 @@ describe('Chat and the lessons', () => {
         expect(within(card).getByRole('heading', { level: 2, name: lesson.title })).not.toBeNull();
         expect(within(card).queryByRole('button')).toBeNull();
     });
+
+    it('opens «Проверить» and «Пропустить» once the call ended, drawn as the mockup draws them', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const check = await within(card).findByRole('button', { name: 'Проверить' });
+        const skip = within(card).getByRole('button', { name: 'Пропустить' });
+        await vi.waitFor(() => expect(check.getAttribute('aria-disabled')).toBe('false'));
+        expect(skip.getAttribute('aria-disabled')).toBe('false');
+        expect([getComputedStyle(check).backgroundColor, getComputedStyle(check).color]).toEqual([
+            'rgb(242, 184, 102)',
+            'rgb(15, 17, 20)',
+        ]);
+        expect([getComputedStyle(skip).color, getComputedStyle(skip).backgroundColor]).toEqual([
+            'rgb(236, 238, 241)',
+            'rgba(0, 0, 0, 0)',
+        ]);
+    });
+
+    it('hands the solution in with «Проверить», says that the tutor checks it until its call ends, and draws the verdict', async () => {
+        const s = stream();
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        let route = openOn(8);
+        renderChat({ watch: s.watch, readRoute: async () => route, check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Проверить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        expect(await within(card).findByText('Тьютор проверяет решение…')).not.toBeNull();
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(isOpen()).toBe(false);
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+        );
+        expect(within(card).getByText('Тьютор проверяет решение…')).not.toBeNull();
+        // The verdict comes before the tutor's words, and is drawn after them.
+        await s.entries(
+            entry(
+                13,
+                'call.tool',
+                { call: 12, name: 'run', input: { command: ['go', 'test', '-race', './...'], dir: 'lessons/01' } },
+                'model',
+            ),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: 'Run run-0a: go test -race ./... exited with code 0, with no output.',
+                failed: false,
+            }),
+            entry(
+                15,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+                'model',
+            ),
+            entry(16, 'call.result', { call: 12, tool: 15, text: 'The verdict is kept', failed: false }),
+            entry(17, 'call.message', { call: 12, text: 'Гонки больше нет.' }, 'model'),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        const words = screen.getByText('Гонки больше нет.');
+        expect(words.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(verdict).getByText('Вердикт · проверено запуском')).not.toBeNull();
+        const right = within(verdict).getByText('Верно');
+        expect([getComputedStyle(right).color, getComputedStyle(right).fontSize]).toEqual([
+            'rgb(242, 184, 102)',
+            '28px',
+        ]);
+        const runs = within(verdict).getByRole('list', { name: 'Запуски' });
+        expect(runs.textContent).toBe('go test -race ./...код выхода 0');
+        // The call ends, the route is read again: the lesson is passed.
+        route = { ...openOn(8), lesson: null };
+        await s.entries(entry(18, 'call.ended', { call: 12, outcome: 'answered' }));
+        expect(await within(card).findByText('Урок · пройден')).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+    });
+
+    it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(
+                13,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-zz'] } },
+                'model',
+            ),
+            entry(14, 'call.result', { call: 12, tool: 13, text: 'No verdict is given', failed: true }),
+            entry(15, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: false, runs: [] } }, 'model'),
+            entry(16, 'call.result', { call: 12, tool: 15, text: 'The verdict is kept', failed: false }),
+            entry(17, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdicts = await screen.findAllByRole('region', { name: 'Вердикт' });
+        expect(verdicts).toHaveLength(1);
+        const verdict = verdicts[0] as HTMLElement;
+        expect(within(verdict).getByText('Вердикт · на глаз')).not.toBeNull();
+        expect(getComputedStyle(within(verdict).getByText('Неверно')).color).toBe('rgb(255, 155, 143)');
+        expect(within(verdict).queryByRole('list')).toBeNull();
+        // «Неверно» leaves the lesson open.
+        expect(within(screen.getByRole('region', { name: 'Урок' })).getByText('Урок · текущий узел')).not.toBeNull();
+    });
+
+    it('draws the verdict after the words the tutor is still writing, where it stays once they are written', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: false, runs: [] } }, 'model'),
+            entry(14, 'call.result', { call: 12, tool: 13, text: 'The verdict is kept', failed: false }),
+        );
+        await s.give({ kind: 'call', call: 12 }, { kind: 'delta', call: 12, text: 'Гонка осталась' });
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        const follows = (text: string) =>
+            Boolean(screen.getByText(text).compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(follows('Гонка осталась')).toBe(true);
+        await s.entries(entry(15, 'call.message', { call: 12, text: 'Гонка осталась в Value.' }, 'model'));
+        expect(follows('Гонка осталась в Value.')).toBe(true);
+    });
+
+    it('says that a lesson passed or skipped is no longer open before the route is read again', async () => {
+        const s = stream();
+        // The route the chat has still holds the lesson open.
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        await within(card).findByRole('button', { name: 'Проверить' });
+        await s.entries(entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'));
+        expect(await within(card).findByText('Урок · пропущен')).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+    });
+
+    it('takes «Проверить» whose answer was lost for sent once the stream gives it, and clears its failure', async () => {
+        const s = stream();
+        const check = vi.fn<LessonAct>(async () => {
+            throw new Error('the server answered 502');
+        });
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8), check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Проверить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        expect((await within(card).findByRole('alert')).textContent).toBe(
+            'Не удалось сдать решение. Попробуйте ещё раз.',
+        );
+        await s.entries(entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        await vi.waitFor(() => expect(within(card).queryByRole('alert')).toBeNull());
+        expect(within(card).getByText('Тьютор проверяет решение…')).not.toBeNull();
+    });
+
+    it('skips the lesson with «Пропустить», which then says it was skipped', async () => {
+        const s = stream();
+        const skip = vi.fn<LessonAct>(async () => entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'));
+        let route = openOn(8);
+        renderChat({ watch: s.watch, readRoute: async () => route, skip });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Пропустить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        // Skipping is no check.
+        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+        route = { ...openOn(8), lesson: null };
+        await s.entries(
+            entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        expect(await within(card).findByText('Урок · пропущен')).not.toBeNull();
+    });
+
+    for (const [name, act, said] of [
+        [
+            'Проверить',
+            'check',
+            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.',
+        ],
+        ['Пропустить', 'skip', 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'],
+    ] as const) {
+        it(`says why «${name}» was refused, reads the route again, and lets it be pressed again`, async () => {
+            const s = stream();
+            const refused = vi.fn<LessonAct>(async () => {
+                throw new TutorBusy(409, 'the lesson named is not the open one');
+            });
+            const readRoute = vi.fn(async () => openOn(8));
+            renderChat({ watch: s.watch, readRoute, [act]: refused });
+            await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+            await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+            await s.give({ kind: 'call', call: 0 });
+            const card = await screen.findByRole('region', { name: 'Урок' });
+            const button = await within(card).findByRole('button', { name });
+            await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+            const read = readRoute.mock.calls.length;
+            button.click();
+            expect((await within(card).findByRole('alert')).textContent).toBe(said);
+            await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(read + 1));
+            expect(button.getAttribute('aria-disabled')).toBe('false');
+            refused.mockRejectedValueOnce(new Error('the server answered 502'));
+            button.click();
+            await vi.waitFor(() =>
+                expect(within(card).getByRole('alert').textContent).toBe(
+                    act === 'check'
+                        ? 'Не удалось сдать решение. Попробуйте ещё раз.'
+                        : 'Не удалось пропустить урок. Попробуйте ещё раз.',
+                ),
+            );
+        });
+    }
 
     it('closes the field after an ask for a lesson, until the stream says what runs', async () => {
         const s = await opened();

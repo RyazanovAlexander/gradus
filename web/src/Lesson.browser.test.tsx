@@ -18,6 +18,7 @@ import {
     type StreamEvent,
     TutorBusy,
 } from './api';
+import type { LessonAct } from './Chat';
 import { Frame } from './Frame';
 import { type Copy, Lesson, type ReadFiles, sizeOf } from './Lesson';
 import css from './lesson.css?raw';
@@ -116,6 +117,7 @@ const renderLesson = ({
     readFiles = vi.fn<ReadFiles>(async () => files),
     ask = vi.fn(async () => entry(20, 'lesson.asked', {}, 'learner')),
     copy = vi.fn<Copy>(async () => {}),
+    check = vi.fn<LessonAct>(),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
@@ -123,6 +125,7 @@ const renderLesson = ({
     readFiles?: ReadFiles;
     ask?: (id: string) => Promise<Entry>;
     copy?: Copy;
+    check?: LessonAct;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -134,6 +137,7 @@ const renderLesson = ({
                 readFiles={readFiles}
                 ask={ask}
                 copy={copy}
+                check={check}
                 send={vi.fn()}
             />
         </Frame>,
@@ -363,6 +367,114 @@ describe('Lesson in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+});
+
+describe('Lesson, the check', () => {
+    const terminal = () => screen.queryByRole('region', { name: 'Терминал' });
+    const race = ['go', 'test', '-race', './...'];
+    const run = (seq: number, call: number, command = race): Entry =>
+        entry(seq, 'call.tool', { call, name: 'run', input: { command, dir: 'memory-race' } }, 'model');
+    const result = (seq: number, call: number, tool: number, text: string, failed = false): Entry =>
+        entry(seq, 'call.result', { call, tool, text, failed });
+
+    it('draws no terminal before the lesson is first checked', async () => {
+        await opened();
+        await within(folder()).findByText('counter.go');
+        expect(terminal()).toBeNull();
+    });
+
+    it('draws the runs of the check in the place of the terminal, as they come, as the mockup draws its terminal', async () => {
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        const s = await opened({ check });
+        const card = await within(chat() as HTMLElement).findByRole('region', { name: 'Урок' });
+        const button = within(card).getByRole('button', { name: 'Проверить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+        );
+        await s.give({ kind: 'call', call: 12 });
+        const box = await screen.findByRole('region', { name: 'Терминал' });
+        expect(within(box).getByText('Терминал')).not.toBeNull();
+        expect(within(box).getByText('Тьютор проверяет решение…')).not.toBeNull();
+        const look = getComputedStyle(box);
+        expect([look.backgroundColor, look.borderTopColor, look.fontSize, look.lineHeight]).toEqual([
+            'rgb(11, 13, 16)',
+            'rgb(47, 53, 62)',
+            '13px',
+            '20px',
+        ]);
+        // The terminal spans the main area at its foot.
+        const main = box.parentElement as HTMLElement;
+        expect(box.getBoundingClientRect().width).toBe(main.getBoundingClientRect().width);
+        expect(Math.round(box.getBoundingClientRect().bottom)).toBe(Math.round(main.getBoundingClientRect().bottom));
+        // A run still running: its command alone.
+        await s.entries(run(13, 12));
+        expect(within(box).queryByText('Тьютор проверяет решение…')).toBeNull();
+        expect(within(box).getByText('$ go test -race ./...')).not.toBeNull();
+        await s.entries(
+            result(
+                14,
+                12,
+                13,
+                'Run run-0a: go test -race ./... exited with code 1. Its output:\nWARNING: DATA RACE\n--- FAIL: TestCounterConcurrent\nFAIL',
+            ),
+            run(15, 12, ['go', 'vet', '.']),
+            result(16, 12, 15, 'go vet: refused', true),
+            run(17, 12, ['go', 'test', './...']),
+            result(
+                18,
+                12,
+                17,
+                'Run run-0b: go test ./... was killed at its limit of 2m0s. The last 65536 bytes of its output:\nok',
+            ),
+        );
+        expect(box.querySelector('pre')?.textContent).toBe('WARNING: DATA RACE\n--- FAIL: TestCounterConcurrent\nFAIL');
+        expect(within(box).getByText('код выхода 1')).not.toBeNull();
+        // A run gradus refused is no run.
+        expect(within(box).queryByText('$ go vet .')).toBeNull();
+        expect(within(box).getByText('$ go test ./...')).not.toBeNull();
+        expect(within(box).getByText('остановлен по пределу времени')).not.toBeNull();
+        expect(within(box).getByText('…')).not.toBeNull();
+        expect(getComputedStyle(within(box).getByText('код выхода 1')).color).toBe('rgb(163, 171, 182)');
+        await s.entries(entry(19, 'call.ended', { call: 12, outcome: 'answered' }));
+        // The runs stay once the call has ended, the lesson still open.
+        expect(within(box).getByText('$ go test -race ./...')).not.toBeNull();
+        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+    });
+
+    it('says when the check ran nothing, and draws the runs of the last check alone', async () => {
+        const s = await opened();
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            run(13, 12),
+            result(14, 12, 13, 'Run run-0a: go test -race ./... exited with code 1, with no output.'),
+            entry(15, 'call.ended', { call: 12, outcome: 'answered' }),
+            entry(16, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(17, 'call.started', { cause: 16 }),
+            entry(18, 'call.ended', { call: 17, outcome: 'answered' }),
+        );
+        const box = await screen.findByRole('region', { name: 'Терминал' });
+        expect(within(box).getByText('Проверка ничего не запускала.')).not.toBeNull();
+        expect(within(box).queryByText('$ go test -race ./...')).toBeNull();
+    });
+
+    it('does not say that the tutor checks once the stream is lost', async () => {
+        const s = await opened();
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+        );
+        const box = await screen.findByRole('region', { name: 'Терминал' });
+        expect(within(box).getByText('Тьютор проверяет решение…')).not.toBeNull();
+        await s.give({ kind: 'closed' });
+        expect(within(box).queryByText('Тьютор проверяет решение…')).toBeNull();
+        // Nor that the check ran nothing: what runs is not known.
+        expect(within(box).queryByText('Проверка ничего не запускала.')).toBeNull();
     });
 });
 

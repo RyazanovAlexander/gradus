@@ -5,15 +5,22 @@ import { describe, expect, it } from 'vitest';
 import type { Entry, StreamEvent } from './api';
 import {
     advice,
+    arranged,
     type Conversation,
     empty,
+    endOf,
+    exitOf,
     fromLesson,
     goalOf,
+    keptVerdict,
+    lastCheck,
     lessonOf,
     markOf,
     nameOf,
     quotaLine,
+    readRun,
     reduce,
+    runsOf,
 } from './conversation';
 
 const at = '2026-12-08T15:30:12.345+03:00';
@@ -466,5 +473,233 @@ describe('an ask for a lesson', () => {
         expect(run([{ kind: 'call', call: 6 }], asked).preparing).toBe(true);
         expect(run([{ kind: 'closed' }], asked).preparing).toBe(false);
         expect(run(answered).preparing).toBe(false);
+    });
+});
+
+describe('a check of a lesson', () => {
+    /** A lesson opened, 8, by the call 6, and its folder's solution handed in, 13, with the call it started, 14. */
+    const opened: StreamEvent[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        ...tool(7, 6, 'start_lesson', lesson),
+        entry(9, 'call.ended', { call: 6, outcome: 'answered' }),
+    ];
+    const checked: StreamEvent[] = [
+        ...opened,
+        entry(13, 'lesson.checked', { lesson: 7, files: [], omitted: [], more: 0 }, 'learner'),
+        entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+    ];
+    const race = ['go', 'test', '-race', './...'];
+    const ranRace = (seq: number, call: number, text: string, failed = false): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name: 'run', input: { command: race, dir: 'lessons/01' } }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text, failed }),
+    ];
+    const verdict = (seq: number, call: number, input: unknown, failed = false): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name: 'give_verdict', input }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'The verdict is kept', failed }),
+    ];
+
+    it('takes «Проверить» as a turn of the learner, not drawn, and checks until its call ends', () => {
+        const before = run(opened);
+        const state = run([entry(13, 'lesson.checked', { lesson: 7 }, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, checking: true });
+        expect(state.checks).toEqual([{ seq: 13, lesson: 7, call: null }]);
+        expect(state.items).toEqual(before.items);
+        const started = run([entry(14, 'call.started', { cause: 13 })], state);
+        expect(started.checks).toEqual([{ seq: 13, lesson: 7, call: 14 }]);
+        expect(started.checking).toBe(true);
+        expect(run([entry(20, 'call.ended', { call: 14, outcome: 'answered' })], started).checking).toBe(false);
+        expect(run([{ kind: 'call', call: 0 }], state).checking).toBe(false);
+        expect(run([{ kind: 'closed' }], started).checking).toBe(false);
+        // A call another turn caused is not the check's.
+        expect(run([entry(14, 'call.started', { cause: 12 })], state).checks).toEqual([
+            { seq: 13, lesson: 7, call: null },
+        ]);
+    });
+
+    it('takes «Пропустить» as a turn of the learner, not drawn, which ends the lesson skipped', () => {
+        const before = run(opened);
+        const state = run([entry(13, 'lesson.skipped', { lesson: 7 }, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, skipped: [7], checking: false });
+        expect(state.items).toEqual(before.items);
+        expect(endOf(state, 7)).toBe('skipped');
+        expect(endOf(before, 7)).toBe('closed');
+    });
+
+    it('keeps the runs of the tutor and what each gave, and leaves those refused out of the check', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'go: the command is not on the teacher’s list', true),
+            ...ranRace(
+                17,
+                14,
+                'Run run-0a1b: go test -race ./... exited with code 1. Its output:\nWARNING: DATA RACE\nFAIL',
+            ),
+            entry(
+                19,
+                'call.tool',
+                { call: 14, name: 'run', input: { command: ['go', 'vet', '.'], dir: 'lessons/01' } },
+                'model',
+            ),
+        ]);
+        expect(state.runs[15]).toMatchObject({ refused: true, ran: null });
+        expect(state.runs[17]).toEqual({
+            call: 14,
+            command: race,
+            dir: 'lessons/01',
+            refused: false,
+            ran: { id: 'run-0a1b', code: 1, killed: false, output: 'WARNING: DATA RACE\nFAIL', truncated: false },
+        });
+        const last = lastCheck(state, 7);
+        expect(last?.check).toEqual({ seq: 13, lesson: 7, call: 14 });
+        // The run still running is there, with nothing it gave yet.
+        expect(last?.runs.map((each) => [each.command.join(' '), each.ran?.code ?? null])).toEqual([
+            ['go test -race ./...', 1],
+            ['go vet .', null],
+        ]);
+        expect(lastCheck(state, 99)).toBeNull();
+        // A run's input not of its shape is no run.
+        const other = run(
+            [entry(21, 'call.tool', { call: 14, name: 'run', input: { command: [], dir: 'x' } }, 'model')],
+            state,
+        );
+        expect(other.runs[21]).toBeUndefined();
+    });
+
+    it('gives the runs of the last check of the lesson, not of an earlier one', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'Run run-01: go test -race ./... exited with code 1, with no output.'),
+            entry(17, 'call.ended', { call: 14, outcome: 'answered' }),
+            entry(18, 'lesson.checked', { lesson: 7 }, 'learner'),
+        ]);
+        expect(lastCheck(state, 7)).toEqual({ check: { seq: 18, lesson: 7, call: null }, runs: [] });
+        const again = run(
+            [
+                entry(19, 'call.started', { cause: 18 }),
+                ...ranRace(20, 19, 'Run run-02: go test -race ./... exited with code 0, with no output.'),
+            ],
+            state,
+        );
+        expect(lastCheck(again, 7)?.runs.map((each) => each.ran?.id)).toEqual(['run-02']);
+    });
+
+    it('reads what a run gave from its result', () => {
+        const ok = readRun(race, 'Run run-ff: go test -race ./... exited with code 0, with no output.');
+        expect(ok).toEqual({ id: 'run-ff', code: 0, killed: false, output: '', truncated: false });
+        const killed = readRun(
+            race,
+            'Run run-ff: go test -race ./... was killed at its limit of 2m0s. Its output:\nok',
+        );
+        expect(killed).toEqual({ id: 'run-ff', code: null, killed: true, output: 'ok', truncated: false });
+        const long = readRun(
+            race,
+            'Run run-ff: go test -race ./... exited with code 2. The last 65536 bytes of its output:\na\nb',
+        );
+        expect(long).toEqual({ id: 'run-ff', code: 2, killed: false, output: 'a\nb', truncated: true });
+        // A command whose words say what a result says is read by the command the call gave.
+        const odd = ['go', 'run', 'exited with code 9'];
+        expect(readRun(odd, 'Run run-ff: go run exited with code 9 exited with code -1, with no output.').code).toBe(
+            -1,
+        );
+        // Another shape is all output.
+        const other = { id: '', code: null, killed: false, output: 'something else', truncated: false };
+        expect(readRun(race, 'something else')).toEqual(other);
+        expect(readRun(race, 'Run run-ff: go vet exited with code 0')).toMatchObject({
+            id: '',
+            output: 'Run run-ff: go vet exited with code 0',
+        });
+        expect(readRun(race, 'Run run-ff: go test -race ./... ended')).toMatchObject({ id: '', code: null });
+        expect(exitOf(ok)).toBe('код выхода 0');
+        expect(exitOf(killed)).toBe('остановлен по пределу времени');
+        expect(exitOf(other)).toBeNull();
+    });
+
+    it('draws a verdict gradus kept in the turn of its call, on the open lesson, with the runs it names', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'Run run-0a: go test -race ./... exited with code 1. Its output:\nFAIL'),
+            ...ranRace(17, 14, 'Run run-0b: go test -race ./... exited with code 0, with no output.'),
+            ...verdict(19, 14, { passed: true, runs: ['run-0b', 'run-0a'] }),
+            entry(21, 'call.message', { call: 14, text: 'Теперь верно.' }, 'model'),
+        ]);
+        const kept = keptVerdict(state, 19);
+        expect(kept).toEqual({ call: 14, passed: true, runs: ['run-0b', 'run-0a'], kept: true, lesson: 7 });
+        expect(runsOf(state, kept ?? (null as never)).map((each) => each.ran?.id)).toEqual(['run-0b', 'run-0a']);
+        expect(state.passed).toEqual([7]);
+        expect(endOf(state, 7)).toBe('passed');
+        expect(state.items.at(-1)).toMatchObject({
+            kind: 'turn',
+            call: 14,
+            parts: [
+                { kind: 'verdict', seq: 19 },
+                { kind: 'text', seq: 21 },
+            ],
+        });
+    });
+
+    it('draws no verdict gradus refused, nor one not of its shape, and «неверно» passes no lesson', () => {
+        const refused = run([...checked, ...verdict(15, 14, { passed: true, runs: ['run-zz'] }, true)]);
+        expect(keptVerdict(refused, 15)).toBeNull();
+        expect(refused.passed).toEqual([]);
+        expect(refused.items).toEqual(run(checked).items);
+        const shapeless = run([...checked, ...verdict(15, 14, { passed: 'yes', runs: [] })]);
+        expect(shapeless.verdicts[15]).toBeUndefined();
+        const wrong = run([...checked, ...verdict(15, 14, { passed: false, runs: [] })]);
+        expect(keptVerdict(wrong, 15)).toMatchObject({ passed: false, runs: [], lesson: 7 });
+        expect(wrong.passed).toEqual([]);
+        expect(endOf(wrong, 7)).toBe('closed');
+        // A result given again changes nothing.
+        expect(
+            run([entry(17, 'call.result', { call: 14, tool: 15, text: 'again', failed: false })], wrong).items,
+        ).toEqual(wrong.items);
+        // With no lesson shown, a verdict is kept on none.
+        const none = run([...calling, ...verdict(3, 2, { passed: true, runs: [] })]);
+        expect(keptVerdict(none, 3)).toBeNull();
+    });
+
+    it('draws a verdict after the tutor’s words that follow it, up to the next card drawn', () => {
+        const text = (seq: number) => ({ kind: 'text' as const, seq, text: '' });
+        // The widget 5 is shown, the widget 7 refused: it draws nothing, and holds back no verdict.
+        const state = run([
+            ...calling,
+            ...tool(5, 2, 'ask_text', { title: 'Где?' }),
+            ...tool(7, 2, 'ask_text', { title: 'Почему?' }, true),
+        ]);
+        expect(
+            arranged(state, [
+                text(1),
+                { kind: 'verdict', seq: 2 },
+                text(3),
+                text(4),
+                { kind: 'widget', seq: 5 },
+                text(6),
+            ]),
+        ).toEqual([text(1), text(3), text(4), { kind: 'verdict', seq: 2 }, { kind: 'widget', seq: 5 }, text(6)]);
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }, { kind: 'widget', seq: 7 }, text(3)])).toEqual([
+            text(3),
+            { kind: 'verdict', seq: 2 },
+        ]);
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }, text(3)])).toEqual([text(3), { kind: 'verdict', seq: 2 }]);
+        expect(arranged(state, [text(1), { kind: 'verdict', seq: 2 }])).toEqual([text(1), { kind: 'verdict', seq: 2 }]);
+        // The message being written is the last words, seq 0, with the verdict after it.
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }], 'Пишу…')).toEqual([
+            { kind: 'text', seq: 0, text: 'Пишу…' },
+            { kind: 'verdict', seq: 2 },
+        ]);
+    });
+
+    it('names each run of a verdict once, and keeps the learner’s last «Проверить» or «Пропустить» of each lesson', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'Run run-0a: go test -race ./... exited with code 0, with no output.'),
+            ...verdict(17, 14, { passed: false, runs: ['run-0a', 'run-0a'] }),
+        ]);
+        const kept = keptVerdict(state, 17);
+        expect(kept).not.toBeNull();
+        expect(runsOf(state, kept ?? (null as never))).toHaveLength(1);
+        expect(state.handed).toEqual({ 7: 13 });
+        expect(run([entry(20, 'lesson.skipped', { lesson: 7 }, 'learner')], state).handed).toEqual({ 7: 20 });
     });
 });

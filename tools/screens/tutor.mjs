@@ -1,8 +1,9 @@
 // A tutor for the comparison of the chat, of the course's page and of the lesson with the mockup:
 // an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
 // widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
-// goal is confirmed, and opens the lesson of draft/mockup/Course.dc.html and answers the question in
-// it, one turn after another, by how many turns the learner has had. gradus calls
+// goal is confirmed, opens and checks by a run a lesson on each node the mockup draws «подтверждено
+// делом», then opens the lesson of draft/mockup/Course.dc.html and answers the question in it, one
+// turn after another, by how many turns the learner has had. gradus calls
 // it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
 // 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
 // same words and calls.
@@ -47,8 +48,9 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
  * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
- * the learner said of «sync: Mutex, WaitGroup» marks it «со слов»; the states the mockup draws from
- * verdicts and the lesson come with them.
+ * the learner said of «sync: Mutex, WaitGroup» marks it «со слов»; the nodes the mockup draws
+ * «подтверждено делом» are so once their lessons are checked by a run (PROVEN), and the lesson's
+ * node is «вы здесь».
  */
 export const ROUTE = {
     reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
@@ -148,6 +150,58 @@ ${LESSON.task}
 `,
 };
 
+/**
+ * The lessons on the nodes the mockup draws «подтверждено делом», each with a file of its task, which
+ * the tutor opens one after another before the mockup's lesson, and checks by a run of gofmt — fast,
+ * it builds nothing — with the verdict «верно» on it, so that the course's page draws them as the
+ * mockup does.
+ */
+export const PROVEN = [
+    { node: 'goroutines', title: 'Горутины и планировщик', dir: 'goroutines' },
+    { node: 'channels', title: 'Каналы и select', dir: 'channels' },
+    { node: 'context', title: 'context и отмена', dir: 'context' },
+].map(({ node, title, dir }) => ({
+    title,
+    lesson: { node, title: `Задача: ${title}`, dir, theory: `Теория: ${title}.`, task: `Задача: ${title}.` },
+    file: { path: `${dir}/${dir}.go`, content: `package ${dir}\n` },
+}));
+
+/** The tutor's words on a verdict, which the mockup does not draw. */
+export const VERDICT_WORDS = 'Решение верное: запуск это подтвердил.';
+
+/** The id of a run, as the result of run says it (internal/workspace/workspace.go). */
+export function runID(result) {
+    return /^Run (run-[0-9a-f]+):/.exec(result)?.[1] ?? null;
+}
+
+/**
+ * The turns of a lesson on a node of PROVEN: «Продолжить урок» opens it and writes its file;
+ * «Проверить» runs gofmt in its folder, and, given the run's result, gives the verdict «верно» that
+ * rests on it — with no id in the result, one judged, which the comparison then sees.
+ */
+function proven({ lesson, file }) {
+    return [
+        {
+            text: `Открываю урок «${lesson.title}».`,
+            calls: [
+                { name: 'start_lesson', input: lesson },
+                { name: 'write_file', input: file },
+            ],
+        },
+        {
+            text: '',
+            calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir: lesson.dir } }],
+            next: (result) => {
+                const id = runID(result);
+                return {
+                    text: VERDICT_WORDS,
+                    calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }],
+                };
+            },
+        },
+    ];
+}
+
 /** The tutor's words when it opens the lesson, the mockup's. */
 export const LESSON_OPENED =
     'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через time.Sleep.';
@@ -160,10 +214,11 @@ export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
 
 /**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
- * tools it calls after them. The first turn is the request, the second the answer to the scale, the
- * third the learner's message, the fourth the goal confirmed, which builds the route, the fifth
- * «Продолжить урок», which opens the lesson and writes its files, and the sixth the learner's
- * question in the lesson.
+ * tools it calls after them; and, for a turn with `next`, what it does once the results of those
+ * tools come back, given their text. The first turn is the request, the second the answer to the
+ * scale, the third the learner's message, the fourth the goal confirmed, which builds the route; then
+ * «Продолжить урок» and «Проверить» for each lesson of PROVEN; then «Продолжить урок», which opens
+ * the mockup's lesson and writes its files, and last the learner's question in the lesson.
  */
 export const TURNS = [
     {
@@ -184,6 +239,7 @@ export const TURNS = [
         ],
     },
     { text: ROUTE_BUILT, calls: [{ name: 'change_route', input: ROUTE }] },
+    ...PROVEN.flatMap(proven),
     {
         text: LESSON_OPENED,
         calls: [
@@ -233,10 +289,34 @@ export function chunks({ text, calls }, turn) {
 }
 
 /**
- * The server of the tutor. POST /v1/chat/completions answers the learner's turn, by the number of
- * the turns, `user`, in the request, as a stream of the format's chunks; once the results of its
- * tools come back, the last message `tool`, it ends its turn with no more words. A request of no
- * stream, or past the turns there are, is refused, 400; any other path is 404.
+ * What the tutor answers to the messages of a request: the turn of the learner's last, by the number
+ * of the turns, `user`; once the results of its tools come back — messages `tool` after it —, the
+ * turn's `next` given their text, the first time, or else the end of the turn, with no more words.
+ * Undefined past the turns there are.
+ */
+export function answerTo(messages) {
+    const turns = messages.filter((m) => m?.role === 'user').length;
+    const turn = TURNS[turns - 1];
+    if (turn === undefined) {
+        return undefined;
+    }
+    const last = messages.findLastIndex((m) => m?.role === 'user');
+    const after = messages.slice(last + 1);
+    const steps = after.filter((m) => m?.role === 'assistant').length;
+    if (steps === 0) {
+        return turn;
+    }
+    if (steps === 1 && turn.next && after.at(-1)?.role === 'tool') {
+        const results = after.slice(after.findLastIndex((m) => m?.role === 'assistant') + 1);
+        return turn.next(results.map((m) => m.content).join('\n'));
+    }
+    return { text: '', calls: [] };
+}
+
+/**
+ * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
+ * as a stream of the format's chunks. A request of no stream, with no turn of the learner, or past
+ * the turns there are, is refused, 400; any other path is 404.
  */
 export function createTutor() {
     return http.createServer(async (request, response) => {
@@ -257,9 +337,8 @@ export function createTutor() {
         }
         const messages = Array.isArray(body?.messages) ? body.messages : [];
         const turns = messages.filter((m) => m?.role === 'user').length;
-        const results = messages.at(-1)?.role === 'tool';
-        const turn = results ? { text: '', calls: [] } : TURNS[turns - 1];
-        if (body?.stream !== true || turns === 0 || turn === undefined) {
+        const turn = answerTo(messages);
+        if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(
                 JSON.stringify({ error: { message: `no answer to ${turns} turns of the learner, streamed` } }),
@@ -268,7 +347,8 @@ export function createTutor() {
         }
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
         const send = (data) => response.write(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
-        for (const each of chunks(turn, turns)) {
+        // The ids of the calls are of the turn and of its step: a step after results is another message.
+        for (const each of chunks(turn, `${turns}_${messages.length}`)) {
             send(each);
         }
         send('[DONE]');

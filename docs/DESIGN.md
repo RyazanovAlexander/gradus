@@ -175,8 +175,12 @@ The agent loop is the only place where the model runs.
   learner's editor, and the files the folder holds, beside the course's one
   chat from the lesson on, where the card of the lesson holds its theory, its
   task and the buttons «Проверить» and «Пропустить», which call the LLM, and
-  where a question is a message. «Продолжить урок» of the course's page
-  leads to it, and with no lesson open asks the LLM for one first.
+  where a question is a message. The verdict is a card of the chat — «Верно»
+  or «Неверно», and whether it was reached by running or by eye, with the
+  runs it rests on —, and the runs of the lesson's last check stand under
+  the folder, where the mockup draws a terminal. «Продолжить урок» of the
+  course's page leads to it, and with no lesson open asks the LLM for one
+  first.
 - **Editor**: any, the learner's own (entry 31 of the decision log). The
   learner edits files in the course's `workspace/`. There is no editor
   extension and no IDE in the browser: the lesson's page says where the

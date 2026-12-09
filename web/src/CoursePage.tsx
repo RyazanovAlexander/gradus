@@ -10,13 +10,16 @@
 // next by the route, and «Продолжить урок» asks it for one; a node added from another is «добавлен»,
 // since gradus does not know whether a gap or a question added it; the finish is «Финиш: что вы
 // будете уметь» with the abilities of the goal, one a line. The node of the open lesson is «вы
-// здесь», as the mockup draws it.
+// здесь», as the mockup draws it. What is known of the learner on a node is what gradus gives
+// (entry 32): «подтверждено делом» as the mockup draws it; «проверено на глаз», which it does not
+// draw, with a solid amber border and an eye, in the legend after «подтверждено делом» and in the
+// counts after it while there is any (the owner's decisions of 2026-12-08 and 2026-12-09).
 import { useEffect, useId, useRef, useState } from 'react';
 
 import './course.css';
 import { askLesson, type Course, CourseNotFound, type Entry, getCourse, getRoute, type Route, TutorBusy } from './api';
 import { type Box, counts, type Kind, layout } from './graph';
-import { AddedIcon, BackIcon, CurrentIcon, ForwardIcon, SaidIcon } from './icons';
+import { AddedIcon, BackIcon, CurrentIcon, EyeIcon, ForwardIcon, ProvenIcon, SaidIcon } from './icons';
 import { chatPath, coursesPath, lessonPath, type Open, openPage } from './paths';
 
 type State =
@@ -37,15 +40,21 @@ const replacePage: Open = (path) => window.location.replace(path);
 /** The words of a node of each kind under its title. */
 const said: Record<Kind, string> = {
     current: 'вы здесь',
+    proven: 'подтверждено делом',
+    judged: 'проверено на глаз',
     said: 'со слов, не проверено',
     added: 'добавлен',
     area: 'крупная тема',
     ahead: 'не начат',
 };
 
-/** The legend of the states, as the mockup draws it. */
+/**
+ * The legend of the states, as the mockup draws it, and «проверено на глаз», which it does not draw,
+ * after «подтверждено делом» (the owner's decision of 2026-12-08).
+ */
 const legend = [
-    ['done', 'подтверждено делом'],
+    ['proven', 'подтверждено делом'],
+    ['judged', 'проверено на глаз'],
     ['said', 'со слов, не проверено'],
     ['current', 'текущий'],
     ['ahead', 'не начат'],
@@ -219,6 +228,8 @@ function Node({ box }: { box: Box }) {
             title={node.title}
         >
             {kind === 'current' && <CurrentIcon />}
+            {kind === 'proven' && <ProvenIcon />}
+            {kind === 'judged' && <EyeIcon />}
             {kind === 'said' && <SaidIcon />}
             {kind === 'added' && <AddedIcon />}
             <span className="course-node-text">

@@ -125,6 +125,24 @@ export function ForwardIcon() {
     );
 }
 
+/** A check: a node of the route the learner proved by a run, «подтверждено делом». */
+export function ProvenIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M3 8.5 L6.5 12 L13 4.5" />
+        </svg>
+    );
+}
+
+/** An eye: a node of the route whose solution the tutor checked by reading it, «проверено на глаз». */
+export function EyeIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M1.5 8 C3.5 4.5 5.5 3.5 8 3.5 C10.5 3.5 12.5 4.5 14.5 8 C12.5 11.5 10.5 12.5 8 12.5 C5.5 12.5 3.5 11.5 1.5 8 Z M8 6 A2 2 0 1 0 8 10 A2 2 0 1 0 8 6 Z" />
+        </svg>
+    );
+}
+
 /** A speech bubble: a node of the route covered by the learner's words, «со слов». */
 export function SaidIcon() {
     return (

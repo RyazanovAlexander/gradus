@@ -3,7 +3,7 @@
 // to a scale, a choice and a free text.
 import { describe, expect, it } from 'vitest';
 
-import { answerOf, isAnswered, type Widget, widgetOf } from './widget';
+import { answerOf, isAnswered, runOf, verdictOf, type Widget, widgetOf } from './widget';
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
@@ -95,5 +95,44 @@ describe('answerOf', () => {
         expect(isAnswered(asked('ask_text', { title: 'Где?' }))).toBe(true);
         expect(isAnswered(asked('draft_goal', goal))).toBe(false);
         expect(isAnswered(asked('offer_replies', { replies: ['Да'] }))).toBe(false);
+    });
+});
+
+describe('runOf and verdictOf', () => {
+    it('read the input of run as internal/workspace/run.json shapes it', () => {
+        const run = { command: ['go', 'test', '-race', './...'], dir: 'lessons/01' };
+        expect(runOf(run)).toEqual(run);
+        for (const input of [
+            null,
+            { command: [], dir: 'a' },
+            { command: ['go', ' '], dir: 'a' },
+            { command: ['go'], dir: ' ' },
+            { command: ['go'] },
+            { command: 'go', dir: 'a' },
+            { command: ['go'], dir: 'a', env: [] },
+            { command: Array.from({ length: 41 }, () => 'x'), dir: 'a' },
+            { command: ['x'.repeat(401)], dir: 'a' },
+        ]) {
+            expect(runOf(input), JSON.stringify(input)).toBeNull();
+        }
+        // Arguments may repeat, as a command's do.
+        expect(runOf({ command: ['go', 'go'], dir: 'a' })).not.toBeNull();
+    });
+
+    it('read the input of give_verdict as internal/lesson/give_verdict.json shapes it', () => {
+        expect(verdictOf({ passed: true, runs: ['run-0a'] })).toEqual({ passed: true, runs: ['run-0a'] });
+        expect(verdictOf({ passed: false, runs: [] })).toEqual({ passed: false, runs: [] });
+        for (const input of [
+            null,
+            { passed: 'yes', runs: [] },
+            { passed: true },
+            { runs: [] },
+            { passed: true, runs: [' '] },
+            { passed: true, runs: ['x'.repeat(41)] },
+            { passed: true, runs: Array.from({ length: 21 }, (_, i) => `run-${i}`) },
+            { passed: true, runs: [], mark: 'executed' },
+        ]) {
+            expect(verdictOf(input), JSON.stringify(input)).toBeNull();
+        }
     });
 });

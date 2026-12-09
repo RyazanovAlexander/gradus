@@ -8,7 +8,7 @@
 // entry as it is written, the message the model is writing piece by piece, and the share of the
 // learner's subscription, which only Claude Code reports. A turn of the tutor is all that one call
 // of the model said and showed, its messages and the cards of its widgets and of its lessons in the
-// order of the journal (Widgets.tsx). The field, the cards' sending and the ready replies are closed
+// order of the journal (Widgets.tsx), a verdict after the tutor's words. The field, the cards' sending and the ready replies are closed
 // while a call runs; a call that ended without an answer is followed by a line of what to do about
 // it. The tutor's text is drawn as text, its line breaks kept: how its Markdown is drawn is not
 // decided yet (entry 24).
@@ -28,6 +28,7 @@ import {
     answerWidget,
     type Course,
     CourseNotFound,
+    checkLesson,
     confirmGoal,
     type Entry,
     getCourse,
@@ -35,25 +36,30 @@ import {
     type Route,
     ServerError,
     sendMessage,
+    skipLesson,
     TutorBusy,
     type Watch,
     watchCourse,
 } from './api';
 import {
     advice,
+    arranged,
     type Conversation,
     empty,
+    endOf,
     goalOf,
     type Item,
+    keptVerdict,
     lessonOf,
     markOf,
     nameOf,
     quotaLine,
     reduce,
+    runsOf,
 } from './conversation';
 import { SendIcon, SendSmallIcon } from './icons';
 import { coursePath, type Open, openPage } from './paths';
-import { AnswerCard, GoalCard, LessonCard } from './Widgets';
+import { AnswerCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
 /** The course as the screen has it: loading, read, not there, or not read. */
@@ -77,6 +83,12 @@ export type Confirm = (id: string, tool: number) => Promise<Entry>;
 
 /** Reads the route of the course with the id; by default from gradus's server. */
 export type ReadRoute = (id: string) => Promise<Route>;
+
+/**
+ * Hands in the solution of the lesson, by the seq of the call of start_lesson that opened it, or
+ * skips it, in the course with the id; by default to gradus's server.
+ */
+export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
 
 /** What «Изменить» of «Цель курса» opens the field with. */
 export const AMEND = 'Изменить в цели: ';
@@ -160,6 +172,8 @@ export function Chat({
     confirm = confirmGoal,
     readRoute = getRoute,
     open = openPage,
+    check = checkLesson,
+    skip = skipLesson,
 }: {
     id: string;
     read?: Read;
@@ -169,9 +183,14 @@ export function Chat({
     confirm?: Confirm;
     readRoute?: ReadRoute;
     open?: Open;
+    check?: LessonAct;
+    skip?: LessonAct;
 }) {
     const { state, conversation, lost } = useCourse(id, read, watch);
-    const route = useRoute(id, readRoute, conversation);
+    // Each refusal of «Проверить» or «Пропустить» reads the route again: the lesson may have been
+    // replaced or closed since.
+    const [stale, setStale] = useState(0);
+    const route = useRoute(id, readRoute, conversation, stale);
 
     // Whether the course had a route when the chat was opened, as the first read says: null until it
     // is known, or if it could not be read. A chat with one leads to the course's page; a chat not
@@ -211,6 +230,9 @@ export function Chat({
                 send={send}
                 answer={answer}
                 confirm={confirm}
+                check={check}
+                skip={skip}
+                stale={() => setStale((n) => n + 1)}
             >
                 {state.kind === 'missing' && <p className="chat-note">Курс не найден.</p>}
                 {state.kind === 'failed' && (
@@ -227,7 +249,8 @@ export function Chat({
  * The column of the conversation and the field under it. On the chat's page it follows the window;
  * `side`, beside the lesson, it scrolls in a box of its own, drawn as draft/mockup/Course.dc.html
  * draws the chat there. `from` is the first item drawn — the lesson's screen begins at the lesson —,
- * and `children` stand over the items.
+ * and `children` stand over the items. `stale` is called when the server refused what the screen
+ * asked of a lesson, so that the route is read again.
  */
 export function ChatColumn({
     id,
@@ -238,6 +261,9 @@ export function ChatColumn({
     send,
     answer,
     confirm,
+    check,
+    skip,
+    stale,
     from = 0,
     side = false,
     children,
@@ -250,6 +276,9 @@ export function ChatColumn({
     send: Send;
     answer: AnswerWidget;
     confirm: Confirm;
+    check: LessonAct;
+    skip: LessonAct;
+    stale: () => void;
     from?: number;
     side?: boolean;
     children?: ReactNode;
@@ -372,7 +401,8 @@ export function ChatColumn({
     };
 
     /**
-     * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal —:
+     * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal,
+     * a solution handed in, a lesson skipped —:
      * the field waits for it to be written, and then for the call it starts.
      */
     const calling = async (write: () => Promise<Entry>) => {
@@ -407,10 +437,12 @@ export function ChatColumn({
     const writingAlone = writing !== null && !(last?.kind === 'turn' && last.call === writing.call);
 
     const turn = (item: Extract<Item, { kind: 'turn' }>) => {
-        const parts = item.parts.flatMap((part) => {
+        // The message being written is the turn's last words, seq 0, with the verdicts after it.
+        const growing = writing !== null && writing.call === item.call && item === last ? writing.text : null;
+        const parts = arranged(conversation, item.parts, growing).flatMap((part) => {
             if (part.kind === 'text') {
                 return [
-                    <div key={part.seq} className="chat-tutor">
+                    <div key={part.seq === 0 ? 'writing' : part.seq} className="chat-tutor">
                         {part.text}
                     </div>,
                 ];
@@ -422,16 +454,12 @@ export function ChatColumn({
                 answer: answerTo(part.seq),
                 confirm: () => calling(() => confirm(id, part.seq)),
                 amend,
+                check: () => calling(() => check(id, part.seq)),
+                skip: () => calling(() => skip(id, part.seq)),
+                stale,
             });
             return card === null ? [] : [card];
         });
-        if (writing !== null && writing.call === item.call && item === last) {
-            parts.push(
-                <div key="writing" className="chat-tutor">
-                    {writing.text}
-                </div>,
-            );
-        }
         // A turn whose widgets were not shown draws nothing, not even its place in the column.
         return parts.length === 0 ? null : (
             <div key={item.seq} className="chat-turn">
@@ -548,8 +576,15 @@ function drawCard(
         answer: (answer: Answer) => Promise<Entry>;
         confirm: () => Promise<Entry>;
         amend: () => void;
+        check: () => Promise<Entry>;
+        skip: () => Promise<Entry>;
+        stale: () => void;
     },
 ) {
+    const verdict = keptVerdict(conversation, seq);
+    if (verdict !== null) {
+        return <VerdictCard key={seq} verdict={verdict} runs={runsOf(conversation, verdict)} />;
+    }
     const shown = conversation.widgets[seq];
     if (shown === undefined || !shown.shown || shown.widget === null) {
         return null;
@@ -561,12 +596,22 @@ function drawCard(
     if (lesson !== null) {
         // The node's title as the route names it; a node removed since names the lesson by its task.
         const node = on.route?.nodes.find((each) => each.node === lesson.node);
+        // A lesson passed or skipped is not open, though the route read before says it is.
+        const end = endOf(conversation, seq);
         return (
             <LessonCard
                 key={seq}
                 lesson={lesson}
                 title={node?.title ?? lesson.title}
-                open={on.route?.lesson?.seq === seq}
+                open={on.route?.lesson?.seq === seq && end === 'closed'}
+                end={end}
+                last={on.last}
+                closed={on.closed}
+                checking={conversation.checking}
+                handed={conversation.handed[seq] ?? 0}
+                check={on.check}
+                skip={on.skip}
+                stale={on.stale}
             />
         );
     }

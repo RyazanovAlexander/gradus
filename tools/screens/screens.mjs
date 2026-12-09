@@ -8,7 +8,9 @@
 // tutor.mjs, an OpenAI-compatible API that answers with the mockup's words and calls its tools for
 // the mockup's widgets, and the learner's words and answers are given as the mockup has them; once
 // the goal is confirmed, the tutor builds the mockup's route, and the chat opens the course's page;
-// «Продолжить урок» there has the tutor open the mockup's lesson and write its files. Each screen
+// «Продолжить урок» there has the tutor open a lesson on each node the mockup draws «подтверждено
+// делом», which «Проверить» has it check by a run, and then the mockup's lesson, whose files it
+// writes. Each screen
 // is drawn by a gradus of its own, so that the courses one makes are not seen on another.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
@@ -38,6 +40,7 @@ import {
     LESSON_REPLIES,
     MESSAGE,
     MODEL,
+    PROVEN,
     QUESTION,
     REPLIES,
     serveTutor,
@@ -280,9 +283,11 @@ async function route(page, url) {
 }
 
 /**
- * The route built, then «Продолжить урок» on the course's page: the tutor opens the mockup's lesson
- * and writes its files, and the lesson's screen comes; then the learner's question in the chat beside
- * it, and the tutor's answer and ready replies. Returns the whole path of the lesson's folder.
+ * The route built, then «Продолжить урок» on the course's page, and the lesson's screen comes: the
+ * tutor opens a lesson on each node of PROVEN in turn, which «Проверить» has it check by a run and
+ * close with the verdict «верно», and «Продолжить урок» of the screen asks for the next; last the
+ * mockup's lesson, whose files the tutor writes; then the learner's question in the chat beside it,
+ * and the tutor's answer and ready replies. Returns the whole path of the lesson's folder.
  */
 async function lesson(page, url) {
     await route(page, url);
@@ -291,8 +296,18 @@ async function lesson(page, url) {
         .getByRole('button', { name: 'Продолжить урок', exact: true })
         .click();
     await page.waitForURL(/\/courses\/[^/]+\/lesson$/);
-    await page.getByRole('list', { name: 'Файлы урока' }).waitFor();
     const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
+    for (const { title } of PROVEN) {
+        await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+        await chat.locator('section[aria-label="Урок"] button[aria-disabled="false"]').first().waitFor();
+        await chat.getByRole('button', { name: 'Проверить', exact: true }).click();
+        await chat.getByRole('region', { name: 'Вердикт' }).getByText('Вердикт · проверено запуском').waitFor();
+        const closed = page.getByRole('region', { name: 'Урок не открыт' });
+        await closed.waitFor();
+        await closed.getByRole('button', { name: 'Продолжить урок', exact: true }).click();
+    }
+    await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
+    await page.getByRole('list', { name: 'Файлы урока' }).waitFor();
     await chat.locator('input[aria-disabled="false"]').waitFor();
     const field = chat.getByLabel(MESSAGE_FIELD, { exact: true });
     await field.fill(QUESTION);
@@ -308,9 +323,6 @@ async function lesson(page, url) {
     );
 }
 
-/** The nodes the mockup draws «подтверждено делом», which verdicts give. */
-const PROVEN = ['Горутины и планировщик', 'Каналы и select', 'context и отмена'];
-
 /** Sets the text of the element `selector` finds in the page to `text`. */
 const say = (selector, text) => async (page) => {
     await page.locator(selector).evaluate((element, said) => {
@@ -325,8 +337,8 @@ const say = (selector, text) => async (page) => {
  *
  * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: «Наборы»
  * on the rail, as on the other screens; the course's name the subject of the goal; the goal its
- * «зачем» as it is; «Чат с тьютором» under it; the nodes that verdicts make «подтверждено делом»
- * drawn as nodes ahead, and counted so; a title too long for its node cut at its end, on one line —
+ * «зачем» as it is; «Чат с тьютором» under it; «проверено на глаз» in the legend after «подтверждено
+ * делом» — a state the mockup does not draw —; a title too long for its node cut at its end, on one line —
  * the mockup's fit in its font, Inter, and two of them not in the system's —; «добавлен» on a node
  * added from another; no arrow to the finish from a node another builds on; the finish with the
  * abilities of the goal, one a line.
@@ -379,28 +391,23 @@ export const PAGE = {
             },
         },
         {
-            name: 'the nodes of verdicts drawn as nodes ahead, and counted so',
+            name: '«проверено на глаз» in the legend after «подтверждено делом»',
             seen: 'the page',
-            step: async (page, titles) => {
-                await page.locator('section[aria-label="Маршрут курса"]').evaluate((route, proven) => {
-                    for (const title of route.querySelectorAll('b')) {
-                        if (!proven.includes(title.textContent)) {
-                            continue;
-                        }
-                        const node = title.closest('div');
-                        node.querySelector('svg')?.remove();
-                        node.style.background = '#181B20';
-                        node.style.color = '#ECEEF1';
-                        node.style.border = '1px solid #6B7480';
-                        const state = title.parentElement.lastElementChild;
-                        state.textContent = 'не начат';
-                        state.style.color = '#A3ABB6';
-                    }
-                    route.querySelector('h2 + div').textContent =
-                        'Подтверждено делом: 0 · со слов: 1 · впереди: 5 узлов и 2 крупные темы';
-                }, titles);
+            step: async (page) => {
+                // The legend's, the first: the nodes' come after it.
+                await page
+                    .getByText('подтверждено делом', { exact: true })
+                    .first()
+                    .evaluate((text) => {
+                        const item = text.parentElement;
+                        const judged = item.cloneNode(true);
+                        judged.lastElementChild.textContent = 'проверено на глаз';
+                        const swatch = judged.firstElementChild;
+                        swatch.style.background = '#181B20';
+                        swatch.style.border = '2px solid #F2B866';
+                        item.after(judged);
+                    });
             },
-            arg: PROVEN,
         },
         {
             name: 'a title too long for its node cut at its end, on one line',
@@ -664,8 +671,10 @@ const FOLDER = Object.entries(FILES)
  * Its departures (DECISIONS.md, entries 26, 31 and 32), each a style or a step over the mockup:
  * «Наборы» on the rail, as on the other screens; the course's name the subject of the goal; the
  * lesson's folder in place of the IDE — its label, its whole path, «Скопировать путь», «Откройте её в
- * своём редакторе» and its files with their sizes —, and nothing in place of the terminal;
- * «Проверить» and «Пропустить» muted until the check of a lesson is built; the chat held to the
+ * своём редакторе» and its files with their sizes —, and nothing in place of the terminal until the
+ * lesson is first checked — the terminal's place then holds the runs of its last check, which the
+ * mockup does not draw with the verdict that follows them, and which the browser's tests hold —;
+ * the chat held to the
  * window, its conversation scrolled to its end in a box of its own and the field under it, as the
  * field of the chat's page stays at the bottom of the window — the conversation, in the system's
  * font, is taller than the mockup's window —, a step; «Отправить» muted while the field is empty, as
@@ -712,7 +721,7 @@ export const LESSON = {
             arg: GOAL.subject,
         },
         {
-            name: 'the lesson’s folder in place of the IDE, and nothing in place of the terminal',
+            name: 'the lesson’s folder in place of the IDE, and nothing in place of the terminal before a check',
             seen: 'the lesson',
             step: async (page) => {
                 await page.locator('section[aria-label="IDE в браузере"]').evaluate(
@@ -776,11 +785,6 @@ export const LESSON = {
                     [LESSON.folder, FOLDER],
                 );
             },
-        },
-        {
-            name: '«Проверить» and «Пропустить» muted until the check is built',
-            seen: 'the lesson',
-            css: 'section[aria-label="Урок"] button:first-child { background: #23272e !important; color: #a3abb6 !important; } section[aria-label="Урок"] button:last-child { color: #a3abb6 !important; }',
         },
         {
             name: 'the chat held to the window, scrolled in its own box to its end, the field under it',

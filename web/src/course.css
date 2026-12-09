@@ -195,8 +195,13 @@
     border-radius: 4px;
 }
 
-.course-swatch-done {
+.course-swatch-proven {
     background: var(--accent);
+}
+
+.course-swatch-judged {
+    background: var(--surface);
+    border: 2px solid var(--accent);
 }
 
 .course-swatch-said {
@@ -299,6 +304,35 @@
 .course-node-ahead {
     background: var(--surface);
     border: 1px solid #6b7480;
+}
+
+/* «подтверждено делом»: filled amber, as the mockup draws it. */
+.course-node-proven {
+    background: var(--accent);
+    color: #0f1114;
+}
+
+.course-node-proven .course-node-state {
+    color: #0f1114;
+}
+
+.course-node-proven .icon-node {
+    stroke: #0f1114;
+}
+
+/* «проверено на глаз», which the mockup does not draw: the background of a node ahead and a solid
+   amber border, where «со слов» has a dashed one (the owner's decision of 2026-12-08). */
+.course-node-judged {
+    background: var(--surface);
+    border: 2px solid var(--accent);
+}
+
+.course-node-judged .course-node-state {
+    color: var(--accent);
+}
+
+.course-node-judged .icon-node {
+    stroke: var(--accent);
 }
 
 .course-node-said {

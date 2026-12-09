@@ -6,6 +6,7 @@ import {
     answerWidget,
     askLesson,
     CourseNotFound,
+    checkLesson,
     confirmGoal,
     createCourse,
     getCourse,
@@ -16,6 +17,7 @@ import {
     ServerError,
     type StreamEvent,
     sendMessage,
+    skipLesson,
     TutorBusy,
     watchCourse,
 } from './api';
@@ -67,8 +69,9 @@ describe('getRoute', () => {
     const route = {
         goal: { subject: 'Go', why: 'Собеседование', term: 'T', finish: ['Нахожу гонку'] },
         nodes: [
-            { node: 'a', title: 'Горутины', said: true },
-            { node: 'b', title: 'Паттерны', area: true, after: ['a'] },
+            { node: 'a', title: 'Горутины', said: true, known: 'said' },
+            { node: 'b', title: 'Паттерны', area: true, after: ['a'], known: 'proven' },
+            { node: 'd', title: 'Утечки', known: 'judged' },
             { node: 'c', title: 'sync.Cond', after: ['a'], from: 'a' },
         ],
         lesson: {
@@ -104,6 +107,8 @@ describe('getRoute', () => {
             { goal: null, nodes: [{ node: 'a', title: 'A', after: 'b' }] },
             { goal: null, nodes: [{ node: 'a', title: 'A', from: 1 }] },
             { goal: null, nodes: [{ node: 'a', title: 'A', said: 1 }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', known: 'executed' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', known: 1 }] },
             { goal: null, nodes: [], lesson: null },
             { goal: null, nodes: [], begun: false },
             { goal: null, nodes: [], lesson: { ...route.lesson, seq: '12' }, begun: true },
@@ -372,6 +377,28 @@ describe('askLesson', () => {
         });
         answer(409, { error: 'a lesson is open' });
         await expect(askLesson('x')).rejects.toBeInstanceOf(TutorBusy);
+    });
+});
+
+describe('checkLesson and skipLesson', () => {
+    it('post the lesson to the course and return the entry written, and say a refusal as a message does', async () => {
+        for (const [act, path, type] of [
+            [checkLesson, 'lesson/check', 'lesson.checked'],
+            [skipLesson, 'lesson/skip', 'lesson.skipped'],
+        ] as const) {
+            const written = { seq: 14, at: '2026-12-08T15:31:00.000+03:00', by: 'learner', type, data: { lesson: 12 } };
+            const fetch = answer(201, written);
+            await expect(act('../x', 12)).resolves.toEqual(written);
+            expect(fetch).toHaveBeenCalledWith(`/api/courses/..%2Fx/${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{"lesson":12}',
+            });
+            answer(409, { error: 'the lesson named is not the open one' });
+            await expect(act('x', 12)).rejects.toBeInstanceOf(TutorBusy);
+            answer(400, { error: 'no lesson named' });
+            await expect(act('x', 12)).rejects.toMatchObject({ status: 400, message: 'no lesson named' });
+        }
     });
 });
 

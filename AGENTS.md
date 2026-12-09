@@ -47,10 +47,12 @@ embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, with the cards of the tutor's widgets, of
-its lessons and its ready replies, sends the learner's messages and answers,
-and confirms the course's goal; the page of a course with a route, its goal,
-the block of its lesson with «Продолжить урок» and the graph of its route;
-the lesson, its folder and its files beside the chat from the lesson on; and
+its lessons, of its verdicts and its ready replies, sends the learner's
+messages and answers, confirms the course's goal, and hands a lesson in with
+«Проверить» or skips it; the page of a course with a route, its goal, the
+block of its lesson with «Продолжить урок» and the graph of its route, with
+what is known of each node; the lesson, its folder, its files and the runs
+of its last check beside the chat from the lesson on; and
 «Мои курсы», the list of the courses, and with none what a course is.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
@@ -59,7 +61,8 @@ check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page and of the lesson with the mockup by snapshots,
 with a tutor of its own that answers in the mockup's words and widgets,
-builds its route and opens its lesson, which leaves what differs in
+builds its route, opens lessons and checks them by a run, and opens its
+lesson, which leaves what differs in
 `.screens/`. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 

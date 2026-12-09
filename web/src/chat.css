@@ -563,6 +563,63 @@
     cursor: default;
 }
 
+.chat-lesson-checking {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+/*
+ * The card of a verdict, which the mockup does not draw (the owner's decision of 2026-12-08): its
+ * mark as the lesson's, «Верно» in the amber of what was proven, «Неверно» in the red of the
+ * mockup's FAIL, and the runs it rests on in the terminal's font.
+ */
+.chat-verdict {
+    padding: 16px;
+    gap: 8px;
+}
+
+.chat-verdict-word {
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 600;
+}
+
+.chat-verdict-right {
+    color: var(--accent);
+}
+
+.chat-verdict-wrong {
+    color: #ff9b8f;
+}
+
+.chat-verdict-runs {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-verdict-run {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.chat-verdict-command {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+
+.chat-verdict-exit {
+    color: var(--text-secondary);
+}
+
 /*
  * The chat beside the lesson, as draft/mockup/Course.dc.html draws it: a narrower column on the
  * surface of the panel, its items 18 px apart, the learner's bubble and the field smaller than on

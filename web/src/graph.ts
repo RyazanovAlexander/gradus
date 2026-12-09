@@ -24,17 +24,18 @@ const HEIGHT = 64;
 
 /**
  * How a node is drawn, from what the projection keeps of it: the current node — the open lesson's —
- * over all else, as the mockup draws «вы здесь»; then what is known of the learner on it, then where
- * it came from, then its size. A verdict comes with the check of the lesson.
+ * over all else, as the mockup draws «вы здесь»; then what is known of the learner on it, as gradus
+ * gives it — «подтверждено делом», «проверено на глаз», «со слов» —, then where it came from, then
+ * its size.
  */
-export type Kind = 'current' | 'said' | 'added' | 'area' | 'ahead';
+export type Kind = 'current' | 'proven' | 'judged' | 'said' | 'added' | 'area' | 'ahead';
 
 export function kindOf(node: RouteNode, current: string | null = null): Kind {
     if (node.node === current) {
         return 'current';
     }
-    if (node.said) {
-        return 'said';
+    if (node.known !== undefined) {
+        return node.known;
     }
     if (node.from) {
         return 'added';
@@ -334,13 +335,15 @@ export function counted(n: number, one: string, few: string, many: string): stri
 }
 
 /**
- * The line of counts over the graph: what the learner proved, what they said, and what is ahead,
- * nodes and large topics apart, each node counted as it is drawn; the current node is in none, as
- * the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
+ * The line of counts over the graph: what the learner proved, what was checked by eye — only when
+ * there is any, by the owner's decision —, what they said, and what is ahead, nodes and large topics
+ * apart, each node counted as it is drawn; the current node is in none, as the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
  * (draft/mockup/README.md, "The course's page").
  */
 export function counts(nodes: RouteNode[], current: string | null = null): string {
     const kinds = nodes.map((node) => kindOf(node, current));
+    const proven = kinds.filter((kind) => kind === 'proven').length;
+    const judged = kinds.filter((kind) => kind === 'judged').length;
     const said = kinds.filter((kind) => kind === 'said').length;
     const ahead = kinds.filter((kind) => kind === 'ahead' || kind === 'added').length;
     const areas = kinds.filter((kind) => kind === 'area').length;
@@ -348,6 +351,7 @@ export function counts(nodes: RouteNode[], current: string | null = null): strin
         ahead > 0 ? counted(ahead, 'узел', 'узла', 'узлов') : '',
         areas > 0 ? counted(areas, 'крупная тема', 'крупные темы', 'крупных тем') : '',
     ].filter((part) => part !== '');
-    const line = `Подтверждено делом: 0 · со слов: ${said}`;
+    const eye = judged > 0 ? ` · проверено на глаз: ${judged}` : '';
+    const line = `Подтверждено делом: ${proven}${eye} · со слов: ${said}`;
     return parts.length === 0 ? line : `${line} · впереди: ${parts.join(' и ')}`;
 }

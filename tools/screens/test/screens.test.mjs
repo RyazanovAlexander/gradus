@@ -30,7 +30,21 @@ import {
     steps,
     style,
 } from '../screens.mjs';
-import { ANSWER_TO_SCALE, ANSWERS, CHOSEN, MODEL, pieces, STEPS, serveTutor, TOPICS, TURNS } from '../tutor.mjs';
+import {
+    ANSWER_TO_SCALE,
+    ANSWERS,
+    answerTo,
+    CHOSEN,
+    MODEL,
+    PROVEN,
+    pieces,
+    runID,
+    STEPS,
+    serveTutor,
+    TOPICS,
+    TURNS,
+    VERDICT_WORDS,
+} from '../tutor.mjs';
 
 let browser;
 let page;
@@ -304,6 +318,16 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
         return read.map((chunk) => chunk.choices[0]);
     };
+    // The calls of a stream, put together from their pieces by their index, as the format's reader does.
+    const callsOf = (choices) => {
+        const calls = [];
+        for (const piece of choices.flatMap((choice) => choice.delta.tool_calls ?? [])) {
+            calls[piece.index] ??= { id: piece.id, name: piece.function.name, args: '' };
+            calls[piece.index].args += piece.function.arguments;
+        }
+        return calls;
+    };
+    const ids = new Set();
     for (const [i, turn] of TURNS.entries()) {
         const messages = [{ role: 'system', content: 'S' }];
         for (let before = 0; before <= i; before++) {
@@ -315,30 +339,86 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         const choices = await read(await ask({ model: 'x', messages, stream: true }));
         assert.equal(choices.map((choice) => choice.delta.content ?? '').join(''), turn.text);
         assert.equal(choices.at(-1).finish_reason, turn.calls.length > 0 ? 'tool_calls' : 'stop');
-        // The calls, put together from their pieces by their index, as the format's reader does.
-        const calls = [];
-        for (const piece of choices.flatMap((choice) => choice.delta.tool_calls ?? [])) {
-            calls[piece.index] ??= { id: piece.id, name: piece.function.name, args: '' };
-            calls[piece.index].args += piece.function.arguments;
-        }
+        const calls = callsOf(choices);
         assert.deepEqual(
             calls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
             turn.calls,
         );
-        assert.equal(new Set(calls.map((call) => call.id)).size, calls.length);
-        // Once the results of its tools come back, the turn ends with no more words.
+        for (const call of calls) {
+            assert.ok(!ids.has(call.id), call.id);
+            ids.add(call.id);
+        }
+        messages.push({ role: 'assistant', content: turn.text });
+        if (turn.next) {
+            // Given the results of its tools, it takes the step that follows them.
+            messages.push({
+                role: 'tool',
+                tool_call_id: 'call',
+                content: 'Run run-0a1b: gofmt -l . exited with code 0, with no output.',
+            });
+            const next = await read(await ask({ model: 'x', messages, stream: true }));
+            const step = turn.next('Run run-0a1b: gofmt -l . exited with code 0, with no output.');
+            assert.equal(next.map((choice) => choice.delta.content ?? '').join(''), step.text);
+            const stepCalls = callsOf(next);
+            assert.deepEqual(
+                stepCalls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
+                step.calls,
+            );
+            for (const call of stepCalls) {
+                assert.ok(!ids.has(call.id), call.id);
+                ids.add(call.id);
+            }
+            messages.push({ role: 'assistant', content: step.text });
+        }
+        // Once the results of its last tools come back, the turn ends with no more words.
         messages.push({ role: 'tool', tool_call_id: 'call', content: 'shown' });
         const after = await read(await ask({ model: 'x', messages, stream: true }));
         assert.deepEqual(after, [{ index: 0, delta: {}, finish_reason: 'stop' }]);
     }
     assert.deepEqual(ANSWERS, [TURNS[0].text, ANSWER_TO_SCALE, TURNS[2].text]);
-    assert.equal((await ask({ messages: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(user), stream: true })).status, 400);
+    const past = Array.from({ length: TURNS.length + 1 }, (_, i) => user(`turn ${i}`));
+    assert.equal((await ask({ messages: past, stream: true })).status, 400);
     assert.equal((await ask({ messages: [user('a')] })).status, 400);
     assert.equal((await ask({ messages: [], stream: true })).status, 400);
     assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`, { method: 'POST', body: '{' })).status, 400);
     assert.equal((await ask({}, `${tutor.baseURL}/models`)).status, 404);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
+});
+
+test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «верно» that rests on its id', () => {
+    for (const [i, { lesson, file }] of PROVEN.entries()) {
+        // After the four turns to the route, two turns a lesson: it is opened, then checked.
+        const opened = TURNS[4 + 2 * i];
+        const checked = TURNS[5 + 2 * i];
+        assert.deepEqual(opened?.calls, [
+            { name: 'start_lesson', input: lesson },
+            { name: 'write_file', input: file },
+        ]);
+        assert.ok(file.path.startsWith(`${lesson.dir}/`));
+        assert.deepEqual(checked?.calls, [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir: lesson.dir } }]);
+        assert.deepEqual(checked.next('Run run-0123abcd: gofmt -l . exited with code 0, with no output.'), {
+            text: VERDICT_WORDS,
+            calls: [{ name: 'give_verdict', input: { passed: true, runs: ['run-0123abcd'] } }],
+        });
+        // A run gradus refused has no id: the verdict rests on none.
+        assert.deepEqual(checked.next('gofmt: refused').calls[0].input.runs, []);
+    }
+    assert.equal(runID('Run run-ff: x'), 'run-ff');
+    assert.equal(runID('No run'), null);
+    // A step past the one after the results ends the turn.
+    const messages = [
+        { role: 'user', content: 'a' },
+        ...Array.from({ length: 5 }, () => [
+            { role: 'user', content: 'b' },
+            { role: 'assistant', content: '' },
+        ]).flat(),
+        { role: 'assistant', content: '' },
+        { role: 'tool', content: 'x' },
+        { role: 'assistant', content: '' },
+        { role: 'tool', content: 'x' },
+    ];
+    assert.deepEqual(answerTo(messages), { text: '', calls: [] });
 });
 
 test('the widgets of the tutor meet the schemas of gradus, which say what is shown', async () => {
@@ -350,17 +430,26 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
     const schemaOf = (name) =>
         ({
             start_lesson: path.join(internal, 'lesson', 'start_lesson.json'),
+            give_verdict: path.join(internal, 'lesson', 'give_verdict.json'),
             write_file: path.join(internal, 'workspace', 'write_file.json'),
+            run: path.join(internal, 'workspace', 'run.json'),
         })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
+    // The calls of each turn, and of the step after its results.
+    const steps = TURNS.flatMap((turn) => [
+        ...turn.calls,
+        ...(turn.next?.('Run run-0a: gofmt -l . exited with code 0, with no output.').calls ?? []),
+    ]);
     // The route is no widget: gradus checks it when it builds the course's page, which fails if it refuses it.
-    for (const call of TURNS.flatMap((turn) => turn.calls).filter((call) => call.name !== 'change_route')) {
+    for (const call of steps.filter((call) => call.name !== 'change_route')) {
         const schema = JSON.parse(await fs.readFile(schemaOf(call.name), 'utf8'));
         assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
         for (const [key, value] of Object.entries(call.input)) {
             const property = schema.properties[key];
-            if (property.type === 'array') {
+            if (property.type === 'boolean') {
+                assert.equal(typeof value, 'boolean', `${call.name}.${key}`);
+            } else if (property.type === 'array') {
                 assert.ok(
-                    value.length >= property.minItems && value.length <= property.maxItems,
+                    value.length >= (property.minItems ?? 0) && value.length <= property.maxItems,
                     `${call.name}.${key}`,
                 );
                 assert.ok(

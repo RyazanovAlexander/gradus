@@ -9,7 +9,7 @@ import { counts, kindOf, layout } from './graph';
 const MOCKUP: RouteNode[] = [
     { node: 'goroutines', title: 'Горутины и планировщик' },
     { node: 'channels', title: 'Каналы и select' },
-    { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true },
+    { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true, known: 'said' },
     { node: 'context', title: 'context и отмена', after: ['channels'] },
     { node: 'memory', title: 'Модель памяти и гонки данных', after: ['sync'] },
     { node: 'leaks', title: 'Утечки горутин', after: ['context'] },
@@ -228,14 +228,21 @@ describe('layout', () => {
 
 describe('kindOf', () => {
     it('draws what is known of the learner first, then where the node came from, then its size', () => {
-        expect(kindOf({ node: 'a', title: 'A', said: true, from: 'b', area: true })).toBe('said');
+        expect(kindOf({ node: 'a', title: 'A', known: 'proven', from: 'b', area: true })).toBe('proven');
+        expect(kindOf({ node: 'a', title: 'A', known: 'judged', from: 'b', area: true })).toBe('judged');
+        expect(kindOf({ node: 'a', title: 'A', said: true, known: 'said', from: 'b', area: true })).toBe('said');
         expect(kindOf({ node: 'a', title: 'A', from: 'b', area: true })).toBe('added');
         expect(kindOf({ node: 'a', title: 'A', area: true })).toBe('area');
         expect(kindOf({ node: 'a', title: 'A' })).toBe('ahead');
     });
 
+    it('takes what is known as gradus gives it: a mark said that a verdict «неверно» overrides is nothing', () => {
+        expect(kindOf({ node: 'a', title: 'A', said: true })).toBe('ahead');
+        expect(kindOf({ node: 'a', title: 'A', said: true, known: 'proven' })).toBe('proven');
+    });
+
     it('draws the current node, the open lesson’s, over all else', () => {
-        expect(kindOf({ node: 'a', title: 'A', said: true, from: 'b', area: true }, 'a')).toBe('current');
+        expect(kindOf({ node: 'a', title: 'A', known: 'proven', from: 'b', area: true }, 'a')).toBe('current');
         expect(kindOf({ node: 'a', title: 'A' }, 'b')).toBe('ahead');
         expect(kindOf({ node: 'a', title: 'A' }, null)).toBe('ahead');
         expect(
@@ -258,6 +265,19 @@ describe('counts', () => {
         expect(counts(MOCKUP, 'sync')).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 6 узлов и 2 крупные темы');
     });
 
+    it('counts the nodes proven and those checked by eye, which it names only when there are any', () => {
+        const known = MOCKUP.map(
+            (node): RouteNode =>
+                ['goroutines', 'channels', 'context'].includes(node.node) ? { ...node, known: 'proven' } : node,
+        );
+        // The mockup's line.
+        expect(counts(known, 'memory')).toBe('Подтверждено делом: 3 · со слов: 1 · впереди: 2 узла и 2 крупные темы');
+        const judged = known.map((node): RouteNode => (node.node === 'leaks' ? { ...node, known: 'judged' } : node));
+        expect(counts(judged, 'memory')).toBe(
+            'Подтверждено делом: 3 · проверено на глаз: 1 · со слов: 1 · впереди: 1 узел и 2 крупные темы',
+        );
+    });
+
     it('says each count in its form, and leaves out what is not ahead', () => {
         const nodes = (n: number, area = false): RouteNode[] =>
             Array.from({ length: n }, (_, i) => ({ node: `${area}${i}`, title: 'T', area }));
@@ -267,7 +287,9 @@ describe('counts', () => {
         expect(counts(nodes(21))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 21 узел');
         expect(counts(nodes(1, true))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 1 крупная тема');
         expect(counts(nodes(5, true))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 5 крупных тем');
-        expect(counts([{ node: 'a', title: 'A', said: true, area: true }])).toBe('Подтверждено делом: 0 · со слов: 1');
+        expect(counts([{ node: 'a', title: 'A', said: true, known: 'said', area: true }])).toBe(
+            'Подтверждено делом: 0 · со слов: 1',
+        );
         // Each node is counted as it is drawn: one added from another, a large topic or not, as a node.
         expect(counts([{ node: 'a', title: 'A', from: 'b', area: true }])).toBe(
             'Подтверждено делом: 0 · со слов: 0 · впереди: 1 узел',

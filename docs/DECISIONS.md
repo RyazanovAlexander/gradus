@@ -885,6 +885,28 @@ built:**
   leave; the nodes the mockup draws «подтверждено делом» stay drawn as nodes
   ahead, and are counted so, until the verdict gives them.
 
+**Decided since by the owner, on 2026-12-09, when the check's screen was
+built:**
+
+- **The nodes of verdicts are the tutor's**: once the route is built, the
+  tutor of the comparison opens a lesson on each node the mockup draws
+  «подтверждено делом» — «Горутины и планировщик», «Каналы и select»,
+  «context и отмена» — with a file of its task, and «Проверить» on the
+  lesson's screen has it run `gofmt -l .` in the lesson's folder, in the
+  sandbox, and give the verdict «верно» that names the run's id, read from
+  its result; «Продолжить урок» of the screen asks for the next, and last
+  for the mockup's lesson. The page then draws those nodes as the mockup
+  does, and the departure that drew them as nodes ahead leaves. gofmt, not
+  `go test`: it builds nothing, so the comparison stays fast. The
+  comparison needs the sandbox of the OS: where there is none, the verdicts
+  are refused or judged, and the page differs.
+- **The departures** take «проверено на глаз» in the page's legend, after
+  «подтверждено делом», a step; on the lesson, «Проверить» and «Пропустить»
+  muted leaves — they are drawn as the mockup draws them —, and nothing in
+  place of the terminal stays, before the lesson is first checked. A lesson
+  checked is not compared: the mockup draws no verdict, and the output of a
+  run is not the same from one run to the next; the browser's tests hold it.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -2180,7 +2202,8 @@ differ"). It amends entry 27 for what the tools of a call share.
 слов», and how the tutor confirms the finish (entry 22). The date of a
 node's last success (entry 11). How a journal longer than the model's
 context is cut. The screen of a verdict, which the mockup does not draw, and
-how «проверено на глаз» is drawn (decided since: with the verdict). Modules outside the standard library:
+how «проверено на глаз» is drawn (decided since, when the check's screen was
+built: below). Modules outside the standard library:
 when a subject or a goal needs one.
 
 **Decided since by the owner, on 2026-12-08, when the route was built:**
@@ -2271,7 +2294,8 @@ built:**
   «Продолжить урок» is muted until the lesson is built. No node is named:
   which lesson comes first is the model's.
 - **«Проверено на глаз»** is drawn with the verdict, which gives it, and the
-  legend takes it then; until then the legend is the mockup's.
+  legend takes it then; until then the legend is the mockup's. (Drawn since,
+  when the check's screen was built: below.)
 
 **Decided since by the owner, on 2026-12-08, when the lesson was built:**
 
@@ -2327,7 +2351,8 @@ built:**
   shows the chat. In place of the mockup's IDE, the lesson's folder: its whole
   path with «Скопировать путь», «Откройте её в своём редакторе», and its
   files, their names and sizes, as the disk holds them; the place of the
-  terminal is empty until the check of a lesson is built. The screen is the
+  terminal is empty until the check of a lesson is built (it holds since the
+  runs of the lesson's last check: below). The screen is the
   window's height, and the folder and the chat scroll apart, the chat's field
   at its bottom. Rejected: the mockup's row that wraps — the chat would grow
   past the window, its field with it.
@@ -2419,3 +2444,47 @@ was built:**
   files, entry 6's line to run rather than judge, `give_verdict` and its
   mark, what closes the lesson, «Пропустить» —, no pedagogy, until the
   prompt of the route and the lesson is written.
+
+**Decided since by the owner, on 2026-12-08 and 2026-12-09, when the check's
+screen was built:**
+
+- **«Проверить» and «Пропустить»** in the card of the open lesson are the
+  requests above, with the seq of the lesson; both are closed while a call
+  runs. From «Проверить» until the call it started ends, the card says
+  «Тьютор проверяет решение…». Neither is drawn as the learner's message,
+  as «Продолжить урок» is not. A refusal, `409`, says why under the card —
+  the tutor still answers, the lesson is closed or its folder cannot be
+  read — and the route is read again.
+- **The verdict** is a card of its own in the chat, after the tutor's words
+  of its call, up to the next card: «Вердикт · проверено запуском» or
+  «Вердикт · на глаз», «Верно» or «Неверно» large — amber `#F2B866`, the
+  colour of what was proven, and red `#FF9B8F`, the mockup's FAIL —, and
+  under it the runs it rests on, each its command and its code of exit, or
+  that it was killed at its limit. A verdict gradus refused is not drawn.
+  The card of a lesson no longer open says how it ended: «Урок · пройден»
+  after «верно», «Урок · пропущен» after «Пропустить», else «Урок ·
+  закрыт».
+- **The terminal's place** on the lesson's screen, at the foot of its main
+  area as the mockup draws its terminal, holds the runs of the lesson's
+  last check: each «$ command», its output as the tutor was given it — the
+  end of a long one, after «…» — and its code of exit. A run gradus refused
+  is not there; one still running is its command alone. Nothing is there
+  before the lesson is first checked; while the tutor checks with nothing
+  run yet, it says so. The output is not coloured: the mockup's amber and
+  red lines would be gradus reading what `go test` says. Rejected: every
+  run of the lesson in every call — a run of a question in the chat is no
+  check.
+- **«Проверено на глаз»** on the course's page: the background of a node
+  ahead, a solid amber border of 2 px — «со слов» has a dashed one,
+  «подтверждено делом» a fill — and an eye. In the legend after
+  «подтверждено делом»; in the counts «проверено на глаз: N» after
+  «Подтверждено делом: N», only while N is more than 0, so that the line is
+  the mockup's otherwise. «Подтверждено делом» is drawn as the mockup draws
+  it, filled amber with a check. The page draws `known` as the server gives
+  it, not the mark `said` of the node, which a verdict overrides.
+- **What the screen reads from the journal**: a run is the call of `run`
+  and its result, «Run <id>: <command> exited with code N» and its output,
+  as `internal/workspace` says it; a result of another shape is drawn as
+  output alone. A verdict is the call of `give_verdict` whose result did not
+  fail, on the lesson open then. The check's call is the call whose cause
+  is the entry `lesson.checked`.
