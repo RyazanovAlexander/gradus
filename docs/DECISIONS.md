@@ -248,6 +248,11 @@ and pass it into the context. It is data for the model's decision, not a rule.
 It matters most for leaf nodes that nothing else builds on, and for
 non-hierarchical subjects.
 
+**Accepted by entry 33**, on 2026-12-09: the date of a node is the time of
+the last verdict on a lesson of it, of either kind, given with that verdict
+in the route of the context; "the last successful use" is read from the
+verdict and its date.
+
 ## 12. Journal as source of truth, graph as projection — Accepted by entries 28 and 32
 
 **Decision.** Keep a raw append-only journal (code, test output, time, hints,
@@ -1686,8 +1691,9 @@ fills in the frame of the call that entry 27 sets.
   with no buttons and the line «Маршрут по этой цели появится в следующей
   версии gradus.»; «заменена» for any other, with neither.
 
-**Not decided here.** How a journal longer than the model's context is cut. «Проверить», «Пропустить» and a task
-in `workspace/`. The states of a node, «со слов» and «подтверждено делом»,
+**Not decided here.** How a journal longer than the model's context is cut
+(decided since by entry 33). «Проверить», «Пропустить» and a task in
+`workspace/`. The states of a node, «со слов» and «подтверждено делом»,
 and whether a course reaches its finish with nodes «со слов» (entry 22). How
 the tutor confirms that the finish is reached. How the chat renders the
 tutor's Markdown (entry 24, "Open"): until it is decided, the chat draws the
@@ -1704,6 +1710,11 @@ chat's, and in the lesson they read and write the course's `workspace/`;
 before, no tool reads or writes a file, as above. «Проверить», «Пропустить», a
 task in `workspace/` and the states of a node are decided there; the finish
 and entry 22 are not.
+
+**Amended by entry 33**, on 2026-12-09. The journal is no longer given whole
+to a call: once a course has lessons, its older lessons are shortened as
+entry 33 says, and the journal itself does not change. How a journal longer
+than the model's context is cut is decided there.
 
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
@@ -2218,10 +2229,10 @@ differ"). It amends entry 27 for what the tools of a call share.
 
 **Not decided here.** Whether a course reaches its finish with nodes «со
 слов», and how the tutor confirms the finish (entry 22). The date of a
-node's last success (entry 11). How a journal longer than the model's
-context is cut. The screen of a verdict, which the mockup does not draw, and
-how «проверено на глаз» is drawn (decided since, when the check's screen was
-built: below). Modules outside the standard library:
+node's last success (entry 11) and how a journal longer than the model's
+context is cut (decided since by entry 33). The screen of a verdict, which
+the mockup does not draw, and how «проверено на глаз» is drawn (decided
+since, when the check's screen was built: below). Modules outside the standard library:
 when a subject or a goal needs one.
 
 **Decided since by the owner, on 2026-12-08, when the route was built:**
@@ -2548,3 +2559,165 @@ and the lesson was written:**
   node «подтверждено делом». The model put a test of its own into a file of
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
   alone. The line under a card stays: the debt of the plan.
+
+**Amended by entry 33**, on 2026-12-09. The context of a call gives the
+journal shortened, its older lessons as entry 33 says, and the route after
+it gives each node's last verdict with its time, `verdict: {passed, mark,
+at}`.
+
+## 33. The context of a long course and the date of a node — Accepted
+
+Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
+owner's behalf on 2026-12-09; awaits the owner's reading. It decides how a
+journal longer than one lesson is given to the model, which entries 29 and
+32 left open (`docs/DESIGN.md`, open question 5), and takes in the date of a
+node, the proposed addition of entry 11. It amends the context of a call of entries 29 and 32: the journal
+is no longer given whole.
+
+**Measured**, in characters, with the context put together as gradus puts it
+today — the system prompt, the tools and the conversation —, on the
+journals of the probe of 2026-12-09 (entry 32, "when the prompt of the route
+and the lesson was written") and on courses made of them, their lessons
+repeated a day apart. A token is about three characters, give or take a
+third: the text is Russian, code and JSON.
+
+- The probes, a lesson or two each: 52 to 71 thousand characters, about 17
+  to 24 thousand tokens; the system prompt after the goal 5,000, the
+  descriptions of the tools 8,400, the rest the conversation.
+- What weighs in it: the output of `run`, the snapshots of «Проверить» and
+  the files of `write_file`, together 37 to 54 %; the tutor's words 11 to
+  14 %; the theory and the task of `start_lesson` 4 to 11 %; the route
+  after the journal 6 to 8 %.
+- A lesson adds 15 to 44 thousand characters, by how many times it is
+  checked; 30 lessons are 0.49 to 1.34 million characters, about 160 to 450
+  thousand tokens, in every call, and an API's loop sends them again on each
+  of its turns.
+- Shortened as below, 30 lessons are 75 to 146 thousand characters, and
+  each lesson more adds about a line. With the files, the outputs, the
+  theory and the task of every closed lesson left out and nothing more, 30
+  lessons are still 174 to 390 thousand, and each lesson adds 5 to 11
+  thousand: the tutor's words stay.
+
+**Decision.**
+
+- **The journal does not change.** Only the context of a call is shortened,
+  the same way for every provider, always, by the count of lessons — not by
+  the size of the context and not by the window of a model.
+- **A lesson**, for the context, is a lesson of the projection of the
+  lessons (entry 32, "when the lesson was built"): the entries from the call
+  of `start_lesson` that opened it — its result did not fail and its input
+  meets the schema of the gradus that reads the journal — up to the call
+  that opened the next; the entries before the first are the course's
+  opening. The current lesson is the open one or, with none open, the last
+  one opened. One rule cuts the journal: the lessons as that projection
+  reads them.
+- **Given whole**: the opening — the request, the answers, the drafts of the
+  goal — and the current lesson.
+- **The three lessons before the current one**, each shortened:
+  - the snapshot of «Проверить» names its files by their paths and sizes,
+    without their text;
+  - the content of `write_file` is left out, its path kept;
+  - the output of `run` and the text of `read_file` are left out, the first
+    line of the result kept: the run's id, its command and its code of exit;
+  - the theory and the task of `start_lesson` are left out, its node, title
+    and folder kept.
+
+  Each call of a tool is still followed by its result (entry 27). What is
+  left out is said in its place by a mark of gradus's, which says how many
+  bytes it held and that `read_file` reads a file as it is now. The tutor's
+  words and the other calls of tools are given whole.
+- **An older lesson** is one text of gradus's in the place of its first
+  entry: its node and title, each verdict with its mark and its date, how it
+  closed — right, skipped, replaced, or closed by a change of the route —,
+  and each change of the route made in it, by the keys it added, changed and
+  removed, and its reason. After the text come the learner's turns of the
+  lesson, in their order. Its calls of tools, their results and the tutor's
+  words are not given; the route as it stands is given after the journal
+  anyway. Turns of the learner that then follow one another are one turn
+  for a provider that wants roles to alternate: how they are joined is a
+  detail of the build.
+- **`change_route` whole**, with its result, in the opening, in the current
+  lesson and in the three before it.
+- **The learner's words are given whole in every lesson**, in their order:
+  the messages and the answers to the widgets.
+- **The bound** is gradus's own, the same for every provider, on what the
+  model and gradus write: a course of 30 lessons is given in about 150
+  thousand characters of context at most, and each lesson past them adds
+  about a line. The learner's words are given whole and are not counted in
+  it. The exact number, and the test that holds it — on a course with
+  messages of the learner of a usual size —, are set when it is built.
+- **The date of a node** is the time of the last verdict on a lesson of it,
+  of either kind, given with that verdict in the route after the journal:
+  `verdict: {passed, mark, at}`, `at` in the layout of the time of a turn,
+  `2006-01-02 15:04 -07:00`. A mark `said`, a skip and a lesson opened do
+  not change it. It is data for the model's decision what to revisit, not a
+  rule (entry 11): the prompt adds no rule of repetition.
+
+**Why.**
+
+- By the count of lessons, not by size: the same journal gives the same
+  context on every provider, a test can name what goes, and the context
+  changes only where a lesson ends. A short course loses little: the files
+  of a closed lesson are in its folder, which `read_file` reads.
+- The current lesson whole: its task, its files and its checks are what the
+  call is about; with none open, the lesson just closed is what the next is
+  chosen from.
+- Three lessons shortened rather than gone: the next lessons build on them,
+  and the tutor's words say what was taught and how it went. Raw evidence —
+  code, output, a snapshot — is what weighs, and the model has the folder.
+- One line for an older lesson: past three lessons, what the model needs is
+  what was learnt and how well, which the line and the route with the
+  verdicts and their dates say. Without it the context grows with the
+  course without a bound, as the measurement shows.
+- The learner's words whole and outside the bound: they are «со слов»
+  (entry 29), a wish said once — a goal, a topic to leave out — holds for
+  the course, and how much the learner writes is not gradus's to cut. The
+  bound holds what the model and gradus write, which grows with the course.
+- `change_route` whole near the current lesson, its reasons among them; in
+  an older lesson its keys and reason in the lesson's line: the route as it
+  stands is given after the journal, and a long course changes it often.
+- A mark in place of what is left out, inside the call: the pairs of a call
+  and its result stay as every format wants them, and the model sees that
+  something was there. The risk: the model may copy the mark into its own
+  `write_file`; the probe of a long course is to see it.
+- gradus's own bound, not a model's window: gradus does not choose the
+  learner's model or plan, a local model's window may be small, and a
+  subscription's quota and an API's bill grow with every character of every
+  call.
+- The date of the last verdict of either kind: what is known of a node is
+  set by its last verdict (entry 32), and its date is the date of the same
+  fact; a recent «неверно» matters to the model as much as an old «верно».
+  "The last successful use" of entry 11 is read from the same verdict:
+  `passed`, `mark` and `at`.
+
+**Rejected.**
+
+- The journal given whole to every call: see "Measured".
+- Shortening by the size of the context: a context that changes at a
+  threshold, which depends on the content and would differ by provider.
+- A bound set by the window of the provider: gradus does not know the
+  window of the learner's engine, and a large window is still paid for.
+- Only the raw evidence of closed lessons left out, with no line for old
+  ones; or the last lessons whole and nothing older shortened: neither has a
+  bound.
+- A date of its own for the last «верно» reached by running: it is read
+  from the verdict and its date. The date of the last lesson opened: a
+  lesson opened says nothing of what the learner can do.
+
+**Not decided here.**
+
+- **A summary of a lesson written by the model** — a field of
+  `give_verdict` or a tool of its own. Not built now, and not rejected:
+  what to remember of the learner would be the model's (entry 3), but a
+  field of `give_verdict` misses a lesson skipped, replaced or closed by a
+  change of the route; a tool is one more call within the 8 of entry 27,
+  beside the runs, the verdict and a change of the route; it needs a line
+  of the prompt; and only a probe would tell whether it helps. Return when
+  the probe of a long course shows the tutor forgetting its older lessons.
+- **The size of a call in tokens**, as the provider counts them, in
+  `call.ended`: not recorded; the probe of a long course measures the
+  context by a script over the journal.
+- **Caching the prompt** in the adapter of Anthropic's messages: an API's
+  loop sends the whole context on each of its turns (`run/DEBT.md`).
+- A way for the model to read what the journal holds and the workspace no
+  longer does — an earlier attempt, the output of a run.

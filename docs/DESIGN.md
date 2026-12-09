@@ -22,8 +22,9 @@ the model's commands in a sandbox of the OS, the learner's code written in
 their own editor — no kit's container and no IDE in the browser (entry 31),
 and the route and the lesson: the graph the model builds from the goal and
 changes by its tool, the lesson, «Проверить» and «Пропустить», and the
-verdict with its mark (entry 32). It does not hold yet: more than one kit,
-the finish reached. The mockup's README lists the places
+verdict with its mark (entry 32). On 2026-12-09 it took in how a course of
+many lessons is given to the model, and the date of a node (entry 33). It
+does not hold yet: more than one kit, the finish reached. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
 is not built from.
@@ -224,9 +225,22 @@ The agent loop is the only place where the model runs.
   and in order, as a conversation, with the time of each entry, and today's
   date; nothing else (entry 29 of the decision log). Once the course has a
   goal, also the route as it stands, after the journal, the last verdict
-  on each node and the node of the open lesson marked, and the open lesson;
-  and the learner's solution as the files of the lesson's folder that
-  «Проверить» recorded, within its bounds (entry 32).
+  on each node with its time and the node of the open lesson marked, and
+  the open lesson; and the learner's solution as the files of the lesson's
+  folder that «Проверить» recorded, within its bounds (entries 32 and 33).
+  Once the course has lessons, the journal is given shortened, always and
+  by the count of lessons of the projection of the lessons, the same for
+  every provider, while the journal itself does not change (entry 33): the
+  course's opening and the current lesson whole; the three lessons before
+  it without their raw evidence — a snapshot by paths and sizes, the files
+  written and the output of runs left out, each said by a mark of
+  gradus's, the theory and the task left out —; each older lesson as one
+  line of gradus's — its node, title, verdicts with their marks and dates,
+  how it closed, its changes of the route by their keys and reasons —,
+  followed by the learner's turns of the lesson. The learner's words are
+  given whole in every lesson. What the model and gradus write is held to
+  about 150 thousand characters for a course of 30 lessons, and each lesson
+  more adds about a line; the learner's words are not counted in it.
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only
@@ -287,7 +301,7 @@ The agent loop is the only place where the model runs.
   `~/Library/Caches/gradus` on macOS, which may be deleted at any time. A task of Go uses the standard
   library alone for now: the sandbox downloads no module (entry 32).
 
-## State **(decided by entries 28 and 32, except the date of a node and the intermediate runs)**
+## State **(decided by entries 28, 32 and 33, except the intermediate runs)**
 
 - **The journal is the source of truth**, one for each course, only appended
   to (entry 28 of the decision log). It stores raw evidence: the learner's
@@ -317,10 +331,12 @@ The agent loop is the only place where the model runs.
   verdict that names runs of the same call, which ran in the sandbox, is
   `executed`. Judged verdicts are the ones to trust less and to re-evaluate
   later.
-- **Each node carries the date of its last successful use**, passed into the
-  context **(proposed, entry 11)**. This is data, not a rule: the model has no
-  sense of time, and without the date it cannot decide whether something
-  needs revisiting.
+- **Each node carries the date of its last verdict**, of either kind, given
+  with that verdict in the route of the context, `verdict: {passed, mark,
+  at}` (entries 11 and 33): whether and how the node was last confirmed, and
+  when. A mark `said`, a skip and a lesson opened do not change it. This is
+  data, not a rule: the model has no sense of time, and without the date it
+  cannot decide whether something needs revisiting.
 - **Intermediate test runs are logged locally without calling the LLM**, so the
   model can tell "solved first try" from "solved on the fifteenth attempt"
   **(deferred, entry 13)**: the learner runs tests in their own terminal,
@@ -353,6 +369,8 @@ sources the learner can spot-check.
 There is no fixed repetition schedule. In hierarchical subjects, later skills
 depend on earlier ones, so earlier material is revisited naturally. Explicit
 repetition happens when the LLM decides it is needed or when the learner asks.
+To decide it, the model is given the date of each node's last verdict with
+the route (entry 33), and the prompt adds no rule of repetition.
 
 ## Stack **(proposed but for the frontend, the agent loop, the LLM client, execution and the teacher)**
 
@@ -424,10 +442,12 @@ off; a done task moves to an archive under `docs/plan/`.
    and, since, the names and schemas of the tools. For the route and the
    lesson, entry 32 decides the same: the tools, the triggers, the context
    and the verdict, and that a task uses the standard library alone while
-   the sandbox downloads nothing (entry 31). Still open: how a journal
-   longer than the model's context is cut. The snapshots of «Проверить»
-   weigh most in it: each is given whole in every later call, up to 256 KiB
-   of text.
+   the sandbox downloads nothing (entry 31). How a journal longer than the
+   model's context is cut was decided on 2026-12-09, entry 33: always and by
+   the count of lessons, the current lesson whole, the three before it
+   without their raw evidence, each older one as a line, within a bound of
+   gradus's own; the journal itself does not change. A summary of a lesson
+   written by the model, and the size of a call in tokens, are not decided.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first
