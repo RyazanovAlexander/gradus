@@ -23,9 +23,6 @@ type Message struct {
 	Results []provider.ToolResult
 }
 
-// timeLayout is the time of a learner's turn, as the line that opens it gives it.
-const timeLayout = "2006-01-02 15:04 -07:00"
-
 // gradusLine opens a text of gradus's own, in the user's message, before the line of its time: it
 // is not the learner's.
 const gradusLine = "[gradus]"
@@ -61,9 +58,9 @@ func Conversation(turns []provider.Turn) []Message {
 		case turn.Result != nil:
 			m = Message{Role: User, Results: []provider.ToolResult{*turn.Result}}
 		case turn.By == provider.Learner:
-			m = Message{Role: User, Text: turn.At.Format(timeLayout) + "\n" + turn.Text}
+			m = Message{Role: User, Text: turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
 		case turn.By == provider.Gradus:
-			m = Message{Role: User, Text: gradusLine + "\n" + turn.At.Format(timeLayout) + "\n" + turn.Text}
+			m = Message{Role: User, Text: gradusLine + "\n" + turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
 		default:
 			m = Message{Role: Assistant, Text: turn.Text}
 		}

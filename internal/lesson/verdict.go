@@ -178,7 +178,10 @@ func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provide
 	}
 }
 
-// judge checks the verdict the input gives and keeps it on the open lesson, or says why not.
+// judge checks the verdict the input gives and keeps it on the open lesson, or says why not. The
+// verdict has no time: its time is that of its result's entry, which is not written yet, and Read
+// keeps it when it reads the journal (DECISIONS.md, entry 33). The route of this call was told to
+// the model before it, so the verdict is not told with a date until the next call.
 func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (route.Verdict, error) {
 	in, err := readVerdict(raw)
 	if err != nil {
@@ -242,7 +245,10 @@ func (l *Lessons) Named(seq int64) (Lesson, error) {
 	return open, nil
 }
 
-// Verdicts are the last verdicts on the lessons of each node, by the node's key.
+// Verdicts are the last verdicts on the lessons of each node, by the node's key; the time of each,
+// as Read keeps it, is the node's date (DECISIONS.md, entry 33). A verdict given in the call under
+// way has no time until its result is written to the journal: it takes the node's place with none,
+// and keeps no date of the verdict it replaced.
 func (l *Lessons) Verdicts() map[string]route.Verdict {
 	l.mu.Lock()
 	defer l.mu.Unlock()

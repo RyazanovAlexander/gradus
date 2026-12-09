@@ -74,6 +74,7 @@ func TestAVerdictIsMarkedByItsRuns(t *testing.T) {
 		if failed || !strings.Contains(text, c.saying) {
 			t.Errorf("give_verdict %s = %q, %v; want it kept, saying %q", c.input, text, failed, c.saying)
 		}
+		// A verdict given in the call has no time until Read reads its result from the journal.
 		if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": c.want}) {
 			t.Errorf("give_verdict %s: the verdicts are %+v, want %+v on memory", c.input, got, c.want)
 		}
@@ -121,7 +122,7 @@ func TestAVerdictIsRefused(t *testing.T) {
 	if text, failed := tool.Run(context.Background(), verdict(false, "run-a")); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("a verdict after the lesson closed = %q, %v", text, failed)
 	}
-	if got := l.Verdicts()["memory"]; got != (route.Verdict{Passed: true, Mark: route.Judged}) {
+	if got := l.Verdicts()["memory"]; !reflect.DeepEqual(got, route.Verdict{Passed: true, Mark: route.Judged}) {
 		t.Errorf("a refused verdict changed the node's: %+v", got)
 	}
 }
@@ -187,7 +188,7 @@ func TestReadKeepsTheVerdicts(t *testing.T) {
 	if _, open := l.Open(); open {
 		t.Error("a lesson whose solution is right is open")
 	}
-	if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": {Passed: true, Mark: route.Executed}}) {
+	if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": {Passed: true, Mark: route.Executed, At: at}}) {
 		t.Errorf("the verdicts are %+v", got)
 	}
 
@@ -205,13 +206,55 @@ func TestReadKeepsTheVerdicts(t *testing.T) {
 	if open, ok := l.Open(); !ok || open.Dir != "b" {
 		t.Errorf("the open lesson is %+v, %v", open, ok)
 	}
-	if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": {Passed: false, Mark: route.Judged}}) {
+	if got := l.Verdicts(); !reflect.DeepEqual(got, map[string]route.Verdict{"memory": {Passed: false, Mark: route.Judged, At: at}}) {
 		t.Errorf("the verdicts are %+v", got)
 	}
 
 	// A verdict with no lesson open, which this gradus refused, is passed over too.
 	if got := project(t, journalOf(t, buildRoute, call{VerdictName, verdict(true), false})).Verdicts(); len(got) != 0 {
 		t.Errorf("a verdict with no lesson: %+v", got)
+	}
+}
+
+func TestTheDateOfANodeIsThatOfItsLastVerdict(t *testing.T) {
+	// Each entry a minute after the one before it: the call of a tool and its result differ.
+	base := time.Date(2026, 12, 8, 15, 30, 0, 0, time.FixedZone("MSK", 3*60*60))
+	timed := func(entries []journal.Entry) []journal.Entry {
+		for i := range entries {
+			entries[i].At = base.Add(time.Duration(entries[i].Seq) * time.Minute)
+		}
+		return entries
+	}
+	minute := func(n int) time.Time { return base.Add(time.Duration(n) * time.Minute) }
+
+	entries := journalOf(t,
+		buildRoute,                              // 2
+		call{Name, start("memory", "a"), false}, // 4
+		call{VerdictName, verdict(true), false}, // 6, its result 7
+	)
+	entries = appendCall(t, entries, route.Name, json.RawMessage(`{"reason":"r","said":["memory"]}`)) // 8: said
+	entries = appendCall(t, entries, Name, start("memory", "b"))                                      // 10: opened again
+	entries = skipped(t, entries, 10)                                                                 // 12: skipped
+	entries = appendCall(t, entries, Name, start("sync", "c"))                                        // 13
+	entries = appendCall(t, entries, VerdictName, verdict(false))                                     // 15, its result 16
+	l := project(t, timed(entries))
+	want := map[string]route.Verdict{
+		"memory": {Passed: true, Mark: route.Judged, At: minute(7)},
+		"sync":   {Passed: false, Mark: route.Judged, At: minute(16)},
+	}
+	if got := l.Verdicts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("said, opened and skipped since its verdict, the verdicts are %+v, want %+v", got, want)
+	}
+
+	// A later verdict that the solution is wrong dates the node, as one that it is right would; one
+	// that fails does not.
+	entries = appendCall(t, entries, Name, start("memory", "d"))      // 17
+	entries = appendCall(t, entries, VerdictName, verdict(false))     // 19, its result 20
+	entries = appendCall(t, entries, VerdictName, verdict(true, "x")) // 21: refused
+	entries[len(entries)-1].Data, _ = json.Marshal(widget.Result{Call: 1, Tool: 21, Text: "…", Failed: true})
+	want["memory"] = route.Verdict{Passed: false, Mark: route.Judged, At: minute(20)}
+	if got := project(t, timed(entries)).Verdicts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("after a later verdict, the verdicts are %+v, want %+v", got, want)
 	}
 }
 

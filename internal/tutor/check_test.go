@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"sync"
@@ -180,12 +181,21 @@ func verdictOnTheRun(t *testing.T, passed bool) *fake.Provider {
 // lastResult is the result of the last call of the tool of the name in the course's journal.
 func lastResult(t *testing.T, tu *Tutor, id, name string) widget.Result {
 	t.Helper()
+	result, _ := lastResultAt(t, tu, id, name)
+	return result
+}
+
+// lastResultAt is the result of the last call of the tool of the name in the course's journal, and
+// the time of its entry.
+func lastResultAt(t *testing.T, tu *Tutor, id, name string) (widget.Result, time.Time) {
+	t.Helper()
 	all, err := tu.Store().Entries(id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var tool int64
 	var result widget.Result
+	var at time.Time
 	for _, entry := range all {
 		switch entry.Type {
 		case widget.TypeTool:
@@ -202,11 +212,11 @@ func lastResult(t *testing.T, tu *Tutor, id, name string) widget.Result {
 				t.Fatal(err)
 			}
 			if r.Tool == tool {
-				result = r
+				result, at = r, entry.At
 			}
 		}
 	}
-	return result
+	return result, at
 }
 
 // TestASolutionCheckedByRunning: «Проверить» writes lesson.checked with the snapshot of the
@@ -231,7 +241,7 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 		t.Fatalf("Check wrote %+v: %+v", checked, data)
 	}
 	waitRun(t, tu, id, checked.Seq+1)
-	result := lastResult(t, tu, id, lesson.VerdictName)
+	result, raceAt := lastResultAt(t, tu, id, lesson.VerdictName)
 	if result.Failed || !strings.Contains(result.Text, "wrong, executed. The lesson stays open.") {
 		t.Fatalf("the verdict on the race: %+v\n%s", result, entries(t, tu, id))
 	}
@@ -239,7 +249,7 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 		t.Errorf("the run found no race: %+v", lastResult(t, tu, id, workspace.RunName))
 	}
 	l := lessonsOf(t, tu, id)
-	if _, ok := l.Open(); !ok || l.Verdicts()["memory"] != (route.Verdict{Passed: false, Mark: route.Executed}) {
+	if _, ok := l.Open(); !ok || !reflect.DeepEqual(l.Verdicts()["memory"], route.Verdict{Passed: false, Mark: route.Executed, At: raceAt}) {
 		t.Errorf("after the race: open %v, verdicts %+v", ok, l.Verdicts())
 	}
 	// The model was given the snapshot as the learner's turn.
@@ -257,16 +267,19 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitRun(t, tu, id, checked.Seq+1)
-	if result := lastResult(t, tu, id, lesson.VerdictName); result.Failed || !strings.Contains(result.Text, "right, executed. The lesson is closed.") {
+	result, fixAt := lastResultAt(t, tu, id, lesson.VerdictName)
+	if result.Failed || !strings.Contains(result.Text, "right, executed. The lesson is closed.") {
 		t.Fatalf("the verdict on the fix: %+v\n%s", result, entries(t, tu, id))
 	}
 	l = lessonsOf(t, tu, id)
-	if _, ok := l.Open(); ok || l.Verdicts()["memory"] != (route.Verdict{Passed: true, Mark: route.Executed}) {
+	if _, ok := l.Open(); ok || !reflect.DeepEqual(l.Verdicts()["memory"], route.Verdict{Passed: true, Mark: route.Executed, At: fixAt}) {
 		t.Errorf("after the fix: open %v, verdicts %+v", ok, l.Verdicts())
 	}
-	// The verdict on the race was told the model with the route, and the snapshot holds the fix.
+	// The verdict on the race was told the model with the route, dated by its result's entry, and the
+	// snapshot holds the fix.
 	turns = s.request(t, 4).Turns
-	if said := turns[len(turns)-1].Text; !strings.Contains(said, `{"node":"memory","title":"Модель памяти","said":true,"verdict":{"passed":false,"mark":"executed"},"current":true}`) {
+	if said := turns[len(turns)-1].Text; !strings.Contains(said, `{"node":"memory","title":"Модель памяти","said":true,"verdict":{"passed":false,"mark":"executed","at":"`+
+		raceAt.Format(provider.TimeLayout)+`"},"current":true}`) {
 		t.Errorf("the route is said as %q", said)
 	}
 	if handed := turns[len(turns)-2].Text; !strings.Contains(handed, `"text":"package counter\n\nimport \"sync\"`) {
@@ -299,10 +312,11 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitEnded(t, tu, id, checked.Seq+1)
-	if result := lastResult(t, tu, id, lesson.VerdictName); result.Failed || !strings.Contains(result.Text, "right, judged. The lesson is closed.") {
+	result, judgedAt := lastResultAt(t, tu, id, lesson.VerdictName)
+	if result.Failed || !strings.Contains(result.Text, "right, judged. The lesson is closed.") {
 		t.Fatalf("the verdict judged: %+v", result)
 	}
-	if got := lessonsOf(t, tu, id).Verdicts()["memory"]; got != (route.Verdict{Passed: true, Mark: route.Judged}) {
+	if got := lessonsOf(t, tu, id).Verdicts()["memory"]; !reflect.DeepEqual(got, route.Verdict{Passed: true, Mark: route.Judged, At: judgedAt}) {
 		t.Errorf("the verdict judged is kept as %+v", got)
 	}
 
@@ -338,7 +352,8 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 		t.Errorf("the learner's turn is %+v", skipping)
 	}
 	if said := turns[len(turns)-1].Text; !strings.HasSuffix(said, "No lesson is open.") ||
-		!strings.Contains(said, `{"node":"memory","title":"Модель памяти","said":true,"verdict":{"passed":true,"mark":"judged"}}`) {
+		!strings.Contains(said, `{"node":"memory","title":"Модель памяти","said":true,"verdict":{"passed":true,"mark":"judged","at":"`+
+			judgedAt.Format(provider.TimeLayout)+`"}}`) {
 		t.Errorf("the route is said as %q", said)
 	}
 	if _, err := tu.Skip(id, second.Seq); !errors.Is(err, lesson.ErrClosed) {

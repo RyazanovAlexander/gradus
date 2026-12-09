@@ -56,7 +56,7 @@ func Prompt(req provider.Request, toolName func(string) string) string {
 		"A text of gradus, the program that runs you, is not the learner's: it says what the course is as it stands. " +
 		"Write the tutor's next turn.\n\n")
 	for _, turn := range req.Turns {
-		line := promptTurn{By: turn.By, At: turn.At.Format("2006-01-02 15:04 -07:00"), Text: turn.Text}
+		line := promptTurn{By: turn.By, At: turn.At.Format(provider.TimeLayout), Text: turn.Text}
 		switch {
 		case turn.Tool != nil:
 			line.Tool = &promptTool{ID: turn.Tool.ID, Name: toolName(turn.Tool.Name), Input: provider.Object(turn.Tool.Input)}

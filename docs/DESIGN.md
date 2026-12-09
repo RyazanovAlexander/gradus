@@ -335,9 +335,11 @@ The agent loop is the only place where the model runs.
 - **Each node carries the date of its last verdict**, of either kind, given
   with that verdict in the route of the context, `verdict: {passed, mark,
   at}` (entries 11 and 33): whether and how the node was last confirmed, and
-  when. A mark `said`, a skip and a lesson opened do not change it. This is
-  data, not a rule: the model has no sense of time, and without the date it
-  cannot decide whether something needs revisiting.
+  when. A mark `said`, a skip and a lesson opened do not change it. The date
+  is read from the journal alone: a verdict given in the call under way has
+  none until its result is written. This is data, not a rule: the model has
+  no sense of time, and without the date it cannot decide whether something
+  needs revisiting.
 - **Intermediate test runs are logged locally without calling the LLM**, so the
   model can tell "solved first try" from "solved on the fifteenth attempt"
   **(deferred, entry 13)**: the learner runs tests in their own terminal,

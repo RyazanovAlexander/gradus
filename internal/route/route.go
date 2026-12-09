@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -85,10 +86,39 @@ const (
 	Judged   = "judged"
 )
 
-// Verdict is the last verdict on a lesson of a node: whether the solution was right, and its mark.
+// Verdict is a verdict on a lesson: whether the solution was right, its mark, and when it was given
+// — the time of its result's entry in the journal, which is the date of its node while it is the
+// node's last verdict (entry 33). The date is the journal's alone: a verdict given in a call under
+// way has none, its result not written yet, and is not told to the model before the next call reads
+// it from the journal.
 type Verdict struct {
+	Passed bool
+	Mark   string
+	At     time.Time
+}
+
+// toldVerdict is a verdict as gradus tells the model of it: passed, mark and at, in the layout of
+// the time of a turn; at is left out with no time.
+type toldVerdict struct {
 	Passed bool   `json:"passed"`
 	Mark   string `json:"mark"`
+	At     string `json:"at,omitempty"`
+}
+
+// tell is the verdict as gradus tells the model of it.
+func tell(v Verdict) toldVerdict {
+	told := toldVerdict{Passed: v.Passed, Mark: v.Mark}
+	if !v.At.IsZero() {
+		told.At = v.At.Format(provider.TimeLayout)
+	}
+	return told
+}
+
+// Told is the verdict as gradus tells the model of it, as JSON: passed, mark and at, in the layout
+// of the time of a turn; at is left out with no time.
+func (v Verdict) Told() json.RawMessage {
+	raw, _ := json.Marshal(tell(v)) // a struct of a bool and two strings always marshals
+	return raw
 }
 
 // What is known of the learner on a node, as Known gives it.
@@ -469,14 +499,14 @@ func (g *Graph) Has(key string) bool {
 // whether it is the current one.
 type said struct {
 	Node
-	Verdict *Verdict `json:"verdict,omitempty"`
-	Current bool     `json:"current,omitempty"`
+	Verdict *toldVerdict `json:"verdict,omitempty"`
+	Current bool         `json:"current,omitempty"`
 }
 
 // Say is the route as gradus tells the model of it, after the conversation (entry 32): each node's
-// key, title, what it builds on, its marks and the last verdict on a lesson of it, from verdicts by
-// the node's key, one node a line, as JSON; the node with the key current, that of the open lesson,
-// is marked so. With no lesson open, current is empty.
+// key, title, what it builds on, its marks and the last verdict on a lesson of it with its date,
+// from verdicts by the node's key, one node a line, as JSON; the node with the key current, that of
+// the open lesson, is marked so. With no lesson open, current is empty.
 func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	nodes := g.Nodes()
 	if len(nodes) == 0 {
@@ -486,8 +516,8 @@ func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	b.WriteString("The route of the course, as it stands: one node on each line, as JSON — its key, its title, " +
 		"the nodes it builds on (after), whether it is a large topic (area), the node it was added from (from), " +
 		"whether the learner's words cover it (said), the last verdict on a lesson of it (verdict: whether the " +
-		"solution was right, passed, and its mark, executed when it rests on runs, judged when on none), and " +
-		"whether it is the node of the open lesson (current). " +
+		"solution was right, passed, its mark, executed when it rests on runs, judged when on none, and when it was " +
+		"given, at), and whether it is the node of the open lesson (current). " +
 		"The finish is the confirmed goal, which every node no other builds on leads to.\n")
 	// One node a line, <, > and & as they are: the model reads the titles, not a page.
 	encoder := json.NewEncoder(&b)
@@ -495,7 +525,8 @@ func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	for _, n := range nodes {
 		node := said{Node: n, Current: current != "" && n.Key == current}
 		if v, ok := verdicts[n.Key]; ok {
-			node.Verdict = &v
+			told := tell(v)
+			node.Verdict = &told
 		}
 		_ = encoder.Encode(node)
 	}

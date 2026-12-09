@@ -26,9 +26,6 @@ const notShown = "gradus has no result of this call: nothing was shown."
 // line (entry 33).
 const near = 3
 
-// timeLayout is the time of a verdict in an older lesson's line, the layout of the time of a turn.
-const timeLayout = "2006-01-02 15:04 -07:00"
-
 // tier is how the context gives an entry of the journal (entry 33).
 type tier int
 
@@ -336,25 +333,19 @@ const lessonLegend = "The lessons before the last four are given in short by gra
 	"and answers in it follow its line, and a draft of the goal confirmed in it is given whole. The files of its " +
 	"folder are in the workspace, as read_file reads them now.\n\n"
 
-// toldVerdict is a verdict in an older lesson's line.
-type toldVerdict struct {
-	Passed bool   `json:"passed"`
-	Mark   string `json:"mark"`
-	At     string `json:"at"`
-}
-
-// sayLesson is an older lesson as gradus tells it, with the legend before it if legend is true.
+// sayLesson is an older lesson as gradus tells it, with the legend before it if legend is true; each
+// verdict as the route tells it, with its time.
 func sayLesson(o lesson.Opened, changes []route.Brief, legend bool) string {
 	told := struct {
-		Lesson   string        `json:"lesson"`
-		Node     string        `json:"node"`
-		Title    string        `json:"title"`
-		Verdicts []toldVerdict `json:"verdicts,omitempty"`
-		Closed   string        `json:"closed"`
-		Changes  []route.Brief `json:"changes,omitempty"`
+		Lesson   string            `json:"lesson"`
+		Node     string            `json:"node"`
+		Title    string            `json:"title"`
+		Verdicts []json.RawMessage `json:"verdicts,omitempty"`
+		Closed   string            `json:"closed"`
+		Changes  []route.Brief     `json:"changes,omitempty"`
 	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Closed: o.Closed, Changes: changes}
 	for _, v := range o.Verdicts {
-		told.Verdicts = append(told.Verdicts, toldVerdict{Passed: v.Passed, Mark: v.Mark, At: v.At.Format(timeLayout)})
+		told.Verdicts = append(told.Verdicts, v.Told())
 	}
 	text := "Lesson " + widget.ID(o.Seq) + ", in short:\n" + plain(told)
 	if legend {

@@ -2777,3 +2777,9 @@ when the context of a long course was built; awaits the owner's reading:**
   lesson's line names the keys it marked as said too, else a change that
   only marks one would name none; **a lesson asked for, «Проверить» and
   «Пропустить»** of an older lesson are not given: its line says them.
+
+**Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
+when the date of a node was built; awaits the owner's reading:** the date is
+read from the journal alone; a verdict given in a call has none until its
+result is written, and the route of that call was told before it; the date
+is written in the layout of the time of a turn, one constant of gradus's.

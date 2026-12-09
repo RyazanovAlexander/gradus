@@ -135,21 +135,14 @@ const (
 	ClosedRoute    = "route"
 )
 
-// Given is a verdict on a lesson and when it was given: the time of its result's entry, at which the
-// lesson's projection keeps it.
-type Given struct {
-	route.Verdict
-	At time.Time
-}
-
-// Opened is a lesson of the journal with its history: the verdicts on it, in order, and how it was
-// closed — empty while it is open. removed says that a change of the route removed its node while
-// nothing else had closed it: the lesson is closed so once nothing else closes it before the next
-// lesson is opened, or the journal ends, as the projection, which knows the route as the journal
-// leaves it alone, keeps it.
+// Opened is a lesson of the journal with its history: the verdicts on it, in order, each with the
+// time of its result's entry, and how it was closed — empty while it is open. removed says that a
+// change of the route removed its node while nothing else had closed it: the lesson is closed so
+// once nothing else closes it before the next lesson is opened, or the journal ends, as the
+// projection, which knows the route as the journal leaves it alone, keeps it.
 type Opened struct {
 	Lesson
-	Verdicts []Given
+	Verdicts []route.Verdict
 	Closed   string
 	removed  bool
 }
@@ -225,9 +218,10 @@ func (l *Lessons) replay(seq int64, call widget.ToolCall, at time.Time) {
 	case VerdictName:
 		if in, err := readVerdict(call.Input); err == nil && l.last != nil && !l.closed {
 			v := markOf(in)
+			v.At = at
 			l.give(l.last.Node, v)
 			h := &l.history[len(l.history)-1]
-			h.Verdicts = append(h.Verdicts, Given{Verdict: v, At: at})
+			h.Verdicts = append(h.Verdicts, v)
 			if v.Passed {
 				l.close(ClosedRight)
 			}

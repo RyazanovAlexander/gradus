@@ -171,9 +171,12 @@ type call struct {
 	failed bool
 }
 
+// at is the time of every entry journalOf writes.
+var at = time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+
+// journalOf is a journal of the calls, each with its result, every entry at the same time, at.
 func journalOf(t *testing.T, calls ...call) []journal.Entry {
 	t.Helper()
-	at := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
 	out := []journal.Entry{{Seq: 1, At: at, By: journal.Learner, Type: "course.created", Data: json.RawMessage(`{"request":"Go"}`)}}
 	add := func(by journal.Author, typ string, data any) int64 {
 		raw, err := json.Marshal(data)

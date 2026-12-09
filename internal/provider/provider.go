@@ -37,6 +37,10 @@ const (
 	Gradus  Role = "gradus"
 )
 
+// TimeLayout is the layout in which the model is given the time of a turn, and every other time
+// gradus tells it of, such as that of a verdict (DECISIONS.md, entry 33).
+const TimeLayout = "2006-01-02 15:04 -07:00"
+
 // Turn is one turn of the conversation, with the time it was said: the model has no sense of time
 // of its own (entry 29). A turn is a text; or, the tutor's, a call of a tool, Tool; or, gradus's,
 // the result of one, Result, or a text of gradus's own. The id of a call of a tool in a turn is gradus's own, the same

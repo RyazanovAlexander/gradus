@@ -211,16 +211,30 @@ func TestSayGivesTheRouteAsItStands(t *testing.T) {
 }
 
 func TestSayGivesTheVerdicts(t *testing.T) {
+	// The date in the layout of the time of a turn, in the zone of the journal's entry; a verdict with
+	// no time, given in a call under way, with no date.
 	lines := strings.Split(built(t).Say("", map[string]Verdict{
-		"goroutines": {Passed: false, Mark: Executed},
+		"goroutines": {Passed: false, Mark: Executed, At: time.Date(2026, 12, 8, 15, 30, 59, 0, time.FixedZone("MSK", 3*60*60))},
+		"sync":       {Passed: true, Mark: Judged},
 		"gone":       {Passed: true, Mark: Judged},
 	}), "\n")
-	if !strings.Contains(lines[0], "verdict") {
+	if !strings.Contains(lines[0], "verdict") || !strings.Contains(lines[0], "when it was given, at") {
 		t.Errorf("the verdict is not explained: %q", lines[0])
 	}
-	if lines[1] != `{"node":"goroutines","title":"Горутины и планировщик","said":true,"verdict":{"passed":false,"mark":"executed"}}` ||
-		strings.Contains(strings.Join(lines[2:], "\n"), "verdict") {
+	if lines[1] != `{"node":"goroutines","title":"Горутины и планировщик","said":true,"verdict":{"passed":false,"mark":"executed","at":"2026-12-08 15:30 +03:00"}}` ||
+		lines[2] != `{"node":"sync","title":"sync: Mutex, WaitGroup","after":["goroutines"],"verdict":{"passed":true,"mark":"judged"}}` ||
+		strings.Contains(strings.Join(lines[3:], "\n"), "verdict") {
 		t.Errorf("Say = %q", lines)
+	}
+}
+
+func TestToldIsTheVerdictAsTheModelIsGivenIt(t *testing.T) {
+	at := time.Date(2026, 12, 8, 9, 5, 30, 0, time.FixedZone("", -5*60*60))
+	if got := string(Verdict{Passed: true, Mark: Executed, At: at}.Told()); got != `{"passed":true,"mark":"executed","at":"2026-12-08 09:05 -05:00"}` {
+		t.Errorf("Told = %s", got)
+	}
+	if got := string(Verdict{Mark: Judged}.Told()); got != `{"passed":false,"mark":"judged"}` {
+		t.Errorf("Told of a verdict with no time = %s", got)
 	}
 }
 
