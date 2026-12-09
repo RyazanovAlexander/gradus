@@ -24,7 +24,9 @@ starting level —, which takes in part of entries 7 and 10 and decides entry
 16; entry 30 holds where the courses lie and the shape of the journal;
 entry 31 holds where the learner's code and the model's commands run and
 where the learner writes code, which takes in entries 9, 14 and 19, the
-editor of entry 10 and the IDE of entry 24; entry 32 holds the route and the
+editor of entry 10 and the IDE of entry 24 — under review since 2026-12-09
+by entry 35, Proposed, the lesson in code-server in a container of the
+course; entry 32 holds the route and the
 lesson — the graph built from the goal and changed by the model's tool, the
 lesson, «Проверить» and «Пропустить», the verdict and its mark —, which takes
 in entries 2, 5, 6, 7 and 12, the route and the lesson of entry 10, and puts
@@ -201,6 +203,10 @@ goroutines is checked —, added after the part of the route once the goal
 is confirmed. `prompt.md` and `route.md` stay the same for every subject.
 Rejected: the lines of Go in `route.md`.
 
+**Under review by entry 35, Proposed** (2026-12-09): a container of the
+course, built on the learner's machine, with code-server and the subject's
+toolchain — no engine and no gradus in it.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -236,6 +242,10 @@ interface holds no IDE.
 finish, its far part as large topics, on the course's page; a lesson is a
 page of its own beside the course's one chat, with «Проверить» and
 «Пропустить». A route of the next few nodes alone, and the tabs, are gone.
+
+**Under review by entry 35, Proposed** (2026-12-09): the learner writes in
+code-server in the browser, on the lesson's page; their own editor is no
+longer a choice.
 
 ## 11. No fixed repetition schedule — Accepted
 
@@ -315,6 +325,10 @@ and are not enough alone: an allowed command such as `go test` runs code the
 model wrote. Every command runs in a sandbox of the OS as well, and where
 there is none, `run` refuses. `read_file` reads only inside the workspace,
 as `write_file` writes.
+
+**Under review by entry 35, Proposed** (2026-12-09): the allowlisted
+commands run in a container of the course, with no network, which is their
+boundary in place of the sandbox of the OS of entry 31; the allowlist stays.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -413,6 +427,13 @@ one repository.
 for the reason "no CI yet". Entry 20 brought CI and the checks it runs, so the
 reason no longer held: the stage is what CI runs the checks in, and just is
 what runs them.
+
+**Amended by entry 35, Proposed** (2026-12-09): the `devcontainer` stage
+holds Docker, and the dev container runs a daemon of its own, privileged, to
+build and test the container of a course. A privileged container whose user
+has `sudo` without a password is root on the host for anything that runs in
+it — an agent, a package the checks run, a probe on a real model —, as much
+as the host's socket would be: a cost the owner accepted (entry 35).
 
 ## 20. Quality is held by local checks, CI and a review after every task — Accepted
 
@@ -669,6 +690,10 @@ open", 9. The widgets, open here at first, are decided by entry 29.
 **Amended by entry 31.** A lesson has no IDE: the learner writes in their
 own editor, and the page says where the task's files lie. The iframe and
 the IDE's server are gone; the rejection of an editor in the page stands.
+
+**Under review by entry 35, Proposed** (2026-12-09): the lesson's page holds
+code-server in an iframe, served under `/ide/` by gradus from the course's
+container; an editor in the page stays rejected.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -1419,6 +1444,11 @@ before; the relay to a socket in gradus stays rejected. Its arguments,
 `-course DIR -call N`, and why it reads the journal only up to the call's
 start: entry 32, "Decided since … when the route was built".
 
+**Under review by entry 35, Proposed** (2026-12-09): what leaves the
+machine gains a one-off exception, the build of the course's image —
+programs, not the learner's data; while a course works its container has no
+network.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -2130,6 +2160,10 @@ apart from the tools.
   holds only on some machines is no boundary.
 - **Landlock alone, for the network**: it bounds TCP and leaves UDP and
   socket files open — a datagram out, Docker's socket in.
+
+**Under review by entry 35, Proposed** (2026-12-09): the learner writes in
+code-server, and `run` runs in a container of the course with no network,
+which replaces the sandbox of the OS; the allowlist stays.
 
 ## 32. The route and the lesson: the model's tools, the triggers and the verdict — Accepted
 
@@ -3263,3 +3297,270 @@ epic; each may be overturned:
   and a call running names none: «Финиш сейчас не подтвердить: тьютор ещё
   отвечает.» Each reads the route again. A failure: «Не удалось подтвердить
   финиш. Попробуйте ещё раз.»
+
+## 35. The lesson in code-server in the browser, in a container of the course that is also the boundary of the model's commands — Proposed
+
+Decided by the owner on 2026-12-09, from the options the agent laid out
+after a probe of three servers of an IDE (below), with departures from the
+agent's recommendation where the owner chose otherwise. It is Proposed
+until the container itself is probed in the dev container, which this
+change gives Docker in Docker for: then the entry is amended by what that
+probe shows and made Accepted, with DESIGN.md and
+[draft/mockup/README.md](../draft/mockup/README.md) amended in full. It
+would replace entry 31 but for its allowlist, and the parts of entries 9,
+10, 19 and 24 that entry 31 amended.
+
+**Decision.**
+
+- **The learner writes the code of a lesson in code-server**, Coder's
+  server of VS Code in the browser, on the lesson's page beside the course's
+  chat, in an iframe. It is the only editor: the learner's own editor is
+  neither a choice nor a fallback, and a lesson does not open without it.
+- **code-server runs in a container of the course**, which holds the IDE
+  and the subject's toolchain and nothing of gradus or of an engine: gradus
+  and the learner's Claude Code or Codex stay on the machine, as entry 27
+  has them.
+- **Docker is a requirement of the learner's machine.** Without it no lesson
+  opens, and gradus says to install it. Whether Podman will do is open.
+- **gradus builds the image on the learner's machine**, from a Dockerfile
+  embedded in the binary, by `docker build`, once, on the learner's
+  explicit action. Everything in it is pinned: the base
+  `codercom/code-server:4.149.1` by tag and digest (the index's, on
+  2026-12-09:
+  `sha256:1f1b0f56afa94fff5296af7e691b8590be72642c0723f9a9c4315c2906628baa`);
+  Go's archive by version and sha256; `golang.Go` 0.58.0, the Go
+  extension, as a `.vsix` of Open VSX by sha256; gopls v0.24.0 by `go
+  install` at that exact version. The built-in Copilot of code-server is
+  removed in the Dockerfile, and `chat.disableAIFeatures` is set besides.
+  No registry of gradus's own, no release of an image.
+- **The model's commands run in the same container**, and **the container
+  is their boundary**: `run`, `go test` among it, through gradus, with the
+  allowlist of entry 14 and its limit of time as they are. The container
+  has no network (`--network none`), runs as a user who is not root — the
+  learner's uid, presumably, so that the files of the bind mount stay
+  theirs —, with every capability dropped (`--cap-drop ALL`),
+  `no-new-privileges` and a read-only root; only the course's `workspace/`
+  and a volume of gradus's cache are mounted. Nothing of the learner's home,
+  no `~/.claude` or `~/.codex`, no variable of the learner's environment.
+- **The sandbox of the OS of entry 31 is removed**: `internal/sandbox`, the
+  helper `gradus sandbox`, Landlock and seccomp on Linux, `sandbox-exec` on
+  macOS, and the job of CI on macOS. The learner needs no Go toolchain on
+  the machine: the container's is the subject's.
+- **The learner's terminal in the IDE is their own**, with no sandbox of its
+  own: it runs in the container, inside the same boundary.
+- **`write_file` refuses paths under `.vscode/` and files
+  `*.code-workspace`**: they are what the IDE reads and may act on, and the
+  model is not to configure the learner's IDE.
+- **Access: the container has no port; gradus bridges `/ide/`** of its own
+  origin to code-server's unix socket in the container — through a socket
+  in a bind mount, or through `docker exec` with the stream on its standard
+  input and output, whichever the probe of the container shows working.
+  code-server runs with no password behind it (`--auth none`), and gradus
+  checks the request: its `Host`, as it does already, and its `Origin` on
+  the upgrade to a WebSocket, a check that is new, since the protection
+  against another site's request covers no GET. code-server's own
+  switches: `--disable-telemetry`, `--disable-update-check`,
+  `--disable-proxy`, no gallery of extensions
+  (`EXTENSIONS_GALLERY='{"serviceUrl":""}'`), and its settings with
+  checks, recommendations, experiments and updates off.
+- **What leaves the machine** (entry 27) gains one written exception: the
+  build of the image, once, fetches programs, not the learner's data — the
+  base image from Docker Hub, Go from go.dev/dl, `golang.Go` from
+  open-vsx.org, gopls through proxy.golang.org and sum.golang.org. While a
+  course works its container has no network.
+- **The dependencies are accepted**: the image `codercom/code-server`
+  4.149.1 (MIT), Go's archive, `golang.Go` 0.58.0 (MIT), gopls v0.24.0
+  (BSD-3-Clause), and Docker on the learner's machine.
+- **The dev container runs Docker in Docker**, a daemon of its own in a
+  privileged container, so that the container of a course is built and
+  tested where gradus is developed. Entry 31 rejected Docker in Docker for
+  the dev container when a container was a way for the model's commands
+  alone, beside a sandbox of the OS; the container is now the product's
+  boundary, and a boundary untested where it is developed is not held. What
+  Docker in Docker buys over the host's socket is separation, not safety:
+  images, containers and paths of its own, not the host's (below, "Not
+  covered, and known").
+- **A token of gradus for a machine shared with other users** is put off:
+  `run/DEBT.md`, D16.
+- **The work after the probe of the container** is three tasks: the image
+  and its build; the course's container and the bridge of `/ide/`; `run` in
+  the container, with the refusal of `.vscode/` and the removal of the
+  sandbox of the OS. Their exact split is made after that probe.
+
+**Why.** On 2026-12-09 the owner decided to work in an IDE in the browser,
+on the lesson's page, rather than in the learner's own editor: that is what
+changed since entry 31. Of entry 31's reasons against "the kit's container
+with all of gradus and an IDE in the browser", three are lifted: no engine
+lives in the image, so no sign-in to Claude Code or Codex is made in it or
+mounted into it; Claude Code is in no image, so its Commercial Terms are not
+in question; and the Go extension outside Microsoft's marketplace is
+checked — `golang.Go` on Open VSX, MIT, installed from its `.vsix` with no
+network. The rest the owner now accepts: Docker on the learner's machine; an
+image, built on that machine, so that gradus has no image to release for
+amd64 and arm64; Docker in the dev container. The container buys what no
+choice on the machine did: the IDE's terminal, its extensions and the
+model's commands see nothing of the learner's home. On the machine, with
+its environment cleaned and a home of its own, the terminal of code-server
+still read `~/.claude/.credentials.json` by its whole path, as the learner
+can; and one boundary, the container's, replaces a sandbox written three
+times — Landlock with seccomp, `sandbox-exec`, none on Windows.
+
+**The probe**, of 2026-12-09, in the dev container (Linux 7.2, amd64, Go
+1.27.4, Chrome Headless Shell of `playwright` 1.65.2), in a folder of its
+own outside the repository. Each server was started under
+`strace -f -e trace=connect,sendto,sendmmsg`, with `HTTPS_PROXY` and
+`HTTP_PROXY` at `tools/hostlog/` and `NO_PROXY` and `ALL_PROXY` unset;
+Playwright opened it, opened a `.go` file with an error of type in it,
+waited for gopls's diagnostic, opened a terminal and ran a script in it
+that wrote the user, the home, whether `~/.claude` and `~/.codex` were
+there, and the names of the environment. curl tried the access, and a
+reverse proxy of a few lines on Go framed the IDE in a page on another
+port, both on the IDE's own port and under `/ide/` of the page's origin.
+
+- **code-server 4.149.1** (Code 1.149.1, 2026-12-09):
+  `https://github.com/coder/code-server/releases/download/v4.149.1/code-server-4.149.1-linux-amd64.tar.gz`,
+  sha256 `28d330e82b77898d1340e8cc1cd9a811b5e6134e321120a93ae8f92e0241e2fe`
+  (arm64 `4892a40b95b68cf3b839dff4b4e73eba1dbf8fc574a485604f735b635ff655a1`),
+  the same as the release's digest; 252 MiB, 725 MB unpacked, of which 386
+  MB are the built-in Copilot Chat 0.77.0 and `@microsoft/copilot-sdk`
+  2.0.3, both MIT; Node 24.22.3 inside; MIT; Linux and macOS, amd64 and
+  arm64. Its gallery is Open VSX unless `EXTENSIONS_GALLERY` says otherwise,
+  and its user's settings are a file of the server, which gradus can write.
+  - `golang.Go` 0.58.0, `https://open-vsx.org/api/golang/Go/0.58.0/file/golang.Go-0.58.0.vsix`,
+    sha256 `bc638d118041fe91c2b437c7bc478adac9e1b9525490ab39770f4bf10f58a78d`,
+    the same as Open VSX's own; MIT; requires Code 1.110 or later.
+    `--install-extension` of the `.vsix` with the proxy pointed nowhere
+    installed it and connected nowhere. With `go.alternateTools.gopls` at a
+    gopls v0.24.0 and its checks of tools off, the diagnostic came about a
+    second after the file opened, with no network. With no gopls the
+    extension only offers to `go install …@latest` and fetches nothing by
+    itself.
+  - By default, besides the proxy's `api.github.com`, `go.dev`,
+    `mobile.events.data.microsoft.com`, `proxy.golang.org` and
+    `sum.golang.org`, and the browser's `open-vsx.org`, **code-server's own
+    telemetry went to `v1.telemetry.coder.com` past the proxy**, 164
+    connections in two minutes, seen only by strace. With
+    `--disable-telemetry --disable-update-check --disable-workspace-trust`,
+    no gallery and the settings off: no connection of any kind, neither
+    through the proxy, nor past it, nor from the browser.
+  - Access: a password or nothing, no token of a connection. It refuses a
+    WebSocket of a foreign `Origin`, another port of 127.0.0.1 among them,
+    and does not check `Host`: **with `--auth none` on a TCP port, a
+    request of DNS rebinding got the WebSocket, and so the terminal.** No
+    header forbids framing it; `/proxy/<port>/` reaches any local port until
+    `--disable-proxy`. On a unix socket of mode 600 with `--auth none`,
+    under `/ide/` of the page's origin through the reverse proxy, the
+    workbench, its WebSockets, gopls and the terminal worked in the iframe.
+  - The terminal runs as the server's user, in the server's whole
+    environment: started as it inherited it, it saw the dummy
+    `ANTHROPIC_API_KEY`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_*`,
+    `SSH_AUTH_SOCK`. Started by `env -i` with a short list and a home of its
+    own, it worked and saw that list, and still read
+    `/home/vscode/.claude/.credentials.json` by its whole path (checked by
+    `test -r`, never read). Started with the `VSCODE_IPC_HOOK_CLI` of the
+    dev container's VS Code inherited, code-server passed its folder to that
+    VS Code and exited.
+  - A `.vscode/tasks.json` of `runOn: folderOpen` did not run with
+    Workspace Trust off, nor with `task.allowAutomaticTasks` set on in the
+    folder's settings; other settings of a folder that start a program were
+    not tried.
+- **OpenVSCode Server 1.109.5** (Gitpod, MIT,
+  `openvscode-server-v1.109.5-linux-x64.tar.gz`, sha256
+  `b433bf4f0227321a7014d8460d10a8f958adc0f45aa79bd889e84e65e8f88363`): its
+  last release is of 2026-02-20, and `golang.Go` 0.58.0 refused to install
+  in it, "not compatible with VS Code '1.109.5'" (0.56.1 did). Its user's
+  settings live in the browser, so gradus cannot turn its gallery off; its
+  webviews come from Microsoft's `*.vscode-cdn.net`; it checks neither
+  `Origin` nor `Host`, and its token is a cookie that is not HttpOnly, which
+  a page of any other port of 127.0.0.1 reads. Linux only.
+- **`code serve-web`** of Microsoft's CLI 1.149.1 (sha256
+  `99c0a2e5000b4a11b18c87b2dd6dfbc87a56625390ee5f1ad006f5c415827a15`, as
+  `update.code.visualstudio.com` lists it): the server it runs is under the
+  Visual Studio Code Server License Terms, which allow it only with a
+  licensed Visual Studio Code, "solely to develop and test applications",
+  and forbid to "combine it with any of your applications for others to
+  use" and to "work around any technical limitations". With no
+  `--commit-id` it downloaded the latest server, 1.150.0, out the same
+  day; it reached Microsoft's telemetry, experiments, Copilot and the
+  Marketplace; `X-Frame-Options: SAMEORIGIN` keeps it out of a frame of
+  another origin. The Go extension was not installed in it: that takes
+  `--accept-server-license-terms`, and the agent did not accept Microsoft's
+  terms for the owner.
+- **Eclipse Theia** was not probed: it has no ready server for the browser
+  to download — it is built as a framework or taken as an image —, and it is
+  under EPL-2.0, outside `ALLOWED_LICENSES`.
+
+**What the probe of the container must still show**, in the dev container
+with Docker in Docker, before this entry is Accepted:
+
+- the image built from the Dockerfile, and what it reaches while it builds,
+  by its hosts through `hostlog` and strace;
+- the container with `--network none`, as a user who is not root, the
+  learner's uid, and the files of the bind-mounted `workspace/` still the
+  learner's after the IDE and `run` write them; a read-only root, and what
+  code-server needs writable;
+- the bridge of `/ide/`: a unix socket through a bind mount, or `docker
+  exec` with the stream on stdio, and which works where (Docker Desktop on
+  macOS likely passes no unix socket through a bind mount);
+- the iframe on the lesson's page, through gradus;
+- `go test -race` in the container;
+- code-server, gopls and `golang.Go` in the container, offline;
+- `Host` and `Origin` refused by gradus;
+- what the container reaches while it works: nothing, by strace.
+
+**Not covered, and known.**
+
+- Docker Desktop on macOS is a virtual machine, and under Docker's terms a
+  paid subscription for larger companies; Podman is not checked; Windows
+  with Docker is not decided.
+- The base image is about 418 MB compressed for each architecture, before Go
+  and gopls; a container holds about 650 MB of memory with a file of Go
+  open, as code-server did on the machine.
+- Access to Docker's socket is root on the machine: gradus asks the learner
+  to be in Docker's group, as any user of Docker is.
+- A version of code-server or of the image is raised by hand, with its sums.
+- **The privileged dev container is root on the host.** Its user has
+  `sudo` without a password, and a privileged container gives root all of
+  the host: anything that runs in it — an agent, an npm package the checks
+  run, a probe on a real model — can reach the host as fully as through the
+  host's Docker socket. The owner chose Docker in Docker knowing it costs a
+  privileged container. Sysbox, or a rootless dockerd inside, are the ways to
+  narrow it later.
+
+**Rejected.**
+
+- **The learner's own editor**, as a choice beside code-server or as its
+  fallback: the owner wants the lesson in the IDE on the page.
+- **code-server on the learner's machine, its environment cleaned and its
+  home its own** (the agent's recommendation): its terminal still reads
+  `~/.claude` by its whole path, and the owner wants the container's
+  boundary.
+- **OpenVSCode Server**: not maintained since February 2026, the current Go
+  extension does not install, its settings are out of gradus's reach, and
+  its access is weaker than code-server's.
+- **`code serve-web`**: Microsoft's license forbids combining it with an
+  application for others to use, and it fetches the latest server at its
+  start.
+- **Eclipse Theia**: no ready server for the browser.
+- **An editor in the SPA**, Monaco or CodeMirror: entry 24 rejected it, and
+  nothing has changed for it; it would have no terminal and no gopls.
+- **The terminal through `gradus sandbox`**: tried on a pty, a shell runs
+  but without control of jobs, since the filter refuses `setpgid`; the
+  learner switches to another profile in one click, and the extension's
+  tests run past the terminal. In the container it is needless.
+- **No terminal**: an IDE without one is not the IDE asked for.
+- **A TCP port of code-server with a password**: its cookie goes to every
+  port of 127.0.0.1, `Host` is not checked, nothing forbids framing it.
+- **An image of gradus's own in a registry**: a release for amd64 and arm64
+  that gradus does not have; built on the machine, it needs none.
+- **The official image with the learner's Go from the machine**: the image's
+  toolchain would depend on what the machine has, and the boundary would
+  reach out of the container for it.
+- **For the dev container, the host's Docker socket**: the containers it
+  starts are the host's, with the host's paths and images, beside the
+  owner's own; Docker in Docker is no safer — privileged, it opens the host
+  as much ("Not covered, and known") —, but keeps the dev container's Docker
+  its own. **And rootless Podman**, which is not the learner's Docker the
+  container is to be tested on.
+- **The sandbox of the OS kept beside the container**: two boundaries to
+  write and test on three systems where one holds.

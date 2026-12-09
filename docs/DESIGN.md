@@ -414,13 +414,24 @@ the route (entry 33), and the prompt adds no rule of repetition.
 
 The project itself is developed in a dev container (`.devcontainer/`): Go,
 Node, the tools of the checks, the browser the interface is tested in and
-compared with the interface mockup in (entries 24 and 26 of the decision log), gopls, Claude Code and the GitHub CLI at pinned
-versions. It is the
-developer's environment, not part of the product: a learner needs no
-container. When gradus runs inside it, the container is the learner's machine
-and its Go is the subject's toolchain; the model's commands run in the
-sandbox of entry 31 there too, if Docker's seccomp profile lets Landlock
-through, which is not checked yet.
+compared with the interface mockup in (entries 24 and 26 of the decision
+log), gopls, Claude Code, the GitHub CLI and Docker at pinned versions. It is
+the developer's environment, not part of the product: a learner needs no dev
+container. When gradus runs inside it, the container is the learner's
+machine and its Go is the subject's toolchain; the model's commands run in
+the sandbox of entry 31 there too.
+Entry 31 checked that sandbox under Docker's seccomp profile; the container
+has been privileged since entry 35 (Proposed), so Docker applies no profile
+of its own, and the sandbox has not been checked again in it.
+
+Docker in Docker (entry 19, amended by entry 35, Proposed): the container
+runs a Docker daemon of its own — Docker's static release and the buildx
+plugin, at pinned versions with their sums —, privileged, started by
+`.devcontainer/dockerd.sh` each time the container starts, with its images
+and containers in a volume of their own on `/var/lib/docker`; `vscode`
+reaches it through the group `docker`. It is there to build and test the
+container of a course where gradus is developed. A privileged container with
+`sudo` is root on the host for whatever runs in it.
 
 CI runs the checks inside the stage of the same image that holds their tools.
 How quality is held — the checks, CI, the review that ends every task — is
@@ -435,7 +446,9 @@ off; a done task moves to an archive under `docs/plan/`.
 
 - A server, multiple users, a catalog of teachers with an orchestrator.
 - Teacher Docker images or teacher dev containers: entry 31 rejects the
-  kit's container for now.
+  kit's container for now. Under review by entry 35, Proposed: a container
+  of the course with code-server and the toolchain, built on the learner's
+  machine.
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 
@@ -480,10 +493,13 @@ off; a done task moves to an archive under `docs/plan/`.
    a name and context (entry 28). The widgets are decided by entry 29. Open
    are the button of a kit in «Наборы», a course deleted or archived,
    context, more than one kit, and what is not drawn. Entry 31 decides the
-   IDE and the image: none, the learner's own editor. Entry 32 decides the
-   mark of where a fact came from on a node of the route, and the way from a
-   course's page back to its chat. Each with its options is in
-   [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
+   IDE and the image: none, the learner's own editor; under review since
+   2026-12-09 by entry 35, Proposed: code-server in the browser, in a
+   container of the course that is also the boundary of the model's
+   commands. Entry 32 decides the mark of where a fact came from on a node
+   of the route, and the way from a course's page back to its chat. Each
+   with its options is in [draft/mockup/README.md](../draft/mockup/README.md),
+   "What is open". Which
    comes first, speed or proof, entry 22 of the decision log, was decided
    on 2026-12-09 by entry 34, with the finish: the model's, by the goal, and
    the finish shows what is proven; how the finish looks is drawn in the

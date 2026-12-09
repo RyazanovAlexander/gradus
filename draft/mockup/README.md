@@ -643,9 +643,14 @@ entry 7 holds.
 9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
    their own editor; the iframe of entry 24 is gone.
+   Under review since 2026-12-09 by entry 35, Proposed: code-server in an
+   iframe on the lesson's page, from a container of the course.
 10. **The image.** Decided on 2026-12-08, entry 31: none for now. A container
     for the model's commands comes back when a subject needs a toolchain the
     learner cannot install.
+    Under review since 2026-12-09 by entry 35, Proposed: an image of
+    code-server and the toolchain, built on the learner's machine, whose
+    container runs the model's commands too.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
     - Decided on 2026-12-08, entry 26: until the lesson gives the current

@@ -218,6 +218,57 @@ RUN echo "claude code ${CLAUDE_CODE_VERSION}" \
     && claude --version \
     && npm cache clean --force
 
+# Docker in Docker (DECISIONS.md, entry 35, Proposed): the IDE of a lesson and the model's
+# commands are to run in a container of the course, built and started through the learner's
+# Docker, and that container is the product's boundary, so it is tested where it is developed. The
+# container runs a daemon of its own, which .devcontainer/dockerd.sh starts each time the container
+# starts, privileged by devcontainer.json; not the host's socket, which would give the host away.
+# Only here: nothing the toolchain stage runs needs Docker. Docker's static release,
+# docker-<version>.tgz — dockerd, containerd, runc and the CLI —, and the buildx plugin, which
+# `docker build` builds with. The sums are the .sha256 Docker publishes beside each archive and the
+# checksums.txt of buildx's release. iptables, which dockerd needs, is in the base image already.
+# The group docker owns the daemon's socket, and vscode is in it.
+ARG DOCKER_VERSION=29.10.1
+ARG BUILDX_VERSION=0.39.1
+ARG DOCKER_SHA256_AMD64=061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962
+ARG DOCKER_SHA256_ARM64=a38c8a9ef6d17bce07499bfd3a3688542274769dc3b4f75c06ea2705fe65053e
+ARG BUILDX_SHA256_AMD64=903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+ARG BUILDX_SHA256_ARM64=05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8
+
+RUN arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) docker_arch=x86_64; \
+            docker_sha256="$DOCKER_SHA256_AMD64"; buildx_sha256="$BUILDX_SHA256_AMD64" ;; \
+        arm64) docker_arch=aarch64; \
+            docker_sha256="$DOCKER_SHA256_ARM64"; buildx_sha256="$BUILDX_SHA256_ARM64" ;; \
+        *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    workdir="$(mktemp -d)"; \
+    fetch() { \
+        local url="$1" out="$2" sha256="$3"; \
+        curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+            -o "$out" "$url"; \
+        echo "${sha256}  ${out}" | sha256sum --check --strict -; \
+    }; \
+    \
+    echo "docker ${DOCKER_VERSION}"; \
+    fetch "https://download.docker.com/linux/static/stable/${docker_arch}/docker-${DOCKER_VERSION}.tgz" \
+        "$workdir/docker-${DOCKER_VERSION}-${arch}.tgz" "$docker_sha256"; \
+    tar -C "$workdir" -xzf "$workdir/docker-${DOCKER_VERSION}-${arch}.tgz"; \
+    install -m 0755 "$workdir"/docker/* /usr/local/bin/; \
+    \
+    echo "buildx ${BUILDX_VERSION}"; \
+    fetch "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-${arch}" \
+        "$workdir/docker-buildx" "$buildx_sha256"; \
+    install -D -m 0755 "$workdir/docker-buildx" /usr/local/lib/docker/cli-plugins/docker-buildx; \
+    \
+    rm -rf "$workdir"; \
+    groupadd --system docker; \
+    usermod -aG docker vscode; \
+    docker --version | grep -F "Docker version ${DOCKER_VERSION},"; \
+    dockerd --version | grep -F "Docker version ${DOCKER_VERSION},"; \
+    docker buildx version | grep -F "v${BUILDX_VERSION} "
+
 # The dirs the named volumes are mounted over are created here so the volumes inherit vscode
 # ownership — a dir Docker makes for a mount belongs to root, and VS Code Server could not write
 # to its own home — and the image is left as that user: nothing in it needs root once it is built.
