@@ -244,6 +244,31 @@ describe('the card of a proposal of the finish', () => {
         expect(send).toHaveBeenCalledWith(course.id, NOT_READY);
     });
 
+    it('takes back what a failure said once the call that refused it ends, or the proposal is confirmed', async () => {
+        const finish = vi.fn<Confirm>(async () => {
+            throw new TutorBusy(409, 'busy');
+        });
+        const s = await proposed({ finish });
+        await userEvent.click(button('Подтвердить финиш'));
+        expect((await screen.findByRole('alert')).textContent).toBe(
+            'Финиш сейчас не подтвердить: тьютор ещё отвечает.',
+        );
+        // While the call runs, it still holds.
+        await s.entries(entry(12, 'call.started', { cause: 0, provider: 'openai' }));
+        expect(screen.queryByRole('alert')).not.toBeNull();
+        await s.entries(entry(13, 'call.ended', { call: 12, outcome: 'answered' }));
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        finish.mockImplementation(async () => {
+            throw new TutorBusy(409, 'confirmed', 'confirmed');
+        });
+        await userEvent.click(button('Подтвердить финиш'));
+        expect((await screen.findByRole('alert')).textContent).toBe('Финиш уже подтверждён.');
+        // Confirmed from another page: the stream says so, and the card says when.
+        await s.entries(entry(14, 'finish.confirmed', { tool: 9 }, 'learner'));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('puts one beginning in place of the other, not before it', async () => {
         const s = await proposed();
         // A new draft of the goal, not confirmed: the proposal may still be confirmed, and the draft changed.

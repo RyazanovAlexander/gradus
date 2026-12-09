@@ -505,6 +505,23 @@ describe('a check of a lesson', () => {
         entry(seq + 1, 'call.result', { call, tool: seq, text: 'The verdict is kept', failed }),
     ];
 
+    it('keeps a verdict whose result names no folder, of an older gradus, only on the last lesson while it is open', () => {
+        const passed = run([...checked, ...verdict(19, 14, { passed: true, runs: [] })]);
+        expect(keptVerdict(passed, 19)?.lesson).toBe(7);
+        // The lesson is passed: a later verdict is on no lesson, as gradus reads it (lesson.Read).
+        const again = run(verdict(21, 14, { passed: false, runs: [] }), passed);
+        expect(keptVerdict(again, 21)).toBeNull();
+        expect(again.passed).toEqual([7]);
+        const skipped = run([
+            ...opened,
+            entry(13, 'lesson.skipped', { lesson: 7 }, 'learner'),
+            entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+            ...verdict(19, 14, { passed: true, runs: [] }),
+        ]);
+        expect(keptVerdict(skipped, 19)).toBeNull();
+        expect(skipped.passed).toEqual([]);
+    });
+
     it('takes «Проверить» as a turn of the learner, not drawn, and checks until its call ends', () => {
         const before = run(opened);
         const state = run([entry(13, 'lesson.checked', { lesson: 7 }, 'learner')], before);

@@ -47,9 +47,19 @@ function keys(value: Fields, required: string[], optional: string[] = []): boole
     return Object.keys(value).every((key) => named.includes(key)) && required.every((key) => key in value);
 }
 
-/** Not blank, as the schemas' "\\S" reads in ECMAScript, and not longer than max code points. */
+/**
+ * Whether a text has a character that is no space, as gradus checks the schemas' "\\S" and an
+ * answer's text (internal/schema, blank; internal/widget, TrimSpace): the spaces of ECMAScript's \s
+ * and U+0085, which Go's unicode.IsSpace counts and ECMAScript does not. A widget gradus refused is
+ * not shown, so the page must not take it for one it would draw.
+ */
+export function notBlank(text: string): boolean {
+    return /[^\s\u0085]/u.test(text);
+}
+
+/** Not blank, as gradus checks the schemas' "\\S", and not longer than max code points. */
 function isText(value: unknown, max: number): value is string {
-    return typeof value === 'string' && /\S/u.test(value) && [...value].length <= max;
+    return typeof value === 'string' && notBlank(value) && [...value].length <= max;
 }
 
 function isTexts(value: unknown, min: number, most: number, max: number): value is string[] {
@@ -158,7 +168,7 @@ export function answerOf(widget: Widget, answer: unknown): Answer | null {
                 : null;
         }
         case 'ask_text':
-            return keys(answer, ['text']) && typeof answer.text === 'string' && /\S/u.test(answer.text)
+            return keys(answer, ['text']) && typeof answer.text === 'string' && notBlank(answer.text)
                 ? { text: answer.text }
                 : null;
     }

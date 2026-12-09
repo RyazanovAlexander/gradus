@@ -22,6 +22,7 @@ import {
     answerWidget,
     askLesson,
     checkLesson,
+    confirmFinish,
     confirmGoal,
     getCourse,
     getLessonFiles,
@@ -85,6 +86,7 @@ export function Lesson({
     send = sendMessage,
     answer = answerWidget,
     confirm = confirmGoal,
+    finish = confirmFinish,
     readRoute = getRoute,
     readFiles = getLessonFiles,
     ask = askLesson,
@@ -98,6 +100,7 @@ export function Lesson({
     send?: Send;
     answer?: AnswerWidget;
     confirm?: Confirm;
+    finish?: Confirm;
     readRoute?: ReadRoute;
     readFiles?: ReadFiles;
     ask?: AskLesson;
@@ -226,6 +229,7 @@ export function Lesson({
                         send={send}
                         answer={answer}
                         confirm={confirm}
+                        finish={finish}
                         check={check}
                         skip={skip}
                         stale={again}

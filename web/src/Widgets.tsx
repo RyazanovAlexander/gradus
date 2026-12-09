@@ -778,6 +778,16 @@ export function FinishCard({
         }
     }, [last, pending]);
 
+    // What a failure said holds no longer once the proposal is something else — confirmed, replaced
+    // —, or the call that refused it has ended.
+    const shown = useRef({ mark, closed });
+    useEffect(() => {
+        if (mark !== shown.current.mark || (shown.current.closed && !closed)) {
+            setFailure(null);
+        }
+        shown.current = { mark, closed };
+    }, [mark, closed]);
+
     const submit = async () => {
         if (unavailable || busy.current) {
             return;

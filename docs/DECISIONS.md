@@ -3231,9 +3231,13 @@ epic; each may be overturned:
 - **The route a card shows**: a proposal that may still be confirmed, the
   route as it stands, since that is what a confirmation records (above); one
   confirmed, the route at its confirmation; any other — replaced by a later
-  proposal, or made before the latest goal confirmed — the route as it was at
-  its result, as the board draws its first card. `internal/finish` says which
-  (`Cards`). Rejected: every card the route as it stands — the cards replaced
+  proposal, or made before the latest goal confirmed — the route as the call
+  it came in left it, at that call's end, as the board draws its first card:
+  within a call the results of its tools may come in another order than its
+  calls, and a verdict of the same call is known on the card all the same, as
+  a confirmation, which comes after the call, knows it (found by the review of
+  the epic; a call with no end, a crash, is cut at the proposal's result).
+  `internal/finish` says which (`Cards`). Rejected: every card the route as it stands — the cards replaced
   would all say the same, and the board would differ.
 - **No node is current in a card**, a proposal's too: the open lesson's is
   counted by what is known of it.

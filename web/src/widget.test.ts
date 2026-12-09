@@ -53,6 +53,9 @@ describe('widgetOf', () => {
             ['start_lesson', { ...lesson, extra: 1 }],
             ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],
             ['propose_finish', { summary: ' ' }],
+            // Blank as gradus reads it: Unicode's spaces, U+0085 among them, which ECMAScript's \s leaves out.
+            ['propose_finish', { summary: '\u00a0\u3000' }],
+            ['propose_finish', { summary: '\u0085' }],
             ['propose_finish', { summary: 'x'.repeat(16385) }],
             ['propose_finish', { summary: 'Готово.', extra: 1 }],
             ['propose_finish', {}],
@@ -91,6 +94,7 @@ describe('answerOf', () => {
             [asked('ask_choice', { ...choice, multiple: true }), { chosen: [0, 0] }],
             [asked('ask_choice', choice), { chosen: [2] }],
             [asked('ask_text', { title: 'Где?' }), { text: ' ' }],
+            [asked('ask_text', { title: 'Где?' }), { text: '\u0085' }],
             [asked('draft_goal', goal), {}],
         ];
         for (const [widget, answer] of misfits) {

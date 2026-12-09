@@ -18,7 +18,7 @@ import {
     type StreamEvent,
     TutorBusy,
 } from './api';
-import type { LessonAct } from './Chat';
+import type { Confirm, LessonAct } from './Chat';
 import { Frame } from './Frame';
 import { type Copy, Lesson, type ReadFiles, sizeOf } from './Lesson';
 import css from './lesson.css?raw';
@@ -118,6 +118,7 @@ const renderLesson = ({
     ask = vi.fn(async () => entry(20, 'lesson.asked', {}, 'learner')),
     copy = vi.fn<Copy>(async () => {}),
     check = vi.fn<LessonAct>(),
+    finish = vi.fn<Confirm>(),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
@@ -126,6 +127,7 @@ const renderLesson = ({
     ask?: (id: string) => Promise<Entry>;
     copy?: Copy;
     check?: LessonAct;
+    finish?: Confirm;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -138,6 +140,7 @@ const renderLesson = ({
                 ask={ask}
                 copy={copy}
                 check={check}
+                finish={finish}
                 send={vi.fn()}
             />
         </Frame>,
@@ -576,6 +579,26 @@ describe('Lesson, after the review', () => {
                 Object.defineProperty(Navigator.prototype, 'clipboard', clipboard);
             }
         }
+    });
+
+    it('confirms the finish the tutor proposes in the chat beside the lesson, by the screen’s own', async () => {
+        const finish = vi.fn<Confirm>(async () => entry(14, 'finish.confirmed', { tool: 12 }, 'learner'));
+        const s = await opened({
+            finish,
+            readRoute: async () => ({ ...withLesson, proposals: [{ tool: 12, nodes }] }),
+        });
+        await s.entries(
+            entry(
+                12,
+                'call.tool',
+                { call: 0, name: 'propose_finish', input: { summary: 'Цель достигнута.' } },
+                'model',
+            ),
+            entry(13, 'call.result', { call: 0, tool: 12, text: 'shown', failed: false }),
+        );
+        const card = await within(chat() as HTMLElement).findByRole('region', { name: 'Финиш курса' });
+        await userEvent.click(within(card).getByRole('button', { name: 'Подтвердить финиш' }));
+        expect(finish).toHaveBeenCalledWith(course.id, 12);
     });
 
     it('keeps what is typed in the chat when «Чат» hides it and shows it again', async () => {

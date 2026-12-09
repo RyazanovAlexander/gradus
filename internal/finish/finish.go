@@ -141,8 +141,11 @@ type Finishes struct {
 	proposals map[int64]bool
 	shown     []int64
 	results   map[int64]int64
-	goals     []goal
-	finishes  []Finish
+	// in is the call of the model each proposal came in, and ended the entry each call ended with.
+	in       map[int64]int64
+	ended    map[int64]int64
+	goals    []goal
+	finishes []Finish
 }
 
 // Read reads the proposals of the finish, the goals confirmed and the finishes confirmed from a
@@ -150,7 +153,7 @@ type Finishes struct {
 // fail and its input meets this gradus's schema. An entry of these types whose data cannot be read,
 // or a confirmation that names no proposal, fails the read with its number.
 func Read(entries []journal.Entry) (*Finishes, error) {
-	f := &Finishes{proposals: map[int64]bool{}, results: map[int64]int64{}}
+	f := &Finishes{proposals: map[int64]bool{}, results: map[int64]int64{}, in: map[int64]int64{}, ended: map[int64]int64{}}
 	calls := map[int64]json.RawMessage{}
 	for _, entry := range entries {
 		switch entry.Type {
@@ -161,7 +164,16 @@ func Read(entries []journal.Entry) (*Finishes, error) {
 			}
 			if data.Name == Name {
 				calls[entry.Seq] = data.Input
+				f.in[entry.Seq] = data.Call
 			}
+		case TypeCallEnded:
+			var data struct {
+				Call int64 `json:"call"`
+			}
+			if err := decode(entry, &data); err != nil {
+				return nil, err
+			}
+			f.ended[data.Call] = entry.Seq
 		case widget.TypeResult:
 			var data widget.Result
 			if err := decode(entry, &data); err != nil {
@@ -308,13 +320,20 @@ func SayConfirmed(tool int64, summary string) string {
 	return said
 }
 
+// TypeCallEnded is the entry gradus writes when a call of the model ends, as internal/tutor names
+// it (tutor.TypeCallEnded, which this package cannot import): its data names the call.
+const TypeCallEnded = "call.ended"
+
 // Card is a proposal shown, by the seq of the call of its tool, and the route its card in the
 // chat shows, as the projection of the journal up to the entry numbered Upto, 0 for the journal as
 // it stands (DECISIONS.md, entry 34, as decided when the finish's screen was built): a proposal
 // confirmed shows what is known at its finish, up to the confirmation; one that may still be
 // confirmed, the route as it stands, since that is what a confirmation records; any other — replaced
-// by a later proposal or made before the latest goal confirmed — the route as it was when it was
-// shown, up to its result.
+// by a later proposal or made before the latest goal confirmed — the route as the call it came in
+// left it, up to the end of that call: within a call the results of its tools may come in another
+// order than their calls, and a verdict whose lesson's result comes after the proposal's is the
+// call's all the same, as it is at a confirmation, which comes after the call. A call with no end in
+// the journal — a crash of gradus — is cut at the proposal's result.
 type Card struct {
 	Tool int64
 	Upto int64
@@ -326,6 +345,9 @@ func (f *Finishes) Cards() []Card {
 	out := make([]Card, 0, len(tools))
 	for _, tool := range tools {
 		card := Card{Tool: tool, Upto: f.results[tool]}
+		if end, ok := f.ended[f.in[tool]]; ok && end > card.Upto {
+			card.Upto = end
+		}
 		if i := slices.IndexFunc(f.finishes, func(done Finish) bool { return done.Proposal == tool }); i >= 0 {
 			card.Upto = f.finishes[i].Seq
 		} else if f.Confirmable(tool) == nil {

@@ -404,7 +404,7 @@ finish's screen was built"), each to be reread and overturned:
 
 - The card of a proposal shows the route gradus gives for it: one that may
   still be confirmed as the route stands, one replaced — by a later proposal,
-  or made before the latest goal confirmed — as it was when it was shown, as
+  or made before the latest goal confirmed — as the call that showed it left it, as
   the first card of `FinishChat.dc.html` is drawn, and one confirmed as it was
   at its confirmation. No node is current in it. A proposal made before the
   latest goal confirmed, never confirmed, is «заменено», with no buttons.

@@ -74,8 +74,11 @@ func nodesOf(graph *route.Graph, lessons *lesson.Lessons) []routeNode {
 	return out
 }
 
-// routeOf reads the course's goal, route, lesson and finish from its journal.
-func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
+// routeOf reads the course's goal, route and lesson from its journal, and, withFinish, its finish:
+// what the cards of the finish show costs a reading of the journal up to each point they need
+// (run/DEBT.md), which only the course's route as the interface asks for it needs, not the pages
+// and the files of the lesson.
+func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 	entries, err := tu.Store().Entries(id)
 	if err != nil {
 		return courseRoute{}, err
@@ -92,10 +95,6 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	finishes, err := finish.Read(entries)
-	if err != nil {
-		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
-	}
 	out := courseRoute{Nodes: nodesOf(graph, lessons), Begun: lessons.Begun(), Proposals: []proposal{}}
 	if goal, ok := widgets.Goal(); ok {
 		out.Goal = &goal
@@ -103,6 +102,13 @@ func routeOf(tu *tutor.Tutor, id string) (courseRoute, error) {
 	if open, ok := lessons.Open(); ok {
 		folder := course.WorkspacePath(tu.Store().Folder(id))
 		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir))}
+	}
+	if !withFinish {
+		return out, nil
+	}
+	finishes, err := finish.Read(entries)
+	if err != nil {
+		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
 	// What is known at a point of the journal, read once for each point.
 	at := map[int64][]routeNode{0: out.Nodes}
@@ -145,7 +151,7 @@ type lessonFiles struct {
 // open. The folder is read as read_file reads: no link is followed, nothing outside the workspace
 // is reached.
 func filesOf(tu *tutor.Tutor, id string) (lessonFiles, error) {
-	got, err := routeOf(tu, id)
+	got, err := routeOf(tu, id, false)
 	if err != nil {
 		return lessonFiles{}, err
 	}
@@ -166,7 +172,7 @@ func filesOf(tu *tutor.Tutor, id string) (lessonFiles, error) {
 // chat (entry 32), wherever it is opened from; so does one whose route cannot be read.
 func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses/{id}/route", func(w http.ResponseWriter, r *http.Request) {
-		got, err := routeOf(tu, r.PathValue("id"))
+		got, err := routeOf(tu, r.PathValue("id"), true)
 		if err != nil {
 			fail(w, err)
 			return
@@ -183,7 +189,7 @@ func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	})
 	routed := func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		got, err := routeOf(tu, id)
+		got, err := routeOf(tu, id, false)
 		switch {
 		case errors.Is(err, course.ErrNotFound):
 			http.NotFound(w, r)

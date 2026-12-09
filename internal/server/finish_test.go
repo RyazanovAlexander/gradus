@@ -182,4 +182,8 @@ func TestAFinishThatCannotBeReadIsSaid(t *testing.T) {
 	if failure.Error == "" {
 		t.Error("the route says nothing of why it cannot be read")
 	}
+	// The pages need the route and the lesson alone, not the finish: they read no more of it, and
+	// the course's page opens, which says what it cannot read.
+	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+id), "text/html; charset=utf-8")
+	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+id+"/lesson"), "text/html; charset=utf-8")
 }

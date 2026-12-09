@@ -312,3 +312,38 @@ func TestCardsSayWhichRouteEachShows(t *testing.T) {
 		t.Errorf("Upto 1 = %v", err)
 	}
 }
+
+// A card replaced shows the route as the call it came in left it: within a call the results may
+// come in another order than the calls, and a verdict whose lesson's result comes after the
+// proposal's is known on its card all the same.
+func TestACardReplacedShowsItsCallWhole(t *testing.T) {
+	c := newCourse(t)
+	c.goal()
+	c.call(route.Name, buildRoute, false)
+	call := c.add(journal.Gradus, "call.started", map[string]int64{"cause": 1})
+	tool := func(name, input string) int64 {
+		return c.add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: name, Input: json.RawMessage(input)})
+	}
+	result := func(tool int64, text string) {
+		c.add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: text})
+	}
+	opened := tool(lesson.Name, `{"node":"race","title":"t","dir":"a","theory":"т","task":"з"}`)
+	verdict := tool(lesson.VerdictName, `{"passed":true,"runs":[]}`)
+	proposal := tool(Name, `{"summary":"Готово."}`)
+	result(verdict, `The verdict is kept on the lesson in the folder "a": the solution is right, judged. The lesson is closed.`)
+	result(proposal, "shown")
+	result(opened, "open")
+	ended := c.add(journal.Gradus, TypeCallEnded, map[string]int64{"call": call})
+	c.propose()
+	cards := c.read().Cards()
+	if len(cards) != 2 || cards[0].Tool != proposal || cards[0].Upto != ended {
+		t.Fatalf("the cards are %+v, want the first up to %d", cards, ended)
+	}
+	_, lessons, err := Upto(c.entries, cards[0].Upto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := lessons.Verdicts()["race"]; !ok {
+		t.Errorf("the verdict of the proposal's call is not known on its card: %+v", lessons.Verdicts())
+	}
+}

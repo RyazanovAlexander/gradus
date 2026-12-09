@@ -404,7 +404,11 @@ export function readRun(command: string[], said: string): Ran {
  */
 function kept(state: Conversation, tool: number, verdict: Verdict, result: string): Conversation {
     const folder = verdictFolder(result);
-    const lesson = folder === null ? state.lessons.at(-1) : lessonIn(state, folder);
+    // A result of an older gradus names no folder: the verdict is on the last lesson, as gradus
+    // reads it, while that lesson is open — not passed, not skipped.
+    const last = state.lessons.at(-1);
+    const open = last !== undefined && !state.passed.includes(last) && !state.skipped.includes(last);
+    const lesson = folder === null ? (open ? last : undefined) : lessonIn(state, folder);
     if (verdict.kept || lesson === undefined) {
         return state;
     }
