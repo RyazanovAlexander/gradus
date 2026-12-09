@@ -439,7 +439,7 @@ func (c *running) do() error {
 		return err
 	}
 	folder := t.store.Folder(c.id)
-	req, err := request(t.ctx, folder, t.execution, entries, t.system, t.now())
+	req, err := request(folder, t.execution, entries, t.system, t.now())
 	if err != nil {
 		return err
 	}

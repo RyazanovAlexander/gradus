@@ -55,7 +55,7 @@ func (p *Provider) Call(ctx context.Context, req provider.Request, emit func(pro
 			}
 			emit(event)
 			if use, ok := event.(provider.ToolUse); ok && p.RunTools {
-				result := run(req.Tools, use)
+				result := run(ctx, req.Tools, use)
 				results = append(results, result)
 				emit(result)
 			}
@@ -88,10 +88,10 @@ func (p *Provider) Requests() []provider.Request {
 }
 
 // run is the result of the call of a tool: the request's tool's, or one that fails.
-func run(tools []provider.Tool, use provider.ToolUse) provider.ToolResult {
+func run(ctx context.Context, tools []provider.Tool, use provider.ToolUse) provider.ToolResult {
 	for _, tool := range tools {
 		if tool.Name == use.Name {
-			text, failed := tool.Run(use.Input)
+			text, failed := tool.Run(ctx, use.Input)
 			return provider.ToolResult{ID: use.ID, Text: text, Failed: failed}
 		}
 	}

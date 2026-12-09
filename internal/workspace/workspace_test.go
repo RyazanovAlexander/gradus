@@ -55,7 +55,7 @@ func newCourse(t *testing.T, lesson string) course {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.state = New(context.Background(), Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Cache: c.cache, Self: self, Commands: teacher.Commands})
+	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Cache: c.cache, Self: self, Commands: teacher.Commands})
 	c.tools = map[string]provider.Tool{}
 	for _, tool := range c.state.Tools() {
 		c.tools[tool.Name] = tool
@@ -70,7 +70,7 @@ func (c course) call(t *testing.T, name string, input any) (string, bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return c.tools[name].Run(raw)
+	return c.tools[name].Run(context.Background(), raw)
 }
 
 // refused calls a tool and wants it refused, saying why.
@@ -114,6 +114,33 @@ func TestWrite(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(c.workspace, "lesson-1", "sub", "main.go")); string(got) != "x" {
 		t.Errorf("rewritten %q", got)
+	}
+}
+
+// TestWriteWhatIsRead: the schema bounds content in characters, read_file and the snapshot in
+// bytes. A content of fewer characters than the schema's bound but more bytes than ReadLimit —
+// Cyrillic, two bytes a letter — is refused, and nothing is written; one of ReadLimit bytes is
+// written, and read back whole.
+func TestWriteWhatIsRead(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	large := strings.Repeat("ж", 40000)
+	const why = "has 80000 bytes, more than the 65536 read_file reads"
+	if text, failed := c.call(t, WriteName, map[string]string{"path": "lesson-1/large.go", "content": large}); !failed || !strings.Contains(text, why) {
+		t.Errorf("%d bytes: got %q (failed %v), want it refused with %q", len(large), text, failed, why)
+	}
+	if _, err := os.Stat(filepath.Join(c.workspace, "lesson-1", "large.go")); err == nil {
+		t.Error("a content past what read_file reads is written")
+	}
+	limit := strings.Repeat("ж", ReadLimit/2)
+	if text, failed := c.call(t, WriteName, map[string]string{"path": "lesson-1/limit.go", "content": limit}); failed {
+		t.Fatal(text)
+	}
+	if text, failed := c.call(t, ReadName, map[string]string{"path": "lesson-1/limit.go"}); failed || text != limit {
+		t.Errorf("read back %d bytes, failed %v", len(text), failed)
+	}
+	snap, err := Snap(c.workspace, "lesson-1")
+	if err != nil || len(snap.Files) != 1 || snap.Files[0].Text != limit || len(snap.Omitted) != 0 {
+		t.Errorf("snapshot %d files, %v omitted, %v", len(snap.Files), snap.Omitted, err)
 	}
 }
 
@@ -218,6 +245,11 @@ func TestRunRefused(t *testing.T) {
 		{[]string{"go", "test", "."}, "out", "is a link"},
 		{[]string{"go", "test", "."}, "lesson-1/main.go", "is not a folder"},
 		{[]string{"go", "test", "."}, "none", "no such file"},
+		// The lesson's folder in another case: on a disk that does not tell cases apart, as macOS's
+		// does not, the lesson's folder itself, whose run a verdict, comparing as written, would not
+		// take.
+		{[]string{"go", "test", "."}, "Lesson-1", "the open lesson's folder, \"lesson-1\", in another case"},
+		{[]string{"go", "test", "."}, "LESSON-1/sub", "the open lesson's folder, \"lesson-1\", in another case"},
 	} {
 		c.refused(t, RunName, map[string]any{"command": in.command, "dir": in.dir}, in.why)
 	}
@@ -456,6 +488,25 @@ func TestWithin(t *testing.T) {
 	}
 }
 
+func TestInAnotherCase(t *testing.T) {
+	for _, c := range []struct {
+		dir, path string
+		another   bool
+	}{
+		{"lessons/one", "Lessons/One", true},
+		{"lessons/one", "LESSONS/one/sub", true},
+		{"lessons/one", "lessons/one", false},
+		{"lessons/one", "lessons/one/Sub", false},
+		{"lessons/one", "Lessons", false},
+		{"lessons/one", "Lessons/Two", false},
+		{"lessons/one", "earlier", false},
+	} {
+		if got := inAnotherCase(c.dir, filepath.FromSlash(c.path)); got != c.another {
+			t.Errorf("inAnotherCase(%q, %q) = %v", c.dir, c.path, got)
+		}
+	}
+}
+
 func TestNewID(t *testing.T) {
 	a, err := newID()
 	if err != nil {
@@ -479,14 +530,17 @@ func needSandbox(t *testing.T) {
 	}
 }
 
-// TestRunEndsWithTheCall: a run whose call has ended is ended, and the model told so.
+// TestRunEndsWithTheCall: a run ends with the context its tool is run in, the call's, and the model
+// is told so.
 func TestRunEndsWithTheCall(t *testing.T) {
 	needSandbox(t)
 	c := newCourse(t, "lesson-1")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	c.state.ctx = ctx
-	c.refused(t, RunName, map[string]any{"command": []string{"go", "vet", "."}, "dir": "lesson-1"}, "context canceled")
+	text, failed := c.tools[RunName].Run(ctx, json.RawMessage(`{"command":["go","vet","."],"dir":"lesson-1"}`))
+	if !failed || !strings.Contains(text, "context canceled") {
+		t.Errorf("a run in a context that ended: %q, %v", text, failed)
+	}
 }
 
 func TestMakeDir(t *testing.T) {
@@ -532,21 +586,21 @@ func TestMakeDir(t *testing.T) {
 func TestWriteAsksTheLessonAtEachWrite(t *testing.T) {
 	root := t.TempDir()
 	var lesson string
-	state := New(context.Background(), Env{Workspace: root, Lesson: func() string { return lesson }})
+	state := New(Env{Workspace: root, Lesson: func() string { return lesson }})
 	write := state.Tools()[0]
 	input := json.RawMessage(`{"path": "a/f.go", "content": "package a"}`)
-	if text, failed := write.Run(input); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := write.Run(context.Background(), input); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("before the lesson: %q, %v", text, failed)
 	}
 	lesson = "a"
-	if text, failed := write.Run(input); failed {
+	if text, failed := write.Run(context.Background(), input); failed {
 		t.Fatalf("once the lesson is open: %q", text)
 	}
 	lesson = "b"
-	if text, failed := write.Run(input); !failed || !strings.Contains(text, "outside the open lesson's folder") {
+	if text, failed := write.Run(context.Background(), input); !failed || !strings.Contains(text, "outside the open lesson's folder") {
 		t.Fatalf("once another lesson is open: %q, %v", text, failed)
 	}
-	if text, failed := New(context.Background(), Env{Workspace: root}).Tools()[0].Run(input); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := New(Env{Workspace: root}).Tools()[0].Run(context.Background(), input); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("with no Lesson: %q, %v", text, failed)
 	}
 }

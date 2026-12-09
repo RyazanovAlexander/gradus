@@ -2,6 +2,7 @@ package lesson
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -135,7 +136,7 @@ func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provide
 		Name:        VerdictName,
 		Description: verdictDescription,
 		Schema:      compactVerdictSchema,
-		Run: func(raw json.RawMessage) (string, bool) {
+		Run: func(_ context.Context, raw json.RawMessage) (string, bool) {
 			v, err := l.judge(raw, ran)
 			if err != nil {
 				return "No verdict is given: " + err.Error() + ".", true

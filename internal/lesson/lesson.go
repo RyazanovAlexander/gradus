@@ -20,6 +20,7 @@ package lesson
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -275,7 +276,7 @@ func (l *Lessons) Tool(workspaceDir string) provider.Tool {
 		Name:        Name,
 		Description: description,
 		Schema:      compactSchema,
-		Run: func(raw json.RawMessage) (string, bool) {
+		Run: func(_ context.Context, raw json.RawMessage) (string, bool) {
 			lesson, err := l.start(workspaceDir, raw)
 			if err != nil {
 				return "No lesson is opened: " + err.Error() + ".", true

@@ -38,8 +38,8 @@ func (f *turns) Answered(results []provider.ToolResult) {
 
 // tools are a tool that shows anything and one that refuses anything.
 var tools = []provider.Tool{
-	{Name: "show", Run: func(input json.RawMessage) (string, bool) { return "shown " + string(input), false }},
-	{Name: "refuse", Run: func(json.RawMessage) (string, bool) { return "refused", true }},
+	{Name: "show", Run: func(_ context.Context, input json.RawMessage) (string, bool) { return "shown " + string(input), false }},
+	{Name: "refuse", Run: func(context.Context, json.RawMessage) (string, bool) { return "refused", true }},
 }
 
 var loopRequest = provider.Request{System: "s", Now: time.Now(), Tools: tools}
@@ -180,4 +180,40 @@ func TestATextOfSpacesIsNoText(t *testing.T) {
 	if _, err := loop(t, &turns{answers: []Answer{{Text: " \n"}}}); err == nil {
 		t.Error("a call that said only spaces answered")
 	}
+}
+
+// TestAToolRunsWithinTheCallsTime: a tool is given the call's context, bounded by the adapter's
+// time, so that a command it runs ends with the call, not after it.
+func TestAToolRunsWithinTheCallsTime(t *testing.T) {
+	ended := make(chan error, 1)
+	wait := provider.Tool{Name: "wait", Run: func(ctx context.Context, _ json.RawMessage) (string, bool) {
+		select {
+		case <-ctx.Done():
+			ended <- ctx.Err()
+			return "ended", true
+		case <-time.After(10 * time.Second):
+			ended <- nil
+			return "outlived the call", false
+		}
+	}}
+	f := &turns{answers: []Answer{{Calls: []Call{{ID: "a", Name: "wait", Input: json.RawMessage(`{}`)}}}}}
+	req := provider.Request{System: "s", Now: time.Now(), Turns: []provider.Turn{{By: provider.Learner, Text: "hi"}}, Tools: []provider.Tool{wait}}
+	a := Adapter{Timeout: 50 * time.Millisecond}
+	err := a.Run(context.Background(), req, func(provider.Request) Format { return asking{f} }, func(provider.Event) {})
+	if !errors.Is(err, provider.ErrTimeout) {
+		t.Errorf("the call ended with %v", err)
+	}
+	if err := <-ended; !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("the tool's context ended with %v, not with the call's time", err)
+	}
+}
+
+// asking is a format whose turn asks the model as a request does: not once its context ended.
+type asking struct{ *turns }
+
+func (f asking) Turn(ctx context.Context, emit func(provider.Event)) (Answer, error) {
+	if err := ctx.Err(); err != nil {
+		return Answer{}, err
+	}
+	return f.turns.Turn(ctx, emit)
 }

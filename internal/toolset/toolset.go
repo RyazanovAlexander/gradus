@@ -18,7 +18,6 @@
 package toolset
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -57,8 +56,9 @@ type Execution struct {
 // the call's start: the chat's, and once the goal is confirmed change_route on the route the
 // journal leaves, start_lesson on the lessons it holds, give_verdict on the open lesson and the runs
 // of the call, and write_file, read_file and run on the course's workspace/, whose work ends with
-// ctx, the call's. write_file writes in the folder of the lesson open when it writes.
-func For(ctx context.Context, folder string, ex Execution, entries []journal.Entry) (Set, error) {
+// the context each is run in, the call's. write_file writes in the folder of the lesson open when
+// it writes.
+func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
 		return Set{}, err
@@ -75,7 +75,7 @@ func For(ctx context.Context, folder string, ex Execution, entries []journal.Ent
 	if err != nil {
 		return Set{}, err
 	}
-	files := workspace.New(ctx, workspace.Env{
+	files := workspace.New(workspace.Env{
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
 		Cache:     ex.Cache,
@@ -126,11 +126,11 @@ func ParseServerArgs(args []string) (folder string, call int64, cache string, er
 
 // Load are the tools of the call numbered call on the course in the folder: its journal read up to
 // the call's start, and nothing after it, which gradus may be writing while it is read.
-func Load(ctx context.Context, folder string, call int64, ex Execution) ([]provider.Tool, error) {
+func Load(folder string, call int64, ex Execution) ([]provider.Tool, error) {
 	entries, err := journal.ReadThrough(course.JournalPath(folder), call)
 	if err != nil {
 		return nil, err
 	}
-	set, err := For(ctx, folder, ex, entries)
+	set, err := For(folder, ex, entries)
 	return set.Tools, err
 }

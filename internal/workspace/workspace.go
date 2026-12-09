@@ -44,7 +44,7 @@ const (
 // available says whether the sandbox runs commands here.
 var available = sandbox.Available
 
-// ReadLimit is the largest file read_file reads.
+// ReadLimit is the largest file read_file reads, and write_file writes.
 const ReadLimit = 64 << 10
 
 // The modes of what write_file makes: the learner opens them in their editor.
@@ -80,19 +80,18 @@ type Run struct {
 	TimedOut bool
 }
 
-// State is what the tools of one call share: where they work, the call's context, which ends a run
-// when the call ends, and the runs of the call.
+// State is what the tools of one call share: where they work and the runs of the call. A run ends
+// with the context its tool is run in, the call's, which bounds it as it bounds the call.
 type State struct {
-	ctx context.Context // the call's: it bounds the tools' work, as the call does
 	env Env
 
 	mu   sync.Mutex
 	runs map[string]Run
 }
 
-// New is the state of the tools of a call, running in ctx, in env.
-func New(ctx context.Context, env Env) *State {
-	return &State{ctx: ctx, env: env, runs: map[string]Run{}}
+// New is the state of the tools of a call, in env.
+func New(env Env) *State {
+	return &State{env: env, runs: map[string]Run{}}
 }
 
 // Ran is the run of this call with the id, if there is one.
@@ -113,12 +112,12 @@ func (s *State) Tools() []provider.Tool {
 }
 
 // tool is a tool whose input is checked against its schema and then decoded into In.
-func tool[In any](name, description string, s compiled, refused string, do func(In) (string, error)) provider.Tool {
+func tool[In any](name, description string, s compiled, refused string, do func(context.Context, In) (string, error)) provider.Tool {
 	return provider.Tool{
 		Name:        name,
 		Description: description,
 		Schema:      s.compact,
-		Run: func(input json.RawMessage) (string, bool) {
+		Run: func(ctx context.Context, input json.RawMessage) (string, bool) {
 			var in In
 			err := s.schema.Check(input)
 			if err == nil {
@@ -126,7 +125,7 @@ func tool[In any](name, description string, s compiled, refused string, do func(
 			}
 			var text string
 			if err == nil {
-				text, err = do(in)
+				text, err = do(ctx, in)
 			}
 			if err != nil {
 				return refused + err.Error() + ".", true
@@ -137,8 +136,8 @@ func tool[In any](name, description string, s compiled, refused string, do func(
 }
 
 const writeDescription = "Write a file of the open lesson's task: its path in the course's workspace, counted from " +
-	"the workspace, inside the lesson's folder, and its whole content, which replaces what the file held. " +
-	"Folders on the way are made. With no lesson open nothing is written."
+	"the workspace, inside the lesson's folder, and its whole content, which replaces what the file held: " +
+	"64 KiB at most, as read_file reads. Folders on the way are made. With no lesson open nothing is written."
 
 const readDescription = "Read a text file of the course's workspace: its path, counted from the workspace. " +
 	"The result is its content."
@@ -166,11 +165,16 @@ type runInput struct {
 	Dir     string   `json:"dir"`
 }
 
-func (s *State) write(in writeInput) (string, error) {
-	var lesson string
-	if s.env.Lesson != nil {
-		lesson = s.env.Lesson()
+// lesson is the open lesson's folder, relative to the workspace, or empty with no lesson open.
+func (s *State) lesson() string {
+	if s.env.Lesson == nil {
+		return ""
 	}
+	return s.env.Lesson()
+}
+
+func (s *State) write(_ context.Context, in writeInput) (string, error) {
+	lesson := s.lesson()
 	if lesson == "" {
 		return "", errors.New("no lesson is open, and files are written only in the open lesson's folder")
 	}
@@ -180,6 +184,11 @@ func (s *State) write(in writeInput) (string, error) {
 	}
 	if !Within(lesson, path) {
 		return "", fmt.Errorf("%q is outside the open lesson's folder, %q", in.Path, lesson)
+	}
+	// The schema bounds content in characters, read_file and the snapshot in bytes: a file written
+	// is one they read.
+	if len(in.Content) > ReadLimit {
+		return "", fmt.Errorf("its content has %d bytes, more than the %d read_file reads", len(in.Content), ReadLimit)
 	}
 	root, err := s.root()
 	if err != nil {
@@ -204,7 +213,7 @@ func (s *State) write(in writeInput) (string, error) {
 	return fmt.Sprintf("%s is written: %d bytes.", filepath.ToSlash(path), len(in.Content)), nil
 }
 
-func (s *State) read(in readInput) (string, error) {
+func (s *State) read(_ context.Context, in readInput) (string, error) {
 	path, err := local(in.Path)
 	if err != nil {
 		return "", err
@@ -241,13 +250,16 @@ func (s *State) read(in readInput) (string, error) {
 	return string(data), nil
 }
 
-func (s *State) run(in runInput) (string, error) {
+func (s *State) run(ctx context.Context, in runInput) (string, error) {
 	if err := s.env.Commands.Allow(in.Command); err != nil {
 		return "", err
 	}
 	dir, err := local(in.Dir)
 	if err != nil {
 		return "", err
+	}
+	if lesson := s.lesson(); lesson != "" && inAnotherCase(lesson, dir) {
+		return "", fmt.Errorf("%q is the open lesson's folder, %q, in another case: a verdict rests on a run in the folder as it is written", in.Dir, lesson)
 	}
 	root, err := s.root()
 	if err != nil {
@@ -287,7 +299,7 @@ func (s *State) run(in runInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	res, err := sandbox.Run(s.ctx, sandbox.Spec{
+	res, err := sandbox.Run(ctx, sandbox.Spec{
 		Self:  s.env.Self,
 		Dir:   filepath.Join(s.env.Workspace, dir),
 		Write: []string{s.env.Workspace, s.env.Cache},
@@ -358,6 +370,21 @@ func local(path string) (string, error) {
 func Within(dir, path string) bool {
 	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
 	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
+// inAnotherCase says whether path is the folder dir, or lies below it, only when both are compared
+// in one case, both relative to the workspace. A lesson's folder is compared in one case with an
+// earlier one's, since the learner's disk may not tell cases apart, as macOS's does not; a run, with
+// the verdict that rests on it, as written (DECISIONS.md, entry 32). So run refuses a folder of the
+// lesson's in another case, which on such a disk is the lesson's own, rather than leave the verdict
+// to refuse its run.
+func inAnotherCase(dir, path string) bool {
+	dir, path = filepath.Clean(filepath.FromSlash(dir)), filepath.Clean(path)
+	if path == dir || Within(dir, path) {
+		return false
+	}
+	dir, path = strings.ToLower(dir), strings.ToLower(path)
+	return path == dir || Within(dir, path)
 }
 
 // MakeDir makes the folder of a new lesson in the workspace, absolute (DECISIONS.md, entry 32): dir

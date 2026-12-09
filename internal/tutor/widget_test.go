@@ -354,7 +354,7 @@ func TestTheContextPairsEveryCallOfAToolWithAResult(t *testing.T) {
 	call := func(seq int64, name, input string) journal.Entry {
 		return entry(seq, journal.Model, widget.TypeTool, widget.ToolCall{Call: 2, Name: name, Input: json.RawMessage(input)})
 	}
-	req, err := request(context.Background(), "/course", toolset.Execution{}, []journal.Entry{
+	req, err := request("/course", toolset.Execution{}, []journal.Entry{
 		entry(1, journal.Learner, course.TypeCreated, course.Created{Request: "Go"}),
 		entry(2, journal.Gradus, TypeCallStarted, CallStarted{Cause: 1, Provider: "fake"}),
 		// A call of a tool whose result a crash left unwritten.
@@ -425,7 +425,7 @@ func TestAJournalOfWidgetsThatCannotBeReadFailsTheContext(t *testing.T) {
 		"a result of no call":        {created, entry(2, widget.TypeResult, widget.Result{Tool: 9})},
 		"a confirmation of no draft": {created, scale, entry(3, widget.TypeConfirmed, widget.Confirmed{Tool: 2})},
 	} {
-		if _, err := request(context.Background(), "/course", toolset.Execution{}, journal, "system", at); err == nil {
+		if _, err := request("/course", toolset.Execution{}, journal, "system", at); err == nil {
 			t.Errorf("%s: the context is put together", name)
 		}
 	}

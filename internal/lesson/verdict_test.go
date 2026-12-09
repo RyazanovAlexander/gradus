@@ -1,6 +1,7 @@
 package lesson
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -37,7 +38,7 @@ func ran(id string) (workspace.Run, bool) {
 func opened(t *testing.T) *Lessons {
 	t.Helper()
 	l := &Lessons{graph: graph(t)}
-	if _, failed := l.Tool(t.TempDir()).Run(start("memory", "a")); failed {
+	if _, failed := l.Tool(t.TempDir()).Run(context.Background(), start("memory", "a")); failed {
 		t.Fatal("the lesson is refused")
 	}
 	return l
@@ -67,7 +68,7 @@ func TestAVerdictIsMarkedByItsRuns(t *testing.T) {
 		{verdict(false), route.Verdict{Passed: false, Mark: route.Judged}, true, "wrong, judged"},
 	} {
 		l := opened(t)
-		text, failed := l.VerdictTool(ran).Run(c.input)
+		text, failed := l.VerdictTool(ran).Run(context.Background(), c.input)
 		if failed || !strings.Contains(text, c.saying) {
 			t.Errorf("give_verdict %s = %q, %v; want it kept, saying %q", c.input, text, failed, c.saying)
 		}
@@ -93,7 +94,7 @@ func TestAVerdictIsRefused(t *testing.T) {
 		{verdict(true, "run-root"), `ran in "."`},
 	} {
 		l := opened(t)
-		text, failed := l.VerdictTool(ran).Run(c.input)
+		text, failed := l.VerdictTool(ran).Run(context.Background(), c.input)
 		if !failed || !strings.HasPrefix(text, "No verdict is given: ") || !strings.Contains(text, c.why) {
 			t.Errorf("give_verdict %s = %q, %v; want it refused with %q", c.input, text, failed, c.why)
 		}
@@ -102,20 +103,20 @@ func TestAVerdictIsRefused(t *testing.T) {
 		}
 	}
 	// With no runs given to the tools, any id is refused.
-	if text, failed := opened(t).VerdictTool(nil).Run(verdict(true, "run-a")); !failed || !strings.Contains(text, "no run of this call") {
+	if text, failed := opened(t).VerdictTool(nil).Run(context.Background(), verdict(true, "run-a")); !failed || !strings.Contains(text, "no run of this call") {
 		t.Errorf("a verdict with no runs known = %q, %v", text, failed)
 	}
 	// With no lesson open — none opened, or the last one closed by a verdict that it is right.
 	l := &Lessons{graph: graph(t)}
-	if text, failed := l.VerdictTool(ran).Run(verdict(true)); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := l.VerdictTool(ran).Run(context.Background(), verdict(true)); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("a verdict with no lesson = %q, %v", text, failed)
 	}
 	l = opened(t)
 	tool := l.VerdictTool(ran)
-	if _, failed := tool.Run(verdict(true)); failed {
+	if _, failed := tool.Run(context.Background(), verdict(true)); failed {
 		t.Fatal("the first verdict is refused")
 	}
-	if text, failed := tool.Run(verdict(false, "run-a")); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := tool.Run(context.Background(), verdict(false, "run-a")); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("a verdict after the lesson closed = %q, %v", text, failed)
 	}
 	if got := l.Verdicts()["memory"]; got != (route.Verdict{Passed: true, Mark: route.Judged}) {
@@ -125,10 +126,10 @@ func TestAVerdictIsRefused(t *testing.T) {
 
 func TestANewLessonOpensAfterAVerdict(t *testing.T) {
 	l := opened(t)
-	if _, failed := l.VerdictTool(ran).Run(verdict(true, "run-a")); failed {
+	if _, failed := l.VerdictTool(ran).Run(context.Background(), verdict(true, "run-a")); failed {
 		t.Fatal("the verdict is refused")
 	}
-	if _, failed := l.Tool(t.TempDir()).Run(start("sync", "b")); failed {
+	if _, failed := l.Tool(t.TempDir()).Run(context.Background(), start("sync", "b")); failed {
 		t.Fatal("the next lesson is refused")
 	}
 	if open, ok := l.Open(); !ok || open.Node != "sync" {
@@ -146,7 +147,7 @@ func TestVerdictIsSafeToRunAtOnce(t *testing.T) {
 	kept := make([]bool, 20)
 	for i := range 20 {
 		wg.Go(func() {
-			_, failed := tool.Run(verdict(true, "run-a"))
+			_, failed := tool.Run(context.Background(), verdict(true, "run-a"))
 			kept[i] = !failed
 			_ = l.Verdicts()
 		})

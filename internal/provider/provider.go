@@ -65,15 +65,16 @@ type Request struct {
 
 // Tool is a tool of gradus the model may call, described once by JSON Schema (entry 27): its name,
 // what it is for, and the schema of its input. Run is its result for an input, given at once: the
-// text the model is given, and whether the input was refused. The tools of a request serve its
-// call alone and share its state (entry 32): Run may keep what a call of a tool did, so that a
-// later call of the same call of the model is checked against it. It is safe to run from several
-// goroutines.
+// text the model is given, and whether the input was refused. It runs in ctx, the call's — within
+// the call's time on an API, the request's of the engine in gradus's MCP server —, and what it
+// started, a command among them, ends with it. The tools of a request serve its call alone and
+// share its state (entry 32): Run may keep what a call of a tool did, so that a later call of the
+// same call of the model is checked against it. It is safe to run from several goroutines.
 type Tool struct {
 	Name        string
 	Description string
 	Schema      json.RawMessage
-	Run         func(input json.RawMessage) (text string, failed bool)
+	Run         func(ctx context.Context, input json.RawMessage) (text string, failed bool)
 }
 
 // Check says what a request lacks to be called with: a system prompt, a turn at least, and the

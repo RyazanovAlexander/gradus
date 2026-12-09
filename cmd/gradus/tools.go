@@ -34,7 +34,7 @@ func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError
 	}
-	tools, err := toolset.Load(ctx, folder, call, toolset.Execution{Cache: cache, Self: self})
+	tools, err := toolset.Load(folder, call, toolset.Execution{Cache: cache, Self: self})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError

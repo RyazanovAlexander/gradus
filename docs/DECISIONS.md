@@ -2459,7 +2459,14 @@ was built:**
 - **`give_verdict`** takes `passed`, a boolean, and `runs`, a list of 20
   ids at most, both required. A run rests the verdict when it ran in the
   open lesson's folder or below it, compared as written, not in one case:
-  a run elsewhere is refused, and the model may run again. A verdict is on
+  a run elsewhere is refused, and the model may run again. `run` itself
+  refuses the lesson's folder, or one below it, named in another case: on
+  a disk that does not tell cases apart it is the lesson's folder, whose
+  run the verdict would refuse. Rejected: the verdict comparing in one
+  case — on a disk that tells cases apart it would rest on a run in
+  another folder. (The refusal of `run` was decided by the orchestrator
+  of the epic of a long course on the owner's behalf on 2026-12-09, from
+  a review of the code; it awaits the owner's reading.) A verdict is on
   the lesson open when it is given, one the same call opened among them;
   after a verdict «верно» closed it, the next is refused. The result says
   the verdict, its mark and whether the lesson is closed.

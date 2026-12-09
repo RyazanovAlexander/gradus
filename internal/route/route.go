@@ -11,6 +11,7 @@ package route
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -404,7 +405,7 @@ func (g *Graph) Tool() provider.Tool {
 		Name:        Name,
 		Description: description,
 		Schema:      compactSchema,
-		Run: func(input json.RawMessage) (string, bool) {
+		Run: func(_ context.Context, input json.RawMessage) (string, bool) {
 			n, err := g.Change(input)
 			if err != nil {
 				return "Nothing is changed: " + err.Error() + ".", true

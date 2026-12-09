@@ -1,6 +1,7 @@
 package route
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -163,16 +164,16 @@ func TestToolRunsAChangeAndKeepsIt(t *testing.T) {
 	if tool.Name != Name || tool.Description == "" || !json.Valid(tool.Schema) || strings.ContainsAny(string(tool.Schema), "\n ") {
 		t.Fatalf("the tool is %+v", tool)
 	}
-	text, failed := tool.Run(json.RawMessage(`{"reason":"r","add":[{"node":"a","title":"A"}]}`))
+	text, failed := tool.Run(context.Background(), json.RawMessage(`{"reason":"r","add":[{"node":"a","title":"A"}]}`))
 	if failed || text != "The route is changed: it has 1 nodes." {
 		t.Errorf("Run = %q, %v", text, failed)
 	}
 	// A later call of the same call of the model builds on the earlier.
-	text, failed = tool.Run(json.RawMessage(`{"reason":"r","add":[{"node":"b","title":"B","after":["a"]}]}`))
+	text, failed = tool.Run(context.Background(), json.RawMessage(`{"reason":"r","add":[{"node":"b","title":"B","after":["a"]}]}`))
 	if failed || text != "The route is changed: it has 2 nodes." {
 		t.Errorf("Run = %q, %v", text, failed)
 	}
-	text, failed = tool.Run(json.RawMessage(`{"reason":"r","remove":["c"]}`))
+	text, failed = tool.Run(context.Background(), json.RawMessage(`{"reason":"r","remove":["c"]}`))
 	if !failed || text != `Nothing is changed: there is no node "c" to remove.` {
 		t.Errorf("Run = %q, %v", text, failed)
 	}
@@ -180,7 +181,7 @@ func TestToolRunsAChangeAndKeepsIt(t *testing.T) {
 
 func TestToolIsSafeToRunAtOnce(t *testing.T) {
 	g := New()
-	run := g.Tool().Run
+	run := func(in json.RawMessage) (string, bool) { return g.Tool().Run(context.Background(), in) }
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Go(func() {

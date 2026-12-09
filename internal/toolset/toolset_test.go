@@ -62,7 +62,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := For(context.Background(), store.Folder(id), Execution{}, entries)
+	set, err := For(store.Folder(id), Execution{}, entries)
 	if err != nil || !slices.Equal(names(set.Tools), chat) || set.Route != nil {
 		t.Errorf("For before the goal is confirmed = %v, %v, %v", names(set.Tools), set.Route, err)
 	}
@@ -72,7 +72,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err = For(context.Background(), store.Folder(id), Execution{}, entries)
+	set, err = For(store.Folder(id), Execution{}, entries)
 	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
@@ -93,11 +93,13 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(context.Background(), store.Folder(id), started.Seq, Execution{})
+	tools, err := Load(store.Folder(id), started.Seq, Execution{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := byName(t, tools, route.Name).Run
+	run := func(in json.RawMessage) (string, bool) {
+		return byName(t, tools, route.Name).Run(context.Background(), in)
+	}
 	if text, failed := run(json.RawMessage(`{"reason":"r","add":[{"node":"b","title":"B","after":["a"]}]}`)); failed {
 		t.Fatalf("a change on the route of the journal failed: %s", text)
 	}
@@ -123,19 +125,19 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(context.Background(), store.Folder(id), call, Execution{})
+	tools, err := Load(store.Folder(id), call, Execution{})
 	if err != nil || len(tools) != len(widget.Tools())+6 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
-	tools, err = Load(context.Background(), store.Folder(id), call-2, Execution{})
+	tools, err = Load(store.Folder(id), call-2, Execution{})
 	if err != nil || len(tools) != len(widget.Tools()) {
 		t.Errorf("Load before the confirmation = %v, %v", names(tools), err)
 	}
-	if _, err := Load(context.Background(), store.Folder(id), call+1, Execution{}); err == nil {
+	if _, err := Load(store.Folder(id), call+1, Execution{}); err == nil {
 		t.Error("Load of a call past the journal's end")
 	}
-	if _, err := Load(context.Background(), filepath.Join(t.TempDir(), "none"), 1, Execution{}); err == nil {
+	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1, Execution{}); err == nil {
 		t.Error("Load of no course")
 	}
 }
@@ -147,7 +149,7 @@ func TestForFailsOnAJournalItCannotTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries[3].Data = json.RawMessage(`{"tool":99}`)
-	if _, err := For(context.Background(), store.Folder(id), Execution{}, entries); err == nil {
+	if _, err := For(store.Folder(id), Execution{}, entries); err == nil {
 		t.Error("For took a result of no call")
 	}
 }
@@ -205,17 +207,17 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "lesson", "main.go"), []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(context.Background(), folder, call, Execution{})
+	tools, err := Load(folder, call, Execution{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := byName(t, tools, workspace.ReadName).Run(json.RawMessage(`{"path":"lesson/main.go"}`)); failed || text != "package main\n" {
+	if text, failed := byName(t, tools, workspace.ReadName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go"}`)); failed || text != "package main\n" {
 		t.Errorf("read_file = %q, %v", text, failed)
 	}
-	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"lesson/main.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("write_file = %q, %v", text, failed)
 	}
-	if text, failed := byName(t, tools, workspace.RunName).Run(json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
+	if text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
 }
@@ -245,16 +247,18 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	appendCall(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"},{"node":"b","title":"B"}]}`)
 
-	tools, err := Load(context.Background(), folder, started(), Execution{})
+	tools, err := Load(folder, started(), Execution{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	write := byName(t, tools, workspace.WriteName).Run
+	write := func(in json.RawMessage) (string, bool) {
+		return byName(t, tools, workspace.WriteName).Run(context.Background(), in)
+	}
 	if text, failed := write(json.RawMessage(`{"path":"one/main.go","content":"package one\n"}`)); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("write_file before a lesson = %q, %v", text, failed)
 	}
 	open := `{"node":"a","title":"T","dir":"one","theory":"Теория","task":"Задача"}`
-	if text, failed := byName(t, tools, lesson.Name).Run(json.RawMessage(open)); failed {
+	if text, failed := byName(t, tools, lesson.Name).Run(context.Background(), json.RawMessage(open)); failed {
 		t.Fatalf("start_lesson = %q", text)
 	}
 	if text, failed := write(json.RawMessage(`{"path":"one/main.go","content":"package one\n"}`)); failed {
@@ -266,28 +270,30 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 
 	// The lesson in the journal, before the next call.
 	appendCall(lesson.Name, open)
-	tools, err = Load(context.Background(), folder, started(), Execution{})
+	tools, err = Load(folder, started(), Execution{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"one/test.go","content":""}`)); failed {
+	if text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"one/test.go","content":""}`)); failed {
 		t.Fatalf("write_file in the lesson of the journal = %q", text)
 	}
 	// A verdict is on the call's lesson and names the call's runs alone: this call ran none.
-	verdict := byName(t, tools, lesson.VerdictName).Run
+	verdict := func(in json.RawMessage) (string, bool) {
+		return byName(t, tools, lesson.VerdictName).Run(context.Background(), in)
+	}
 	if text, failed := verdict(json.RawMessage(`{"passed":true,"runs":["run-0123456789abcdef"]}`)); !failed || !strings.Contains(text, "no run of this call") {
 		t.Errorf("give_verdict on a run of no call = %q, %v", text, failed)
 	}
 	if text, failed := verdict(json.RawMessage(`{"passed":false,"runs":[]}`)); failed || !strings.Contains(text, "wrong, judged") {
 		t.Errorf("give_verdict judged = %q, %v", text, failed)
 	}
-	if _, failed := byName(t, tools, route.Name).Run(json.RawMessage(`{"reason":"r","remove":["a"]}`)); failed {
+	if _, failed := byName(t, tools, route.Name).Run(context.Background(), json.RawMessage(`{"reason":"r","remove":["a"]}`)); failed {
 		t.Fatal("the node is not removed")
 	}
-	if text, failed := byName(t, tools, workspace.WriteName).Run(json.RawMessage(`{"path":"one/test.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
+	if text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"one/test.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("write_file once the lesson's node is removed = %q, %v", text, failed)
 	}
-	if text, failed := byName(t, tools, lesson.Name).Run(json.RawMessage(`{"node":"b","title":"T","dir":"one/two","theory":"Т","task":"З"}`)); !failed || !strings.Contains(text, "earlier lesson") {
+	if text, failed := byName(t, tools, lesson.Name).Run(context.Background(), json.RawMessage(`{"node":"b","title":"T","dir":"one/two","theory":"Т","task":"З"}`)); !failed || !strings.Contains(text, "earlier lesson") {
 		t.Errorf("start_lesson in the folder of the journal's lesson = %q, %v", text, failed)
 	}
 }

@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -46,7 +47,7 @@ func TestToolsAreGivenWithTheirSchemas(t *testing.T) {
 func TestRunShowsAWidgetWhoseInputMeetsItsSchema(t *testing.T) {
 	inputs := map[string]string{Scale: scaleIn, Choice: multiIn, Text: textIn, Replies: repliesIn, Goal: goalIn}
 	for _, tool := range Tools() {
-		text, failed := tool.Run(json.RawMessage(inputs[tool.Name]))
+		text, failed := tool.Run(context.Background(), json.RawMessage(inputs[tool.Name]))
 		if failed || !strings.Contains(text, "shown") {
 			t.Errorf("%s: Run = %q, %v, want it shown", tool.Name, text, failed)
 		}
@@ -75,12 +76,12 @@ func TestRunRefusesAnInputThatDoesNotMeetItsSchema(t *testing.T) {
 		{Replies, `{"replies":[]}`, "fewer than 1"},
 		{Goal, `{"subject":"S","why":"W","term":"T","finish":[]}`, "finish has 0 items"},
 	}
-	run := map[string]func(json.RawMessage) (string, bool){}
+	run := map[string]func(context.Context, json.RawMessage) (string, bool){}
 	for _, tool := range Tools() {
 		run[tool.Name] = tool.Run
 	}
 	for _, c := range cases {
-		text, failed := run[c.tool](json.RawMessage(c.input))
+		text, failed := run[c.tool](context.Background(), json.RawMessage(c.input))
 		if !failed || !strings.HasPrefix(text, "Nothing is shown: ") || !strings.Contains(text, c.says) {
 			t.Errorf("%s %s: Run = %q, %v, want it refused with %q", c.tool, c.input, text, failed, c.says)
 		}

@@ -1,6 +1,7 @@
 package lesson
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -47,7 +48,7 @@ func TestTheSchemaIsReadAndGiven(t *testing.T) {
 func TestStartOpensTheLessonAndMakesItsFolder(t *testing.T) {
 	ws := filepath.Join(t.TempDir(), "workspace")
 	l := &Lessons{graph: graph(t)}
-	run := l.Tool(ws).Run
+	run := func(in json.RawMessage) (string, bool) { return l.Tool(ws).Run(context.Background(), in) }
 	if _, ok := l.Open(); ok || l.Dir() != "" || l.Begun() {
 		t.Fatal("a lesson is open before any is opened")
 	}
@@ -77,7 +78,7 @@ func TestStartOpensTheLessonAndMakesItsFolder(t *testing.T) {
 func TestStartRefuses(t *testing.T) {
 	ws := filepath.Join(t.TempDir(), "workspace")
 	l := &Lessons{graph: graph(t)}
-	run := l.Tool(ws).Run
+	run := func(in json.RawMessage) (string, bool) { return l.Tool(ws).Run(context.Background(), in) }
 	if _, failed := run(start("memory", "a/b")); failed {
 		t.Fatal("the first lesson is refused")
 	}
@@ -124,7 +125,7 @@ func TestStartRefuses(t *testing.T) {
 func TestRemovingTheNodeClosesTheLesson(t *testing.T) {
 	g := graph(t)
 	l := &Lessons{graph: g}
-	if _, failed := l.Tool(t.TempDir()).Run(start("memory", "a")); failed {
+	if _, failed := l.Tool(t.TempDir()).Run(context.Background(), start("memory", "a")); failed {
 		t.Fatal("the lesson is refused")
 	}
 	if _, err := g.Change(json.RawMessage(`{"reason":"r","remove":["memory"]}`)); err != nil {
@@ -138,7 +139,7 @@ func TestRemovingTheNodeClosesTheLesson(t *testing.T) {
 func TestToolIsSafeToRunAtOnce(t *testing.T) {
 	ws := t.TempDir()
 	l := &Lessons{graph: graph(t)}
-	run := l.Tool(ws).Run
+	run := func(in json.RawMessage) (string, bool) { return l.Tool(ws).Run(context.Background(), in) }
 	var wg sync.WaitGroup
 	opened := make([]bool, 20)
 	for i := range 20 {
@@ -222,7 +223,7 @@ func TestReadIsTheProjection(t *testing.T) {
 		t.Errorf("Say = %q", got)
 	}
 	// The folder of the lesson read is an earlier lesson's for the next one.
-	if text, failed := l.Tool(t.TempDir()).Run(start("sync", "a/x")); !failed || !strings.Contains(text, "earlier lesson") {
+	if text, failed := l.Tool(t.TempDir()).Run(context.Background(), start("sync", "a/x")); !failed || !strings.Contains(text, "earlier lesson") {
 		t.Errorf("a lesson inside a folder of the journal's: %q, %v", text, failed)
 	}
 

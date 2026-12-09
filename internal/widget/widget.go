@@ -13,6 +13,7 @@ package widget
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -129,8 +130,8 @@ func Tools() []provider.Tool {
 
 // run is the result of a call of the tool: that the widget is shown, or why its input was
 // refused, in which case nothing is shown.
-func run(t tool) func(json.RawMessage) (string, bool) {
-	return func(input json.RawMessage) (string, bool) {
+func run(t tool) func(context.Context, json.RawMessage) (string, bool) {
+	return func(_ context.Context, input json.RawMessage) (string, bool) {
 		if err := CheckInput(t.name, input); err != nil {
 			return "Nothing is shown: " + err.Error() + ".", true
 		}

@@ -108,7 +108,7 @@ func TestACallOfADoneContextGivesNothing(t *testing.T) {
 func TestRunToolsGivesTheResultOfTheRequestsTool(t *testing.T) {
 	req := request("Go")
 	var inputs []string
-	req.Tools = []provider.Tool{{Name: "note", Run: func(input json.RawMessage) (string, bool) {
+	req.Tools = []provider.Tool{{Name: "note", Run: func(_ context.Context, input json.RawMessage) (string, bool) {
 		inputs = append(inputs, string(input))
 		return "noted", false
 	}}}
@@ -136,7 +136,7 @@ func TestRunToolsGivesTheResultOfTheRequestsTool(t *testing.T) {
 func TestAfterIsGivenTheResultsSoFar(t *testing.T) {
 	req := request("Go")
 	n := 0
-	req.Tools = []provider.Tool{{Name: "count", Run: func(json.RawMessage) (string, bool) {
+	req.Tools = []provider.Tool{{Name: "count", Run: func(context.Context, json.RawMessage) (string, bool) {
 		n++
 		return "count " + string(rune('0'+n)), false
 	}}}

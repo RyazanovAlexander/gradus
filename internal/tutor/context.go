@@ -1,7 +1,6 @@
 package tutor
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -36,8 +35,8 @@ const notShown = "gradus has no result of this call: nothing was shown."
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none.
-func request(ctx context.Context, folder string, ex toolset.Execution, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
-	set, err := toolset.For(ctx, folder, ex, entries)
+func request(folder string, ex toolset.Execution, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
+	set, err := toolset.For(folder, ex, entries)
 	if err != nil {
 		return provider.Request{}, err
 	}

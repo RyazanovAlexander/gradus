@@ -182,7 +182,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	add(journal.Gradus, TypeCallEnded, CallEnded{Call: call, Outcome: OutcomeAnswered})
 	add(journal.Learner, course.TypeMessage, course.Message{Text: "Дальше"})
 
-	req, err := request(context.Background(), "/course", toolset.Execution{}, all, "system", at)
+	req, err := request("/course", toolset.Execution{}, all, "system", at)
 	if err != nil {
 		t.Fatal(err)
 	}
