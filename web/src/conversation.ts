@@ -37,9 +37,16 @@ export type Item =
 
 /**
  * A call of a tool: its widget, null for one gradus does not draw; whether it is shown, which its
- * result says; and the learner's last answer to it, with the seq of its entry, 0 for none.
+ * result says, or refused, which a result that failed says; and the learner's last answer to it,
+ * with the seq of its entry, 0 for none.
  */
-export type Shown = { widget: Widget | null; shown: boolean; answer: Answer | null; answered: number };
+export type Shown = {
+    widget: Widget | null;
+    shown: boolean;
+    answer: Answer | null;
+    answered: number;
+    refused?: boolean;
+};
 
 /**
  * What a run gave, as its result says it (internal/workspace/workspace.go, said): its id; the code
@@ -75,7 +82,7 @@ export type Conversation = {
     /** The drafts of the goal shown, and those confirmed, each in order, by the seq of the call of its tool. */
     drafts: number[];
     confirmed: number[];
-    /** The lessons shown, by the seq of the call of start_lesson, in order. */
+    /** The lessons shown, by the seq of the call of start_lesson, in the order of their calls. */
     lessons: number[];
     /** The learner's asks for the next lesson, «Продолжить урок», by the seq of their entries. */
     asked: number[];
@@ -240,7 +247,7 @@ function take(state: Conversation, entry: Entry): Conversation {
             }
             const verdict = state.verdicts[tool];
             if (verdict !== undefined) {
-                return ok ? kept(next, tool, verdict) : next;
+                return ok ? kept(next, tool, verdict, text(data, 'text')) : next;
             }
             return shown(next, tool, number(data, 'call'), ok);
         }
@@ -304,6 +311,10 @@ function take(state: Conversation, entry: Entry): Conversation {
 /** The conversation once the result of the call of a tool numbered tool, in the call, has come. */
 function shown(state: Conversation, tool: number, call: number, ok: boolean): Conversation {
     const called = state.widgets[tool];
+    if (!ok && called !== undefined && !called.shown) {
+        // Refused: never shown, and no lesson a verdict could be on.
+        return { ...state, widgets: { ...state.widgets, [tool]: { ...called, refused: true } } };
+    }
     if (!ok || called?.widget == null || called.shown) {
         return state;
     }
@@ -318,7 +329,8 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
         case 'draft_goal':
             return { ...next, drafts: [...state.drafts, tool] };
         case 'start_lesson':
-            return { ...next, lessons: [...state.lessons, tool] };
+            // In the order of their calls, as gradus keeps the lessons: the last is that of the latest call.
+            return { ...next, lessons: [...state.lessons, tool].sort((a, b) => a - b) };
     }
     return next;
 }
@@ -361,11 +373,15 @@ export function readRun(command: string[], said: string): Ran {
 }
 
 /**
- * The conversation once gradus has kept the verdict numbered tool: on the open lesson, the last one
- * shown — a verdict is kept on no other —, drawn in the turn of its call; «верно» closes the lesson.
+ * The conversation once gradus has kept the verdict numbered tool, whose result is `result`: on the
+ * lesson the result names by its folder, which is that lesson's alone (DECISIONS.md, entry 32) —
+ * one the same call opened, whose result may come after the verdict's, among them —, or, for a
+ * result of an earlier gradus that names none, on the last lesson shown; drawn in the turn of its
+ * call. «Верно» closes the lesson.
  */
-function kept(state: Conversation, tool: number, verdict: Verdict): Conversation {
-    const lesson = state.lessons.at(-1);
+function kept(state: Conversation, tool: number, verdict: Verdict, result: string): Conversation {
+    const folder = verdictFolder(result);
+    const lesson = folder === null ? state.lessons.at(-1) : lessonIn(state, folder);
     if (verdict.kept || lesson === undefined) {
         return state;
     }
@@ -563,4 +579,65 @@ export function quotaLine(quota: Quota, now: Date = new Date()): string | null {
         windows.push('лимит исчерпан');
     }
     return windows.length === 0 ? null : `Подписка: ${windows.join('; ')}`;
+}
+
+/** What the result of a verdict kept begins with, before the folder of its lesson as a string of JSON (internal/lesson). */
+const keptOn = 'The verdict is kept on the lesson in the folder ';
+
+/** The folder of the lesson the result of a verdict kept names, null for a result that names none: an earlier gradus's. */
+export function verdictFolder(result: string): string | null {
+    if (!result.startsWith(keptOn)) {
+        return null;
+    }
+    const quoted = /^"(?:[^"\\]|\\.)*"/.exec(result.slice(keptOn.length));
+    if (quoted === null) {
+        return null;
+    }
+    try {
+        const folder: unknown = JSON.parse(quoted[0]);
+        return typeof folder === 'string' ? folder : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The lesson whose folder is `folder`, by the seq of the call of start_lesson: a lesson shown, or
+ * else one called whose result has not come yet. Folders are compared as gradus keeps them, cleaned.
+ */
+function lessonIn(state: Conversation, folder: string): number | undefined {
+    const dirOf = (seq: number): string | null => {
+        const widget = state.widgets[seq]?.widget;
+        return widget?.name === 'start_lesson' ? cleaned(widget.input.dir) : null;
+    };
+    const wanted = cleaned(folder);
+    const shown = state.lessons.findLast((seq) => dirOf(seq) === wanted);
+    if (shown !== undefined) {
+        return shown;
+    }
+    const called = Object.keys(state.widgets)
+        .map(Number)
+        .filter(
+            (seq) =>
+                state.widgets[seq]?.shown === false && state.widgets[seq]?.refused !== true && dirOf(seq) === wanted,
+        );
+    return called.length > 0 ? Math.max(...called) : undefined;
+}
+
+/**
+ * A folder as gradus keeps a lesson's: with slashes, no `.`, no `..` that a name before it takes
+ * back, no empty name. A backslash is a slash: gradus keeps one on Windows as a slash and elsewhere
+ * as a letter of the name, and the page does not know where gradus runs, so a folder gradus names
+ * and one the tutor gave are both read so before they are compared.
+ */
+export function cleaned(dir: string): string {
+    const names: string[] = [];
+    for (const name of dir.split(/[/\\]/)) {
+        if (name === '..' && names.length > 0 && names.at(-1) !== '..') {
+            names.pop();
+        } else if (name !== '' && name !== '.') {
+            names.push(name);
+        }
+    }
+    return names.length === 0 ? '.' : names.join('/');
 }

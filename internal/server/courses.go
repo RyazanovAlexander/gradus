@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -56,6 +57,9 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	})
 	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
 		confirmGoal(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/finish", func(w http.ResponseWriter, r *http.Request) {
+		confirmFinish(w, r, tu)
 	})
 	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
 		askLesson(w, r, tu)
@@ -174,6 +178,31 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
+// confirmFinish takes {"tool": n}, the proposal of the finish by the seq of the call of its tool,
+// writes that the learner confirmed it — «Подтвердить финиш» —, which calls no model (DECISIONS.md,
+// entry 34), and answers 201 with the entry. A body that names no proposal shown is refused, 400; a
+// proposal not the latest shown, one confirmed already, one made before the latest goal confirmed,
+// and any while the tutor answers, 409; a refusal is not written.
+func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool *int64 `json:"tool"`
+	}
+	const shape = `{"tool": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Tool == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Finish(r.PathValue("id"), *body.Tool)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
 // askLesson takes {}, writes that the learner asked for the next lesson — «Продолжить урок» with
 // no lesson open —, which calls the model to open one (DECISIONS.md, entry 32), and answers 201
 // with the entry. Before the goal is confirmed, while a lesson is open and while the tutor answers,
@@ -252,11 +281,13 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, course.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
-		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
+		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft),
+		errors.Is(err, finish.ErrNoProposal):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
 		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
-		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder),
+		errors.Is(err, finish.ErrNotLatest), errors.Is(err, finish.ErrConfirmed), errors.Is(err, finish.ErrBeforeGoal):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

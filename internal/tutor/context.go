@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -47,8 +48,7 @@ const (
 type cut []lesson.Opened
 
 // of is the tier of the entry numbered seq and the index of its lesson, -1 in the opening. The
-// lessons are in the order of their calls; the last one and the open one are whole — the same one
-// but when the provider gave the results of two lessons opened in one call in the other order.
+// lessons are in the order of their calls; the last one, the open one if one is, is whole.
 func (c cut) of(seq int64) (tier, int) {
 	i := sort.Search(len(c), func(i int) bool { return c[i].Seq > seq }) - 1
 	switch {
@@ -141,7 +141,7 @@ func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) 
 // the system prompt, the conversation in order with the time of each turn, now, and the tools of
 // the call, on the course in the folder. The request, the messages of the learner, the answers to
 // the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of its
-// folder and a lesson skipped are the learner's turns; the messages of the model and its calls of
+// folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the model and its calls of
 // tools the tutor's; the result of a call of a tool gradus's, under gradus's id of the call; the
 // starts and ends of calls, and a line cut off that gradus set aside, are no turn. An entry of a type
 // gradus does not know fails the call, as a line it cannot read fails the journal: the model would be
@@ -161,8 +161,9 @@ func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) 
 //
 // Once the goal is confirmed, the system prompt adds the teacher's part for the route and the
 // lesson and the subject's part, and the conversation ends with a turn of gradus's: the route as it
-// stands, with the last verdict on each node and the node of the open lesson marked, and the open
-// lesson.
+// stands, with the last verdict on each node and the node of the open lesson marked, the open
+// lesson, and each finish confirmed and whether the goal confirmed last has one (entry 34); an older
+// lesson's finish confirmed is said there alone.
 //
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
@@ -283,6 +284,25 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 				return provider.Request{}, err
 			}
 			turn.By, turn.Text = provider.Learner, widget.SayConfirmed(data.Tool)
+		case finish.TypeConfirmed:
+			// In an older lesson gradus's turn after the journal says it (entry 33).
+			var data finish.Confirmed
+			if err := decode(entry, &data); err != nil {
+				return provider.Request{}, err
+			}
+			if t == lined {
+				continue
+			}
+			// A proposal in an older lesson is not given: the turn says its words.
+			var summary string
+			if proposed, _ := lessons.of(data.Tool); proposed == lined {
+				call, _ := widgets.Call(data.Tool)
+				var in finish.Input
+				if json.Unmarshal(call.Input, &in) == nil {
+					summary = in.Summary
+				}
+			}
+			turn.By, turn.Text = provider.Learner, finish.SayConfirmed(data.Tool, summary)
 		case lesson.TypeAsked:
 			if t == lined {
 				continue
@@ -316,12 +336,17 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 		}
 		req.Turns = append(req.Turns, turn)
 	}
-	// The route and the open lesson are said as the journal leaves them, before the call's tools
-	// change them.
+	// The route, the open lesson and the finish are said as the journal leaves them, before the call's
+	// tools change them.
 	if set.Route != nil {
+		finishes, err := finish.Read(entries)
+		if err != nil {
+			return provider.Request{}, err
+		}
 		open, _ := set.Lessons.Open()
 		req.System += "\n\n" + teacher.Route + "\n\n" + teacher.Go
-		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say()})
+		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
+		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 	}
 	return req, nil
 }

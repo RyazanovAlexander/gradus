@@ -275,14 +275,14 @@ The agent loop is the only place where the model runs.
   them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
   29); with the route and the lesson, `change_route`, `start_lesson` and
-  `give_verdict` (entry 32). What
+  `give_verdict` (entry 32); at the finish, `propose_finish` (entry 34). What
   the model gives beyond its words to the learner goes only through tool
   calls, not through free-form JSON; each tool is described once, by JSON
   Schema (entry 27). A widget's tool returns at once; the learner's answer
   comes with the next call. The chat's tools — `ask_scale`, `ask_choice`,
   `ask_text`, `offer_replies` and `draft_goal` —, their schemas and the
   entries they make are in entry 29; those of the route and the lesson, in
-  entry 32.
+  entry 32; that of the finish, in entry 34.
 
 ### Layer 4 · Disk
 
@@ -344,7 +344,9 @@ The agent loop is the only place where the model runs.
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
   verdict that names runs of the same call, which ran in the sandbox, is
   `executed`. Judged verdicts are the ones to trust less and to re-evaluate
-  later.
+  later. The result of a verdict names the folder of its lesson, which is
+  that lesson's alone: the verdict is read on that lesson whatever the order
+  in which the provider gave the results of one call (entry 32).
 - **Each node carries the date of its last verdict**, of either kind, given
   with that verdict in the route of the context, `verdict: {passed, mark,
   at}` (entries 11 and 33): whether and how the node was last confirmed, and

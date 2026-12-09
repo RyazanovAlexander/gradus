@@ -86,7 +86,7 @@ func TestALessonAskedForCallsTheModelWhichOpensIt(t *testing.T) {
 	if asking := turns[len(turns)-2]; asking.By != provider.Learner || asking.Text != lesson.SayAsked() {
 		t.Errorf("the learner's turn is %+v", asking)
 	}
-	if last := turns[len(turns)-1]; !strings.HasSuffix(last.Text, "\n\nNo lesson is open.") {
+	if last := turns[len(turns)-1]; !strings.HasSuffix(last.Text, "\n\nNo lesson is open."+noFinish) {
 		t.Errorf("the last turn is %q", last.Text)
 	}
 
@@ -101,7 +101,7 @@ func TestALessonAskedForCallsTheModelWhichOpensIt(t *testing.T) {
 	last := s.Requests()[3].Turns
 	said := last[len(last)-1].Text
 	if !strings.Contains(said, `{"node":"memory","title":"Модель памяти","current":true}`) ||
-		!strings.HasSuffix(said, `{"lesson":"t13","node":"memory","title":"тест падает под детектором гонок","dir":"01-race"}`) {
+		!strings.HasSuffix(said, `{"lesson":"t13","node":"memory","title":"тест падает под детектором гонок","dir":"01-race"}`+"\n\nThe goal confirmed last, t3, has no finish confirmed yet.") {
 		t.Errorf("the route and the lesson are said as %q", said)
 	}
 

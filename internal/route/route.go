@@ -495,6 +495,18 @@ func (g *Graph) Has(key string) bool {
 	return slices.ContainsFunc(g.nodes, func(n Node) bool { return n.Key == key })
 }
 
+// Hold runs f while the route has the node with the key and does not change: a change of the route
+// at the same time waits for f to end. With no such node, f does not run, and Hold says so. f does
+// not call the route.
+func (g *Graph) Hold(key string, f func() error) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !slices.ContainsFunc(g.nodes, func(n Node) bool { return n.Key == key }) {
+		return fmt.Errorf("there is no node %q in the route", key)
+	}
+	return f()
+}
+
 // said is a node as gradus tells the model of it: its marks, the last verdict on a lesson of it, and
 // whether it is the current one.
 type said struct {

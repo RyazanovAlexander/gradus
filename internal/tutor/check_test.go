@@ -351,7 +351,7 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 	if skipping := turns[len(turns)-2]; skipping.By != provider.Learner || skipping.Text != lesson.SaySkipped(lesson.Skipped{Lesson: second.Seq}) {
 		t.Errorf("the learner's turn is %+v", skipping)
 	}
-	if said := turns[len(turns)-1].Text; !strings.HasSuffix(said, "No lesson is open.") ||
+	if said := turns[len(turns)-1].Text; !strings.HasSuffix(said, "No lesson is open."+noFinish) ||
 		!strings.Contains(said, `{"node":"memory","title":"Модель памяти","said":true,"verdict":{"passed":true,"mark":"judged","at":"`+
 			judgedAt.Format(provider.TimeLayout)+`"}}`) {
 		t.Errorf("the route is said as %q", said)

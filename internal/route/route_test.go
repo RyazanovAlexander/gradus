@@ -3,6 +3,7 @@ package route
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -397,5 +398,24 @@ func TestBriefOfGivesTheKeysAndTheReason(t *testing.T) {
 		if _, err := BriefOf(json.RawMessage(input)); err == nil {
 			t.Errorf("BriefOf(%s) is not refused", input)
 		}
+	}
+}
+
+func TestHoldRunsWhileTheNodeIsThere(t *testing.T) {
+	g := New()
+	if _, err := g.Change(json.RawMessage(`{"reason":"r","add":[{"node":"a","title":"A"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	ran := false
+	if err := g.Hold("a", func() error { ran = true; return nil }); err != nil || !ran {
+		t.Errorf("Hold on a node of the route = %v, ran %v", err, ran)
+	}
+	want := errors.New("refused")
+	if err := g.Hold("a", func() error { return want }); !errors.Is(err, want) {
+		t.Errorf("Hold gives %v, not what f gave", err)
+	}
+	ran = false
+	if err := g.Hold("none", func() error { ran = true; return nil }); err == nil || ran || !strings.Contains(err.Error(), `there is no node "none" in the route`) {
+		t.Errorf("Hold on no node = %v, ran %v", err, ran)
 	}
 }

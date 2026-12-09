@@ -7,6 +7,7 @@ import {
     advice,
     arranged,
     type Conversation,
+    cleaned,
     empty,
     endOf,
     exitOf,
@@ -21,6 +22,7 @@ import {
     readRun,
     reduce,
     runsOf,
+    verdictFolder,
 } from './conversation';
 
 const at = '2026-12-08T15:30:12.345+03:00';
@@ -657,6 +659,130 @@ describe('a check of a lesson', () => {
         // With no lesson shown, a verdict is kept on none.
         const none = run([...calling, ...verdict(3, 2, { passed: true, runs: [] })]);
         expect(keptVerdict(none, 3)).toBeNull();
+    });
+
+    it('keeps a verdict on the lesson its result names by its folder, whatever the order of the results', () => {
+        const keptOn = (seq: number, call: number, dir: string, passed: boolean): StreamEvent[] => [
+            entry(seq, 'call.tool', { call, name: 'give_verdict', input: { passed, runs: [] } }, 'model'),
+            entry(seq + 1, 'call.result', {
+                call,
+                tool: seq,
+                text: `The verdict is kept on the lesson in the folder ${JSON.stringify(dir)}: the solution is right, judged.`,
+                failed: false,
+            }),
+        ];
+        const next = { ...lesson, dir: 'lessons/02/' };
+        // A verdict on the lesson the same call opens, whose result comes after the verdict's.
+        const first = run([
+            ...checked,
+            entry(15, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            ...keptOn(16, 14, 'lessons/02', true),
+            entry(18, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+        ]);
+        expect(keptVerdict(first, 16)).toMatchObject({ lesson: 15 });
+        expect(first.passed).toEqual([15]);
+        expect(first.lessons).toEqual([7, 15]);
+        // A verdict on the open lesson, whose result comes after that of the next lesson the call opens.
+        const last = run([...checked, ...tool(15, 14, 'start_lesson', next), ...keptOn(17, 14, 'lessons/01', true)]);
+        expect(keptVerdict(last, 17)).toMatchObject({ lesson: 7 });
+        expect(last.passed).toEqual([7]);
+        // A folder no lesson has keeps it on none; a result of an earlier gradus, on the last lesson shown.
+        expect(keptVerdict(run([...checked, ...keptOn(15, 14, 'lessons/09', true)]), 15)).toBeNull();
+        expect(
+            keptVerdict(
+                run([
+                    ...checked,
+                    ...tool(15, 14, 'start_lesson', next),
+                    ...verdict(17, 14, { passed: true, runs: [] }),
+                ]),
+                17,
+            ),
+        ).toMatchObject({ lesson: 15 });
+    });
+
+    it('keeps no verdict on a lesson gradus refused, though it names the same folder', () => {
+        const next = { ...lesson, dir: 'lessons/02' };
+        // The lesson 15 opened, the lesson 17 in its folder refused; the results come 17, 19, 15.
+        const state = run([
+            ...checked,
+            entry(15, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            entry(17, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            entry(18, 'call.result', { call: 14, tool: 17, text: 'No lesson is opened', failed: true }),
+            entry(19, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(20, 'call.result', {
+                call: 14,
+                tool: 19,
+                text: 'The verdict is kept on the lesson in the folder "lessons/02": the solution is right, judged.',
+                failed: false,
+            }),
+            entry(21, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+        ]);
+        expect(state.widgets[17]?.refused).toBe(true);
+        expect(keptVerdict(state, 19)).toMatchObject({ lesson: 15 });
+        expect(state.passed).toEqual([15]);
+        expect(state.lessons).toEqual([7, 15]);
+    });
+
+    it('keeps the lessons in the order of their calls, whatever the order of their results', () => {
+        const state = run([
+            ...checked,
+            entry(
+                15,
+                'call.tool',
+                { call: 14, name: 'start_lesson', input: { ...lesson, dir: 'lessons/02' } },
+                'model',
+            ),
+            entry(
+                16,
+                'call.tool',
+                { call: 14, name: 'start_lesson', input: { ...lesson, dir: 'lessons/03' } },
+                'model',
+            ),
+            entry(17, 'call.result', { call: 14, tool: 16, text: 'The lesson is open', failed: false }),
+            entry(18, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+            ...verdict(19, 14, { passed: true, runs: [] }),
+        ]);
+        expect(state.lessons).toEqual([7, 15, 16]);
+        // A result of an earlier gradus, which names no folder, is on the last lesson, of the latest call.
+        expect(keptVerdict(state, 19)).toMatchObject({ lesson: 16 });
+    });
+
+    it('reads a backslash in a folder as a slash, wherever gradus runs', () => {
+        const state = run([
+            ...checked,
+            ...tool(15, 14, 'start_lesson', { ...lesson, dir: 'lessons\\02\\' }),
+            entry(17, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(18, 'call.result', {
+                call: 14,
+                tool: 17,
+                text: 'The verdict is kept on the lesson in the folder "lessons/02": the solution is right, judged.',
+                failed: false,
+            }),
+        ]);
+        expect(keptVerdict(state, 17)).toMatchObject({ lesson: 15 });
+        expect(cleaned('a\\b')).toBe('a/b');
+    });
+
+    it('reads the folder of a verdict kept as gradus writes it', () => {
+        expect(
+            verdictFolder(
+                'The verdict is kept on the lesson in the folder "a/\\"b\\" «в»": the solution is right, judged.',
+            ),
+        ).toBe('a/"b" «в»');
+        expect(verdictFolder('The verdict is kept: the solution is right, judged.')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder a: x')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder "\\x": x')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder 7: x')).toBeNull();
+        const cases: [string, string][] = [
+            ['a/', 'a'],
+            ['./a//b/.', 'a/b'],
+            ['a/../b', 'b'],
+            ['a/..', '.'],
+            ['../../a', '../../a'],
+        ];
+        for (const [dir, want] of cases) {
+            expect(cleaned(dir)).toBe(want);
+        }
     });
 
     it('draws a verdict after the tutor’s words that follow it, up to the next card drawn', () => {

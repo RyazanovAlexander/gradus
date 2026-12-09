@@ -108,7 +108,8 @@ const verdictDescription = "Give the verdict on the solution of the open lesson:
 	"lesson's folder or below it. gradus marks the verdict: executed when it names runs, judged when it names " +
 	"none. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open. What you " +
 	"say of it is your words. With no lesson open, or an id that is no run of this call or ran elsewhere, it is " +
-	"refused, and you may give it again. The result says the verdict kept and its mark, or why it was refused."
+	"refused, and you may give it again. The result says the verdict kept, the folder of the lesson it is on and its " +
+	"mark, or why it was refused."
 
 //go:embed give_verdict.json
 var rawVerdictSchema []byte
@@ -165,7 +166,7 @@ func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provide
 		Description: verdictDescription,
 		Schema:      compactVerdictSchema,
 		Run: func(_ context.Context, raw json.RawMessage) (string, bool) {
-			v, err := l.judge(raw, ran)
+			v, dir, err := l.judge(raw, ran)
 			if err != nil {
 				return "No verdict is given: " + err.Error() + ".", true
 			}
@@ -173,25 +174,45 @@ func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provide
 			if v.Passed {
 				right, closed = "right", "The lesson is closed."
 			}
-			return fmt.Sprintf("The verdict is kept: the solution is %s, %s. %s", right, v.Mark, closed), false
+			return fmt.Sprintf("%s%s: the solution is %s, %s. %s", keptOn, plain(dir), right, v.Mark, closed), false
 		},
 	}
 }
 
-// judge checks the verdict the input gives and keeps it on the open lesson, or says why not. The
-// verdict has no time: its time is that of its result's entry, which is not written yet, and Read
-// keeps it when it reads the journal (DECISIONS.md, entry 33). The route of this call was told to
-// the model before it, so the verdict is not told with a date until the next call.
-func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (route.Verdict, error) {
+// keptOn begins the result of a verdict kept, before the folder of its lesson as a string of JSON.
+const keptOn = "The verdict is kept on the lesson in the folder "
+
+// VerdictFolder is the folder of the lesson, relative to the workspace, with slashes, that the
+// result of a verdict kept names: a folder is one lesson's alone (entry 32), so it ties the verdict
+// to its lesson whatever the order of the results in the journal. A result written by an earlier
+// gradus names none.
+func VerdictFolder(result string) (string, bool) {
+	rest, ok := strings.CutPrefix(result, keptOn)
+	if !ok {
+		return "", false
+	}
+	var dir string
+	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&dir); err != nil {
+		return "", false
+	}
+	return dir, true
+}
+
+// judge checks the verdict the input gives and keeps it on the open lesson, whose folder it gives,
+// or says why not. The verdict has no time: its time is that of its result's entry, which is not
+// written yet, and Read keeps it when it reads the journal (DECISIONS.md, entry 33). The route of
+// this call was told to the model before it, so the verdict is not told with a date until the next
+// call.
+func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (route.Verdict, string, error) {
 	in, err := readVerdict(raw)
 	if err != nil {
-		return route.Verdict{}, err
+		return route.Verdict{}, "", err
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	open, ok := l.openLocked()
 	if !ok {
-		return route.Verdict{}, errors.New("no lesson is open, and a verdict is on the open lesson's solution")
+		return route.Verdict{}, "", errors.New("no lesson is open, and a verdict is on the open lesson's solution")
 	}
 	for _, id := range in.Runs {
 		var run workspace.Run
@@ -201,14 +222,14 @@ func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bo
 		}
 		switch {
 		case !ok:
-			return route.Verdict{}, fmt.Errorf("%q is no run of this call: a verdict names the runs whose results it was given", id)
+			return route.Verdict{}, "", fmt.Errorf("%q is no run of this call: a verdict names the runs whose results it was given", id)
 		case run.Dir != open.Dir && !workspace.Within(open.Dir, run.Dir):
-			return route.Verdict{}, fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
+			return route.Verdict{}, "", fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
 		}
 	}
 	v := markOf(in)
 	l.give(open.Node, v)
-	return v, nil
+	return v, open.Dir, nil
 }
 
 // give keeps the verdict on the open lesson, of the node: the node's last verdict, and a verdict

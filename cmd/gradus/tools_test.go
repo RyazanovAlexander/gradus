@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -177,12 +178,12 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 }
 
 // TestTheToolsOfACallShareItsRoute: once the goal is confirmed the server serves change_route,
-// start_lesson, give_verdict and the tools of execution too; a change builds on the call's earlier
+// start_lesson, give_verdict, propose_finish and the tools of execution too; a change builds on the call's earlier
 // one, a lesson opens on the route so changed, a file is written into its folder, and a verdict
 // closes it: the server keeps what the call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, true)))
-	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)
+	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)

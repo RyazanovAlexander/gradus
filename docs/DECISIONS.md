@@ -2668,6 +2668,40 @@ journal shortened, its older lessons as entry 33 says, and the route after
 it gives each node's last verdict with its time, `verdict: {passed, mark,
 at}`.
 
+**Decided since by the owner, on 2026-12-09, when the finish was built**
+(entry 34), since `propose_finish` comes in the same calls as `start_lesson`
+and `give_verdict`:
+
+- **The result of a verdict kept names its lesson's folder**, as a string of
+  JSON: «The verdict is kept on the lesson in the folder "lessons/03": the
+  solution is right, executed. …». A folder is one lesson's alone, so the
+  projection, and the chat, put a verdict on the lesson its result names, not
+  on the last one opened before its result: the provider may give the
+  results of one call of the model in another order than gradus ran them, and
+  a verdict on a lesson the same call opened may come before that lesson's
+  result. A result of an earlier gradus, which names no folder, is read by
+  the order of the results, as before. A verdict «верно» read after the next
+  lesson's result closes its own lesson, «right», not «replaced». The model
+  sees which lesson its verdict went to. Rejected: showing that the order
+  cannot happen — an engine's MCP server may run the tools of one turn at
+  once; a field of the lesson in `call.result` — a change of the entry for
+  what the result's words can say.
+- **The lessons are in the order of the calls that opened them**, not of
+  their results: the last lesson opened is that of the latest call, and one
+  whose result comes after that of a later call is closed, replaced by it.
+  It is the order of their cards in the chat and of the lessons that cut the
+  context (entry 33), so the last lesson and the open one are now always the
+  same. The chat reads the lessons so too, passes over a lesson gradus
+  refused when it looks for the folder a verdict names, and reads a
+  backslash in a folder as a slash: gradus keeps one as a slash on Windows,
+  where it runs with no sandbox and no `run` (entry 31), and as a letter
+  elsewhere, which the page does not know.
+- **A lesson is opened under the lock of the route too**: the check of its
+  node, the folder made and the lesson opened are one step, which a change of
+  the route at the same time comes before or after, never between. A lesson
+  whose node a change applied by the route removed is closed by the route in
+  its history whichever of the two results the journal holds first.
+
 ## 33. The context of a long course and the date of a node — Accepted
 
 Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
@@ -2857,7 +2891,8 @@ when the context of a long course was built; awaits the owner's reading:**
   read by the projection of the lessons, in the order of the calls that
   opened them: a provider may give the results of two lessons opened in one
   call in the other order, and then the last lesson and the open one are
-  both whole. A lesson whose node a change applied by the route removed is
+  both whole (since the finish was built the last lesson is always the open
+  one, if one is: entry 32, "when the finish was built"). A lesson whose node a change applied by the route removed is
   closed by the route unless a verdict or a skip closes it before the next
   lesson or the end of the journal, as the projection keeps the verdicts.
   The time of a verdict is that of its result's entry, at which the
@@ -3084,4 +3119,47 @@ was never split.
 chat, the page, the line of «Мои курсы» —, which the mockup draws first:
 drawn and agreed by the owner on 2026-12-09, `draft/mockup/README.md`, "The
 finish". The bounds of `propose_finish`, when it is built. Which package
-holds the tool.
+holds the tool. (Both decided since, when the finish was built: below.)
+
+**Decided since by the owner, on 2026-12-09, when the core of the finish was
+built** — the tool, the journal, the projection and the prompt; its screen
+comes after:
+
+- **The package** is `internal/finish`, beside `internal/route` and
+  `internal/lesson`: the tool needs the route, which `internal/widget` cannot
+  import. It holds the tool, the entry `finish.confirmed` and the projection.
+- **The bounds of `propose_finish`**: `summary` alone, required, not blank, of
+  16384 characters at most, as the theory and the task of a lesson and a
+  message of the chat are; an object closed to other properties.
+- **The latest proposal** is the latest shown by the order of the calls of
+  the tool, not of their results: a card stands where its call is, and the
+  order of the results of one call of the model is the provider's.
+- **The goal in gradus's turn** is named by gradus's id of the call of its
+  draft, `t12`, not by the `seq` of its `goal.confirmed`, which the model
+  never sees: a draft is confirmed once, so the id names one goal. The turn
+  gives each finish confirmed as a line of JSON, `{at, proposal, goal}`, then
+  whether the goal confirmed last has reached its finish or has none yet; the
+  line of none is in every call once a goal is confirmed. A course with no
+  finish keeps its projections, its pages and its requests as they were: its
+  context gains that line and the tool.
+- **A finish of the same goal confirmed again** is not refused: a later
+  proposal, after a finish, may be confirmed as any latest one, and gradus's
+  turn lists every finish.
+- **The confirmation** is `POST /api/courses/{id}/finish`, as decided above:
+  a body with no `tool`, or one that names no proposal shown, `400`.
+- **The lines of `teacher/route.md`**: `said` is the learner's word and
+  proves nothing; a short lesson can check it; a learner who declines the
+  check keeps the topic as their word; what goes first, speed or proof, the
+  model decides by the goal — no line of proof first, in `route.md`,
+  `go.md` or `prompt.md`; `propose_finish`, what the card shows, that gradus
+  blocks no finish, the learner's two answers, gradus's turn, and that the
+  course stays open, a new goal offered with `draft_goal`; a new goal on a
+  route with nodes changes the route for it, the verdicts standing; a check
+  with its verdict and a proposal of the finish fit in one call.
+- **What is known at the finish**, the route's projection up to the
+  confirmation, is read by the core; what the page and the list are given of
+  it is decided with the screen.
+- **A finish confirmed whose proposal is in an older lesson** of a long
+  course, whose calls of tools are not given (entry 33), is the learner's
+  turn with the proposal's words, so that it names nothing the model cannot
+  see.

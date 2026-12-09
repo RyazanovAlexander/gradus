@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -73,7 +74,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	set, err = For(store.Folder(id), Execution{}, entries)
-	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
+	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
 }
@@ -126,7 +127,7 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools, err := Load(store.Folder(id), call, Execution{})
-	if err != nil || len(tools) != len(widget.Tools())+6 {
+	if err != nil || len(tools) != len(widget.Tools())+7 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.

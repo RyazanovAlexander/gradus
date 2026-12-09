@@ -9,8 +9,8 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
 from the binary (`just run`), lists, creates and reads the courses, takes the
-learner's messages, «Продолжить урок», «Проверить» and «Пропустить» and
-streams what happens in a course over SSE;
+learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
+finish confirmed and streams what happens in a course over SSE;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
@@ -25,8 +25,10 @@ own interface to the model, with a fake provider for the tests in
 course's route — `change_route` and the graph as a projection of the
 journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
 `give_verdict` with its mark, «Проверить» and «Пропустить», and the open
-lesson and the verdicts as a projection of the journal —, all checked against
-their JSON Schema by `internal/schema`;
+lesson and the verdicts as a projection of the journal —, `internal/finish`
+the finish — `propose_finish`, the finish confirmed, which calls no model, and
+the finish as a projection of the journal —, all checked against their JSON
+Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's cache;

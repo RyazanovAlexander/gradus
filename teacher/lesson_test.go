@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
@@ -35,5 +36,23 @@ func TestTheRoutesPartSaysTheLimitsOfACall(t *testing.T) {
 	limit := fmt.Sprintf("at most %d turns and %d calls of tools", min(api.MaxTurns, claudecode.DefaultMaxTurns), codex.DefaultMaxCalls)
 	if !strings.Contains(strings.Join(strings.Fields(teacher.Route), " "), limit) {
 		t.Errorf("the teacher's part for the route does not say %q", limit)
+	}
+}
+
+// The teacher's part for the route names the tool that proposes the finish and the mark `said`, and
+// says the facts of the finish and of "I know this" (DECISIONS.md, entry 34): no rule of what comes
+// first, which is the model's by the goal.
+func TestTheRoutesPartSaysTheFinish(t *testing.T) {
+	route := strings.Join(strings.Fields(teacher.Route), " ")
+	for _, want := range []string{
+		"`" + finish.Name + "`",
+		"`said`",
+		"What goes first, speed or proof, you decide by the goal.",
+		"gradus blocks no finish by what is known of the nodes.",
+		"The finish locks nothing",
+	} {
+		if !strings.Contains(route, want) {
+			t.Errorf("the teacher's part for the route does not say %q", want)
+		}
 	}
 }

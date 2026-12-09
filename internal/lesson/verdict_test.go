@@ -431,7 +431,8 @@ func TestTheHistoryClosesALessonAsTheProjectionDoes(t *testing.T) {
 }
 
 func TestAllIsInTheOrderOfTheCalls(t *testing.T) {
-	// Two lessons opened in one call, the second's result written first: the first is open.
+	// Two lessons opened in one call, the second's result written first: the second, of the later call,
+	// is the last and the open one, and the first is replaced by it.
 	entries := journalOf(t, buildRoute)
 	at := entries[len(entries)-1].At
 	for _, e := range []struct {
@@ -448,10 +449,20 @@ func TestAllIsInTheOrderOfTheCalls(t *testing.T) {
 	}
 	l := project(t, entries)
 	all := l.All()
-	if len(all) != 2 || all[0].Seq != 4 || all[0].Closed != "" || all[1].Seq != 5 || all[1].Closed != ClosedReplaced {
+	if len(all) != 2 || all[0].Seq != 4 || all[0].Closed != ClosedReplaced || all[1].Seq != 5 || all[1].Closed != "" {
 		t.Errorf("the history is %+v", all)
 	}
-	if open, ok := l.Open(); !ok || open.Seq != 4 {
+	if open, ok := l.Open(); !ok || open.Seq != 5 {
 		t.Errorf("the open lesson is %+v, %v", open, ok)
+	}
+	// A verdict «верно» on the open one closes it: no lesson is left open.
+	l = project(t, ordered(t, entries, entry{name: VerdictName, input: verdict(true)}, entry{tool: 8, text: kept("b", true)}))
+	if got, want := history(l), []string{"4 a replaced:", "5 b right: true/judged"}; !reflect.DeepEqual(got, want) || isOpen(l) {
+		t.Errorf("the history is %q, want %q; open: %v", got, want, isOpen(l))
+	}
+	// A verdict on the first, whose result comes last, is on it, though it was replaced.
+	l = project(t, ordered(t, entries, entry{name: VerdictName, input: verdict(false)}, entry{tool: 8, text: kept("a", false)}))
+	if got, want := history(l), []string{"4 a replaced: false/judged", "5 b :"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the history is %q, want %q", got, want)
 	}
 }

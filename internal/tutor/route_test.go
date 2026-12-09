@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -135,17 +136,17 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	// Once it is: change_route too, the teacher's part for the route and the subject's, and the
 	// route as it stands after the conversation, gradus's.
 	building := requests[1]
-	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+teacher.Go {
+	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+teacher.Go {
 		t.Errorf("the call on the goal confirmed was given %v, %q", toolNames(building.Tools), building.System)
 	}
-	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open." {
+	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open."+noFinish {
 		t.Errorf("the last turn of the call on the goal confirmed is %+v", last)
 	}
 	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "/home/a/.cache/gradus"); !slices.Equal(building.Server, want) {
 		t.Errorf("the server's arguments are %q, want %q", building.Server, want)
 	}
 	// The next call is given the route the journal leaves.
-	if last := requests[2].Turns[len(requests[2].Turns)-1]; last.By != provider.Gradus || last.Text != graph.Say("", nil)+"\n\nNo lesson is open." ||
+	if last := requests[2].Turns[len(requests[2].Turns)-1]; last.By != provider.Gradus || last.Text != graph.Say("", nil)+"\n\nNo lesson is open."+noFinish ||
 		!strings.Contains(last.Text, `{"node":"sync","title":"sync","after":["goroutines"]}`) {
 		t.Errorf("the last turn of the next call is %+v", last)
 	}
@@ -189,7 +190,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	last := req.Turns[len(req.Turns)-1]
 	want := "The route of the course, as it stands:"
 	if last.By != provider.Gradus || !strings.HasPrefix(last.Text, want) ||
-		!strings.HasSuffix(last.Text, `{"node":"a","title":"A"}`+"\n"+`{"node":"b","title":"B","after":["a"]}`+"\n\nNo lesson is open.") {
+		!strings.HasSuffix(last.Text, `{"node":"a","title":"A"}`+"\n"+`{"node":"b","title":"B","after":["a"]}`+"\n\nNo lesson is open."+noFinish) {
 		t.Errorf("the last turn is %+v", last)
 	}
 	// The call of the operation it does not know is still in the conversation, as the model made it.
@@ -199,3 +200,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 		t.Error("the call of an operation gradus does not know is not in the conversation")
 	}
 }
+
+// noFinish is how gradus's turn ends on a course whose goal, the draft t3, has no finish yet (entry
+// 34).
+const noFinish = "\n\nThe goal confirmed last, t3, has no finish confirmed yet."

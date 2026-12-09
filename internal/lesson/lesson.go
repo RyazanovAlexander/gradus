@@ -164,13 +164,24 @@ type Lessons struct {
 
 // Read are the lessons of a course's journal, on its route, the graph the same journal leaves: each
 // start_lesson and give_verdict whose result did not fail and whose input meets this gradus's
-// schema, in order, and each lesson.skipped. A call whose input it refuses, written by another
-// gradus, is passed over, as a widget whose input no longer meets its schema is not shown (entry
-// 29). An entry of a call, a result or a skip whose data cannot be read fails it. A change of the
-// route that the graph says it applied, and that removes the open lesson's node, closes the lesson
-// in its history.
+// schema, and each lesson.skipped. A call whose input it refuses, written by another gradus, is
+// passed over, as a widget whose input no longer meets its schema is not shown (entry 29). An entry
+// of a call, a result or a skip whose data cannot be read fails it.
+//
+// A lesson is opened at its result, and the lessons are in the order of the calls that opened them:
+// the last one opened is that of the latest call, and one whose result comes after that of a later
+// call is closed, replaced by it — the provider may give the results of the calls of one call of the
+// model in another order than they were made, and the cards stand in the chat where their calls
+// are. A verdict is on the lesson its
+// result names by the lesson's folder, which is that lesson's alone (VerdictFolder), not on the last
+// one opened before it: the provider may give the results of the calls of one call of the model in
+// another order than gradus ran them, and a verdict on a lesson the same call opened may come before
+// that lesson's result. A result that names no folder, written by an earlier gradus, is on the last
+// lesson opened while it is not closed. A change of the route that the graph says it applied, and
+// that removes a lesson's node, closes the lesson in its history, whichever of the two results comes
+// first.
 func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
-	l := &Lessons{graph: graph}
+	l := &reading{Lessons: &Lessons{graph: graph}, removed: map[string]bool{}, pending: map[string][]route.Verdict{}}
 	calls := map[int64]widget.ToolCall{}
 	for _, entry := range entries {
 		switch entry.Type {
@@ -192,7 +203,7 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			if !ok || data.Failed {
 				continue
 			}
-			l.replay(data.Tool, call, entry.At)
+			l.replay(data.Tool, call, data.Text, entry.At)
 		case TypeSkipped:
 			var data Skipped
 			if err := decode(entry, &data); err != nil {
@@ -201,36 +212,114 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			l.skip(data.Lesson)
 		}
 	}
-	return l, nil
+	// The last verdict on the lessons of each node, in the order of the lessons and of their verdicts.
+	l.verdicts = map[string]route.Verdict{}
+	for _, h := range l.history {
+		for _, v := range h.Verdicts {
+			l.verdicts[h.Node] = v
+		}
+	}
+	return l.Lessons, nil
 }
 
-// replay applies the call of a tool numbered seq, whose result did not fail and was written at, as
-// Read reads it, and keeps the history of the lessons; l is not shared yet. A verdict is on the
-// lesson open when it was given: one whose input is read here is one gradus kept, its runs checked.
-func (l *Lessons) replay(seq int64, call widget.ToolCall, at time.Time) {
+// reading is the lessons as Read reads them, with what it keeps while it reads: the keys of the
+// nodes that the changes of the route applied so far removed, and the verdicts whose results named
+// the folder of a lesson whose own result is not read yet, by the folder.
+type reading struct {
+	*Lessons
+	removed map[string]bool
+	pending map[string][]route.Verdict
+}
+
+// replay applies the call of a tool numbered seq, whose result, text, did not fail and was written
+// at, as Read reads it, and keeps the history of the lessons; the lessons are not shared yet. A
+// verdict whose input is read here is one gradus kept, its runs checked.
+func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.Time) {
 	switch call.Name {
 	case Name:
-		if in, err := read(call.Input); err == nil {
-			l.close(l.ended())
-			l.open(Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task})
-			l.history = append(l.history, Opened{Lesson: *l.last})
+		in, err := read(call.Input)
+		if err != nil {
+			return
 		}
+		lesson := Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task}
+		opened := Opened{Lesson: lesson, removed: l.removed[in.Node]}
+		i := len(l.history)
+		if l.last == nil || seq > l.last.Seq {
+			l.close(l.ended())
+			l.open(lesson)
+			l.history = append(l.history, opened)
+		} else {
+			// Its call came before that of the last lesson opened, its result after: the later call
+			// replaced it, or the route closed it.
+			opened.Closed = ClosedReplaced
+			if opened.removed {
+				opened.Closed = ClosedRoute
+			}
+			l.dirs = append(l.dirs, lesson.Dir)
+			i, _ = slices.BinarySearchFunc(l.history, seq, func(o Opened, seq int64) int { return cmp.Compare(o.Seq, seq) })
+			l.history = slices.Insert(l.history, i, opened)
+		}
+		for _, v := range l.pending[lesson.Dir] {
+			l.verdict(i, v)
+		}
+		delete(l.pending, lesson.Dir)
 	case VerdictName:
-		if in, err := readVerdict(call.Input); err == nil && l.last != nil && !l.closed {
-			v := markOf(in)
-			v.At = at
-			l.give(l.last.Node, v)
-			h := &l.history[len(l.history)-1]
-			h.Verdicts = append(h.Verdicts, v)
-			if v.Passed {
-				l.close(ClosedRight)
+		in, err := readVerdict(call.Input)
+		if err != nil {
+			return
+		}
+		v := markOf(in)
+		v.At = at
+		dir, named := VerdictFolder(text)
+		switch {
+		case !named && l.last != nil && !l.closed:
+			l.verdict(len(l.history)-1, v)
+		case named:
+			if i := l.lessonIn(dir); i >= 0 {
+				l.verdict(i, v)
+			} else {
+				l.pending[dir] = append(l.pending[dir], v)
 			}
 		}
 	case route.Name:
-		if brief, err := route.BriefOf(call.Input); err == nil && l.last != nil && l.graph.Applied(seq) &&
-			slices.Contains(brief.Remove, l.last.Node) {
+		brief, err := route.BriefOf(call.Input)
+		if err != nil || !l.graph.Applied(seq) {
+			return
+		}
+		for _, key := range brief.Remove {
+			l.removed[key] = true
+		}
+		if l.last != nil && slices.Contains(brief.Remove, l.last.Node) {
 			l.history[len(l.history)-1].removed = true
 		}
+	}
+}
+
+// lessonIn is the index in the history of the lesson whose folder is dir, -1 if none is: a folder is
+// one lesson's alone.
+func (l *reading) lessonIn(dir string) int {
+	for i := len(l.history) - 1; i >= 0; i-- {
+		if l.history[i].Dir == dir {
+			return i
+		}
+	}
+	return -1
+}
+
+// verdict keeps the verdict in the history of the lesson numbered i. A verdict that the solution is
+// right closed the lesson when it was given, before the next lesson was opened or a change of the
+// route closed it, whichever result the journal holds first.
+func (l *reading) verdict(i int, v route.Verdict) {
+	h := &l.history[i]
+	h.Verdicts = append(h.Verdicts, v)
+	if !v.Passed {
+		return
+	}
+	if i == len(l.history)-1 {
+		l.closed = true
+	}
+	if h.Closed != ClosedSkipped {
+		h.Closed = ClosedRight
 	}
 }
 
@@ -252,10 +341,8 @@ func (l *Lessons) ended() string {
 }
 
 // All are the lessons of the journal Read read, with their history, in the order of the calls
-// that opened them, which is where each begins in the journal: the provider may give the results of
-// two calls of one call of the model in the other order, and the projection opens a lesson at its
-// result. The one left open, if any, is the open one; a lesson the call under way opens is not among
-// them.
+// that opened them, which is where each begins in the journal. The one left open, if any, is the last
+// one and the open one; a lesson the call under way opens is not among them.
 func (l *Lessons) All() []Opened {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -366,27 +453,35 @@ func (l *Lessons) Tool(workspaceDir string) provider.Tool {
 	}
 }
 
-// start opens the lesson the input gives, or says why not, and nothing is made.
+// makeDir makes the folder of a lesson, as workspace.MakeDir does: a test sees what runs while it is
+// made.
+var makeDir = workspace.MakeDir
+
+// start opens the lesson the input gives, or says why not, and nothing is made. The node is
+// checked, the folder made and the lesson opened under the lock of the lessons and that of the
+// route together: a change of the route that runs at the same time comes before them or after,
+// never between, so a lesson is opened on a node that is in the route when it opens.
 func (l *Lessons) start(workspaceDir string, raw json.RawMessage) (Lesson, error) {
 	in, err := read(raw)
 	if err != nil {
 		return Lesson{}, err
 	}
-	if !l.graph.Has(in.Node) {
-		return Lesson{}, fmt.Errorf("there is no node %q in the route", in.Node)
-	}
 	// The lock is held while the folder is made: two lessons opened at once do not both take it.
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	dir := clean(in.Dir)
-	if i := slices.IndexFunc(l.dirs, func(earlier string) bool { return overlap(earlier, dir) }); i >= 0 {
-		return Lesson{}, fmt.Errorf("%q is, holds or lies in the folder of an earlier lesson, %q, which is not written again", in.Dir, l.dirs[i])
-	}
-	made, err := workspace.MakeDir(workspaceDir, in.Dir)
-	if err != nil {
-		return Lesson{}, err
-	}
-	lesson := Lesson{Node: in.Node, Title: in.Title, Dir: made, Theory: in.Theory, Task: in.Task}
-	l.open(lesson)
-	return lesson, nil
+	var lesson Lesson
+	err = l.graph.Hold(in.Node, func() error {
+		dir := clean(in.Dir)
+		if i := slices.IndexFunc(l.dirs, func(earlier string) bool { return overlap(earlier, dir) }); i >= 0 {
+			return fmt.Errorf("%q is, holds or lies in the folder of an earlier lesson, %q, which is not written again", in.Dir, l.dirs[i])
+		}
+		made, err := makeDir(workspaceDir, in.Dir)
+		if err != nil {
+			return err
+		}
+		lesson = Lesson{Node: in.Node, Title: in.Title, Dir: made, Theory: in.Theory, Task: in.Task}
+		l.open(lesson)
+		return nil
+	})
+	return lesson, err
 }

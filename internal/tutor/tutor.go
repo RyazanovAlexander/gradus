@@ -10,7 +10,8 @@
 // A call runs in the context gradus was started with, not in that of the request that made it: a
 // tab closed does not end it, and only gradus stopping does (entry 27). A course has one call at a
 // time: a message, an answer, a confirmation, a lesson asked for, checked or skipped while
-// one runs is refused.
+// one runs is refused. The finish confirmed is written as the learner's other entries are, and
+// calls no model (entry 34).
 package tutor
 
 import (
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -284,6 +286,27 @@ func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
 	})
 }
 
+// Finish writes into the course's journal that the learner confirmed the proposal of the finish
+// whose call of a tool is numbered tool — «Подтвердить финиш» — and calls no model: there is
+// nothing to build (DECISIONS.md, entry 34). Only the latest proposal shown may be confirmed, once,
+// and one made after the latest goal confirmed: a number that is no proposal shown is refused with
+// finish.ErrNoProposal, an earlier one with finish.ErrNotLatest, one confirmed with
+// finish.ErrConfirmed, one before the latest goal with finish.ErrBeforeGoal, and any while a call
+// of the course runs with ErrBusy, since the call may propose another. An open lesson stops nothing
+// and is not closed.
+func (t *Tutor) Finish(id string, tool int64) (journal.Entry, error) {
+	return t.record(id, false, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
+		finishes, err := finish.Read(entries)
+		if err != nil {
+			return "", nil, err
+		}
+		if err := finishes.Confirmable(tool); err != nil {
+			return "", nil, err
+		}
+		return finish.TypeConfirmed, finish.Confirmed{Tool: tool}, nil
+	})
+}
+
 // named is the open lesson of the journal, if it is the one opened by the call of the tool
 // numbered seq: lesson.ErrClosed with none open, the goal not confirmed among the reasons, and
 // lesson.ErrAnother with another.
@@ -302,6 +325,12 @@ func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error)
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,
 // while no call runs, and calls the model on it.
 func (t *Tutor) write(id string, entryOf func([]journal.Entry, *widget.Widgets) (string, any, error)) (journal.Entry, error) {
+	return t.record(id, true, entryOf)
+}
+
+// record writes the learner's entry that entryOf gives from the course's journal and its widgets,
+// while no call runs, and, if calls, calls the model on it.
+func (t *Tutor) record(id string, calls bool, entryOf func([]journal.Entry, *widget.Widgets) (string, any, error)) (journal.Entry, error) {
 	if !t.store.Has(id) {
 		return journal.Entry{}, course.ErrNotFound
 	}
@@ -330,7 +359,9 @@ func (t *Tutor) write(id string, entryOf func([]journal.Entry, *widget.Widgets) 
 	if err != nil {
 		return journal.Entry{}, err
 	}
-	t.startOrSay(id, r, entry.Seq)
+	if calls {
+		t.startOrSay(id, r, entry.Seq)
+	}
 	return entry, nil
 }
 

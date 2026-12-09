@@ -360,7 +360,7 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 			t.Errorf("the current lesson has no %q", want)
 		}
 	}
-	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.") {
+	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.\n\nThe goal confirmed last, t10, has no finish confirmed yet.") {
 		t.Errorf("the route's turn is %q", last.Text)
 	}
 	// The three before it shortened: their raw evidence left out, a mark in its place; the tutor's
@@ -670,17 +670,17 @@ func TestTheContextCutsTheLessonsInTheOrderOfTheirCalls(t *testing.T) {
 	c.end()
 	req := longRequest(t, c.entries)
 	all := strings.Join(turnLines(req), "\n")
-	// The lessons are 1 to 5, 06 and 07: 07 the last and 06 the open one, both whole; 4, 5 and 06 the
-	// three before 07; 1 to 3 lines.
+	// The lessons are 1 to 5, 06 and 07, in the order of their calls: 07 the last and the open one,
+	// whole, 06 replaced by it; 4, 5 and 06 the three before 07; 1 to 3 lines.
 	if n := strings.Count(all, ", in short:\n"); n != 3 {
 		t.Errorf("%d older lessons are told as lines, not 3", n)
 	}
-	for _, want := range []string{"Теория урока 06", "Теория урока 07", "Тьютор разбирает ошибку 04"} {
+	for _, want := range []string{"Теория урока 07", "Тьютор разбирает ошибку 04"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the context has no %q", want)
 		}
 	}
-	for _, gone := range []string{"Теория урока 04", "Тьютор разбирает ошибку 03"} {
+	for _, gone := range []string{"Теория урока 06", "Теория урока 04", "Тьютор разбирает ошибку 03"} {
 		if strings.Contains(all, gone) {
 			t.Errorf("the context gives %q", gone)
 		}
