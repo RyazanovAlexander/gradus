@@ -62,10 +62,29 @@ func newFakeDocker(t *testing.T) *fakeDocker {
 	t.Helper()
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "docker")
-	if err := os.WriteFile(binary, []byte(fmt.Sprintf(fakeScript, dir)), 0o700); err != nil {
+	// The program is written once, before anything runs it, and hands over to the script, which sh
+	// reads rather than the kernel executes: a test that changed the program while the manager runs
+	// docker would meet ETXTBSY, a fork of another goroutine holding the file open for writing as it
+	// is executed.
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nexec sh '"+dir+"/docker.sh' \"$@\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return &fakeDocker{t: t, dir: dir, cli: docker.CLI{Binary: binary, Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH")} }}}
+	f := &fakeDocker{t: t, dir: dir, cli: docker.CLI{Binary: binary, Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH")} }}}
+	f.script(fmt.Sprintf(fakeScript, dir))
+	return f
+}
+
+// script replaces the fake's script by a rename, so that a docker that runs it already reads the
+// script it began with to its end.
+func (f *fakeDocker) script(content string) {
+	f.t.Helper()
+	next := filepath.Join(f.dir, "docker.sh.next")
+	if err := os.WriteFile(next, []byte(content), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.Rename(next, filepath.Join(f.dir, "docker.sh")); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 func (f *fakeDocker) write(name, content string) {
@@ -449,9 +468,7 @@ func TestAStopDuringTheRunRemovesTheContainer(t *testing.T) {
 	defer m.Hold(testCourse)()
 	// docker run that takes its time: gradus stops while it runs.
 	slow := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    sleep 0.3\n", 1)
-	if err := os.WriteFile(m.docker.cli.Binary, []byte(slow), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	m.docker.script(slow)
 	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
@@ -474,9 +491,7 @@ func TestAWaitThatEndsFirstSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
-	if err := os.WriteFile(m.docker.cli.Binary, []byte(hang), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	m.docker.script(hang)
 	m.quit()
 	waiting, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -544,9 +559,7 @@ func TestADaemonThatDoesNotAnswerIsNotWaitedForever(t *testing.T) {
 	defer m.Hold(testCourse)()
 	// Every docker but rm hangs: the look for what a gradus before left, and the run.
 	hang := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "case \"$1\" in\n", "case \"$1\" in\nps|run) exec sleep 30 ;;\n", 1)
-	if err := os.WriteFile(m.docker.cli.Binary, []byte(hang), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	m.docker.script(hang)
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	m2 := NewManager(ctx2, Config{Docker: m.docker.cli, UID: 1000, GID: 1000, Images: m.images})
 	t.Cleanup(func() {
@@ -589,9 +602,7 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	defer m.Hold(testCourse)()
 	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay.
 	stubborn := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    trap '' INT; sleep 30\n", 1)
-	if err := os.WriteFile(m.docker.cli.Binary, []byte(stubborn), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	m.docker.script(stubborn)
 	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
@@ -697,9 +708,7 @@ func TestTwoCrashesAtOnceEndTheContainerOnce(t *testing.T) {
 	// The container ends by itself as code-server is given up: wait and ready crash it both.
 	m.docker.write("exit-"+Name(1000, testCourse), "1\n")
 	slowRun := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "    echo 0123abcd ;;", "    echo 1 > \"$dir/exit-$name\"; echo 0123abcd ;;", 1)
-	if err := os.WriteFile(m.docker.cli.Binary, []byte(slowRun), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	m.docker.script(slowRun)
 	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
