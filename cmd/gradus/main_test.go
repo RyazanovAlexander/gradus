@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/RyazanovAlexander/gradus/internal/docker"
 )
 
 func TestATakenPortIsNamed(t *testing.T) {
@@ -113,5 +115,12 @@ func TestTheProviderChosen(t *testing.T) {
 		if err != nil || p.Name() != c.name || line != c.line {
 			t.Errorf("%+v is %v, %q, %v", c.choice, p, line, err)
 		}
+	}
+}
+
+func TestABuildIsKilledBeforeAFailedServerStopsWaiting(t *testing.T) {
+	// A gradus whose server failed waits callsTimeout for a build; docker's group is killed before.
+	if docker.StopDelay >= callsTimeout {
+		t.Errorf("docker is killed %v after a cancel, and gradus waits %v", docker.StopDelay, callsTimeout)
 	}
 }

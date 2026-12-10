@@ -1,0 +1,307 @@
+package image
+
+import (
+	"archive/tar"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+)
+
+// arg is the default of an ARG of the embedded Dockerfile.
+func arg(t *testing.T, name string) string {
+	t.Helper()
+	content, err := readFile("Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^ARG ` + name + `=(\S+)$`).FindSubmatch(content)
+	if m == nil {
+		t.Fatalf("the Dockerfile has no ARG %s=…", name)
+	}
+	return string(m[1])
+}
+
+func TestTheFilesAreTheBuildsContext(t *testing.T) {
+	names, err := Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Dockerfile", "config.yaml", "settings.json", "start.sh"}; !slices.Equal(names, want) {
+		t.Fatalf("the files are %q, want %q", names, want)
+	}
+	tarred, err := contextTar()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _ := contextTar()
+	if !bytes.Equal(tarred, again) {
+		t.Error("the context is not the same twice")
+	}
+	archive := tar.NewReader(bytes.NewReader(tarred))
+	var got []string
+	for {
+		header, err := archive.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, _ := io.ReadAll(archive)
+		want, _ := readFile(header.Name)
+		if !bytes.Equal(content, want) || header.Mode != 0o644 || header.Uid != 0 || !header.ModTime.Equal(time.Unix(0, 0)) {
+			t.Errorf("%s in the context: mode %o, uid %d, time %v, its content the file's: %v", header.Name, header.Mode, header.Uid, header.ModTime, bytes.Equal(content, want))
+		}
+		got = append(got, header.Name)
+	}
+	if !slices.Equal(got, names) {
+		t.Errorf("the context holds %q", got)
+	}
+}
+
+func TestTheTagIsOfTheUidAndOfTheFiles(t *testing.T) {
+	hash, err := Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(hash) {
+		t.Fatalf("the hash is %q", hash)
+	}
+	tag, err := Tag(1000, 1000, hash)
+	if err != nil || tag != "gradus-course:1000-1000-"+hash[:12] {
+		t.Fatalf("the tag is %q, %v", tag, err)
+	}
+	other, _ := Tag(501, 20, hash)
+	if other != "gradus-course:501-20-"+hash[:12] {
+		t.Errorf("the tag of another uid is %q", other)
+	}
+
+	// Another file, or a file changed, is another hash, and so another image.
+	saved := buildFiles
+	t.Cleanup(func() { buildFiles = saved })
+	hashOf := func(files fstest.MapFS) string {
+		t.Helper()
+		buildFiles = files
+		hash, err := Hash()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	base := fstest.MapFS{"Dockerfile": {Data: []byte("FROM x\n")}, "start.sh": {Data: []byte("#!/bin/sh\n")}}
+	first := hashOf(base)
+	if hashOf(base) != first {
+		t.Error("the same files give another hash")
+	}
+	changed := fstest.MapFS{"Dockerfile": {Data: []byte("FROM y\n")}, "start.sh": {Data: []byte("#!/bin/sh\n")}}
+	added := fstest.MapFS{"Dockerfile": {Data: []byte("FROM x\n")}, "start.sh": {Data: []byte("#!/bin/sh\n")}, "a": {Data: []byte{}}}
+	// The bytes of one file moved into another are another hash too: each is hashed with its length.
+	moved := fstest.MapFS{"Dockerfile": {Data: []byte("FROM x\n#")}, "start.sh": {Data: []byte("!/bin/sh\n")}}
+	for name, files := range map[string]fstest.MapFS{"changed": changed, "added": added, "moved": moved} {
+		if hashOf(files) == first {
+			t.Errorf("files %s give the same hash", name)
+		}
+	}
+	buildFiles = fstest.MapFS{"files": {Mode: fs.ModeDir}}
+	if _, err := Hash(); err == nil {
+		t.Error("a folder among the files gives a hash")
+	}
+}
+
+func TestATagNeedsAUidAndAHash(t *testing.T) {
+	if _, err := Tag(-1, -1, strings.Repeat("a", 64)); err == nil || !strings.Contains(err.Error(), "no uid and gid") {
+		t.Errorf("a tag with no uid: %v", err)
+	}
+	if _, err := Tag(1000, 1000, "abc"); err == nil {
+		t.Error("a tag of a short hash")
+	}
+}
+
+func TestTheCacheVolumeIsOfTheUid(t *testing.T) {
+	if got := CacheVolume(1000); got != "gradus-cache-1000" {
+		t.Errorf("the volume is %q", got)
+	}
+}
+
+func TestEachStepOfTheDockerfileHasItsName(t *testing.T) {
+	names, err := StepNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The names that hold a version hold the Dockerfile's, so that a version raised without its
+	// name fails here.
+	want := []string{
+		"code-server 4.149.1",
+		"Без Copilot, sudo и fixuid",
+		"gcc и libc6-dev",
+		"Go " + arg(t, "GO_VERSION"),
+		"gopls " + arg(t, "GOPLS_VERSION"),
+		"Расширение Go " + arg(t, "GOLANG_GO_VERSION"),
+		"Настройки code-server",
+		"Пользователь ученика",
+	}
+	if !slices.Equal(names, want) {
+		t.Errorf("the steps are %q, want %q", names, want)
+	}
+	dockerfile, _ := readFile("Dockerfile")
+	if !regexp.MustCompile(`(?m)^FROM codercom/code-server:4\.149\.1@`).Match(dockerfile) {
+		t.Error("the first step does not name the base's version")
+	}
+}
+
+func TestStepNamesAreReadFromTheComments(t *testing.T) {
+	good := "# about\nARG A=1\n# step: base\nFROM x\n\nUSER root\n# a comment\n# step: two\nRUN a \\\n    && b \\\n    # step: not this\n    && c\n# step: three\ncopy a b\nENV X=1\n"
+	names, err := stepNames([]byte(good))
+	if err != nil || !slices.Equal(names, []string{"base", "two", "three"}) {
+		t.Errorf("the names are %q, %v", names, err)
+	}
+	for _, bad := range []string{
+		"FROM x\n",
+		"# step: a\n# step: b\nFROM x\n",
+		"# step: a\nFROM x\n# step: b\n",
+		"# step:\nFROM x\n",
+		"# step: a\nFROM x\nWORKDIR /w\n",
+	} {
+		if names, err := stepNames([]byte(bad)); err == nil {
+			t.Errorf("%q gives %q", bad, names)
+		}
+	}
+}
+
+func TestTheDockerfilePinsWhatItTakes(t *testing.T) {
+	content, err := readFile("Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dockerfile := string(content)
+	if !strings.Contains(dockerfile, "\nFROM codercom/code-server:4.149.1@sha256:1f1b0f56afa94fff5296af7e691b8590be72642c0723f9a9c4315c2906628baa\n") {
+		t.Error("the base is not code-server 4.149.1 by its tag and digest")
+	}
+	if strings.Count(dockerfile, "\nFROM ") != 1 {
+		t.Error("the Dockerfile is not one stage")
+	}
+	if regexp.MustCompile(`(?mi)^#\s*syntax\s*=`).MatchString(dockerfile) {
+		t.Error("the Dockerfile has a syntax line, which pulls a frontend of BuildKit")
+	}
+	for _, name := range []string{"GO_SHA256_AMD64", "GO_SHA256_ARM64", "GOLANG_GO_SHA256"} {
+		if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(arg(t, name)) {
+			t.Errorf("%s is not a sha256", name)
+		}
+	}
+	if got := strings.Count(dockerfile, "curl "); got != strings.Count(dockerfile, "sha256sum --check --strict") || got == 0 {
+		t.Errorf("%d downloads, and not each checked by its sha256", got)
+	}
+	for _, want := range []string{
+		`"gcc=${GCC_VERSION}" "libc6-dev=${LIBC6_DEV_VERSION}"`,
+		"--no-install-recommends",
+		"http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}",
+		"http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}",
+		"Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp",
+		"Check-Valid-Until: no",
+		`go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"`,
+		"usermod -o -u",
+		"groupmod -o -g",
+		"find / -xdev -perm /6000 -exec chmod ug-s {} +",
+		"/usr/lib/code-server/lib/vscode/node_modules/@microsoft/copilot-sdk-linux-*",
+		"/usr/lib/code-server/lib/vscode/extensions/copilot",
+		"/etc/sudoers.d/nopasswd",
+		"/usr/local/bin/fixuid",
+		"GOPROXY=off",
+		`EXTENSIONS_GALLERY='{"serviceUrl":""}'`,
+		`ENTRYPOINT ["/etc/gradus-ide/start.sh"]`,
+	} {
+		if !strings.Contains(dockerfile, want) {
+			t.Errorf("the Dockerfile has no %s", want)
+		}
+	}
+	for _, name := range []string{"DEBIAN_SNAPSHOT", "GCC_VERSION", "LIBC6_DEV_VERSION"} {
+		arg(t, name)
+	}
+	if !regexp.MustCompile(`^\d{8}T\d{6}Z$`).MatchString(arg(t, "DEBIAN_SNAPSHOT")) {
+		t.Error("DEBIAN_SNAPSHOT is not a time of snapshot.debian.org")
+	}
+}
+
+func TestCodeServerStartsAsTheDecisionSays(t *testing.T) {
+	script, err := readFile("start.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"--config /etc/gradus-ide/config.yaml", "--auth none", "--disable-telemetry", "--disable-update-check",
+		"--disable-workspace-trust", "--disable-proxy", "--socket /run/ide/ide.sock", "--socket-mode 600",
+		"--reconnection-grace-time 300", `--user-data-dir "$HOME/data"`, "--extensions-dir /usr/lib/gradus-ide/extensions",
+		`cp /etc/gradus-ide/settings.json "$HOME/data/User/settings.json"`, "/workspace\n",
+	} {
+		if !strings.Contains(string(script), want) {
+			t.Errorf("start.sh has no %s", want)
+		}
+	}
+	if config, _ := readFile("config.yaml"); string(config) != "auth: none\n" {
+		t.Errorf("the configuration is %q", config)
+	}
+}
+
+func TestTheSettingsTurnOffWhatReachesOut(t *testing.T) {
+	content, err := readFile("settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(content, &settings); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"chat.disableAIFeatures":                         true,
+		"telemetry.telemetryLevel":                       "off",
+		"update.mode":                                    "none",
+		"extensions.autoCheckUpdates":                    false,
+		"extensions.autoUpdate":                          false,
+		"extensions.ignoreRecommendations":               true,
+		"workbench.enableExperiments":                    false,
+		"security.workspace.trust.enabled":               false,
+		"task.allowAutomaticTasks":                       "off",
+		"go.toolsManagement.checkForUpdates":             "off",
+		"go.toolsManagement.autoUpdate":                  false,
+		"go.survey.prompt":                               false,
+		"go.showWelcome":                                 false,
+		"workbench.settings.enableNaturalLanguageSearch": false,
+	}
+	for key, value := range want {
+		if settings[key] != value {
+			t.Errorf("%s is %v, want %v", key, settings[key], value)
+		}
+	}
+	if tools, _ := settings["go.alternateTools"].(map[string]any); tools["gopls"] != "/usr/local/bin/gopls" {
+		t.Errorf("go.alternateTools is %v, want gopls of the image", settings["go.alternateTools"])
+	}
+	for key := range settings {
+		if strings.Contains(strings.ToLower(key), "vulncheck") {
+			t.Errorf("the settings have %s: a key of gopls's vulncheck is a duplicate to gopls", key)
+		}
+	}
+}
+
+func TestNoImageIsBuiltForRoot(t *testing.T) {
+	hash := strings.Repeat("a", 64)
+	for _, c := range []struct {
+		uid, gid int
+		says     string
+	}{
+		{0, 0, "gradus runs as root, uid 0"},
+		{0, 1000, "gradus runs as root, uid 0"},
+		{1000, 0, "gradus runs in the group root, gid 0"},
+	} {
+		if tag, err := Tag(c.uid, c.gid, hash); err == nil || !strings.HasPrefix(err.Error(), c.says) {
+			t.Errorf("uid %d, gid %d: %q, %v", c.uid, c.gid, tag, err)
+		}
+	}
+}

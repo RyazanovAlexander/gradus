@@ -1,0 +1,527 @@
+//go:build unix
+
+package image
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/docker"
+)
+
+// What follows runs a fake docker: a shell script with no daemon. Its daemon answers unless the
+// file no-daemon is in its folder; it holds the image once the file built is there; and its build
+// writes down its arguments, its environment and its context, then runs build.sh of the folder,
+// which the test writes.
+
+type fakeDocker struct {
+	t   *testing.T
+	dir string
+	cli docker.CLI
+}
+
+func newFakeDocker(t *testing.T) *fakeDocker {
+	t.Helper()
+	dir := t.TempDir()
+	script := fmt.Sprintf(`#!/bin/sh
+dir='%s'
+case "$1" in
+version)
+    if [ -f "$dir/no-daemon" ]; then cat "$dir/no-daemon" >&2; exit 1; fi
+    echo 29.10.1 ;;
+image)
+    if [ -f "$dir/built" ]; then echo sha256:0123; else echo "Error response from daemon: No such image: $5" >&2; exit 1; fi ;;
+build)
+    echo build >> "$dir/builds"
+    printf '%%s\n' "$@" > "$dir/args"
+    env > "$dir/env"
+    cat > "$dir/context.tar"
+    . "$dir/build.sh" ;;
+esac
+`, dir)
+	binary := filepath.Join(dir, "docker")
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return &fakeDocker{t: t, dir: dir, cli: docker.CLI{Binary: binary, Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH")} }}}
+}
+
+// write writes a file of the fake's folder.
+func (f *fakeDocker) write(name, content string) {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.dir, name), []byte(content), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fakeDocker) read(name string) string {
+	f.t.Helper()
+	content, _ := os.ReadFile(filepath.Join(f.dir, name))
+	return string(content)
+}
+
+// builds is how many times docker build ran.
+func (f *fakeDocker) builds() int {
+	return strings.Count(f.read("builds"), "build\n")
+}
+
+// gated is a build.sh that writes lines, then waits for the file go before it writes the rest and
+// ends with the code.
+func gated(before, after string, code int) string {
+	return fmt.Sprintf("cat <<'EOF' >&2\n%s\nEOF\nwhile [ ! -f \"$dir/go\" ]; do sleep 0.02; done\ncat <<'EOF' >&2\n%s\nEOF\n[ %d -ne 0 ] || touch \"$dir/built\"\nexit %d\n", before, after, code, code)
+}
+
+func newBuilder(t *testing.T, f *fakeDocker) (*Builder, context.CancelFunc) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	b := NewBuilder(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000})
+	t.Cleanup(func() {
+		cancel()
+		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stop()
+		if err := b.Wait(waiting); err != nil {
+			t.Error(err)
+		}
+	})
+	return b, cancel
+}
+
+// until waits for the builder's state to satisfy ok, and gives it.
+func until(t *testing.T, b *Builder, ok func(State) bool) State {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		state := b.State(context.Background())
+		if ok(state) {
+			return state
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the state stayed %+v", state)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func is(name string) func(State) bool {
+	return func(s State) bool { return s.State == name }
+}
+
+const stepLines = `#1 [internal] load build definition from Dockerfile
+#1 DONE 0.0s
+#4 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b
+#4 CACHED
+#6 [2/8] RUN set -eu; rm -rf copilot
+#6 CACHED
+#7 [3/8] RUN set -eu; apt-get update
+#7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease`
+
+func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", gated(stepLines, "#7 DONE 21.7s\n#8 [4/8] RUN go\n#13 DONE 12.0s", 0))
+	b, _ := newBuilder(t, f)
+	changed, stop := b.Watch()
+	defer stop()
+
+	if got := b.State(context.Background()); got.State != NotBuilt || got.Image != b.Image() || !strings.HasPrefix(b.Image(), "gradus-course:1000-1000-") {
+		t.Fatalf("before the build the state is %+v", got)
+	}
+	if f.builds() != 0 {
+		t.Fatal("the image was built before the learner asked")
+	}
+
+	started := b.Build(context.Background())
+	if started.State != Building || started.StartedAt.IsZero() {
+		t.Fatalf("the build began as %+v", started)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start of the build was not told to the watcher")
+	}
+	got := until(t, b, func(s State) bool { return s.Step != nil && s.Step.N == 3 && len(s.Output) == 8 })
+	if want := (Step{N: 3, Of: 8, Name: "gcc и libc6-dev"}); *got.Step != want {
+		t.Errorf("the step is %+v, want %+v", *got.Step, want)
+	}
+	if got.State != Building || got.Output[0] != "#1 [internal] load build definition from Dockerfile" || got.Output[7] != "#7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease" {
+		t.Errorf("the build is %+v", got)
+	}
+
+	// While it builds, a second request starts no other build.
+	if again := b.Build(context.Background()); again.State != Building || !again.StartedAt.Equal(started.StartedAt) {
+		t.Errorf("a second request gave %+v", again)
+	}
+
+	f.write("go", "")
+	built := until(t, b, is(Built))
+	if built.Image != b.Image() || built.Output != nil || built.Step != nil {
+		t.Errorf("the image built is %+v", built)
+	}
+	if again := b.Build(context.Background()); again.State != Built {
+		t.Errorf("a request with the image built gave %+v", again)
+	}
+	if f.builds() != 1 {
+		t.Errorf("docker build ran %d times, want once", f.builds())
+	}
+
+	// How it was built: through BuildKit, its output plain, for the uid, with the cache kept and the
+	// base not pulled again, the context on stdin.
+	args := strings.Split(strings.TrimSpace(f.read("args")), "\n")
+	want := []string{"build", "--progress=plain", "--tag", b.Image(), "--label", "io.gradus.image=course",
+		"--build-arg", "LEARNER_UID=1000", "--build-arg", "LEARNER_GID=1000", "-"}
+	if !slices.Equal(args, want) {
+		t.Errorf("docker was run with %q, want %q", args, want)
+	}
+	if !slices.Contains(strings.Split(f.read("env"), "\n"), "DOCKER_BUILDKIT=1") {
+		t.Error("docker build ran without DOCKER_BUILDKIT=1")
+	}
+	archive := tar.NewReader(strings.NewReader(f.read("context.tar")))
+	var names []string
+	for {
+		header, err := archive.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, header.Name)
+	}
+	if !slices.Equal(names, []string{"Dockerfile", "config.yaml", "settings.json", "start.sh"}) {
+		t.Errorf("the context held %q", names)
+	}
+}
+
+func TestAFailedBuildSaysWhereAndIsBuiltAgain(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("go", "")
+	f.write("build.sh", gated(stepLines, `#7 ERROR: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100
+#8 [4/8] RUN go
+#8 CANCELED
+------
+ > [3/8] RUN set -eu; apt-get update:
+#7 0.512 Err:1 http://snapshot.debian.org trixie InRelease
+------
+ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100`, 1))
+	b, _ := newBuilder(t, f)
+	b.Build(context.Background())
+	failed := until(t, b, is(Failed))
+	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 8, Name: "gcc и libc6-dev"}) {
+		t.Errorf("the build failed at %+v, want the step of gcc", failed.Step)
+	}
+	if failed.ExitCode == nil || *failed.ExitCode != 1 {
+		t.Errorf("the exit code is %v", failed.ExitCode)
+	}
+	if !strings.HasPrefix(failed.Error, "ERROR: failed to build: failed to solve:") {
+		t.Errorf("the error is %q", failed.Error)
+	}
+	if last := failed.Output[len(failed.Output)-1]; !strings.HasPrefix(last, "ERROR: failed to build") {
+		t.Errorf("the tail ends with %q", last)
+	}
+	// It stays failed while this gradus runs, Docker asked anew each time.
+	if again := b.State(context.Background()); again.State != Failed || again.Step.N != 3 {
+		t.Errorf("read again, the state is %+v", again)
+	}
+
+	// «Собрать снова»: a new build, which BuildKit's cache takes on from the failed step.
+	f.write("build.sh", "touch \"$dir/built\"\n")
+	if again := b.Build(context.Background()); again.State != Building || again.Step != nil || again.Output != nil {
+		t.Errorf("the build again began as %+v", again)
+	}
+	until(t, b, is(Built))
+	if f.builds() != 2 {
+		t.Errorf("docker build ran %d times, want twice", f.builds())
+	}
+}
+
+func TestDockerMissingOrRefusingBuildsNothing(t *testing.T) {
+	cases := []struct {
+		say   string
+		state string
+	}{
+		{"Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?", NoDocker},
+		{"permission denied while trying to connect to the docker API at unix:///var/run/docker.sock", NoAccess},
+	}
+	for _, c := range cases {
+		f := newFakeDocker(t)
+		f.write("no-daemon", c.say)
+		b, _ := newBuilder(t, f)
+		if got := b.State(context.Background()); got.State != c.state || got.Error != c.say {
+			t.Errorf("the state is %+v, want %s", got, c.state)
+		}
+		if got := b.Build(context.Background()); got.State != c.state {
+			t.Errorf("a build gave %+v, want %s", got, c.state)
+		}
+		if f.builds() != 0 {
+			t.Errorf("%s: docker build ran", c.state)
+		}
+	}
+
+	t.Setenv("PATH", t.TempDir())
+	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000})
+	if got := b.Build(context.Background()); got.State != NoDocker || got.Error != docker.ErrNotFound.Error() {
+		t.Errorf("with no docker a build gave %+v", got)
+	}
+}
+
+func TestAnImageThereIsBuilt(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("built", "")
+	b, _ := newBuilder(t, f)
+	if got := b.State(context.Background()); got.State != Built {
+		t.Errorf("the state is %+v", got)
+	}
+	if got := b.Build(context.Background()); got.State != Built || f.builds() != 0 {
+		t.Errorf("a build gave %+v and ran %d builds", got, f.builds())
+	}
+}
+
+func TestAnImageThatCannotBeLookedForIsNoDocker(t *testing.T) {
+	f := newFakeDocker(t)
+	// The daemon answers its version, and then fails to look for the image.
+	f.write("build.sh", "")
+	if err := os.WriteFile(filepath.Join(f.dir, "docker"), []byte("#!/bin/sh\n[ \"$1\" = version ] && exit 0\necho 'error during connect' >&2\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := newBuilder(t, f)
+	if got := b.State(context.Background()); got.State != NoDocker || !strings.Contains(got.Error, "error during connect") {
+		t.Errorf("the state is %+v", got)
+	}
+}
+
+func TestNoBuildWithNoUid(t *testing.T) {
+	f := newFakeDocker(t)
+	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: -1, GID: -1})
+	for _, got := range []State{b.State(context.Background()), b.Build(context.Background())} {
+		if got.State != Failed || !strings.Contains(got.Error, "no uid and gid") || got.ExitCode != nil {
+			t.Errorf("the state is %+v", got)
+		}
+	}
+	if b.Image() != "" || f.builds() != 0 {
+		t.Errorf("the image is %q, and %d builds ran", b.Image(), f.builds())
+	}
+}
+
+func TestTheOutputKeepsItsLastLines(t *testing.T) {
+	f := newFakeDocker(t)
+	long := strings.Repeat("я", maxLine)
+	f.write("build.sh", fmt.Sprintf("i=0\nwhile [ $i -lt 250 ]; do echo \"line $i\" >&2; i=$((i+1)); done\necho '%s' >&2\nprintf 'last\\r\\nno line break' >&2\nexit 2\n", long))
+	b, _ := newBuilder(t, f)
+	b.Build(context.Background())
+	got := until(t, b, is(Failed))
+	if len(got.Output) != tailLines {
+		t.Fatalf("the output keeps %d lines, want %d", len(got.Output), tailLines)
+	}
+	n := len(got.Output)
+	if got.Output[0] != "line 53" || len(got.Output[n-3]) != maxLine || got.Output[n-2] != "last" || got.Output[n-1] != "no line break" {
+		t.Errorf("the output is %q … %q", got.Output[0], got.Output[n-3:])
+	}
+	if got.Step != nil || got.Error != "docker build exited with 2" || *got.ExitCode != 2 {
+		t.Errorf("the failure is %+v", got)
+	}
+}
+
+func TestTheOldBuildersStepsAreSeen(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", gated("Step 4/8 : RUN go", "", 0))
+	b, _ := newBuilder(t, f)
+	b.Build(context.Background())
+	got := until(t, b, func(s State) bool { return s.Step != nil })
+	if *got.Step != (Step{N: 4, Of: 8, Name: "Go 1.27.4"}) {
+		t.Errorf("the step is %+v", *got.Step)
+	}
+	f.write("go", "")
+	until(t, b, is(Built))
+}
+
+func TestAStepOfAnotherDockerfileHasNoName(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", gated("#5 [2/3] RUN x", "", 0))
+	b, _ := newBuilder(t, f)
+	b.Build(context.Background())
+	got := until(t, b, func(s State) bool { return s.Step != nil })
+	if *got.Step != (Step{N: 2, Of: 3}) {
+		t.Errorf("the step is %+v", *got.Step)
+	}
+	f.write("go", "")
+	until(t, b, is(Built))
+}
+
+func TestTheBuildEndsWithGradus(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", "trap 'echo interrupted > \"$dir/signal\"; exit 130' INT\necho '#4 [1/8] FROM base' >&2\nwhile :; do sleep 0.02; done\n")
+	b, cancel := newBuilder(t, f)
+	b.Build(context.Background())
+	until(t, b, func(s State) bool { return s.Step != nil })
+	cancel()
+	waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
+	defer stop()
+	if err := b.Wait(waiting); err != nil {
+		t.Fatal(err)
+	}
+	if f.read("signal") != "interrupted\n" {
+		t.Error("docker build was not interrupted")
+	}
+	got := b.State(context.Background())
+	if got.State != Failed || got.Error != "the build was stopped: gradus stopped" {
+		t.Errorf("the state is %+v", got)
+	}
+	if again := b.Build(context.Background()); again.State != Failed || again.Error != "gradus is stopping" {
+		t.Errorf("a build after the stop gave %+v", again)
+	}
+}
+
+func TestAWaitEndsWithItsContext(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", gated("#4 [1/8] FROM base", "", 0))
+	b, _ := newBuilder(t, f)
+	if err := b.Wait(context.Background()); err != nil {
+		t.Errorf("a wait with no build: %v", err)
+	}
+	b.Build(context.Background())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := b.Wait(ctx); err == nil {
+		t.Error("a wait whose context ended waited for the build")
+	}
+	f.write("go", "")
+	until(t, b, is(Built))
+}
+
+func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
+	f := newFakeDocker(t)
+	b, _ := newBuilder(t, f)
+	if b.State(context.Background()).State != NotBuilt {
+		t.Fatal("the fake does not answer")
+	}
+	// docker answers the probe, and is gone when the build starts.
+	b.cli.Binary = filepath.Join(t.TempDir(), "gone")
+	b.starting.Lock()
+	run := &build{startedAt: time.Now(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	b.mu.Lock()
+	b.last = run
+	b.mu.Unlock()
+	b.starting.Unlock()
+	b.run(run)
+	got := run.state(b.tag, b.names)
+	if got.State != Failed || !strings.Contains(got.Error, "start docker build") || got.ExitCode != nil {
+		t.Errorf("the state is %+v", got)
+	}
+
+	t.Setenv("PATH", t.TempDir())
+	b.cli.Binary = ""
+	run = &build{startedAt: time.Now(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	b.run(run)
+	if got := run.state(b.tag, b.names); got.State != Failed || got.Error != docker.ErrNotFound.Error() {
+		t.Errorf("the state is %+v", got)
+	}
+}
+
+func TestAWatchStops(t *testing.T) {
+	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000})
+	changed, stop := b.Watch()
+	stop()
+	b.notify()
+	select {
+	case <-changed:
+		t.Error("a watch stopped was told of a change")
+	default:
+	}
+}
+
+func TestLinesAreReadWhole(t *testing.T) {
+	var got []string
+	readLines(bytes.NewReader([]byte("a\n\nb\r\n"+strings.Repeat("x", 3*maxLine)+"\nc")), func(line string) { got = append(got, line) })
+	if len(got) != 4 || got[0] != "a" || got[1] != "b" || len(got[2]) != maxLine || got[3] != "c" {
+		t.Errorf("the lines are %d: %.20q", len(got), got)
+	}
+}
+
+func TestTheErrorCutsTheCommandShort(t *testing.T) {
+	command := "/bin/sh -c set -eu; " + strings.Repeat("я", 100)
+	tail := []string{
+		`#7 ERROR: process "` + command + `" did not complete successfully: exit code: 100`,
+		"------",
+		`ERROR: failed to build: failed to solve: process "` + command + `" did not complete successfully: exit code: 100`,
+		" > [3/8] RUN set -eu",
+	}
+	want := `ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; ` + strings.Repeat("я", 40) + `…" did not complete successfully: exit code: 100`
+	if got := lastError(tail, 1); got != want {
+		t.Errorf("the error is\n%s\nwant\n%s", got, want)
+	}
+	if got := lastError(tail[:2], 1); !strings.HasPrefix(got, `ERROR: process "/bin/sh -c set -eu; яя`) || !strings.HasSuffix(got, `…" did not complete successfully: exit code: 100`) {
+		t.Errorf("the vertex's error is %s", got)
+	}
+}
+
+func TestABuildThatLeavesNoImageFailed(t *testing.T) {
+	// A builder of buildx that is not Docker's own builds the image and keeps it to itself.
+	f := newFakeDocker(t)
+	f.write("build.sh", "echo '#11 [8/8] RUN set -eu' >&2\necho 'WARNING: No output specified with docker-container driver.' >&2\n")
+	b, _ := newBuilder(t, f)
+	b.Build(context.Background())
+	got := until(t, b, is(Failed))
+	if got.ExitCode == nil || *got.ExitCode != 0 || !strings.Contains(got.Error, "Docker holds no image "+b.Image()) {
+		t.Errorf("a build that left no image is %+v", got)
+	}
+	if got.Step == nil || got.Step.N != 8 || got.Output[len(got.Output)-1] != "WARNING: No output specified with docker-container driver." {
+		t.Errorf("its step and output are %+v, %q", got.Step, got.Output)
+	}
+}
+
+func TestAStateAskedWhileABuildBeginsIsTheBuilds(t *testing.T) {
+	f := newFakeDocker(t)
+	f.write("build.sh", gated("#4 [1/8] FROM base", "", 0))
+	// The first question of the daemon's version waits for the file answer; the others do not.
+	script := f.read("docker")
+	script = strings.Replace(script, "version)\n", "version)\n    if [ ! -f \"$dir/asked\" ]; then touch \"$dir/asked\"; while [ ! -f \"$dir/answer\" ]; do sleep 0.02; done; fi\n", 1)
+	f.write("docker", script)
+	if err := os.Chmod(filepath.Join(f.dir, "docker"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := newBuilder(t, f)
+	asked := make(chan State, 1)
+	go func() { asked <- b.State(context.Background()) }()
+	for deadline := time.Now().Add(5 * time.Second); !f.exists("asked"); {
+		if time.Now().After(deadline) {
+			t.Fatal("the state did not ask the daemon")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := b.Build(context.Background()); got.State != Building {
+		t.Fatalf("the build began as %+v", got)
+	}
+	f.write("answer", "")
+	if got := <-asked; got.State != Building {
+		t.Errorf("a state asked while the build began is %+v, want the build's", got)
+	}
+	f.write("go", "")
+	until(t, b, is(Built))
+}
+
+func (f *fakeDocker) exists(name string) bool {
+	_, err := os.Stat(filepath.Join(f.dir, name))
+	return err == nil
+}
+
+func TestNoBuildForRoot(t *testing.T) {
+	f := newFakeDocker(t)
+	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: 0, GID: 0})
+	for _, got := range []State{b.State(context.Background()), b.Build(context.Background())} {
+		if got.State != Failed || !strings.Contains(got.Error, "start gradus as your own user") {
+			t.Errorf("the state for root is %+v", got)
+		}
+	}
+	if f.builds() != 0 {
+		t.Error("an image was built for root")
+	}
+}

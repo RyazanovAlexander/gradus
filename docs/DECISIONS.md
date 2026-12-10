@@ -3355,8 +3355,12 @@ and amended by the owner's choices on what that probe found: a C compiler
 in the image, the bridge by `docker exec`, the image built for the
 learner's uid, a home that lives as long as the container. It replaces entry
 31 but for its allowlist, and the parts of entries 9, 10, 19 and 24 that
-entry 31 amended. It is not built yet: until it is, gradus runs as entry 31
-has it.
+entry 31 amended. It is built in part: the image and its build — the
+Dockerfile, code-server's settings and its start script in the binary
+(`internal/image`), the build by the learner's Docker on their action and
+its state for the screen at `/api/environment` — are; the course's
+container, the bridge of `/ide/`, `run` in the container and the screen are
+not yet. Until they are, gradus runs as entry 31 has it.
 
 **Decision.**
 
@@ -3914,8 +3918,9 @@ Rejected after the probe of the container:
 **Decided since by the owner, on 2026-12-09, by the frame of the lesson**,
 drawn in the mockup before the lesson's screen with the IDE is built
 ([draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
-IDE"), and agreed by the owner the same day, its eight boards as drawn. Like
-the rest of this entry, it is not built yet.
+IDE"), and agreed by the owner the same day, its eight boards as drawn. Its
+screen is not built yet; the states of the image's build it draws are what
+`/api/environment` gives.
 
 - **No lesson is worked without the IDE, but its page opens.** Where the
   decision above says that without Docker no lesson opens, and that a

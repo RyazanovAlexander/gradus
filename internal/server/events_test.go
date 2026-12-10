@@ -30,7 +30,7 @@ func live(t *testing.T, p provider.Provider) (string, *tutor.Tutor, context.Canc
 	served, done := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(done)
-		served <- Serve(ctx, listener, tu)
+		served <- Serve(ctx, listener, tu, testEnv())
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -52,7 +52,13 @@ type stream struct {
 
 func watch(t *testing.T, addr, id string, header map[string]string) *stream {
 	t.Helper()
-	request, err := http.NewRequest(http.MethodGet, "http://"+addr+"/api/courses/"+id+"/events", nil)
+	return watchPath(t, addr, "/api/courses/"+id+"/events", header)
+}
+
+// watchPath is the stream at the path, read as a page would.
+func watchPath(t *testing.T, addr, path string, header map[string]string) *stream {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodGet, "http://"+addr+path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

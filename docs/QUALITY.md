@@ -23,14 +23,15 @@ What can run locally runs first: CI confirms, it does not find.
 ## Local checks
 
 The recipes of the [justfile](../justfile). `just check` runs them all, in
-the order of the table, and CI runs the same, a step each; `just fmt` formats
+the order of the table, and CI runs the same, a step each, but `ci-image`, a
+job of its own; `just fmt` formats
 the code, `just notice` writes [NOTICE](../NOTICE), and `just run` builds the
 interface and starts gradus on 127.0.0.1.
 
 | Recipe | What it runs | It fails when |
 |---|---|---|
 | `ci-build` | `npm ci`, which installs exactly what `package-lock.json` names and runs no package's script ([.npmrc](../.npmrc)); then `vite build` of `web/` into `web/dist/`, which package `web` embeds into the binary | a package cannot be installed, or the interface does not build |
-| `ci-lint` | golangci-lint by [.golangci.yml](../.golangci.yml): errcheck, govet, ineffassign, staticcheck, unused, errorlint, misspell, nolintlint, unconvert; the formatters gofmt and goimports | a linter reports, or a formatter would rewrite a file |
+| `ci-lint` | golangci-lint by [.golangci.yml](../.golangci.yml), over the tests of the build tag `docker` too: errcheck, govet, ineffassign, staticcheck, unused, errorlint, misspell, nolintlint, unconvert; the formatters gofmt and goimports; and a check of `internal/image/files/Dockerfile`, the image of a course's container, against `.devcontainer/Dockerfile` | a linter reports, or a formatter would rewrite a file; the image of a course takes another Go, other sums of Go's archive or another gopls than the dev container's `GO_VERSION`, `GO_SHA256_AMD64`, `GO_SHA256_ARM64` and `GOPLS_VERSION`; its base is not one `FROM` by tag and digest, it has a `# syntax=` line, or a download of it is not checked by a sha256 |
 | `ci-test` | `go test -race`, with the coverage of every package written to `coverage/go.out` | a test fails or the race detector reports |
 | `ci-vuln` | govulncheck | the code reaches a symbol with a known vulnerability, in a dependency or in Go's standard library |
 | `ci-licenses` | go-licenses | a Go package the binary is built from carries a license outside `ALLOWED_LICENSES` of the justfile |
@@ -40,6 +41,7 @@ interface and starts gradus on 127.0.0.1.
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
 | `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat, its course's page, its lesson and its finish with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html` and `Course.dc.html`, and the finish with `FinishChat.dc.html`, `FinishHome.dc.html` and `FinishList.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
+| `ci-image` | the Go tests of the build tag `docker`, in `internal/docker` and `internal/image`, which `ci-test` leaves out: the image of a course's container (entry 35) built from `internal/image/files/` by gradus's own builder through the machine's Docker — the dev container's own, Docker in Docker —, the image's tag taken off first so that the build runs, from BuildKit's cache after the first; BuildKit's steps checked against the names of the Dockerfile; again for another uid and gid; and a container of it, run as a course's is — no network, the learner's uid, no capability, a read-only root —, checked: `id`, `gcc`, Go and gopls, `go test -race` catching a race, no Copilot Chat, no `sudo` without a password, no `fixuid`, no set-uid or set-gid file, the cache volume the uid's | a build fails or a check of the container does; there is no Docker that answers, which the recipe says rather than passing with nothing built |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
 
@@ -138,6 +140,7 @@ Three workflows in `.github/workflows/`.
 | `ci.yml` | Checks | builds the toolchain stage of `.devcontainer/Dockerfile`, which pulls Playwright's image for the browser, and runs in it every recipe of `just check`, a step each: `ci-build` first, and the checks that need its build or its packages only once it passed | pull request, push to `main` |
 | `ci.yml` | Coverage | sends to Codecov `coverage/go.out` and `coverage/lcov.info`, each if its tests passed | after Checks, when tests passed and wrote a report |
 | `ci.yml` | Dev container | builds the whole image of `.devcontainer/Dockerfile`, both stages | pull request, push to `main`; the build runs once for each content of the Dockerfile |
+| `ci.yml` | Course image | on a runner of Linux, `ubuntu-24.04`, with its own Docker and Go of the Dockerfile's version from its archive checked against its sum, as `codeql.yml` takes it, the command of `ci-image`: the image of a course's container built from nothing, and a container of it checked | pull request, push to `main`; the build runs once for each content of `internal/image/`, `internal/docker/`, `go.mod`, `go.sum` and `ci.yml` itself |
 | `ci.yml` | Sandbox on macOS | on a runner of macOS, `macos-15`, with Go of the Dockerfile's version from its archive checked against its sum, the tests of `internal/sandbox`, `internal/workspace` and `teacher`: the profile of `sandbox-exec`, which no Linux runs; `GRADUS_SANDBOX_REQUIRED` fails a test that finds no sandbox | pull request, push to `main` |
 | `codeql.yml` | analyze (actions), analyze (go), analyze (javascript-typescript) | CodeQL with the `security-extended` queries over the workflows, the Go code and the JavaScript and TypeScript, `draft/` left out; for Go an empty page stands in for the build of the interface | pull request, push to `main` |
 | `scorecard.yml` | Scorecard | OpenSSF Scorecard, published | push to `main`, weekly |
@@ -157,6 +160,10 @@ them, saying why; macOS has its own job. Every job of `ci.yml` also runs by
 hand on a branch with no pull request yet: `gh workflow run ci.yml --ref
 <branch>`. The job Checks keeps Go's module and build caches, golangci-lint's
 and npm's between runs; the toolchain stage itself is built on every run.
+The job Course image keeps no cache of Docker's: the base is pulled again
+each time it builds, about 20 seconds; and the tests of the image do not
+run in the toolchain stage, which has no Docker, but on the runner, whose
+Docker is GitHub's, not the dev container's.
 
 ## The services
 
@@ -189,6 +196,8 @@ Each version has one home, and is raised there.
 | The browser's libraries | `UBUNTU_SNAPSHOT` of `.devcontainer/Dockerfile`: the day of the Ubuntu archive apt installs them from, after the base image was built; the list is playwright-core's for Ubuntu 24.04 | by hand; a raised base image may need a later day, and its build fails until it has one |
 | Docker, buildx | `DOCKER_VERSION` and `BUILDX_VERSION`, an `ARG` of the devcontainer stage of `.devcontainer/Dockerfile`, with a sha256 for each architecture's archive, `DOCKER_SHA256_*` and `BUILDX_SHA256_*`: the `.sha256` Docker publishes beside its static archive, the `checksums.txt` of buildx's release; Dependabot does not follow an `ARG` | by hand |
 | gopls, Claude Code | an `ARG` of `.devcontainer/Dockerfile`; `go install` and `npm install` fetch them at that version, checked by the Go checksum database and the npm registry's hash | by hand |
+| The image of a course's container: Go and its sums, gopls | `GO_VERSION`, `GO_SHA256_AMD64`, `GO_SHA256_ARM64` and `GOPLS_VERSION`, an `ARG` of `internal/image/files/Dockerfile`, the same as those of `.devcontainer/Dockerfile`; `ci-lint` fails where they differ. A new value is a new hash of the image's files, and so a new build on the learner's machine | by hand, with the dev container's |
+| The image of a course's container: the rest | in `internal/image/files/Dockerfile`: the base, `codercom/code-server`, by tag and digest in its `FROM`; `golang.Go`, `GOLANG_GO_VERSION` and `GOLANG_GO_SHA256`, Open VSX's `.vsix`; Debian's `gcc` and `libc6-dev`, `GCC_VERSION` and `LIBC6_DEV_VERSION`, from the snapshot of `DEBIAN_SNAPSHOT`, the first that holds the base's `libc6`, whose version `libc6-dev` must have — the build fails, saying so, where it has not —; the names of the steps that hold a version, `# step:`, with it, which the tests of `internal/image` hold. Dependabot does not see this Dockerfile: gradus builds it, not a workflow | by hand; a raised base may need a later snapshot and another `libc6-dev` |
 | VS Code extensions | `.devcontainer/devcontainer.json`; the Claude Code extension and `CLAUDE_CODE_VERSION` move together | by hand |
 | govulncheck, go-licenses | the justfile; `go run` fetches them at that version, checked by the Go checksum database | by hand |
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |
@@ -196,9 +205,11 @@ Each version has one home, and is raised there.
 | Go modules | `go.mod` | Dependabot |
 | npm packages | `package.json` and `package-lock.json`, exact versions (`save-exact` of [.npmrc](../.npmrc)); `npm ci` checks each against the hash of the lock | Dependabot; Vitest with Vite, and React with its types, one pull request each group; `@types/node` within its major version, which follows Node.js and is raised by hand with it; `playwright` by hand, with the image of the browser |
 
-CodeQL builds the Go code with the Go of the Dockerfile: `codeql.yml` reads
-`GO_VERSION` and `GO_SHA256_AMD64` from it, so raising Go there raises it
-everywhere.
+CodeQL builds the Go code with the Go of the Dockerfile, and the job Course
+image tests with it: `codeql.yml` and `ci.yml` read `GO_VERSION` and
+`GO_SHA256_AMD64` from it, so raising Go there raises it everywhere but in
+the job Sandbox on macOS, whose archive is of another platform, and in the
+image of a course, which `ci-lint` holds to it.
 
 ## The Go module
 

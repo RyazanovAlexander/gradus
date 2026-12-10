@@ -37,7 +37,13 @@ as `gradus mcp` with the course's folder, the call and gradus's cache;
 lesson's folder that «Проверить» hands in —, and `internal/sandbox`
 the sandbox of the OS each command runs in, set on Linux by gradus's own
 helper, `gradus sandbox`; `teacher/teacher.yaml` lists what the model may
-run.
+run. `internal/docker` is gradus's thin wrapper of the learner's `docker`
+program, and `internal/image` the image of a course's container (entry 35 of
+`docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
+script embedded in `internal/image/files/`, its tag by the learner's uid and
+the hash of those files, and its build on the learner's action, whose state
+the server gives at `/api/environment`; the container itself is not built
+yet.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
@@ -98,7 +104,9 @@ lesson and proposes the finish, which leaves what differs in
   through their own Claude Code or Codex, under their subscription, or
   through an API with their key; a local model leaves nothing. An engine is
   started with its telemetry, error reports and updates switched off
-  (`docs/DECISIONS.md`, entry 27).
+  (`docs/DECISIONS.md`, entry 27). One written exception: the build of the
+  image of a course's container, on the learner's action, fetches programs,
+  not the learner's data, from the hosts entry 35 names, and from no other.
 - **Never handle the learner's credentials.** gradus offers no sign-in to
   claude.ai and does not read, store or pass on the credentials of Claude or
   of another engine: the files of `~/.claude` and `~/.codex`, the keychain,

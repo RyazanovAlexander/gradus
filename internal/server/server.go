@@ -38,8 +38,9 @@ const (
 // writeTimeout is a variable, so that a test of the stream need not wait as long.
 var writeTimeout = 10 * time.Second
 
-// shutdownTimeout is how long a stop waits for the requests under way before it closes them. A
-// variable, so that a test need not wait as long.
+// shutdownTimeout is how long a stop waits for the requests under way before it closes them, and
+// for the calls of the model and the build of the image: longer than docker.StopDelay, after which
+// a build is killed. A variable, so that a test need not wait as long.
 var shutdownTimeout = 5 * time.Second
 
 // The types of the files of the build, by their extension; a file of another type is not served.
@@ -70,20 +71,21 @@ func Listen(port int) (net.Listener, error) {
 // Handler answers the requests from the build of the interface embedded in the binary — its page
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, and at its lesson, /courses/{id}/lesson, the files the page loads at
-// /assets/ — and those of the interface on
-// the courses, at /api/courses; 404 at any other path.
-func Handler(tu *tutor.Tutor) http.Handler {
-	return handler(web.Dist(), tu)
+// /assets/ — and those of the interface on the courses, at /api/courses, and on the course's
+// environment, at /api/environment; 404 at any other path.
+func Handler(tu *tutor.Tutor, env Environment) http.Handler {
+	return handler(web.Dist(), tu, env)
 }
 
-// handler answers from the files of a build, index.html and assets/, and from the courses.
+// handler answers from the files of a build, index.html and assets/, from the courses and from the
+// course's environment.
 //
 // A page of another site, open in the learner's browser, can send a request to 127.0.0.1 too. It
 // cannot read the answer, but a request that changes something would be done: a course created or
 // a message sent, and the learner's quota spent on the call. CrossOriginProtection refuses, 403, a
 // request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
 // by an Origin that is not the Host.
-func handler(files fs.FS, tu *tutor.Tutor) http.Handler {
+func handler(files fs.FS, tu *tutor.Tutor, env Environment) http.Handler {
 	mux := http.NewServeMux()
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +103,7 @@ func handler(files fs.FS, tu *tutor.Tutor) http.Handler {
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
 	routeCourses(mux, files, tu)
+	routeEnvironment(mux, env)
 	return withHeaders(loopbackHost(http.NewCrossOriginProtection().Handler(mux)))
 }
 
@@ -187,12 +190,14 @@ func newServer(handler http.Handler) *http.Server {
 }
 
 // Serve answers on the listener until ctx is done, then stops and returns nil. The requests under
-// way and the calls of the model have five seconds to finish; the streams of events end with ctx,
-// and the calls, whose context is the tutor's, with gradus. Requests that have not finished are cut
-// off, and Serve says so, as it says of calls that have not ended. A failure to serve is returned
-// as it is.
-func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor) error {
-	return serve(ctx, listener, Handler(tu), tu.Wait)
+// way, the calls of the model and the build of the image have five seconds to finish; the streams
+// of events end with ctx, and the calls, whose context is the tutor's, and the build, whose context
+// is the builder's, with gradus. Requests that have not finished are cut off, and Serve says so, as
+// it says of calls and of a build that have not ended. A failure to serve is returned as it is.
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment) error {
+	return serve(ctx, listener, Handler(tu, env), func(ctx context.Context) error {
+		return errors.Join(tu.Wait(ctx), env.Wait(ctx))
+	})
 }
 
 // serve answers with the handler on the listener until ctx is done, then stops, and waits for what

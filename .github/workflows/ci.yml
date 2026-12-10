@@ -249,6 +249,61 @@ jobs:
           docker build --target devcontainer --tag gradus-devcontainer .devcontainer
           date --utc > "$RUNNER_TEMP/devcontainer-built"
 
+  # The image of a course's container (DECISIONS.md, entry 35), built by gradus's own Builder with
+  # the runner's Docker, and a container of it checked: `just ci-image`'s command, the tests of the
+  # build tag docker. The job Checks runs in the toolchain stage, which has no Docker. The build
+  # pulls the base and downloads Go, gopls, the Go extension and Debian's gcc, a few minutes, so it
+  # runs once for each content of what the image is built from, of the packages that build it and of
+  # this workflow: a build that passed leaves a mark in the cache under their hash, and a run that
+  # finds the mark builds nothing, as the job Dev container does. GitHub drops an entry unused for a
+  # week, so the image is also built again from time to time, which shows a download that has gone.
+  image:
+    name: Course image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Mark of a build that passed
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/image-built
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
+
+      # The Go the tests run with: go.dev's archive by the ARG GO_VERSION of
+      # .devcontainer/Dockerfile, checked against its ARG GO_SHA256_AMD64 — the runner is X64 —,
+      # as codeql.yml takes it. GOTOOLCHAIN=local: the build downloads no other Go.
+      - name: Go of the toolchain stage
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          dockerfile=.devcontainer/Dockerfile
+          version="$(sed -n 's/^ARG GO_VERSION=//p' "$dockerfile")"
+          sum="$(sed -n 's/^ARG GO_SHA256_AMD64=//p' "$dockerfile")"
+          if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)+$ || ! "$sum" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::${dockerfile} must have ARG GO_VERSION=<version> and ARG GO_SHA256_AMD64=<sha256>, each once."
+              exit 1
+          fi
+          archive="$RUNNER_TEMP/go${version}.linux-amd64.tar.gz"
+          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+              -o "$archive" "https://go.dev/dl/go${version}.linux-amd64.tar.gz"
+          echo "${sum}  ${archive}" | sha256sum --check --strict
+          tar -C "$RUNNER_TEMP" -xzf "$archive"
+          rm -f -- "$archive"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
+          GOTOOLCHAIN=local "$RUNNER_TEMP/go/bin/go" version
+
+      # The same command as `just ci-image`: just is not on the runner, and the recipe adds only the
+      # check that Docker answers, which the tests make too.
+      - name: Build and check the image
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          go test -tags docker -count=1 -timeout 30m ./internal/docker/... ./internal/image/...
+          date --utc > "$RUNNER_TEMP/image-built"
+
   # The coverage of the tests to Codecov, by OIDC, with no secret; codecov/patch, which Codecov
   # sets from the upload, holds 90 % of the changed lines (.github/codecov.yml). A job of its own:
   # it alone asks for the token, which only Codecov accepts and which grants nothing in the

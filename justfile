@@ -87,9 +87,9 @@ default:
     @just --list
 
 # Run every check, as CI runs them: the build first, which the Go checks need, then the checks of
-# Go, of the interface and of the mockup's runtime, and last the comparison of gradus's screens with
-# the mockup. A task ends with this green.
-check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test ci-web-mockup
+# Go, of the interface and of the mockup's runtime, the comparison of gradus's screens with the
+# mockup, and last the image of a course's container, built with Docker. A task ends with this green.
+check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint ci-web-test ci-web-vuln mockup-test ci-web-mockup ci-image
 
 # gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
 # is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
@@ -145,7 +145,8 @@ ci-build:
     node_modules/.bin/vite build
 
 # Fails on what the linters of .golangci.yml report and on code its formatters would rewrite, and
-# on a go.mod whose modules Dependabot does not raise.
+# on a go.mod whose modules Dependabot does not raise; and on an image of a course whose Go or gopls
+# is not the dev container's, or whose base or downloads are not pinned.
 # Lint the Go code and check its formatting.
 ci-lint:
     #!/usr/bin/env bash
@@ -155,6 +156,42 @@ ci-lint:
     # Without its entry Dependabot raises none of the Go modules, and nothing else would notice.
     if ! grep -Eq '^[[:space:]]*-[[:space:]]*package-ecosystem:[[:space:]]*"?gomod"?[[:space:]]*$' .github/dependabot.yml; then
         echo "ci-lint: there is a go.mod, and .github/dependabot.yml has no package-ecosystem gomod: add it, for the directory /." >&2
+        exit 1
+    fi
+    # The image of a course's container takes Go and gopls at the versions of the dev container, with
+    # the same sums, and they are raised together: Dependabot sees neither Dockerfile's ARG. Its
+    # base is pinned by tag and digest, and each download by a sha256, for each architecture where
+    # the download is one.
+    course=internal/image/files/Dockerfile
+    dev=.devcontainer/Dockerfile
+    for name in GO_VERSION GO_SHA256_AMD64 GO_SHA256_ARM64 GOPLS_VERSION; do
+        want="$(sed -n "s/^ARG ${name}=//p" "$dev")"
+        got="$(sed -n "s/^ARG ${name}=//p" "$course")"
+        if [ -z "$want" ] || [ "$(printf '%s\n' "$want" | wc -l)" -ne 1 ]; then
+            echo "ci-lint: ${dev} must have ARG ${name}=<value> once." >&2
+            exit 1
+        fi
+        if [ "$got" != "$want" ]; then
+            echo "ci-lint: ARG ${name} of ${course} is '${got}', and of ${dev} '${want}': the image of a course takes the dev container's, raise them together." >&2
+            exit 1
+        fi
+    done
+    if [ "$(grep -c '^FROM ' "$course")" -ne 1 ] || ! grep -Eq '^FROM [a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$' "$course"; then
+        echo "ci-lint: ${course} must have one FROM, its base by tag and digest: FROM <image>:<tag>@sha256:<digest>." >&2
+        exit 1
+    fi
+    if grep -Eiq '^#[[:space:]]*syntax[[:space:]]*=' "$course"; then
+        echo "ci-lint: ${course} has a syntax line, which pulls a frontend of BuildKit at each build: remove it." >&2
+        exit 1
+    fi
+    for name in GO_SHA256_AMD64 GO_SHA256_ARM64 GOLANG_GO_SHA256; do
+        if ! grep -Eq "^ARG ${name}=[0-9a-f]{64}$" "$course"; then
+            echo "ci-lint: ${course} must have ARG ${name}=<sha256>." >&2
+            exit 1
+        fi
+    done
+    if [ "$(grep -c 'curl ' "$course")" -ne "$(grep -c 'sha256sum --check --strict' "$course")" ]; then
+        echo "ci-lint: each download of ${course}, a curl, must be checked by its sha256: sha256sum --check --strict." >&2
         exit 1
     fi
     golangci-lint config verify
@@ -324,3 +361,21 @@ ci-web-mockup:
     trap 'rm -rf "$bin"' EXIT
     go build -o "$bin/gradus" ./cmd/gradus
     GRADUS="$bin/gradus" node --test 'tools/screens/test/*.test.mjs'
+
+# The image of a course's container (DECISIONS.md, entry 35), built from internal/image/files/ by
+# gradus's own Builder through the Docker of this machine — in the dev container its own, Docker in
+# Docker —, and a container of it run as a course's is: gcc and the race detector, no Copilot, no
+# set-uid program, the learner's uid. BuildKit keeps its cache, so a build here after the first takes
+# seconds; the first pulls the base and downloads everything, a minute or two. The tests have the
+# build tag docker, which ci-test leaves out. Without a Docker that answers they cannot run, and the
+# recipe fails, saying so, rather than passing with nothing built.
+# Build the image of a course's container with Docker, and check a container of it.
+ci-image:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ no_module }}
+    if ! command -v docker > /dev/null || ! docker version --format '{{{{.Server.Version}}' > /dev/null 2>&1; then
+        echo "ci-image: there is no Docker that answers here, and the image of a course's container is built and checked with it: run the checks in the dev container, which runs Docker of its own, or start Docker." >&2
+        exit 1
+    fi
+    go test -tags docker -count=1 -timeout 30m ./internal/docker/... ./internal/image/...

@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
@@ -86,8 +88,9 @@ const (
 	exitUsage = 2
 )
 
-// callsTimeout is how long a gradus whose server failed waits for its calls of the model to end:
-// as long as a stop waits for its requests.
+// callsTimeout is how long a gradus whose server failed waits for its calls of the model and the
+// build of the image to end: as long as a stop waits for its requests, and longer than
+// docker.StopDelay, after which a build is killed.
 const callsTimeout = 5 * time.Second
 
 // run is the program, its arguments without the name, and its exit code.
@@ -167,7 +170,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// calls run in ctx: they end when gradus stops, not when a page goes.
 	tu := tutor.New(ctx, course.NewStore(dir), model)
 	tu.Execute(toolset.Execution{Cache: cacheDir(), Self: self})
-	err = server.Serve(ctx, listener, tu)
+	// The image of a course's container is built by the learner's own Docker, for their uid, on
+	// their action alone (DECISIONS.md, entry 35); a build ends when gradus stops.
+	env := image.NewBuilder(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()})
+	err = server.Serve(ctx, listener, tu, env)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
 		// the process exits, which would leave an engine running in a group of its own. ctx is
@@ -175,7 +181,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		stop()
 		waiting, cancel := context.WithTimeout(context.WithoutCancel(ctx), callsTimeout)
 		defer cancel()
-		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting)))
+		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting), env.Wait(waiting)))
 		return exitError
 	}
 	_, _ = fmt.Fprintln(stdout, "gradus stopped.")
