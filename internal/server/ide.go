@@ -1,0 +1,266 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/container"
+	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
+)
+
+// IDE is the IDE of a course's lessons (DECISIONS.md, entry 35): code-server in the course's
+// container, which the bridge of /ide/ reaches. *container.Manager is it.
+type IDE interface {
+	// State is the state of the course's container, or, while it has none, the image's.
+	State(ctx context.Context, id string) image.State
+	// Start starts the course's container on its folder of the workspace, unless one starts or runs,
+	// and gives the state it leaves; with no image built, the image's, and nothing starts.
+	Start(ctx context.Context, id, workspace string) (image.State, error)
+	// Watch gives a channel that has a value when the state of the course's IDE changes, and its
+	// stop.
+	Watch(id string) (<-chan struct{}, func())
+	// Hold says that a page of the course is open, and gives what says it has gone.
+	Hold(id string) (release func())
+	// Transport is the transport of the bridge to code-server in the course's container, nil while
+	// it neither starts nor runs.
+	Transport(id string) http.RoundTripper
+	// Wait stops the containers, once gradus stops, and waits for them until ctx ends.
+	Wait(ctx context.Context) error
+}
+
+// idePrefix is the path of the bridge: /ide/{id}/ is code-server in the container of the course.
+const idePrefix = "/ide/"
+
+// frameAncestors is the policy the bridge adds to code-server's answers: only gradus's own pages may
+// frame them.
+const frameAncestors = "frame-ancestors 'self'"
+
+// ideState is the state of the course's IDE as the screen takes it: that of its container —
+// starting, running, crashed —, with the address of the iframe; or, with no container, the
+// image's, as GET /api/environment gives it — Docker missing or refusing, the image not built,
+// building with its step and its output, failed, or built, when a start would start the container.
+type ideState struct {
+	image.State
+	Address string `json:"address,omitempty"`
+}
+
+func stateOfIDE(id string, state image.State) ideState {
+	s := ideState{State: state}
+	switch state.State {
+	case container.Starting, container.Running, container.Crashed:
+		s.Address = idePrefix + id + "/"
+	}
+	return s
+}
+
+// routeIDE adds what the screen asks of a course's IDE: its state, and its start.
+func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE) {
+	mux.HandleFunc("GET /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !tu.Store().Has(id) {
+			fail(w, course.ErrNotFound)
+			return
+		}
+		writeJSON(w, http.StatusOK, stateOfIDE(id, ide.State(r.Context(), id)))
+	})
+	mux.HandleFunc("POST /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
+		startIDE(w, r, tu, ide)
+	})
+}
+
+// startIDE takes {}, the lesson's page that opens, or the button that restarts the IDE whose
+// container crashed, and starts the course's container unless one starts or runs: 202 and starting,
+// the container started or starting already; 200 and running; 409 with the image's state when there
+// is no image to start it from — Docker missing or refusing, the image not built, building or failed
+// —, and the page asks again once it is built; 503 once gradus stops. The body is JSON though it
+// says nothing, as for the request of the next lesson (askLesson): a page of another site cannot
+// send JSON without a preflight.
+func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
+	var body struct{}
+	if !readJSON(w, r, &body, `{}`, errLongBody) {
+		return
+	}
+	id := r.PathValue("id")
+	if !tu.Store().Has(id) {
+		fail(w, course.ErrNotFound)
+		return
+	}
+	state, err := ide.Start(r.Context(), id, course.WorkspacePath(tu.Store().Folder(id)))
+	switch {
+	case errors.Is(err, container.ErrStopping):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	case err != nil:
+		fail(w, err)
+		return
+	}
+	status := http.StatusConflict
+	switch state.State {
+	case container.Starting:
+		status = http.StatusAccepted
+	case container.Running:
+		status = http.StatusOK
+	}
+	writeJSON(w, status, stateOfIDE(id, state))
+}
+
+// watchIDE gives the states of the course's IDE for its stream: the state when the stream comes,
+// then each new one, at most once in minInterval — a build writes many lines a second —, the same
+// state not twice, and the latest only, if the stream has not taken the one before. The state is
+// asked outside the stream's own loop: with no container, it asks Docker, which may take its time,
+// and the entries of the journal do not wait for it. It ends with ctx, or by stop, which waits for
+// it.
+func watchIDE(ctx context.Context, ide IDE, id string) (states <-chan ideState, stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	out := make(chan ideState, 1)
+	changed, unwatch := ide.Watch(id)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer unwatch()
+		var last []byte
+		for {
+			state := stateOfIDE(id, ide.State(ctx, id))
+			if ctx.Err() != nil {
+				return
+			}
+			if body, err := json.Marshal(state); err == nil && !bytes.Equal(body, last) {
+				last = body
+				// Only this goroutine sends: once the one not taken is dropped, there is room.
+				select {
+				case <-out:
+				default:
+				}
+				out <- state
+			}
+			asked := time.Now()
+			select {
+			case <-changed:
+			case <-ctx.Done():
+				return
+			}
+			if wait := minInterval - time.Since(asked); wait > 0 {
+				select {
+				case <-time.After(wait):
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	return out, func() {
+		cancel()
+		<-done
+	}
+}
+
+// bridge answers /ide/{id}/… by code-server in the container of the course (entry 35), through the
+// transport of its bridge: the prefix /ide/{id} taken off, the Host passed as it came — code-server
+// compares the Origin of a WebSocket with it —, and the answers passed with their headers as they
+// are, so that a file of workspace/ that code-server gives keeps its own Content-Security-Policy,
+// with sandbox, and its nosniff, and the workbench is not refused a frame by gradus's policy; only
+// a policy that no site but gradus may frame them is added (frameAncestors), and X-Frame-Options.
+// An upgrade to a WebSocket must come from gradus's own origin: one of another, or with none, is
+// refused, 403, since code-server takes a WebSocket with no Origin, and a check of the site covers
+// no GET. /ide/{id} is sent to /ide/{id}/, whose relative addresses the workbench loads; a course
+// that is not there is 404, and one whose container neither starts nor runs 503: a page that
+// reaches the bridge starts nothing.
+func bridge(tu *tutor.Tutor, ide IDE) http.Handler {
+	quiet := log.New(io.Discard, "", 0)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, rest, found := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), idePrefix), "/")
+		if !tu.Store().Has(id) {
+			http.Error(w, "there is no course "+id, http.StatusNotFound)
+			return
+		}
+		if !found {
+			target := idePrefix + id + "/"
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, target, http.StatusPermanentRedirect)
+			return
+		}
+		if isUpgrade(r) && !sameOrigin(r) {
+			http.Error(w, "a WebSocket of the IDE is taken only from gradus's own page", http.StatusForbidden)
+			return
+		}
+		transport := ide.Transport(id)
+		if transport == nil {
+			http.Error(w, "the IDE of this course is not running: the lesson's page starts it", http.StatusServiceUnavailable)
+			return
+		}
+		path, err := url.PathUnescape("/" + rest)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		proxy := &httputil.ReverseProxy{
+			Transport: transport,
+			Rewrite: func(pr *httputil.ProxyRequest) {
+				pr.Out.URL.Scheme = "http"
+				pr.Out.URL.Host = "code-server"
+				pr.Out.URL.Path = path
+				pr.Out.URL.RawPath = "/" + rest
+				pr.Out.Host = pr.In.Host
+			},
+			ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+				http.Error(w, "code-server in the course's container did not answer: "+err.Error(), http.StatusBadGateway)
+			},
+			// No site but gradus may frame the IDE, which would lead the learner's clicks into its
+			// terminal: code-server says nothing of its frame. These are added to code-server's own,
+			// none of which is changed — a browser holds to every policy it is given, so the sandbox of
+			// a file of workspace/ stays —, and X-Frame-Options is the older browsers' word for it.
+			ModifyResponse: func(response *http.Response) error {
+				response.Header.Add("Content-Security-Policy", frameAncestors)
+				if response.Header.Get("X-Frame-Options") == "" {
+					response.Header.Set("X-Frame-Options", "SAMEORIGIN")
+				}
+				return nil
+			},
+			// A WebSocket closed by the page, or by a container that stopped, is no fault to report.
+			ErrorLog: quiet,
+		}
+		// The IDE loads files of some megabytes, and code-server may answer slowly: an answer of the
+		// bridge has no deadline of the server's ten seconds, as the stream of a course has none, and
+		// a WebSocket, taken over, has none either. A recorder of a test has no deadlines to clear.
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(time.Time{})
+		_ = rc.SetWriteDeadline(time.Time{})
+		proxy.ServeHTTP(w, r)
+	})
+}
+
+// isUpgrade says whether the request asks to upgrade its connection, by Upgrade or by the token of
+// Connection.
+func isUpgrade(r *http.Request) bool {
+	if r.Header.Get("Upgrade") != "" {
+		return true
+	}
+	for _, value := range r.Header.Values("Connection") {
+		for token := range strings.SplitSeq(value, ",") {
+			if strings.EqualFold(strings.TrimSpace(token), "upgrade") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sameOrigin says whether the request has one Origin, and it is gradus's own: http:// and the Host
+// it was sent to, which loopbackHost has checked.
+func sameOrigin(r *http.Request) bool {
+	origins := r.Header.Values("Origin")
+	return len(origins) == 1 && strings.EqualFold(origins[0], "http://"+r.Host)
+}

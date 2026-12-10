@@ -16,7 +16,7 @@ import (
 
 func TestTheFinishIsConfirmed(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv()), tu.Store()
+	handler, store := Handler(tu, testEnv(), testIDE()), tu.Store()
 	id := routed(t, store)
 	path := "/api/courses/" + id + "/finish"
 	earlier := called(t, store, id, finish.Name, `{"summary":"Готово."}`, false)
@@ -84,14 +84,14 @@ func TestNoFinishWhileTheTutorAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	var failure struct{ Error, Why string }
-	answer(t, postTo(t, Handler(tu, testEnv()), "/api/courses/"+created.ID+"/finish", `{"tool": 1}`, nil), http.StatusConflict, &failure)
+	answer(t, postTo(t, Handler(tu, testEnv(), testIDE()), "/api/courses/"+created.ID+"/finish", `{"tool": 1}`, nil), http.StatusConflict, &failure)
 	// A call running is no refusal of the proposal: the answer names none.
 	if failure.Why != "" {
 		t.Errorf("a confirmation while the tutor answers: why %q", failure.Why)
 	}
 	close(hold)
 	ended(t, tu, created.ID, 2)
-	answer(t, postTo(t, Handler(tu, testEnv()), "/api/courses/2026-12-08-153012-zzzz/finish", `{"tool": 1}`, nil), http.StatusNotFound, &failure)
+	answer(t, postTo(t, Handler(tu, testEnv(), testIDE()), "/api/courses/2026-12-08-153012-zzzz/finish", `{"tool": 1}`, nil), http.StatusNotFound, &failure)
 }
 
 func itoa(n int64) string {

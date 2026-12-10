@@ -148,8 +148,8 @@ func (b *Builder) Image() string {
 }
 
 // State is the state of the course's environment. While a build runs it is the build's; otherwise
-// Docker is asked anew — whether it answers, and whether it holds the image —, so that «Проверить
-// снова» is a new State. A build that failed is remembered by this gradus alone.
+// Docker is asked anew — whether it answers, and whether it holds the image —, so that the learner's
+// action that checks again is a new State. A build that failed is remembered by this gradus alone.
 func (b *Builder) State(ctx context.Context) State {
 	if b.broken != nil {
 		return State{State: Failed, Error: b.broken.Error()}

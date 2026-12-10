@@ -102,7 +102,7 @@ func (e *fakeEnv) counts() (builds, asked int) {
 
 func environmentHandler(t *testing.T, env *fakeEnv) http.Handler {
 	t.Helper()
-	return Handler(newTutor(t, context.Background(), &fake.Provider{}), env)
+	return Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE())
 }
 
 func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
@@ -289,7 +289,7 @@ func TestAStopWaitsForTheBuild(t *testing.T) {
 	env := testEnv()
 	env.waitErr = errors.New("the build of the image did not end")
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), env) }()
+	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), env, testIDE()) }()
 	cancel()
 	select {
 	case err := <-served:

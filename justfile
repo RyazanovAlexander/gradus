@@ -365,11 +365,14 @@ ci-web-mockup:
 # The image of a course's container (DECISIONS.md, entry 35), built from internal/image/files/ by
 # gradus's own Builder through the Docker of this machine — in the dev container its own, Docker in
 # Docker —, and a container of it run as a course's is: gcc and the race detector, no Copilot, no
-# set-uid program, the learner's uid. BuildKit keeps its cache, so a build here after the first takes
+# set-uid program, the learner's uid; and the container of a course behind gradus's own server, as
+# gradus starts it: the bridge of /ide/ and its checks of Host and Origin, the boundary inside, a
+# crash, the grace and the stop. BuildKit keeps its cache, so a build here after the first takes
 # seconds; the first pulls the base and downloads everything, a minute or two. The tests have the
 # build tag docker, which ci-test leaves out. Without a Docker that answers they cannot run, and the
-# recipe fails, saying so, rather than passing with nothing built.
-# Build the image of a course's container with Docker, and check a container of it.
+# recipe fails, saying so, rather than passing with nothing built. One package at a time: the test
+# of the image removes the image and builds it again, which the container's would be run from.
+# Build the image of a course's container with Docker, and check its container behind gradus.
 ci-image:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -378,4 +381,4 @@ ci-image:
         echo "ci-image: there is no Docker that answers here, and the image of a course's container is built and checked with it: run the checks in the dev container, which runs Docker of its own, or start Docker." >&2
         exit 1
     fi
-    go test -tags docker -count=1 -timeout 30m ./internal/docker/... ./internal/image/...
+    go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...

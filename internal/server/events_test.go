@@ -21,6 +21,12 @@ import (
 // waits for Serve to return, so that no handler outlives the test.
 func live(t *testing.T, p provider.Provider) (string, *tutor.Tutor, context.CancelFunc, <-chan error) {
 	t.Helper()
+	return liveWith(t, p, testIDE())
+}
+
+// liveWith is live with the IDE given.
+func liveWith(t *testing.T, p provider.Provider, ide IDE) (string, *tutor.Tutor, context.CancelFunc, <-chan error) {
+	t.Helper()
 	listener, err := Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +36,7 @@ func live(t *testing.T, p provider.Provider) (string, *tutor.Tutor, context.Canc
 	served, done := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(done)
-		served <- Serve(ctx, listener, tu, testEnv())
+		served <- Serve(ctx, listener, tu, testEnv(), ide)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -44,10 +50,12 @@ type sse struct {
 	name, id, data, comment string
 }
 
-// stream is a stream of a course's events, read as a page would.
+// stream is a stream of a course's events, read as a page would. The states of the course's IDE,
+// the events ide, come apart, in ides: they come when they will, between the others.
 type stream struct {
 	response *http.Response
 	events   chan sse
+	ides     chan sse
 }
 
 func watch(t *testing.T, addr, id string, header map[string]string) *stream {
@@ -70,8 +78,9 @@ func watchPath(t *testing.T, addr, path string, header map[string]string) *strea
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = response.Body.Close() })
-	s := &stream{response: response, events: make(chan sse, 1024)}
+	s := &stream{response: response, events: make(chan sse, 1024), ides: make(chan sse, 1024)}
 	go func() {
+		defer close(s.ides)
 		defer close(s.events)
 		scanner := bufio.NewScanner(response.Body)
 		var event sse
@@ -81,7 +90,11 @@ func watchPath(t *testing.T, addr, path string, header map[string]string) *strea
 			switch field {
 			case "":
 				if line == "" {
-					s.events <- event
+					if event.name == "ide" {
+						s.ides <- event
+					} else {
+						s.events <- event
+					}
 					event = sse{}
 				} else {
 					event.comment = value

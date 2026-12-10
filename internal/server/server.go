@@ -39,8 +39,8 @@ const (
 var writeTimeout = 10 * time.Second
 
 // shutdownTimeout is how long a stop waits for the requests under way before it closes them, and
-// for the calls of the model and the build of the image: longer than docker.StopDelay, after which
-// a build is killed. A variable, so that a test need not wait as long.
+// for the calls of the model, the build of the image and the removal of the courses' containers:
+// longer than docker.StopDelay, after which a build is killed, and than a removal with it. A variable, so that a test need not wait as long.
 var shutdownTimeout = 5 * time.Second
 
 // The types of the files of the build, by their extension; a file of another type is not served.
@@ -72,20 +72,26 @@ func Listen(port int) (net.Listener, error) {
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, and at its lesson, /courses/{id}/lesson, the files the page loads at
 // /assets/ — and those of the interface on the courses, at /api/courses, and on the course's
-// environment, at /api/environment; 404 at any other path.
-func Handler(tu *tutor.Tutor, env Environment) http.Handler {
-	return handler(web.Dist(), tu, env)
+// environment, at /api/environment; and the IDE of each course, code-server in its container, at
+// /ide/{id}/; 404 at any other path.
+func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
+	return handler(web.Dist(), tu, env, ide)
 }
 
 // handler answers from the files of a build, index.html and assets/, from the courses and from the
-// course's environment.
+// course's environment, and by the IDE of a course at /ide/.
 //
 // A page of another site, open in the learner's browser, can send a request to 127.0.0.1 too. It
 // cannot read the answer, but a request that changes something would be done: a course created or
 // a message sent, and the learner's quota spent on the call. CrossOriginProtection refuses, 403, a
 // request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
 // by an Origin that is not the Host.
-func handler(files fs.FS, tu *tutor.Tutor, env Environment) http.Handler {
+//
+// The bridge of /ide/ is checked as the rest — its Host, and the site of a request but GET —, and
+// its WebSockets besides (bridge); but its answers are code-server's, with their headers as they
+// are, not gradus's: the policy of gradus's own pages would refuse the workbench its frame and
+// replace the one code-server gives a file of workspace/.
+func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
 	mux := http.NewServeMux()
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -102,9 +108,19 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment) http.Handler {
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	routeCourses(mux, files, tu)
+	routeCourses(mux, files, tu, ide)
 	routeEnvironment(mux, env)
-	return withHeaders(loopbackHost(http.NewCrossOriginProtection().Handler(mux)))
+	routeIDE(mux, tu, ide)
+	protection := http.NewCrossOriginProtection()
+	pages := withHeaders(loopbackHost(protection.Handler(mux)))
+	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, idePrefix) {
+			bridged.ServeHTTP(w, r)
+			return
+		}
+		pages.ServeHTTP(w, r)
+	})
 }
 
 // serveFile writes the file of the build with its type, or 404 if the build has no such file.
@@ -190,13 +206,15 @@ func newServer(handler http.Handler) *http.Server {
 }
 
 // Serve answers on the listener until ctx is done, then stops and returns nil. The requests under
-// way, the calls of the model and the build of the image have five seconds to finish; the streams
-// of events end with ctx, and the calls, whose context is the tutor's, and the build, whose context
-// is the builder's, with gradus. Requests that have not finished are cut off, and Serve says so, as
-// it says of calls and of a build that have not ended. A failure to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment) error {
-	return serve(ctx, listener, Handler(tu, env), func(ctx context.Context) error {
-		return errors.Join(tu.Wait(ctx), env.Wait(ctx))
+// way, the calls of the model, the build of the image and the stop of the courses' containers have
+// five seconds to finish; the streams of events end with ctx, and the calls, whose context is the
+// tutor's, the build, whose context is the builder's, and the containers, whose context is their
+// manager's, with gradus. Requests that have not finished are cut off, and Serve says so, as it says
+// of calls, of a build and of containers that have not ended. A WebSocket of the bridge, which a
+// stop does not wait for, ends with its container. A failure to serve is returned as it is.
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE) error {
+	return serve(ctx, listener, Handler(tu, env, ide), func(ctx context.Context) error {
+		return errors.Join(tu.Wait(ctx), env.Wait(ctx), ide.Wait(ctx))
 	})
 }
 

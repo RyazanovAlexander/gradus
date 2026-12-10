@@ -41,12 +41,12 @@ func routeEnvironment(mux *http.ServeMux, env Environment) {
 	})
 }
 
-// buildEnvironment takes {}, the learner's «Собрать среду» or «Собрать снова», and answers with the
-// state it leaves: 202 and building — the build started, or one under way, which is not started
-// twice —; 200 and built, the image there already; 409 with Docker missing or refusing, or with no
-// build on this system. The body is JSON though it says nothing, as for «Продолжить урок»
-// (askLesson): a page of another site cannot send JSON without a preflight. The build goes on
-// whatever happens to the page; it ends when gradus stops.
+// buildEnvironment takes {}, the learner's action that builds the image, or builds it again after a
+// failed build, and answers with the state it leaves: 202 and building — the build started, or one
+// under way, which is not started twice —; 200 and built, the image there already; 409 with Docker
+// missing or refusing, or with no build on this system. The body is JSON though it says nothing, as
+// for the request of the next lesson (askLesson): a page of another site cannot send JSON without a
+// preflight. The build goes on whatever happens to the page; it ends when gradus stops.
 func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {

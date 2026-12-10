@@ -42,8 +42,11 @@ program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
 script embedded in `internal/image/files/`, its tag by the learner's uid and
 the hash of those files, and its build on the learner's action, whose state
-the server gives at `/api/environment`; the container itself is not built
-yet.
+the server gives at `/api/environment`; `internal/container` the container
+of a course from that image — started by the lesson's page at
+`/api/courses/{id}/ide`, which gives its state too, as the course's stream
+does, stopped once no page of the course is open and when gradus stops —
+and the bridge of `/ide/{id}/` to code-server in it, by `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the

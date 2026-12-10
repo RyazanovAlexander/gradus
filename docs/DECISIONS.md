@@ -3358,9 +3358,11 @@ learner's uid, a home that lives as long as the container. It replaces entry
 entry 31 amended. It is built in part: the image and its build — the
 Dockerfile, code-server's settings and its start script in the binary
 (`internal/image`), the build by the learner's Docker on their action and
-its state for the screen at `/api/environment` — are; the course's
-container, the bridge of `/ide/`, `run` in the container and the screen are
-not yet. Until they are, gradus runs as entry 31 has it.
+its state for the screen at `/api/environment` — are; so are the course's
+container and the bridge of `/ide/` (`internal/container`), its start, its
+state for the screen and its stop (below, "Decided since by the owner, on
+2026-12-10, when the container was built"); `run` in the container and the
+screen are not yet. Until they are, gradus runs as entry 31 has it.
 
 **Decision.**
 
@@ -3965,3 +3967,101 @@ screen is not built yet; the states of the image's build it draws are what
 Rejected: **the lesson's folder and the runs of the last check kept beside
 the IDE** — entry 32, "Decided since … by the frame of the lesson", says
 why.
+
+**Decided since by the owner, on 2026-12-10, when the container was built.**
+
+- **A page of the course is a stream of its events.** gradus counts the
+  open streams of `/api/courses/{id}/events`, which each page of a course
+  holds — its chat, its page, its lesson —; once there are none, the
+  container stops 60 seconds later, so that a page loaded again, or another
+  page of the course opened, leaves it running. A page sends no request of
+  its own for it.
+- **The state of the IDE for the screen** is `GET /api/courses/{id}/ide`
+  and the event `ide` in the stream of the course's events, not a stream of
+  its own: a browser keeps six connections to an origin over HTTP/1.1, and
+  the IDE in its iframe needs its own. While the image is not built, or
+  builds, the state is `/api/environment`'s — its step and its output —,
+  with no address; then the container starting, running or crashed, with
+  the address of the iframe, `/ide/{id}/`.
+- **The start** is `POST /api/courses/{id}/ide` with `{}`, as «Продолжить
+  урок» is, since another site's page cannot send JSON without a preflight:
+  it starts the container unless one starts or runs, and «Перезапустить» of
+  one that crashed is the same request. With no image built it is refused,
+  409, with the image's state, and the screen asks again once the image is
+  built. A GET of `/ide/` starts nothing.
+- **The names**: the bridge `/ide/{id}/`; the container
+  `gradus-course-<uid>-<id>`, with the labels `io.gradus.container=course`,
+  `io.gradus.uid=<uid>` and `io.gradus.course=<id>`; no `--rm`, so that the
+  exit code and the tail of `docker logs` of one that crashed are read
+  before gradus removes it. A gradus that starts removes the containers of
+  the label and its own uid, left by a gradus before it; those of another
+  uid it does not touch.
+- **Docker's CLI**, through `internal/docker`, runs the container and each
+  `docker exec` of the bridge: no client of Docker's API, no dependency.
+
+What the build chose besides, on the same day:
+
+- **gradus learns that a container ended by itself by `docker wait`**, one
+  process of docker for each container, which gives its exit code as soon
+  as it ends. Rejected: `docker inspect` asked again and again, late and a
+  load on the daemon; `docker events`, one stream for every container, to
+  parse and to keep. A container gradus stops is no crash.
+- **`docker run --pull never`**: the image is gradus's own build, which no
+  registry has; a missing image would be asked of Docker Hub otherwise.
+- **`workspace/` is made by gradus, 0755, and mounted by `--mount`**, which
+  refuses a folder that is not there, where `-v` would make it as root; its
+  path is quoted as `--mount` reads it, CSV.
+- **The container runs once code-server answers its `/healthz` through the
+  bridge**; one that has not in 60 seconds has crashed, and is removed.
+- **A container is removed by `docker rm --force`**: code-server keeps
+  nothing to save, the editor writes the lesson's code into `workspace/` as
+  it goes. 1.5 seconds for it, and docker's three of `StopDelay` after, keep
+  it inside the five seconds of gradus's stop. One stopped while its
+  `docker run` runs is removed by its name at once, while `docker run` is
+  interrupted, and again once that has returned, for one the daemon made
+  meanwhile: a `docker run` that ignored its interrupt and was killed at
+  `StopDelay` still ends inside the five seconds.
+- **Every question to the daemon has its time**: the look for containers a
+  gradus before left, their removal, the volume of the cache and the logs of
+  a crash `docker.Timeout`, ten seconds, as a probe of Docker has; `docker
+  run` thirty, since it makes the container's layer and its mounts. A
+  daemon that does not answer in it is a crash that says so, which
+  «Перезапустить» starts again, not a container starting for ever; a stop
+  ends the waits of a start at once.
+- **Docker's own init, `docker run --init`, is the container's first
+  process**: code-server, a program of Node, reaps no process but its own,
+  and a process a shell of the terminal leaves behind, or one of a command
+  killed by its time, stayed a zombie under it as long as the container. The
+  init comes with Docker, and the image and its hash do not change.
+  Rejected: `dumb-init` of the base in the image's start script, which
+  changes the image's files, and so a build on every learner's machine.
+- **The bridge keeps up to six relays of a container**, none longer than 90
+  seconds unused: a browser opens six connections to an origin, and each
+  relay is a process of about 45 MB in the container.
+- **A request of `/ide/` with a foreign `Host` is refused 421**, as on all
+  of gradus's paths, not 403 as the probe's proxy refused it; an upgrade to
+  a WebSocket needs an `Origin` that is exactly `http://` and the request's
+  `Host`.
+- **The bridge adds two headers to code-server's answers, and changes none
+  of its own**: `Content-Security-Policy: frame-ancestors 'self'`, a second
+  policy beside code-server's, and `X-Frame-Options: SAMEORIGIN` where
+  code-server gives none. code-server says nothing of who may frame it, so
+  any site could frame the IDE at 127.0.0.1 and lead the learner's clicks
+  into its terminal. A browser holds to every policy it is given, so the
+  `sandbox` of a file of `workspace/` stays, and `'self'` is gradus's origin,
+  whose lesson's page frames the IDE: in Chromium, through Playwright, the
+  workbench and the webview of a preview of Markdown loaded in a frame of a
+  page of gradus's origin, and a page of another origin was refused the
+  frame by `frame-ancestors`.
+- **Refined by the orchestrator of the work, on the owner's leave, after
+  the review of the code**: a container is labelled `io.gradus.pid` too,
+  the pid of the gradus that started it, and a gradus that starts removes
+  only the containers of the label and its uid whose gradus is no longer
+  alive — a signal 0 to its pid finds none —, where the system can tell;
+  elsewhere, all of them, as before. Removing all of them removed the live
+  containers of a second gradus of the same user — one on another port, or
+  the tests of `cmd/gradus`, which run gradus beside the developer's own.
+  A pid that another process has taken since keeps its container until the
+  next start, which is accepted. Two gradus on one course meet on the
+  container's name: the second's `docker run` fails on it, and its IDE has
+  crashed, saying that another gradus of the user runs the course.

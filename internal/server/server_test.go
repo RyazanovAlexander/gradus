@@ -168,7 +168,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 		"assets/sub/b.js":  {Data: []byte("b")},
 		"secret.js":        {Data: []byte("secret")},
 	}
-	handler := handler(files, newTutor(t, context.Background(), &fake.Provider{}), testEnv())
+	handler := handler(files, newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE())
 	for address, contentType := range map[string]string{
 		"/assets/a.js":  "text/javascript; charset=utf-8",
 		"/assets/a.css": "text/css; charset=utf-8",
@@ -193,7 +193,7 @@ func TestNothingButTheFilesOfAssetsIsServed(t *testing.T) {
 }
 
 func TestABuildWithoutAPageIsNotFoundAtTheRoot(t *testing.T) {
-	response := getFrom(t, handler(fstest.MapFS{}, newTutor(t, context.Background(), &fake.Provider{}), testEnv()), http.MethodGet, "127.0.0.1:8158", "/")
+	response := getFrom(t, handler(fstest.MapFS{}, newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE()), http.MethodGet, "127.0.0.1:8158", "/")
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET / is %d, want 404", response.StatusCode)
 	}
@@ -269,7 +269,7 @@ func TestServeStopsWhenTheContextIsDone(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv()) }()
+	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), testIDE()) }()
 
 	response, err := http.Get(url)
 	if err != nil {
@@ -385,7 +385,7 @@ func TestServeReturnsAFailureToServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = listener.Close()
-	err = Serve(context.Background(), listener, newTutor(t, context.Background(), &fake.Provider{}), testEnv())
+	err = Serve(context.Background(), listener, newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE())
 	if err == nil || errors.Is(err, http.ErrServerClosed) {
 		t.Fatalf("Serve on a closed listener returned %v, want its failure", err)
 	}
@@ -394,5 +394,5 @@ func TestServeReturnsAFailureToServe(t *testing.T) {
 // testHandler is the handler of the embedded build over a folder of courses of the test's own.
 func testHandler(t *testing.T) http.Handler {
 	t.Helper()
-	return Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv())
+	return Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE())
 }

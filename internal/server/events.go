@@ -51,9 +51,15 @@ type (
 //     while it is written; it replaces what the page has of it.
 //   - quota — {"status", "windows": [{"name", "used", "resetsAt"}]}: the share of the learner's
 //     subscription that is used, the last gradus knows, then each new one.
+//   - ide — the state of the course's IDE, as GET /api/courses/{id}/ide gives it: when the page
+//     comes, then each new one, at most once in minInterval (watchIDE). It is here, not in a stream
+//     of its own, since a browser keeps six connections to an origin, and the IDE in its frame
+//     needs its own.
 //
-// The stream outlives the write timeout of the server: each write sets its own deadline.
-func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+// Each stream is a page of the course that is open, which keeps the course's container: once none
+// has been for its grace, the container stops (container.Manager.Hold). The stream outlives the
+// write timeout of the server: each write sets its own deadline.
+func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
 	var after int64
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		var err error
@@ -76,6 +82,10 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	if r.Method == http.MethodHead {
 		return
 	}
+	id := r.PathValue("id")
+	defer ide.Hold(id)()
+	ideStates, stopIDE := watchIDE(r.Context(), ide, id)
+	defer stopIDE()
 	for _, event := range watch.Backlog {
 		if stream.event(event) != nil {
 			return
@@ -95,6 +105,8 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 				return
 			}
 			err = stream.event(event)
+		case state := <-ideStates:
+			err = stream.send("ide", "", state)
 		case <-ticker.C:
 			err = stream.write(": ping\n\n")
 		case <-r.Context().Done():

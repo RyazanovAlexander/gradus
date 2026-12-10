@@ -1,0 +1,583 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/container"
+	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+)
+
+// fakeIDE is the IDE of the courses with no Docker: the state of a course is what the test sets,
+// the image built for one it has not; a start gives the state the test chose, and the bridge is the
+// transport the test gives.
+type fakeIDE struct {
+	mu        sync.Mutex
+	states    map[string]image.State
+	onStart   image.State
+	startErr  error
+	started   []string // "id workspace"
+	pages     map[string]int
+	transport http.RoundTripper
+	watchers  map[chan struct{}]struct{}
+	waitErr   error
+}
+
+func testIDE() *fakeIDE {
+	return &fakeIDE{
+		states:   map[string]image.State{},
+		onStart:  image.State{State: container.Starting, Image: testImage},
+		pages:    map[string]int{},
+		watchers: map[chan struct{}]struct{}{},
+	}
+}
+
+func (f *fakeIDE) State(_ context.Context, id string) image.State {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if state, ok := f.states[id]; ok {
+		return state
+	}
+	return image.State{State: image.Built, Image: testImage}
+}
+
+func (f *fakeIDE) Start(_ context.Context, id, workspace string) (image.State, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.started = append(f.started, id+" "+workspace)
+	return f.onStart, f.startErr
+}
+
+func (f *fakeIDE) Watch(string) (<-chan struct{}, func()) {
+	changed := make(chan struct{}, 1)
+	f.mu.Lock()
+	f.watchers[changed] = struct{}{}
+	f.mu.Unlock()
+	return changed, func() {
+		f.mu.Lock()
+		delete(f.watchers, changed)
+		f.mu.Unlock()
+	}
+}
+
+func (f *fakeIDE) Hold(id string) func() {
+	f.mu.Lock()
+	f.pages[id]++
+	f.mu.Unlock()
+	return func() {
+		f.mu.Lock()
+		f.pages[id]--
+		f.mu.Unlock()
+	}
+}
+
+func (f *fakeIDE) Transport(string) http.RoundTripper {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.transport
+}
+
+func (f *fakeIDE) Wait(context.Context) error {
+	return f.waitErr
+}
+
+// set changes the state of the course, and says so to the watchers, as many times as given.
+func (f *fakeIDE) set(id string, state image.State, times int) {
+	f.mu.Lock()
+	f.states[id] = state
+	f.mu.Unlock()
+	for range times {
+		f.mu.Lock()
+		for changed := range f.watchers {
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
+		}
+		f.mu.Unlock()
+	}
+}
+
+func (f *fakeIDE) pagesOf(id string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pages[id]
+}
+
+// withCourse is a handler of a tutor of the test's own with the IDE, and the id of a course made in
+// it.
+func withCourse(t *testing.T, ide IDE) (http.Handler, *course.Store, string) {
+	t.Helper()
+	tu := newTutor(t, context.Background(), &fake.Provider{})
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Handler(tu, testEnv(), ide), tu.Store(), created.ID
+}
+
+func ideStateOf(t *testing.T, data string) ideState {
+	t.Helper()
+	var state ideState
+	if err := json.Unmarshal([]byte(data), &state); err != nil {
+		t.Fatalf("%s: %v", data, err)
+	}
+	return state
+}
+
+func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
+	ide := testIDE()
+	handler, _, id := withCourse(t, ide)
+
+	var got ideState
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/ide"), http.StatusOK, &got)
+	if got.State.State != image.Built || got.Address != "" {
+		t.Errorf("with no container the IDE is %+v, want the image built and no address", got)
+	}
+
+	building := image.State{State: image.Building, Image: testImage, Step: &image.Step{N: 3, Of: 8, Name: "Go"}, Output: []string{"#7 [3/8] RUN …"}}
+	ide.set(id, building, 0)
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/ide"), http.StatusOK, &got)
+	if got.State.State != image.Building || got.Step == nil || got.Step.N != 3 || len(got.Output) != 1 || got.Address != "" {
+		t.Errorf("while the image builds the IDE is %+v, want the build's step and output, and no address", got)
+	}
+
+	for _, state := range []string{container.Starting, container.Running, container.Crashed} {
+		ide.set(id, image.State{State: state, Image: testImage}, 0)
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/ide"), http.StatusOK, &got)
+		if got.State.State != state || got.Address != "/ide/"+id+"/" {
+			t.Errorf("a container %s is %+v, want its address", state, got)
+		}
+	}
+
+	var failure map[string]string
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-10-120000-zzzz/ide"), http.StatusNotFound, &failure)
+}
+
+func TestTheIDEIsStartedByTheLessonsPage(t *testing.T) {
+	ide := testIDE()
+	handler, store, id := withCourse(t, ide)
+	path := "/api/courses/" + id + "/ide"
+
+	var got ideState
+	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusAccepted, &got)
+	if got.State.State != container.Starting || got.Address != "/ide/"+id+"/" {
+		t.Errorf("a start gave %+v, want starting with the address", got)
+	}
+	if want := id + " " + course.WorkspacePath(store.Folder(id)); len(ide.started) != 1 || ide.started[0] != want {
+		t.Errorf("the starts are %q, want %q", ide.started, want)
+	}
+
+	ide.onStart = image.State{State: container.Running, Image: testImage}
+	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusOK, &got)
+	if got.State.State != container.Running {
+		t.Errorf("a start of one running gave %+v", got)
+	}
+
+	// With no image to start from nothing starts, and the page is told the image's state.
+	for _, state := range []string{image.NotBuilt, image.Building, image.Failed, image.NoDocker, image.NoAccess} {
+		ide.onStart = image.State{State: state, Image: testImage}
+		got = ideState{}
+		answer(t, postTo(t, handler, path, `{}`, nil), http.StatusConflict, &got)
+		if got.State.State != state || got.Address != "" {
+			t.Errorf("a start with the image %s gave %+v, want that state and no address", state, got)
+		}
+	}
+
+	ide.startErr = container.ErrStopping
+	var failure map[string]string
+	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusServiceUnavailable, &failure)
+	ide.startErr = errors.New("a fault")
+	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusInternalServerError, &failure)
+}
+
+func TestAStartOfTheIDEThatIsNotOneIsRefused(t *testing.T) {
+	ide := testIDE()
+	handler, _, id := withCourse(t, ide)
+	cases := []struct {
+		path, body string
+		header     map[string]string
+		status     int
+	}{
+		{"/api/courses/" + id + "/ide", `{}`, map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, http.StatusForbidden},
+		{"/api/courses/" + id + "/ide", ``, map[string]string{"Content-Type": "text/plain"}, http.StatusUnsupportedMediaType},
+		{"/api/courses/" + id + "/ide", `{"now": true}`, nil, http.StatusBadRequest},
+		{"/api/courses/2026-12-10-120000-zzzz/ide", `{}`, nil, http.StatusNotFound},
+	}
+	for _, c := range cases {
+		response := postTo(t, handler, c.path, c.body, c.header)
+		if response.StatusCode != c.status {
+			t.Errorf("%s %q %v: the answer is %d, want %d", c.path, c.body, c.header, response.StatusCode, c.status)
+		}
+	}
+	if len(ide.started) != 0 {
+		t.Errorf("a refused request started %q", ide.started)
+	}
+}
+
+func TestTheStreamOfACourseHoldsItsIDEAndGivesItsState(t *testing.T) {
+	saved := minInterval
+	minInterval = 50 * time.Millisecond
+	t.Cleanup(func() { minInterval = saved })
+
+	ide := testIDE()
+	addr, tu, _, _ := liveWith(t, &fake.Provider{}, ide)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.ID
+	s := watch(t, addr, id, nil)
+	first := nextIDE(t, s)
+	if first.State.State != image.Built || first.Address != "" {
+		t.Errorf("the stream's first state of the IDE is %+v, want the image built", first)
+	}
+	if pages := ide.pagesOf(id); pages != 1 {
+		t.Errorf("with a stream open the course has %d pages, want 1", pages)
+	}
+	second := watch(t, addr, id, nil)
+	nextIDE(t, second)
+	if pages := ide.pagesOf(id); pages != 2 {
+		t.Errorf("with two streams open the course has %d pages, want 2", pages)
+	}
+
+	// The same state again is not sent; a new one is.
+	ide.set(id, image.State{State: image.Built, Image: testImage}, 3)
+	ide.set(id, image.State{State: container.Running, Image: testImage}, 1)
+	if got := nextIDE(t, s); got.State.State != container.Running || got.Address != "/ide/"+id+"/" {
+		t.Errorf("the next state is %+v, want the container running", got)
+	}
+
+	_ = second.response.Body.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for ide.pagesOf(id) != 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if pages := ide.pagesOf(id); pages != 1 {
+		t.Errorf("a stream closed leaves %d pages, want 1", pages)
+	}
+}
+
+func TestTheStateOfTheIDEComesAtMostOnceInTheInterval(t *testing.T) {
+	saved := minInterval
+	minInterval = 300 * time.Millisecond
+	t.Cleanup(func() { minInterval = saved })
+
+	ide := testIDE()
+	addr, tu, _, _ := liveWith(t, &fake.Provider{}, ide)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := watch(t, addr, created.ID, nil)
+	nextIDE(t, s)
+	began := time.Now()
+	for i := 1; i <= 50; i++ {
+		ide.set(created.ID, image.State{State: image.Building, Image: testImage, Output: []string{strings.Repeat("x", i)}}, 1)
+	}
+	var got []ideState
+	for {
+		state := nextIDE(t, s)
+		got = append(got, state)
+		if len(state.Output) == 1 && len(state.Output[0]) == 50 {
+			break
+		}
+	}
+	if len(got) > 2 {
+		t.Errorf("fifty changes at once gave %d states, want at most two", len(got))
+	}
+	if elapsed := time.Since(began); len(got) == 2 && elapsed < minInterval {
+		t.Errorf("two states came %v apart, want at least %v", elapsed, minInterval)
+	}
+}
+
+// nextIDE is the next state of the IDE the stream gives.
+func nextIDE(t *testing.T, s *stream) ideState {
+	t.Helper()
+	select {
+	case event, ok := <-s.ides:
+		if !ok {
+			t.Fatal("the stream ended")
+		}
+		return ideStateOf(t, event.data)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream gave no state of the IDE for 5 s")
+		return ideState{}
+	}
+}
+
+func TestAStopWaitsForTheContainers(t *testing.T) {
+	listener, err := Listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ide := testIDE()
+	ide.waitErr = errors.New("the containers of the courses did not stop")
+	served := make(chan error, 1)
+	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide) }()
+	cancel()
+	select {
+	case err := <-served:
+		if err == nil || !strings.Contains(err.Error(), "did not stop") {
+			t.Errorf("the stop says %v, want the containers that did not stop", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve did not return")
+	}
+}
+
+// codeServer is a server that answers as code-server would, for the bridge: a request with what it
+// was sent, under code-server's own headers of a file, and a WebSocket that echoes each line.
+func codeServer(t *testing.T) (http.RoundTripper, *httptest.Server) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "websocket" {
+			conn, buf, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				return
+			}
+			defer func() { _ = conn.Close() }()
+			_, _ = buf.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+			_ = buf.Flush()
+			for {
+				line, err := buf.ReadString('\n')
+				if err != nil {
+					return
+				}
+				_, _ = buf.WriteString(line)
+				_ = buf.Flush()
+			}
+		}
+		if r.URL.Path == "/slow" {
+			w.Header().Set("X-Frame-Options", "DENY")
+			_, _ = io.WriteString(w, "first ")
+			_ = http.NewResponseController(w).Flush()
+			time.Sleep(3 * writeTimeoutOfTest)
+			_, _ = io.WriteString(w, "last")
+			return
+		}
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Type", "text/html")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"path": r.URL.Path, "rawPath": r.URL.RawPath, "query": r.URL.RawQuery, "host": r.Host, "method": r.Method,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	// The fake dialer: every connection of the bridge goes to the server, whatever address it is for.
+	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", srv.Listener.Addr().String())
+	}}
+	t.Cleanup(transport.CloseIdleConnections)
+	return transport, srv
+}
+
+func TestTheBridgePassesCodeServerAsItIs(t *testing.T) {
+	ide := testIDE()
+	ide.transport, _ = codeServer(t)
+	handler, _, id := withCourse(t, ide)
+
+	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/"+id+"/vscode-remote-resource?path=/workspace/x.html")
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("the bridge is %d", response.StatusCode)
+	}
+	// code-server's headers, not gradus's: a file of workspace/ keeps its sandbox, and the
+	// workbench is not refused its frame.
+	// code-server's policy as it gave it, and the bridge's beside it: no site but gradus frames the
+	// IDE.
+	if got := response.Header.Values("Content-Security-Policy"); !slices.Equal(got, []string{"default-src 'none'; sandbox", "frame-ancestors 'self'"}) {
+		t.Errorf("Content-Security-Policy is %q, want code-server's and frame-ancestors 'self'", got)
+	}
+	if got := response.Header.Get("X-Frame-Options"); got != "SAMEORIGIN" {
+		t.Errorf("X-Frame-Options is %q, want SAMEORIGIN", got)
+	}
+	if got := response.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options is %q", got)
+	}
+	if got := response.Header.Get("Cache-Control"); got != "" {
+		t.Errorf("gradus's own Cache-Control, %q, is on code-server's answer", got)
+	}
+	var sent map[string]string
+	if err := json.NewDecoder(response.Body).Decode(&sent); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"path": "/vscode-remote-resource", "rawPath": "", "query": "path=/workspace/x.html", "host": "127.0.0.1:8158", "method": "GET"}
+	if fmt.Sprint(sent) != fmt.Sprint(want) {
+		t.Errorf("code-server was sent %v, want %v", sent, want)
+	}
+
+	// An escaped path stays escaped.
+	response = getFrom(t, handler, http.MethodGet, "localhost:8158", "/ide/"+id+"/a%2Fb/c")
+	sent = map[string]string{}
+	if err := json.NewDecoder(response.Body).Decode(&sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent["path"] != "/a/b/c" || sent["rawPath"] != "/a%2Fb/c" || sent["host"] != "localhost:8158" {
+		t.Errorf("an escaped path reached code-server as %v", sent)
+	}
+
+	// The course's address with no slash is sent to the one with it, whose relative addresses work.
+	response = getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/"+id+"?folder=/workspace")
+	if response.StatusCode != http.StatusPermanentRedirect || response.Header.Get("Location") != "/ide/"+id+"/?folder=/workspace" {
+		t.Errorf("/ide/{id} is %d to %q", response.StatusCode, response.Header.Get("Location"))
+	}
+}
+
+func TestTheBridgeChecksTheHostAndTheSite(t *testing.T) {
+	ide := testIDE()
+	ide.transport, _ = codeServer(t)
+	handler, _, id := withCourse(t, ide)
+
+	for _, host := range []string{"evil.example:8158", "evil.example", "10.0.0.1:8158"} {
+		if got := getFrom(t, handler, http.MethodGet, host, "/ide/"+id+"/").StatusCode; got != http.StatusMisdirectedRequest {
+			t.Errorf("the bridge at host %q is %d, want 421", host, got)
+		}
+	}
+	request := httptest.NewRequest(http.MethodPost, "/ide/"+id+"/mint-key", strings.NewReader("{}"))
+	request.Host = "127.0.0.1:8158"
+	request.Header.Set("Sec-Fetch-Site", "cross-site")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusForbidden {
+		t.Errorf("a POST of another site through the bridge is %d, want 403", recorder.Code)
+	}
+}
+
+func TestTheBridgeOfNoCourseOrOfNoContainerIsRefused(t *testing.T) {
+	ide := testIDE()
+	handler, _, id := withCourse(t, ide)
+	if got := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/2026-12-10-120000-zzzz/").StatusCode; got != http.StatusNotFound {
+		t.Errorf("the bridge of no course is %d, want 404", got)
+	}
+	if got := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/../api/courses").StatusCode; got != http.StatusNotFound {
+		t.Errorf("the bridge of .. is %d, want 404", got)
+	}
+	if got := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/"+id+"/").StatusCode; got != http.StatusServiceUnavailable {
+		t.Errorf("the bridge of a course with no container is %d, want 503", got)
+	}
+	// A container whose code-server does not answer.
+	ide.transport = &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+		return nil, errors.New("no relay")
+	}}
+	if got := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/ide/"+id+"/").StatusCode; got != http.StatusBadGateway {
+		t.Errorf("the bridge to a code-server that does not answer is %d, want 502", got)
+	}
+}
+
+// upgrade asks gradus at addr for a WebSocket of the course's IDE with the origin, none if empty,
+// and gives the connection and the answer.
+func upgrade(t *testing.T, addr, id, origin string) (net.Conn, *bufio.Reader, *http.Response) {
+	t.Helper()
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	request := "GET /ide/" + id + "/?reconnectionToken=1 HTTP/1.1\r\nHost: " + addr + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+	if origin != "" {
+		request += "Origin: " + origin + "\r\n"
+	}
+	if _, err := io.WriteString(conn, request+"\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(conn)
+	response, err := http.ReadResponse(reader, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return conn, reader, response
+}
+
+func TestAWebSocketOfTheIDEComesOnlyFromGradusAndOutlivesTheWriteTimeout(t *testing.T) {
+	saved := writeTimeout
+	writeTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { writeTimeout = saved })
+
+	ide := testIDE()
+	ide.transport, _ = codeServer(t)
+	addr, tu, _, _ := liveWith(t, &fake.Provider{}, ide)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(addr)
+	for _, origin := range []string{"", "null", "http://127.0.0.1:1", "https://" + addr, "http://evil.example:" + port} {
+		if _, _, response := upgrade(t, addr, created.ID, origin); response.StatusCode != http.StatusForbidden {
+			t.Errorf("a WebSocket with the Origin %q is %d, want 403", origin, response.StatusCode)
+		}
+	}
+
+	conn, reader, response := upgrade(t, addr, created.ID, "http://"+addr)
+	if response.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("a WebSocket of gradus's own page is %d, want 101", response.StatusCode)
+	}
+	for range 3 {
+		if _, err := io.WriteString(conn, "ping\n"); err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if line, err := reader.ReadString('\n'); err != nil || line != "ping\n" {
+			t.Fatalf("the WebSocket gave %q, %v", line, err)
+		}
+		// Past the write timeout of the server, which a connection taken over no longer has.
+		time.Sleep(2 * writeTimeout)
+	}
+}
+
+func TestAConnectionUpgradeIsAnUpgrade(t *testing.T) {
+	cases := map[string]bool{"keep-alive, Upgrade": true, "upgrade": true, "keep-alive": false, "": false}
+	for value, want := range cases {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if value != "" {
+			r.Header.Set("Connection", value)
+		}
+		if got := isUpgrade(r); got != want {
+			t.Errorf("Connection: %q is an upgrade: %v, want %v", value, got, want)
+		}
+	}
+}
+
+// writeTimeoutOfTest is the server's write timeout in the test of a slow answer.
+const writeTimeoutOfTest = 100 * time.Millisecond
+
+func TestASlowAnswerOfTheIDEOutlivesTheTimeoutsOfTheServer(t *testing.T) {
+	saved := writeTimeout
+	writeTimeout = writeTimeoutOfTest
+	t.Cleanup(func() { writeTimeout = saved })
+
+	ide := testIDE()
+	ide.transport, _ = codeServer(t)
+	addr, tu, _, _ := liveWith(t, &fake.Provider{}, ide)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.Get("http://" + addr + "/ide/" + created.ID + "/slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil || string(body) != "first last" {
+		t.Errorf("an answer slower than the write timeout came as %q, %v", body, err)
+	}
+	// code-server's own word on its frame stays as it is.
+	if got := response.Header.Values("X-Frame-Options"); !slices.Equal(got, []string{"DENY"}) {
+		t.Errorf("X-Frame-Options is %q, want code-server's", got)
+	}
+}

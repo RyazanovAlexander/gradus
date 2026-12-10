@@ -250,13 +250,15 @@ jobs:
           date --utc > "$RUNNER_TEMP/devcontainer-built"
 
   # The image of a course's container (DECISIONS.md, entry 35), built by gradus's own Builder with
-  # the runner's Docker, and a container of it checked: `just ci-image`'s command, the tests of the
-  # build tag docker. The job Checks runs in the toolchain stage, which has no Docker. The build
-  # pulls the base and downloads Go, gopls, the Go extension and Debian's gcc, a few minutes, so it
-  # runs once for each content of what the image is built from, of the packages that build it and of
-  # this workflow: a build that passed leaves a mark in the cache under their hash, and a run that
-  # finds the mark builds nothing, as the job Dev container does. GitHub drops an entry unused for a
-  # week, so the image is also built again from time to time, which shows a download that has gone.
+  # the runner's Docker, a container of it checked, and the container of a course run behind
+  # gradus's own server, with its bridge: `just ci-image`'s command, the tests of the build tag
+  # docker. The job Checks runs in the toolchain stage, which has no Docker. The build pulls the base
+  # and downloads Go, gopls, the Go extension and Debian's gcc, a few minutes, so it runs once for
+  # each content of what the image is built from, of the packages that build it, run its container
+  # and serve its bridge, and of this workflow: a build that passed leaves a mark in the cache under
+  # their hash, and a run that finds the mark builds nothing, as the job Dev container does. GitHub
+  # drops an entry unused for a week, so the image is also built again from time to time, which
+  # shows a download that has gone.
   image:
     name: Course image
     runs-on: ubuntu-24.04
@@ -271,7 +273,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/image-built
-          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
 
       # The Go the tests run with: go.dev's archive by the ARG GO_VERSION of
       # .devcontainer/Dockerfile, checked against its ARG GO_SHA256_AMD64 — the runner is X64 —,
@@ -301,7 +303,7 @@ jobs:
       - name: Build and check the image
         if: steps.built.outputs.cache-hit != 'true'
         run: |
-          go test -tags docker -count=1 -timeout 30m ./internal/docker/... ./internal/image/...
+          go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...
           date --utc > "$RUNNER_TEMP/image-built"
 
   # The coverage of the tests to Codecov, by OIDC, with no secret; codecov/patch, which Codecov

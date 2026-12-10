@@ -23,10 +23,10 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
 // one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
-// the next lesson and to watch what happens in it; the page of the list, «Мои курсы», at
-// /courses; and, by routeCourse, the course's route, the files of its open lesson and its three
-// pages.
-func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
+// the next lesson and to watch what happens in it, the state of its IDE among it; the page of the
+// list of courses at /courses; and, by routeCourse, the course's route, the files of its open
+// lesson and its three pages.
+func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor, ide IDE) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
 		if err != nil {
@@ -71,7 +71,7 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu)
+		streamEvents(w, r, tu, ide)
 	})
 	routeCourse(mux, files, tu)
 }
@@ -179,11 +179,11 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 }
 
 // confirmFinish takes {"tool": n}, the proposal of the finish by the seq of the call of its tool,
-// writes that the learner confirmed it — «Подтвердить финиш» —, which calls no model (DECISIONS.md,
-// entry 34), and answers 201 with the entry. A body that names no proposal shown is refused, 400; a
-// proposal not the latest shown, one confirmed already, one made before the latest goal confirmed,
-// and any while the tutor answers, 409 — the first three with the word `why` that names which
-// (finishRefusals) —; a refusal is not written.
+// writes that the learner confirmed it — the button that confirms the finish —, which calls no
+// model (DECISIONS.md, entry 34), and answers 201 with the entry. A body that names no proposal
+// shown is refused, 400; a proposal not the latest shown, one confirmed already, one made before
+// the latest goal confirmed, and any while the tutor answers, 409 — the first three with the word
+// `why` that names which (finishRefusals) —; a refusal is not written.
 func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct {
 		Tool *int64 `json:"tool"`
@@ -204,11 +204,11 @@ func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
-// askLesson takes {}, writes that the learner asked for the next lesson — «Продолжить урок» with
-// no lesson open —, which calls the model to open one (DECISIONS.md, entry 32), and answers 201
-// with the entry. Before the goal is confirmed, while a lesson is open and while the tutor answers,
-// it is refused, 409, and not written. The body is JSON though it says nothing: a page of another
-// site cannot send JSON without a preflight (readJSON).
+// askLesson takes {}, writes that the learner asked for the next lesson — the button that goes on
+// with the course, with no lesson open —, which calls the model to open one (DECISIONS.md, entry
+// 32), and answers 201 with the entry. Before the goal is confirmed, while a lesson is open and
+// while the tutor answers, it is refused, 409, and not written. The body is JSON though it says
+// nothing: a page of another site cannot send JSON without a preflight (readJSON).
 func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
@@ -223,11 +223,11 @@ func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 }
 
 // actOnLesson takes {"lesson": n}, the open lesson by the seq of the call of the tool that opened
-// it, and writes that the learner handed in its solution — «Проверить», with the snapshot of its
-// folder — or skipped it — «Пропустить» —, which calls the model (DECISIONS.md, entry 32), and
-// answers 201 with the entry. A lesson not named is refused, 400; with no lesson open, on another lesson — a
-// page left open while the lesson was replaced —, with a folder that cannot be read and while the
-// tutor answers, it is refused, 409, and not written.
+// it, and writes that the learner handed in its solution — the button that checks it, with the
+// snapshot of its folder — or skipped it — the button that skips it —, which calls the model
+// (DECISIONS.md, entry 32), and answers 201 with the entry. A lesson not named is refused, 400; with
+// no lesson open, on another lesson — a page left open while the lesson was replaced —, with a
+// folder that cannot be read and while the tutor answers, it is refused, 409, and not written.
 func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64) (journal.Entry, error)) {
 	var body struct {
 		Lesson int64 `json:"lesson"`

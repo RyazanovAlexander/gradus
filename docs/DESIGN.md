@@ -155,10 +155,12 @@ default, or through an API (entry 27 of the decision log).
                                                            go test -race, go vet
 ```
 
-The IDE and its container are entry 35's: the image and its build are built
-(`internal/image`), the container is not yet. Until it is, the
-learner edits `workspace/` in their own editor and each command runs in a
-sandbox of the OS on the machine (entry 31).
+The IDE and its container are entry 35's: the image and its build
+(`internal/image`) and the course's container with the bridge of `/ide/`
+(`internal/container`) are built; the lesson's screen with the IDE and the
+model's commands in the container are not yet. Until they are, the learner
+edits `workspace/` in their own editor and each command runs in a sandbox
+of the OS on the machine (entry 31).
 
 The agent loop is the only place where the model runs.
 
@@ -227,12 +229,18 @@ The agent loop is the only place where the model runs.
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
   the learner's home. gradus serves it under `/ide/` of its own origin,
   through `docker exec` to code-server's socket in the container, and
-  checks `Host` and, on an upgrade to a WebSocket, `Origin`. Its terminal
-  is the learner's own, inside the same boundary; Copilot is cut out of the
-  image and its AI features are off. It is the only editor: the learner's
-  own is neither a choice nor a fallback. Until it is built, the learner
-  writes in their own editor, and the lesson's page says where the task's
-  files lie (entry 31).
+  checks `Host` and, on an upgrade to a WebSocket, `Origin`; no site but
+  gradus may frame it (`frame-ancestors 'self'`). The lesson's
+  page starts the course's container (`POST /api/courses/{id}/ide`), which
+  stays while a page of the course is open — a stream of its events — and
+  stops a minute after the last one goes, and when gradus stops; its state,
+  from the image's build to the container starting, running or fallen, is
+  given at that address and in the stream of the course's events. Its
+  terminal is the learner's own, inside the same boundary; Copilot is cut
+  out of the image and its AI features are off. It is the only editor: the
+  learner's own is neither a choice nor a fallback. Until the lesson's
+  screen holds it, the learner writes in their own editor, and the lesson's
+  page says where the task's files lie (entry 31).
 - For subjects without code, the interface also holds the working area (a
   text editor).
 
@@ -303,7 +311,7 @@ The agent loop is the only place where the model runs.
   and its own temporary folders writable, nothing of the learner's home
   (entry 35 of the decision log). `write_file` refuses paths under
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
-  on. Until the container is built, each command runs on the learner's
+  on. Until the commands run in the container, each runs on the learner's
   machine in a sandbox of the OS — Landlock with a seccomp filter on Linux,
   `sandbox-exec` on macOS — with an environment of gradus's own and no
   download, that lets it write only in the workspace and a cache of gradus's
@@ -363,12 +371,12 @@ The agent loop is the only place where the model runs.
   ready and gradus releases none. Its builds and module cache go to a
   volume of Docker's that gradus names by the learner's uid; the home of
   the container, with the IDE's own state, is a tmpfs, lost when the
-  container stops. Until it is built, the toolchain is installed on the
-  machine (for Go: `go test -race`, `go vet`), and its builds, temporary
-  files and module cache go to gradus's own cache, `~/.cache/gradus` on
-  Linux and `~/Library/Caches/gradus` on macOS, which may be deleted at any
-  time (entry 31). A task of Go uses the standard library alone for now:
-  the commands download no module (entry 32).
+  container stops. Until the model's commands run in it, the toolchain is
+  installed on the machine (for Go: `go test -race`, `go vet`), and its
+  builds, temporary files and module cache go to gradus's own cache,
+  `~/.cache/gradus` on Linux and `~/Library/Caches/gradus` on macOS, which
+  may be deleted at any time (entry 31). A task of Go uses the standard
+  library alone for now: the commands download no module (entry 32).
 
 ## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
 
@@ -463,7 +471,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
-| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build are built, `internal/image`, the container not yet | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, the screen not yet | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
@@ -479,11 +487,11 @@ compared with the interface mockup in (entries 24 and 26 of the decision
 log), gopls, Claude Code, the GitHub CLI and Docker at pinned versions. It is
 the developer's environment, not part of the product: a learner needs no dev
 container. When gradus runs inside it, the dev container is the learner's
-machine: once the container of a course is built (entry 35), gradus builds
-its image and starts it through the dev container's own Docker, below, and
-the lesson's IDE and the model's commands run there; until then its Go is
-the subject's toolchain, and the model's commands run in the sandbox of
-entry 31 there too. Entry 31 checked that sandbox under Docker's seccomp
+machine: gradus builds the image of a course's container and starts the
+container through the dev container's own Docker, below, and the lesson's
+IDE runs there (entry 35); until the model's commands run there too, its Go
+is the subject's toolchain, and the model's commands run in the sandbox of
+entry 31 there. Entry 31 checked that sandbox under Docker's seccomp
 profile; the dev container has been privileged since entry 35, so Docker
 applies no profile of its own, and the sandbox has not been checked again
 in it.
