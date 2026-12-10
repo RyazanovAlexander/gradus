@@ -1,8 +1,8 @@
 /*
- * The look of «Мои курсы»: the styles of draft/mockup/CourseList.dc.html and, with no course, of
- * draft/mockup/Courses.dc.html, value for value, with the colours of frame.css. Where gradus departs
- * from them by the owner's decision: one grid of cards, each a link, with no pinning, no menu and no
- * sections; the icon of a card by where the course is.
+ * The look of the list of the courses: the styles of draft/mockup/CourseList.dc.html and, with no
+ * course, of draft/mockup/Courses.dc.html, value for value, with the colours of frame.css. Where
+ * gradus departs from them by the owner's decision: one grid of cards, each a link, with no
+ * pinning, no menu and no sections; the icon of a card by where the course is.
  */
 
 .courses {

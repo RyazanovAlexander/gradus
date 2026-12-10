@@ -213,7 +213,7 @@ body {
     color: var(--text-secondary);
 }
 
-/* «Недавние» with courses: each a line of its own, the course open lit. */
+/* The recent courses, when there are any: each a line of its own, the course open lit. */
 .recent-listed {
     gap: 4px;
     padding: 0;

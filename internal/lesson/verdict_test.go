@@ -455,7 +455,7 @@ func TestAllIsInTheOrderOfTheCalls(t *testing.T) {
 	if open, ok := l.Open(); !ok || open.Seq != 5 {
 		t.Errorf("the open lesson is %+v, %v", open, ok)
 	}
-	// A verdict «верно» on the open one closes it: no lesson is left open.
+	// A verdict that the solution is right on the open one closes it: no lesson is left open.
 	l = project(t, ordered(t, entries, entry{name: VerdictName, input: verdict(true)}, entry{tool: 8, text: kept("b", true)}))
 	if got, want := history(l), []string{"4 a replaced:", "5 b right: true/judged"}; !reflect.DeepEqual(got, want) || isOpen(l) {
 		t.Errorf("the history is %q, want %q; open: %v", got, want, isOpen(l))

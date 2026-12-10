@@ -471,8 +471,9 @@ test('the tutor counts the turns of the learner of each course, not the messages
 });
 
 test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
-    // After the mockup's lesson and the question in it, eight turns: its check, «Утечки горутин»,
-    // «Проектирование под ограничения», the first proposal, the short lesson and its check.
+    // After the mockup's lesson and the question in it, eight turns: its check, the lesson on
+    // goroutine leaks, the lesson on design under constraints, the first proposal, the short lesson
+    // and its check.
     const finish = TURNS.slice(12);
     assert.equal(finish.length, 8);
     assert.deepEqual(finish[0].calls[0].input.dir, 'memory-race');

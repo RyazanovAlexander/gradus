@@ -1,18 +1,20 @@
-// «Мои курсы», the list of the courses, as the interface mockup draws it: with courses, in
-// draft/mockup/CourseList.dc.html — the title, «Новый курс» and a card for each course, those changed
-// last first; with none, in draft/mockup/Courses.dc.html — what a course is and «Новый курс».
+// The list of the courses, as the interface mockup draws it: with courses, in
+// draft/mockup/CourseList.dc.html — the title, the button of a new course and a card for each
+// course, those changed last first; with none, in draft/mockup/Courses.dc.html — what a course is
+// and the button of a new course.
 //
-// Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entry 26): «Новый курс»
-// leads to the start screen, whose request creates a course (entry 28), while there is no dialog «Новый
-// курс»; there is no pinning, no search, no sorting and no menu of a course, so the courses are one
-// grid with no sections; a card's second line and its icon say where the course is — the node of its
-// open lesson, «Вы здесь: «…»», as the mockup has it; between lessons, «Следующий урок — по
-// маршруту»; its route before the first lesson, «Вы ещё не начинали»; or its goal still settled in
-// its chat, «Цель уточняется в чате»; at the finish of its goal confirmed last, with no lesson open,
-// «Финиш достигнут · 9 декабря», as draft/mockup/FinishList.dc.html draws it (entry 34) — with one
-// open, «Вы здесь: «…»» all the same; a card opens the course where it opens (entry 32); the
-// points of the list with no course promise practice in the learner's own editor (entry 31) and a
-// check by running where it can be run (entry 32).
+// Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entry 26): the button
+// of a new course leads to the start screen, whose request creates a course (entry 28), while there
+// is no dialog of a new course; there is no pinning, no search, no sorting and no menu of a course,
+// so the courses are one grid with no sections; a card's second line and its icon say where the
+// course is — the node of its open lesson, named as where the learner is, as the mockup has it;
+// between lessons, that the next lesson follows the route; its route before the first lesson, that
+// the learner has not begun yet; or its goal still settled in its chat, that the goal is being
+// settled in the chat; at the finish of its goal confirmed last, with no lesson open, that the
+// finish is reached and on which day, as draft/mockup/FinishList.dc.html draws it (entry 34) — with
+// one open, the node where the learner is all the same; a card opens the course where it opens
+// (entry 32); the points of the list with no course promise practice in the learner's own editor
+// (entry 31) and a check by running where it can be run (entry 32).
 import { type ReactNode, useEffect, useState } from 'react';
 
 import './courses.css';
@@ -114,7 +116,7 @@ function Card({ course }: { course: ListedCourse }) {
     );
 }
 
-/** «Мои курсы» with no course: what a course is, and «Новый курс». */
+/** The list of the courses with no course: what a course is, and the button of a new course. */
 function NoCourse() {
     return (
         <main className="courses">

@@ -142,6 +142,11 @@ lesson and proposes the finish, which leaves what differs in
 - **No secrets in the repository.** A learner's API key comes from an
   environment variable gradus names, never from a committed file, and gradus
   passes it to its adapter explicitly; an engine is given none.
+- **Comments in code are in English only.** A label of the interface is
+  described by what it means, not quoted: "the action that continues the
+  lesson", not the label itself. Russian stays in the strings of the
+  interface, in the tests of those strings and in the documents that already
+  hold it.
 
 ## Finishing a task
 

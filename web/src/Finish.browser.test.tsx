@@ -1,7 +1,7 @@
 // The finish of a course in Chromium (DECISIONS.md, entry 34): the card of a proposal in the chat —
-// the route it counts and names, «Подтвердить финиш», which calls no model, «Ещё не готов», a
-// proposal replaced and the finish reached —, and the card of the finish on the course's page. The
-// stream and the server are the test's own.
+// the route it counts and names, the confirmation of the finish, which calls no model, the button
+// for a learner not ready yet, a proposal replaced and the finish reached —, and the card of the
+// finish on the course's page. The stream and the server are the test's own.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

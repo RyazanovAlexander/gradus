@@ -33,17 +33,17 @@ export function unproven(nodes: RouteNode[]): Unproven[] {
 
 const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
 
-/** The day of the finish as «Мои курсы» says it: «9 декабря». */
+/** The day of the finish as the list of the courses says it: the day and the month's name. */
 export function finishDay(at: string): string {
     return day.format(new Date(at));
 }
 
-/** The day of the finish with its year, as the course's page says it: «9 декабря 2026». */
+/** The day of the finish with its year, as the course's page says it: the day, the month's name and the year. */
 export function finishDate(at: string): string {
     return `${finishDay(at)} ${new Date(at).getFullYear()}`;
 }
 
-/** The day and the time of the finish, as the card in the chat says it: «9 декабря 2026, 18:40». */
+/** The day and the time of the finish, as the card in the chat says it: the date with its year, then the time. */
 export function finishTime(at: string): string {
     const when = new Date(at);
     const two = (n: number) => String(n).padStart(2, '0');

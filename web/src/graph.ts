@@ -24,9 +24,9 @@ const HEIGHT = 64;
 
 /**
  * How a node is drawn, from what the projection keeps of it: the current node — the open lesson's —
- * over all else, as the mockup draws «вы здесь»; then what is known of the learner on it, as gradus
- * gives it — «подтверждено делом», «проверено на глаз», «со слов» —, then where it came from, then
- * its size.
+ * over all else, as the mockup draws the node where the learner is; then what is known of the
+ * learner on it, as gradus gives it — proven by a run, checked by reading, known from the learner's
+ * words —, then where it came from, then its size.
  */
 export type Kind = 'current' | 'proven' | 'judged' | 'said' | 'added' | 'area' | 'ahead';
 

@@ -1,8 +1,8 @@
-// «Мои курсы» in Chromium, in the frame of the screens: the list of the courses — a card for each,
-// those changed last first, its icon and its second line by where the course is, leading where it
-// opens — and «Новый курс»; with no course, what a course is; and what it says when the courses
-// cannot be read. The look is that of draft/mockup/CourseList.dc.html and Courses.dc.html; the
-// comparison by snapshots, tools/screens/, holds the rest of it.
+// The list of the courses in Chromium, in the frame of the screens: a card for each course, those
+// changed last first, its icon and its second line by where the course is, leading where it opens,
+// and the button of a new course; with no course, what a course is; and what it says when the
+// courses cannot be read. The look is that of draft/mockup/CourseList.dc.html and Courses.dc.html;
+// the comparison by snapshots, tools/screens/, holds the rest of it.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';

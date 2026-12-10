@@ -129,10 +129,10 @@ const (
 )
 
 // Known is what is known of the learner on the node, from the last verdict on a lesson of it, if
-// there is one (entry 32): Proven, «подтверждено делом», for «верно» reached by running;
-// JudgedRight, «проверено на глаз», for «верно» reached by judging; nothing for «неверно». With no
-// verdict, SaidSo, «со слов», when the model marked the node so: a mark said never overrides a
-// verdict.
+// there is one (entry 32): Proven, proven by a run, for a verdict that the solution is right
+// reached by running; JudgedRight, checked by reading, for one reached by judging; nothing for a
+// verdict that it is wrong. With no verdict, SaidSo, known from the learner's words, when the model
+// marked the node so: a mark said never overrides a verdict.
 func Known(n Node, v Verdict, ok bool) string {
 	switch {
 	case !ok && n.Said:
@@ -359,8 +359,8 @@ func (g *Graph) apply(c change) ([]Node, error) {
 		removed[key] = true
 	}
 	// What the change gives names only nodes that stay; the rest no longer build on those removed.
-	// A node added from one removed keeps its from: it was added so, which the mark «добавлен»
-	// says (entry 32), and the key is never given again to another node.
+	// A node added from one removed keeps its from: it was added so, which the mark of a node
+	// added says (entry 32), and the key is never given again to another node.
 	gives := map[string]bool{}
 	for _, a := range c.Add {
 		gives[a.Node] = true

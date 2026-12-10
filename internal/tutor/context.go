@@ -70,7 +70,7 @@ func (c cut) index(seq int64) int {
 const pathsBudget = 300
 
 // lessonPaths are the files of the lessons, by their index, that an older lesson's line names, so
-// that read_file can read them (entry 33): those of its last «Проверить» whose text it held, or with
+// that read_file can read them (entry 33): those of its last check whose text it held, or with
 // none, those of the calls of write_file in it that did not fail.
 type lessonPaths struct {
 	checked map[int]checkedFiles
@@ -86,7 +86,7 @@ type checkedFiles struct {
 	more  int
 }
 
-// check keeps the files of the snapshot of a «Проверить» of the lesson i, in place of an earlier
+// check keeps the files of the snapshot of a check of the lesson i, in place of an earlier
 // one's.
 func (p lessonPaths) check(i int, snapshot workspace.Snapshot) {
 	files := checkedFiles{paths: []string{}, more: len(snapshot.Omitted) + snapshot.More}
@@ -150,7 +150,7 @@ func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) 
 // The journal is cut by the lessons of the projection of the lessons, always, the same way for
 // every provider (entry 33). The opening, before the first lesson, and the current lesson — the
 // open one or, with none open, the last one opened — are given whole. The three lessons before the
-// current one are given without their raw evidence: the text of the files of «Проверить», the
+// current one are given without their raw evidence: the text of the files of a check, the
 // content of write_file, the theory and the task of start_lesson, the output of run after its first
 // line and the text of read_file, each in its place a mark of gradus's that says how many bytes were
 // left out; a result that failed is given whole. An older lesson is a line of gradus's in the place
@@ -188,7 +188,7 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 	for _, entry := range entries {
 		switch entry.Type {
 		case lesson.TypeChecked:
-			// The files an older lesson's line names: those of its last «Проверить».
+			// The files an older lesson's line names: those of its last check.
 			var data lesson.Checked
 			if err := decode(entry, &data); err != nil {
 				return provider.Request{}, err

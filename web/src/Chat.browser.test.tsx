@@ -829,7 +829,7 @@ describe('Chat and the lessons', () => {
         expect(within(verdict).getByText('Вердикт · на глаз')).not.toBeNull();
         expect(getComputedStyle(within(verdict).getByText('Неверно')).color).toBe('rgb(255, 155, 143)');
         expect(within(verdict).queryByRole('list')).toBeNull();
-        // «Неверно» leaves the lesson open.
+        // A verdict that the solution is wrong leaves the lesson open.
         expect(within(screen.getByRole('region', { name: 'Урок' })).getByText('Урок · текущий узел')).not.toBeNull();
     });
 

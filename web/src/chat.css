@@ -2,8 +2,9 @@
  * The look of the course's chat: the styles of draft/mockup/Main.dc.html for its header, its column,
  * the cards of the widgets, the ready replies and its field, value for value, with the colours of
  * frame.css. What the mockup does not draw — a card before it is sent, a choice, a free text, the
- * marks of a draft of the goal but «черновик» — takes the same values. «Отправить» departs from it:
- * it is drawn muted while it has nothing to send, by the owner's decision, as «Начать курс» is.
+ * marks of a draft of the goal but the mark of a draft — takes the same values. The button that
+ * sends departs from it: it is drawn muted while it has nothing to send, by the owner's decision,
+ * as the start screen's button that starts the course is.
  */
 
 .chat {
@@ -229,7 +230,7 @@
     overflow-wrap: anywhere;
 }
 
-/* «Можно выбрать несколько», under the title of a choice of several. */
+/* The line that says several may be chosen, under the title of a choice of several. */
 .chat-card-hint {
     margin: -8px 0 0;
     font-size: 13px;
@@ -319,7 +320,7 @@
     opacity: 1;
 }
 
-/* The foot of a card: «Отправить ответы», or what was sent and «Изменить ответы». */
+/* The foot of a card: the button that sends the answers, or what was sent and the one that changes them. */
 .chat-card-foot {
     display: flex;
     flex-wrap: wrap;
@@ -348,7 +349,7 @@
     stroke-linejoin: round;
 }
 
-/* «Изменить ответы», «Отмена» and «Изменить»: outlined. */
+/* The buttons that change the answers, cancel the change and change the goal: outlined. */
 .chat-card-button {
     min-height: 44px;
     padding: 0 18px;
@@ -366,7 +367,7 @@
     cursor: default;
 }
 
-/* «Отправить ответы» and «Подтвердить и построить маршрут»: amber, muted while unavailable. */
+/* The buttons that send the answers and confirm the goal: amber, muted while unavailable. */
 .chat-card-send,
 .chat-goal-confirm {
     display: inline-flex;
@@ -394,7 +395,7 @@
     color: var(--text-secondary);
 }
 
-/* «Цель курса»: its title with the mark, the fields on the left and the finish on the right. */
+/* The card of the course's goal: its title with the mark, the fields on the left and the finish on the right. */
 .chat-goal-head {
     display: flex;
     flex-wrap: wrap;
@@ -493,9 +494,10 @@
 }
 
 /*
- * The card of a lesson, as draft/mockup/Course.dc.html draws it: «Урок · текущий узел» in amber over
- * the node's title, the theory and the task, and «Проверить», amber, and «Пропустить», outlined —
- * both muted until the check of a lesson is built. A lesson closed says so in the secondary colour.
+ * The card of a lesson, as draft/mockup/Course.dc.html draws it: the mark of the current node's
+ * lesson in amber over the node's title, the theory and the task, and the button that checks,
+ * amber, and the one that skips, outlined — both muted until the check of a lesson is built. A
+ * lesson closed says so in the secondary colour.
  */
 .chat-lesson {
     padding: 16px;
@@ -570,7 +572,7 @@
 
 /*
  * The card of a verdict, which the mockup does not draw (the owner's decision of 2026-12-08): its
- * mark as the lesson's, «Верно» in the amber of what was proven, «Неверно» in the red of the
+ * mark as the lesson's, a right one in the amber of what was proven, a wrong one in the red of the
  * mockup's FAIL, and the runs it rests on in the terminal's font.
  */
 .chat-verdict {
@@ -681,7 +683,7 @@
     border-radius: 22px;
 }
 
-/* «Весь разговор»: the way to the whole conversation, over the lesson's part of it. */
+/* The way to the whole conversation, over the lesson's part of it. */
 .chat-whole {
     align-self: flex-start;
     display: inline-flex;
@@ -696,7 +698,7 @@
     color: #ffd08a;
 }
 
-/* «Чат» hides the chat beside the lesson, and keeps it: what is typed in its field stays. */
+/* The switch of the chat hides the chat beside the lesson, and keeps it: what is typed in its field stays. */
 .chat-side[hidden] {
     display: none;
 }

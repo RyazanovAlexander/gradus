@@ -428,7 +428,7 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 }
 
 // TestAnOlderLessonNamesItsFolderAndFiles: the line of an older lesson names its folder and the paths
-// of its files, so that read_file can read them — those of its last «Проверить» whose text it held,
+// of its files, so that read_file can read them — those of its last check whose text it held,
 // or with none those written in it, each once as a snapshot writes it, a failed write left out — as
 // many as fit pathsBudget characters, and counts the rest: past the budget, named by the snapshot
 // without their text, or not named by it at all.

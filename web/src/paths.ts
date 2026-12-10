@@ -1,10 +1,10 @@
 // The paths of the interface's pages, which gradus's server gives (DECISIONS.md, entry 32): the
-// start screen at /, «Мои курсы», the list of the courses, at /courses, a course at /courses/{id} —
-// its page, once its route has a node, else the server sends the browser on to its chat —, its
-// lesson at /courses/{id}/lesson, which the server sends on so too, and the course's chat at
+// start screen at /, the list of the courses at /courses, a course at /courses/{id} — its page,
+// once its route has a node, else the server sends the browser on to its chat —, its lesson at
+// /courses/{id}/lesson, which the server sends on so too, and the course's chat at
 // /courses/{id}/chat.
 
-/** «Мои курсы», the list of the courses. */
+/** The list of the courses. */
 export const coursesPath = '/courses';
 
 /** The page of the course with the id. */
@@ -34,7 +34,7 @@ export type Screen =
 
 const pathOfCourse = /^\/courses\/([^/]+)(\/chat|\/lesson)?$/;
 
-/** The screen of the path: «Мои курсы», a course's page, its chat or its lesson, or the start screen at any other path. */
+/** The screen of the path: the list of the courses, a course's page, its chat or its lesson, or else the start screen. */
 export function screenOf(path: string): Screen {
     if (path === coursesPath) {
         return { kind: 'courses' };

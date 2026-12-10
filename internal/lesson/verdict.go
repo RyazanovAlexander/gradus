@@ -21,10 +21,11 @@ const VerdictName = "give_verdict"
 
 // The learner's entries of a lesson (DECISIONS.md, entry 32), each of which calls the model.
 const (
-	// TypeChecked is «Проверить»: the solution of the open lesson handed in, with the snapshot of
-	// its folder. Its data is Checked.
+	// TypeChecked is the learner's check: the solution of the open lesson handed in, with the
+	// snapshot of its folder. Its data is Checked.
 	TypeChecked = "lesson.checked"
-	// TypeSkipped is «Пропустить»: the open lesson closed with no verdict. Its data is Skipped.
+	// TypeSkipped is the learner's skip: the open lesson closed with no verdict. Its data is
+	// Skipped.
 	TypeSkipped = "lesson.skipped"
 )
 
@@ -40,11 +41,11 @@ type Skipped struct {
 	Lesson int64 `json:"lesson"`
 }
 
-// ErrAnother refuses «Проверить» and «Пропустить» on a lesson that is not the open one: a page left
-// open while the lesson was replaced or closed.
+// ErrAnother refuses the check and the skip of a lesson that is not the open one: a page left open
+// while the lesson was replaced or closed.
 var ErrAnother = errors.New("the lesson named is not the open one: it was replaced or closed since")
 
-// ErrFolder refuses «Проверить» when the open lesson's folder cannot be read as read_file reads: a
+// ErrFolder refuses the check when the open lesson's folder cannot be read as read_file reads: a
 // link on the way to it, a file in its place, a folder the learner may not read.
 var ErrFolder = errors.New("the lesson's folder cannot be read")
 

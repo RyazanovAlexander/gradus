@@ -227,12 +227,12 @@ func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
 	})
 }
 
-// Ask writes into the course's journal that the learner asked for the next lesson — «Продолжить
-// урок» with no lesson open —, and calls the model on it, which opens one (entry 32). It is refused
-// with lesson.ErrNoGoal before a goal is confirmed, with lesson.ErrOpen while a lesson is open,
-// which «Продолжить урок» opens and calls nothing, and with ErrBusy while a call of the course runs;
-// a refusal is not written. Once the entry is written, it is returned: a call that could not be
-// started is said on the log.
+// Ask writes into the course's journal that the learner asked for the next lesson — the action that
+// continues the lesson, taken with no lesson open —, and calls the model on it, which opens one
+// (entry 32). It is refused with lesson.ErrNoGoal before a goal is confirmed, with lesson.ErrOpen
+// while a lesson is open, which that action opens and calls nothing, and with ErrBusy while a call
+// of the course runs; a refusal is not written. Once the entry is written, it is returned: a call
+// that could not be started is said on the log.
 func (t *Tutor) Ask(id string) (journal.Entry, error) {
 	return t.write(id, func(entries []journal.Entry, widgets *widget.Widgets) (string, any, error) {
 		if !widgets.Confirmed() {
@@ -254,7 +254,7 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 }
 
 // Check writes into the course's journal that the learner handed in the solution of the open lesson
-// — «Проверить» —, with the snapshot of the lesson's folder as it is, and calls the model on it,
+// — the check —, with the snapshot of the lesson's folder as it is, and calls the model on it,
 // which checks it and gives its verdict (entry 32). The lesson is named by the seq of the call of
 // the tool that opened it: with no lesson open it is refused with lesson.ErrClosed, on another with
 // lesson.ErrAnother, with a folder that cannot be read with lesson.ErrFolder, and while a call of
@@ -274,7 +274,7 @@ func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
 	})
 }
 
-// Skip writes into the course's journal that the learner skipped the open lesson — «Пропустить» —,
+// Skip writes into the course's journal that the learner skipped the open lesson — the skip —,
 // which closes it, and calls the model on it: what the skip means for the node is the model's
 // (entry 32). It is refused as Check is.
 func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
@@ -287,7 +287,7 @@ func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
 }
 
 // Finish writes into the course's journal that the learner confirmed the proposal of the finish
-// whose call of a tool is numbered tool — «Подтвердить финиш» — and calls no model: there is
+// whose call of a tool is numbered tool — the learner's confirmation — and calls no model: there is
 // nothing to build (DECISIONS.md, entry 34). Only the latest proposal shown may be confirmed, once,
 // and one made after the latest goal confirmed: a number that is no proposal shown is refused with
 // finish.ErrNoProposal, an earlier one with finish.ErrNotLatest, one confirmed with

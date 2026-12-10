@@ -110,9 +110,10 @@ function isListed(value: unknown): value is ListedCourse {
 }
 
 /**
- * What is known of the learner on a node (DECISIONS.md, entry 32), as gradus gives it: «подтверждено
- * делом», a verdict «верно» reached by running; «проверено на глаз», one reached by judging; «со
- * слов», the model's mark with no verdict. Nothing, when nothing is known.
+ * What is known of the learner on a node (DECISIONS.md, entry 32), as gradus gives it: proven by a
+ * run, a verdict that the solution is right reached by running; checked by reading, one reached by
+ * judging; known from the learner's words, the model's mark with no verdict. Nothing, when nothing
+ * is known.
  */
 export type Known = 'proven' | 'judged' | 'said';
 
@@ -350,38 +351,38 @@ export async function confirmGoal(id: string, tool: number): Promise<Entry> {
 }
 
 /**
- * Confirms the proposal of the finish shown by the call of a tool numbered tool — «Подтвердить
- * финиш» (DECISIONS.md, entry 34) —: the server writes it, and calls no model. A proposal not the
- * latest, confirmed already or made before the latest goal confirmed is refused, 409, with the word
- * that names which, as while the tutor answers, with none.
+ * Confirms the proposal of the finish shown by the call of a tool numbered tool — the learner's
+ * confirmation of the finish (DECISIONS.md, entry 34) —: the server writes it, and calls no model.
+ * A proposal not the latest, confirmed already or made before the latest goal confirmed is refused,
+ * 409, with the word that names which, as while the tutor answers, with none.
  */
 export async function confirmFinish(id: string, tool: number): Promise<Entry> {
     return post(id, 'finish', { tool });
 }
 
 /**
- * Asks for the next lesson — «Продолжить урок» with no lesson open —: the server writes it and calls
- * the tutor, which opens one. While a lesson is open, before the goal is confirmed, and while the
- * tutor answers, it is refused, 409.
+ * Asks for the next lesson — the action that continues the lesson, taken with no lesson open —: the
+ * server writes it and calls the tutor, which opens one. While a lesson is open, before the goal is
+ * confirmed, and while the tutor answers, it is refused, 409.
  */
 export async function askLesson(id: string): Promise<Entry> {
     return post(id, 'lesson', {});
 }
 
 /**
- * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson —
- * «Проверить» —: the server writes it with the snapshot of the lesson's folder and calls the tutor,
- * which checks it (DECISIONS.md, entry 32). With no lesson open, on another lesson, with a folder
- * that cannot be read and while the tutor answers, it is refused, 409.
+ * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson — the
+ * learner's check —: the server writes it with the snapshot of the lesson's folder and calls the
+ * tutor, which checks it (DECISIONS.md, entry 32). With no lesson open, on another lesson, with a
+ * folder that cannot be read and while the tutor answers, it is refused, 409.
  */
 export async function checkLesson(id: string, lesson: number): Promise<Entry> {
     return post(id, 'lesson/check', { lesson });
 }
 
 /**
- * Skips the open lesson whose call of start_lesson is numbered lesson — «Пропустить» —: the server
- * writes it, which closes the lesson, and calls the tutor. With no lesson open, on another lesson
- * and while the tutor answers, it is refused, 409.
+ * Skips the open lesson whose call of start_lesson is numbered lesson — the learner's skip —: the
+ * server writes it, which closes the lesson, and calls the tutor. With no lesson open, on another
+ * lesson and while the tutor answers, it is refused, 409.
  */
 export async function skipLesson(id: string, lesson: number): Promise<Entry> {
     return post(id, 'lesson/skip', { lesson });

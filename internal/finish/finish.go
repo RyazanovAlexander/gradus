@@ -36,7 +36,7 @@ import (
 // Name is the name of the tool that proposes the finish.
 const Name = "propose_finish"
 
-// TypeConfirmed is the learner's: the proposal of the finish confirmed, «Подтвердить финиш»,
+// TypeConfirmed is the learner's: the proposal of the finish confirmed by the learner's action,
 // naming the seq of the call of its tool. It calls no model. Its data is Confirmed.
 const TypeConfirmed = "finish.confirmed"
 

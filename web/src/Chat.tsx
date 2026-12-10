@@ -1,8 +1,8 @@
 // The course's chat, as the interface mockup draws it in draft/mockup/Main.dc.html: the course's
 // name in a header over one column of messages — the learner's in bubbles on the right, the tutor's
-// turns on the left —, the ready replies and the field «Напишите тьютору» under it. The name is the
-// request until the tutor drafts a goal, then the goal's subject (DECISIONS.md, entry 28), and the
-// header cuts it to one line.
+// turns on the left —, the ready replies and the field of the learner's message under it. The name
+// is the request until the tutor drafts a goal, then the goal's subject (DECISIONS.md, entry 28),
+// and the header cuts it to one line.
 //
 // What happens in the course comes by its stream (DECISIONS.md, entry 29): the journal, then each
 // entry as it is written, the message the model is writing piece by piece, and the share of the
@@ -16,15 +16,16 @@
 // The column of the conversation and its field, ChatColumn, is the chat's on the lesson's screen
 // too, beside the lesson's folder (Lesson.tsx), as draft/mockup/Course.dc.html draws it.
 //
-// Where gradus departs from the mockup by the owner's decision: «Отправить» is muted while the field
-// is empty or closed, as «Начать курс» of the start screen is; the share of the subscription is a
-// line over the field, which the mockup has no place for (entry 27). Once the course has a route, a
-// link «Маршрут» in the header leads to the course's page, which the chat opens by itself when the
-// call that built the first route ends (entry 32).
+// Where gradus departs from the mockup by the owner's decision: the button that sends is muted
+// while the field is empty or closed, as the start screen's button that starts the course is; the
+// share of the subscription is a line over the field, which the mockup has no place for (entry 27).
+// Once the course has a route, a link to the route in the header leads to the course's page, which
+// the chat opens by itself when the call that built the first route ends (entry 32).
 //
 // The card of a proposal of the finish (entry 34) counts and names the route as gradus gives it for
-// that card; «Ещё не готов» on it opens the field with the beginning of an answer, as «Изменить» of
-// «Цель курса» does, and that beginning alone may be sent: it says that the learner is not ready.
+// that card; its button for a learner not ready yet opens the field with the beginning of an
+// answer, as the button that changes the card of the course's goal does, and that beginning alone
+// may be sent: it says that the learner is not ready.
 import { type FormEvent, type ReactNode, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './chat.css';
@@ -98,16 +99,17 @@ export type ReadRoute = (id: string) => Promise<Route>;
  */
 export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
 
-/** What «Изменить» of «Цель курса» opens the field with. */
+/** What the button that changes the card of the course's goal opens the field with. */
 export const AMEND = 'Изменить в цели: ';
 
 /**
- * What «Ещё не готов» of a proposal of the finish opens the field with: sent alone, it says that the
- * learner is not ready (the owner's decision when the finish's screen was built).
+ * What the button of a proposal of the finish for a learner not ready yet opens the field with:
+ * sent alone, it says that the learner is not ready (the owner's decision when the finish's screen
+ * was built).
  */
 export const NOT_READY = 'Ещё не готов к финишу: ';
 
-/** A text with nothing to send: blank, or only what «Изменить» opened the field with. */
+/** A text with nothing to send: blank, or only what the change of the goal opened the field with. */
 const blank = (text: string) => text.trim() === '' || text.trim() === AMEND.trim();
 
 /**
@@ -205,15 +207,15 @@ export function Chat({
     skip?: LessonAct;
 }) {
     const { state, conversation, lost } = useCourse(id, read, watch);
-    // Each refusal of «Проверить» or «Пропустить» reads the route again: the lesson may have been
-    // replaced or closed since.
+    // Each refusal of the check or the skip of a lesson reads the route again: the lesson may have
+    // been replaced or closed since.
     const [stale, setStale] = useState(0);
     const route = useRoute(id, readRoute, conversation, stale);
 
     // Whether the course had a route when the chat was opened, as the first read says: null until it
     // is known, or if it could not be read. A chat with one leads to the course's page; a chat not
     // known to have one opens the page by itself once a call of the model ends with a route
-    // (DECISIONS.md, entry 32), as the call that «Подтвердить и построить маршрут» starts builds it.
+    // (DECISIONS.md, entry 32), as the call that the confirmation of the goal starts builds it.
     const [routed, setRouted] = useState<boolean | null>(null);
     useEffect(() => {
         if (route === null) {
@@ -321,8 +323,8 @@ export function ChatColumn({
     const field = useId();
     const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLDivElement>(null);
-    // How many times «Изменить» of the goal, or «Ещё не готов» of the finish, was pressed: each moves
-    // the cursor to the end of the field.
+    // How many times the change of the goal, or the finish's button for a learner not ready yet,
+    // was pressed: each moves the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
     const waiting = sending !== null && (sending === 0 || conversation.last < sending);

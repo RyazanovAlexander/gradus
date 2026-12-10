@@ -5,11 +5,11 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// Sending the request, by «Начать курс» or by Enter, creates a course and opens its chat
-// (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, «Начать курс»
-// is marked aria-disabled and drawn muted, by the owner's decision; with a request it is amber, as
-// in the mockup. A request that fails says so under the field, where the mockup has nothing; the
-// page brought back from the chat by «Назад» can send again.
+// Sending the request, by the button that starts the course or by Enter, creates a course and opens
+// its chat (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, that
+// button is marked aria-disabled and drawn muted, by the owner's decision; with a request it is
+// amber, as in the mockup. A request that fails says so under the field, where the mockup has
+// nothing; the page brought back from the chat by the browser's Back can send again.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -50,7 +50,7 @@ export function Start({ open = openPage }: { open?: Open }) {
     const field = useId();
     const input = useRef<HTMLInputElement>(null);
     const unavailable = request.trim() === '' || sending;
-    // The page the browser brings back by «Назад» from the chat is the one that sent the request,
+    // The page the browser brings back by its Back from the chat is the one that sent the request,
     // kept whole in its cache: it can send again.
     useEffect(() => {
         const restore = (event: PageTransitionEvent) => {

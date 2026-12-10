@@ -1,20 +1,21 @@
 // The lesson's screen, as the interface mockup draws it in draft/mockup/Course.dc.html, with no IDE:
 // the learner writes in their own editor (DECISIONS.md, entry 31). The top line — the way back to
-// the course's page, the course's name, the title of the lesson's node and the switch «Чат», which
-// hides and shows the chat —; where the mockup draws the IDE, the lesson's folder; and on the right
-// the course's chat, from the lesson on.
+// the course's page, the course's name, the title of the lesson's node and the switch of the chat,
+// which hides and shows the chat —; where the mockup draws the IDE, the lesson's folder; and on the
+// right the course's chat, from the lesson on.
 //
-// By the owner's decisions of 2026-12-08: the folder is its whole path, with «Скопировать путь»,
-// «Откройте её в своём редакторе» and its files as the disk holds them, their names and sizes —
-// read again when the screen comes, when a call of the model ends and when the learner comes back
-// to the window from their editor. In the place of the mockup's terminal, under the folder, the runs
-// of the lesson's last check, by the owner's decision of 2026-12-09: each its command and its output
-// as the tutor was given it, and how it ended; nothing before the lesson is first checked, and while
-// the tutor checks with nothing run yet, that it checks. With no lesson open, the screen says that the tutor prepares one while a call
-// runs — «Продолжить урок» of the course's page brings the learner here as it asks for one —, and
-// else «Урок не открыт», with «Продолжить урок». The chat begins at the tutor's turn that opened the
-// lesson, or after the learner's last ask for one, with «Весь разговор», the way to the whole
-// conversation, over it when anything is left out.
+// By the owner's decisions of 2026-12-08: the folder is its whole path, with a button that copies
+// it, a line that asks the learner to open it in their own editor and its files as the disk holds
+// them, their names and sizes — read again when the screen comes, when a call of the model ends and
+// when the learner comes back to the window from their editor. In the place of the mockup's
+// terminal, under the folder, the runs of the lesson's last check, by the owner's decision of
+// 2026-12-09: each its command and its output as the tutor was given it, and how it ended; nothing
+// before the lesson is first checked, and while the tutor checks with nothing run yet, that it
+// checks. With no lesson open, the screen says that the tutor prepares one while a call runs — the
+// action of the course's page that continues the lesson brings the learner here as it asks for one
+// —, and else that no lesson is open, with that same action. The chat begins at the tutor's turn
+// that opened the lesson, or after the learner's last ask for one, with the way to the whole
+// conversation over it when anything is left out.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import './lesson.css';
@@ -109,8 +110,9 @@ export function Lesson({
     skip?: LessonAct;
 }) {
     const { state, conversation, lost } = useCourse(id, read, watch);
-    // Each refusal of «Продолжить урок», «Проверить» or «Пропустить», and each answer of the folder
-    // of another lesson, reads the route again: a lesson may have been opened or closed since.
+    // Each refusal of the ask for a lesson, of the check or of the skip, and each answer of the
+    // folder of another lesson, reads the route again: a lesson may have been opened or closed
+    // since.
     const [stale, setStale] = useState(0);
     const again = useCallback(() => setStale((n) => n + 1), []);
     const route = useRoute(id, readRoute, conversation, stale)?.route ?? null;

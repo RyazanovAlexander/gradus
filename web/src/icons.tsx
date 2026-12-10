@@ -1,6 +1,6 @@
-// The icons of the frame, of the start screen, of the chat, of the course's page and of «Мои
-// курсы», drawn as in the mockup, draft/mockup/. Each is hidden from a screen reader: the control
-// that holds it has the name.
+// The icons of the frame, of the start screen, of the chat, of the course's page and of the list of
+// the courses, drawn as in the mockup, draft/mockup/. Each is hidden from a screen reader: the
+// control that holds it has the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -31,7 +31,7 @@ export function ClosePanelIcon() {
     );
 }
 
-/** Two layers: «Мои курсы». */
+/** Two layers: the list of the courses. */
 export function CoursesIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -41,7 +41,7 @@ export function CoursesIcon() {
     );
 }
 
-/** Four tiles: «Наборы». */
+/** Four tiles: the kits. */
 export function KitsIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -53,7 +53,7 @@ export function KitsIcon() {
     );
 }
 
-/** An arrow up: «Начать курс», the button that sends the request. */
+/** An arrow up: the button of the start screen that sends the request and starts the course. */
 export function SendIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -62,7 +62,7 @@ export function SendIcon() {
     );
 }
 
-/** The arrow up of «Отправить» in the chat beside the lesson, smaller, as Course.dc.html draws it. */
+/** The arrow up of the button that sends in the chat beside the lesson, smaller, as Course.dc.html draws it. */
 export function SendSmallIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="18" height="18" viewBox="0 0 18 18">
@@ -89,7 +89,7 @@ export function CheckIcon() {
     );
 }
 
-/** A chevron to the left: the way back to «Мои курсы». */
+/** A chevron to the left: the way back to the list of the courses. */
 export function BackIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
@@ -107,7 +107,7 @@ export function BackLargeIcon() {
     );
 }
 
-/** A bubble: the switch «Чат» of the lesson, which hides and shows the chat. */
+/** A bubble: the switch of the chat on the lesson, which hides and shows the chat. */
 export function ChatIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
@@ -116,7 +116,7 @@ export function ChatIcon() {
     );
 }
 
-/** An arrow to the right: «Продолжить урок». */
+/** An arrow to the right: the action that continues the lesson. */
 export function ForwardIcon() {
     return (
         <svg aria-hidden="true" className="icon-forward" width="18" height="18" viewBox="0 0 18 18">
@@ -125,7 +125,7 @@ export function ForwardIcon() {
     );
 }
 
-/** A check: a node of the route the learner proved by a run, «подтверждено делом». */
+/** A check: a node of the route the learner proved by a run. */
 export function ProvenIcon() {
     return (
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
@@ -134,7 +134,7 @@ export function ProvenIcon() {
     );
 }
 
-/** An eye: a node of the route whose solution the tutor checked by reading it, «проверено на глаз». */
+/** An eye: a node of the route whose solution the tutor checked by reading it. */
 export function EyeIcon() {
     return (
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
@@ -143,7 +143,7 @@ export function EyeIcon() {
     );
 }
 
-/** A speech bubble: a node of the route covered by the learner's words, «со слов». */
+/** A speech bubble: a node of the route covered by the learner's words. */
 export function SaidIcon() {
     return (
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
@@ -161,7 +161,7 @@ export function AddedIcon() {
     );
 }
 
-/** Lines and stops: a course with a route, on its card in «Мои курсы». */
+/** Lines and stops: a course with a route, on its card in the list of the courses. */
 export function RoutedCourseIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -170,7 +170,7 @@ export function RoutedCourseIcon() {
     );
 }
 
-/** Bars: a course whose goal is still settled in its chat, on its card in «Мои курсы». */
+/** Bars: a course whose goal is still settled in its chat, on its card in the list of the courses. */
 export function ChatCourseIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -179,7 +179,7 @@ export function ChatCourseIcon() {
     );
 }
 
-/** A plus: «Новый курс». */
+/** A plus: the button of a new course. */
 export function NewCourseIcon() {
     return (
         <svg aria-hidden="true" className="icon icon-new" width="18" height="18" viewBox="0 0 20 20">
@@ -188,7 +188,7 @@ export function NewCourseIcon() {
     );
 }
 
-/** A branching path: the route, a point of «Мои курсы» with no course. */
+/** A branching path: the route, a point of the list of the courses with no course. */
 export function RoutePointIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -200,7 +200,7 @@ export function RoutePointIcon() {
     );
 }
 
-/** Angle brackets: practice, a point of «Мои курсы» with no course. */
+/** Angle brackets: practice, a point of the list of the courses with no course. */
 export function CodePointIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -209,7 +209,7 @@ export function CodePointIcon() {
     );
 }
 
-/** A check: the check of a solution, a point of «Мои курсы» with no course. */
+/** A check: the check of a solution, a point of the list of the courses with no course. */
 export function CheckPointIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -218,7 +218,7 @@ export function CheckPointIcon() {
     );
 }
 
-/** A laptop: the learner's machine, a point of «Мои курсы» with no course. */
+/** A laptop: the learner's machine, a point of the list of the courses with no course. */
 export function MachinePointIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -228,7 +228,7 @@ export function MachinePointIcon() {
     );
 }
 
-/** A target: the current node of the route, the open lesson's, «вы здесь». */
+/** A target: the current node of the route, the open lesson's, where the learner is. */
 export function CurrentIcon() {
     return (
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">

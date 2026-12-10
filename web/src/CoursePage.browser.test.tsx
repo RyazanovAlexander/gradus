@@ -1,8 +1,8 @@
 // The course's page in Chromium, in the frame of the screens: the way back, the name and the goal,
-// the way to the chat, the block of the lesson in each of its states and «Продолжить урок», and the
-// route — its counts, its legend and its graph, each node and arrow where graph.ts puts it, with the
-// look of draft/mockup/CourseHome.dc.html; and what it says when the course is not there, cannot be
-// read or has no route. The server is the test's own.
+// the way to the chat, the block of the lesson in each of its states and the action that continues
+// the lesson, and the route — its counts, its legend and its graph, each node and arrow where
+// graph.ts puts it, with the look of draft/mockup/CourseHome.dc.html; and what it says when the
+// course is not there, cannot be read or has no route. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -62,7 +62,7 @@ const open = {
     path: '/home/l/courses/x/workspace/lessons/01',
 };
 
-/** The entry the server writes for «Продолжить урок». */
+/** The entry the server writes for the action that continues the lesson. */
 const asked: Entry = { seq: 20, at: course.created, by: 'learner', type: 'lesson.asked', data: {} };
 
 const renderPage = ({
@@ -220,7 +220,7 @@ describe('CoursePage in the browser', () => {
         expect(
             within(section).getByText('Подтверждено делом: 0 · со слов: 1 · впереди: 2 узла и 1 крупная тема'),
         ).not.toBeNull();
-        // The mockup's legend, and «проверено на глаз» after «подтверждено делом».
+        // The mockup's legend, and checked by reading after proven by a run.
         const legend = section.querySelector('.course-legend') as HTMLElement;
         expect([...legend.children].map((item) => item.textContent)).toEqual([
             'подтверждено делом',

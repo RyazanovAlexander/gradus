@@ -1,18 +1,19 @@
 // The cards of the tutor's widgets in the course's chat (DECISIONS.md, entry 29), as the interface
-// mockup draws them in draft/mockup/Main.dc.html: a scale, a choice, a free text and «Цель курса».
+// mockup draws them in draft/mockup/Main.dc.html: a scale, a choice, a free text and the course's
+// goal.
 //
-// The mockup draws the scale once its answers are sent: «Ответы отправлены» and «Изменить ответы».
-// The rest is the owner's decision of 2026-12-08: before it is sent, a card has its fields — the
-// scale's sliders, each at the first step until moved, the choice's radio buttons or, for a choice
-// of several, check boxes, the free text's field — and «Отправить ответы»; sent, it shows the last
-// answer of the journal, and «Изменить ответы», or a change of one of its fields, opens it again,
-// with «Отмена» beside «Отправить ответы». A card sent waits for its answer to come by the stream
-// before it says it was sent.
+// The mockup draws the scale once its answers are sent: that they were sent, and a button that
+// changes them. The rest is the owner's decision of 2026-12-08: before it is sent, a card has its
+// fields — the scale's sliders, each at the first step until moved, the choice's radio buttons or,
+// for a choice of several, check boxes, the free text's field — and a button that sends the
+// answers; sent, it shows the last answer of the journal, and the button that changes the answers,
+// or a change of one of its fields, opens it again, with a button that cancels beside the one that
+// sends. A card sent waits for its answer to come by the stream before it says it was sent.
 //
-// «Цель курса» is a draft the learner confirms with «Подтвердить и построить маршрут», which calls
-// the tutor to build the route, or asks to change with «Изменить», which opens the field of the
-// chat; the draft confirmed says so; a draft a later one replaced says that. The line «Набор» of
-// the mockup is not drawn while there are no kits.
+// The course's goal is a draft the learner confirms with a button that confirms it, which calls the
+// tutor to build the route, or asks to change with a button that opens the field of the chat; the
+// draft confirmed says so; a draft a later one replaced says that. The mockup's line of the kit is
+// not drawn while there are no kits.
 //
 // The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard);
 // the card of a verdict, give_verdict, which the mockup does not draw, as the owner decided
@@ -366,7 +367,7 @@ export type Mark = 'draft' | 'confirmed' | 'replaced';
 
 const marks: Record<Mark, string> = { draft: 'черновик', confirmed: 'подтверждена', replaced: 'заменена' };
 
-/** «Цель курса»: a draft of the goal, as the mark says it is now. */
+/** The course's goal: a draft of the goal, as the mark says it is now. */
 export function GoalCard({
     goal,
     mark,
@@ -487,14 +488,14 @@ export type End = 'passed' | 'skipped' | 'closed';
 const ends: Record<End, string> = { passed: 'Урок · пройден', skipped: 'Урок · пропущен', closed: 'Урок · закрыт' };
 
 /**
- * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: «Урок ·
- * текущий узел» and the title of the lesson's node, its theory and its task, drawn as the tutor's
- * text is, and «Проверить», which hands the solution in, and «Пропустить», which closes the lesson;
- * each calls the tutor, and both are closed while a call runs. From «Проверить» until its call ends
- * the card says that the tutor checks the solution. A lesson no longer open says how it ended, by
- * the owner's decisions: «Урок · пройден» after a verdict «верно», «Урок · пропущен» after
- * «Пропустить», else «Урок · закрыт» — replaced by another, or closed by a change of the route —,
- * with no buttons.
+ * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
+ * that it is the lesson of the current node and the title of the lesson's node, its theory and its
+ * task, drawn as the tutor's text is, and a button that checks, which hands the solution in, and
+ * one that skips, which closes the lesson; each calls the tutor, and both are closed while a call
+ * runs. From the check until its call ends the card says that the tutor checks the solution. A
+ * lesson no longer open says how it ended, by the owner's decisions: passed after a verdict that
+ * the solution is right, skipped after the skip, else closed — replaced by another, or closed by a
+ * change of the route —, with no buttons.
  */
 export function LessonCard({
     lesson,
@@ -516,14 +517,14 @@ export function LessonCard({
     last: number;
     closed: boolean;
     checking: boolean;
-    /** The seq of the learner's last «Проверить» or «Пропустить» of the lesson the stream gave, 0 for none. */
+    /** The seq of the learner's last check or skip of the lesson the stream gave, 0 for none. */
     handed: number;
     check: () => Promise<Entry>;
     skip: () => Promise<Entry>;
     stale: () => void;
 }) {
     // What is on its way, and the seq of its entry, 0 until the server has answered: the card waits
-    // for the stream to go past it, as «Цель курса» does.
+    // for the stream to go past it, as the card of the course's goal does.
     const [pending, setPending] = useState<{ what: 'check' | 'skip'; seq: number } | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     // A press whose sending failed when the server may have written it all the same: the answer was
@@ -623,7 +624,7 @@ export function LessonCard({
     );
 }
 
-/** What the card says when «Проверить» or «Пропустить» failed. */
+/** What the card says when the check or the skip failed. */
 function failed(what: 'check' | 'skip', error: unknown): string {
     if (what === 'check') {
         return error instanceof TutorBusy
@@ -636,9 +637,9 @@ function failed(what: 'check' | 'skip', error: unknown): string {
 }
 
 /**
- * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by the
- * owner's decision of 2026-12-08: «Вердикт · проверено запуском» for one that rests on runs,
- * «Вердикт · на глаз» for one judged by reading; «Верно» or «Неверно», large — amber and red, the
+ * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by
+ * the owner's decision of 2026-12-08: a mark that the verdict was checked by a run, for one that
+ * rests on runs, or by eye, for one judged by reading; right or wrong, large — amber and red, the
  * colours the mockup gives what was proven and what failed —; and under it the runs it rests on,
  * each its command and how it ended.
  */
@@ -672,9 +673,9 @@ export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }
 }
 
 /**
- * What the card of a proposal says when «Подтвердить финиш» failed: each refusal of the server by
- * what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already, a later
- * goal —, or the tutor still answering, or a failure.
+ * What the card of a proposal says when the confirmation of the finish failed: each refusal of the
+ * server by what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already,
+ * a later goal —, or the tutor still answering, or a failure.
  */
 function finishFailure(error: unknown): string {
     if (!(error instanceof TutorBusy)) {
@@ -698,9 +699,9 @@ const finishMarks: Record<FinishMark, string> = { proposed: 'предложен�
 
 /**
  * The counts of the nodes and those not proven by doing, as the cards of the finish draw them
- * (DECISIONS.md, entry 34): the line of the course's page, with no node current, then «Не
- * подтверждено делом» and the nodes, each with the swatch of its state and the state after a dash;
- * nothing of them when every node is proven.
+ * (DECISIONS.md, entry 34): the line of the course's page, with no node current, then a heading of
+ * the nodes not proven by doing and the nodes, each with the swatch of its state and the state
+ * after a dash; nothing of them when every node is proven.
  */
 export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
     return (
@@ -711,7 +712,7 @@ export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
     );
 }
 
-/** «Не подтверждено делом» and its nodes, or nothing when every node is proven. */
+/** The heading of the nodes not proven by doing and the nodes, or nothing when every node is proven. */
 export function Unproven({ nodes }: { nodes: RouteNode[] }) {
     const left = unproven(nodes);
     if (left.length === 0) {
@@ -736,12 +737,13 @@ export function Unproven({ nodes }: { nodes: RouteNode[] }) {
 }
 
 /**
- * «Финиш курса»: a proposal of the finish (DECISIONS.md, entry 34), as draft/mockup/FinishChat.dc.html
- * draws it — the tutor's words, the counts of the route and the nodes not proven by doing (`nodes`,
- * null while they are not read), and, as the mark says it is now: the proposal the learner may
- * confirm, with «Подтвердить финиш», which calls no model, and «Ещё не готов», which opens the field
- * of the chat with the beginning of an answer; the finish reached, with a check and when it was
- * confirmed (`at`); or a proposal replaced, with neither.
+ * The course's finish: a proposal of the finish (DECISIONS.md, entry 34), as
+ * draft/mockup/FinishChat.dc.html draws it — the tutor's words, the counts of the route and the
+ * nodes not proven by doing (`nodes`, null while they are not read), and, as the mark says it is
+ * now: the proposal the learner may confirm, with a button that confirms the finish, which calls no
+ * model, and one for a learner not ready yet, which opens the field of the chat with the beginning
+ * of an answer; the finish reached, with a check and when it was confirmed (`at`); or a proposal
+ * replaced, with neither.
  */
 export function FinishCard({
     proposal,
@@ -765,7 +767,7 @@ export function FinishCard({
     stale: () => void;
 }) {
     // The seq of the confirmation on its way, 0 until the server has answered: the card waits for
-    // the stream to go past it, as «Цель курса» does.
+    // the stream to go past it, as the card of the course's goal does.
     const [pending, setPending] = useState<number | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const busy = useRef(false);

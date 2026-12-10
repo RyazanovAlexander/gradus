@@ -1,10 +1,11 @@
 /*
  * The look of the lesson's screen: the styles of draft/mockup/Course.dc.html for its top line and
- * the switch «Чат», value for value, with the colours of frame.css; the chat beside it is chat.css's
- * .chat-side. Where the mockup draws the IDE, the lesson's folder takes the look of the IDE's list of
- * files — the label of «workspace», the monospace lines on #14171B —, by the owner's decision: no IDE
- * (DECISIONS.md, entry 31). The screen is the window's height, and its two columns scroll apart: the
- * chat's field stays at its bottom, as on the chat's page, a departure of the owner's.
+ * the switch of the chat, value for value, with the colours of frame.css; the chat beside it is
+ * chat.css's .chat-side. Where the mockup draws the IDE, the lesson's folder takes the look of the
+ * IDE's list of files — the label of «workspace», the monospace lines on #14171B —, by the owner's
+ * decision: no IDE (DECISIONS.md, entry 31). The screen is the window's height, and its two columns
+ * scroll apart: the chat's field stays at its bottom, as on the chat's page, a departure of the
+ * owner's.
  */
 
 .lesson {
@@ -56,7 +57,7 @@
     font-weight: 600;
 }
 
-/* «Чат»: light while the chat is shown, outlined while it is hidden. */
+/* The switch of the chat: light while the chat is shown, outlined while it is hidden. */
 .lesson-toggle {
     display: inline-flex;
     align-items: center;
@@ -190,7 +191,7 @@
     color: var(--text-secondary);
 }
 
-/* No lesson open: what the course's page says between lessons, and «Продолжить урок». */
+/* No lesson open: what the course's page says between lessons, and the action that continues the lesson. */
 .lesson-closed {
     display: flex;
     flex-direction: column;

@@ -7,7 +7,7 @@
     overflow-wrap: anywhere;
 }
 
-/* The counts, «Не подтверждено делом» and its nodes, in the card of the chat. */
+/* The counts, the heading of the nodes not proven by doing and the nodes, in the card of the chat. */
 .finish-facts {
     display: flex;
     flex-direction: column;

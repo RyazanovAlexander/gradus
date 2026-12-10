@@ -44,11 +44,11 @@ type Text struct {
 	Text string `json:"text"`
 }
 
-// Snapshot is a lesson's folder as «Проверить» hands it in (DECISIONS.md, entry 32): the files whose
-// text it holds; the files it names with their sizes alone — a file past ReadLimit or past
-// SnapshotLimit in all, one that is not text, a link, anything but a regular file —; and how many
-// files more it does not name, past FilesLimit. Paths are counted from the workspace, as read_file
-// takes them, in the order of a walk of the folder.
+// Snapshot is a lesson's folder as the learner's check hands it in (DECISIONS.md, entry 32): the
+// files whose text it holds; the files it names with their sizes alone — a file past ReadLimit or
+// past SnapshotLimit in all, one that is not text, a link, anything but a regular file —; and how
+// many files more it does not name, past FilesLimit. Paths are counted from the workspace, as
+// read_file takes them, in the order of a walk of the folder.
 type Snapshot struct {
 	Files   []Text `json:"files"`
 	Omitted []File `json:"omitted"`

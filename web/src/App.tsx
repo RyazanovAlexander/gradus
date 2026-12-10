@@ -1,6 +1,7 @@
 // The interface of gradus: the frame of the screens, with the rail and its panel, around the screen
-// of the page's path (paths.ts) — «Мои курсы», the page of a course, its chat and its lesson, which
-// the server gives only for a course that is there, and the start screen at any other.
+// of the page's path (paths.ts) — the list of the courses, the page of a course, its chat and its
+// lesson, which the server gives only for a course that is there, and the start screen at any
+// other.
 import { Chat } from './Chat';
 import { CoursePage } from './CoursePage';
 import { Courses } from './Courses';

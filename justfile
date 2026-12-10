@@ -338,17 +338,17 @@ mockup-test:
     {{ no_node }}
     node --test 'tools/mockup/test/*.test.mjs'
 
-# The screens of gradus, the binary built here from the working tree — the start screen, «Мои курсы»,
-# the course's chat, the course's page, the lesson and the finish — against draft/mockup/Start.dc.html,
-# Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Course.dc.html,
-# FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, which tools/mockup/ serves:
-# each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
-# each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
-# answers in the mockup's words, and keeps its courses in a temporary folder. They must
-# be the same to the pixel, but where the owner decided that gradus departs from the mockup: those
-# departures are laid over the mockup. A state that differs leaves the two snapshots and their
-# difference in .screens/. No snapshot is kept: the mockup is the reference. The tests of the
-# comparison itself run with it.
+# The screens of gradus, the binary built here from the working tree — the start screen, the list of
+# the courses, the course's chat, the course's page, the lesson and the finish — against
+# draft/mockup/Start.dc.html, Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html,
+# Course.dc.html, FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, which tools/mockup/
+# serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no
+# network, in each state of tools/screens/screens.mjs. gradus calls the tutor of
+# tools/screens/tutor.mjs, which answers in the mockup's words, and keeps its courses in a temporary
+# folder. They must be the same to the pixel, but where the owner decided that gradus departs from
+# the mockup: those departures are laid over the mockup. A state that differs leaves the two
+# snapshots and their difference in .screens/. No snapshot is kept: the mockup is the reference. The
+# tests of the comparison itself run with it.
 # Compare gradus's screens with the interface mockup, by snapshots in the browser.
 ci-web-mockup:
     #!/usr/bin/env bash

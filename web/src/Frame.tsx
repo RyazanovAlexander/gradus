@@ -1,13 +1,14 @@
 // The frame of every screen, as the interface mockup draws it (draft/mockup/README.md, "The rail and
 // the panel"; DECISIONS.md, entry 25): a rail of icons on the left, each with its name as a tooltip
 // on hover and on focus, which the icon of gradus opens into a panel with the same items in words
-// and «Недавние», the courses, those changed last first. The screen's own content, its <main>,
-// comes as the children, and `screen` says which screen it is.
+// and the recent courses, those changed last first. The screen's own content, its <main>, comes as
+// the children, and `screen` says which screen it is.
 //
-// «Мои курсы» leads to the list of the courses. It is lit on the rail on the list, on a course's
-// page and on its lesson, and in the panel on the list, as the mockup draws it. «Наборы» has no screen yet: it is
-// shown, takes the focus and has its tooltip, and does nothing — a button marked aria-disabled,
-// drawn in the secondary colour, which becomes a link when its screen comes.
+// The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
+// course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
+// of the kits has no screen yet: it is shown, takes the focus and has its tooltip, and does nothing
+// — a button marked aria-disabled, drawn in the secondary colour, which becomes a link when its
+// screen comes.
 import {
     type FocusEvent,
     type KeyboardEvent,
@@ -28,7 +29,7 @@ import { coursesPath, openingPath, type Screen } from './paths';
 /** The items of the rail. */
 type Item = 'panel' | 'courses' | 'kits';
 
-/** Reads the courses for «Недавние»; by default from gradus's server. */
+/** Reads the courses for the recent ones of the panel; by default from gradus's server. */
 export type ReadCourses = () => Promise<ListedCourse[]>;
 
 export function Frame({
@@ -55,15 +56,16 @@ export function Frame({
     // when the keyboard did it, without when the pointer did. Null on the first render: the page
     // does not take the focus by itself.
     const focusRing = useRef<boolean | null>(null);
-    // The Escape that folded the panel. React moves the focus, and so shows the tooltip of
-    // «Открыть панель», while that key is still on its way to the document.
+    // The Escape that folded the panel. React moves the focus, and so shows the tooltip of the icon
+    // that opens the panel, while that key is still on its way to the document.
     const foldingEscape = useRef<Event | null>(null);
 
     // One tooltip at a time: the pointer's, or else the focus's.
     const tip = dismissed ? null : (hovered ?? focused);
     const lit = (item: Item) => hovered === item || focused === item;
-    // «Мои курсы» on the rail is lit on the list of the courses, on a course's page and on its
-    // lesson, as the mockup draws them; the chat of a course and the start screen leave it unlit.
+    // The item of the courses on the rail is lit on the list of the courses, on a course's page and
+    // on its lesson, as the mockup draws them; the chat of a course and the start screen leave it
+    // unlit.
     const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
 
     useEffect(() => {
@@ -245,8 +247,9 @@ function Panel({
 type Courses = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
 
 /**
- * «Недавние»: every course, as the list of the courses orders them, each leading where it opens; the
- * course whose page or chat is open is the current one. The courses are read when the panel opens.
+ * The recent courses: every course, as the list of the courses orders them, each leading where it
+ * opens; the course whose page or chat is open is the current one. The courses are read when the
+ * panel opens.
  */
 function Recent({ screen, readCourses }: { screen: Screen; readCourses: ReadCourses }) {
     const title = useId();

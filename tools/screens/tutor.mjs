@@ -1,8 +1,8 @@
 // A tutor for the comparison of the chat, of the course's page and of the lesson with the mockup:
 // an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
 // widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
-// goal is confirmed, opens and checks by a run a lesson on each node the mockup draws «подтверждено
-// делом», then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
+// goal is confirmed, opens and checks by a run a lesson on each node the mockup draws as proven by
+// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
 // for the finish of draft/mockup/FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html,
 // checks that lesson and the rest of the route, proposes the finish, checks «sync: Mutex, WaitGroup»
 // by a short lesson when the learner is not ready, and proposes it again — one turn after another,
@@ -34,7 +34,7 @@ export const TOPICS = [
 ];
 export const CHOSEN = [3, 3, 3, 2, 1, 1];
 
-/** The draft of the goal, as the mockup's «Цель курса» has it, the line «Набор» left out. */
+/** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
     why: 'Пройти собеседование на позицию Staff Golang',
@@ -52,9 +52,9 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
  * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
- * the learner said of «sync: Mutex, WaitGroup» marks it «со слов»; the nodes the mockup draws
- * «подтверждено делом» are so once their lessons are checked by a run (PROVEN), and the lesson's
- * node is «вы здесь».
+ * the learner said of «sync: Mutex, WaitGroup» marks it as known from the learner's words; the
+ * nodes the mockup draws as proven by a run are so once their lessons are checked by a run
+ * (PROVEN), and the lesson's node is where the learner is.
  */
 export const ROUTE = {
     reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
@@ -83,8 +83,8 @@ export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажи
 
 /**
  * The lesson of draft/mockup/Course.dc.html, as the tutor opens it when the learner asks for one
- * with «Продолжить урок»: on «Модель памяти и гонки данных», its theory and task the mockup's, in a
- * folder of its own.
+ * with the action that continues the lesson: on the memory model and data races, its theory and
+ * task the mockup's, in a folder of its own.
  */
 export const LESSON = {
     node: 'memory',
@@ -155,10 +155,10 @@ ${LESSON.task}
 };
 
 /**
- * The lessons on the nodes the mockup draws «подтверждено делом», each with a file of its task, which
- * the tutor opens one after another before the mockup's lesson, and checks by a run of gofmt — fast,
- * it builds nothing — with the verdict «верно» on it, so that the course's page draws them as the
- * mockup does.
+ * The lessons on the nodes the mockup draws as proven by a run, each with a file of its task, which
+ * the tutor opens one after another before the mockup's lesson, and checks by a run of gofmt —
+ * fast, it builds nothing — with a verdict that the solution is right on it, so that the course's
+ * page draws them as the mockup does.
  */
 export const PROVEN = [
     { node: 'goroutines', title: 'Горутины и планировщик', dir: 'goroutines' },
@@ -179,9 +179,10 @@ export function runID(result) {
 }
 
 /**
- * The turn of «Проверить» on the lesson in the folder dir: it runs gofmt there, and, given the run's
- * result, says `words` and gives the verdict «верно» that rests on it — with no id in the result, one
- * judged, which the comparison then sees —, then makes the calls `after`.
+ * The turn of the learner's check on the lesson in the folder dir: it runs gofmt there, and, given
+ * the run's result, says `words` and gives a verdict that the solution is right that rests on it —
+ * with no id in the result, one judged, which the comparison then sees —, then makes the calls
+ * `after`.
  */
 function checked(dir, words = VERDICT_WORDS, after = []) {
     return {
@@ -198,8 +199,8 @@ function checked(dir, words = VERDICT_WORDS, after = []) {
 }
 
 /**
- * The turns of a lesson on a node of PROVEN: «Продолжить урок» opens it and writes its file;
- * «Проверить» checks it by a run.
+ * The turns of a lesson on a node of PROVEN: the action that continues the lesson opens it and
+ * writes its file; the learner's check checks it by a run.
  */
 function proven({ lesson, file }) {
     return [
@@ -233,11 +234,11 @@ export const ANSWER =
     'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
 export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
 
-/** The lessons of the finish: «Утечки горутин» and the short one on «sync: Mutex, WaitGroup», checked by a run. */
+/** The lessons of the finish: on goroutine leaks and the short one on «sync: Mutex, WaitGroup», checked by a run. */
 export const LEAKS = short('leaks', 'Утечки горутин', 'leaks');
 export const SYNC = short('sync', 'sync: Mutex, WaitGroup', 'sync');
 
-/** «Проектирование под ограничения», a lesson checked by reading: a task of design has nothing to run. */
+/** The lesson on design under constraints, checked by reading: a task of design has nothing to run. */
 export const DESIGN = short('design', 'Проектирование под ограничения', 'design');
 
 /**
@@ -268,20 +269,21 @@ export const SUMMARIES = [
     'Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держится только «sync.Cond», а «Паттерны конкурентности» остались крупной темой: их можно разобрать и после финиша.',
 ];
 
-/** What the learner types after the beginning «Ещё не готов» puts in the field, the mockup's. */
+/** What the learner types after the beginning the button of a learner not ready puts in the field, the mockup's. */
 export const NOT_READY = 'Mutex и WaitGroup я знаю только на словах — давайте проверим.';
 
 /**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
  * tools it calls after them; and, for a turn with `next`, what it does once the results of those
  * tools come back, given their text. The first turn is the request, the second the answer to the
- * scale, the third the learner's message, the fourth the goal confirmed, which builds the route; then
- * «Продолжить урок» and «Проверить» for each lesson of PROVEN; then «Продолжить урок», which opens
- * the mockup's lesson and writes its files, and the learner's question in the lesson. Then the
- * finish: «Проверить» on the mockup's lesson; «Продолжить урок» and «Проверить» on «Утечки горутин»,
- * and on «Проектирование под ограничения», which the tutor splits into a node and checks by reading;
- * the learner's message, which the first proposal answers; «Ещё не готов» sent, which the short
- * lesson answers; and «Проверить» on it, which proposes the finish again.
+ * scale, the third the learner's message, the fourth the goal confirmed, which builds the route;
+ * then the ask for a lesson and its check for each lesson of PROVEN; then the ask for a lesson,
+ * which opens the mockup's lesson and writes its files, and the learner's question in the lesson.
+ * Then the finish: the check of the mockup's lesson; the ask for a lesson and its check on
+ * goroutine leaks, and on design under constraints, which the tutor splits into a node and checks
+ * by reading; the learner's message, which the first proposal answers; the answer of a learner not
+ * ready yet sent, which the short lesson answers; and the check on it, which proposes the finish
+ * again.
  */
 export const TURNS = [
     {
@@ -314,11 +316,11 @@ export const TURNS = [
         ],
     },
     { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
-    // The finish: the mockup's lesson checked by a run, and «Утечки горутин» opened and checked.
+    // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.
     checked(LESSON.dir),
     ...proven(LEAKS),
-    // «Проектирование под ограничения» split into a node and checked by reading, and «sync.Cond» the
-    // learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.
+    // The lesson on design under constraints split into a node and checked by reading, and
+    // «sync.Cond» the learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.
     {
         text: `Открываю урок «${DESIGN.lesson.title}».`,
         calls: [
@@ -338,7 +340,7 @@ export const TURNS = [
             { name: 'write_file', input: SYNC.file },
         ],
     },
-    // «Проверить» on it: the verdict, and the finish proposed again.
+    // The check on it: the verdict, and the finish proposed again.
     checked(SYNC.lesson.dir, FINISH_WORDS[1], [{ name: 'propose_finish', input: { summary: SUMMARIES[1] } }]),
 ];
 
@@ -417,8 +419,8 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
  *
  * The turns are counted by the server, for each course by its request, the first message `user`:
  * a call that begins on a turn of the learner is the next one. A long course gives its older lessons
- * in short (DECISIONS.md, entry 33), without their «Проверить» and «Продолжить урок», so the messages
- * of a call no longer count the learner's turns.
+ * in short (DECISIONS.md, entry 33), without their checks and asks for a lesson, so the messages of
+ * a call no longer count the learner's turns.
  */
 export function createTutor() {
     const counted = new Map();

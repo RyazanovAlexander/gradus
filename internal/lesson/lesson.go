@@ -9,7 +9,8 @@
 // start_lesson whose result did not fail and whose input meets this gradus's schema, while its
 // node is in the route; since a key of the route is never given again, a node removed never comes
 // back, and a lesson it closed stays closed. A verdict that the solution is right, give_verdict, and
-// «Пропустить», lesson.skipped, close it too; «Проверить», lesson.checked, hands its solution in.
+// the learner's skip, lesson.skipped, close it too; the learner's check, lesson.checked, hands its
+// solution in.
 // The last verdict on a lesson of a node is what is known of the learner on it, marked by gradus
 // executed or judged by the runs it names.
 //
@@ -43,8 +44,8 @@ import (
 // Name is the name of the tool that opens a lesson.
 const Name = "start_lesson"
 
-// TypeAsked is the learner's: «Продолжить урок» pressed with no lesson open, which calls the model
-// for the next lesson (entry 32). Its data is Asked.
+// TypeAsked is the learner's: the action that continues the lesson, taken with no lesson open,
+// which calls the model for the next lesson (entry 32). Its data is Asked.
 const TypeAsked = "lesson.asked"
 
 // Asked is the data of TypeAsked: nothing.

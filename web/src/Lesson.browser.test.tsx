@@ -1,8 +1,8 @@
-// The lesson's screen in Chromium, in the frame of the screens: the top line and the switch «Чат»,
-// the lesson's folder — its path to copy and its files, read again at the end of a call and when the
-// window takes the focus back —, what it says while the tutor prepares a lesson and when none is
-// open, and the chat beside it from the lesson on, with the look of draft/mockup/Course.dc.html. The
-// stream and the server are the test's own.
+// The lesson's screen in Chromium, in the frame of the screens: the top line and the switch of the
+// chat, the lesson's folder — its path to copy and its files, read again at the end of a call and
+// when the window takes the focus back —, what it says while the tutor prepares a lesson and when
+// none is open, and the chat beside it from the lesson on, with the look of
+// draft/mockup/Course.dc.html. The stream and the server are the test's own.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -174,7 +174,7 @@ describe('Lesson in the browser', () => {
         expect(getComputedStyle(toggle).backgroundColor).toBe('rgb(236, 238, 241)');
         expect(toggle.getBoundingClientRect().height).toBe(44);
         expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(65);
-        // «Мои курсы» on the rail is lit, as the mockup draws it on the lesson.
+        // The item of the courses on the rail is lit, as the mockup draws it on the lesson.
         expect(getComputedStyle(screen.getByRole('link', { name: 'Мои курсы' })).backgroundColor).toBe(
             'rgb(35, 39, 46)',
         );

@@ -29,7 +29,7 @@ const renderFrame = ({
         </Frame>,
     );
 
-/** The item with the name: «Мои курсы» is a link, the rest are buttons. */
+/** The item with the name: the item of the courses is a link, the rest are buttons. */
 const named = (name: string) => screen.getByRole(name === 'Мои курсы' ? 'link' : 'button', { name });
 const tooltip = () => screen.queryByRole('tooltip');
 /** The icon the button shows: the icon of gradus has the class icon-logo. */

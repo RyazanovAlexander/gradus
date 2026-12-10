@@ -1,7 +1,7 @@
 // The cards of the tutor's widgets in the course's chat, in Chromium: where a call puts them in the
-// column, a scale, a choice and a free text before they are sent, sent, and opened again,
-// «Цель курса» drafted, confirmed and replaced, «Изменить», the ready replies, and the course's name
-// by its goal. The stream and the server are the test's own.
+// column, a scale, a choice and a free text before they are sent, sent, and opened again, the card
+// of the course's goal drafted, confirmed and replaced, the change of the goal, the ready replies,
+// and the course's name by its goal. The stream and the server are the test's own.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

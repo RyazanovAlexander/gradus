@@ -161,8 +161,8 @@ func lessonsOf(t *testing.T, tu *Tutor, id string) *lesson.Lessons {
 
 var runID = regexp.MustCompile(`^Run (run-[0-9a-f]{16}): `)
 
-// verdictOnTheRun is a call of the model on «Проверить» that runs the lesson's tests with the race
-// detector and gives the verdict passed on that run, by its id.
+// verdictOnTheRun is a call of the model on the learner's check that runs the lesson's tests with
+// the race detector and gives the verdict passed on that run, by its id.
 func verdictOnTheRun(t *testing.T, passed bool) *fake.Provider {
 	return &fake.Provider{
 		Events: []provider.Event{use(workspace.RunName, `{"command":["go","test","-race","-count=1","."],"dir":"01-race"}`)},
@@ -219,7 +219,7 @@ func lastResultAt(t *testing.T, tu *Tutor, id, name string) (widget.Result, time
 	return result, at
 }
 
-// TestASolutionCheckedByRunning: «Проверить» writes lesson.checked with the snapshot of the
+// TestASolutionCheckedByRunning: the learner's check writes lesson.checked with the snapshot of the
 // lesson's folder and calls the model, which runs the tests and gives its verdict on the run: a
 // solution with a race is wrong, executed, and the lesson stays open; the solution fixed is right,
 // executed, the lesson closed and its node proven.
@@ -290,8 +290,8 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 	}
 }
 
-// TestASolutionJudgedAndALessonSkipped: a verdict that names no run is judged; «Пропустить» closes
-// the lesson and calls the model, and marks nothing.
+// TestASolutionJudgedAndALessonSkipped: a verdict that names no run is judged; the learner's skip
+// closes the lesson and calls the model, and marks nothing.
 func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 	judged := &fake.Provider{Events: []provider.Event{use(lesson.VerdictName, `{"passed":true,"runs":[]}`)}}
 	next := &fake.Provider{Events: []provider.Event{

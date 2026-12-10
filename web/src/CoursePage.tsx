@@ -1,25 +1,27 @@
 // The course's page, as the interface mockup draws it in draft/mockup/CourseHome.dc.html: the way
-// back to «Мои курсы», the course's name and its goal; the block of the lesson with «Продолжить
-// урок»; and «Маршрут» — the line of counts, the legend of the states of a node and the graph of the
-// route to the finish, from top to bottom (graph.ts). The route is the model's, as the projection of
-// the journal keeps it (DECISIONS.md, entry 32); the page only draws it.
+// back to the list of the courses, the course's name and its goal; the block of the lesson with the
+// action that continues the lesson; and the route — the line of counts, the legend of the states of
+// a node and the graph of the route to the finish, from top to bottom (graph.ts). The route is the
+// model's, as the projection of the journal keeps it (DECISIONS.md, entry 32); the page only draws
+// it.
 //
 // Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entries 26 and 32): a
-// link «Чат с тьютором» under the goal leads back to the chat the course began in; the goal is its
-// «зачем» as it is; with no lesson open, the block of the lesson says that the tutor chooses the
-// next by the route, and «Продолжить урок» asks it for one; a node added from another is «добавлен»,
-// since gradus does not know whether a gap or a question added it; the finish is «Финиш: что вы
-// будете уметь» with the abilities of the goal, one a line. The node of the open lesson is «вы
-// здесь», as the mockup draws it. What is known of the learner on a node is what gradus gives
-// (entry 32): «подтверждено делом» as the mockup draws it; «проверено на глаз», which it does not
-// draw, with a solid amber border and an eye, in the legend after «подтверждено делом» and in the
-// counts after it while there is any (the owner's decisions of 2026-12-08 and 2026-12-09).
+// link to the chat with the tutor under the goal leads back to the chat the course began in; the
+// goal is its why as it is; with no lesson open, the block of the lesson says that the tutor
+// chooses the next by the route, and the action that continues the lesson asks it for one; a node
+// added from another is marked as added, since gradus does not know whether a gap or a question
+// added it; the finish says what the learner will be able to do, with the abilities of the goal,
+// one a line. The node of the open lesson is marked as where the learner is, as the mockup draws
+// it. What is known of the learner on a node is what gradus gives (entry 32): proven by a run, as
+// the mockup draws it; checked by reading, which it does not draw, with a solid amber border and an
+// eye, in the legend after proven by a run and in the counts after it while there is any (the
+// owner's decisions of 2026-12-08 and 2026-12-09).
 //
 // At the finish (entry 34, draft/mockup/FinishHome.dc.html) no node is current — the open lesson's
 // is drawn by what is known of it —, the finish of the graph has a check, and under the graph the
-// card of the finish says when it was reached, the goal's «зачем» as its heading, the counts and the
+// card of the finish says when it was reached, the goal's why as its heading, the counts and the
 // nodes not proven by doing as they were then, and the abilities of the goal; by the owner's
-// decisions when the finish's screen was built, its heading is the goal's «зачем» as it is, and its
+// decisions when the finish's screen was built, its heading is the goal's why as it is, and its
 // last line says nothing of what the goal was for.
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -69,8 +71,8 @@ const said: Record<Kind, string> = {
 };
 
 /**
- * The legend of the states, as the mockup draws it, and «проверено на глаз», which it does not draw,
- * after «подтверждено делом» (the owner's decision of 2026-12-08).
+ * The legend of the states, as the mockup draws it, and checked by reading, which it does not draw,
+ * after proven by a run (the owner's decision of 2026-12-08).
  */
 const legend = [
     ['proven', 'подтверждено делом'],
@@ -245,7 +247,7 @@ function RouteSection({ route }: { route: Route }) {
 }
 
 /**
- * The card of the finish reached (DECISIONS.md, entry 34): when, the goal's «зачем», the counts and
+ * The card of the finish reached (DECISIONS.md, entry 34): when, the goal's why, the counts and
  * the nodes not proven by doing as they were when the learner confirmed it, the abilities of the
  * goal, and that the course stays open.
  */
@@ -305,10 +307,11 @@ function Node({ box }: { box: Box }) {
 
 /**
  * The block of the lesson (DECISIONS.md, entry 32, and the owner's decisions of 2026-12-08): the
- * open lesson — its node, the line of its task and «Продолжить урок», a link to its screen —; or,
- * with none open, the next lesson, which the tutor chooses by the route — before the first lesson,
- * «Вы ещё не начинали», after one, «Урок закрыт» — and «Продолжить урок», which asks the tutor for
- * it and opens the lesson's screen, where the tutor prepares it.
+ * open lesson — its node, the line of its task and the action that continues the lesson, a link to
+ * its screen —; or, with none open, the next lesson, which the tutor chooses by the route — before
+ * the first lesson, that the learner has not begun yet, after one, that the lesson is closed — and
+ * the action that continues the lesson, which asks the tutor for it and opens the lesson's screen,
+ * where the tutor prepares it.
  */
 function LessonBlock({
     id,

@@ -70,7 +70,7 @@ export type Run = { call: number; command: string[]; dir: string; ran: Ran | nul
  */
 export type Verdict = { call: number; passed: boolean; runs: string[]; kept: boolean; lesson: number };
 
-/** A solution handed in, «Проверить»: the seq of its entry, its lesson, and the call it started, null until that starts. */
+/** A solution handed in, a check: the seq of its entry, its lesson, and the call it started, null until that starts. */
 export type Check = { seq: number; lesson: number; call: number | null };
 
 export type Conversation = {
@@ -92,18 +92,18 @@ export type Conversation = {
     finishes: { tool: number; seq: number; at: string }[];
     /** The lessons shown, by the seq of the call of start_lesson, in the order of their calls. */
     lessons: number[];
-    /** The learner's asks for the next lesson, «Продолжить урок», by the seq of their entries. */
+    /** The learner's asks for the next lesson, by the seq of their entries. */
     asked: number[];
     /** Whether the learner's last ask for a lesson waits for its call to end. */
     preparing: boolean;
     /** The tutor's runs and its verdicts, by the seq of the call of their tools. */
     runs: Record<number, Run>;
     verdicts: Record<number, Verdict>;
-    /** The solutions handed in, in order; the lessons a verdict «верно» closed, and those skipped. */
+    /** The solutions handed in, in order; the lessons a verdict that it is right closed, and those skipped. */
     checks: Check[];
     passed: number[];
     skipped: number[];
-    /** The seq of the learner's last «Проверить» or «Пропустить» of each lesson, by the lesson. */
+    /** The seq of the learner's last check or skip of each lesson, by the lesson. */
     handed: Record<number, number>;
     /** Whether the learner's last solution handed in waits for its call to end: the tutor checks it. */
     checking: boolean;
@@ -278,14 +278,15 @@ function take(state: Conversation, entry: Entry): Conversation {
             // is not drawn, as a confirmation of the goal is not.
             return { ...next, call: null, replies: null, asked: [...state.asked, seq], preparing: true };
         case 'lesson.checked': {
-            // «Проверить», the learner's turn, which calls the tutor to check the solution (DECISIONS.md,
-            // entry 32): not drawn, as an ask for a lesson is not; the tutor checks it until its call ends.
+            // The check, the learner's turn, which calls the tutor to check the solution
+            // (DECISIONS.md, entry 32): not drawn, as an ask for a lesson is not; the tutor checks
+            // it until its call ends.
             const check = { seq, lesson: number(data, 'lesson'), call: null };
             const handed = { ...state.handed, [check.lesson]: seq };
             return { ...next, call: null, replies: null, checks: [...state.checks, check], handed, checking: true };
         }
         case 'lesson.skipped': {
-            // «Пропустить», the learner's turn, which closes the lesson and calls the tutor: not drawn.
+            // The skip, the learner's turn, which closes the lesson and calls the tutor: not drawn.
             const lesson = number(data, 'lesson');
             const handed = { ...state.handed, [lesson]: seq };
             return { ...next, call: null, replies: null, skipped: [...state.skipped, lesson], handed };
@@ -297,8 +298,9 @@ function take(state: Conversation, entry: Entry): Conversation {
             return { ...next, call: null, replies: null, confirmed, goal: seq };
         }
         case 'finish.confirmed': {
-            // «Подтвердить финиш», the learner's turn, which calls no model (DECISIONS.md, entry 34): the
-            // call under way stays as it was, and is none. It is not drawn: the proposal's card says it.
+            // The confirmation of the finish, the learner's turn, which calls no model
+            // (DECISIONS.md, entry 34): the call under way stays as it was, and is none. It is not
+            // drawn: the proposal's card says it.
             const tool = number(data, 'tool');
             if (!state.proposals.includes(tool)) {
                 return next;
@@ -400,7 +402,7 @@ export function readRun(command: string[], said: string): Ran {
  * lesson the result names by its folder, which is that lesson's alone (DECISIONS.md, entry 32) —
  * one the same call opened, whose result may come after the verdict's, among them —, or, for a
  * result of an earlier gradus that names none, on the last lesson shown; drawn in the turn of its
- * call. «Верно» closes the lesson.
+ * call. A verdict that the solution is right closes the lesson.
  */
 function kept(state: Conversation, tool: number, verdict: Verdict, result: string): Conversation {
     const folder = verdictFolder(result);
@@ -481,7 +483,7 @@ export function exitOf(ran: Ran): string | null {
     return ran.code === null ? null : `код выхода ${ran.code}`;
 }
 
-/** How a lesson no longer open ended: passed by a verdict «верно», skipped, or closed otherwise. */
+/** How a lesson no longer open ended: passed by a verdict that it is right, skipped, or closed otherwise. */
 export function endOf(state: Conversation, lesson: number): 'passed' | 'skipped' | 'closed' {
     if (state.passed.includes(lesson)) {
         return 'passed';

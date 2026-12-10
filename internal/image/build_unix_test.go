@@ -232,7 +232,8 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get up
 		t.Errorf("read again, the state is %+v", again)
 	}
 
-	// «Собрать снова»: a new build, which BuildKit's cache takes on from the failed step.
+	// The learner's action that builds again: a new build, which BuildKit's cache takes on from the
+	// failed step.
 	f.write("build.sh", "touch \"$dir/built\"\n")
 	if again := b.Build(context.Background()); again.State != Building || again.Step != nil || again.Output != nil {
 		t.Errorf("the build again began as %+v", again)

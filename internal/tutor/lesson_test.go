@@ -17,9 +17,9 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
-// TestALessonAskedForCallsTheModelWhichOpensIt: «Продолжить урок» with no lesson open writes
-// lesson.asked and calls the model, which opens a lesson and writes the files of its task into its
-// folder; the lesson is then open, and the next call is told so.
+// TestALessonAskedForCallsTheModelWhichOpensIt: the learner's action that continues the lesson,
+// with no lesson open, writes lesson.asked and calls the model, which opens a lesson and writes the
+// files of its task into its folder; the lesson is then open, and the next call is told so.
 func TestALessonAskedForCallsTheModelWhichOpensIt(t *testing.T) {
 	start := `{"node":"memory","title":"тест падает под детектором гонок","dir":"01-race","theory":"Гонка данных — …","task":"Исправьте counter.go."}`
 	s := &script{calls: [][]provider.Event{
@@ -90,7 +90,7 @@ func TestALessonAskedForCallsTheModelWhichOpensIt(t *testing.T) {
 		t.Errorf("the last turn is %q", last.Text)
 	}
 
-	// A lesson open: «Продолжить урок» opens it and calls nothing.
+	// A lesson open: the action that continues the lesson opens it and calls nothing.
 	if _, err := tu.Ask(id); !errors.Is(err, lesson.ErrOpen) {
 		t.Fatalf("Ask with a lesson open = %v, want ErrOpen", err)
 	}
