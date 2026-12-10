@@ -29,9 +29,8 @@ state of the nodes (entry 34). The same day it took in the lesson in
 code-server, the IDE in the browser, on the lesson's page, from a container
 of the course that gradus builds on the learner's machine and that is also
 the boundary of the model's commands, in place of the learner's own editor
-and the sandbox of the OS (entry 35); the image, the container and the
-model's commands in it are built, the lesson's screen with the IDE is not
-yet. It
+and the sandbox of the OS (entry 35); the image, the container, the
+model's commands in it and the lesson's screen with the IDE are built. It
 does not hold yet: more than one kit. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
@@ -88,8 +87,8 @@ has a route.
    of theory and a task, whose files it writes into a folder of the lesson in
    `workspace/`.
 2. The learner solves the task in code-server, the IDE in the browser on the
-   lesson's page (entry 35 of the decision log); until it is built, in their
-   own editor (entry 31). The LLM is not called while they work.
+   lesson's page (entry 35 of the decision log). The LLM is not called while
+   they work.
 3. The learner presses «Проверить». gradus records the files of the lesson's
    folder, and the LLM decides how to verify the solution, based on the
    teacher prompt or on what the learner asked for — running it where it
@@ -158,9 +157,9 @@ default, or through an API (entry 27 of the decision log).
 
 The IDE and its container are entry 35's: the image and its build
 (`internal/image`) and the course's container with the bridge of `/ide/`
-(`internal/container`) are built, and the model's commands run in that
-container; the lesson's screen with the IDE is not yet. Until it is, the
-learner edits `workspace/` in their own editor.
+(`internal/container`) are built, the model's commands run in that
+container, and the lesson's screen holds the IDE, where the learner edits
+`workspace/`.
 
 The agent loop is the only place where the model runs.
 
@@ -196,32 +195,31 @@ The agent loop is the only place where the model runs.
   each to the other, and the chat opens the page once the first route is
   built. The graph runs from top to bottom by a rule that places each node
   under the first it builds on.
-- **The lesson** (entry 32): a page at `/courses/{id}/lesson` with the
-  whole path of the lesson's folder in `workspace/`, to copy and open in the
-  learner's editor, and the files the folder holds, beside the course's one
-  chat from the lesson on, where the card of the lesson holds its theory, its
-  task and the buttons «Проверить» and «Пропустить», which call the LLM, and
-  where a question is a message. The verdict is a card of the chat — «Верно»
-  or «Неверно», and whether it was reached by running or by eye, with the
-  runs it rests on —, and the runs of the lesson's last check stand under
-  the folder, where the mockup draws a terminal. «Продолжить урок» of the
-  course's page leads to it, and with no lesson open asks the LLM for one
-  first. Decided by entry 35, not built yet: the folder's path, its files
-  and the runs give way to the IDE, in an iframe beside the chat, opened on
-  the course's `workspace/`; no lesson is worked without it. Drawn in
-  the mockup, decided and agreed by the owner on 2026-12-09, by the frame of
-  the lesson (entries 32 and 35, "Decided since … by the frame of the lesson"):
-  the IDE takes the whole main area, with nothing beside it — the IDE's
-  explorer and terminal show the files and the learner's runs, the model's
-  runs are in the verdict's card —; its states take its place — Docker
-  missing or out of the learner's reach, the image not built, building or
-  failed, the container starting, the container fallen —, with the chat
-  working beside them, so that the lesson's page opens without the IDE; and
-  the image is built from the lesson's page alone, by the learner's «Собрать
-  среду». It takes effect when the screen is built, and with it the words
-  that promise the IDE — «практика в IDE» of «Мои курсы» with no course,
-  which gradus says as «практика в вашем редакторе» until then, and «IDE в
-  браузере» of «Наборы» — are right again (entries 26 and 35).
+- **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
+  with the IDE, code-server of the course's container, in an iframe of
+  `/ide/{id}/` that takes the whole main area, edge to edge, beside the
+  course's one chat from the lesson on, where the card of the lesson holds
+  its theory, its task and the buttons «Проверить» and «Пропустить», which
+  call the LLM, and where a question is a message. Nothing stands beside the
+  IDE: its explorer and its terminal show the lesson's files and the
+  learner's runs; the verdict is a card of the chat — «Верно» or «Неверно»,
+  and whether it was reached by running or by eye, with the runs it rests
+  on. «Продолжить урок» of the course's page leads to it, and with no lesson
+  open asks the LLM for one first. Until the IDE runs, and once it has
+  fallen, a card of its state takes its place, with the chat working beside
+  it, so that the lesson's page opens without the IDE: Docker missing or out
+  of the learner's reach, with «Проверить снова»; the image not built — what
+  the course's environment is, how long its build takes, how much it
+  downloads and from where —, with «Собрать среду», the learner's action and
+  the only way the image is built; the image building, its step, its time
+  and its last lines; failed, with «Собрать снова»; the container starting;
+  the container fallen, with its code of exit and «Перезапустить». The page
+  starts the container itself once the image is built (entries 32 and 35,
+  "Decided since … by the frame of the lesson", and entry 35, "What the
+  lesson's screen chose"). Built as the mockup's boards draw it, with the
+  departures `draft/mockup/README.md` lists; the words that promise the IDE,
+  «практика в IDE» of «Мои курсы» with no course, are the mockup's again
+  (entries 26 and 35).
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go` and gopls (entry 35 of the decision log). It
   runs in a container of the course, which holds it and the subject's
@@ -238,9 +236,7 @@ The agent loop is the only place where the model runs.
   given at that address and in the stream of the course's events. Its
   terminal is the learner's own, inside the same boundary; Copilot is cut
   out of the image and its AI features are off. It is the only editor: the
-  learner's own is neither a choice nor a fallback. Until the lesson's
-  screen holds it, the learner writes in their own editor, and the lesson's
-  page says where the task's files lie (entry 31).
+  learner's own is neither a choice nor a fallback.
 - For subjects without code, the interface also holds the working area (a
   text editor).
 
@@ -468,7 +464,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
-| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, the screen not yet | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
@@ -573,7 +569,8 @@ off; a done task moves to an archive under `docs/plan/`.
    is also the boundary of the model's commands. How the lesson's page holds
    the IDE, and its states — Docker missing or out of reach, the image not
    built, building or failed, the container starting or fallen —, is drawn
-   in the mockup and agreed by the owner on 2026-12-09, before it is built:
+   in the mockup and agreed by the owner on 2026-12-09, and built on
+   2026-12-10, with the departures it lists:
    [draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
    IDE". Open with it: whether a build of the image may be cancelled, and
    what becomes of one when the learner leaves the page; what «Проверить»

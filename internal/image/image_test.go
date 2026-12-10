@@ -280,6 +280,16 @@ func TestTheSettingsTurnOffWhatReachesOut(t *testing.T) {
 			t.Errorf("%s is %v, want %v", key, settings[key], value)
 		}
 	}
+	// The workbench as the board of the lesson draws it (draft/mockup/Lesson.dc.html): dark, whatever
+	// the learner's browser prefers, with no side bar on the right.
+	for key, value := range map[string]any{
+		"workbench.colorTheme":                         "Default Dark Modern",
+		"workbench.secondarySideBar.defaultVisibility": "hidden",
+	} {
+		if settings[key] != value {
+			t.Errorf("%s is %v, want %v", key, settings[key], value)
+		}
+	}
 	if tools, _ := settings["go.alternateTools"].(map[string]any); tools["gopls"] != "/usr/local/bin/gopls" {
 		t.Errorf("go.alternateTools is %v, want gopls of the image", settings["go.alternateTools"])
 	}

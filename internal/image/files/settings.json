@@ -12,6 +12,8 @@
   "workbench.startupEditor": "none",
   "workbench.welcomePage.walkthroughs.openOnInstall": false,
   "workbench.tips.enabled": false,
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
   "npm.fetchOnlinePackageInfo": false,
   "json.schemaDownload.enable": false,
   "typescript.disableAutomaticTypeAcquisition": true,

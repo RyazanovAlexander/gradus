@@ -13,8 +13,8 @@
 // settled in the chat; at the finish of its goal confirmed last, with no lesson open, that the
 // finish is reached and on which day, as draft/mockup/FinishList.dc.html draws it (entry 34) — with
 // one open, the node where the learner is all the same; a card opens the course where it opens
-// (entry 32); the points of the list with no course promise practice in the learner's own editor
-// (entry 31) and a check by running where it can be run (entry 32).
+// (entry 32); the point of the list with no course on the check promises a check by running where
+// it can be run (entry 32). Its point on practice is the mockup's, practice in the IDE (entry 35).
 import { type ReactNode, useEffect, useState } from 'react';
 
 import './courses.css';
@@ -38,7 +38,7 @@ type State = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | 
 /** The points of the list with no course: what a course is. */
 const points: [ReactNode, string][] = [
     [<RoutePointIcon key="route" />, 'Маршрут под вашу цель: тьютор перестраивает его по вашим результатам и вопросам'],
-    [<CodePointIcon key="code" />, 'Короткая теория и сразу практика в вашем редакторе'],
+    [<CodePointIcon key="code" />, 'Короткая теория и сразу практика в IDE'],
     [<CheckPointIcon key="check" />, 'Решения проверяются запуском, где это возможно'],
     [<MachinePointIcon key="machine" />, 'Курс и среда работают на вашей машине'],
 ];

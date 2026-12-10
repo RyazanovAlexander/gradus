@@ -1025,7 +1025,17 @@ gradus says the mockup's «Короткая теория и сразу прак�
 boards of the lesson with the IDE take the place of `Course.dc.html` in the
 comparison when that screen is built, with the workbench of the boards
 drawn in place of the live IDE for the snapshot; until then
-`Course.dc.html` is compared, as above.
+`Course.dc.html` is compared, as above. Built on 2026-12-10 (entry 35,
+"What the lesson's screen chose"): the eight boards are compared, each
+against the lesson in its state, and `Course.dc.html` no longer is; the
+point on practice is the mockup's again, and that on the check stays a
+departure. The departures of the lesson with the IDE, each a style or a
+step over the board: those of the lesson above but the folder — «Наборы»
+on the rail, the subject of the goal as the course's name, the chat held to
+the window, «Отправить» muted —; the build of the eight steps of gradus's
+Dockerfile, where the boards of the build draw nine; and the board's
+workbench laid out a whole number of pixels wide, as the page of a frame
+is.
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
@@ -2592,7 +2602,8 @@ built:**
   open, `409`. The screen reads them when it comes, at the end of each call of
   the model and when the window takes the focus back from the learner's
   editor; nothing calls the model. Rejected: a button «Обновить» — one more
-  departure, while the focus says when the learner comes back.
+  departure, while the focus says when the learner comes back. Removed with
+  the folder, by the frame of the lesson (below).
 - **«Продолжить урок»** on the course's page: with a lesson open, a link to
   its screen; with none, it asks for one, `POST /api/courses/{id}/lesson`,
   and opens the screen, which says «Тьютор готовит урок…» while a call runs
@@ -2814,8 +2825,9 @@ and `give_verdict`:
 **Decided since by the owner, on 2026-12-09, by the frame of the lesson**
 with the IDE of entry 35, drawn in the mockup
 ([draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
-IDE"). It takes effect when the lesson's screen with the IDE is built: entry
-35 is not built yet, and until it is, the lesson's screen is as above.
+IDE"). It took effect when the lesson's screen with the IDE was built, on
+2026-12-10 (entry 35, "What the lesson's screen chose"); the lesson's screen
+above, its folder and the runs of its last check, is gone with it.
 
 - **Nothing of the lesson's screen above stays beside the IDE.** The
   lesson's folder — its whole path, «Скопировать путь», «Откройте её в
@@ -2827,7 +2839,10 @@ IDE"). It takes effect when the lesson's screen with the IDE is built: entry
   and its code of exit. The top line, the chat from the lesson on with
   «Весь разговор», the card of the lesson, «Проверить», «Пропустить» and
   the verdict stand as decided above. `GET /api/courses/{id}/lesson/files`,
-  which the folder alone reads, is left with no reader on the page.
+  which the folder alone read, is removed with it, on 2026-12-10, after the
+  review of the lesson's screen with the IDE: the lesson's folder is no
+  longer given to the interface, the IDE shows it. `workspace.Files` goes
+  with it; the snapshot of «Проверить» reads the folder as it did.
 - **The states of the IDE take its place**, the chat beside them working:
   Docker missing or not answering, the learner not in its group, the image
   not built, building or failed, the container starting or fallen. The
@@ -3359,7 +3374,7 @@ and amended by the owner's choices on what that probe found: a C compiler
 in the image, the bridge by `docker exec`, the image built for the
 learner's uid, a home that lives as long as the container. It replaces entry
 31 but for its allowlist, and the parts of entries 9, 10, 19 and 24 that
-entry 31 amended. It is built in part: the image and its build — the
+entry 31 amended. It is built: the image and its build — the
 Dockerfile, code-server's settings and its start script in the binary
 (`internal/image`), the build by the learner's Docker on their action and
 its state for the screen at `/api/environment` — are; so are the course's
@@ -3367,7 +3382,9 @@ container and the bridge of `/ide/` (`internal/container`), its start, its
 state for the screen and its stop (below, "Decided since by the owner, on
 2026-12-10, when the container was built"); and the model's commands in
 the container, with the sandbox of the OS removed (below, "What the build
-of the model's commands chose, on 2026-12-10"). The screen is not yet.
+of the model's commands chose, on 2026-12-10"); and the lesson's screen with
+the IDE and its states (below, "What the lesson's screen chose, on
+2026-12-10").
 
 **Decision.**
 
@@ -3419,7 +3436,11 @@ of the model's commands chose, on 2026-12-10"). The screen is not yet.
 - **code-server's settings** are a file of the image, copied into its user's
   data at each start: AI features, telemetry, updates, checks of
   extensions, recommendations and experiments off, Workspace Trust off,
-  `task.allowAutomaticTasks` off; for the Go extension,
+  `task.allowAutomaticTasks` off; the workbench as the board of the lesson
+  draws it, «Default Dark Modern» whatever the browser prefers and no
+  secondary side bar (`workbench.colorTheme`,
+  `workbench.secondarySideBar.defaultVisibility`: `hidden`), added on
+  2026-12-10 with the lesson's screen; for the Go extension,
   `go.alternateTools.gopls` at the image's gopls, its checks and updates of
   tools off, its survey and its welcome page (`go.showWelcome`) off, and no
   key of gopls's vulncheck, whose default is off. code-server reads a
@@ -3932,7 +3953,8 @@ Rejected after the probe of the container:
 drawn in the mockup before the lesson's screen with the IDE is built
 ([draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
 IDE"), and agreed by the owner the same day, its eight boards as drawn. Its
-screen is not built yet; the states of the image's build it draws are what
+screen is built since, on 2026-12-10 (below, "What the lesson's screen
+chose"); the states of the image's build it draws are what
 `/api/environment` gives.
 
 - **No lesson is worked without the IDE, but its page opens.** Where the
@@ -4145,3 +4167,77 @@ moved into the course's container and the sandbox of the OS was removed:
   of `just ci-image` check the container itself.
 - **The mark `executed`** of entries 6 and 32 is a run in the course's
   container.
+
+**What the lesson's screen chose, on 2026-12-10**, when the lesson's screen
+with the IDE was built from the eight boards, by the agent, on the owner's
+leave to work alone; each to be reread and overturned:
+
+- **The page starts the container itself once the image is built**, and at
+  no other state: `POST /api/courses/{id}/ide` once each time the state
+  comes to `built` — the page opened with the image built, a build that
+  ended —, whether the course's stream or an answer of the server gives it.
+  A container that fell is started again only by «Перезапустить», so that
+  its state and its code stay for the learner to read; «Проверить снова» of
+  either board of Docker is the same start, which with the image built
+  starts the container, and otherwise answers with the image's state. The
+  IDE, and so its start, is the main area of a lesson that is open: with no
+  lesson open the page says so, as before, and starts nothing.
+- **The state the page shows** is the course's stream's, and an answer's to
+  a start or a build only where the stream may not give it: Docker asked
+  anew — missing, refusing, or back with no image or with one —, and no
+  build on this system. A build, a start and a crash the stream gives
+  itself as they change, and an answer may come after a later one of them.
+  While nothing is known yet the IDE's place is empty; the image built is
+  drawn as the container starting, which the page asks for at once.
+- **The card of a build**: «Шаг k из n: <the step's name>», the name from
+  the Dockerfile; the time since the build began by the browser's clock, in
+  minutes and seconds; a bar of the steps done, k − 1 of n; the last twelve
+  lines of its output, wrapped. Before BuildKit names a step, «Сборка
+  началась». A build that failed says the step it stopped at, or, with none,
+  that it failed, and its last lines, or its error alone.
+- **A container that fell with no code of exit** — `docker run` refused, or
+  code-server never answered — says «Контейнер курса не запустился.» and
+  what failed, as gradus says it, where the board draws its code of exit.
+- **The comparison of the screen** (entry 26) runs its gradus with a
+  `docker` of its own that answers in the mode written beside it, so that
+  each board's state is a Docker's: its daemon not answering, refusing the
+  learner, no image, a build that writes the board's lines and goes on, one
+  that fails with them, code-server that never answers, a container that
+  ends at once with 137. In the state of a running IDE its bridge gives the
+  board's drawing of code-server's workbench, from `Lesson.dc.html`, as the
+  page of the iframe. The lesson is prepared once, as the learner reaches
+  it; before each snapshot of a state gradus is started again on the same
+  courses and port with its docker in that state, so that what it kept of
+  a container or a build does not depend on what came before; the build is
+  asked for through the API, and the page of the building board is drawn at
+  the moment the board draws, a minute and three seconds after the build
+  began, by Playwright's clock.
+
+- **The workbench is the board's**: the image's settings set
+  «Default Dark Modern» and hide the secondary side bar. Without them
+  code-server in the browser takes a light theme where the browser prefers
+  light, and opens an empty side bar on the right, as the live IDE showed in
+  Chrome Headless Shell; the board, which the owner agreed, draws neither.
+  Decided by the orchestrator of the work, on the owner's leave, after the
+  review of the screen: no learner has an image yet, so a new tag costs
+  nothing.
+
+- **The chat's width beside the lesson is the learner's**, by the owner's
+  wish of 2026-12-10: a separator on the border between the IDE and the
+  chat, `role="separator"`, dragged by the pointer with its capture — the
+  IDE's frame takes no pointer meanwhile, or it would take the drag —,
+  moved by the arrows 16 px a press, Home and End to its bounds, and back to
+  the mockup's width by a double click. The chat is 320 px at least, where
+  its cards and its field still fit, and leaves the IDE 400 px at least; a
+  window narrowed holds it to the bounds. The width chosen is kept in the
+  browser's `localStorage`, a convenience of one browser; with none, or
+  none to reach, the mockup's. Unseen at rest, so the comparison is
+  unchanged.
+
+Rejected: **the container started again by the page when it fell**: the
+learner would not read why; **the lesson's page holding the environment's
+own stream**, `/api/environment/events`, beside the course's: the course's
+stream gives the same state (above, "when the container was built");
+**the board's workbench drawn in gradus's page by the comparison** in place
+of its iframe: the iframe, its address and gradus's bridge would go
+uncompared.

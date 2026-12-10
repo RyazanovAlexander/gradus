@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +16,6 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
-	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
 func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
@@ -109,52 +107,8 @@ func routed(t *testing.T, store *course.Store) string {
 	return created.ID
 }
 
-func TestTheFilesOfTheOpenLessonAreListed(t *testing.T) {
-	handler, store := courses(t)
-	id := routed(t, store)
-	path := "/api/courses/" + id + "/lesson/files"
-	var failure struct{ Error string }
-	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path), http.StatusConflict, &failure)
-	if failure.Error != lesson.ErrClosed.Error() {
-		t.Errorf("the files with no lesson open: %q", failure.Error)
-	}
-
-	tool := called(t, store, id, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З"}`, false)
-	var got lessonFiles
-	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path), http.StatusOK, &got)
-	if got.Lesson != tool || !got.Missing || got.Files == nil || len(got.Files) != 0 {
-		t.Errorf("the files of a lesson whose folder is not there are %+v", got)
-	}
-
-	folder := filepath.Join(course.WorkspacePath(store.Folder(id)), "lessons", "01")
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(folder, "task.md"), []byte("# Задача\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("/etc/passwd", filepath.Join(folder, "passwd")); err != nil {
-		t.Fatal(err)
-	}
-	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path), http.StatusOK, &got)
-	want := []workspace.File{{Path: "task.md", Size: int64(len("# Задача\n"))}}
-	if got.Lesson != tool || got.Missing || got.More != 0 || !reflect.DeepEqual(got.Files, want) {
-		t.Errorf("the files are %+v, want %+v", got, want)
-	}
-
-	// A folder that is a link is not read.
-	if err := os.RemoveAll(folder); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(t.TempDir(), folder); err != nil {
-		t.Fatal(err)
-	}
-	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path), http.StatusInternalServerError, &failure)
-	if !strings.Contains(failure.Error, "is a link") {
-		t.Errorf("the files of a folder that is a link: %q", failure.Error)
-	}
-
-	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-08-153012-zzzz/lesson/files"), http.StatusNotFound, &failure)
+func TestTheLessonOfNoCourseIsNotFound(t *testing.T) {
+	handler, _ := courses(t)
 	if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/2026-12-08-153012-zzzz/lesson"); response.StatusCode != http.StatusNotFound {
 		t.Errorf("the lesson of no course is %d, want 404", response.StatusCode)
 	}

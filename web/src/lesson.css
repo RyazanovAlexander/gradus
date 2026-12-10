@@ -1,9 +1,8 @@
 /*
- * The look of the lesson's screen: the styles of draft/mockup/Course.dc.html for its top line and
- * the switch of the chat, value for value, with the colours of frame.css; the chat beside it is
- * chat.css's .chat-side. Where the mockup draws the IDE, the lesson's folder takes the look of the
- * IDE's list of files — the label of «workspace», the monospace lines on #14171B —, by the owner's
- * decision: no IDE (DECISIONS.md, entry 31). The screen is the window's height, and its two columns
+ * The look of the lesson's screen: the styles of the boards of the lesson with the IDE,
+ * draft/mockup/Lesson.dc.html and the boards of its states, for its top line and the switch of the
+ * chat, value for value, with the colours of frame.css; the IDE and the cards of its states are
+ * ide.css's, the chat beside it chat.css's .chat-side. The screen is the window's height, and its two columns
  * scroll apart: the chat's field stays at its bottom, as on the chat's page, a departure of the
  * owner's.
  */
@@ -93,9 +92,15 @@
     flex: 999 1 480px;
     min-width: 0;
     min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+/* What the main area says with no IDE in it: a course not there, a lesson prepared, none open. */
+.lesson-pane {
     box-sizing: border-box;
     padding: 24px;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -103,91 +108,6 @@
 
 .lesson-note {
     margin: 0;
-    color: var(--text-secondary);
-}
-
-/* The lesson's folder: its path to copy, the line that says what to do with it, and its files. */
-.lesson-folder {
-    max-width: 720px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.lesson-label {
-    font-size: 12px;
-    line-height: 18px;
-    font-weight: 600;
-    color: var(--text-secondary);
-}
-
-.lesson-path-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-}
-
-.lesson-path,
-.lesson-files {
-    box-sizing: border-box;
-    border-radius: 12px;
-    background: #14171b;
-    border: 1px solid var(--border);
-    color: #d5dae3;
-    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-    font-size: 13px;
-    line-height: 20px;
-}
-
-.lesson-path {
-    flex: 1 1 320px;
-    min-width: 0;
-    padding: 11px 14px;
-    overflow-wrap: anywhere;
-}
-
-.lesson-copy {
-    min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--outline);
-    border-radius: 22px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.lesson-hint {
-    margin: 0;
-    color: var(--text-secondary);
-}
-
-.lesson-files {
-    margin: 0;
-    padding: 12px 0;
-    list-style: none;
-}
-
-.lesson-file {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 4px 16px;
-}
-
-.lesson-file-name {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.lesson-file-size {
-    flex-shrink: 0;
-    color: #8f98a4;
-}
-
-.lesson-file-more {
     color: var(--text-secondary);
 }
 
@@ -229,55 +149,54 @@
 }
 
 /*
- * The runs of the lesson's last check, in the place of the mockup's terminal and drawn as it draws
- * that: at the foot of the main area, across it, on the darkest ground, in the editor's font; its
- * output scrolls in its own box when it is long.
+ * The separator between the main area and the chat, which sets the chat's width: no width of its
+ * own, so that the screen at rest is the mockup's; it takes the pointer 4 px to each side of the
+ * chat's border, and draws a line there under the pointer, with the keyboard's focus and while
+ * dragged.
  */
-.lesson-terminal {
-    flex-shrink: 0;
-    margin: auto -24px -24px;
-    max-height: 50vh;
-    overflow: auto;
-    box-sizing: border-box;
-    padding: 12px 16px;
-    background: #0b0d10;
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    color: #d5dae3;
-    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-    font-size: 13px;
-    line-height: 20px;
+.lesson-separator {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 0;
+    width: 0;
+    outline: none;
 }
 
-.lesson-terminal-label {
-    padding-bottom: 8px;
-    font-family: Inter, system-ui, sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
+.lesson-separator::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 8px;
+    cursor: col-resize;
 }
 
-.lesson-terminal-note {
-    margin: 0;
-    color: var(--text-secondary);
+.lesson-separator::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    pointer-events: none;
 }
 
-.lesson-run + .lesson-run {
-    margin-top: 12px;
+.lesson-separator:hover::after {
+    background: var(--outline);
 }
 
-.lesson-run-command {
-    overflow-wrap: anywhere;
+.lesson-separator:focus-visible::after,
+.lesson-body-dragging .lesson-separator::after {
+    background: var(--accent);
 }
 
-.lesson-run-output {
-    margin: 0;
-    font: inherit;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+/* While the separator is dragged, nothing is chosen, and the IDE's frame does not take the pointer from it. */
+.lesson-body-dragging {
+    cursor: col-resize;
+    user-select: none;
 }
 
-.lesson-run-note {
-    color: var(--text-secondary);
+.lesson-body-dragging iframe {
+    pointer-events: none;
 }

@@ -4,9 +4,10 @@
 // ready replies, the drafts of the goal and which are confirmed, the lessons the tutor opened and the
 // learner's asks for one (entry 32), the solutions handed in and the lessons skipped, the tutor's
 // runs and its verdicts, the proposals of the finish and the finishes confirmed (entry 34), the
-// message the model is writing, whether a call is under way, and the last share of the learner's
-// subscription. The screen draws it; this file holds no look.
-import type { Entry, Quota, StreamEvent } from './api';
+// message the model is writing, whether a call is under way, the last share of the learner's
+// subscription, and the last state of the course's IDE (entry 35). The screen draws it; this file
+// holds no look.
+import type { Entry, IDEState, Quota, StreamEvent } from './api';
 import {
     type Answer,
     answerOf,
@@ -116,6 +117,8 @@ export type Conversation = {
     /** The message the model is writing, so far. */
     writing: { call: number; text: string } | null;
     quota: Quota | null;
+    /** The state of the course's IDE as the stream last gave it, null until it has. */
+    ide: IDEState | null;
     /** Whether the stream has given the entries the journal held when the page came, and said what runs. */
     live: boolean;
     /** How many calls of the model ended after that: each may have changed the route. */
@@ -145,6 +148,7 @@ export const empty: Conversation = {
     call: null,
     writing: null,
     quota: null,
+    ide: null,
     live: false,
     settled: 0,
 };
@@ -176,6 +180,8 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
             return event.call === state.call ? { ...state, writing: { call: event.call, text: event.text } } : state;
         case 'quota':
             return { ...state, quota: event.quota };
+        case 'ide':
+            return { ...state, ide: event.ide };
         case 'lost':
             // What runs is not known until the stream comes back and says it.
             return { ...state, call: null };
@@ -456,23 +462,6 @@ export function keptVerdict(state: Conversation, seq: number): Verdict | null {
 export function runsOf(state: Conversation, verdict: Verdict): Run[] {
     const runs = Object.values(state.runs).filter((run) => run.call === verdict.call && run.ran !== null);
     return [...new Set(verdict.runs)].flatMap((id) => runs.filter((run) => run.ran?.id === id).slice(0, 1));
-}
-
-/**
- * The last check of the lesson opened by the call of start_lesson numbered lesson, and the runs of
- * the call it started, in the order of the journal — those gradus refused left out, one still
- * running with nothing it gave yet —; null when the lesson was never checked.
- */
-export function lastCheck(state: Conversation, lesson: number): { check: Check; runs: Run[] } | null {
-    const check = state.checks.findLast((each) => each.lesson === lesson);
-    if (check === undefined) {
-        return null;
-    }
-    const runs = Object.entries(state.runs)
-        .sort(([a], [b]) => Number(a) - Number(b))
-        .map(([, run]) => run)
-        .filter((run) => check.call !== null && run.call === check.call && !run.refused);
-    return { check, runs };
 }
 
 /** How a run ended, in the screen's words: the code it exited with, or its limit; null when its result did not say. */

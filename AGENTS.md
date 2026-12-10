@@ -67,19 +67,24 @@ replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
-finish its card; the lesson, its folder, its files and the runs
-of its last check beside the chat from the lesson on; and
+finish its card; the lesson, with the IDE of the course's container in an
+iframe in the whole main area, or the card of its state in its place —
+Docker missing or out of reach, the image not built, building or failed, the
+container starting or fallen —, which starts the container and builds the
+image on the learner's action, beside the chat from the lesson on; and
 «Мои курсы», the list of the courses, and with none what a course is.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
-chat, of the course's page, of the lesson and of the finish with the mockup
-by snapshots, with a tutor of its own that answers in the mockup's words and
-widgets, builds its route, opens lessons and checks them by a run, opens its
-lesson and proposes the finish, which leaves what differs in
-`.screens/`. The design is in `docs/`, the work plan in
+chat, of the course's page, of the lesson with its IDE and in each state of
+the IDE and of the finish with the mockup by snapshots, with a tutor of its
+own that answers in the mockup's words and widgets, builds its route, opens
+lessons and checks them by a run, opens its lesson and proposes the finish,
+and a `docker` of its own that answers as a Docker in the state a screen
+draws and gives the board's workbench in place of the live IDE, which
+leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first

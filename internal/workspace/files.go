@@ -12,9 +12,8 @@ import (
 	"unicode/utf8"
 )
 
-// FilesLimit is how many files of a lesson's folder Files names at most: more are counted, not
-// named, so that a folder the learner filled with a build or a repository stays drawable. A
-// snapshot names as many.
+// FilesLimit is how many files of a lesson's folder a snapshot names at most: more are counted,
+// not named, so that a folder the learner filled with a build or a repository stays within bounds.
 const FilesLimit = 200
 
 // SnapshotLimit is how many bytes of text a snapshot of a lesson's folder holds in all: the files
@@ -25,16 +24,6 @@ const SnapshotLimit = 256 << 10
 type File struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`
-}
-
-// Listing is what a lesson's folder holds: its files, in the order of a walk of the folder — each
-// folder's names in order, a subfolder's files at its name —, their paths from the folder, as many
-// as the limit; how many more there are; and whether the folder is not there, the learner having
-// deleted it.
-type Listing struct {
-	Files   []File `json:"files"`
-	More    int    `json:"more"`
-	Missing bool   `json:"missing"`
 }
 
 // Text is a file of a snapshot whose text it holds: its path from the workspace, with slashes, and
@@ -55,41 +44,12 @@ type Snapshot struct {
 	More    int    `json:"more"`
 }
 
-// Files lists the files of the lesson's folder dir, counted from the workspace, absolute, as
-// read_file reads (DECISIONS.md, entry 32): it leaves nothing of the workspace and follows no link,
-// so a link is not listed, nor what a link to a folder holds, and a link on the way to dir fails
-// it. Only regular files are named, limit at most. A subfolder that cannot be read, or is gone
-// since its folder was read — a build's, a folder of another user's —, is passed over, so that one
-// such folder does not hide the rest.
-func Files(workspace, dir string, limit int) (Listing, error) {
-	out := Listing{Files: []File{}}
-	missing, err := walk(workspace, dir, func(_ *os.Root, name string, entry fs.DirEntry) error {
-		// A link is passed over: the walk does not go into one, and its target is not read.
-		if !entry.Type().IsRegular() {
-			return nil
-		}
-		if len(out.Files) >= limit {
-			out.More++
-			return nil
-		}
-		info, err := entry.Info()
-		if errors.Is(err, fs.ErrNotExist) {
-			// Deleted since the folder was read: it is not there.
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		out.Files = append(out.Files, File{Path: name, Size: info.Size()})
-		return nil
-	})
-	out.Missing = missing
-	return out, err
-}
-
 // Snap is the snapshot of the lesson's folder dir, counted from the workspace, absolute: its folder
-// read as Files reads it, and the text of its files read as read_file reads them, within the
-// bounds. A link is named, not followed. A folder that is not there gives an empty snapshot.
+// and the text of its files read as read_file reads them (DECISIONS.md, entry 32), within the
+// bounds — nothing of the workspace is left and no link is followed, so a link on the way to dir
+// fails it. A link in the folder is named, not followed. A subfolder that cannot be read, or is
+// gone since its folder was read — a build's, a folder of another user's —, is passed over, so that
+// one such folder does not hide the rest. A folder that is not there gives an empty snapshot.
 func Snap(workspace, dir string) (Snapshot, error) {
 	out := Snapshot{Files: []Text{}, Omitted: []File{}}
 	folder, err := local(dir)
@@ -97,7 +57,7 @@ func Snap(workspace, dir string) (Snapshot, error) {
 		return out, err
 	}
 	total := 0
-	_, err = walk(workspace, dir, func(root *os.Root, name string, entry fs.DirEntry) error {
+	err = walk(workspace, dir, func(root *os.Root, name string, entry fs.DirEntry) error {
 		if len(out.Files)+len(out.Omitted) >= FilesLimit {
 			out.More++
 			return nil
@@ -174,39 +134,39 @@ func isText(data []byte) bool {
 }
 
 // walk visits what the lesson's folder dir, counted from the workspace, absolute, holds but its
-// folders, as Files says it reads them: visit is given the folder opened as a root, each entry's
-// path from the folder, with slashes, and the entry. It says whether the folder is not there.
-func walk(workspace, dir string, visit func(root *os.Root, name string, entry fs.DirEntry) error) (bool, error) {
+// folders, as Snap says it reads them: visit is given the folder opened as a root, each entry's
+// path from the folder, with slashes, and the entry. A folder that is not there holds nothing.
+func walk(workspace, dir string, visit func(root *os.Root, name string, entry fs.DirEntry) error) error {
 	path, err := local(dir)
 	if err != nil {
-		return false, err
+		return err
 	}
 	root, err := os.OpenRoot(workspace)
 	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
+		return nil
 	}
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer func() { _ = root.Close() }()
 	if err := unlinked(root, path); err != nil {
-		return false, err
+		return err
 	}
 	info, err := root.Lstat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return true, nil
+		return nil
 	case err != nil:
-		return false, err
+		return err
 	case !info.IsDir():
-		return false, fmt.Errorf("%q is not a folder", dir)
+		return fmt.Errorf("%q is not a folder", dir)
 	}
 	folder, err := root.OpenRoot(path)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer func() { _ = folder.Close() }()
-	return false, fs.WalkDir(folder.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+	return fs.WalkDir(folder.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if name != "." && (errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission)) {
 				if entry != nil && entry.IsDir() {

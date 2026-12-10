@@ -1,9 +1,10 @@
 // What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
-// 32): to list them, to create one with the learner's request, to read one, its route and the files
-// of its open lesson, to send the tutor a message, to answer a widget, to confirm a draft of the
-// goal or a proposal of the finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, and to watch what happens
-// in one. The server answers in JSON, and an error as {"error": "…"}; it streams a course's events
-// as server-sent events.
+// 32): to list them, to create one with the learner's request, to read one and its route, to send
+// the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
+// finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
+// and build the image of its container (entry 35), and to watch what happens in one. The server
+// answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
+// events.
 
 import type { Answer, GoalInput } from './widget';
 
@@ -136,7 +137,7 @@ export type RouteNode = {
 /**
  * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
  * node, the line that names its task, its folder in the workspace, its theory and task, and the
- * whole path of its folder, which the learner opens in their own editor.
+ * whole path of its folder on the learner's machine.
  */
 export type OpenLesson = {
     seq: number;
@@ -235,55 +236,90 @@ function isLesson(value: unknown): value is OpenLesson {
     return typeof seq === 'number' && [node, title, dir, theory, task, path].every((text) => typeof text === 'string');
 }
 
-/** A file of the open lesson's folder: its path from the folder, and its size in bytes. */
-export type LessonFile = { path: string; size: number };
-
 /**
- * The files of the open lesson's folder, as the server reads them from the disk: the seq of the
- * lesson, its files in the order of their paths, how many more it holds than are named, and whether
- * the folder is not there.
+ * The state of the course's IDE (DECISIONS.md, entry 35), as GET /api/courses/{id}/ide and the event
+ * ide of the course's stream give it: while the course has no container, the state of the image of
+ * the containers — Docker missing or refusing, the image not built, building, built or failed —; then
+ * the container's — starting, running or crashed —, with the address of its iframe; and the name of
+ * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
+ * when it began and the last lines of its output; one that failed, and a container that crashed,
+ * the code docker or the container exited with and what failed.
  */
-export type LessonFiles = { lesson: number; files: LessonFile[]; more: number; missing: boolean };
+export type IDEState = {
+    state: string;
+    image?: string;
+    step?: { n: number; of: number; name: string };
+    startedAt?: string;
+    output?: string[];
+    exitCode?: number;
+    error?: string;
+    address?: string;
+};
 
-/** No lesson is open: the server refused, 409, to read the folder of none. */
-export class NoLesson extends ServerError {}
-
-/** Reads the files of the open lesson of the course with the id. */
-export async function getLessonFiles(id: string): Promise<LessonFiles> {
-    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/lesson/files`);
-    const body: unknown = await response.json().catch(() => null);
-    if (response.ok && isLessonFiles(body)) {
-        return body;
-    }
-    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
-    const message = said || `the server answered ${response.status}`;
-    if (response.status === 404) {
-        throw new CourseNotFound(message);
-    }
-    if (response.status === 409) {
-        throw new NoLesson(response.status, message);
-    }
-    throw new ServerError(response.status, message);
-}
-
-function isLessonFiles(value: unknown): value is LessonFiles {
+function isIDEState(value: unknown): value is IDEState {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { lesson, files, more, missing } = value as Record<string, unknown>;
+    const { state, image, step, startedAt, output, exitCode, error, address } = value as Record<string, unknown>;
     return (
-        typeof lesson === 'number' &&
-        typeof more === 'number' &&
-        typeof missing === 'boolean' &&
-        Array.isArray(files) &&
-        files.every((file: unknown) => {
-            if (typeof file !== 'object' || file === null) {
-                return false;
-            }
-            const { path, size } = file as Record<string, unknown>;
-            return typeof path === 'string' && typeof size === 'number';
-        })
+        typeof state === 'string' &&
+        (image === undefined || typeof image === 'string') &&
+        (step === undefined || isStep(step)) &&
+        (startedAt === undefined || typeof startedAt === 'string') &&
+        (output === undefined || isStrings(output)) &&
+        (exitCode === undefined || typeof exitCode === 'number') &&
+        (error === undefined || typeof error === 'string') &&
+        (address === undefined || typeof address === 'string')
     );
+}
+
+function isStep(value: unknown): value is IDEState['step'] {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { n, of, name } = value as Record<string, unknown>;
+    return typeof n === 'number' && typeof of === 'number' && typeof name === 'string';
+}
+
+/**
+ * What the server answered a start of the course's IDE, or a build of the image, with the state it
+ * left: 202, starting or building; 200, running or built already; 409, with no image to start the
+ * container from, or with Docker missing or refusing — the state of the image.
+ */
+export type Started = { status: number; state: IDEState };
+
+/**
+ * Starts the course's IDE — the lesson's page that opens with the image built, or the learner's
+ * action that checks Docker again or restarts a container that crashed —: the server starts the
+ * course's container unless one starts or runs.
+ */
+export async function startIDE(id: string): Promise<Started> {
+    return started(await postEmpty(`/api/courses/${encodeURIComponent(id)}/ide`));
+}
+
+/**
+ * Builds the image of the courses' containers — the learner's action, from the lesson's page —, or
+ * builds it again after a build that failed.
+ */
+export async function buildEnvironment(): Promise<Started> {
+    return started(await postEmpty('/api/environment/build'));
+}
+
+/** Posts {} to the path: the body is JSON, which a page of another site cannot send without a preflight. */
+function postEmpty(path: string): Promise<Response> {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+}
+
+async function started(response: Response): Promise<Started> {
+    const body: unknown = await response.json().catch(() => null);
+    if ([200, 202, 409].includes(response.status) && isIDEState(body)) {
+        return { status: response.status, state: body };
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
 }
 
 function isGoal(value: unknown): value is GoalInput {
@@ -420,8 +456,9 @@ export type Quota = { status: string; windows: Window[] };
 /**
  * What the stream of a course gives (DECISIONS.md, entry 29): an entry of the journal; the call
  * under way when the stream began, 0 for none; a piece of the message the model is writing, or the
- * whole of it so far; the share of the subscription. `lost` is the stream broken, which the browser
- * opens again by itself; `closed`, broken for good, as for a course that is not there.
+ * whole of it so far; the share of the subscription; the state of the course's IDE (entry 35).
+ * `lost` is the stream broken, which the browser opens again by itself; `closed`, broken for good,
+ * as for a course that is not there.
  */
 export type StreamEvent =
     | { kind: 'entry'; entry: Entry }
@@ -429,6 +466,7 @@ export type StreamEvent =
     | { kind: 'delta'; call: number; text: string }
     | { kind: 'partial'; call: number; text: string }
     | { kind: 'quota'; quota: Quota }
+    | { kind: 'ide'; ide: IDEState }
     | { kind: 'lost' }
     | { kind: 'closed' };
 
@@ -474,6 +512,7 @@ export function watchCourse(
         );
     }
     listen('quota', (data) => (isQuota(data) ? { kind: 'quota', quota: data } : null));
+    listen('ide', (data) => (isIDEState(data) ? { kind: 'ide', ide: data } : null));
     source.addEventListener('error', () => {
         on({ kind: source.readyState === closedState ? 'closed' : 'lost' });
     });

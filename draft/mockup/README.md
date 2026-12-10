@@ -128,24 +128,26 @@ How it is made:
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
 The start screen, «Мои курсы», the course's chat, the course's page, the
-lesson and the finish are also the reference of a check: `just ci-web-mockup` draws
-`Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`,
-`CourseHome.dc.html`, `Course.dc.html`, `FinishChat.dc.html`,
-`FinishHome.dc.html` and `FinishList.dc.html` beside gradus's start screen, list
-of courses with none and with two, chat, course's page, lesson and finish, the chat
-with the mockup's conversation, the page with the mockup's route, the
-lesson the mockup's and the finish the mockup's, and fails where a pixel
-differs, but for the departures the owner decided, which
+lesson with the IDE and the finish are also the reference of a check: `just
+ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
+`CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`,
+`Lesson.dc.html` and the seven boards of its states, `FinishChat.dc.html`,
+`FinishHome.dc.html` and `FinishList.dc.html` beside gradus's start screen,
+list of courses with none and with two, chat, course's page, lesson with the
+IDE and in each state of it, and finish, the chat with the mockup's
+conversation, the page with the mockup's route, the lesson the mockup's, its
+IDE the board's drawing of code-server's workbench, and the finish the
+mockup's, and fails where a pixel differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
 any of these files is a change of what gradus must look like. The boards of
 the finish joined the check when the screen of the finish was built: "The
 finish".
 
-The boards of the lesson with the IDE are not in the comparison yet: the
-screen of the lesson with the IDE brings them in, in place of
-`Course.dc.html`, and until it is built `Course.dc.html` stays the reference
-of the lesson ("The lesson with the IDE").
+The boards of the lesson with the IDE took the place of `Course.dc.html` in
+the comparison when the screen of the lesson with the IDE was built, on
+2026-12-10 ("The lesson with the IDE"). `Course.dc.html` is no longer
+compared.
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
@@ -339,8 +341,9 @@ than 0.
 The lesson has no graph: by the owner's word, the graph is on the course's
 page alone.
 
-The IDE is not built: entry 31 of [docs/DECISIONS.md](../../docs/DECISIONS.md)
-decided that the learner writes code in their own editor. Its place on the
+The IDE was not built at first: entry 31 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md) decided that the learner writes
+code in their own editor. Its place on the
 lesson's page is a departure from this screen, decided with the owner when
 the lesson was built, on 2026-12-08, entry 32: the lesson's folder, its whole
 path with «Скопировать путь», «Откройте её в своём редакторе» and its files
@@ -363,12 +366,12 @@ code-server, Coder's server of VS Code in the browser, in an iframe on the
 lesson's page beside the chat, opened on the course's `workspace/`, from a
 container of the course that gradus builds on the learner's machine; it is
 the only editor, and no lesson is worked without it: its page opens with
-the IDE's state in its place, the chat and the lesson's card beside it. It
-is not built yet, and this screen's placeholder is not what it will look
-like: the frame of the lesson with the IDE is drawn first, and agreed with
-the owner, before it is built — "The lesson with the IDE". Until that screen is built,
-`Course.dc.html` stays the reference of the lesson gradus has, with the
-departures above.
+the IDE's state in its place, the chat and the lesson's card beside it. This
+screen's placeholder is not what it looks like: the frame of the lesson with
+the IDE was drawn first, and agreed with the owner, and built on 2026-12-10
+— "The lesson with the IDE". Since then `Course.dc.html` is the reference
+of nothing gradus has: the folder, the runs of the last check and their
+departures above are gone with the screen they were of.
 
 ### The lesson with the IDE — `Lesson.dc.html` and the boards of its states
 
@@ -495,8 +498,71 @@ opens: the state takes the IDE's place.
 
 The words that promise an IDE, «практика в IDE» of «Мои курсы» with no
 course and «IDE в браузере» of «Наборы», are right again by entry 35: the
-departure of entry 26, which has gradus say «практика в вашем редакторе»,
-ends when the screen of the lesson with the IDE is built.
+departure of entry 26, which had gradus say «практика в вашем редакторе»,
+ended when the screen of the lesson with the IDE was built — «Мои курсы» says
+the mockup's words again. «Наборы» has no screen in gradus yet.
+
+**Built since**, on 2026-12-10, by the agent on the owner's leave to work
+alone, each to be reread and overturned (entry 35 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), "What the lesson's screen
+chose"):
+
+- The IDE is code-server of the course's container in an iframe of
+  `/ide/{id}/`, in the whole main area, edge to edge; the cards of the
+  states are the boards', in their words. The IDE, and so its start, is the
+  main area of a lesson that is open: with none open the page says so, as
+  before.
+- The page starts the container itself each time the state comes to the
+  image built — the page opened so, a build that ended —, and shows the card
+  of the container starting meanwhile; while nothing is known yet the IDE's
+  place is empty. «Проверить снова» starts the container too: with no image
+  the server answers with the image's state, which the page shows. A
+  container that fell is started again only by «Перезапустить».
+- The card of a build: «Шаг k из n: <name>», the name from the Dockerfile,
+  the time since it began, a bar of the steps done, k − 1 of n, and the last
+  twelve lines of its output, as many as BuildKit wrote, long ones wrapped;
+  «Сборка началась» before BuildKit names a step. A failed build with no step
+  says «Сборка не удалась.», and with no output its error alone. A container
+  that fell with no code of exit — `docker run` refused, or code-server did
+  not answer — says «Контейнер курса не запустился.» and what failed, in
+  gradus's words. None of these is drawn on a board.
+- The mark of the container starting turns, unless the learner's system asks
+  for less motion; a snapshot takes it at rest, as the board draws it.
+- The chat's width is the learner's to change, by the owner's wish of
+  2026-12-10, which no board draws: the border between the IDE and the chat
+  is a separator, dragged by the pointer, moved by the arrows, Home and End
+  to its bounds — the chat 320 px at least, the IDE 400 px at least —, and
+  back to the board's width by a double click. The width chosen is kept in
+  the browser. At rest the separator draws nothing, so the screen is the
+  board's and no departure is needed; a line shows under the pointer, with
+  the keyboard's focus and while dragged. The chat stands beside the lesson
+  alone: no other page of a course has it as a side panel.
+
+The departures of the comparison, laid over the boards
+([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
+lesson before — «Наборы» on the rail, the course's name the subject of the
+goal, the chat held to the window and scrolled to its end, «Отправить»
+muted —; the build of eight steps, as gradus's Dockerfile has, where the
+boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
+three steps of eight and `[k/8]` in the lines of the output; and the board's
+workbench laid out a whole number of pixels wide, as the page of the iframe
+is, beside the chat. In the comparison the iframe shows the board's drawing
+of the workbench, which gradus's bridge gives from a docker of the
+comparison's own, and the board of the build is drawn at its moment, a
+minute and three seconds after the build began.
+
+Where the frame and what is built differ, found when the screen was built:
+
+- The boards of the build draw nine steps; the Dockerfile of entry 35 as
+  built has eight — the base, Copilot and the ways to root removed, `gcc`,
+  Go, gopls, the extension, code-server's settings, the learner's user —, so
+  gradus says «из 8» (above).
+- The boards draw code-server's workbench in «Default Dark Modern» with no
+  side bar on the right. code-server's settings of entry 35 set no theme and
+  left its secondary side bar as it opens: in Chrome Headless Shell, whose
+  colour scheme is light, the live IDE was light, with an empty side bar on
+  the right. Taken in the same day: the image's settings set the board's
+  theme and hide that side bar, whatever the browser prefers (entry 35).
 
 ### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
 
@@ -734,6 +800,7 @@ boards of the lesson with the IDE ("A lesson", "What is open", 9 and 10).
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
+| The build of the image in nine steps: «Шаг 4 из 9», «на шаге 3 из 9» (`LessonBuilding.dc.html`, `LessonBuildFailed.dc.html`) | The Dockerfile of entry 35 as built has eight; gradus says «из 8», a departure of the comparison | entry 35; `internal/image/files/Dockerfile`; "The lesson with the IDE" |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.
@@ -828,6 +895,8 @@ entry 7 holds.
      states take its place, one board each; the words that promise it are
      right again ("The lesson with the IDE"). Agreed by the owner on
      2026-12-09, the eight boards as drawn.
+   - Built on 2026-12-10, with the departures and the choices "The lesson
+     with the IDE" lists under "Built since".
 10. **The image.** Decided on 2026-12-08, entry 31: none for now. A container
     for the model's commands comes back when a subject needs a toolchain the
     learner cannot install.

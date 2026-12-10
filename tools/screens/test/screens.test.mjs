@@ -11,10 +11,14 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 
 import {
+    BUILD_FAILED,
+    BUILD_STEPS,
+    BUILDING,
     CHAT,
     COURSES,
     compare,
     EMPTY,
+    FALLEN,
     FINISH_CHAT,
     FINISH_LIST,
     FINISH_PAGE,
@@ -22,7 +26,9 @@ import {
     fakeDocker,
     LESSON,
     launch,
+    NO_IMAGE,
     offline,
+    outputOf,
     PAGE,
     record,
     SCREENS,
@@ -30,11 +36,11 @@ import {
     serveGradus,
     serveMockup,
     shoot,
-    sizeOf,
     slug,
     startGradus,
     steps,
     style,
+    workbench,
 } from '../screens.mjs';
 import {
     ANSWER_TO_SCALE,
@@ -205,43 +211,114 @@ test('startGradus gives gradus the environment it is given', async (t) => {
     assert.equal(await fs.readFile(path.join(dir, 'mark'), 'utf8'), 'given\n');
 });
 
+/**
+ * Runs the docker program of the comparison with the arguments, the input written to it: what it
+ * wrote, or a failure with its code and what it wrote on each stream. A program that ends before it
+ * reads its input is no failure of the writing.
+ */
+function docker(program, args, input = '') {
+    return new Promise((resolve, reject) => {
+        const child = execFile(program, args, (error, stdout, stderr) =>
+            error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout),
+        );
+        child.stdin.on('error', () => {});
+        child.stdin.end(input);
+    });
+}
+
 test('the docker of the comparison answers as a Docker with the image built, and runs nothing', async (t) => {
-    const docker = await fakeDocker();
-    t.after(() => docker.close());
-    const program = path.join(docker.bin, 'docker');
-    const run = (args, input) =>
-        new Promise((resolve, reject) => {
-            const child = execFile(program, args, (error, stdout) => (error ? reject(error) : resolve(stdout)));
-            child.stdin.end(input ?? '');
-        });
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
     assert.match(await run(['version', '--format', '{{.Server.Version}}']), /^\d+\.\d+\.\d+\n$/);
     assert.match(await run(['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0']), /^sha256:/);
     assert.equal(await run(['volume', 'create', 'gradus-cache-1000']), 'gradus-cache-1000\n');
     assert.equal(await run(['ps', '--all']), '');
-    // The bridge: code-server's health, once the request is read.
-    const health = await run(
-        ['exec', '--interactive', 'gradus-course-1000-x', 'node', '-e', 'relay', '/run/ide/ide.sock'],
-        'GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n',
-    );
+    // The bridge: code-server's health, once the request is read, and the board's workbench for the rest.
+    const relay = ['exec', '--interactive', 'gradus-course-1000-x', 'node', '-e', 'relay', '/run/ide/ide.sock'];
+    const health = await run(relay, 'GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n');
     assert.ok(health.startsWith('HTTP/1.1 200 OK\r\n'), health);
+    const ide = await run(relay, 'GET /?folder=/workspace HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n');
+    const [head, body] = ide.split('\r\n\r\n');
+    assert.match(head, /^HTTP\/1\.1 200 OK\r\nContent-Type: text\/html; charset=utf-8\r\n/);
+    assert.equal(body, await workbench());
+    assert.equal(Number(/Content-Length: (\d+)/.exec(head)[1]), Buffer.byteLength(body));
     // A command of the model: nothing runs, and nothing is said.
-    assert.equal(
-        await run([
-            'exec',
-            '--user',
-            '1000:1000',
-            'gradus-course-1000-x',
-            'timeout',
-            '-s',
-            'KILL',
-            '120s',
-            'gofmt',
-            '-l',
-            '.',
-        ]),
-        '',
-    );
+    const command = ['exec', '--user', '1000:1000', 'gradus-course-1000-x', 'timeout', '-s', 'KILL', '120s'];
+    assert.equal(await run([...command, 'gofmt', '-l', '.']), '');
     assert.equal(await run(['rm', '--force', 'gradus-course-1000-x']), '');
+});
+
+test('the docker of the comparison answers in each of its modes as such a Docker would', async (t) => {
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const program = path.join(fake.bin, 'docker');
+    const run = (args, input) => docker(program, args, input);
+    const fails = async (args, said, input) => {
+        const error = await run(args, input).then(
+            () => null,
+            (failed) => failed,
+        );
+        assert.ok(error, `docker ${args.join(' ')} did not fail`);
+        assert.match(error.stderr, said);
+        return error;
+    };
+    const version = ['version', '--format', '{{.Server.Version}}'];
+    const inspect = ['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0'];
+    await fake.mode('no-docker');
+    await fails(version, /Cannot connect to the Docker daemon/);
+    await fake.mode('no-access');
+    await fails(version, /permission denied/);
+    await fake.mode('not-built');
+    assert.match(await run(version), /^\d/);
+    await fails(inspect, /No such image: gradus-course:1000-1000-0/);
+    // A build that fails writes the board's lines of one, and one in progress those of one going on.
+    await fake.mode('failed');
+    const failed = await fails(['build', '--progress=plain', '-'], /^$/, 'the context');
+    assert.equal(failed.code, 1);
+    assert.deepEqual(failed.stdout.trimEnd().split('\n'), await outputOf('LessonBuildFailed.dc.html'));
+    await fake.mode('building');
+    await fails(inspect, /No such image/);
+    const building = execFile(program, ['build', '--progress=plain', '-']);
+    building.stdin.end('the context');
+    let out = '';
+    building.stdout.on('data', (chunk) => {
+        out += chunk;
+    });
+    const lines = await outputOf('LessonBuilding.dc.html');
+    while (out.split('\n').length <= lines.length) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.deepEqual(out.trimEnd().split('\n'), lines);
+    assert.equal(building.exitCode, null);
+    building.kill();
+    // A container that never answers, and one that ends at once with 137.
+    await fake.mode('starting');
+    const relay = ['exec', '--interactive', 'x', 'node', '-e', 'relay'];
+    assert.equal(await run(relay, 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    await fake.mode('crashed');
+    assert.equal(await run(['wait', 'x']), '137\n');
+    assert.match(await run(inspect), /^sha256:/);
+});
+
+test('the board of the lesson gives its workbench, and the boards of the build their output, in steps of gradus’s', async () => {
+    const page = await workbench();
+    assert.match(page, /^<!doctype html>/);
+    assert.match(page, /<div title="IDE урока: code-server в iframe"/);
+    assert.match(page, /EXPLORER/);
+    assert.doesNotMatch(page, /<sc-|\{\{/);
+    const building = await outputOf('LessonBuilding.dc.html');
+    assert.equal(building.length, 9);
+    assert.equal(building[0], '#5 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
+    assert.ok(building.every((line) => !line.includes('&amp;') && !/\[\d+\/9\]/.test(line)));
+    assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
+    // gradus's Dockerfile has as many steps as the comparison says.
+    const dockerfile = await fs.readFile(
+        path.resolve(import.meta.dirname, '../../../internal/image/files/Dockerfile'),
+        'utf8',
+    );
+    assert.equal(dockerfile.match(/^# step: /gm).length, BUILD_STEPS);
+    assert.match(dockerfile, /^# step: Go 1\.27\.4$/m);
 });
 
 test('startGradus fails on a program that does not start', async () => {
@@ -328,6 +405,10 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(CHAT.departures).length, 3);
     assert.equal(steps(PAGE.departures).length, 6);
     assert.equal(steps(LESSON.departures).length, 3);
+    assert.equal(steps(NO_IMAGE.departures).length, 2);
+    assert.equal(steps(BUILDING.departures).length, 3);
+    assert.equal(steps(BUILD_FAILED.departures).length, 3);
+    assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 6);
@@ -352,14 +433,6 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
         }, png.toString('base64'));
         assert.deepEqual(size, screen.viewport, screen.name);
     }
-});
-
-test('sizeOf says a size as the lesson of gradus does', () => {
-    assert.equal(sizeOf(312), '312 Б');
-    assert.equal(sizeOf(1290), '1,3 КБ');
-    assert.equal(sizeOf(3 * 1024 * 1024), '3 МБ');
-    assert.equal(sizeOf(2 * 1024 ** 3), '2 ГБ');
-    assert.equal(sizeOf(3 * 1024 ** 4), '3072 ГБ');
 });
 
 test('pieces cut a text into its words, each with the spaces after it', () => {
@@ -621,7 +694,7 @@ test('with gradus', withGradus, async (t) => {
                 (async () => {
                     const gradus = await serveGradus(binary);
                     t.after(() => gradus.close());
-                    return screen.prepare ? screen.prepare(browser, gradus.url) : gradus.url;
+                    return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url };
                 })(),
             );
         }
@@ -629,12 +702,13 @@ test('with gradus', withGradus, async (t) => {
     };
     const differs = async (screen, state, { departures = screen.departures, mockupStep = true, look } = {}) => {
         // gradus is prepared first: a departure may draw what the preparing made.
-        const url = await at(screen);
+        const { gradus, url } = await at(screen);
         const expected = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, state, {
             style: style(departures),
             steps: steps(departures),
             mockup: mockupStep,
         });
+        await screen.reset?.(gradus);
         const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
@@ -667,7 +741,10 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
         assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
         assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
-        assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-file { padding-left: 17px; }' }));
+        assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-head { padding-left: 17px; }' }));
+        assert.ok(await differs(NO_IMAGE, NO_IMAGE.states[0], { look: '.ide-facts { row-gap: 7px; }' }));
+        assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
+        assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
         assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
         assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
         assert.ok(await differs(FINISH_PAGE, FINISH_PAGE.states[0], { look: '.finish-card { padding: 25px; }' }));

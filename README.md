@@ -13,4 +13,4 @@
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=RyazanovAlexander_gradus&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus)
 [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=RyazanovAlexander_gradus&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus)
 
-Local AI tutor with a living learning graph. Small steps: a bit of theory, then hands-on practice in your own editor. The LLM checks your work and reshapes the path as you go.
+Local AI tutor with a living learning graph. Small steps: a bit of theory, then hands-on practice in an IDE in your browser. The LLM checks your work and reshapes the path as you go.

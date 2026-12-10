@@ -10,7 +10,7 @@ What was put off on purpose: its risk and when to return to it
   part, delete the row once it is closed.
 - "From" names the task the row came from. "When to return" names an event or
   a task, not "later".
-- Numbers are not reused: next — D20.
+- Numbers are not reused: next — D21.
 
 ## Debt
 

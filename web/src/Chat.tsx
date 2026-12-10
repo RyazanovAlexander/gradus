@@ -14,7 +14,7 @@
 // decided yet (entry 24).
 //
 // The column of the conversation and its field, ChatColumn, is the chat's on the lesson's screen
-// too, beside the lesson's folder (Lesson.tsx), as draft/mockup/Course.dc.html draws it.
+// too, beside the IDE (Lesson.tsx), as draft/mockup/Course.dc.html and Lesson.dc.html draw it.
 //
 // Where gradus departs from the mockup by the owner's decision: the button that sends is muted
 // while the field is empty or closed, as the start screen's button that starts the course is; the

@@ -1,8 +1,8 @@
 // The lesson's screen in Chromium, in the frame of the screens: the top line and the switch of the
-// chat, the lesson's folder — its path to copy and its files, read again at the end of a call and
-// when the window takes the focus back —, what it says while the tutor prepares a lesson and when
-// none is open, and the chat beside it from the lesson on, with the look of
-// draft/mockup/Course.dc.html. The stream and the server are the test's own.
+// chat, the IDE in the main area with the lesson open, what it says while the tutor prepares a
+// lesson and when none is open, and the chat beside it from the lesson on, with the look of
+// draft/mockup/Lesson.dc.html. The cards of the IDE's states are IDE.browser.test.tsx's. The stream
+// and the server are the test's own.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -11,16 +11,16 @@ import {
     type Course,
     CourseNotFound,
     type Entry,
-    type LessonFiles,
-    NoLesson,
     type OpenLesson,
     type Route,
+    type Started,
     type StreamEvent,
     TutorBusy,
 } from './api';
 import type { Confirm, LessonAct } from './Chat';
+import { CHAT_MIN, IDE_MIN, KEY, STEP, type Store } from './chatWidth';
 import { Frame } from './Frame';
-import { type Copy, Lesson, type ReadFiles, sizeOf } from './Lesson';
+import { Lesson } from './Lesson';
 import css from './lesson.css?raw';
 
 beforeEach(async () => {
@@ -99,35 +99,24 @@ const opening: Entry[] = [
     entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
 ];
 
-const files: LessonFiles = {
-    lesson: 8,
-    files: [
-        { path: 'counter.go', size: 312 },
-        { path: 'counter_test.go', size: 1290 },
-        { path: 'task.md', size: 3 * 1024 * 1024 },
-    ],
-    more: 0,
-    missing: false,
-};
-
 const renderLesson = ({
     read = async () => course,
     watch = stream().watch,
     readRoute = async () => withLesson,
-    readFiles = vi.fn<ReadFiles>(async () => files),
     ask = vi.fn(async () => entry(20, 'lesson.asked', {}, 'learner')),
-    copy = vi.fn<Copy>(async () => {}),
     check = vi.fn<LessonAct>(),
     finish = vi.fn<Confirm>(),
+    start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } })),
+    store = memory(),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
     readRoute?: (id: string) => Promise<Route>;
-    readFiles?: ReadFiles;
     ask?: (id: string) => Promise<Entry>;
-    copy?: Copy;
     check?: LessonAct;
     finish?: Confirm;
+    start?: (id: string) => Promise<Started>;
+    store?: Store;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -136,10 +125,11 @@ const renderLesson = ({
                 read={read}
                 watch={watch}
                 readRoute={readRoute}
-                readFiles={readFiles}
                 ask={ask}
-                copy={copy}
                 check={check}
+                startIDE={start}
+                store={store}
+                build={vi.fn()}
                 finish={finish}
                 send={vi.fn()}
             />
@@ -156,7 +146,17 @@ async function opened(options: Parameters<typeof renderLesson>[0] = {}) {
     return s;
 }
 
-const folder = () => screen.getByRole('region', { name: 'Папка урока' });
+const ide = () => screen.getByRole('region', { name: 'IDE урока' });
+
+/** A storage of the test's own, empty unless given what it holds. */
+function memory(items = new Map<string, string>()): Store & { items: Map<string, string> } {
+    return {
+        items,
+        getItem: (key) => items.get(key) ?? null,
+        setItem: (key, value) => void items.set(key, value),
+        removeItem: (key) => void items.delete(key),
+    };
+}
 const chat = () => screen.queryByRole('complementary', { name: 'Чат с тьютором' });
 
 describe('Lesson in the browser', () => {
@@ -180,67 +180,56 @@ describe('Lesson in the browser', () => {
         );
     });
 
-    it('shows the lesson’s folder: its whole path, to copy, and its files with their sizes', async () => {
-        const copy = vi.fn<Copy>(async () => {});
-        const readFiles = vi.fn<ReadFiles>(async () => ({ ...files, more: 3 }));
-        await opened({ copy, readFiles });
-        await within(folder()).findByRole('list', { name: 'Файлы урока' });
-        expect(readFiles).toHaveBeenCalledWith(course.id);
-        expect(within(folder()).getByText('Папка урока')).not.toBeNull();
-        const path = within(folder()).getByText(lesson.path);
-        expect(getComputedStyle(path).fontSize).toBe('13px');
-        expect(within(folder()).getByText('Откройте её в своём редакторе.')).not.toBeNull();
-        const rows = within(folder())
-            .getAllByRole('listitem')
-            .map((row) => row.textContent);
-        expect(rows).toEqual(['counter.go312 Б', 'counter_test.go1,3 КБ', 'task.md3 МБ', 'и ещё 3 файла']);
-        const button = within(folder()).getByRole('button', { name: 'Скопировать путь' });
-        expect(button.getBoundingClientRect().height).toBe(44);
-        button.click();
-        await within(folder()).findByRole('button', { name: 'Скопировано' });
-        expect(copy).toHaveBeenCalledExactlyOnceWith(lesson.path);
-        // The terminal of the mockup is not drawn: its place is empty.
+    it('puts the IDE in the whole main area, and nothing of the lesson’s folder beside it', async () => {
+        const s = await opened();
+        // Nothing is known of the IDE yet: its place is empty.
+        expect(ide().childElementCount).toBe(0);
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        const frame = within(ide()).getByTitle('IDE урока') as HTMLIFrameElement;
+        expect(frame.tagName).toBe('IFRAME');
+        expect(frame.getAttribute('src')).toBe(`/ide/${course.id}/`);
+        // Edge to edge: the main area beside the chat, under the top line, with no border of its own.
+        const main = screen.getByRole('main');
+        const box = frame.getBoundingClientRect();
+        expect([box.left, box.top, box.width, box.height]).toEqual([
+            main.getBoundingClientRect().left,
+            65,
+            main.getBoundingClientRect().width,
+            900 - 65,
+        ]);
+        expect(getComputedStyle(frame).borderTopWidth).toBe('0px');
+        expect(screen.queryByText('Папка урока')).toBeNull();
+        expect(screen.queryByText('Скопировать путь')).toBeNull();
         expect(screen.queryByText('Терминал')).toBeNull();
+        // The chat hidden, the IDE takes the window's width but the rail's.
+        screen.getByRole('button', { name: 'Чат' }).click();
+        await vi.waitFor(() => expect(chat()).toBeNull());
+        expect(frame.getBoundingClientRect().right).toBe(1440);
     });
 
-    it('says when the path could not be copied', async () => {
-        await opened({ copy: async () => Promise.reject(new Error('denied')) });
-        (await within(folder()).findByRole('button', { name: 'Скопировать путь' })).click();
-        expect(
-            await within(folder()).findByText('Не удалось скопировать: выделите путь и скопируйте его сами.'),
-        ).not.toBeNull();
+    it('starts the IDE once the stream says the image is built, and once again only after another state', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
+        const s = await opened({ start });
+        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(course.id));
+        expect(within(ide()).getByRole('heading', { level: 2, name: 'IDE запускается' })).not.toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        expect(start).toHaveBeenCalledTimes(1);
+        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
     });
 
-    it('reads the files again at the end of a call and when the window takes the focus back', async () => {
-        const readFiles = vi.fn<ReadFiles>(async () => files);
-        const s = await opened({ readFiles });
-        await vi.waitFor(() => expect(readFiles).toHaveBeenCalled());
-        const read = readFiles.mock.calls.length;
-        await s.entries(
-            entry(11, 'message.sent', { text: 'Почему?' }, 'learner'),
-            entry(12, 'call.started', { cause: 11 }),
-        );
-        await s.entries(entry(13, 'call.ended', { call: 12, outcome: 'answered' }));
-        await vi.waitFor(() => expect(readFiles).toHaveBeenCalledTimes(read + 1));
-        act(() => {
-            window.dispatchEvent(new FocusEvent('focus'));
-        });
-        await vi.waitFor(() => expect(readFiles).toHaveBeenCalledTimes(read + 2));
-    });
-
-    it('says when the folder is empty, is not there, or cannot be read; and passes over another lesson’s files', async () => {
-        for (const [answer, says] of [
-            [async () => ({ ...files, files: [] }), 'Папка пуста.'],
-            [async () => ({ ...files, files: [], missing: true }), 'Папки нет на диске.'],
-            [async () => Promise.reject(new Error('the server answered 500')), 'Не удалось прочитать папку.'],
-        ] as [ReadFiles, string][]) {
-            await opened({ readFiles: answer });
-            expect(await within(folder()).findByText(says)).not.toBeNull();
-            cleanup();
-        }
-        await opened({ readFiles: async () => ({ ...files, lesson: 99 }) });
-        await within(folder()).findByText(lesson.path);
-        expect(within(folder()).queryByRole('list')).toBeNull();
+    it('starts no IDE while no lesson is open', async () => {
+        const s = stream();
+        const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
+        renderLesson({ watch: s.watch, readRoute: async () => withNone, start });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...before);
+        await s.give({ kind: 'call', call: 0 }, { kind: 'ide', ide: { state: 'built' } });
+        await screen.findByRole('region', { name: 'Урок не открыт' });
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        expect(start).not.toHaveBeenCalled();
     });
 
     it('draws the chat beside the lesson from the lesson on, with the way to the whole conversation', async () => {
@@ -298,7 +287,7 @@ describe('Lesson in the browser', () => {
         expect(within(chat() as HTMLElement).getByRole('link', { name: 'Весь разговор' })).not.toBeNull();
         route = withLesson;
         await s.entries(...opening.slice(2));
-        await within(await screen.findByRole('region', { name: 'Папка урока' })).findByText(lesson.path);
+        await screen.findByRole('region', { name: 'IDE урока' });
         expect(screen.queryByText('Тьютор готовит урок…')).toBeNull();
     });
 
@@ -373,126 +362,6 @@ describe('Lesson in the browser', () => {
     });
 });
 
-describe('Lesson, the check', () => {
-    const terminal = () => screen.queryByRole('region', { name: 'Терминал' });
-    const race = ['go', 'test', '-race', './...'];
-    const run = (seq: number, call: number, command = race): Entry =>
-        entry(seq, 'call.tool', { call, name: 'run', input: { command, dir: 'memory-race' } }, 'model');
-    const result = (seq: number, call: number, tool: number, text: string, failed = false): Entry =>
-        entry(seq, 'call.result', { call, tool, text, failed });
-
-    it('draws no terminal before the lesson is first checked', async () => {
-        await opened();
-        await within(folder()).findByText('counter.go');
-        expect(terminal()).toBeNull();
-    });
-
-    it('draws the runs of the check in the place of the terminal, as they come, as the mockup draws its terminal', async () => {
-        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
-        const s = await opened({ check });
-        const card = await within(chat() as HTMLElement).findByRole('region', { name: 'Урок' });
-        const button = within(card).getByRole('button', { name: 'Проверить' });
-        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
-        button.click();
-        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
-        await s.entries(
-            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
-            entry(12, 'call.started', { cause: 11 }),
-        );
-        await s.give({ kind: 'call', call: 12 });
-        const box = await screen.findByRole('region', { name: 'Терминал' });
-        expect(within(box).getByText('Терминал')).not.toBeNull();
-        expect(within(box).getByText('Тьютор проверяет решение…')).not.toBeNull();
-        const look = getComputedStyle(box);
-        expect([look.backgroundColor, look.borderTopColor, look.fontSize, look.lineHeight]).toEqual([
-            'rgb(11, 13, 16)',
-            'rgb(47, 53, 62)',
-            '13px',
-            '20px',
-        ]);
-        // The terminal spans the main area at its foot.
-        const main = box.parentElement as HTMLElement;
-        expect(box.getBoundingClientRect().width).toBe(main.getBoundingClientRect().width);
-        expect(Math.round(box.getBoundingClientRect().bottom)).toBe(Math.round(main.getBoundingClientRect().bottom));
-        // A run still running: its command alone.
-        await s.entries(run(13, 12));
-        expect(within(box).queryByText('Тьютор проверяет решение…')).toBeNull();
-        expect(within(box).getByText('$ go test -race ./...')).not.toBeNull();
-        await s.entries(
-            result(
-                14,
-                12,
-                13,
-                'Run run-0a: go test -race ./... exited with code 1. Its output:\nWARNING: DATA RACE\n--- FAIL: TestCounterConcurrent\nFAIL',
-            ),
-            run(15, 12, ['go', 'vet', '.']),
-            result(16, 12, 15, 'go vet: refused', true),
-            run(17, 12, ['go', 'test', './...']),
-            result(
-                18,
-                12,
-                17,
-                'Run run-0b: go test ./... was killed at its limit of 2m0s. The last 65536 bytes of its output:\nok',
-            ),
-        );
-        expect(box.querySelector('pre')?.textContent).toBe('WARNING: DATA RACE\n--- FAIL: TestCounterConcurrent\nFAIL');
-        expect(within(box).getByText('код выхода 1')).not.toBeNull();
-        // A run gradus refused is no run.
-        expect(within(box).queryByText('$ go vet .')).toBeNull();
-        expect(within(box).getByText('$ go test ./...')).not.toBeNull();
-        expect(within(box).getByText('остановлен по пределу времени')).not.toBeNull();
-        expect(within(box).getByText('…')).not.toBeNull();
-        expect(getComputedStyle(within(box).getByText('код выхода 1')).color).toBe('rgb(163, 171, 182)');
-        await s.entries(entry(19, 'call.ended', { call: 12, outcome: 'answered' }));
-        // The runs stay once the call has ended, the lesson still open.
-        expect(within(box).getByText('$ go test -race ./...')).not.toBeNull();
-        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
-    });
-
-    it('says when the check ran nothing, and draws the runs of the last check alone', async () => {
-        const s = await opened();
-        await s.entries(
-            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
-            entry(12, 'call.started', { cause: 11 }),
-            run(13, 12),
-            result(14, 12, 13, 'Run run-0a: go test -race ./... exited with code 1, with no output.'),
-            entry(15, 'call.ended', { call: 12, outcome: 'answered' }),
-            entry(16, 'lesson.checked', { lesson: 8 }, 'learner'),
-            entry(17, 'call.started', { cause: 16 }),
-            entry(18, 'call.ended', { call: 17, outcome: 'answered' }),
-        );
-        const box = await screen.findByRole('region', { name: 'Терминал' });
-        expect(within(box).getByText('Проверка ничего не запускала.')).not.toBeNull();
-        expect(within(box).queryByText('$ go test -race ./...')).toBeNull();
-    });
-
-    it('does not say that the tutor checks once the stream is lost', async () => {
-        const s = await opened();
-        await s.entries(
-            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
-            entry(12, 'call.started', { cause: 11 }),
-        );
-        const box = await screen.findByRole('region', { name: 'Терминал' });
-        expect(within(box).getByText('Тьютор проверяет решение…')).not.toBeNull();
-        await s.give({ kind: 'closed' });
-        expect(within(box).queryByText('Тьютор проверяет решение…')).toBeNull();
-        // Nor that the check ran nothing: what runs is not known.
-        expect(within(box).queryByText('Проверка ничего не запускала.')).toBeNull();
-    });
-});
-
-describe('sizeOf', () => {
-    it('says a size in bytes, then in kilobytes and on, with one decimal at most', () => {
-        expect(sizeOf(0)).toBe('0 Б');
-        expect(sizeOf(1023)).toBe('1023 Б');
-        expect(sizeOf(1024)).toBe('1 КБ');
-        expect(sizeOf(1290)).toBe('1,3 КБ');
-        expect(sizeOf(5 * 1024 * 1024 + 1)).toBe('5 МБ');
-        expect(sizeOf(2 * 1024 ** 3)).toBe('2 ГБ');
-        expect(sizeOf(3 * 1024 ** 4)).toBe('3072 ГБ');
-    });
-});
-
 describe('Lesson, after the review', () => {
     it('says that the tutor prepares the lesson from the press on, before the stream gives the ask', async () => {
         const s = stream();
@@ -531,56 +400,6 @@ describe('Lesson, after the review', () => {
         expect(screen.queryByText('Тьютор готовит урок…')).toBeNull();
     });
 
-    it('reads the route again when the folder answers for another lesson, and shows that one', async () => {
-        let route = withLesson;
-        const readFiles = vi.fn<ReadFiles>(async () => {
-            // The tutor has opened another lesson since the route was read.
-            route = { ...withLesson, lesson: { ...lesson, seq: 99, path: '/home/learner/next' } };
-            return { ...files, lesson: 99 };
-        });
-        await opened({ readRoute: async () => route, readFiles });
-        expect(await within(folder()).findByText('/home/learner/next')).not.toBeNull();
-        expect(await within(folder()).findByRole('list', { name: 'Файлы урока' })).not.toBeNull();
-    });
-
-    it('reads the route again when the folder answers that no lesson is open, and says so', async () => {
-        let route = withLesson;
-        const readFiles = vi.fn<ReadFiles>(async () => {
-            route = { ...withNone, begun: true };
-            throw new NoLesson(409, 'no lesson is open');
-        });
-        await opened({ readRoute: async () => route, readFiles });
-        expect(await screen.findByRole('region', { name: 'Урок не открыт' })).not.toBeNull();
-        expect(screen.queryByRole('alert')).toBeNull();
-    });
-
-    it('says that the path could not be copied where the browser has no clipboard', async () => {
-        const clipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
-        Object.defineProperty(Navigator.prototype, 'clipboard', { configurable: true, get: () => undefined });
-        try {
-            const s = stream();
-            render(
-                <Frame screen={{ kind: 'lesson', id: course.id }}>
-                    <Lesson
-                        id={course.id}
-                        read={async () => course}
-                        watch={s.watch}
-                        readRoute={async () => withLesson}
-                        readFiles={async () => files}
-                    />
-                </Frame>,
-            );
-            (await screen.findByRole('button', { name: 'Скопировать путь' })).click();
-            expect(
-                await screen.findByText('Не удалось скопировать: выделите путь и скопируйте его сами.'),
-            ).not.toBeNull();
-        } finally {
-            if (clipboard) {
-                Object.defineProperty(Navigator.prototype, 'clipboard', clipboard);
-            }
-        }
-    });
-
     it('confirms the finish the tutor proposes in the chat beside the lesson, by the screen’s own', async () => {
         const finish = vi.fn<Confirm>(async () => entry(14, 'finish.confirmed', { tool: 12 }, 'learner'));
         const s = await opened({
@@ -613,5 +432,142 @@ describe('Lesson, after the review', () => {
         expect((screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLInputElement).value).toBe(
             'Черновик вопроса',
         );
+    });
+});
+
+describe('Lesson, the chat’s width', () => {
+    const separator = () => screen.getByRole('separator', { name: 'Ширина чата' });
+    const width = () => (chat() as HTMLElement).getBoundingClientRect().width;
+    // The row beside the rail: the window's width but the rail's 64 px.
+    const row = 1440 - 64;
+    const pointer = (type: string, x: number) =>
+        act(() => {
+            separator().dispatchEvent(
+                new PointerEvent(type, {
+                    bubbles: true,
+                    clientX: x,
+                    button: 0,
+                    buttons: 1,
+                    pointerId: 1,
+                    isPrimary: true,
+                }),
+            );
+        });
+
+    it('stands between the IDE and the chat, unseen at rest, the mockup’s width its own', async () => {
+        await opened();
+        const line = separator();
+        expect(line.getAttribute('aria-orientation')).toBe('vertical');
+        expect(line.tabIndex).toBe(0);
+        expect(width()).toBe(400.5);
+        expect(line.getAttribute('aria-valuenow')).toBe('401');
+        expect([line.getAttribute('aria-valuemin'), line.getAttribute('aria-valuemax')]).toEqual([
+            String(CHAT_MIN),
+            String(row - IDE_MIN),
+        ]);
+        expect(line.getBoundingClientRect().width).toBe(0);
+        expect(getComputedStyle(line, '::after').backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(getComputedStyle(line, '::before').cursor).toBe('col-resize');
+        // With the chat hidden there is nothing to set.
+        screen.getByRole('button', { name: 'Чат' }).click();
+        await vi.waitFor(() => expect(screen.queryByRole('separator')).toBeNull());
+    });
+
+    it('widens and narrows the chat as it is dragged, within its bounds, the IDE’s frame taking no pointer meanwhile', async () => {
+        const store = memory();
+        const s = await opened({ store });
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        const frame = screen.getByTitle('IDE урока');
+        const right = 1440;
+        await pointer('pointerdown', right - 401);
+        expect(getComputedStyle(frame).pointerEvents).toBe('none');
+        expect(getComputedStyle(separator(), '::after').backgroundColor).toBe('rgb(242, 184, 102)');
+        await pointer('pointermove', right - 600);
+        expect(width()).toBe(600);
+        expect(separator().getAttribute('aria-valuenow')).toBe('600');
+        // Nothing kept until the pointer lets go.
+        expect(store.items.has(KEY)).toBe(false);
+        await pointer('pointermove', 100);
+        expect(width()).toBe(row - IDE_MIN);
+        await pointer('pointermove', right - 10);
+        expect(width()).toBe(CHAT_MIN);
+        await pointer('pointerup', right - 10);
+        expect(store.items.get(KEY)).toBe(String(CHAT_MIN));
+        expect(getComputedStyle(frame).pointerEvents).toBe('auto');
+        // A move with no press moves nothing.
+        await pointer('pointermove', right - 700);
+        expect(width()).toBe(CHAT_MIN);
+    });
+
+    it('moves by the arrows, goes to its bounds by Home and End, and back to the mockup’s width by a double click', async () => {
+        const store = memory();
+        await opened({ store });
+        const line = separator();
+        line.focus();
+        await userEvent.keyboard('{ArrowLeft}');
+        expect(width()).toBe(401 + STEP);
+        await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+        expect(width()).toBe(401 - STEP);
+        expect(getComputedStyle(line, '::after').backgroundColor).toBe('rgb(242, 184, 102)');
+        await userEvent.keyboard('{End}');
+        expect(width()).toBe(row - IDE_MIN);
+        expect(store.items.get(KEY)).toBe(String(row - IDE_MIN));
+        await userEvent.keyboard('{Home}');
+        expect(width()).toBe(CHAT_MIN);
+        // The separator has no width of its own: the double click is the browser's, at its border.
+        act(() => {
+            line.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        });
+        expect(width()).toBe(400.5);
+        expect(store.items.has(KEY)).toBe(false);
+    });
+
+    it('takes the width kept, holds it to the window as it changes, and works with no storage', async () => {
+        await opened({ store: memory(new Map([[KEY, '700']])) });
+        expect(width()).toBe(700);
+        await page.viewport(1000, 900);
+        await vi.waitFor(() => expect(width()).toBe(1000 - 64 - IDE_MIN));
+        await page.viewport(1440, 900);
+        await vi.waitFor(() => expect(width()).toBe(700));
+        cleanup();
+        const refusing: Store = {
+            getItem: () => {
+                throw new Error('SecurityError');
+            },
+            setItem: () => {
+                throw new Error('SecurityError');
+            },
+            removeItem: () => {
+                throw new Error('SecurityError');
+            },
+        };
+        await opened({ store: refusing });
+        expect(width()).toBe(400.5);
+        separator().focus();
+        await userEvent.keyboard('{ArrowLeft}');
+        expect(width()).toBe(401 + STEP);
+        cleanup();
+        await opened({ store: null });
+        expect(width()).toBe(400.5);
+    });
+
+    it('keeps the width in the browser’s own storage by default', async () => {
+        try {
+            window.localStorage.removeItem(KEY);
+        } catch {
+            // No storage: the test has nothing to clear.
+        }
+        const s = stream();
+        render(
+            <Frame screen={{ kind: 'lesson', id: course.id }}>
+                <Lesson id={course.id} read={async () => course} watch={s.watch} readRoute={async () => withLesson} />
+            </Frame>,
+        );
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...before, ...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        separator().focus();
+        await userEvent.keyboard('{End}');
+        expect(window.localStorage.getItem(KEY)).toBe(String(row - IDE_MIN));
+        window.localStorage.removeItem(KEY);
     });
 });

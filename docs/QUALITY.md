@@ -40,7 +40,7 @@ interface and starts gradus on 127.0.0.1.
 | `ci-web-test` | Vitest by [vitest.config.ts](../vitest.config.ts): the project `node` in Node, the project `chromium`, the files `*.browser.test.tsx`, in Chrome Headless Shell, headless; the coverage of `web/src/` and `tools/licenses/` from both written to `coverage/lcov.info` | a test fails; the image has no Chrome Headless Shell of the revision `playwright` asks for — a dev container built before it — and the recipe says to rebuild it |
 | `ci-web-vuln` | `npm audit --omit=dev`: the npm packages the binary is built from, the `dependencies` of `package.json` | such a package has a known vulnerability |
 | `mockup-test` | the tests of `tools/mockup/`, by Node's own test runner | a test fails |
-| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat, its course's page, its lesson and its finish with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html` and `Course.dc.html`, and the finish with `FinishChat.dc.html`, `FinishHome.dc.html` and `FinishList.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
+| `ci-web-mockup` | builds the binary from the working tree and compares its start screen, «Мои курсы» with no course and with courses, its course's chat, its course's page, its lesson with the IDE and in each state of the IDE, and its finish with the mockup's, `draft/mockup/Start.dc.html`, `Courses.dc.html`, `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`, `Lesson.dc.html` and the seven boards of its states, and the finish with `FinishChat.dc.html`, `FinishHome.dc.html` and `FinishList.dc.html`, by snapshots in Chrome Headless Shell: `tools/screens/`, by Node's own test runner, with the tests of the comparison itself | a state of the screen differs from the mockup's by a pixel, but where the owner decided otherwise; a departure from the mockup no longer departs; the build of the interface, the packages or the browser are missing, as for `ci-web-test` |
 | `ci-image` | the Go tests of the build tag `docker`, in `internal/docker`, `internal/image` and `internal/container`, one package at a time, which `ci-test` leaves out: the image of a course's container (entry 35) built from `internal/image/files/` by gradus's own builder through the machine's Docker — the dev container's own, Docker in Docker —, the image's tag taken off first so that the build runs, from BuildKit's cache after the first; BuildKit's steps checked against the names of the Dockerfile; again for another uid and gid; and a container of it, run as a course's is — no network, the learner's uid, no capability, a read-only root —, checked: `id`, `gcc`, Go and gopls, `go test -race` catching a race, no Copilot Chat, no `sudo` without a password, no `fixuid`, no set-uid or set-gid file, the cache volume the uid's; the container of a course as gradus starts it, behind gradus's own server: the containers of the uid whose gradus has ended removed at its start, and those of a gradus that runs or of another uid kept, the start by its request and the state from starting to running, code-server's workbench through `/ide/` with its own headers and the bridge's `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` beside them, a WebSocket of gradus's origin 101 at `127.0.0.1` and `localhost`, a foreign `Host` 421, an upgrade with a foreign, `null` or no `Origin` 403, an HTML of `workspace/` with `sandbox` and `nosniff`, inside the learner's uid and gid, Docker's init the first process and no zombie left behind a shell, `CapEff` and `CapBnd` 0 of it and of code-server, `NoNewPrivs`, a read-only root, only `lo`, none of the learner's home, of `~/.claude`, `~/.codex` or Docker's socket, no variable of an engine or a key though gradus has them, the files written inside the learner's, a container killed — crashed, with its code and its log — started again, stopped after its grace once its last page goes, and stopped with gradus; and the model's commands sent to gradus's API as `gradus mcp` sends them: one off the teacher's list refused, the first starting the container, `go test -race` passing and catching a race, the files a command writes the learner's, 0644 and 0755, no network reached, a command past its limit killed inside with what it started, and the container stopped after its grace once no page is open and no command runs | a build fails or a check of the container does; there is no Docker that answers, which the recipe says rather than passing with nothing built |
 
 A `//nolint` names its linter and gives its reason, or `nolintlint` fails.
@@ -67,8 +67,13 @@ at 1440 × 1060: the page of the same course once its goal is confirmed, its
 route built and its lesson opened. «Мои курсы» with courses, against
 `CourseList.dc.html` at 1440 × 900: a course still in its chat and the course
 with the route and the lesson, the list and the panel open. The lesson,
-against `Course.dc.html` at 1440 × 900: the same course's lesson, a question
-asked in its chat, with the chat shown and hidden. The finish, against
+against `Lesson.dc.html` at 1440 × 944: the same course's lesson, a question
+asked in its chat, with the chat shown and hidden, and the board's drawing of
+code-server's workbench in its iframe. The lesson with the IDE in each of its
+states, against the board that draws it at 1440 × 944 — Docker missing, out
+of reach, the image not built, building, failed, the container starting and
+fallen —: the same lesson, its gradus started again before each snapshot,
+its Docker in that state. The finish, against
 `FinishChat.dc.html` at 1440 × 1400, `FinishHome.dc.html` at 1440 × 1440 and
 `FinishList.dc.html` at 1440 × 900: the same course taken on to its finish —
 the chat with the proposal, with «Ещё не готов» pressed and with the finish
@@ -77,7 +82,10 @@ with `-provider openai` against `tools/screens/tutor.mjs`, an
 OpenAI-compatible API on 127.0.0.1 with no package that answers in the
 mockup's words, builds the mockup's route, opens the mockup's lesson and
 proposes the finish, counting the learner's turns of each course itself,
-and with `-courses` in a temporary folder of its own; a course is made from
+with a `docker` program of the comparison's own first on its `PATH`,
+which runs nothing and answers as a Docker in the state a screen draws,
+giving the board's workbench through gradus's bridge in place of the live
+IDE, and with `-courses` in a temporary folder of its own; a course is made from
 the start screen, the learner's message typed, the goal confirmed and
 «Продолжить урок» pressed, as a learner does. Before a
 snapshot the whole page is painted anew, so that both are drawn as a page

@@ -4,15 +4,18 @@
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
 // The screens are the start screen, the list of the courses with no course and with courses, the
-// course's chat, the course's page, the lesson, and the finish — the chat, the page and the list of
-// the courses at it. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
+// course's chat, the course's page, the lesson with its IDE and in each state of the IDE, and the
+// finish — the chat, the page and the list of the courses at it. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
 // OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
 // widgets, and the learner's words and answers are given as the mockup has them; once the goal is
 // confirmed, the tutor builds the mockup's route, and the chat opens the course's page; the action
 // that continues the lesson there has the tutor open a lesson on each node the mockup draws as
 // proven by a run, which the learner's check has it check by a run, and then the mockup's lesson,
-// whose files it writes; past it, the tutor takes the course to the finish the mockup draws. Each
-// screen is drawn by a gradus of its own, so that the courses one makes are not seen on another.
+// whose files it writes; past it, the tutor takes the course to the finish the mockup draws. gradus
+// runs a docker of the comparison's own, FAKE_DOCKER, which answers as a Docker in the state a
+// screen draws and gives the board's drawing of code-server's workbench in place of the live IDE.
+// Each screen is drawn by a gradus of its own, so that the courses one makes are not seen on
+// another.
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
 // the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
@@ -37,7 +40,6 @@ import {
     ANSWERS,
     CHOSEN,
     DESIGN,
-    FILES,
     FINISH_ASK,
     FINISH_WORDS,
     GOAL,
@@ -300,9 +302,9 @@ async function route(page, url) {
  * The route built, then the action that continues the lesson on the course's page, and the lesson's
  * screen comes: the tutor opens a lesson on each node of PROVEN in turn, which the learner's check
  * has it check by a run and close with a verdict that the solution is right, and the same action of
- * the screen asks for the next; last the mockup's lesson, whose files the tutor writes; then the
- * learner's question in the chat beside it, and the tutor's answer and ready replies. Returns the
- * whole path of the lesson's folder.
+ * the screen asks for the next; last the mockup's lesson, whose files the tutor writes, and its IDE
+ * in its place; then the learner's question in the chat beside it, and the tutor's answer and ready
+ * replies.
  */
 async function lesson(page, url) {
     await route(page, url);
@@ -322,20 +324,13 @@ async function lesson(page, url) {
         await closed.getByRole('button', { name: 'Продолжить урок', exact: true }).click();
     }
     await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
-    await page.getByRole('list', { name: 'Файлы урока' }).waitFor();
+    await page.getByRole('region', { name: 'IDE урока' }).waitFor();
     await chat.locator('input[aria-disabled="false"]').waitFor();
     const field = chat.getByLabel(MESSAGE_FIELD, { exact: true });
     await field.fill(QUESTION);
     await field.press('Enter');
     await chat.getByText(ANSWER, { exact: true }).waitFor();
     await chat.getByRole('button', { name: LESSON_REPLIES[0], exact: true }).waitFor();
-    return page.evaluate(
-        async (course) => {
-            const response = await fetch(`/api/courses/${course}/route`);
-            return (await response.json()).lesson.path;
-        },
-        /\/courses\/([^/]+)\/lesson$/.exec(page.url())[1],
-    );
 }
 
 /** Sets the text of the element `selector` finds in the page to `text`. */
@@ -513,9 +508,9 @@ const openPanel = async (page, viewport) => {
  *
  * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: the item of the
  * kits on the rail, as on the other screens; the dialog of a new course, which the mockup draws
- * open, not there — the button of a new course leads to the start screen; the points that promise
- * practice in an IDE and a check by running say practice in the learner's editor (entry 31) and a
- * check by running where it can be run (entry 32).
+ * open, not there — the button of a new course leads to the start screen; the point that promises a
+ * check by running says a check by running where it can be run (entry 32). Its point on practice in
+ * the IDE is the mockup's (entry 35).
  */
 export const EMPTY = {
     name: '«Мои курсы» with no course',
@@ -537,12 +532,9 @@ export const EMPTY = {
             },
         },
         {
-            name: 'the points of practice and of the check as entries 31 and 32 have them',
+            name: 'the point of the check as entry 32 has it',
             seen: 'the list with no course',
             step: async (page) => {
-                await page.getByText('Короткая теория и сразу практика в IDE', { exact: true }).evaluate((point) => {
-                    point.textContent = 'Короткая теория и сразу практика в вашем редакторе';
-                });
                 await page
                     .getByText('Решения проверяются запуском, а не на глаз', { exact: true })
                     .evaluate((point) => {
@@ -675,79 +667,79 @@ export const COURSES = {
     ],
 };
 
-const sizes = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1, useGrouping: false });
+/** The boards of the mockup, in draft/mockup/. */
+const BOARDS = path.resolve(HERE, '../../draft/mockup');
 
-/** The size of a file as gradus's lesson says it (web/src/Lesson.tsx, sizeOf), for the files of tutor.mjs. */
-export function sizeOf(bytes) {
-    if (bytes < 1024) {
-        return `${bytes} Б`;
-    }
-    const units = ['КБ', 'МБ', 'ГБ'];
-    let value = bytes / 1024;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-    return `${sizes.format(value)} ${units[unit]}`;
-}
-
-/** The files of the lesson's folder as gradus lists them: by their paths, each with its size. */
-const FOLDER = Object.entries(FILES)
-    .map(([name, content]) => [name, sizeOf(Buffer.byteLength(content))])
-    .sort(([a], [b]) => (a < b ? -1 : 1));
+/** The text of an element of a board's markup: its entities read as the browser reads them. */
+const textOf = (markup) =>
+    markup
+        .replace(/<[^>]*>/g, '')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&');
 
 /**
- * The lesson's screen, draft/mockup/Course.dc.html, against gradus's lesson of the course whose
- * conversation the chat had, its route built, the mockup's lesson opened by the action that
- * continues the lesson and the mockup's question asked in the chat beside it.
- *
- * Its departures (DECISIONS.md, entries 26, 31 and 32), each a style or a step over the mockup: the
- * item of the kits on the rail, as on the other screens; the course's name the subject of the goal;
- * the lesson's folder in place of the IDE — its label, its whole path, the button that copies it,
- * the line that asks the learner to open it in their own editor and its files with their sizes —,
- * and nothing in place of the terminal until the lesson is first checked — the terminal's place
- * then holds the runs of its last check, which the mockup does not draw with the verdict that
- * follows them, and which the browser's tests hold —; the chat held to the window, its conversation
- * scrolled to its end in a box of its own and the field under it, as the field of the chat's page
- * stays at the bottom of the window — the conversation, in the system's font, is taller than the
- * mockup's window —, a step; the button that sends muted while the field is empty, as in the chat.
- * The way to the whole conversation, over the chat, which begins at the lesson, is scrolled out of
- * sight.
+ * The lines of the build's output the board draws, draft/mockup/LessonBuilding.dc.html or
+ * LessonBuildFailed.dc.html, as text, in their order: the docker of the comparison writes them as
+ * its build, a step of k of n written k of `of` (BUILD_STEPS).
  */
-export const LESSON = {
-    name: 'the lesson',
-    mockup: 'Course.dc.html',
-    viewport: { width: 1440, height: 900 },
-    /** The whole path of the lesson's folder in the gradus of the comparison, once it is prepared. */
-    folder: '',
-    ready: async (page) => {
-        await page.getByRole('heading', { level: 1 }).waitFor();
-        if (await page.locator('.lesson').count()) {
-            await page.getByRole('list', { name: 'Файлы урока' }).waitFor();
-            const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
-            await chat.getByText(ANSWER, { exact: true }).waitFor();
-            await chat.getByRole('button', { name: LESSON_REPLIES[0], exact: true }).waitFor();
-            await chat.locator('input[aria-disabled="false"]').waitFor();
-        }
-    },
-    // The conversation of the chat, the route, then the lesson asked for and the question asked.
-    prepare: async (browser, url) => {
-        const context = await browser.newContext();
-        try {
-            const page = await context.newPage();
-            await offline(page, url);
-            LESSON.folder = await lesson(page, url);
-            return page.url();
-        } finally {
-            await context.close();
-        }
-    },
-    departures: [
-        railColour('the lesson'),
+export async function outputOf(board, of = BUILD_STEPS) {
+    const markup = await fs.readFile(path.join(BOARDS, board), 'utf8');
+    const lines = [
+        ...markup.matchAll(
+            /<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">(.*?)<\/div>/g,
+        ),
+    ];
+    return lines.map(([, line]) => textOf(line).replace(/\[(\d+)\/\d+\]/, `[$1/${of}]`));
+}
+
+/**
+ * The workbench of code-server the board of the lesson draws, draft/mockup/Lesson.dc.html, as a page
+ * of its own: what the docker of the comparison gives through the bridge in place of the live IDE,
+ * so that the iframe of gradus's lesson shows the same drawing as the board's main area, edge to
+ * edge (entry 35, "Decided since … by the frame of the lesson"). The page has the ground of the
+ * board under it, and its font.
+ */
+export async function workbench() {
+    const markup = await fs.readFile(path.join(BOARDS, 'Lesson.dc.html'), 'utf8');
+    const section =
+        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<sc-if value="\{\{ chatOpen \}\}"/.exec(markup);
+    if (!section) {
+        throw new Error('draft/mockup/Lesson.dc.html draws no workbench in the section «IDE урока»');
+    }
+    return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>code-server</title>
+<style>
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; }
+</style>
+</head>
+<body>${section[1]}</body>
+</html>
+`;
+}
+
+/**
+ * The departures of the lesson's screen in the state `seen`, against a board of the lesson with the
+ * IDE (DECISIONS.md, entries 26 and 35), each a style or a step over the mockup: the item of the
+ * kits on the rail, as on the other screens; the course's name the subject of the goal; the chat
+ * held to the window, its conversation scrolled to its end in a box of its own and the field under
+ * it, as the field of the chat's page stays at the bottom of the window — the conversation, in the
+ * system's font, is taller than the board's window —, a step; the button that sends muted while the
+ * field is empty, as in the chat. The way to the whole conversation, over the chat, which begins at
+ * the lesson, is scrolled out of sight in both.
+ */
+function lessonDepartures(seen) {
+    return [
+        railColour(seen),
         {
             name: 'the subject of the goal as the course’s name',
-            seen: 'the lesson',
+            seen,
             step: async (page, subject) => {
                 await page.locator('header h1').evaluate((title, text) => {
                     title.previousElementSibling.textContent = text;
@@ -756,74 +748,8 @@ export const LESSON = {
             arg: GOAL.subject,
         },
         {
-            name: 'the lesson’s folder in place of the IDE, and nothing in place of the terminal before a check',
-            seen: 'the lesson',
-            step: async (page) => {
-                await page.locator('section[aria-label="IDE в браузере"]').evaluate(
-                    (ide, [path, files]) => {
-                        const element = (tag, css, text) => {
-                            const made = document.createElement(tag);
-                            made.style.cssText = css;
-                            if (text !== undefined) {
-                                made.textContent = text;
-                            }
-                            return made;
-                        };
-                        const mono =
-                            'box-sizing: border-box; border-radius: 12px; background: #14171B; border: 1px solid #2F353E; color: #D5DAE3; font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px';
-                        const main = element(
-                            'div',
-                            'flex: 999 1 480px; min-width: 0; min-height: 0; box-sizing: border-box; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px',
-                        );
-                        const folder = element(
-                            'section',
-                            'max-width: 720px; display: flex; flex-direction: column; gap: 12px',
-                        );
-                        const row = element('div', 'display: flex; flex-wrap: wrap; align-items: center; gap: 12px');
-                        row.append(
-                            element(
-                                'code',
-                                `${mono}; flex: 1 1 320px; min-width: 0; padding: 11px 14px; overflow-wrap: anywhere`,
-                                path,
-                            ),
-                            element(
-                                'button',
-                                'min-height: 44px; padding: 0 16px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-size: 14px; cursor: pointer',
-                                'Скопировать путь',
-                            ),
-                        );
-                        const list = element('ul', `${mono}; margin: 0; padding: 12px 0; list-style: none`);
-                        for (const [name, size] of files) {
-                            const item = element(
-                                'li',
-                                'display: flex; justify-content: space-between; gap: 16px; padding: 4px 16px',
-                            );
-                            item.append(
-                                element('span', 'min-width: 0; overflow-wrap: anywhere', name),
-                                element('span', 'flex-shrink: 0; color: #8F98A4', size),
-                            );
-                            list.append(item);
-                        }
-                        folder.append(
-                            element(
-                                'div',
-                                'font-size: 12px; line-height: 18px; font-weight: 600; color: #A3ABB6',
-                                'Папка урока',
-                            ),
-                            row,
-                            element('p', 'margin: 0; color: #A3ABB6', 'Откройте её в своём редакторе.'),
-                            list,
-                        );
-                        main.append(folder);
-                        ide.replaceWith(main);
-                    },
-                    [LESSON.folder, FOLDER],
-                );
-            },
-        },
-        {
             name: 'the chat held to the window, scrolled in its own box to its end, the field under it',
-            seen: 'the lesson',
+            seen,
             // With the chat hidden there is nothing to hold.
             step: async (page) => {
                 const chat = page.locator('aside[aria-label="Чат с тьютором"]');
@@ -847,10 +773,66 @@ export const LESSON = {
                 });
             },
         },
+        sendMuted(seen),
+    ];
+}
+
+/** Waits for the lesson: the board's title, or gradus's lesson with `main` drawn and the chat's answer and replies. */
+const lessonReady = (main) => async (page) => {
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    if (await page.locator('.lesson').count()) {
+        await main(page);
+        const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
+        await chat.getByText(ANSWER, { exact: true }).waitFor();
+        await chat.getByRole('button', { name: LESSON_REPLIES[0], exact: true }).waitFor();
+        await chat.locator('input[aria-disabled="false"]').waitFor();
+    }
+};
+
+/** The conversation of the chat, the route, then the lesson asked for and the question asked: the lesson's page. */
+const lessonPage = async (browser, url) => {
+    const context = await browser.newContext();
+    try {
+        const page = await context.newPage();
+        await offline(page, url);
+        await lesson(page, url);
+        return page.url();
+    } finally {
+        await context.close();
+    }
+};
+
+/**
+ * The lesson's screen with its IDE running, draft/mockup/Lesson.dc.html, against gradus's lesson of
+ * the course whose conversation the chat had, its route built, the mockup's lesson opened by the
+ * action that continues the lesson and the mockup's question asked in the chat beside it. The IDE
+ * in its iframe is the board's drawing of code-server's workbench, which the docker of the
+ * comparison gives through gradus's bridge in place of the live IDE (workbench).
+ *
+ * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
+ * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
+ * chat is 975.5 px wide, as the board's main area is: the board's workbench is drawn so too, a step.
+ */
+export const LESSON = {
+    name: 'the lesson',
+    mockup: 'Lesson.dc.html',
+    viewport: { width: 1440, height: 944 },
+    ready: lessonReady(async (page) => {
+        await page.frameLocator('iframe[title="IDE урока"]').getByText('EXPLORER', { exact: true }).waitFor();
+    }),
+    prepare: lessonPage,
+    departures: [
+        ...lessonDepartures('the lesson'),
         {
-            name: '«Отправить» muted, not amber, while the field is empty',
+            name: 'the workbench a whole number of pixels wide, as the page of a frame is',
             seen: 'the lesson',
-            css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
+            step: async (page) => {
+                await page.locator('section[aria-label="IDE урока"]').evaluate((section) => {
+                    const width = section.getBoundingClientRect().width;
+                    section.style.overflow = 'hidden';
+                    section.firstElementChild.style.width = `${Math.round(width)}px`;
+                });
+            },
         },
     ],
     states: [
@@ -866,6 +848,173 @@ export const LESSON = {
         },
     ],
 };
+
+/** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
+export const BUILD_STEPS = 8;
+
+/** The text `board` of the board said with the steps of gradus's Dockerfile, BUILD_STEPS, not nine. */
+const ofSteps = (board) => async (page) => {
+    await page.getByText(board, { exact: true }).evaluate((element, of) => {
+        element.textContent = element.textContent.replace('из 9', `из ${of}`);
+    }, BUILD_STEPS);
+};
+
+/** The lines of the build's output on the board, a step k of nine said k of BUILD_STEPS. */
+const outputSteps = async (page) => {
+    await page.locator('section[aria-label="IDE урока"]').evaluate((section, of) => {
+        for (const line of section.querySelectorAll('div[style*="pre-wrap"]')) {
+            line.textContent = line.textContent.replace(/\[(\d+)\/9\]/, `[$1/${of}]`);
+        }
+    }, BUILD_STEPS);
+};
+
+/** Asks gradus at `url` for the build of the image and waits until its state satisfies `done`; returns that state. */
+async function built(url, done) {
+    const answer = await fetch(new URL('api/environment/build', url), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+    });
+    if (answer.status !== 202) {
+        throw new Error(`gradus answered the build with ${answer.status}: ${await answer.text()}`);
+    }
+    for (let tries = 0; tries < 200; tries++) {
+        const state = await (await fetch(new URL('api/environment', url))).json();
+        if (done(state)) {
+            return state;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('the build of the docker of the comparison did not come to its state');
+}
+
+/**
+ * The lesson's screen with the IDE in a state, against the board that draws it: the lesson of
+ * LESSON, prepared in a gradus of its own; then, before each snapshot of gradus, gradus started
+ * again on the same courses with its docker in `mode` (FAKE_DOCKER), and `after` done to it, so
+ * that the state is the same for each snapshot, however long after the one before it is taken.
+ * The page itself does what the learner's lesson does: with the image built, it starts the course's
+ * container.
+ */
+function ideState({ name, mockup, mode, title, after, ready, departures = [] }) {
+    const seen = 'the state';
+    const screen = {
+        name: `the lesson, ${name}`,
+        mockup,
+        viewport: { width: 1440, height: 944 },
+        ready: lessonReady(async (page) => {
+            await page
+                .getByRole('region', { name: 'IDE урока' })
+                .getByRole('heading', { level: 2, name: title, exact: true })
+                .waitFor();
+            await ready?.(page);
+        }),
+        prepare: lessonPage,
+        reset: async (gradus) => {
+            await gradus.restart(mode);
+            await after?.(screen, gradus.url);
+        },
+        departures: [...lessonDepartures(seen), ...departures.map((departure) => ({ ...departure, seen }))],
+        states: [{ name: seen, act: async () => {} }],
+    };
+    return screen;
+}
+
+/** The lesson with no Docker, or its daemon not answering: draft/mockup/LessonNoDocker.dc.html. */
+export const NO_DOCKER = ideState({
+    name: 'no Docker',
+    mockup: 'LessonNoDocker.dc.html',
+    mode: 'no-docker',
+    title: 'Нужен Docker',
+});
+
+/** The lesson with Docker its user may not reach: draft/mockup/LessonNoAccess.dc.html. */
+export const NO_ACCESS = ideState({
+    name: 'no access to Docker',
+    mockup: 'LessonNoAccess.dc.html',
+    mode: 'no-access',
+    title: 'Нет доступа к Docker',
+});
+
+/** The lesson with the image of the course's container not built: draft/mockup/LessonNoImage.dc.html. */
+export const NO_IMAGE = ideState({
+    name: 'the environment not built',
+    mockup: 'LessonNoImage.dc.html',
+    mode: 'not-built',
+    title: 'Соберите среду курса',
+});
+
+/**
+ * The lesson with the image building, at its fourth step: draft/mockup/LessonBuilding.dc.html. The
+ * build is asked for through gradus's API, and the docker of the comparison writes the board's lines
+ * as its output and goes on. gradus's page is drawn at the moment the board draws, a minute and three
+ * seconds after the build began: its clock is set so.
+ *
+ * Its departure: the build of BUILD_STEPS steps, as gradus's Dockerfile has, not the board's nine — in the
+ * step, the bar of the steps done and the lines of the output.
+ */
+export const BUILDING = ideState({
+    name: 'the environment building',
+    mockup: 'LessonBuilding.dc.html',
+    mode: 'building',
+    title: 'Среда собирается',
+    after: async (screen, url) => {
+        const lines = await outputOf('LessonBuilding.dc.html');
+        const state = await built(url, (state) => state.state === 'building' && state.output?.length === lines.length);
+        screen.clock = Date.parse(state.startedAt) + 63_000;
+    },
+    ready: async (page) => {
+        await page.getByText('1:03', { exact: true }).waitFor();
+    },
+    departures: [
+        {
+            name: 'the build of the steps of gradus’s Dockerfile, not nine',
+            step: async (page) => {
+                await ofSteps('Шаг 4 из 9: Go 1.27.4')(page);
+                await page.getByRole('progressbar').evaluate((bar, of) => {
+                    bar.firstElementChild.style.width = `${(3 / of) * 100}%`;
+                }, BUILD_STEPS);
+                await outputSteps(page);
+            },
+        },
+    ],
+});
+
+/** The lesson with the build of the image failed at its third step: draft/mockup/LessonBuildFailed.dc.html. Its departure is BUILDING's. */
+export const BUILD_FAILED = ideState({
+    name: 'the build failed',
+    mockup: 'LessonBuildFailed.dc.html',
+    mode: 'failed',
+    title: 'Среда не собралась',
+    after: async (_screen, url) => {
+        await built(url, (state) => state.state === 'failed');
+    },
+    departures: [
+        {
+            name: 'the build of the steps of gradus’s Dockerfile, not nine',
+            step: async (page) => {
+                await ofSteps('Сборка остановилась на шаге 3 из 9. Последние строки её вывода:')(page);
+                await outputSteps(page);
+            },
+        },
+    ],
+});
+
+/** The lesson with the course's container starting, code-server not answering yet: draft/mockup/LessonStarting.dc.html. */
+export const STARTING = ideState({
+    name: 'the IDE starting',
+    mockup: 'LessonStarting.dc.html',
+    mode: 'starting',
+    title: 'IDE запускается',
+});
+
+/** The lesson with the course's container fallen, its code 137: draft/mockup/LessonFallen.dc.html. */
+export const FALLEN = ideState({
+    name: 'the IDE fallen',
+    mockup: 'LessonFallen.dc.html',
+    mode: 'crashed',
+    title: 'IDE остановилась',
+});
 
 /**
  * The lesson of `lesson` had, then the finish: on the lesson's screen the check of the mockup's
@@ -1331,6 +1480,13 @@ export const SCREENS = [
     PAGE,
     COURSES,
     LESSON,
+    NO_DOCKER,
+    NO_ACCESS,
+    NO_IMAGE,
+    BUILDING,
+    BUILD_FAILED,
+    STARTING,
+    FALLEN,
     FINISH_CHAT,
     FINISHED_CHAT,
     FINISH_PAGE,
@@ -1366,14 +1522,15 @@ export async function serveMockup(options) {
 }
 
 /**
- * gradus, the binary at `binary`, on a free port of 127.0.0.1, with the flags `args` besides, in the
- * environment `env`, the process's if none: the address it prints, and how to stop it. Fails if it
- * ends, or says nothing of its address within `timeout` ms. If it ends later, before it is stopped,
- * what it said goes to the console: the pages that then fail to load would not say why.
+ * gradus, the binary at `binary`, on `port` of 127.0.0.1, a free one if 0, with the flags `args`
+ * besides, in the environment `env`, the process's if none: the address it prints, and how to stop
+ * it. Fails if it ends, or says nothing of its address within `timeout` ms. If it ends later, before
+ * it is stopped, what it said goes to the console: the pages that then fail to load would not say
+ * why.
  */
-export function startGradus(binary, { args = [], timeout = 10_000, env = process.env } = {}) {
+export function startGradus(binary, { args = [], timeout = 10_000, env = process.env, port = 0 } = {}) {
     return new Promise((resolve, reject) => {
-        const child = spawn(binary, ['-port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'], env });
+        const child = spawn(binary, ['-port', String(port), ...args], { stdio: ['ignore', 'pipe', 'pipe'], env });
         let stdout = '';
         let stderr = '';
         let settled = false;
@@ -1425,40 +1582,88 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
 }
 
 /**
- * The docker program of the comparison, a shell script: it answers gradus as a Docker whose image of
- * a course's container is built would, and runs nothing. A container "runs" until gradus removes it;
- * the bridge to its code-server answers a request with 200 and closes; a command of the model exits
- * with 0 and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs
- * of it. The screens are of gradus's pages, not of the container, which the tests of `just ci-image`
- * check; so the comparison needs no Docker, and draws the same with one or none.
+ * The docker program of the comparison, a shell script: it answers gradus as the learner's Docker
+ * would, and runs nothing. What Docker it is, is the mode written in the file `mode` beside it, read
+ * at each command; with none, `running`:
+ *
+ * - `running`: the image is built; a container "runs" until gradus removes it; the bridge to its
+ *   code-server answers code-server's health with 200, and any other request with the page `ide.html`
+ *   beside it, the board's drawing of the workbench (workbench); a command of the model exits with 0
+ *   and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs of it;
+ * - `no-docker`: its daemon does not answer; `no-access`: it refuses the learner's user;
+ * - `not-built`: no image; `building`: no image, and a build writes the lines of `building.txt`
+ *   beside it and goes on until gradus stops; `failed`: no image, and a build writes `failed.txt`
+ *   and fails;
+ * - `starting`: as `running`, but code-server never answers;
+ * - `crashed`: as `running`, but a container ends at once, with 137.
+ *
+ * The screens are of gradus's pages, not of the container, which the tests of `just ci-image` check;
+ * so the comparison needs no Docker, and draws the same with one or none.
  */
 export const FAKE_DOCKER = `#!/bin/sh
+here="$(dirname "$0")"
+mode="$(cat "$here/mode" 2>/dev/null || echo running)"
 case "$1" in
-version) echo 29.10.1 ;;
-image) echo sha256:0000000000000000000000000000000000000000000000000000000000000000 ;;
+version)
+    case "$mode" in
+    no-docker) echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1 ;;
+    no-access) echo 'permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock' >&2; exit 1 ;;
+    esac
+    echo 29.10.1 ;;
+image)
+    case "$mode" in
+    not-built|building|failed) echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;
+    esac
+    echo sha256:0000000000000000000000000000000000000000000000000000000000000000 ;;
+build)
+    cat >/dev/null
+    case "$mode" in
+    building) cat "$here/building.txt"; exec sleep 3600 ;;
+    failed) cat "$here/failed.txt"; exit 1 ;;
+    esac ;;
 volume) echo "$3" ;;
 run) echo 0000000000000000 ;;
-wait) exec sleep 3600 ;;
+wait)
+    if [ "$mode" = crashed ]; then echo 137; else exec sleep 3600; fi ;;
 exec)
     if [ "$2" = --interactive ]; then
+        if [ "$mode" = starting ]; then exit 0; fi
         cr="$(printf '\\r')"
+        IFS= read -r request
         while IFS= read -r line && [ "$line" != "$cr" ]; do :; done
-        printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok'
+        case "$request" in
+        "GET /healthz "*) printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok' ;;
+        *)
+            printf 'HTTP/1.1 200 OK\\r\\nContent-Type: text/html; charset=utf-8\\r\\nContent-Length: %d\\r\\nConnection: close\\r\\n\\r\\n' "$(($(wc -c < "$here/ide.html")))"
+            cat "$here/ide.html" ;;
+        esac
     fi ;;
 esac
 `;
 
-/** A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, and its removal. */
+/**
+ * A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, its drawing of
+ * the workbench and the output of its builds; how to set its mode; and its removal.
+ */
 export async function fakeDocker() {
     const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-docker-'));
     await fs.writeFile(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
-    return { bin, close: () => fs.rm(bin, { recursive: true, force: true }) };
+    await fs.writeFile(path.join(bin, 'ide.html'), await workbench());
+    await fs.writeFile(path.join(bin, 'building.txt'), `${(await outputOf('LessonBuilding.dc.html')).join('\n')}\n`);
+    await fs.writeFile(path.join(bin, 'failed.txt'), `${(await outputOf('LessonBuildFailed.dc.html')).join('\n')}\n`);
+    return {
+        bin,
+        mode: (mode) => fs.writeFile(path.join(bin, 'mode'), mode),
+        close: () => fs.rm(bin, { recursive: true, force: true }),
+    };
 }
 
 /**
  * gradus as the comparison runs it: its model the tutor of tutor.mjs, its Docker the fake one of
  * FAKE_DOCKER, first on its PATH, and its courses in a folder of its own, which is removed when it
- * is stopped, so that no course of the learner's is touched.
+ * is stopped, so that no course of the learner's is touched. `restart` stops it and starts it again
+ * on the same port and courses, its Docker in the mode given: what it kept in memory of the courses'
+ * containers and of the build is gone.
  */
 export async function serveGradus(binary) {
     const tutor = await serveTutor();
@@ -1469,23 +1674,31 @@ export async function serveGradus(binary) {
         await docker.close();
         await fs.rm(courses, { recursive: true, force: true });
     };
+    const options = {
+        args: ['-provider', 'openai', '-base-url', tutor.baseURL, '-model', MODEL, '-courses', courses],
+        env: { ...process.env, PATH: `${docker.bin}${path.delimiter}${process.env.PATH ?? ''}` },
+    };
+    let gradus;
     try {
-        const gradus = await startGradus(binary, {
-            args: ['-provider', 'openai', '-base-url', tutor.baseURL, '-model', MODEL, '-courses', courses],
-            env: { ...process.env, PATH: `${docker.bin}${path.delimiter}${process.env.PATH ?? ''}` },
-        });
-        return {
-            url: gradus.url,
-            courses,
-            close: async () => {
-                await gradus.close();
-                await stop();
-            },
-        };
+        gradus = await startGradus(binary, options);
     } catch (error) {
         await stop();
         throw error;
     }
+    const port = Number(new URL(gradus.url).port);
+    return {
+        url: gradus.url,
+        courses,
+        restart: async (mode) => {
+            await gradus.close();
+            await docker.mode(mode);
+            gradus = await startGradus(binary, { ...options, port });
+        },
+        close: async () => {
+            await gradus.close();
+            await stop();
+        },
+    };
 }
 
 /** Chrome Headless Shell, the browser of the image, which playwright finds by PLAYWRIGHT_BROWSERS_PATH. */
@@ -1519,10 +1732,11 @@ async function repaint(page) {
 }
 
 /**
- * The snapshot of `screen` at `url` in `state`, a PNG, at the size of the screen. `style` is laid
- * over the page once it is drawn, and `steps` are done to it then — or, for a state that `redraws`
- * the screen, after its `act`, which would draw the mockup anew without them; `mockup` says whether
- * the page is the mockup, which takes the state's step of its own.
+ * The snapshot of `screen` at `url` in `state`, a PNG, at the size of the screen, in its time zone,
+ * and, gradus's, at its clock, if it has one. `style` is laid over the page once it is drawn, and
+ * `steps` are done to it then — or, for a state that `redraws` the screen, after its `act`, which
+ * would draw the mockup anew without them; `mockup` says whether the page is the mockup, which
+ * takes the state's step of its own.
  */
 export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
     // A screen of the finish is drawn in the time zone its preparing chose: there the day of the finish is not the mockup's.
@@ -1532,6 +1746,10 @@ export async function shoot(browser, url, screen, state, { style, steps = [], mo
         timezoneId: screen.timezone,
     });
     try {
+        // gradus's page of a screen with a clock of its own is drawn at that moment: the moment the board draws.
+        if (!mockup && screen.clock !== undefined) {
+            await context.clock.setFixedTime(screen.clock);
+        }
         const page = await context.newPage();
         await offline(page, url);
         await page.goto(url);

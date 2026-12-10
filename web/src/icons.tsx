@@ -1,6 +1,6 @@
-// The icons of the frame, of the start screen, of the chat, of the course's page and of the list of
-// the courses, drawn as in the mockup, draft/mockup/. Each is hidden from a screen reader: the
-// control that holds it has the name.
+// The icons of the frame, of the start screen, of the chat, of the course's page, of the list of
+// the courses and of the states of the IDE, drawn as in the mockup, draft/mockup/. Each is hidden
+// from a screen reader: the control that holds it, or the heading beside it, has the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -234,6 +234,36 @@ export function CurrentIcon() {
         <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
             <circle cx="8" cy="8" r="5.5" />
             <circle cx="8" cy="8" r="1.5" />
+        </svg>
+    );
+}
+
+/** A circle with a mark of exclamation: a state of the IDE that stops it — Docker missing, a build failed, a container fallen. */
+export function EnvironmentWarningIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark" width="32" height="32" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="12" />
+            <path d="M16 9.5 V17.5 M16 22 V22.5" />
+        </svg>
+    );
+}
+
+/** A box: the image of the course's container, not built yet or building. */
+export function EnvironmentImageIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark" width="32" height="32" viewBox="0 0 32 32">
+            <path d="M5 10 L16 4.5 L27 10 V22 L16 27.5 L5 22 Z" />
+            <path d="M5 10 L16 15.5 L27 10 M16 15.5 V27.5" />
+        </svg>
+    );
+}
+
+/** A quarter of a ring over the ring: the container starting, turning while it starts. */
+export function EnvironmentStartingIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark ide-mark-turning" width="32" height="32" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="11" className="ide-mark-track" />
+            <path d="M16 5 A11 11 0 0 1 27 16" />
         </svg>
     );
 }

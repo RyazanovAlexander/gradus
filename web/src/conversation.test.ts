@@ -16,7 +16,6 @@ import {
     fromLesson,
     goalOf,
     keptVerdict,
-    lastCheck,
     lessonOf,
     markOf,
     nameOf,
@@ -573,14 +572,9 @@ describe('a check of a lesson', () => {
             refused: false,
             ran: { id: 'run-0a1b', code: 1, killed: false, output: 'WARNING: DATA RACE\nFAIL', truncated: false },
         });
-        const last = lastCheck(state, 7);
-        expect(last?.check).toEqual({ seq: 13, lesson: 7, call: 14 });
+        expect(state.checks).toEqual([{ seq: 13, lesson: 7, call: 14 }]);
         // The run still running is there, with nothing it gave yet.
-        expect(last?.runs.map((each) => [each.command.join(' '), each.ran?.code ?? null])).toEqual([
-            ['go test -race ./...', 1],
-            ['go vet .', null],
-        ]);
-        expect(lastCheck(state, 99)).toBeNull();
+        expect(state.runs[19]).toMatchObject({ command: ['go', 'vet', '.'], ran: null, refused: false });
         // A run's input not of its shape is no run.
         const other = run(
             [entry(21, 'call.tool', { call: 14, name: 'run', input: { command: [], dir: 'x' } }, 'model')],
@@ -589,22 +583,14 @@ describe('a check of a lesson', () => {
         expect(other.runs[21]).toBeUndefined();
     });
 
-    it('gives the runs of the last check of the lesson, not of an earlier one', () => {
-        const state = run([
-            ...checked,
-            ...ranRace(15, 14, 'Run run-01: go test -race ./... exited with code 1, with no output.'),
-            entry(17, 'call.ended', { call: 14, outcome: 'answered' }),
-            entry(18, 'lesson.checked', { lesson: 7 }, 'learner'),
-        ]);
-        expect(lastCheck(state, 7)).toEqual({ check: { seq: 18, lesson: 7, call: null }, runs: [] });
-        const again = run(
-            [
-                entry(19, 'call.started', { cause: 18 }),
-                ...ranRace(20, 19, 'Run run-02: go test -race ./... exited with code 0, with no output.'),
-            ],
-            state,
-        );
-        expect(lastCheck(again, 7)?.runs.map((each) => each.ran?.id)).toEqual(['run-02']);
+    it('keeps the last state of the course’s IDE the stream gave', () => {
+        const building = { state: 'building', step: { n: 4, of: 8, name: 'Go 1.27.4' } };
+        const state = run([...answered, { kind: 'ide', ide: building }]);
+        expect(state.ide).toEqual(building);
+        expect(state.items).toEqual(run(answered).items);
+        const running = run([{ kind: 'ide', ide: { state: 'running', address: '/ide/x/' } }, { kind: 'lost' }], state);
+        expect(running.ide).toEqual({ state: 'running', address: '/ide/x/' });
+        expect(empty.ide).toBeNull();
     });
 
     it('reads what a run gave from its result', () => {

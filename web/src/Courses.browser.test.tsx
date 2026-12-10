@@ -148,7 +148,7 @@ describe('Courses in the browser', () => {
         const points = within(screen.getByRole('main')).getAllByRole('listitem');
         expect(points.map((point) => point.textContent)).toEqual([
             'Маршрут под вашу цель: тьютор перестраивает его по вашим результатам и вопросам',
-            'Короткая теория и сразу практика в вашем редакторе',
+            'Короткая теория и сразу практика в IDE',
             'Решения проверяются запуском, где это возможно',
             'Курс и среда работают на вашей машине',
         ]);

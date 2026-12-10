@@ -68,7 +68,7 @@ func SayAsked() string {
 const description = "Open a lesson on a node of the course's route. The learner sees its card in the chat: title " +
 	"names the task in a line, theory and task are text, drawn as your words are. The node becomes the current " +
 	"one. dir is the lesson's folder, counted from the course's workspace, named by you: gradus makes it, new, and " +
-	"the learner opens it in their own editor; write the files of the task into it with write_file, one call " +
+	"the learner works in it in the IDE beside the chat; write the files of the task into it with write_file, one call " +
 	"each. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
 	"open at a time: a new one replaces the open one, and a change of the route that removes its node closes it. " +
 	"The result says whether the lesson is open, and if not, why."

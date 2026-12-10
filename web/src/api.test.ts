@@ -5,20 +5,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     answerWidget,
     askLesson,
+    buildEnvironment,
     CourseNotFound,
     checkLesson,
     confirmFinish,
     confirmGoal,
     createCourse,
     getCourse,
-    getLessonFiles,
     getRoute,
     listCourses,
-    NoLesson,
     ServerError,
     type StreamEvent,
     sendMessage,
     skipLesson,
+    startIDE,
     TutorBusy,
     watchCourse,
 } from './api';
@@ -361,6 +361,7 @@ describe('watchCourse', () => {
         source.emit('partial', { call: 2, text: 'Привет' });
         source.emit('quota', quota);
         source.emit('quota', { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] });
+        source.emit('ide', { state: 'running', image: 'gradus-course:1000-1000-0', address: '/ide/x/' });
         expect(events).toEqual([
             { kind: 'entry', entry },
             { kind: 'call', call: 2 },
@@ -368,6 +369,7 @@ describe('watchCourse', () => {
             { kind: 'partial', call: 2, text: 'Привет' },
             { kind: 'quota', quota },
             { kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] } },
+            { kind: 'ide', ide: { state: 'running', image: 'gradus-course:1000-1000-0', address: '/ide/x/' } },
         ]);
     });
 
@@ -383,6 +385,8 @@ describe('watchCourse', () => {
         source.emit('quota', { status: 'allowed', windows: [null] });
         source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour', used: 1, resetsAt: 5 }] });
         source.emit('quota', { status: 'allowed' });
+        source.emit('ide', { state: 'building', step: { n: '4', of: 8, name: '' } });
+        source.emit('ide', { address: '/ide/x/' });
         for (const listener of source.listeners.get('entry') ?? []) {
             listener(new MessageEvent('entry', { data: 5 }));
         }
@@ -438,41 +442,59 @@ describe('checkLesson and skipLesson', () => {
     });
 });
 
-describe('getLessonFiles', () => {
-    const files = { lesson: 12, files: [{ path: 'task.md', size: 312 }], more: 0, missing: false };
+describe('startIDE and buildEnvironment', () => {
+    const building = {
+        state: 'building',
+        image: 'gradus-course:1000-1000-0123456789ab',
+        step: { n: 4, of: 8, name: 'Go 1.27.4' },
+        startedAt: '2026-12-10T10:00:00Z',
+        output: ['#8 [4/8] RUN curl …'],
+    };
 
-    it('reads the files of the open lesson of the course by its id', async () => {
-        const fetch = answer(200, files);
-        await expect(getLessonFiles('../x')).resolves.toEqual(files);
-        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/lesson/files');
-    });
-
-    it('takes no answer of another shape', async () => {
-        for (const body of [
-            null,
-            { ...files, lesson: '12' },
-            { ...files, more: null },
-            { ...files, missing: 'no' },
-            { ...files, files: {} },
-            { ...files, files: [null] },
-            { ...files, files: [{ path: 'a' }] },
-            { ...files, files: [{ path: 1, size: 1 }] },
-        ]) {
-            answer(200, body);
-            await expect(getLessonFiles('x')).rejects.toMatchObject({ status: 200 });
+    it('post {} and give the status and the state the server left', async () => {
+        for (const [act, path] of [
+            [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
+            [() => buildEnvironment(), '/api/environment/build'],
+        ] as const) {
+            const fetch = answer(202, building);
+            await expect(act()).resolves.toEqual({ status: 202, state: building });
+            expect(fetch).toHaveBeenCalledWith(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}',
+            });
+            answer(200, { state: 'running', address: '/ide/x/' });
+            await expect(act()).resolves.toEqual({ status: 200, state: { state: 'running', address: '/ide/x/' } });
+            // No image to start a container from, or Docker missing: the state of the image.
+            answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
+            await expect(act()).resolves.toEqual({
+                status: 409,
+                state: { state: 'no-docker', error: 'Cannot connect to the Docker daemon' },
+            });
         }
     });
 
-    it('says that no lesson is open, and that the course is not there, apart from other failures', async () => {
-        answer(409, { error: 'no lesson is open' });
-        const closed = getLessonFiles('x');
-        await expect(closed).rejects.toBeInstanceOf(NoLesson);
-        await expect(closed).rejects.toMatchObject({ status: 409, message: 'no lesson is open' });
-        answer(404, 'not found');
-        await expect(getLessonFiles('x')).rejects.toBeInstanceOf(CourseNotFound);
-        answer(500, { error: 'the folder of the lesson: is a link' });
-        const failed = getLessonFiles('x');
-        await expect(failed).rejects.not.toBeInstanceOf(NoLesson);
-        await expect(failed).rejects.toMatchObject({ status: 500, message: 'the folder of the lesson: is a link' });
+    it('take no answer of another shape, and say what the server said', async () => {
+        for (const body of [
+            null,
+            { state: 1 },
+            { state: 'built', image: 1 },
+            { state: 'building', step: { n: 4, of: 8 } },
+            { state: 'building', step: null },
+            { state: 'building', startedAt: 5 },
+            { state: 'building', output: [1] },
+            { state: 'crashed', exitCode: '137' },
+            { state: 'crashed', error: [] },
+            { state: 'running', address: 1 },
+        ]) {
+            answer(202, body);
+            await expect(startIDE('x')).rejects.toMatchObject({ status: 202 });
+        }
+        answer(503, { error: 'gradus is stopping' });
+        await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
+        answer(500, 'oops');
+        await expect(buildEnvironment()).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        answer(404, { error: 'there is no course x' });
+        await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
     });
 });
