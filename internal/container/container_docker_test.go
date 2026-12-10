@@ -414,3 +414,115 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Error("the container is there after gradus stopped")
 	}
 }
+
+// The files of a lesson the model's commands run on in the container: a test that passes, one with
+// a race, one that writes a file and a folder into the lesson's folder, one that reaches for the
+// network, and one that never ends.
+var lessonFiles = map[string]string{
+	"go.mod":            "module lesson\n\ngo 1.27\n",
+	"safe/a_test.go":    "package safe\n\nimport (\n\t\"sync\"\n\t\"testing\"\n)\n\nfunc TestCounter(t *testing.T) {\n\tvar mu sync.Mutex\n\tn := 0\n\tvar wg sync.WaitGroup\n\tfor range 8 {\n\t\twg.Go(func() { mu.Lock(); n++; mu.Unlock() })\n\t}\n\twg.Wait()\n\tif n != 8 {\n\t\tt.Fatal(n)\n\t}\n}\n",
+	"racy/a_test.go":    "package racy\n\nimport (\n\t\"sync\"\n\t\"testing\"\n)\n\nfunc TestCounter(t *testing.T) {\n\tn := 0\n\tvar wg sync.WaitGroup\n\tfor range 8 {\n\t\twg.Go(func() { n++ })\n\t}\n\twg.Wait()\n}\n",
+	"writes/a_test.go":  "package writes\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestWrite(t *testing.T) {\n\tif err := os.WriteFile(\"../made.txt\", []byte(\"made\"), 0o666); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif err := os.Mkdir(\"../made\", 0o777); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	"network/a_test.go": "package network\n\nimport (\n\t\"net\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestNoNetwork(t *testing.T) {\n\tif conn, err := net.DialTimeout(\"tcp\", \"1.1.1.1:80\", 3*time.Second); err == nil {\n\t\tconn.Close()\n\t\tt.Fatal(\"1.1.1.1:80 was reached\")\n\t} else {\n\t\tt.Log(\"dial:\", err)\n\t}\n\tif _, err := net.LookupHost(\"proxy.golang.org\"); err == nil {\n\t\tt.Fatal(\"a name was resolved\")\n\t}\n}\n",
+	"forever/a_test.go": "package forever\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestForever(t *testing.T) { time.Sleep(time.Hour) }\n",
+}
+
+// run asks gradus to run the command in the folder of the course's workspace, as gradus mcp asks
+// it, and gives the status and the result.
+func (g *gradus) run(t *testing.T, id, dir string, command ...string) (int, container.Result) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"command": command, "dir": dir})
+	response := g.request(t, http.MethodPost, "/api/courses/"+id+"/run", string(body), nil)
+	var res container.Result
+	if response.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(response.Body).Decode(&res); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return response.StatusCode, res
+}
+
+// TestTheModelsCommandsRunInTheContainer: the model's commands, sent to gradus as gradus mcp sends
+// them, run in the course's container, which they start: a command off the list is refused; go test
+// -race passes and catches a race; the files a command writes are the learner's, 0644 and 0755; a
+// command reaches no network; one past its limit is killed inside the container, with what it
+// started; and with no page open the container stops after its grace.
+func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
+	uid, gid := os.Getuid(), os.Getgid()
+	images := builtImage(t, context.Background(), uid, gid)
+	g := startGradus(t, images, uid, gid, 2*time.Second)
+	created, err := g.store.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.ID
+	name := container.Name(uid, id)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
+	work := course.WorkspacePath(g.store.Folder(id))
+	for path, content := range lessonFiles {
+		path = filepath.Join(work, "lesson", path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if status, _ := g.run(t, id, "lesson", "sh", "-c", "id"); status != http.StatusBadRequest || exists(t, name) {
+		t.Errorf("a command off the list is %d, and a container is there: %v", status, exists(t, name))
+	}
+	// The first command starts the container.
+	status, res := g.run(t, id, "lesson", "go", "test", "-race", "-count=1", "./safe")
+	if status != http.StatusOK || res.Code != 0 || res.TimedOut || !strings.Contains(res.Output, "ok  \tlesson/safe") {
+		t.Fatalf("go test -race of a correct solution: %d, %+v", status, res)
+	}
+	if strings.Contains(res.Output, "telemetry") {
+		t.Errorf("the run speaks of telemetry: %s", res.Output)
+	}
+	status, res = g.run(t, id, "lesson", "go", "test", "-race", "-count=1", "./racy")
+	if status != http.StatusOK || res.Code == 0 || !strings.Contains(res.Output, "WARNING: DATA RACE") {
+		t.Errorf("go test -race of a race: %d, %+v", status, res)
+	}
+	status, res = g.run(t, id, "lesson", "go", "test", "-count=1", "./writes")
+	if status != http.StatusOK || res.Code != 0 {
+		t.Errorf("the test that writes: %d, %+v", status, res)
+	}
+	for made, mode := range map[string]os.FileMode{"made.txt": 0o644, "made": 0o755 | os.ModeDir} {
+		info, err := os.Stat(filepath.Join(work, "lesson", made))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if owner := info.Sys().(*syscall.Stat_t); int(owner.Uid) != uid || int(owner.Gid) != gid || info.Mode() != mode {
+			t.Errorf("%s is %d:%d's, %v, want the learner's, %v", made, owner.Uid, owner.Gid, info.Mode(), mode)
+		}
+	}
+	status, res = g.run(t, id, "lesson", "go", "test", "-v", "-count=1", "./network")
+	if status != http.StatusOK || res.Code != 0 {
+		t.Errorf("the test of the network: %d, %+v", status, res)
+	}
+
+	// Past its limit, the command is killed inside the container, with the test binary it started.
+	closePage := g.page(t, id)
+	if _, err := g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-run=None", "./forever"}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	res, err = g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-timeout=1h", "./forever"}, 8*time.Second)
+	if took := time.Since(began); err != nil || !res.TimedOut || res.Code != 137 || took < 8*time.Second || took > 15*time.Second {
+		t.Errorf("a command past its limit: %+v, %v, after %v", res, err, took)
+	}
+	if left := inside(t, name, "ps -eo comm= | grep -cE '^(timeout|go|forever.test)$' || true"); left != "0" {
+		t.Errorf("inside, %s processes of the command are left", left)
+	}
+	closePage()
+
+	// No page open and no command running, the container stops after its grace.
+	deadline := time.Now().Add(30 * time.Second)
+	for exists(t, name) && time.Now().Before(deadline) {
+		time.Sleep(200 * time.Millisecond)
+	}
+	if exists(t, name) {
+		t.Error("the container is there after its grace with no page open and no command running")
+	}
+}

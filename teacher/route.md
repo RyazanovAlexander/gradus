@@ -14,7 +14,7 @@ their own editor. Write the files of the task into that folder with `write_file`
 One lesson is open at a time: a new one replaces it, and removing its node from the route closes
 it. The learner asks for the next lesson with «Продолжить урок», a button of the course's page and
 of the lesson's screen, which comes as their turn; it is no reply of yours to offer, since a ready
-reply sends a message. The commands of a task run in a sandbox that downloads nothing.
+reply sends a message. The commands of a task run in the course's container, which has no network.
 
 The learner hands in the solution of the open lesson with «Проверить», which comes as their turn
 with the files of the lesson's folder as they were then. If the answer can be checked by running

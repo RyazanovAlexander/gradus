@@ -71,7 +71,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 		{provider.Message{Text: "Начнём"}},
 	}}
 	tu, _, _ := newTutor(t, s)
-	tu.Execute(toolset.Execution{Cache: "/home/a/.cache/gradus", Self: "/usr/local/bin/gradus"})
+	tu.Execute(toolset.Execution{Gradus: "http://127.0.0.1:8158"})
 	created, err := tu.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open."+noFinish {
 		t.Errorf("the last turn of the call on the goal confirmed is %+v", last)
 	}
-	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "/home/a/.cache/gradus"); !slices.Equal(building.Server, want) {
+	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "http://127.0.0.1:8158"); !slices.Equal(building.Server, want) {
 		t.Errorf("the server's arguments are %q, want %q", building.Server, want)
 	}
 	// The next call is given the route the journal leaves.

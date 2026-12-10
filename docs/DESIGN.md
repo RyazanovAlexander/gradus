@@ -29,8 +29,9 @@ state of the nodes (entry 34). The same day it took in the lesson in
 code-server, the IDE in the browser, on the lesson's page, from a container
 of the course that gradus builds on the learner's machine and that is also
 the boundary of the model's commands, in place of the learner's own editor
-and the sandbox of the OS (entry 35); until that is built, gradus runs as
-entry 31 has it. It
+and the sandbox of the OS (entry 35); the image, the container and the
+model's commands in it are built, the lesson's screen with the IDE is not
+yet. It
 does not hold yet: more than one kit. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
@@ -157,10 +158,9 @@ default, or through an API (entry 27 of the decision log).
 
 The IDE and its container are entry 35's: the image and its build
 (`internal/image`) and the course's container with the bridge of `/ide/`
-(`internal/container`) are built; the lesson's screen with the IDE and the
-model's commands in the container are not yet. Until they are, the learner
-edits `workspace/` in their own editor and each command runs in a sandbox
-of the OS on the machine (entry 31).
+(`internal/container`) are built, and the model's commands run in that
+container; the lesson's screen with the IDE is not yet. Until it is, the
+learner edits `workspace/` in their own editor.
 
 The agent loop is the only place where the model runs.
 
@@ -311,16 +311,15 @@ The agent loop is the only place where the model runs.
   and its own temporary folders writable, nothing of the learner's home
   (entry 35 of the decision log). `write_file` refuses paths under
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
-  on. Until the commands run in the container, each runs on the learner's
-  machine in a sandbox of the OS — Landlock with a seccomp filter on Linux,
-  `sandbox-exec` on macOS — with an environment of gradus's own and no
-  download, that lets it write only in the workspace and a cache of gradus's
-  own, read only those, the toolchain and what a program needs to start —
-  not `/proc` —, and create no socket; where there is no sandbox, or
-  Landlock is older than ABI 6, `run` refuses (entries 14 and 31). The list
-  names the start of each command, its flags and whether paths follow, and
-  the program is the toolchain's. The allowlist alone would not hold: `go
-  test` runs the code the model wrote. `write_file` writes only in the
+  on. A command starts the course's container if it does not run, and holds
+  it while it runs, as an open page does; with no container to run in — no
+  Docker, the image not built, a container that crashed — `run` refuses,
+  saying why. In an API's loop `run` reaches the container in gradus itself;
+  in `gradus mcp`, which an engine starts, it asks gradus's own API,
+  `/api/courses/{id}/run`, which checks the command again. The list names
+  the start of each command, its flags and whether paths follow, and the
+  program is the container's toolchain. The allowlist alone would not hold:
+  `go test` runs the code the model wrote. `write_file` writes only in the
   folder of the lesson open when it writes — one the same call may have
   opened —, and with none open it writes nothing; `start_lesson` makes a
   new folder, never one that holds or lies inside an earlier lesson's.
@@ -371,12 +370,10 @@ The agent loop is the only place where the model runs.
   ready and gradus releases none. Its builds and module cache go to a
   volume of Docker's that gradus names by the learner's uid; the home of
   the container, with the IDE's own state, is a tmpfs, lost when the
-  container stops. Until the model's commands run in it, the toolchain is
-  installed on the machine (for Go: `go test -race`, `go vet`), and its
-  builds, temporary files and module cache go to gradus's own cache,
-  `~/.cache/gradus` on Linux and `~/Library/Caches/gradus` on macOS, which
-  may be deleted at any time (entry 31). A task of Go uses the standard
-  library alone for now: the commands download no module (entry 32).
+  container stops. The learner needs no toolchain on the machine; gradus's
+  cache of entry 31 on the machine, `~/.cache/gradus`, is no longer used
+  and may be deleted. A task of Go uses the standard library alone for now:
+  the commands download no module (entry 32).
 
 ## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
 
@@ -408,9 +405,7 @@ The agent loop is the only place where the model runs.
 - **Each verdict records how it was reached**: `executed` (tests or commands
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
   verdict that names runs of the same call, which ran within the boundary of
-  execution — the course's container (entry 35), the sandbox of the OS until
-  it is built —, is
-  `executed`. Judged verdicts are the ones to trust less and to re-evaluate
+  execution — the course's container (entry 35) —, is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
   later. The result of a verdict names the folder of its lesson, which is
   that lesson's alone: the verdict is read on that lesson whatever the order
   in which the provider gave the results of one call (entry 32).
@@ -448,9 +443,11 @@ The LLM decides how to verify. Three things make that work:
    boundary of execution in the lesson's folder (entries 6 and 32). Only a
    verdict «верно» reached by running makes a node «подтверждено делом».
 
-Where `run` refuses — no sandbox on the machine (entry 31) — every verdict is
-`judged`. With the course's container of entry 35 the case goes: no lesson
-opens without Docker.
+Where `run` refuses — no container to run in: Docker missing, the image not
+built or building, a container that crashed (entry 35) — the model is told
+why, and a verdict it gives is `judged`. What «Проверить» does while there is
+no container stays open («Open questions», 7): today it calls the model as
+it does with one.
 
 Where nothing can be executed (history, philosophy), nobody verifies the model
 and its mistakes are accepted. The cheap mitigation is asking the model for
@@ -475,7 +472,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
-| Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. Built today, until the container replaces it, as entry 31 has it: `os/exec` with a timeout, each command in a sandbox of the OS — Landlock at ABI 6 or later with a seccomp filter on Linux, set by gradus's own helper, `gradus sandbox`, through `golang.org/x/sys`, `sandbox-exec` on macOS —, and no `run` where there is none | The sandbox of the OS kept beside the container: rejected, entry 35 |
+| Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |
 
@@ -489,12 +486,7 @@ the developer's environment, not part of the product: a learner needs no dev
 container. When gradus runs inside it, the dev container is the learner's
 machine: gradus builds the image of a course's container and starts the
 container through the dev container's own Docker, below, and the lesson's
-IDE runs there (entry 35); until the model's commands run there too, its Go
-is the subject's toolchain, and the model's commands run in the sandbox of
-entry 31 there. Entry 31 checked that sandbox under Docker's seccomp
-profile; the dev container has been privileged since entry 35, so Docker
-applies no profile of its own, and the sandbox has not been checked again
-in it.
+IDE and the model's commands run there (entry 35).
 
 The container of a course was probed there on 2026-12-09, as entry 35
 records: the image built, the container with no network as the learner's

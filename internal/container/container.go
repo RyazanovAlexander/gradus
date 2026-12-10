@@ -2,10 +2,11 @@
 // from the image package image builds, with no network, as the learner's uid, with no capability, no
 // new privileges and a read-only root; the course's workspace/ and gradus's cache of the toolchain
 // mounted, the home, /tmp and the folder of code-server's socket on a tmpfs, and nothing of the
-// learner's home or environment. It starts one on the lesson's page's word, stops it once no page of
-// the course is open and when gradus stops, tells one that fell by itself, and bridges gradus to
-// code-server's socket inside it by `docker exec`, a connection a relay. It speaks to Docker through
-// the learner's own docker program, package docker.
+// learner's home or environment. It starts one on the word of the lesson's page or of a command of
+// the model, stops it once no page of the course is open and no command runs, and when gradus
+// stops, tells one that fell by itself, bridges gradus to code-server's socket inside it by `docker
+// exec`, a connection a relay, and runs the model's commands in it by `docker exec` too (Exec). It
+// speaks to Docker through the learner's own docker program, package docker.
 package container
 
 import (
@@ -635,8 +636,9 @@ func (m *Manager) stop(c *course, b *box) {
 	m.remove(b.name)
 }
 
-// Hold says that a page of the course is open, and gives what says it has gone: the course's
-// container stays while one is open, and stops once none has been for the grace.
+// Hold says that a page of the course is open, or a command of the model runs in its container
+// (Exec), and gives what says it has gone: the course's container stays while one is, and stops
+// once none has been for the grace.
 func (m *Manager) Hold(id string) (release func()) {
 	m.mu.Lock()
 	c := m.course(id)

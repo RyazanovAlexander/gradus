@@ -72,8 +72,9 @@ func Listen(port int) (net.Listener, error) {
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, and at its lesson, /courses/{id}/lesson, the files the page loads at
 // /assets/ — and those of the interface on the courses, at /api/courses, and on the course's
-// environment, at /api/environment; and the IDE of each course, code-server in its container, at
-// /ide/{id}/; 404 at any other path.
+// environment, at /api/environment; the IDE of each course, code-server in its container, at
+// /ide/{id}/; and gradus mcp's request to run a command of the model in a course's container, at
+// /api/courses/{id}/run; 404 at any other path.
 func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
 	return handler(web.Dist(), tu, env, ide)
 }
@@ -111,6 +112,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handle
 	routeCourses(mux, files, tu, ide)
 	routeEnvironment(mux, env)
 	routeIDE(mux, tu, ide)
+	routeRun(mux, tu, ide)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
 	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))

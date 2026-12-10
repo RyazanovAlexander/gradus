@@ -33,10 +33,9 @@ FROM mcr.microsoft.com/devcontainers/base:3.0.14-noble@sha256:88171bb581e19bbb45
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# Go builds the core, and is the toolchain of the first subject too: the teacher runs
-# `go test -race` and `go vet` on the learner's solutions. The race detector needs cgo, and the
-# base image already has gcc. The job "Sandbox on macOS" of ci.yml installs the same version: raised
-# there with its sum too.
+# Go builds the core. The image of a course's container, whose Go is the first subject's toolchain,
+# takes the same version and sums, which ci-lint holds together. The race detector of the tests needs
+# cgo, and the base image already has gcc.
 ARG GO_VERSION=1.27.4
 # just runs the checks: the recipes of the justfile are what CI calls.
 ARG JUST_VERSION=1.58.0

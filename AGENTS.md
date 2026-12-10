@@ -31,12 +31,13 @@ the finish as a projection of the journal —, all checked against their JSON
 Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
-as `gradus mcp` with the course's folder, the call and gradus's cache;
+as `gradus mcp` with the course's folder, the call and gradus's own
+address;
 `internal/workspace` holds the tools of execution — `write_file`,
 `read_file` and `run` on the course's `workspace/`, and the snapshot of a
-lesson's folder that «Проверить» hands in —, and `internal/sandbox`
-the sandbox of the OS each command runs in, set on Linux by gradus's own
-helper, `gradus sandbox`; `teacher/teacher.yaml` lists what the model may
+lesson's folder that «Проверить» hands in —; `run` runs its command in the
+course's container, in gradus or, from `gradus mcp`, through gradus's own
+`/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
 run. `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
@@ -45,8 +46,10 @@ the hash of those files, and its build on the learner's action, whose state
 the server gives at `/api/environment`; `internal/container` the container
 of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
-does, stopped once no page of the course is open and when gradus stops —
-and the bridge of `/ide/{id}/` to code-server in it, by `docker exec`.
+does, or by a command of the model, stopped once no page of the course is
+open and no command runs and when gradus stops —, the bridge of
+`/ide/{id}/` to code-server in it and the model's commands in it, both by
+`docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
@@ -125,10 +128,13 @@ lesson and proposes the finish, which leaves what differs in
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside the course's `workspace/`,
-  and a command's also in gradus's own cache of the toolchain; every command
-  runs in the sandbox of the OS, and where there is none it does not run
-  (`docs/DECISIONS.md`, entry 31).
+  teacher's allowlist; `write_file` writes only inside the course's
+  `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
+  `*.code-workspace`; every command runs in the course's container — no
+  network, no capability, a read-only root, nothing of the learner's home or
+  environment passed in —, by `docker exec`, as the learner's uid, with its
+  limit of time enforced inside it; with no container it does not run
+  (`docs/DECISIONS.md`, entry 35).
   An engine runs with none of its own tools, only gradus's, in a directory of
   gradus's own; if it shows, or the model uses, any other tool, MCP server
   or plugin than entry 27 accepts, the call is stopped.

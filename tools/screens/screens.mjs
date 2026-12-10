@@ -1366,14 +1366,14 @@ export async function serveMockup(options) {
 }
 
 /**
- * gradus, the binary at `binary`, on a free port of 127.0.0.1, with the flags `args` besides: the
- * address it prints, and how to stop it. Fails if it ends, or says nothing of its address within
- * `timeout` ms. If it ends later, before it is stopped, what it said goes to the console: the pages
- * that then fail to load would not say why.
+ * gradus, the binary at `binary`, on a free port of 127.0.0.1, with the flags `args` besides, in the
+ * environment `env`, the process's if none: the address it prints, and how to stop it. Fails if it
+ * ends, or says nothing of its address within `timeout` ms. If it ends later, before it is stopped,
+ * what it said goes to the console: the pages that then fail to load would not say why.
  */
-export function startGradus(binary, { args = [], timeout = 10_000 } = {}) {
+export function startGradus(binary, { args = [], timeout = 10_000, env = process.env } = {}) {
     return new Promise((resolve, reject) => {
-        const child = spawn(binary, ['-port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(binary, ['-port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'], env });
         let stdout = '';
         let stderr = '';
         let settled = false;
@@ -1425,19 +1425,54 @@ export function startGradus(binary, { args = [], timeout = 10_000 } = {}) {
 }
 
 /**
- * gradus as the comparison runs it: its model the tutor of tutor.mjs, and its courses in a folder of
- * its own, which is removed when it is stopped, so that no course of the learner's is touched.
+ * The docker program of the comparison, a shell script: it answers gradus as a Docker whose image of
+ * a course's container is built would, and runs nothing. A container "runs" until gradus removes it;
+ * the bridge to its code-server answers a request with 200 and closes; a command of the model exits
+ * with 0 and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs
+ * of it. The screens are of gradus's pages, not of the container, which the tests of `just ci-image`
+ * check; so the comparison needs no Docker, and draws the same with one or none.
+ */
+export const FAKE_DOCKER = `#!/bin/sh
+case "$1" in
+version) echo 29.10.1 ;;
+image) echo sha256:0000000000000000000000000000000000000000000000000000000000000000 ;;
+volume) echo "$3" ;;
+run) echo 0000000000000000 ;;
+wait) exec sleep 3600 ;;
+exec)
+    if [ "$2" = --interactive ]; then
+        cr="$(printf '\\r')"
+        while IFS= read -r line && [ "$line" != "$cr" ]; do :; done
+        printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok'
+    fi ;;
+esac
+`;
+
+/** A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, and its removal. */
+export async function fakeDocker() {
+    const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-docker-'));
+    await fs.writeFile(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
+    return { bin, close: () => fs.rm(bin, { recursive: true, force: true }) };
+}
+
+/**
+ * gradus as the comparison runs it: its model the tutor of tutor.mjs, its Docker the fake one of
+ * FAKE_DOCKER, first on its PATH, and its courses in a folder of its own, which is removed when it
+ * is stopped, so that no course of the learner's is touched.
  */
 export async function serveGradus(binary) {
     const tutor = await serveTutor();
+    const docker = await fakeDocker();
     const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
     const stop = async () => {
         await tutor.close();
+        await docker.close();
         await fs.rm(courses, { recursive: true, force: true });
     };
     try {
         const gradus = await startGradus(binary, {
             args: ['-provider', 'openai', '-base-url', tutor.baseURL, '-model', MODEL, '-courses', courses],
+            env: { ...process.env, PATH: `${docker.bin}${path.delimiter}${process.env.PATH ?? ''}` },
         });
         return {
             url: gradus.url,

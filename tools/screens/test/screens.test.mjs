@@ -4,6 +4,7 @@
 // mockup are still needed. GRADUS names the binary of gradus, as for mockup.test.mjs.
 
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
     FINISH_LIST,
     FINISH_PAGE,
     FINISHED_CHAT,
+    fakeDocker,
     LESSON,
     launch,
     offline,
@@ -185,6 +187,61 @@ test('startGradus passes the flags after its port', async (t) => {
     const gradus = await startGradus(echo, { args: ['-model', 'm'] });
     await gradus.close();
     assert.equal(await fs.readFile(path.join(dir, 'args'), 'utf8'), '-port 0 -model m\n');
+});
+
+test('startGradus gives gradus the environment it is given', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const echo = path.join(dir, 'echo');
+    await fs.writeFile(
+        echo,
+        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        {
+            mode: 0o755,
+        },
+    );
+    const gradus = await startGradus(echo, { env: { ...process.env, MARK: 'given' } });
+    await gradus.close();
+    assert.equal(await fs.readFile(path.join(dir, 'mark'), 'utf8'), 'given\n');
+});
+
+test('the docker of the comparison answers as a Docker with the image built, and runs nothing', async (t) => {
+    const docker = await fakeDocker();
+    t.after(() => docker.close());
+    const program = path.join(docker.bin, 'docker');
+    const run = (args, input) =>
+        new Promise((resolve, reject) => {
+            const child = execFile(program, args, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+            child.stdin.end(input ?? '');
+        });
+    assert.match(await run(['version', '--format', '{{.Server.Version}}']), /^\d+\.\d+\.\d+\n$/);
+    assert.match(await run(['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0']), /^sha256:/);
+    assert.equal(await run(['volume', 'create', 'gradus-cache-1000']), 'gradus-cache-1000\n');
+    assert.equal(await run(['ps', '--all']), '');
+    // The bridge: code-server's health, once the request is read.
+    const health = await run(
+        ['exec', '--interactive', 'gradus-course-1000-x', 'node', '-e', 'relay', '/run/ide/ide.sock'],
+        'GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n',
+    );
+    assert.ok(health.startsWith('HTTP/1.1 200 OK\r\n'), health);
+    // A command of the model: nothing runs, and nothing is said.
+    assert.equal(
+        await run([
+            'exec',
+            '--user',
+            '1000:1000',
+            'gradus-course-1000-x',
+            'timeout',
+            '-s',
+            'KILL',
+            '120s',
+            'gofmt',
+            '-l',
+            '.',
+        ]),
+        '',
+    );
+    assert.equal(await run(['rm', '--force', 'gradus-course-1000-x']), '');
 });
 
 test('startGradus fails on a program that does not start', async () => {

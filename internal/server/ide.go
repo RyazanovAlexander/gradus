@@ -32,6 +32,9 @@ type IDE interface {
 	Watch(id string) (<-chan struct{}, func())
 	// Hold says that a page of the course is open, and gives what says it has gone.
 	Hold(id string) (release func())
+	// Exec runs a command of the model in the course's container, on its folder of the workspace,
+	// started if it is not, in the folder dir of the workspace, for at most limit.
+	Exec(ctx context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
 	// Transport is the transport of the bridge to code-server in the course's container, nil while
 	// it neither starts nor runs.
 	Transport(id string) http.RoundTripper

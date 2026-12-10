@@ -3,34 +3,52 @@ package workspace
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
+	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
-	"github.com/RyazanovAlexander/gradus/internal/sandbox"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
-// TestMain makes the test binary the sandbox's helper too, as gradus's own program is.
-func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == sandbox.Command {
-		os.Exit(sandbox.Main(os.Args[2:]))
-	}
-	os.Exit(m.Run())
+// course is a course's folder with a workspace and a folder outside it, and the state of a call on
+// them with a lesson open in lesson-1/, whose commands go to a container of the test's own.
+type course struct {
+	workspace, outside string
+	container          *fakeContainer
+	state              *State
+	tools              map[string]provider.Tool
 }
 
-// course is a course's folder with a workspace and a cache beside it, and the state of a call on
-// them with a lesson open in lesson-1/.
-type course struct {
-	workspace, cache, outside string
-	state                     *State
-	tools                     map[string]provider.Tool
+// fakeContainer is the course's container as run reaches it: it keeps each command it is given, and
+// gives the result, or the error, the test sets.
+type fakeContainer struct {
+	mu     sync.Mutex
+	ran    []string
+	result container.Result
+	err    error
+}
+
+func (f *fakeContainer) exec(ctx context.Context, dir string, argv []string) (container.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return container.Result{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ran = append(f.ran, dir+": "+strings.Join(argv, " "))
+	return f.result, f.err
+}
+
+func (f *fakeContainer) commands() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.ran)
 }
 
 func newCourse(t *testing.T, lesson string) course {
@@ -38,8 +56,8 @@ func newCourse(t *testing.T, lesson string) course {
 	root := t.TempDir()
 	c := course{
 		workspace: filepath.Join(root, "workspace"),
-		cache:     filepath.Join(root, "cache"),
 		outside:   filepath.Join(root, "outside"),
+		container: &fakeContainer{},
 	}
 	for _, dir := range []string{c.workspace, c.outside, filepath.Join(c.workspace, "earlier")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -51,11 +69,7 @@ func newCourse(t *testing.T, lesson string) course {
 			t.Fatal(err)
 		}
 	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Cache: c.cache, Self: self, Commands: teacher.Commands})
+	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Exec: c.container.exec, Commands: teacher.Commands})
 	c.tools = map[string]provider.Tool{}
 	for _, tool := range c.state.Tools() {
 		c.tools[tool.Name] = tool
@@ -257,217 +271,138 @@ func TestRunRefused(t *testing.T) {
 	c.refused(t, RunName, map[string]any{"command": []string{}, "dir": "lesson-1"}, "command")
 }
 
-// TestRunWithNoSandbox: where there is no sandbox, run refuses, and says to judge by reading.
-func TestRunWithNoSandbox(t *testing.T) {
-	saved := available
-	available = func() error { return fmt.Errorf("%w: none here", sandbox.ErrNone) }
-	t.Cleanup(func() { available = saved })
+// TestWriteRefusesTheSettingsOfTheIDE: write_file writes nothing code-server reads as a setting of
+// the learner's IDE — a file under .vscode/, in any case, or a *.code-workspace —, and writes a file
+// of a name like them that is none.
+func TestWriteRefusesTheSettingsOfTheIDE(t *testing.T) {
 	c := newCourse(t, "lesson-1")
-	c.refused(t, RunName, map[string]any{"command": []string{"go", "test", "."}, "dir": "lesson-1"}, "judged by reading")
-}
-
-func TestRunWithNoCache(t *testing.T) {
-	needSandbox(t)
-	c := newCourse(t, "lesson-1")
-	c.state.env.Cache = ""
-	c.refused(t, RunName, map[string]any{"command": []string{"go", "vet", "."}, "dir": "lesson-1"}, "no cache")
-}
-
-// The fixture of a lesson: a test with a mutex, which also fails if it sees the learner's key or
-// home, and, apart, one with a race.
-const (
-	goMod    = "module lesson\n\ngo 1.27\n"
-	safeTest = `package lesson
-
-import (
-	"os"
-	"sync"
-	"testing"
-)
-
-func TestCounter(t *testing.T) {
-	for _, name := range []string{"GRADUS_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"} {
-		if v := os.Getenv(name); v != "" {
-			t.Fatalf("%s is seen: %q", name, v)
-		}
-	}
-	if _, err := os.ReadDir(os.Getenv("LEARNER_HOME")); err == nil && os.Getenv("LEARNER_HOME") != "" {
-		t.Fatal("the learner's home is read")
-	}
-	var mu sync.Mutex
-	n := 0
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() { mu.Lock(); n++; mu.Unlock() })
-	}
-	wg.Wait()
-	if n != 8 {
-		t.Fatal(n)
-	}
-}
-`
-	racyTest = `package racy
-
-import (
-	"sync"
-	"testing"
-)
-
-func TestCounter(t *testing.T) {
-	n := 0
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() { n++ })
-	}
-	wg.Wait()
-}
-`
-)
-
-// TestRun writes a lesson's task with write_file and runs go test -race on it in the sandbox: the
-// learner's key and home are not seen, a correct solution passes, a race is found, and each run
-// is kept under its id.
-func TestRun(t *testing.T) {
-	needSandbox(t)
-	t.Setenv("GRADUS_API_KEY", "the learner's key")
-	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "the learner's token")
-	c := newCourse(t, "lesson-1")
-	t.Setenv("LEARNER_HOME", c.outside)
-	for path, content := range map[string]string{
-		"lesson-1/go.mod":               goMod,
-		"lesson-1/counter_test.go":      safeTest,
-		"lesson-1/racy/counter_test.go": racyTest,
+	for _, path := range []string{
+		"lesson-1/.vscode/settings.json",
+		"lesson-1/.vscode/tasks.json",
+		"lesson-1/sub/.VSCode/launch.json",
+		"lesson-1/x.code-workspace",
+		"lesson-1/sub/X.Code-Workspace",
 	} {
-		if text, failed := c.call(t, WriteName, map[string]string{"path": path, "content": content}); failed {
-			t.Fatal(text)
+		c.refused(t, WriteName, map[string]string{"path": path, "content": "{}"}, "a setting of the learner's IDE")
+	}
+	if _, err := os.Stat(filepath.Join(c.workspace, "lesson-1", ".vscode")); err == nil {
+		t.Error("a folder .vscode was made")
+	}
+	for _, path := range []string{"lesson-1/vscode/settings.json", "lesson-1/.vscode", "lesson-1/code-workspace.md"} {
+		if text, failed := c.call(t, WriteName, map[string]string{"path": path, "content": "x"}); failed {
+			t.Errorf("%s: %s", path, text)
 		}
+	}
+}
+
+// TestRun: run gives the course's container the command, in its folder, and says how it ended under
+// an id of its own, which the state keeps; a command that timed out is said so.
+func TestRun(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	if err := os.MkdirAll(filepath.Join(c.workspace, "lesson-1", "racy"), 0o700); err != nil {
+		t.Fatal(err)
 	}
 	runID := regexp.MustCompile(`^Run (run-[0-9a-f]{16}): `)
 
-	text, failed := c.call(t, RunName, map[string]any{"command": []string{"go", "test", "-race", "-count=1", "."}, "dir": "lesson-1"})
-	if failed || !strings.Contains(text, "exited with code 0") {
-		t.Fatalf("a correct solution: %s", text)
-	}
-	// Go's telemetry is off in the sandbox: its child, which the sandbox forbids, says nothing into
-	// the output the model and the learner read.
-	if strings.Contains(text, "telemetry") {
-		t.Errorf("the run speaks of telemetry: %s", text)
+	c.container.result = container.Result{Code: 1, Output: "WARNING: DATA RACE\nFAIL\n"}
+	text, failed := c.call(t, RunName, map[string]any{"command": []string{"go", "test", "-race", "-count=1", "./racy"}, "dir": "lesson-1/./"})
+	if failed || !strings.HasSuffix(text, ": go test -race -count=1 ./racy exited with code 1. Its output:\nWARNING: DATA RACE\nFAIL\n") {
+		t.Fatalf("a race: %s", text)
 	}
 	m := runID.FindStringSubmatch(text)
 	if m == nil {
 		t.Fatalf("no id: %s", text)
 	}
-	if run, ok := c.state.Ran(m[1]); !ok || run.Code != 0 || run.Dir != "lesson-1" || run.TimedOut {
+	if run, ok := c.state.Ran(m[1]); !ok || run != (Run{ID: m[1], Dir: "lesson-1", Code: 1}) {
 		t.Errorf("the run kept: %+v, %v", run, ok)
 	}
-
-	text, failed = c.call(t, RunName, map[string]any{"command": []string{"go", "test", "-race", "-count=1", "./racy"}, "dir": "lesson-1"})
-	if failed || strings.Contains(text, "exited with code 0") || !strings.Contains(text, "DATA RACE") {
-		t.Fatalf("a race: %s", text)
+	if got := c.container.commands(); !slices.Equal(got, []string{"lesson-1: go test -race -count=1 ./racy"}) {
+		t.Errorf("the container ran %q", got)
 	}
-	if m2 := runID.FindStringSubmatch(text); m2 == nil || m2[1] == m[1] {
-		t.Errorf("the second run's id: %s", text)
+
+	c.container.result = container.Result{Code: 137, TimedOut: true}
+	text, failed = c.call(t, RunName, map[string]any{"command": []string{"go", "test", "."}, "dir": "."})
+	if failed || !strings.HasSuffix(text, ": go test . was killed at its limit of 2m0s, with no output.") {
+		t.Fatalf("a run past its limit: %s", text)
+	}
+	m2 := runID.FindStringSubmatch(text)
+	if m2 == nil || m2[1] == m[1] {
+		t.Fatalf("the second run's id: %s", text)
+	}
+	if run, ok := c.state.Ran(m2[1]); !ok || run.Dir != "." || !run.TimedOut {
+		t.Errorf("the run past its limit kept: %+v, %v", run, ok)
 	}
 	if _, ok := c.state.Ran("run-0000000000000000"); ok {
 		t.Error("a run that never was is kept")
 	}
-	if entries, _ := os.ReadDir(c.outside); len(entries) > 0 {
-		t.Errorf("written outside: %v", entries)
-	}
 }
 
-// TestRunLimit: a command past the teacher's limit is killed, and the result says so.
-func TestRunLimit(t *testing.T) {
-	needSandbox(t)
+// TestRunThatDidNotRun: a run the container refused — no image, a container that crashed — or one
+// with no container at all is the tool's refusal, with why, and no run is kept.
+func TestRunThatDidNotRun(t *testing.T) {
 	c := newCourse(t, "lesson-1")
-	c.state.env.Commands.Limit = 3 * time.Second
-	for path, content := range map[string]string{
-		"lesson-1/go.mod":       goMod,
-		"lesson-1/main_test.go": "package lesson\n\nimport \"testing\"\n\nfunc TestForever(t *testing.T) { select {} }\n",
-	} {
-		if text, failed := c.call(t, WriteName, map[string]string{"path": path, "content": content}); failed {
-			t.Fatal(text)
-		}
-	}
-	text, failed := c.call(t, RunName, map[string]any{"command": []string{"go", "test", "-timeout=1h", "."}, "dir": "lesson-1"})
-	if failed || !strings.Contains(text, "was killed at its limit of 3s") {
-		t.Errorf("got %q", text)
+	c.container.err = &container.NotReadyError{State: image.State{State: image.NotBuilt}}
+	c.refused(t, RunName, map[string]any{"command": []string{"go", "test", "."}, "dir": "lesson-1"}, "the course's environment is not built yet")
+	c.refused(t, RunName, map[string]any{"command": []string{"go", "test", "."}, "dir": "lesson-1"}, "judged by reading it")
+
+	c.state.env.Exec = nil
+	c.refused(t, RunName, map[string]any{"command": []string{"go", "test", "."}, "dir": "lesson-1"}, "no container to run it in")
+	if len(c.state.runs) != 0 {
+		t.Errorf("runs kept: %v", c.state.runs)
 	}
 }
 
 func TestSaid(t *testing.T) {
-	long := sandbox.Result{Code: 1, Output: []byte(strings.Repeat("x", sandbox.OutputLimit)), Truncated: true}
-	if got := said("run-0", []string{"go", "vet"}, "2m0s", sandbox.Result{Output: long.Output}); !strings.HasPrefix(got, "Run run-0: go vet exited with code 0. Its output:\n") {
+	long := container.Result{Code: 1, Output: strings.Repeat("x", container.OutputLimit), Truncated: true}
+	if got := said("run-0", []string{"go", "vet"}, "2m0s", container.Result{Output: long.Output}); !strings.HasPrefix(got, "Run run-0: go vet exited with code 0. Its output:\n") {
 		t.Errorf("all of an output of the size kept: %.100q", got)
 	}
 	if got := said("run-1", []string{"go", "vet", "."}, "2m0s", long); !strings.HasPrefix(got, "Run run-1: go vet . exited with code 1. The last 16384 bytes of its output:\n") {
 		t.Errorf("got %.100q", got)
 	}
-	if got := said("run-2", []string{"go", "vet"}, "2m0s", sandbox.Result{}); got != "Run run-2: go vet exited with code 0, with no output." {
+	if got := said("run-2", []string{"go", "vet"}, "2m0s", container.Result{}); got != "Run run-2: go vet exited with code 0, with no output." {
 		t.Errorf("got %q", got)
 	}
-	if got := said("run-3", []string{"go", "vet"}, "2m0s", sandbox.Result{Output: []byte{0xff}}); !strings.HasSuffix(got, "Its output:\n�") {
+	if got := said("run-3", []string{"go", "vet"}, "2m0s", container.Result{Output: "\xff"}); !strings.HasSuffix(got, "Its output:\n�") {
 		t.Errorf("got %q", got)
 	}
 }
 
-func TestToolchain(t *testing.T) {
-	root, err := toolchain(t.TempDir(), t.TempDir())
-	if err != nil {
+// TestCheckRun: what gradus's own API checks of a command of gradus mcp, again, before the
+// container runs it — the list, a folder of the workspace, no link —, and the folder it gives.
+func TestCheckRun(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	if err := os.Symlink(c.outside, filepath.Join(c.workspace, "out")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "bin", "go")); err != nil {
-		t.Errorf("the toolchain %s has no bin/go: %v", root, err)
+	if dir, err := CheckRun(c.workspace, teacher.Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "lesson-1/./sub/.."}); err != nil || dir != "lesson-1" {
+		t.Errorf("CheckRun = %q, %v", dir, err)
 	}
-	// A go the model could have built, in the workspace, is never taken.
-	if _, err := toolchain(filepath.Dir(root), t.TempDir()); err == nil {
-		t.Error("a toolchain inside the workspace is taken")
-	}
-	// Nor when the workspace is named through a link.
-	link := filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(filepath.Dir(root), link); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := toolchain(t.TempDir(), link); err == nil {
-		t.Error("a toolchain inside the cache, named through a link, is taken")
-	}
-	if _, err := toolchain(filepath.Join(t.TempDir(), "none"), t.TempDir()); err == nil {
-		t.Error("a workspace that is not there")
-	}
-	t.Setenv("PATH", t.TempDir())
-	if _, err := toolchain(t.TempDir(), t.TempDir()); err == nil {
-		t.Error("a go not on the PATH is found")
-	}
-}
-
-func TestGoEnv(t *testing.T) {
-	cache := t.TempDir()
-	env, err := goEnv("/go", cache)
-	if err != nil {
-		t.Fatal(err)
-	}
-	joined := strings.Join(env, "\n")
-	for _, want := range []string{"GOPROXY=off", "GOTOOLCHAIN=local", "GOENV=off", "GOROOT=/go", "HOME=" + filepath.Join(cache, "home")} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("no %s in %q", want, env)
+	for _, in := range []RunInput{
+		{Command: []string{"sh", "-c", "id"}, Dir: "lesson-1"},
+		{Command: []string{"go", "vet", "."}, Dir: "../outside"},
+		{Command: []string{"go", "vet", "."}, Dir: "out"},
+		{Command: []string{"go", "vet", "."}, Dir: "none"},
+	} {
+		if _, err := CheckRun(c.workspace, teacher.Commands, in); err == nil {
+			t.Errorf("CheckRun took %+v", in)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(cache, "tmp")); err != nil {
-		t.Error(err)
+	if _, err := CheckRun(filepath.Join(c.outside, "none"), teacher.Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "."}); err == nil ||
+		!strings.Contains(err.Error(), "the workspace is empty") {
+		t.Errorf("with no workspace: %v", err)
 	}
-	// Go's telemetry is off where go looks for its mode on this OS.
-	home := filepath.Join(cache, "home")
-	if !strings.Contains(joined, "XDG_CONFIG_HOME="+filepath.Join(home, ".config")) {
-		t.Errorf("no XDG_CONFIG_HOME in the home: %q", env)
-	}
-	if mode, err := os.ReadFile(filepath.Join(goConfigDir(runtime.GOOS, home), "go", "telemetry", "mode")); err != nil || strings.TrimSpace(string(mode)) != "off" {
-		t.Errorf("the mode of Go's telemetry: %q, %v", mode, err)
-	}
-	if got := goConfigDir("darwin", "/h"); got != "/h/Library/Application Support" {
-		t.Errorf("on macOS go looks in %s", got)
-	}
-	if _, err := goEnv("/go", filepath.Join(cache, "tmp", "x\x00")); err == nil {
-		t.Error("a cache that cannot be made")
+}
+
+// TestRunEndsWithTheCall: a run ends with the context its tool is run in, the call's, and the model
+// is told so.
+func TestRunEndsWithTheCall(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	text, failed := c.tools[RunName].Run(ctx, json.RawMessage(`{"command":["go","vet","."],"dir":"lesson-1"}`))
+	if !failed || !strings.Contains(text, context.Canceled.Error()) {
+		t.Errorf("a run in a context that ended: %q, %v", text, failed)
 	}
 }
 
@@ -515,31 +450,6 @@ func TestNewID(t *testing.T) {
 	b, _ := newID()
 	if a == b || len(a) != len("run-")+16 {
 		t.Errorf("ids %q, %q", a, b)
-	}
-}
-
-// needSandbox skips a test where there is no sandbox, saying why; with GRADUS_SANDBOX_REQUIRED
-// set, as CI sets it on macOS, it fails it.
-func needSandbox(t *testing.T) {
-	t.Helper()
-	if err := sandbox.Available(); err != nil {
-		if os.Getenv("GRADUS_SANDBOX_REQUIRED") != "" {
-			t.Fatalf("no sandbox here: %v", err)
-		}
-		t.Skipf("no sandbox here: %v", err)
-	}
-}
-
-// TestRunEndsWithTheCall: a run ends with the context its tool is run in, the call's, and the model
-// is told so.
-func TestRunEndsWithTheCall(t *testing.T) {
-	needSandbox(t)
-	c := newCourse(t, "lesson-1")
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	text, failed := c.tools[RunName].Run(ctx, json.RawMessage(`{"command":["go","vet","."],"dir":"lesson-1"}`))
-	if !failed || !strings.Contains(text, "context canceled") {
-		t.Errorf("a run in a context that ended: %q, %v", text, failed)
 	}
 }
 
@@ -602,83 +512,5 @@ func TestWriteAsksTheLessonAtEachWrite(t *testing.T) {
 	}
 	if text, failed := New(Env{Workspace: root}).Tools()[0].Run(context.Background(), input); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("with no Lesson: %q, %v", text, failed)
-	}
-}
-
-// TestGoEnvFollowsNoLink: a command of the sandbox may leave links in the cache, and gradus turns
-// telemetry off with the learner's rights. A link that leads out of the cache writes nothing
-// there: the file of the mode is replaced, not written through, and a folder that is a link out
-// refuses the run.
-func TestGoEnvFollowsNoLink(t *testing.T) {
-	outside := t.TempDir()
-	learners := filepath.Join(outside, "authorized_keys")
-	if err := os.WriteFile(learners, []byte("the learner's\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cache := t.TempDir()
-	dir := filepath.Join(goConfigDir(runtime.GOOS, filepath.Join(cache, "home")), "go", "telemetry")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	mode := filepath.Join(dir, "mode")
-	if err := os.Symlink(learners, mode); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := goEnv("/go", cache); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := os.ReadFile(learners); string(data) != "the learner's\n" {
-		t.Errorf("the learner's file was written through the link: %q", data)
-	}
-	if info, err := os.Lstat(mode); err != nil || !info.Mode().IsRegular() {
-		t.Errorf("the mode is not a file of its own: %v, %v", info, err)
-	}
-
-	cache = t.TempDir()
-	home := filepath.Join(cache, "home")
-	if err := os.MkdirAll(home, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outside, filepath.Join(goConfigDir(runtime.GOOS, home))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := goEnv("/go", cache); err == nil {
-		t.Error("a folder of the cache that leads out of it is taken")
-	}
-	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
-		t.Errorf("written outside the cache: %v", entries)
-	}
-}
-
-// TestGoEnvLeavesTheModeThatIsOff: a mode that says off is not written again, so a go that reads
-// it while another run starts never reads it cut short.
-func TestGoEnvLeavesTheModeThatIsOff(t *testing.T) {
-	cache := t.TempDir()
-	if _, err := goEnv("/go", cache); err != nil {
-		t.Fatal(err)
-	}
-	mode := filepath.Join(goConfigDir(runtime.GOOS, filepath.Join(cache, "home")), "go", "telemetry", "mode")
-	before, err := os.Stat(mode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := goEnv("/go", cache); err != nil {
-		t.Fatal(err)
-	}
-	after, err := os.Stat(mode)
-	if err != nil || !os.SameFile(before, after) {
-		t.Errorf("the mode was replaced: %v", err)
-	}
-	if err := os.WriteFile(mode, []byte("local"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := goEnv("/go", cache); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := os.ReadFile(mode); string(data) != telemetryMode {
-		t.Errorf("a mode turned back on stays %q", data)
-	}
-	if entries, _ := os.ReadDir(filepath.Dir(mode)); len(entries) != 1 {
-		t.Errorf("a temporary file is left: %v", entries)
 	}
 }

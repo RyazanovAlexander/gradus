@@ -1,9 +1,9 @@
-# What the model may run (DECISIONS.md, entries 14 and 31): the commands of the toolchain, each a
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
 # start of a list of arguments, the flags that may follow it, and whether paths may follow those —
 # folders, files or patterns of packages, inside the folder it runs in. Anything else is refused.
 # A flag that takes a value ends in "=" and is given as -flag=value. Each command runs in the
-# sandbox of the OS, with its limit of time; the list bounds which program runs, the sandbox what
-# that program reaches.
+# course's container, with its limit of time enforced inside it; the list bounds which program runs,
+# the container what that program reaches.
 limit: 2m
 commands:
   - run: [go, test]

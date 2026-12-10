@@ -3,12 +3,19 @@ package toolset
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -17,6 +24,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
 const goal = `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Месяц","finish":["Нахожу гонку"]}`
@@ -156,32 +164,136 @@ func TestForFailsOnAJournalItCannotTrust(t *testing.T) {
 }
 
 func TestTheServerArgsAreReadBack(t *testing.T) {
-	args := ServerArgs("/home/a/gradus/courses/2026-12-08-153012-k7f2", 12, "/home/a/.cache/gradus")
-	if want := []string{"-course", "/home/a/gradus/courses/2026-12-08-153012-k7f2", "-call", "12", "-cache", "/home/a/.cache/gradus"}; !slices.Equal(args, want) {
+	args := ServerArgs("/home/a/gradus/courses/2026-12-08-153012-k7f2", 12, "http://127.0.0.1:8158")
+	if want := []string{"-course", "/home/a/gradus/courses/2026-12-08-153012-k7f2", "-call", "12", "-gradus", "http://127.0.0.1:8158"}; !slices.Equal(args, want) {
 		t.Errorf("ServerArgs = %q", args)
 	}
-	folder, call, cache, err := ParseServerArgs(args)
-	if err != nil || folder != "/home/a/gradus/courses/2026-12-08-153012-k7f2" || call != 12 || cache != "/home/a/.cache/gradus" {
-		t.Errorf("ParseServerArgs = %q, %d, %q, %v", folder, call, cache, err)
+	folder, call, gradus, err := ParseServerArgs(args)
+	if err != nil || folder != "/home/a/gradus/courses/2026-12-08-153012-k7f2" || call != 12 || gradus != "http://127.0.0.1:8158" {
+		t.Errorf("ParseServerArgs = %q, %d, %q, %v", folder, call, gradus, err)
 	}
-	if _, _, cache, err := ParseServerArgs(ServerArgs("/c", 3, "")); err != nil || cache != "" {
-		t.Errorf("no cache: %q, %v", cache, err)
+	if _, _, gradus, err := ParseServerArgs(ServerArgs("/c", 3, "")); err != nil || gradus != "" {
+		t.Errorf("no address: %q, %v", gradus, err)
+	}
+	if _, _, gradus, err := ParseServerArgs(ServerArgs("/c", 3, "http://localhost:1/")); err != nil || gradus != "http://localhost:1/" {
+		t.Errorf("localhost: %q, %v", gradus, err)
 	}
 	refused := map[string][]string{
-		"no arguments":     nil,
-		"no call":          {"-course", "/c"},
-		"no course":        {"-call", "3"},
-		"a relative path":  {"-course", "c", "-call", "3"},
-		"call zero":        {"-course", "/c", "-call", "0"},
-		"no number":        {"-course", "/c", "-call", "three"},
-		"a flag unknown":   {"-course", "/c", "-call", "3", "-x"},
-		"an argument":      {"-course", "/c", "-call", "3", "more"},
-		"a relative cache": {"-course", "/c", "-call", "3", "-cache", "cache"},
+		"no arguments":        nil,
+		"no call":             {"-course", "/c"},
+		"no course":           {"-call", "3"},
+		"a relative path":     {"-course", "c", "-call", "3"},
+		"call zero":           {"-course", "/c", "-call", "0"},
+		"no number":           {"-course", "/c", "-call", "three"},
+		"a flag unknown":      {"-course", "/c", "-call", "3", "-x"},
+		"an argument":         {"-course", "/c", "-call", "3", "more"},
+		"another host":        {"-course", "/c", "-call", "3", "-gradus", "http://example.com:8158"},
+		"https":               {"-course", "/c", "-call", "3", "-gradus", "https://127.0.0.1:8158"},
+		"no port":             {"-course", "/c", "-call", "3", "-gradus", "http://127.0.0.1"},
+		"a path":              {"-course", "/c", "-call", "3", "-gradus", "http://127.0.0.1:8158/api"},
+		"a user":              {"-course", "/c", "-call", "3", "-gradus", "http://a@127.0.0.1:8158"},
+		"a query":             {"-course", "/c", "-call", "3", "-gradus", "http://127.0.0.1:8158?x"},
+		"a fragment":          {"-course", "/c", "-call", "3", "-gradus", "http://127.0.0.1:8158#x"},
+		"no address":          {"-course", "/c", "-call", "3", "-gradus", "%"},
+		"the cache of before": {"-course", "/c", "-call", "3", "-cache", "/home/a/.cache/gradus"},
 	}
 	for name, args := range refused {
 		if _, _, _, err := ParseServerArgs(args); err == nil {
 			t.Errorf("%s: ParseServerArgs(%q) took them", name, args)
 		}
+	}
+}
+
+// fakeContainers is the courses' containers of gradus itself, as an API's loop reaches them: it
+// keeps each command, and gives the result the test sets.
+type fakeContainers struct {
+	ran    []string
+	result container.Result
+}
+
+func (f *fakeContainers) Exec(_ context.Context, id, work, dir string, argv []string, limit time.Duration) (container.Result, error) {
+	f.ran = append(f.ran, fmt.Sprintf("%s %s %s %v: %s", id, work, dir, limit, strings.Join(argv, " ")))
+	return f.result, nil
+}
+
+// In gradus itself run reaches the course's container through its containers: the course by its
+// id, its workspace/, the folder and the teacher's limit.
+func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
+	store, id, call := newCourse(t, true)
+	folder := store.Folder(id)
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(folder), "lesson"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	containers := &fakeContainers{result: container.Result{Code: 1, Output: "FAIL\n"}}
+	tools, err := Load(folder, call, Execution{Containers: containers, Gradus: "http://127.0.0.1:1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`))
+	if failed || !strings.HasSuffix(text, "go vet . exited with code 1. Its output:\nFAIL\n") {
+		t.Errorf("run = %q, %v", text, failed)
+	}
+	want := fmt.Sprintf("%s %s lesson %v: go vet .", id, course.WorkspacePath(folder), teacher.Commands.Limit)
+	if !slices.Equal(containers.ran, []string{want}) {
+		t.Errorf("the containers ran %q, want %q", containers.ran, want)
+	}
+}
+
+// In gradus mcp run asks gradus's own API to run the command, and says what it answered: how the
+// command ended, or why it did not run.
+func TestRunInTheMCPServerAsksGradus(t *testing.T) {
+	store, id, call := newCourse(t, true)
+	folder := store.Folder(id)
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(folder), "lesson"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	answer := func(w http.ResponseWriter, status int, body string) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}
+	status, body := http.StatusOK, `{"code":0,"output":"ok\n","truncated":false,"timedOut":false}`
+	gradus := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		asked = append(asked, r.Method+" "+r.URL.Path+" "+r.Header.Get("Content-Type")+" "+string(raw))
+		answer(w, status, body)
+	}))
+	defer gradus.Close()
+	tools, err := Load(folder, call, Execution{Gradus: gradus.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func() (string, bool) {
+		return byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","test","-race","."],"dir":"lesson/."}`))
+	}
+	if text, failed := run(); failed || !strings.HasSuffix(text, "go test -race . exited with code 0. Its output:\nok\n") {
+		t.Errorf("run = %q, %v", text, failed)
+	}
+	if want := "POST /api/courses/" + id + `/run application/json {"command":["go","test","-race","."],"dir":"lesson"}`; !slices.Equal(asked, []string{want}) {
+		t.Errorf("gradus was asked %q, want %q", asked, want)
+	}
+	for _, refusal := range []struct {
+		status    int
+		body, why string
+	}{
+		{http.StatusConflict, `{"error":"the course's environment is not built yet"}`, "Nothing is run: the course's environment is not built yet."},
+		{http.StatusInternalServerError, `not JSON`, "Nothing is run: gradus answered 500 Internal Server Error."},
+		{http.StatusOK, `not JSON`, "Nothing is run: gradus's answer is no run's"},
+	} {
+		status, body = refusal.status, refusal.body
+		if text, failed := run(); !failed || !strings.HasPrefix(text, refusal.why) {
+			t.Errorf("an answer %d %s: run = %q, %v", refusal.status, refusal.body, text, failed)
+		}
+	}
+	gradus.Close()
+	if text, failed := run(); !failed || !strings.Contains(text, "gradus, which runs it, did not answer") {
+		t.Errorf("with no gradus: run = %q, %v", text, failed)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Remote(gradus.URL, id)(ctx, "lesson", []string{"go", "vet"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("a run whose call ended = %v", err)
 	}
 }
 
@@ -198,7 +310,7 @@ func byName(t *testing.T, tools []provider.Tool, name string) provider.Tool {
 }
 
 // The tools of execution of a call work on the course's workspace/; with no lesson open
-// write_file writes nothing, and with no cache run runs nothing.
+// write_file writes nothing, and with no way to the course's container run runs nothing.
 func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	store, id, call := newCourse(t, true)
 	folder := store.Folder(id)

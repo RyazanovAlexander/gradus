@@ -1,20 +1,20 @@
 // Package workspace is the model's tools of execution on a course's workspace/ (DECISIONS.md,
-// entries 14, 31 and 32): write_file, read_file and run, their paths counted from the workspace.
+// entries 14, 32 and 35): write_file, read_file and run, their paths counted from the workspace.
 //
 // write_file writes only inside the open lesson's folder, and with no lesson open it is refused;
-// read_file reads anywhere in the workspace; neither follows a link, and neither leaves the
-// workspace. These two run in gradus itself, so their check of the path is the boundary. run runs
-// a command of the teacher's list, teacher.yaml, in a folder of the workspace, with a limit of
-// time, in the sandbox of the OS (package sandbox): its program is the toolchain's, its
-// environment gradus's, and where there is no sandbox it is refused. Its result carries an id,
-// random, which a verdict names to rest on the run.
+// it writes no setting of the IDE, nothing under .vscode/ and no *.code-workspace, which code-server
+// reads and may act on. read_file reads anywhere in the workspace; neither follows a link, and
+// neither leaves the workspace. These two run in gradus itself, so their check of the path is the
+// boundary. run runs a command of the teacher's list, teacher.yaml, in a folder of the workspace,
+// with a limit of time, in the course's container (package container), which is its boundary: the
+// tools are given how to reach it, Exec. Its result carries an id, random, which a verdict names to
+// rest on the run.
 //
 // A refusal is the tool's result, failed, with why; the model may call again. These are checks of
 // safety, not rules of teaching.
 package workspace
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -23,14 +23,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
-	"github.com/RyazanovAlexander/gradus/internal/sandbox"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -41,17 +39,19 @@ const (
 	RunName   = "run"
 )
 
-// available says whether the sandbox runs commands here.
-var available = sandbox.Available
-
 // ReadLimit is the largest file read_file reads, and write_file writes.
 const ReadLimit = 64 << 10
 
-// The modes of what write_file makes: the learner opens them in their editor.
+// The modes of what write_file makes: the learner opens them in the IDE.
 const (
 	dirMode  = 0o755
 	fileMode = 0o644
 )
+
+// Exec runs a command of the model, its program first, in the folder dir of the course's
+// workspace, relative to it with slashes, in the course's container, with the teacher's limit of
+// time, and gives how it ended: in gradus itself, or, in gradus mcp, through gradus's own API.
+type Exec func(ctx context.Context, dir string, argv []string) (container.Result, error)
 
 // Env is where the tools of a call work.
 type Env struct {
@@ -62,17 +62,14 @@ type Env struct {
 	// nil Lesson, with no lesson open. It is asked at each write: a lesson the call opens is open
 	// for the call's later writes (DECISIONS.md, entry 32).
 	Lesson func() string
-	// Cache is gradus's own cache, absolute, where the toolchain keeps its builds and temporary
-	// files; empty, and run is refused.
-	Cache string
-	// Self is gradus's own program, which sets the sandbox on Linux.
-	Self string
+	// Exec runs run's commands in the course's container; nil, and run is refused.
+	Exec Exec
 	// Commands is what run may run; the teacher's, teacher.Commands.
 	Commands teacher.List
 }
 
-// Run is a run of a command in the sandbox: its id, the folder it ran in, relative to the
-// workspace, and how it ended.
+// Run is a run of a command in the course's container: its id, the folder it ran in, relative to
+// the workspace, and how it ended.
 type Run struct {
 	ID       string
 	Dir      string
@@ -137,15 +134,17 @@ func tool[In any](name, description string, s compiled, refused string, do func(
 
 const writeDescription = "Write a file of the open lesson's task: its path in the course's workspace, counted from " +
 	"the workspace, inside the lesson's folder, and its whole content, which replaces what the file held: " +
-	"64 KiB at most, as read_file reads. Folders on the way are made. With no lesson open nothing is written."
+	"64 KiB at most, as read_file reads. Folders on the way are made. With no lesson open nothing is written; " +
+	"nor is a setting of the learner's IDE, under .vscode/ or a .code-workspace."
 
 const readDescription = "Read a text file of the course's workspace: its path, counted from the workspace. " +
 	"The result is its content."
 
 // runDescription says what run takes: the commands of the list.
 func runDescription(commands teacher.List) string {
-	return "Run a command in a folder of the course's workspace, in a sandbox: no network, nothing written outside " +
-		"the workspace and gradus's cache of the toolchain. command is a list of arguments, not a line of a shell, and only the teacher's commands run: " +
+	return "Run a command in a folder of the course's workspace, in the course's container: no network, nothing written " +
+		"outside the workspace, the toolchain's caches and the container's temporary folders. command is a list of arguments, " +
+		"not a line of a shell, and only the teacher's commands run: " +
 		commands.String() + ". dir is the folder it runs in, counted from the workspace. The command is killed after " +
 		commands.Limit.String() + ". The result says the run's id, the code it exited with and the end of its output; " +
 		"a verdict that rests on the run names its id."
@@ -160,7 +159,10 @@ type readInput struct {
 	Path string `json:"path"`
 }
 
-type runInput struct {
+// RunInput is the input of run, as the model gives it, and the body of gradus's own API that runs it
+// for gradus mcp: the command, a list of arguments, and the folder it runs in, counted from the
+// workspace.
+type RunInput struct {
 	Command []string `json:"command"`
 	Dir     string   `json:"dir"`
 }
@@ -184,6 +186,9 @@ func (s *State) write(_ context.Context, in writeInput) (string, error) {
 	}
 	if !Within(lesson, path) {
 		return "", fmt.Errorf("%q is outside the open lesson's folder, %q", in.Path, lesson)
+	}
+	if ideSetting(path) {
+		return "", fmt.Errorf("%q is a setting of the learner's IDE, which reads it and may act on it: the model writes none", in.Path)
 	}
 	// The schema bounds content in characters, read_file and the snapshot in bytes: a file written
 	// is one they read.
@@ -250,7 +255,7 @@ func (s *State) read(_ context.Context, in readInput) (string, error) {
 	return string(data), nil
 }
 
-func (s *State) run(ctx context.Context, in runInput) (string, error) {
+func (s *State) run(ctx context.Context, in RunInput) (string, error) {
 	if err := s.env.Commands.Allow(in.Command); err != nil {
 		return "", err
 	}
@@ -261,7 +266,39 @@ func (s *State) run(ctx context.Context, in runInput) (string, error) {
 	if lesson := s.lesson(); lesson != "" && inAnotherCase(lesson, dir) {
 		return "", fmt.Errorf("%q is the open lesson's folder, %q, in another case: a verdict rests on a run in the folder as it is written", in.Dir, lesson)
 	}
-	root, err := s.root()
+	if _, err := CheckRun(s.env.Workspace, s.env.Commands, in); err != nil {
+		return "", err
+	}
+	if s.env.Exec == nil {
+		return "", errors.New("gradus gave this call no container to run it in")
+	}
+	id, err := newID()
+	if err != nil {
+		return "", err
+	}
+	res, err := s.env.Exec(ctx, filepath.ToSlash(dir), in.Command)
+	if err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut}
+	s.mu.Unlock()
+	return said(id, in.Command, s.env.Commands.Limit.String(), res), nil
+}
+
+// CheckRun checks a command of run against the list of commands and the course's workspace/,
+// absolute: a command of the list, in a folder of the workspace, counted from it, through no link.
+// It gives the folder cleaned, with slashes. gradus checks it where the command comes to it, so
+// gradus's own API checks a command of gradus mcp again.
+func CheckRun(workspace string, commands teacher.List, in RunInput) (string, error) {
+	if err := commands.Allow(in.Command); err != nil {
+		return "", err
+	}
+	dir, err := local(in.Dir)
+	if err != nil {
+		return "", err
+	}
+	root, err := openRoot(workspace)
 	if err != nil {
 		return "", err
 	}
@@ -274,51 +311,11 @@ func (s *State) run(ctx context.Context, in runInput) (string, error) {
 	} else if !info.IsDir() {
 		return "", fmt.Errorf("%q is not a folder", in.Dir)
 	}
-	if err := available(); err != nil {
-		return "", fmt.Errorf("%w; the solution is to be judged by reading it", err)
-	}
-	if s.env.Cache == "" {
-		return "", errors.New("gradus has no cache for the toolchain")
-	}
-	if err := os.MkdirAll(s.env.Cache, 0o700); err != nil {
-		return "", err
-	}
-	chain, err := toolchain(s.env.Workspace, s.env.Cache)
-	if err != nil {
-		return "", err
-	}
-	program := filepath.Join(chain, "bin", in.Command[0])
-	if _, err := os.Stat(program); err != nil {
-		return "", fmt.Errorf("the toolchain has no %s: %w", in.Command[0], err)
-	}
-	env, err := goEnv(chain, s.env.Cache)
-	if err != nil {
-		return "", err
-	}
-	id, err := newID()
-	if err != nil {
-		return "", err
-	}
-	res, err := sandbox.Run(ctx, sandbox.Spec{
-		Self:  s.env.Self,
-		Dir:   filepath.Join(s.env.Workspace, dir),
-		Write: []string{s.env.Workspace, s.env.Cache},
-		Read:  []string{chain},
-		Env:   env,
-		Argv:  append([]string{program}, in.Command[1:]...),
-		Limit: s.env.Commands.Limit,
-	})
-	if err != nil {
-		return "", err
-	}
-	s.mu.Lock()
-	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut}
-	s.mu.Unlock()
-	return said(id, in.Command, s.env.Commands.Limit.String(), res), nil
+	return filepath.ToSlash(dir), nil
 }
 
 // said is the result of a run as the model is given it.
-func said(id string, command []string, limit string, res sandbox.Result) string {
+func said(id string, command []string, limit string, res container.Result) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run %s: %s", id, strings.Join(command, " "))
 	if res.TimedOut {
@@ -331,11 +328,11 @@ func said(id string, command []string, limit string, res sandbox.Result) string 
 		return b.String()
 	}
 	if res.Truncated {
-		fmt.Fprintf(&b, ". The last %d bytes of its output:\n", sandbox.OutputLimit)
+		fmt.Fprintf(&b, ". The last %d bytes of its output:\n", container.OutputLimit)
 	} else {
 		b.WriteString(". Its output:\n")
 	}
-	b.Write(bytes.ToValidUTF8(res.Output, []byte("�")))
+	b.WriteString(strings.ToValidUTF8(res.Output, "�"))
 	return b.String()
 }
 
@@ -350,7 +347,12 @@ func newID() (string, error) {
 
 // root is the workspace, opened so that nothing done through it leaves it.
 func (s *State) root() (*os.Root, error) {
-	root, err := os.OpenRoot(s.env.Workspace)
+	return openRoot(s.env.Workspace)
+}
+
+// openRoot opens the workspace, absolute, so that nothing done through it leaves it.
+func openRoot(workspace string) (*os.Root, error) {
+	root, err := os.OpenRoot(workspace)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, errors.New("the workspace is empty: no lesson has written in it yet")
 	}
@@ -443,119 +445,16 @@ func unlinked(root *os.Root, path string) error {
 	return nil
 }
 
-// toolchain is the root of the Go toolchain the learner installed, where gradus's own PATH finds
-// go, its links followed. It lies outside the workspace and the cache: a program the model built
-// is never taken for it.
-func toolchain(workspace, cache string) (string, error) {
-	goPath, err := exec.LookPath("go")
-	if err != nil {
-		return "", fmt.Errorf("go is not installed, or not on gradus's PATH: %w", err)
-	}
-	goPath, err = filepath.EvalSymlinks(goPath)
-	if err != nil {
-		return "", err
-	}
-	root := filepath.Dir(filepath.Dir(goPath))
-	if !filepath.IsAbs(root) {
-		if root, err = filepath.Abs(root); err != nil {
-			return "", err
+// ideSetting says whether path, relative to the workspace, is what code-server reads as a setting of
+// the learner's IDE (DECISIONS.md, entry 35): a file under a folder .vscode, or a *.code-workspace.
+// Their settings may start a program — a task, a terminal's shell —, so the model writes none. Both
+// are compared in one case, as the learner's disk may not tell cases apart, as macOS's does not.
+func ideSetting(path string) bool {
+	parts := strings.Split(filepath.Clean(path), string(filepath.Separator))
+	for _, part := range parts[:len(parts)-1] {
+		if strings.EqualFold(part, ".vscode") {
+			return true
 		}
 	}
-	for _, own := range []string{workspace, cache} {
-		// Compared as the real folders: the toolchain's links are followed, so must theirs be.
-		own, err := filepath.EvalSymlinks(own)
-		if err != nil {
-			return "", err
-		}
-		if rel, err := filepath.Rel(own, root); err == nil && filepath.IsLocal(rel) {
-			return "", fmt.Errorf("the go on gradus's PATH, %s, lies in gradus's own %s", goPath, own)
-		}
-	}
-	return root, nil
-}
-
-// goEnv is the environment of a command of Go: the toolchain's path and its settings pointing at
-// gradus's cache, which holds its temporary files too, and nothing of the learner's — no key, no
-// variable of an engine, no home; and no download of a module or of a toolchain. The folders of
-// the cache are made. Go's telemetry is off: with no mode in its home, go takes "local", counts
-// into the cache and starts a child of its own, which the sandbox forbids and whose failure goes
-// into the output the model reads. go reads the mode from a file alone, not from the environment.
-func goEnv(goroot, cache string) ([]string, error) {
-	dirs := map[string]string{
-		"GOCACHE":  filepath.Join(cache, "go-build"),
-		"GOPATH":   filepath.Join(cache, "gopath"),
-		"GOTMPDIR": filepath.Join(cache, "tmp"),
-		"HOME":     filepath.Join(cache, "home"),
-	}
-	for _, dir := range dirs {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return nil, err
-		}
-	}
-	if err := telemetryOff(cache, filepath.Join(goConfigDir(runtime.GOOS, "home"), "go", "telemetry")); err != nil {
-		return nil, fmt.Errorf("go's telemetry is not turned off in the cache: %w", err)
-	}
-	return []string{
-		"PATH=" + filepath.Join(goroot, "bin") + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin",
-		"GOROOT=" + goroot,
-		"GOCACHE=" + dirs["GOCACHE"],
-		"GOPATH=" + dirs["GOPATH"],
-		"GOTMPDIR=" + dirs["GOTMPDIR"],
-		"TMPDIR=" + dirs["GOTMPDIR"],
-		"HOME=" + dirs["HOME"],
-		"XDG_CONFIG_HOME=" + goConfigDir("linux", dirs["HOME"]),
-		"GOPROXY=off",
-		"GOTOOLCHAIN=local",
-		"GOENV=off",
-		"GOWORK=off",
-		"LANG=C.UTF-8",
-	}, nil
-}
-
-// goConfigDir is where go, on the OS named goos, looks for its settings in the home given, as
-// os.UserConfigDir finds it there: on macOS in the home's Library, elsewhere in the XDG_CONFIG_HOME
-// goEnv sets, inside the home.
-func goConfigDir(goos, home string) string {
-	if goos == "darwin" {
-		return filepath.Join(home, "Library", "Application Support")
-	}
-	return filepath.Join(home, ".config")
-}
-
-// telemetryMode is the mode of Go's telemetry the cache holds: off.
-const telemetryMode = "off\n"
-
-// telemetryOff makes the file of the mode of Go's telemetry in dir, counted from the cache, say
-// off. The commands of the sandbox write in the cache, links among what they may make, and gradus
-// writes here with the learner's rights, outside the sandbox: so it writes through the cache's own
-// root, which follows no link out of it. The file is replaced, not written over, and only when it
-// does not say off already: a go that reads it while another run turns it off reads it whole.
-func telemetryOff(cache, dir string) error {
-	root, err := os.OpenRoot(cache)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	mode := filepath.Join(dir, "mode")
-	if info, err := root.Lstat(mode); err == nil && info.Mode().IsRegular() {
-		if data, err := root.ReadFile(mode); err == nil && string(data) == telemetryMode {
-			return nil
-		}
-	}
-	if err := root.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return err
-	}
-	temporary := mode + "." + hex.EncodeToString(b[:])
-	if err := root.WriteFile(temporary, []byte(telemetryMode), 0o600); err != nil {
-		return err
-	}
-	if err := root.Rename(temporary, mode); err != nil {
-		_ = root.Remove(temporary)
-		return err
-	}
-	return nil
+	return strings.HasSuffix(strings.ToLower(parts[len(parts)-1]), ".code-workspace")
 }

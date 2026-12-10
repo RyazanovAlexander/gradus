@@ -2,29 +2,35 @@
 // and the state they share, built from the course's journal. Until the course's goal is confirmed
 // they are the chat's; once it is, change_route too, on the route as the journal leaves it,
 // start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
-// the call, propose_finish, on the route (entry 34), and the tools of execution, write_file, read_file and run, on the course's workspace/
-// (entry 31).
+// the call, propose_finish, on the route (entry 34), and the tools of execution, write_file,
+// read_file and run, on the course's workspace/, run's commands in the course's container (entry
+// 35).
 //
 // The tools of a call share its state: a change of the route is checked against the graph that the
 // call's earlier changes left, a lesson is opened on a node of that graph, and write_file writes in
 // the folder of the lesson open when it writes, which the call may have opened itself. In an API's
-// loop the tools run in gradus, built here from the
-// journal the tutor reads for the call. On an engine they run in gradus's MCP server, `gradus mcp`,
-// which the engine starts with the course's folder, the call and gradus's cache, ServerArgs: the
-// server reads the journal once, up to the call's start, reading only, builds the same tools here,
-// and keeps what they do in its memory, which lives as long as the call. gradus alone writes the
-// journal. The cache is given by the arguments, since the engine starts the server with an
-// environment of its own.
+// loop the tools run in gradus, built here from the journal the tutor reads for the call, and run
+// reaches the course's container through gradus's own containers. On an engine they run in
+// gradus's MCP server, `gradus mcp`, which the engine starts with the course's folder, the call and
+// gradus's own address, ServerArgs: the server reads the journal once, up to the call's start,
+// reading only, builds the same tools here, and keeps what they do in its memory, which lives as
+// long as the call; its run asks gradus, at that address, to run the command in the course's
+// container (Remote). gradus alone writes the journal and keeps the containers. The address is
+// given by the arguments, since the engine starts the server with an environment of its own.
 package toolset
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"path/filepath"
 	"strconv"
+	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -45,20 +51,41 @@ type Set struct {
 	Lessons *lesson.Lessons
 }
 
-// Execution is what the tools of execution need besides the course: gradus's own cache, absolute,
-// where the toolchain keeps its builds and temporary files — empty, and run is refused —, and
-// gradus's own program, which sets the sandbox on Linux.
+// Containers runs a command of the model in the container of the course with the id, on its
+// workspace/, in the folder dir of it, for at most limit: *container.Manager is it.
+type Containers interface {
+	Exec(ctx context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
+}
+
+// Execution is how run reaches the course's container: in gradus itself, its Containers; in gradus
+// mcp, gradus's own address, Gradus, `http://127.0.0.1:PORT`, whose API runs the command. With
+// neither, run is refused.
 type Execution struct {
-	Cache string
-	Self  string
+	Containers Containers
+	Gradus     string
+}
+
+// exec is how run of the course in the folder reaches its container, nil if it does not.
+func (ex Execution) exec(folder string) workspace.Exec {
+	id := filepath.Base(folder)
+	switch {
+	case ex.Containers != nil:
+		work := course.WorkspacePath(folder)
+		return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
+			return ex.Containers.Exec(ctx, id, work, dir, argv, teacher.Commands.Limit)
+		}
+	case ex.Gradus != "":
+		return Remote(ex.Gradus, id)
+	}
+	return nil
 }
 
 // For are the tools of a call on the course in the folder, whose journal holds the entries, up to
 // the call's start: the chat's, and once the goal is confirmed change_route on the route the
 // journal leaves, start_lesson on the lessons it holds, give_verdict on the open lesson and the runs
-// of the call, propose_finish on the route, and write_file, read_file and run on the course's workspace/, whose work ends with
-// the context each is run in, the call's. write_file writes in the folder of the lesson open when
-// it writes.
+// of the call, propose_finish on the route, and write_file, read_file and run on the course's
+// workspace/, whose work ends with the context each is run in, the call's. write_file writes in the
+// folder of the lesson open when it writes.
 func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
@@ -79,8 +106,7 @@ func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 	files := workspace.New(workspace.Env{
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
-		Cache:     ex.Cache,
-		Self:      ex.Self,
+		Exec:      ex.exec(folder),
 		Commands:  teacher.Commands,
 	})
 	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), finish.Tool(graph)), files.Tools()...)
@@ -88,41 +114,51 @@ func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 }
 
 // The flags of gradus's MCP server: the course's folder, the seq of the call's start, and gradus's
-// cache.
+// own address.
 const (
 	courseFlag = "course"
 	callFlag   = "call"
-	cacheFlag  = "cache"
+	gradusFlag = "gradus"
 )
 
 // ServerArgs are the arguments gradus's MCP server is started with for a call: the course's folder,
-// absolute, the seq of the call's call.started, and gradus's cache, absolute or empty.
-func ServerArgs(folder string, call int64, cache string) []string {
-	return []string{"-" + courseFlag, folder, "-" + callFlag, strconv.FormatInt(call, 10), "-" + cacheFlag, cache}
+// absolute, the seq of the call's call.started, and gradus's own address, or empty.
+func ServerArgs(folder string, call int64, gradus string) []string {
+	return []string{"-" + courseFlag, folder, "-" + callFlag, strconv.FormatInt(call, 10), "-" + gradusFlag, gradus}
 }
 
 // ParseServerArgs reads the arguments ServerArgs gives, the course and the call required, and
-// nothing else.
-func ParseServerArgs(args []string) (folder string, call int64, cache string, err error) {
+// nothing else; gradus's address, if given, is http:// and a host and port of the loopback.
+func ParseServerArgs(args []string) (folder string, call int64, gradus string, err error) {
 	flags := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&folder, courseFlag, "", "the course's folder, absolute")
 	flags.Int64Var(&call, callFlag, 0, "the seq of the call's start in the course's journal")
-	flags.StringVar(&cache, cacheFlag, "", "gradus's cache, absolute")
+	flags.StringVar(&gradus, gradusFlag, "", "gradus's own address, http://127.0.0.1:PORT")
 	if err := flags.Parse(args); err != nil {
 		return "", 0, "", err
 	}
 	switch {
 	case flags.NArg() > 0:
-		return "", 0, "", fmt.Errorf("it takes only -%s, -%s and -%s, not %q", courseFlag, callFlag, cacheFlag, flags.Args())
+		return "", 0, "", fmt.Errorf("it takes only -%s, -%s and -%s, not %q", courseFlag, callFlag, gradusFlag, flags.Args())
 	case folder == "" || !filepath.IsAbs(folder):
 		return "", 0, "", fmt.Errorf("-%s names the course's folder, absolute, not %q", courseFlag, folder)
-	case cache != "" && !filepath.IsAbs(cache):
-		return "", 0, "", fmt.Errorf("-%s names gradus's cache, absolute, not %q", cacheFlag, cache)
+	case gradus != "" && !loopback(gradus):
+		return "", 0, "", fmt.Errorf("-%s names gradus's own address, http://127.0.0.1:PORT, not %q", gradusFlag, gradus)
 	case call < 1:
 		return "", 0, "", errors.New("-" + callFlag + " names the call by the seq of its start in the journal, from 1")
 	}
-	return folder, call, cache, nil
+	return folder, call, gradus, nil
+}
+
+// loopback says whether address is gradus's own as it gives it: http://, an address of the loopback
+// or localhost and a port, and nothing else.
+func loopback(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "http" || u.Port() == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	return u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost"
 }
 
 // Load are the tools of the call numbered call on the course in the folder: its journal read up to

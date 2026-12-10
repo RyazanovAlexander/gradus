@@ -35,6 +35,10 @@ type fakeIDE struct {
 	transport http.RoundTripper
 	watchers  map[chan struct{}]struct{}
 	waitErr   error
+	// ran are the commands run, "id workspace dir limit: argv", which give result, or execErr.
+	ran     []string
+	result  container.Result
+	execErr error
 }
 
 func testIDE() *fakeIDE {
@@ -93,6 +97,13 @@ func (f *fakeIDE) Transport(string) http.RoundTripper {
 
 func (f *fakeIDE) Wait(context.Context) error {
 	return f.waitErr
+}
+
+func (f *fakeIDE) Exec(_ context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ran = append(f.ran, fmt.Sprintf("%s %s %s %v: %s", id, workspace, dir, limit, strings.Join(argv, " ")))
+	return f.result, f.execErr
 }
 
 // set changes the state of the course, and says so to the watchers, as many times as given.

@@ -13,33 +13,37 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
-	"github.com/RyazanovAlexander/gradus/internal/sandbox"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
-// TestMain makes the test binary the sandbox's helper too, as gradus's own program is.
-func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == sandbox.Command {
-		os.Exit(sandbox.Main(os.Args[2:]))
-	}
-	os.Exit(m.Run())
+// courseContainers are the courses' containers as gradus's tools reach them in the test: a command
+// of go test runs as the container would answer it, a race in counter.go found, the safe counter
+// passing.
+type courseContainers struct {
+	mu  sync.Mutex
+	ran []string
 }
 
-func needSandbox(t *testing.T) {
-	t.Helper()
-	if err := sandbox.Available(); err != nil {
-		if os.Getenv("GRADUS_SANDBOX_REQUIRED") != "" {
-			t.Fatalf("no sandbox here: %v", err)
-		}
-		t.Skipf("no sandbox here: %v", err)
+func (c *courseContainers) Exec(_ context.Context, id, work, dir string, argv []string, _ time.Duration) (container.Result, error) {
+	c.mu.Lock()
+	c.ran = append(c.ran, id+" "+dir+": "+strings.Join(argv, " "))
+	c.mu.Unlock()
+	code, err := os.ReadFile(filepath.Join(work, dir, "counter.go"))
+	if err != nil {
+		return container.Result{}, err
 	}
+	if string(code) == racyCode {
+		return container.Result{Code: 1, Output: "==================\nWARNING: DATA RACE\n--- FAIL: TestCounterConcurrent\nFAIL\n"}, nil
+	}
+	return container.Result{Output: "ok  \tcounter\t1.011s\n"}, nil
 }
 
 // staged is a provider whose n-th call is the n-th fake, the request's tools run on each call of a
@@ -108,16 +112,12 @@ func lessonCalls() []*fake.Provider {
 	}
 }
 
-// toLesson creates a course and takes it to its first lesson open, as lessonCalls give it, with
-// gradus's cache in a folder of the test; it returns the course and the open lesson.
+// toLesson creates a course and takes it to its first lesson open, as lessonCalls give it, its
+// commands run by the courses' containers of the test; it returns the course and the open lesson.
 func toLesson(t *testing.T, s *staged) (*Tutor, string, lesson.Lesson) {
 	t.Helper()
 	tu, _, _ := newTutor(t, s)
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tu.Execute(toolset.Execution{Cache: filepath.Join(t.TempDir(), "cache"), Self: self})
+	tu.Execute(toolset.Execution{Containers: &courseContainers{}})
 	created, err := tu.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +224,6 @@ func lastResultAt(t *testing.T, tu *Tutor, id, name string) (widget.Result, time
 // solution with a race is wrong, executed, and the lesson stays open; the solution fixed is right,
 // executed, the lesson closed and its node proven.
 func TestASolutionCheckedByRunning(t *testing.T) {
-	needSandbox(t)
 	s := &staged{calls: append(lessonCalls(), verdictOnTheRun(t, false), verdictOnTheRun(t, true))}
 	tu, id, open := toLesson(t, s)
 
@@ -408,12 +407,10 @@ func TestACheckWhoseFolderCannotBeReadIsRefused(t *testing.T) {
 	}
 }
 
-// waitRun waits for the end of the call numbered call in the course, as long as a run in the
-// sandbox may take — the toolchain builds the race detector's library into a new cache first —, by
-// reading the journal.
+// waitRun waits for the end of the call numbered call in the course, by reading the journal.
 func waitRun(t *testing.T, tu *Tutor, id string, call int64) {
 	t.Helper()
-	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		all, err := tu.Store().Entries(id)
 		if err != nil {
 			t.Fatal(err)
@@ -425,5 +422,5 @@ func waitRun(t *testing.T, tu *Tutor, id string, call int64) {
 			}
 		}
 	}
-	t.Fatalf("the call %d did not end in 3 minutes", call)
+	t.Fatalf("the call %d did not end in a minute", call)
 }

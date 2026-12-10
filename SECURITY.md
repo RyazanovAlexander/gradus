@@ -25,12 +25,16 @@ have passed since the report.
 gradus runs on the learner's machine and lets a model run commands and write
 files there. By design the model runs only the commands the teacher's
 allowlist names and reads and writes files only inside the `workspace/` of
-the course it works in; each command, and the code it runs, runs in a
-sandbox of the OS — Landlock with a seccomp filter on Linux, `sandbox-exec`
-on macOS — with an environment of gradus's own, that writes only in that
-workspace and a cache of gradus's own, reads only those, the toolchain and
-what a program needs to start — not `/proc` —, and creates no socket, and
-where there is no such sandbox no command runs (entry 31 of `docs/DECISIONS.md`); an engine the learner signed in to, Claude Code or Codex, runs with
+the course it works in, and writes no setting of the IDE — nothing under
+`.vscode/`, no `*.code-workspace`; each command, and the code it runs, runs
+in the course's container — with no network, no capability, no new
+privileges, a read-only root, as the learner's uid, with only that
+workspace, a cache volume of gradus's own and its own temporary folders
+writable, and nothing of the learner's home or environment —, by `docker
+exec`, with its limit of time enforced inside it, and where there is no
+container no command runs (entry 35 of `docs/DECISIONS.md`); the IDE,
+code-server in that container, is reached only through gradus's own origin;
+an engine the learner signed in to, Claude Code or Codex, runs with
 gradus's tools only — and, for Codex, the three tools of its own that read
 the resources of gradus's MCP server, which serves none (entry 27 of
 `docs/DECISIONS.md`) — and with its telemetry switched off; the learner's API
@@ -39,23 +43,23 @@ gradus never touches the credentials of the learner's engines, Claude Code
 or Codex; and the web panel is served to the local machine only. A way
 around any of these is a vulnerability:
 
-- a command run outside the allowlist, or a file read or written outside
-  the `workspace/` of the course, by the model's output or by a teacher
-  folder;
-- a command, or the code it runs, that gets past its sandbox: reads the
-  learner's files beyond the toolchain and the workspace, writes outside the
-  workspace and gradus's cache, reaches the network or a socket file,
-  signals a process outside the sandbox, sees a variable of the learner's
-  environment — an API key among them —, or runs where there is no
-  sandbox;
+- a command run outside the allowlist, a file read or written outside the
+  `workspace/` of the course, or a setting of the IDE written, by the
+  model's output or by a teacher folder;
+- a command, or the code it runs, that gets past the course's container:
+  reads the learner's files beyond the workspace, writes outside the
+  workspace and gradus's cache, reaches the network or a socket of the
+  machine, gains a capability or root, sees a variable of the learner's
+  environment — an API key among them —, outlives its limit of time in the
+  group it started in, or runs where there is no container;
 - an engine started by gradus with a tool or a plugin that is not gradus's
   or accepted, or with its telemetry on;
 - the learner's API key sent anywhere but to the provider the learner chose,
   or written to the journal, a log or the workspace;
 - the credentials of the learner's engines read, stored or passed on by
   gradus;
-- the panel reached or driven from outside the machine, or by another site
-  open in the learner's browser.
+- the panel or the IDE reached or driven from outside the machine, or by
+  another site open in the learner's browser.
 
 A mistake the model makes in teaching or in a verdict is not a vulnerability:
 the design tolerates it.

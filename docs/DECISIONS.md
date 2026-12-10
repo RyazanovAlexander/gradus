@@ -331,7 +331,8 @@ as `write_file` writes.
 container of the course, by `docker exec`, with no network, which is their
 boundary in place of the sandbox of the OS of entry 31. The allowlist and its
 limit of time stay, the limit enforced inside the container; `write_file`
-also refuses paths under `.vscode/` and files `*.code-workspace`.
+also refuses paths under `.vscode/` and files `*.code-workspace`. Built on
+2026-12-10.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -2179,8 +2180,11 @@ apart from the tools.
 
 **Superseded by entry 35** (2026-12-09), but for the allowlist: the learner
 writes in code-server, and `run` runs in a container of the course with no
-network, which replaces the sandbox of the OS; the allowlist stays. Until the
-container is built, gradus runs as this entry has it.
+network, which replaces the sandbox of the OS; the allowlist stays. Built on
+2026-12-10: the model's commands run in the container, and the sandbox of
+the OS, `gradus sandbox`, its job of CI on macOS and gradus's cache on the
+machine are gone (entry 35, "What the build of the model's commands
+chose").
 
 ## 32. The route and the lesson: the model's tools, the triggers and the verdict — Accepted
 
@@ -3361,8 +3365,9 @@ Dockerfile, code-server's settings and its start script in the binary
 its state for the screen at `/api/environment` — are; so are the course's
 container and the bridge of `/ide/` (`internal/container`), its start, its
 state for the screen and its stop (below, "Decided since by the owner, on
-2026-12-10, when the container was built"); `run` in the container and the
-screen are not yet. Until they are, gradus runs as entry 31 has it.
+2026-12-10, when the container was built"); and the model's commands in
+the container, with the sandbox of the OS removed (below, "What the build
+of the model's commands chose, on 2026-12-10"). The screen is not yet.
 
 **Decision.**
 
@@ -3452,7 +3457,13 @@ screen are not yet. Until they are, gradus runs as entry 31 has it.
   own: it runs in the container, inside the same boundary.
 - **`write_file` refuses paths under `.vscode/` and files
   `*.code-workspace`**: they are what the IDE reads and may act on, and the
-  model is not to configure the learner's IDE.
+  model is not to configure the learner's IDE. Only `write_file` is guarded
+  so: a command of `run`, the code it runs, and the learner's terminal write
+  in `workspace/` with no such limit, and the container is their boundary.
+  The probe found that a task `runOn: folderOpen` of a `.vscode/tasks.json`
+  does not run with Workspace Trust and `task.allowAutomaticTasks` off; the
+  other settings of a folder that start a program were not tried (a row
+  of `run/DEBT.md`).
 - **Access: the container has no port; gradus bridges `/ide/`** of its own
   origin to code-server's unix socket, which lies on a tmpfs inside the
   container: **each connection is a `docker exec -i` of a relay of a few
@@ -4065,3 +4076,72 @@ What the build chose besides, on the same day:
   next start, which is accepted. Two gradus on one course meet on the
   container's name: the second's `docker run` fails on it, and its IDE has
   crashed, saying that another gradus of the user runs the course.
+
+**What the build of the model's commands chose, on 2026-12-10**, when `run`
+moved into the course's container and the sandbox of the OS was removed:
+
+- **`run` reaches the container through gradus.** In an API's loop the
+  tools run in gradus, which runs the command itself. On an engine they run
+  in `gradus mcp`, a process the engine starts with the engine's
+  environment, which holds none of Docker's variables (`DOCKER_HOST`,
+  `DOCKER_CONTEXT`), and keeps no container: its `run` asks gradus, `POST
+  /api/courses/{id}/run` with the command and its folder, at gradus's own
+  address, which it is given in place of the cache, `-gradus
+  http://127.0.0.1:PORT`. gradus checks the command again — the list, a
+  folder of the workspace, no link — and runs it as for an API's loop.
+  This is not the relay to gradus that entry 27 rejected for gradus's MCP
+  server: the server stays `gradus mcp` over stdio, with its state from the
+  journal, and none of the reasons holds — the port is gradus's own, open
+  for the interface already; the request goes to the loopback through no
+  proxy, whatever the proxy variables say; no server is added. The body is
+  JSON, so another site's page cannot send it, as the interface's requests.
+  Rejected: `gradus mcp` running `docker` itself — the learner's variables
+  of Docker would reach the engine, and nothing there starts or holds the
+  container; the container started by gradus for every call with the tools
+  of execution — a container of about 535 MiB for calls that run nothing.
+- **A command starts the container and holds it**, as the lesson's page
+  does: one that is not there is started and waited for until code-server
+  answers; while the command runs it is held, as by an open page, so that
+  its grace does not stop it; with no page open it stops 60 seconds after
+  the last command. With no container to run in — Docker missing or
+  refusing, the image not built, building or failed, a container that
+  crashed — `run` refuses, saying why and that the solution is then judged
+  by reading it. `run` starts no build, nor a container that crashed: the
+  build and the restart stay the learner's actions, and a crash keeps its
+  state and log for the learner to read.
+- **The command**: `docker exec --user <uid>:<gid> --workdir
+  /workspace/<dir> <container> timeout -s KILL <limit> sh -c 'umask 022 &&
+  exec "$@"' sh <command…>`. `timeout` kills its own group at the limit,
+  itself with the command, 137; Docker's init reaps what is left. A command
+  is said killed at its limit when it ends with 137 once the limit has
+  passed, or when its `docker exec` has not ended ten seconds after it and
+  gradus interrupts it. A process that leaves its group outlives the limit,
+  inside the container, until the container stops; a command whose call
+  ends first runs on, inside, to its limit. Both are accepted: the
+  container bounds them, as it bounds the learner's terminal. A `docker
+  exec` that never ran the command — 125, 126 or 127, Docker's codes, which
+  `timeout` and the shell share, or the daemon's or the runtime's refusal —
+  is the tool's refusal, not a run a verdict may rest on; `go test` that
+  failed exits with 1 or 2. A command whose container gradus stops while it
+  runs is told that gradus stops.
+- **The command's environment is the image's**: `GOCACHE`, `GOMODCACHE`,
+  `GOPATH` and `XDG_CACHE_HOME` on the volume of the cache, `GOPROXY=off`,
+  `GOTOOLCHAIN=local`, the home a tmpfs; gradus adds no variable. Go's
+  telemetry is left as it is: it counts into that home and has no network
+  to send by, and its child, which the sandbox refused, starts in the
+  container, so nothing of it comes into a run's output (checked). The file
+  of Go's telemetry that gradus wrote in its cache goes with the sandbox's
+  environment.
+- **gradus's cache on the machine**, `~/.cache/gradus` of entry 31, is no
+  longer used: the toolchain's builds are in the volume. gradus does not
+  delete it — removing a folder of the learner's machine is a risk not
+  worth a cache made once —; the learner may.
+- **`golang.org/x/sys`** stays in `go.mod`, indirect: a dependency of the
+  module's needs it, and `go mod tidy` keeps it.
+- **The comparison of the screens** (entry 26) runs its gradus with a
+  `docker` program of its own, first on its `PATH`: it answers as a Docker
+  whose image is built, and runs nothing, so that the comparison needs no
+  Docker, and the tutor's checks by a run of `gofmt -l` are runs. The tests
+  of `just ci-image` check the container itself.
+- **The mark `executed`** of entries 6 and 32 is a run in the course's
+  container.

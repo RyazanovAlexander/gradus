@@ -366,12 +366,14 @@ ci-web-mockup:
 # gradus's own Builder through the Docker of this machine — in the dev container its own, Docker in
 # Docker —, and a container of it run as a course's is: gcc and the race detector, no Copilot, no
 # set-uid program, the learner's uid; and the container of a course behind gradus's own server, as
-# gradus starts it: the bridge of /ide/ and its checks of Host and Origin, the boundary inside, a
-# crash, the grace and the stop. BuildKit keeps its cache, so a build here after the first takes
-# seconds; the first pulls the base and downloads everything, a minute or two. The tests have the
-# build tag docker, which ci-test leaves out. Without a Docker that answers they cannot run, and the
-# recipe fails, saying so, rather than passing with nothing built. One package at a time: the test
-# of the image removes the image and builds it again, which the container's would be run from.
+# gradus starts it: the bridge of /ide/ and its checks of Host and Origin, the boundary inside, the
+# model's commands run in it through gradus's API — the list, go test -race, the learner's files,
+# no network, the limit of time inside —, a crash, the grace and the stop. BuildKit keeps its cache,
+# so a build here after the first takes seconds; the first pulls the base and downloads everything,
+# a minute or two. The tests have the build tag docker, which ci-test leaves out. Without a Docker
+# that answers they cannot run, and the recipe fails, saying so, rather than passing with nothing
+# built. One package at a time: the test of the image removes the image and builds it again, which
+# the container's would be run from.
 # Build the image of a course's container with Docker, and check its container behind gradus.
 ci-image:
     #!/usr/bin/env bash

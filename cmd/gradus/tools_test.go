@@ -252,7 +252,7 @@ func TestTheSubcommandFailsOnAJournalItCannotRead(t *testing.T) {
 	}
 }
 
-// serverArgs are the server's arguments for a call on the course, with no cache.
+// serverArgs are the server's arguments for a call on the course, with no address of gradus.
 func serverArgs(folder string, call int64) []string {
 	return toolset.ServerArgs(folder, call, "")
 }

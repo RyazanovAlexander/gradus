@@ -14,7 +14,7 @@ import (
 )
 
 // Commands is the teacher's list of what the model may run, teacher.yaml (DECISIONS.md, entries 14
-// and 31): read once, as the prompt is; a list that cannot be read is a fault of gradus, found by
+// and 35): read once, as the prompt is; a list that cannot be read is a fault of gradus, found by
 // its first test.
 var Commands = func() List {
 	list, err := ReadList(rawCommands)
