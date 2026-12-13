@@ -10,7 +10,8 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
 from the binary (`just run`), lists, creates and reads the courses, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
-finish confirmed and streams what happens in a course over SSE;
+finish confirmed, streams what happens in a course over SSE and gives the
+kits built into the binary at `/api/kits`;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
@@ -38,7 +39,8 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run. `internal/docker` is gradus's thin wrapper of the learner's `docker`
+run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы».
+`internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
 script embedded in `internal/image/files/`, its tag by the learner's uid and

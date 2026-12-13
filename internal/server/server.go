@@ -71,10 +71,10 @@ func Listen(port int) (net.Listener, error) {
 // Handler answers the requests from the build of the interface embedded in the binary — its page
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, and at its lesson, /courses/{id}/lesson, the files the page loads at
-// /assets/ — and those of the interface on the courses, at /api/courses, and on the course's
-// environment, at /api/environment; the IDE of each course, code-server in its container, at
-// /ide/{id}/; and gradus mcp's request to run a command of the model in a course's container, at
-// /api/courses/{id}/run; 404 at any other path.
+// /assets/ — and those of the interface on the courses, at /api/courses, on the course's
+// environment, at /api/environment, and on the kits built into the binary, at /api/kits; the IDE
+// of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
+// command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
 func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
 	return handler(web.Dist(), tu, env, ide)
 }
@@ -111,6 +111,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handle
 	})
 	routeCourses(mux, files, tu, ide)
 	routeEnvironment(mux, env)
+	routeKits(mux)
 	routeIDE(mux, tu, ide)
 	routeRun(mux, tu, ide)
 	protection := http.NewCrossOriginProtection()

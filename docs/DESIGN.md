@@ -34,7 +34,9 @@ model's commands in it and the lesson's screen with the IDE are built. On
 2026-12-13 it took in entry 36: «Наборы», a page that only
 shows the kits built into the binary — what each is for, its environment
 with its versions, its IDE, what the tutor may run, whether its image is
-built —, and creates no course. It does not hold yet: more than one kit.
+built —, and creates no course; the kit's file and the server's API of
+the kits are built, the page is not yet. It does not hold yet: more than
+one kit.
 The mockup's README lists the places found where this document differs
 from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
@@ -351,7 +353,10 @@ The agent loop is the only place where the model runs.
   With the files of the course's image, `internal/image/files/` (entry
   35), it is the one kit; entry 36 puts its description beside
   `teacher.yaml`, `kit.yaml` — its id, name, purpose and description, for
-  «Наборы» —, read strictly.
+  «Наборы» —, read strictly. The server gives the kits' tiles at
+  `/api/kits` and a kit at `/api/kits/{id}`: its description, the names of
+  the steps of its image, the versions among them, and the commands and
+  the limit of `teacher.yaml`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
