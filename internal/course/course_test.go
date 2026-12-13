@@ -3,6 +3,7 @@ package course
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,7 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 // newStore is a store in a folder of courses that does not exist yet, inside the test's own.
@@ -33,6 +38,9 @@ func TestARequestCreatesACourseWithItsJournal(t *testing.T) {
 	}
 
 	folder := filepath.Join(s.Dir(), course.ID)
+	if s.Folder(course.ID) != folder || JournalPath(folder) != filepath.Join(folder, "state", "journal.jsonl") {
+		t.Errorf("Folder = %s, JournalPath = %s, want the course's folder and its journal", s.Folder(course.ID), JournalPath(folder))
+	}
 	entries, err := journal.Read(filepath.Join(folder, "state", "journal.jsonl"))
 	if err != nil {
 		t.Fatal(err)
@@ -426,5 +434,361 @@ func TestNothingIsKeptForAnIDThatNamesNoCourse(t *testing.T) {
 	}
 	if !s.Has(created.ID) {
 		t.Error("the course created is not there")
+	}
+}
+
+// call appends a call of the tool with its input and its result to the course's journal, as a call
+// of the model does, and returns the call's seq.
+func call(t *testing.T, s *Store, id, name, input string) int64 {
+	t.Helper()
+	entry, err := s.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: name, Input: json.RawMessage(input)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: entry.Seq, Text: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	return entry.Seq
+}
+
+func TestThereAreNoCoursesBeforeTheFirst(t *testing.T) {
+	s := newStore(t)
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Errorf("List = %#v, want an empty list", got)
+	}
+	if _, err := os.Stat(s.Dir()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("List made the folder of courses: %v", err)
+	}
+}
+
+func TestAListedCourseIsAsItsJournalSays(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, widget.Goal, `{"subject":"Профилирование кода на Go","why":"w","term":"t","finish":["f"]}`)
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"}]}`)
+	entries, err := s.Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := NewStore(s.Dir()).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Listed{
+		Course:  Course{ID: created.ID, Name: "Профилирование кода на Go", Created: created.Created},
+		Changed: entries[len(entries)-1].At,
+		Routed:  true,
+	}
+	if len(got) != 1 || got[0].ID != want.ID || got[0].Name != want.Name || !got[0].Created.Equal(want.Created) ||
+		!got[0].Changed.Equal(want.Changed) || !got[0].Routed || got[0].Broken || got[0].Begun || got[0].Current != "" {
+		t.Errorf("List = %+v, want %+v", got, want)
+	}
+}
+
+func TestAListedCourseSaysItsCurrentNode(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"},{"node":"b","title":"trace"}]}`)
+	call(t, s, created.ID, lesson.Name, `{"node":"a","title":"t","dir":"01","theory":"т","task":"з"}`)
+	listedAs := func(current string, begun bool) {
+		t.Helper()
+		got, err := NewStore(s.Dir()).List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Current != current || got[0].Begun != begun {
+			t.Errorf("List = %+v, want the current node %q, begun %v", got, current, begun)
+		}
+	}
+	listedAs("pprof", true)
+	// A change of the route that removes the open lesson's node closes the lesson.
+	call(t, s, created.ID, route.Name, `{"reason":"r","remove":["a"]}`)
+	listedAs("", true)
+}
+
+// write puts a journal with the lines into the course's folder of the id, as gradus writes one.
+func write(t *testing.T, s *Store, id string, lines ...string) {
+	t.Helper()
+	state := filepath.Join(s.Dir(), id, "state")
+	if err := os.MkdirAll(state, journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	content := strings.Join(lines, "\n")
+	if content != "" {
+		content += "\n"
+	}
+	if err := os.WriteFile(filepath.Join(state, "journal.jsonl"), []byte(content), journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// createdLine and sentLine are lines of a journal: the course created with the request, and a message.
+func createdLine(at, request string) string {
+	return `{"seq":1,"at":"` + at + `","by":"learner","type":"course.created","data":{"request":"` + request + `"}}`
+}
+
+func sentLine(at string) string {
+	return `{"seq":2,"at":"` + at + `","by":"learner","type":"message.sent","data":{"text":"Ещё"}}`
+}
+
+func TestTheCoursesAreListedTheOneChangedLastFirst(t *testing.T) {
+	s := newStore(t)
+	write(t, s, "2026-12-08-100000-aaaa", createdLine("2026-12-08T10:00:00Z", "A"), sentLine("2026-12-08T12:00:00Z"))
+	// Changed at the same time: the one created later first.
+	write(t, s, "2026-12-08-110000-bbbb", createdLine("2026-12-08T11:00:00Z", "B"))
+	write(t, s, "2026-12-08-090000-cccc", createdLine("2026-12-08T09:00:00Z", "C"), sentLine("2026-12-08T11:00:00Z"))
+	// Created and changed at the same time: by their ids, the later first.
+	write(t, s, "2026-12-08-080000-dddd", createdLine("2026-12-08T08:00:00Z", "D"))
+	write(t, s, "2026-12-08-080000-eeee", createdLine("2026-12-08T08:00:00Z", "E"))
+	// A course Create is still making: its journal has no entry yet.
+	write(t, s, "2026-12-08-130000-ffff")
+
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, each := range got {
+		names = append(names, each.Name)
+		if each.Broken || each.Routed {
+			t.Errorf("listed %+v, want a course read whole, with no route", each)
+		}
+	}
+	if strings.Join(names, " ") != "A B C E D" {
+		t.Errorf("List = %v, want A B C E D", names)
+	}
+	if !got[0].Created.Equal(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)) ||
+		!got[0].Changed.Equal(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)) {
+		t.Errorf("the first listed is %+v, want created at 10:00 and changed at 12:00", got[0])
+	}
+}
+
+func TestACourseThatCannotBeLookedAtIsListedBroken(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root looks into a folder whatever its mode")
+	}
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(s.Dir(), created.ID, "state")
+	if err := os.Chmod(state, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(state, journal.DirMode) })
+
+	got, err := NewStore(s.Dir()).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != created.ID || !got[0].Broken {
+		t.Errorf("List = %+v, want the course, broken", got)
+	}
+}
+
+func TestOnlyTheFoldersOfCoursesAreListed(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"notes", "2026-12-08-153012-ab", filepath.Join("2026-12-08-153012-eeee", "state")} {
+		if err := os.MkdirAll(filepath.Join(s.Dir(), dir), journal.DirMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(s.Dir(), "2026-12-08-153012-ffff"), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != created.ID {
+		t.Errorf("List = %+v, want the one course", got)
+	}
+}
+
+func TestACourseWhoseJournalCannotBeReadIsListedLast(t *testing.T) {
+	s := newStore(t)
+	s.now = func() time.Time { return time.Date(2026, 12, 7, 9, 0, 0, 0, time.Local) }
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"2026-12-08-153012-bbbb": `{"seq":1,"at":"2026-12-08T15:30:12+03:00","by":"learner","type":"message","data":{}}` + "\n",
+		"2026-12-08-153012-dddd": "{\n",
+		"2026-12-08-153012-eeee": `{"seq":1,"at":"2026-12-08T15:30:12+03:00","by":"learner","type":"course.created","data":{"request":"Go"}}` + "\n" +
+			`{"seq":2,"at":"2026-12-08T15:30:13+03:00","by":"model","type":"call.tool","data":1}` + "\n",
+	}
+	for id, content := range cases {
+		state := filepath.Join(s.Dir(), id, "state")
+		if err := os.MkdirAll(state, journal.DirMode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(state, "journal.jsonl"), []byte(content), journal.FileMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 4 || got[0].ID != created.ID || got[0].Broken {
+		t.Fatalf("List = %+v, want the course that can be read first, though it is older", got)
+	}
+	want := time.Date(2026, 12, 8, 15, 30, 12, 0, time.Local)
+	for _, each := range got[1:] {
+		if _, bad := cases[each.ID]; !bad || !each.Broken || each.Name != each.ID || each.Routed ||
+			!each.Created.Equal(want) || !each.Changed.Equal(want) {
+			t.Errorf("listed %+v, want a course by its id, broken, created and changed when its id says", each)
+		}
+	}
+}
+
+func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
+	s := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Dir()), journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.Dir(), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.List(); err == nil {
+		t.Errorf("List = %+v, want an error", got)
+	}
+}
+
+func TestACourseWhoseJournalWasCutOffOpensAndGoesOn(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := JournalPath(s.Folder(created.ID))
+	// gradus stopped while it wrote the learner's message.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(`{"seq":2,"at":"2026-12-08T15:30:13`); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// gradus started again.
+	s = NewStore(s.Dir())
+	var logged []string
+	s.logf = func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }
+	if got, err := s.Get(created.ID); err != nil || got.Name != "Go" {
+		t.Fatalf("Get = %+v, %v: want the course", got, err)
+	}
+	listed, err := s.List()
+	if err != nil || len(listed) != 1 || listed[0].Broken {
+		t.Fatalf("List = %+v, %v: want the course, not broken", listed, err)
+	}
+	if len(logged) != 0 {
+		t.Errorf("reading the course logged %q", logged)
+	}
+
+	for _, text := range []string{"Привет", "Ещё"} {
+		if _, err := s.Append(created.ID, journal.Learner, TypeMessage, Message{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "gradus: the journal of the course " + created.ID + ": line 2 was cut off; entry 2 sets it aside, and it stays in the file"
+	if len(logged) != 1 || logged[0] != want {
+		t.Errorf("gradus logged %q, want once %q", logged, want)
+	}
+	entries, err := s.Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 4 || entries[1].Type != journal.TypeSetAside || entries[1].By != journal.Gradus ||
+		entries[2].Type != TypeMessage || entries[3].Seq != 4 {
+		t.Fatalf("the journal reads %+v", entries)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(after), string(before)) {
+		t.Errorf("the line cut off is not in the journal as it was:\n%s", after)
+	}
+}
+
+// A course says when its finish was confirmed, the finish of the goal confirmed last: a later goal
+// confirmed has none until its own (DECISIONS.md, entry 34).
+func TestAListedCourseSaysItsFinish(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := func() *time.Time {
+		t.Helper()
+		got, err := NewStore(s.Dir()).List()
+		if err != nil || len(got) != 1 {
+			t.Fatalf("List = %+v, %v", got, err)
+		}
+		return got[0].Finished
+	}
+	draft := call(t, s, created.ID, widget.Goal, `{"subject":"Go","why":"w","term":"t","finish":["f"]}`)
+	if _, err := s.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: draft}); err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, created.ID, route.Name, `{"reason":"r","add":[{"node":"a","title":"pprof"}]}`)
+	proposal := call(t, s, created.ID, finish.Name, `{"summary":"Готово."}`)
+	if got := finished(); got != nil {
+		t.Errorf("a proposal not confirmed is listed as the finish at %v", got)
+	}
+	confirmed, err := s.Append(created.ID, journal.Learner, finish.TypeConfirmed, finish.Confirmed{Tool: proposal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := finished(); got == nil || !got.Equal(confirmed.At) {
+		t.Errorf("the finish is listed at %v, want %v", got, confirmed.At)
+	}
+	again := call(t, s, created.ID, widget.Goal, `{"subject":"Go","why":"w2","term":"t","finish":["f"]}`)
+	if _, err := s.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: again}); err != nil {
+		t.Fatal(err)
+	}
+	if got := finished(); got != nil {
+		t.Errorf("a new goal is listed with the earlier finish at %v", got)
+	}
+}
+
+// A confirmation of the finish that names no proposal is a journal that cannot be read.
+func TestACourseWhoseFinishCannotBeReadIsListedBroken(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(created.ID, journal.Learner, finish.TypeConfirmed, finish.Confirmed{Tool: 1}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewStore(s.Dir()).List()
+	if err != nil || len(got) != 1 || !got[0].Broken {
+		t.Errorf("List = %+v, %v, want the course broken", got, err)
 	}
 }

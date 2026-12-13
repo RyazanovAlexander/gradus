@@ -1,27 +1,31 @@
-package widget
+// Package schema checks the input of a call of a tool of the model against the tool's JSON Schema
+// (DECISIONS.md, entries 29 and 32). A schema is written once and given to the model as it is; the
+// input of a call is checked against the same schema, so the two cannot differ. It reads the few
+// keywords the schemas of gradus's tools use — an object closed to properties it does not name, a
+// list, a string and a boolean, with their bounds — and a keyword not known here fails the reading
+// of the schema: it would be given to the model and not checked.
+package schema
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
-
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
-// schema is a JSON Schema of the few keywords the schemas of the tools use, read from its JSON.
-// The schemas are written once, in schemas/, and given to the model as they are; the input of a
-// call is checked against the same schema, so the two cannot differ. A keyword not known here
-// fails the reading of the schema: it would be given to the model and not checked.
-type schema struct {
+// Schema is a JSON Schema of the few keywords the schemas of the tools use, read from its JSON.
+type Schema struct {
 	Type        string             `json:"type"`
-	Properties  map[string]*schema `json:"properties"`
+	Properties  map[string]*Schema `json:"properties"`
 	Required    []string           `json:"required"`
 	Additional  *bool              `json:"additionalProperties"`
-	Items       *schema            `json:"items"`
+	Items       *Schema            `json:"items"`
 	MinItems    *int               `json:"minItems"`
 	MaxItems    *int               `json:"maxItems"`
 	UniqueItems bool               `json:"uniqueItems"`
@@ -29,12 +33,12 @@ type schema struct {
 	Pattern     string             `json:"pattern"`
 }
 
-// parseSchema reads a schema, refusing a keyword it does not know, a type it does not check, and
-// an object that allows properties it does not name.
-func parseSchema(raw []byte) (*schema, error) {
+// Parse reads a schema, refusing a keyword it does not know, a type it does not check, and an
+// object that allows properties it does not name.
+func Parse(raw []byte) (*Schema, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	var s schema
+	var s Schema
 	if err := decoder.Decode(&s); err != nil {
 		return nil, err
 	}
@@ -44,7 +48,7 @@ func parseSchema(raw []byte) (*schema, error) {
 	return &s, nil
 }
 
-func (s *schema) compile(at string) error {
+func (s *Schema) compile(at string) error {
 	switch s.Type {
 	case "object":
 		if s.Additional == nil || *s.Additional {
@@ -86,8 +90,31 @@ func where(at string) string {
 	return strings.TrimPrefix(at, ".")
 }
 
+// Check says how the input, one JSON value, does not meet the schema: no JSON, more than one value,
+// or a value that does not fit it, naming where.
+func (s *Schema) Check(input json.RawMessage) error {
+	value, err := Decode(input)
+	if err != nil {
+		return fmt.Errorf("the input is not JSON: %w", err)
+	}
+	return s.check(value, "")
+}
+
+// Decode reads one JSON value into any, and nothing after it.
+func Decode(raw json.RawMessage) (any, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("more follows the value")
+	}
+	return value, nil
+}
+
 // check says how the value, read from JSON into any, does not meet the schema, naming where.
-func (s *schema) check(value any, at string) error {
+func (s *Schema) check(value any, at string) error {
 	switch s.Type {
 	case "object":
 		object, ok := value.(map[string]any)

@@ -1,7 +1,9 @@
-// The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entry 29): the
-// input of each tool, checked against the shape of its schema in internal/widget/schemas/, and the
-// learner's answer to a scale, a choice or a free text. A widget whose input is not of its shape is
-// not drawn: gradus's server does not show it either, and refuses an answer to it.
+// The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entries 29 and
+// 32): the input of each tool, checked against the shape of its schema in internal/widget/schemas/
+// or, for the lesson's start_lesson, in internal/lesson/, and for the proposal of the finish,
+// propose_finish, in internal/finish/ (entry 34), and the learner's answer to a scale, a
+// choice or a free text. A widget whose input is not of its shape is not drawn: gradus's server does
+// not show it either, and refuses an answer to it.
 //
 // The shapes are those of the schemas, bound for bound: an object of the properties named and no
 // other, each string not blank and not longer than its bound, each list of its count, its items
@@ -12,6 +14,8 @@ export type ChoiceInput = { title: string; options: string[]; multiple: boolean 
 export type TextInput = { title: string };
 export type RepliesInput = { replies: string[] };
 export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
+export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string };
+export type FinishInput = { summary: string };
 
 /** A widget: the name of its tool and its input. */
 export type Widget =
@@ -19,7 +23,9 @@ export type Widget =
     | { name: 'ask_choice'; input: ChoiceInput }
     | { name: 'ask_text'; input: TextInput }
     | { name: 'offer_replies'; input: RepliesInput }
-    | { name: 'draft_goal'; input: GoalInput };
+    | { name: 'draft_goal'; input: GoalInput }
+    | { name: 'start_lesson'; input: LessonInput }
+    | { name: 'propose_finish'; input: FinishInput };
 
 /** An answer to a scale, a choice or a free text, as gradus keeps it: the steps from 0, the options chosen from 0, the text. */
 export type ScaleAnswer = { steps: number[] };
@@ -41,9 +47,19 @@ function keys(value: Fields, required: string[], optional: string[] = []): boole
     return Object.keys(value).every((key) => named.includes(key)) && required.every((key) => key in value);
 }
 
-/** Not blank, as the schemas' "\\S" reads in ECMAScript, and not longer than max code points. */
+/**
+ * Whether a text has a character that is no space, as gradus checks the schemas' "\\S" and an
+ * answer's text (internal/schema, blank; internal/widget, TrimSpace): the spaces of ECMAScript's \s
+ * and U+0085, which Go's unicode.IsSpace counts and ECMAScript does not. A widget gradus refused is
+ * not shown, so the page must not take it for one it would draw.
+ */
+export function notBlank(text: string): boolean {
+    return /[^\s\u0085]/u.test(text);
+}
+
+/** Not blank, as gradus checks the schemas' "\\S", and not longer than max code points. */
 function isText(value: unknown, max: number): value is string {
-    return typeof value === 'string' && /\S/u.test(value) && [...value].length <= max;
+    return typeof value === 'string' && notBlank(value) && [...value].length <= max;
 }
 
 function isTexts(value: unknown, min: number, most: number, max: number): value is string[] {
@@ -93,6 +109,28 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                       input: { subject: input.subject, why: input.why, term: input.term, finish: input.finish },
                   }
                 : null;
+        case 'start_lesson':
+            return keys(input, ['node', 'title', 'dir', 'theory', 'task']) &&
+                isText(input.node, 40) &&
+                isText(input.title, 120) &&
+                isText(input.dir, 200) &&
+                isText(input.theory, 16384) &&
+                isText(input.task, 16384)
+                ? {
+                      name,
+                      input: {
+                          node: input.node,
+                          title: input.title,
+                          dir: input.dir,
+                          theory: input.theory,
+                          task: input.task,
+                      },
+                  }
+                : null;
+        case 'propose_finish':
+            return keys(input, ['summary']) && isText(input.summary, 16384)
+                ? { name, input: { summary: input.summary } }
+                : null;
     }
     return null;
 }
@@ -130,7 +168,7 @@ export function answerOf(widget: Widget, answer: unknown): Answer | null {
                 : null;
         }
         case 'ask_text':
-            return keys(answer, ['text']) && typeof answer.text === 'string' && /\S/u.test(answer.text)
+            return keys(answer, ['text']) && typeof answer.text === 'string' && notBlank(answer.text)
                 ? { text: answer.text }
                 : null;
     }
@@ -142,4 +180,34 @@ export function isAnswered(
     widget: Widget,
 ): widget is Extract<Widget, { name: 'ask_scale' } | { name: 'ask_choice' } | { name: 'ask_text' }> {
     return widget.name === 'ask_scale' || widget.name === 'ask_choice' || widget.name === 'ask_text';
+}
+
+/** The input of a run of the check, `run`, as internal/workspace/run.json shapes it: the command's arguments and its folder. */
+export type RunInput = { command: string[]; dir: string };
+
+/** The input of a verdict, `give_verdict`, as internal/lesson/give_verdict.json shapes it. */
+export type VerdictInput = { passed: boolean; runs: string[] };
+
+/** Not blank, and not longer than max code points, with no bound on whether two are the same. */
+const isEach = (value: unknown, most: number, max: number, min = 0): value is string[] =>
+    Array.isArray(value) && value.length >= min && value.length <= most && value.every((item) => isText(item, max));
+
+/** The input of a call of run, or null for one not of its shape, which gradus refuses and does not run. */
+export function runOf(input: unknown): RunInput | null {
+    return isObject(input) &&
+        keys(input, ['command', 'dir']) &&
+        isEach(input.command, 40, 400, 1) &&
+        isText(input.dir, 400)
+        ? { command: input.command, dir: input.dir }
+        : null;
+}
+
+/** The input of a call of give_verdict, or null for one not of its shape, which gradus refuses. */
+export function verdictOf(input: unknown): VerdictInput | null {
+    return isObject(input) &&
+        keys(input, ['passed', 'runs']) &&
+        typeof input.passed === 'boolean' &&
+        isEach(input.runs, 20, 40)
+        ? { passed: input.passed, runs: input.runs }
+        : null;
 }

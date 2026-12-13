@@ -1,5 +1,6 @@
-// The icons of the frame, of the start screen and of the chat, drawn as in the mockup, draft/mockup/. Each
-// is hidden from a screen reader: the control that holds it has the name.
+// The icons of the frame, of the start screen, of the chat, of the course's page, of the list of
+// the courses and of the states of the IDE, drawn as in the mockup, draft/mockup/. Each is hidden
+// from a screen reader: the control that holds it, or the heading beside it, has the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -30,7 +31,7 @@ export function ClosePanelIcon() {
     );
 }
 
-/** Two layers: «Мои курсы». */
+/** Two layers: the list of the courses. */
 export function CoursesIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -40,7 +41,7 @@ export function CoursesIcon() {
     );
 }
 
-/** Four tiles: «Наборы». */
+/** Four tiles: the kits. */
 export function KitsIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
@@ -52,11 +53,20 @@ export function KitsIcon() {
     );
 }
 
-/** An arrow up: «Начать курс», the button that sends the request. */
+/** An arrow up: the button of the start screen that sends the request and starts the course. */
 export function SendIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
             <path d="M10 16 V4 M5 9 L10 4 L15 9" />
+        </svg>
+    );
+}
+
+/** The arrow up of the button that sends in the chat beside the lesson, smaller, as Course.dc.html draws it. */
+export function SendSmallIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M9 14.5 V3.5 M4.5 8 L9 3.5 L13.5 8" />
         </svg>
     );
 }
@@ -75,6 +85,185 @@ export function CheckIcon() {
     return (
         <svg aria-hidden="true" className="icon-check" width="16" height="16" viewBox="0 0 16 16">
             <path d="M3 8.5 L6.5 12 L13 4.5" />
+        </svg>
+    );
+}
+
+/** A chevron to the left: the way back to the list of the courses. */
+export function BackIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M10 3.5 L5.5 8 L10 12.5" />
+        </svg>
+    );
+}
+
+/** An arrow to the left, larger: the way from the lesson back to the course's page. */
+export function BackLargeIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M12.5 4.5 L7 10 L12.5 15.5" />
+        </svg>
+    );
+}
+
+/** A bubble: the switch of the chat on the lesson, which hides and shows the chat. */
+export function ChatIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
+        </svg>
+    );
+}
+
+/** An arrow to the right: the action that continues the lesson. */
+export function ForwardIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-forward" width="18" height="18" viewBox="0 0 18 18">
+            <path d="M4 9 H14 M10 5 L14 9 L10 13" />
+        </svg>
+    );
+}
+
+/** A check: a node of the route the learner proved by a run. */
+export function ProvenIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M3 8.5 L6.5 12 L13 4.5" />
+        </svg>
+    );
+}
+
+/** An eye: a node of the route whose solution the tutor checked by reading it. */
+export function EyeIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M1.5 8 C3.5 4.5 5.5 3.5 8 3.5 C10.5 3.5 12.5 4.5 14.5 8 C12.5 11.5 10.5 12.5 8 12.5 C5.5 12.5 3.5 11.5 1.5 8 Z M8 6 A2 2 0 1 0 8 10 A2 2 0 1 0 8 6 Z" />
+        </svg>
+    );
+}
+
+/** A speech bubble: a node of the route covered by the learner's words. */
+export function SaidIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
+        </svg>
+    );
+}
+
+/** A plus: a node of the route the tutor added from another. */
+export function AddedIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <path d="M8 3 V13 M3 8 H13" />
+        </svg>
+    );
+}
+
+/** Lines and stops: a course with a route, on its card in the list of the courses. */
+export function RoutedCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M4 6 H16 M4 10 H16 M4 14 H16 M7 4 V8 M13 8 V12 M9 12 V16" />
+        </svg>
+    );
+}
+
+/** Bars: a course whose goal is still settled in its chat, on its card in the list of the courses. */
+export function ChatCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M3 16 H17 M5 16 V10 M9 16 V5 M13 16 V12 M17 16 V8" />
+        </svg>
+    );
+}
+
+/** A plus: the button of a new course. */
+export function NewCourseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-new" width="18" height="18" viewBox="0 0 20 20">
+            <path d="M10 4 V16 M4 10 H16" />
+        </svg>
+    );
+}
+
+/** A branching path: the route, a point of the list of the courses with no course. */
+export function RoutePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M5.5 5 H10 V15 H14.5 M10 10 H14.5" />
+            <circle cx="4" cy="5" r="1.5" />
+            <circle cx="16" cy="10" r="1.5" />
+            <circle cx="16" cy="15" r="1.5" />
+        </svg>
+    );
+}
+
+/** Angle brackets: practice, a point of the list of the courses with no course. */
+export function CodePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M7 6 L3 10 L7 14 M13 6 L17 10 L13 14" />
+        </svg>
+    );
+}
+
+/** A check: the check of a solution, a point of the list of the courses with no course. */
+export function CheckPointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M4 10.5 L8 14.5 L16 5.5" />
+        </svg>
+    );
+}
+
+/** A laptop: the learner's machine, a point of the list of the courses with no course. */
+export function MachinePointIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <rect x="4" y="4.5" width="12" height="8" rx="1.5" />
+            <path d="M2.5 15.5 H17.5" />
+        </svg>
+    );
+}
+
+/** A target: the current node of the route, the open lesson's, where the learner is. */
+export function CurrentIcon() {
+    return (
+        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="5.5" />
+            <circle cx="8" cy="8" r="1.5" />
+        </svg>
+    );
+}
+
+/** A circle with a mark of exclamation: a state of the IDE that stops it — Docker missing, a build failed, a container fallen. */
+export function EnvironmentWarningIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark" width="32" height="32" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="12" />
+            <path d="M16 9.5 V17.5 M16 22 V22.5" />
+        </svg>
+    );
+}
+
+/** A box: the image of the course's container, not built yet or building. */
+export function EnvironmentImageIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark" width="32" height="32" viewBox="0 0 32 32">
+            <path d="M5 10 L16 4.5 L27 10 V22 L16 27.5 L5 22 Z" />
+            <path d="M5 10 L16 15.5 L27 10 M16 15.5 V27.5" />
+        </svg>
+    );
+}
+
+/** A quarter of a ring over the ring: the container starting, turning while it starts. */
+export function EnvironmentStartingIcon() {
+    return (
+        <svg aria-hidden="true" className="ide-mark ide-mark-turning" width="32" height="32" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="11" className="ide-mark-track" />
+            <path d="M16 5 A11 11 0 0 1 27 16" />
         </svg>
     );
 }

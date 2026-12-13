@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { chatPath, examples, Start } from './Start';
+import { examples, Start } from './Start';
 
 const markup = () => renderToStaticMarkup(<Start />);
 
@@ -19,18 +19,19 @@ describe('Start', () => {
         const html = markup();
         const label = html.match(/<label for="([^"]+)" class="visually-hidden">Что и зачем вы хотите изучить<\/label>/);
         expect(label).not.toBeNull();
-        const input = html.match(/<input[^>]*>/)?.[0] ?? '';
-        expect(input).toContain(`id="${label?.[1]}"`);
-        expect(input).toContain('type="text"');
-        expect(input).toContain('placeholder="Опишите, что и зачем хотите изучить"');
-        expect(input).toContain('value=""');
+        // A textarea of one line, which grows with its text, empty.
+        const input = html.match(/<textarea[^>]*>(.*?)<\/textarea>/);
+        expect(input?.[0]).toContain(`id="${label?.[1]}"`);
+        expect(input?.[0]).toContain('rows="1"');
+        expect(input?.[0]).toContain('placeholder="Опишите, что и зачем хотите изучить"');
+        expect(input?.[1]).toBe('');
     });
 
     it('sends the field by «Начать курс», a button of its form marked unavailable while the field is empty', () => {
         const html = markup();
         const form = html.match(/<form class="start-field">.*?<\/form>/)?.[0] ?? '';
         const send = form.match(/<button[^>]*aria-label="Начать курс"[^>]*>/)?.[0] ?? '';
-        expect(form).toContain('<input');
+        expect(form).toContain('<textarea');
         expect(send).toContain('type="submit"');
         expect(send).toContain('aria-disabled="true"');
         expect(send).not.toContain(' disabled');
@@ -38,11 +39,6 @@ describe('Start', () => {
 
     it('shows no failure before a request is sent', () => {
         expect(markup()).not.toContain('role="alert"');
-    });
-
-    it('opens the chat of a course at its path', () => {
-        expect(chatPath('2026-12-08-153012-k7f2')).toBe('/courses/2026-12-08-153012-k7f2');
-        expect(chatPath('a/b')).toBe('/courses/a%2Fb');
     });
 
     it('offers the three examples of the mockup as buttons, each with its full request', () => {

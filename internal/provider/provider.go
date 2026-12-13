@@ -30,16 +30,20 @@ type Provider interface {
 type Role string
 
 // The roles of a turn: the learner's, the tutor's, and gradus's, whose turn is the result of a
-// tool the tutor called.
+// tool the tutor called, or a text of gradus's own on the state of the course, such as the route.
 const (
 	Learner Role = "learner"
 	Tutor   Role = "tutor"
 	Gradus  Role = "gradus"
 )
 
+// TimeLayout is the layout in which the model is given the time of a turn, and every other time
+// gradus tells it of, such as that of a verdict (DECISIONS.md, entry 33).
+const TimeLayout = "2006-01-02 15:04 -07:00"
+
 // Turn is one turn of the conversation, with the time it was said: the model has no sense of time
 // of its own (entry 29). A turn is a text; or, the tutor's, a call of a tool, Tool; or, gradus's,
-// the result of one, Result. The id of a call of a tool in a turn is gradus's own, the same
+// the result of one, Result, or a text of gradus's own. The id of a call of a tool in a turn is gradus's own, the same
 // whichever provider made the call.
 type Turn struct {
 	By     Role
@@ -51,22 +55,30 @@ type Turn struct {
 
 // Request is the context of a call: the system prompt, the conversation in order, now, which
 // gives the model today's date, and the tools the model may call.
+//
+// Server is what an engine adds to the command of gradus's MCP server for this call: what the
+// server needs to build the same tools in its own process — the course's folder and the call
+// (entry 32). An API's loop runs the tools in gradus, and passes it over.
 type Request struct {
 	System string
 	Turns  []Turn
 	Now    time.Time
 	Tools  []Tool
+	Server []string
 }
 
 // Tool is a tool of gradus the model may call, described once by JSON Schema (entry 27): its name,
 // what it is for, and the schema of its input. Run is its result for an input, given at once: the
-// text the model is given, and whether the input was refused. It does nothing else, so a provider
-// may run it wherever the model's loop is.
+// text the model is given, and whether the input was refused. It runs in ctx, the call's — within
+// the call's time on an API, the request's of the engine in gradus's MCP server —, and what it
+// started, a command among them, ends with it. The tools of a request serve its call alone and
+// share its state (entry 32): Run may keep what a call of a tool did, so that a later call of the
+// same call of the model is checked against it. It is safe to run from several goroutines.
 type Tool struct {
 	Name        string
 	Description string
 	Schema      json.RawMessage
-	Run         func(input json.RawMessage) (text string, failed bool)
+	Run         func(ctx context.Context, input json.RawMessage) (text string, failed bool)
 }
 
 // Check says what a request lacks to be called with: a system prompt, a turn at least, and the

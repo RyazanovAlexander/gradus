@@ -47,7 +47,7 @@ func newTutorIn(t *testing.T, ctx context.Context, store *course.Store, p provid
 func courses(t *testing.T) (http.Handler, *course.Store) {
 	t.Helper()
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	return Handler(tu), tu.Store()
+	return Handler(tu, testEnv(), testIDE()), tu.Store()
 }
 
 // post sends the body to /api/courses as the page of gradus does, with the headers given on top.
@@ -138,7 +138,7 @@ func TestACourseIsReadWithItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID), "text/html; charset=utf-8")
+	page := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/chat"), "text/html; charset=utf-8")
 	if !bytes.Equal(page, want) {
 		t.Error("the page of the course's chat is not the page of the build")
 	}
@@ -155,10 +155,15 @@ func TestACourseThatIsNotThereIsNotFound(t *testing.T) {
 		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+id); response.StatusCode != http.StatusNotFound {
 			t.Errorf("GET /courses/%s is %d, want 404", id, response.StatusCode)
 		}
+		for _, path := range []string{"/api/courses/" + id + "/route", "/courses/" + id + "/chat"} {
+			if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
+				t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
+			}
+		}
 	}
 }
 
-func TestACourseWhoseJournalIsBrokenStillHasItsPage(t *testing.T) {
+func TestACourseWhoseJournalIsBrokenOpensItsChat(t *testing.T) {
 	handler, store := courses(t)
 	created, err := store.Create("Go")
 	if err != nil {
@@ -173,7 +178,9 @@ func TestACourseWhoseJournalIsBrokenStillHasItsPage(t *testing.T) {
 	if !strings.Contains(failure.Error, "line 1") {
 		t.Errorf("the error is %q, want it to name the line", failure.Error)
 	}
-	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID), "text/html; charset=utf-8")
+	opensChat(t, handler, created.ID)
+	_ = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses/"+created.ID+"/chat"), "text/html; charset=utf-8")
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/route"), http.StatusInternalServerError, &failure)
 }
 
 func TestARequestThatIsNotOneIsRefused(t *testing.T) {
@@ -233,7 +240,7 @@ func TestAFaultOfTheDiskIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	var failure struct{ Error string }
-	handler := Handler(newTutorIn(t, context.Background(), course.NewStore(dir), &fake.Provider{}))
+	handler := Handler(newTutorIn(t, context.Background(), course.NewStore(dir), &fake.Provider{}), testEnv(), testIDE())
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusInternalServerError, &failure)
 	if !strings.Contains(failure.Error, "folder of courses") {
 		t.Errorf("the error is %q", failure.Error)
@@ -275,7 +282,7 @@ func ended(t *testing.T, tu *tutor.Tutor, id string, call int64) {
 
 func TestAMessageIsSentToTheTutor(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: []provider.Event{provider.Message{Text: "Привет"}}})
-	handler := Handler(tu)
+	handler := Handler(tu, testEnv(), testIDE())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)
@@ -292,7 +299,7 @@ func TestAMessageThatIsNotOneIsRefused(t *testing.T) {
 	hold := make(chan struct{})
 	ctx, cancel := context.WithCancel(context.Background())
 	tu := newTutor(t, ctx, &fake.Provider{Hold: hold})
-	handler := Handler(tu)
+	handler := Handler(tu, testEnv(), testIDE())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -347,4 +354,58 @@ func TestAMessageThatIsNotOneIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer(t, message(t, handler, created.ID, `{"text": "Ещё"}`, nil), http.StatusServiceUnavailable, &failure)
+}
+
+func TestTheCoursesAreListedWithTheirPage(t *testing.T) {
+	handler, store := courses(t)
+	var got []course.Listed
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusOK, &got)
+	if got == nil || len(got) != 0 {
+		t.Errorf("GET /api/courses with no course is %#v, want an empty list", got)
+	}
+
+	first, err := store.Create("Профилирование")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := store.Create("Go с нуля")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusOK, &got)
+	// The order is the store's, and its tests hold it: two courses made at once may be changed in
+	// the same millisecond.
+	names := map[string]string{}
+	for _, each := range got {
+		if each.Routed || each.Broken || each.Changed.IsZero() {
+			t.Errorf("listed %+v, want a course read whole, with no route", each)
+		}
+		names[each.ID] = each.Name
+	}
+	if len(got) != 2 || names[first.ID] != "Профилирование" || names[second.ID] != "Go с нуля" {
+		t.Errorf("GET /api/courses is %+v, want the two courses", got)
+	}
+
+	want, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/courses"), "text/html; charset=utf-8"); !bytes.Equal(body, want) {
+		t.Errorf("/courses is not the page of the build:\n%s", body)
+	}
+}
+
+func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
+	handler, store := courses(t)
+	if err := os.MkdirAll(filepath.Dir(store.Dir()), journal.DirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.Dir(), nil, journal.FileMode); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusInternalServerError, &got)
+	if got["error"] == "" {
+		t.Errorf("the answer is %v, want what failed", got)
+	}
 }

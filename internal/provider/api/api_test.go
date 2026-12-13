@@ -213,7 +213,7 @@ func TestAFailureWithAResponseIsAFailure(t *testing.T) {
 func TestTheSystemPromptSaysTheDateAndTheTimes(t *testing.T) {
 	now := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
 	got := System(provider.Request{System: "You are the tutor.", Now: now})
-	want := "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written."
+	want := "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."
 	if got != want {
 		t.Errorf("the system prompt is %q", got)
 	}
@@ -334,5 +334,19 @@ func TestLinesEndByCROrLFOrBoth(t *testing.T) {
 	})
 	if err != nil || !reflect.DeepEqual(got, []event{{"", "a"}, {"", "b"}}) {
 		t.Errorf("events read a byte at a time %q, %v", got, err)
+	}
+}
+
+func TestATextOfGradusIsTheUsersAndSaysItIsGradus(t *testing.T) {
+	at := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	turns := []provider.Turn{
+		{By: provider.Learner, At: at, Text: "Подтверждаю цель"},
+		{By: provider.Gradus, At: at, Text: "The route of the course, as it stands: it has no node yet."},
+	}
+	want := []Message{
+		{Role: User, Text: "2026-12-08 15:00 +00:00\nПодтверждаю цель\n\n[gradus]\n2026-12-08 15:00 +00:00\nThe route of the course, as it stands: it has no node yet."},
+	}
+	if got := Conversation(turns); !reflect.DeepEqual(got, want) {
+		t.Errorf("the messages are\n%+v\nwant\n%+v", got, want)
 	}
 }

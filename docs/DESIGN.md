@@ -12,14 +12,26 @@ Later the same day the owner agreed an interface mockup,
 [draft/mockup/](../draft/mockup/README.md), and decided with it things this
 document did not hold. On 2026-12-07 it took in what the first screen
 needs: the frame of the interface, the start screen as the first screen and a
-request that is a subject and a goal (entry 25 of the decision log); entry
-24 put the IDE of a lesson in an iframe beside the chat. On 2026-12-08 it
+request that is a subject and a goal (entry 25 of the decision log). On
+2026-12-08 it
 took in what the first conversation with the tutor needs: a course as a
 folder with its journal (entry 28), and the course's chat — what calls the
 model, the widgets, the goal confirmed as the course's finish, the contract
-of a call there (entry 29). It does not hold yet: kits, a container, the IDE
-as part of a kit in place of the learner's own editor, the route as the
-whole graph. The mockup's README lists the places
+of a call there (entry 29), and where code runs: on the learner's machine,
+the model's commands in a sandbox of the OS, the learner's code written in
+their own editor — no kit's container and no IDE in the browser (entry 31),
+and the route and the lesson: the graph the model builds from the goal and
+changes by its tool, the lesson, «Проверить» and «Пропустить», and the
+verdict with its mark (entry 32). On 2026-12-09 it took in how a course of
+many lessons is given to the model, and the date of a node (entry 33), and
+the finish: proposed by the model, confirmed by the learner, blocked by no
+state of the nodes (entry 34). The same day it took in the lesson in
+code-server, the IDE in the browser, on the lesson's page, from a container
+of the course that gradus builds on the learner's machine and that is also
+the boundary of the model's commands, in place of the learner's own editor
+and the sandbox of the OS (entry 35); the image, the container, the
+model's commands in it and the lesson's screen with the IDE are built. It
+does not hold yet: more than one kit. The mockup's README lists the places
 found where this document differs from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
 is not built from.
@@ -47,8 +59,9 @@ code: the same engine should later teach other subjects.
 1. **Nothing is written in advance.** Theory, tasks and checks are generated on
    the fly for the specific learner. There is no static lesson plan.
 2. **The learner does the work by hand.** The LLM is a mentor, not an executor.
-3. **The LLM builds the course.** A base skill graph exists, but the LLM
-   restructures it as it learns what the learner can do. Code does not impose
+3. **The LLM builds the course.** The LLM builds the skill graph from the
+   learner's goal and restructures it as it learns what the learner can do;
+   no base graph is written as data (entry 32). Code does not impose
    pedagogical rules on the model (no fixed repetition schedule, no fixed task
    format).
 4. **Bet on models improving.** LLM mistakes are tolerated today. The harness
@@ -56,27 +69,40 @@ code: the same engine should later teach other subjects.
 5. **Local and single-user.** Everything runs on the learner's machine. The only
    thing that leaves it is the call to the model the learner chose: through
    their own Claude Code or Codex under their subscription, or through an API
-   with their key; a local model leaves nothing. gradus never handles the
+   with their key; a local model leaves nothing. One written exception: the
+   build of the course's image, once, fetches programs, not the learner's
+   data (entry 35). gradus never handles the
    credentials of the learner's engines. There is no server.
 
 ## Core loop
 
 A course begins in its chat (entries 28 and 29 of the decision log): the
 tutor answers the request, asks what it needs through widgets, and drafts the
-goal, which the learner confirms. The loop below runs once the course has a
-route; it stands as it was before the interface mockup.
+goal, which the learner confirms. The confirmed goal calls the model, which
+builds the route to it: the whole graph to the finish, its far part as large
+topics (entry 32 of the decision log). The loop below runs once the course
+has a route.
 
-1. The LLM picks a node of the graph and produces a short piece of theory and a
-   task.
-2. The learner solves the task in their own editor. The LLM is not called while
+1. The LLM picks a node of the graph and opens a lesson on it: a short piece
+   of theory and a task, whose files it writes into a folder of the lesson in
+   `workspace/`.
+2. The learner solves the task in code-server, the IDE in the browser on the
+   lesson's page (entry 35 of the decision log). The LLM is not called while
    they work.
-3. The learner presses a button in the interface. The LLM decides how to
-   verify the solution, based on the teacher prompt or on what the learner
-   asked for, and gives a verdict.
+3. The learner presses «Проверить». gradus records the files of the lesson's
+   folder, and the LLM decides how to verify the solution, based on the
+   teacher prompt or on what the learner asked for — running it where it
+   can — and gives a verdict marked `executed` or `judged` (entry 32).
 4. The LLM updates its picture of the learner's skills and reshapes the graph
    toward the learner's goal: it compresses the route when things are easy,
    and adds intermediate or side nodes when things are hard or when the
    learner asked a question.
+5. When the LLM judges the goal reached, it proposes the finish, a card of
+   the chat, and the learner confirms it (entry 34). gradus blocks no finish
+   by the state of the nodes: the finish shows what is proven by doing, what
+   was judged by eye, what rests on the learner's word and what is still
+   ahead. The course stays
+   open after it: lessons go on, and a new goal confirmed changes the route.
 
 Triggers for an LLM call:
 
@@ -85,11 +111,17 @@ Triggers for an LLM call:
 - The learner sent a message in the course's chat; a ready reply and a
   question or "stuck" are messages (entry 29).
 - The learner sent a widget, or sent it again (entry 29).
-- The learner finished a task ("Check") or skips it ("Skip"); with the
-  lesson, in question since the interface mockup.
+- The learner confirmed the goal, «Подтвердить и построить маршрут»: the
+  model builds the route (entry 32).
+- The learner asks for a lesson, «Продолжить урок», while none is open
+  (entry 32).
+- The learner finished a task, «Проверить», or skips it, «Пропустить»
+  (entry 32). What a skip means is the model's.
 
-The goal confirmed is recorded and calls nothing until the course has a
-route. The LLM is never called on file save or on a timer.
+A question in a lesson is a message of the chat, and so is "I know this",
+which the model marks «со слов» or checks by a short lesson (entry 34). The
+finish confirmed calls no model. The LLM is never called on file save or on
+a timer.
 
 ## Architecture
 
@@ -99,8 +131,8 @@ default, or through an API (entry 27 of the decision log).
 
 ```
 1 · Learner
-    Web interface (localhost)            Editor (any)
-    pages under a rail of icons          the learner edits files in workspace/
+    Web interface (localhost)            IDE: code-server, in an iframe of
+    pages under a rail of icons          the lesson's page, under /ide/
         |
         |  buttons down, SSE up
         v
@@ -111,15 +143,23 @@ default, or through an API (entry 27 of the decision log).
                                       v                              part off the machine)
 3 · Tools and context
     State writes                 Context assembly          Execution and files
-    verdict, graph_ops, lesson   teacher prompt, state,    run, read_file, write_file
-        |                        journal, solution             |
-        |  append                     ^                        |  executes
-        v                             |  reads                 v
+    give_verdict, change_route,  teacher prompt, route,    run, read_file, write_file
+    start_lesson, widgets        journal, solution             |
+        |                             ^                        |
+        |  append                     |  reads                 |  executes: docker
+        v                             |                        v  exec in the container
 4 · Disk: state/ and workspace/ in the folder of each course; teacher/ in the binary
-    state/                       teacher/                  workspace/ and toolchain
-    journal.jsonl, graph.json,   prompt.md, teacher.yaml   task, tests, solution
-    lesson.md                                              go test -race, go vet
+    state/                       teacher/                  workspace/, mounted into
+    journal.jsonl; projections   prompt.md, teacher.yaml   the container, no network:
+    rebuilt from it in memory                              a folder for each lesson;
+                                                           go test -race, go vet
 ```
+
+The IDE and its container are entry 35's: the image and its build
+(`internal/image`) and the course's container with the bridge of `/ide/`
+(`internal/container`) are built, the model's commands run in that
+container, and the lesson's screen holds the IDE, where the learner edits
+`workspace/`.
 
 The agent loop is the only place where the model runs.
 
@@ -129,6 +169,14 @@ The agent loop is the only place where the model runs.
   browser under a rail of icons with tooltips, which opens into a panel. The
   first page is the start screen, whose one field asks what the learner wants
   to learn and why (entry 25 of the decision log).
+- **«Мои курсы»** (entries 25 and 26 of the decision log): the list of the
+  courses at `/courses`, a card for each, those changed last first; a card
+  says where the course is — its goal still settled in the chat, its route
+  before the first lesson, the node of its open lesson, or the next lesson
+  to come — and opens the course where it opens.
+  «Новый курс» leads to the start screen while there is no dialog. The
+  panel's «Недавние» holds the same courses. With no course the page says
+  what a course is.
 - **The course's chat** (entry 29 of the decision log): one column of
   messages under the course's name and a field at the bottom. The tutor's
   answer comes in a stream, and the tutor asks through widgets, cards in the
@@ -136,17 +184,59 @@ The agent loop is the only place where the model runs.
   the field, and «Цель курса», the draft of the goal the learner confirms. A
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM.
-- **The lesson and the route**, as they stood before the interface mockup,
-  which puts them in question
-  ([draft/mockup/README.md](../draft/mockup/README.md), "Where the documents
-  differ"): tabs, Lesson (theory and task) and Route, next to the editor, and
-  the buttons Check and Skip, which call the LLM. The Dialog tab and the
-  button Question / stuck are the chat above.
-- **Route, not the full graph.** The interface shows what is done, the
-  current node, the next two or three nodes and the queue of side branches.
-  The far future will be rebuilt anyway, so it is not drawn.
-- **Editor**: any. The learner edits files in the course's `workspace/`.
-  There is no editor extension.
+- **The course's page** (entry 32 of the decision log): a course with a
+  route opens it. It shows the goal, the lesson to continue with
+  «Продолжить урок», and the route: the whole graph to the finish, the far
+  part as large topics the model splits when the learner comes near, so the
+  far future is drawn without a precision it lacks. A node shows its state:
+  current or ahead, added after a gap or a question, a large topic, and what
+  is known — «со слов», «проверено на глаз», «подтверждено делом». The page
+  is at `/courses/{id}`, the chat at `/courses/{id}/chat`; a link leads from
+  each to the other, and the chat opens the page once the first route is
+  built. The graph runs from top to bottom by a rule that places each node
+  under the first it builds on.
+- **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
+  with the IDE, code-server of the course's container, in an iframe of
+  `/ide/{id}/` that takes the whole main area, edge to edge, beside the
+  course's one chat from the lesson on, where the card of the lesson holds
+  its theory, its task and the buttons «Проверить» and «Пропустить», which
+  call the LLM, and where a question is a message. Nothing stands beside the
+  IDE: its explorer and its terminal show the lesson's files and the
+  learner's runs; the verdict is a card of the chat — «Верно» or «Неверно»,
+  and whether it was reached by running or by eye, with the runs it rests
+  on. «Продолжить урок» of the course's page leads to it, and with no lesson
+  open asks the LLM for one first. Until the IDE runs, and once it has
+  fallen, a card of its state takes its place, with the chat working beside
+  it, so that the lesson's page opens without the IDE: Docker missing or out
+  of the learner's reach, with «Проверить снова»; the image not built — what
+  the course's environment is, how long its build takes, how much it
+  downloads and from where —, with «Собрать среду», the learner's action and
+  the only way the image is built; the image building, its step, its time
+  and its last lines; failed, with «Собрать снова»; the container starting;
+  the container fallen, with its code of exit and «Перезапустить». The page
+  starts the container itself once the image is built (entries 32 and 35,
+  "Decided since … by the frame of the lesson", and entry 35, "What the
+  lesson's screen chose"). Built as the mockup's boards draw it, with the
+  departures `draft/mockup/README.md` lists; the words that promise the IDE,
+  «практика в IDE» of «Мои курсы» with no course, are the mockup's again
+  (entries 26 and 35).
+- **Editor**: code-server, Coder's server of VS Code in the browser, with
+  the Go extension `golang.Go` and gopls (entry 35 of the decision log). It
+  runs in a container of the course, which holds it and the subject's
+  toolchain and nothing of gradus or of an engine, with no network, as the
+  learner's uid, with `workspace/` and gradus's cache mounted and nothing of
+  the learner's home. gradus serves it under `/ide/` of its own origin,
+  through `docker exec` to code-server's socket in the container, and
+  checks `Host` and, on an upgrade to a WebSocket, `Origin`; no site but
+  gradus may frame it (`frame-ancestors 'self'`). The lesson's
+  page starts the course's container (`POST /api/courses/{id}/ide`), which
+  stays while a page of the course is open — a stream of its events — and
+  stops a minute after the last one goes, and when gradus stops; its state,
+  from the image's build to the container starting, running or fallen, is
+  given at that address and in the stream of the course's events. Its
+  terminal is the learner's own, inside the same boundary; Copilot is cut
+  out of the image and its AI features are off. It is the only editor: the
+  learner's own is neither a choice nor a fallback.
 - For subjects without code, the interface also holds the working area (a
   text editor).
 
@@ -170,7 +260,9 @@ The agent loop is the only place where the model runs.
   engine — the learner's Claude Code by default, or the learner's Codex —
   started one process per call, locked to gradus's tools, which
   it reaches through gradus's MCP server — gradus itself, which the engine
-  starts as `gradus mcp` over stdio; or an API adapter on
+  starts as `gradus mcp -course DIR -call N` over stdio, with the course's
+  folder and the call, whose journal up to the call's start
+  it reads for the state its tools check (entry 32); or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
   llama.cpp) or Anthropic's messages. The learner chooses by flags —
   `-provider`, `-base-url`, `-model` — with the key of an API in
@@ -182,43 +274,104 @@ The agent loop is the only place where the model runs.
   prompt, current state, journal, the learner's solution. In the course's
   chat: the teacher prompt as the system prompt, the course's journal, whole
   and in order, as a conversation, with the time of each entry, and today's
-  date; nothing else (entry 29 of the decision log).
-- **Execution and files**: `run`, `read_file`, `write_file`. `run` accepts only
-  the commands listed in `teacher.yaml`; `write_file` writes only inside
-  the course's `workspace/` **(proposed)**. Without a container the model
-  executes commands directly on the learner's machine, so this is a safety
-  boundary, not a pedagogical one. The chat has none of them.
+  date; nothing else (entry 29 of the decision log). Once the course has a
+  goal, also the route as it stands, after the journal, the last verdict
+  on each node with its time and the node of the open lesson marked, and
+  the open lesson; and the learner's solution as the files of the lesson's
+  folder that «Проверить» recorded, within its bounds (entries 32 and 33).
+  Once the course has lessons, the journal is given shortened, always and
+  by the count of lessons of the projection of the lessons, the same for
+  every provider, while the journal itself does not change (entry 33): the
+  course's opening and the current lesson whole; the three lessons before
+  it without their raw evidence — a snapshot by paths and sizes, the files
+  written and read and the output of runs left out, each said by a mark of
+  gradus's, the theory and the task left out —; each older lesson as one
+  line of gradus's — its node, title, folder and the paths of its files,
+  verdicts with their marks and dates, how it closed, its changes of the
+  route by their keys and reasons —, followed by the learner's messages
+  and answers in the lesson. The learner's words, and a draft of the goal
+  the learner confirmed, are given whole in every lesson. What the model
+  and gradus write is held to 150 thousand characters for a course of 30
+  lessons, and each lesson more adds at most 1,000; the learner's words are
+  not counted in it.
+- **Execution and files**: `run`, `read_file`, `write_file`, given once the
+  goal is confirmed (entry 32). `run` takes a list of arguments, not a line
+  of a shell, and accepts only
+  the commands listed in `teacher.yaml`, with a limit of time; `write_file`
+  and `read_file` reach only inside the course's `workspace/`. The model's
+  commands run in the course's container, by `docker exec`, as the
+  learner's uid and with `umask 022`, and their limit of time is enforced
+  inside it, since a `docker exec` killed on the machine leaves its command
+  running: the container is their boundary — no network, no capability,
+  `no-new-privileges`, a read-only root, only `workspace/`, gradus's cache
+  and its own temporary folders writable, nothing of the learner's home
+  (entry 35 of the decision log). `write_file` refuses paths under
+  `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
+  on. A command starts the course's container if it does not run, and holds
+  it while it runs, as an open page does; with no container to run in — no
+  Docker, the image not built, a container that crashed — `run` refuses,
+  saying why. In an API's loop `run` reaches the container in gradus itself;
+  in `gradus mcp`, which an engine starts, it asks gradus's own API,
+  `/api/courses/{id}/run`, which checks the command again. The list names
+  the start of each command, its flags and whether paths follow, and the
+  program is the container's toolchain. The allowlist alone would not hold:
+  `go test` runs the code the model wrote. `write_file` writes only in the
+  folder of the lesson open when it writes — one the same call may have
+  opened —, and with none open it writes nothing; `start_lesson` makes a
+  new folder, never one that holds or lies inside an earlier lesson's.
+  This is a safety boundary, not a pedagogical one. The chat has none of
+  them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
-  29); with the route and the lesson, `verdict`, `graph_ops`, `lesson`. What
+  29); with the route and the lesson, `change_route`, `start_lesson` and
+  `give_verdict` (entry 32); at the finish, `propose_finish` (entry 34). What
   the model gives beyond its words to the learner goes only through tool
   calls, not through free-form JSON; each tool is described once, by JSON
   Schema (entry 27). A widget's tool returns at once; the learner's answer
   comes with the next call. The chat's tools — `ask_scale`, `ask_choice`,
   `ask_text`, `offer_replies` and `draft_goal` —, their schemas and the
-  entries they make are in entry 29.
+  entries they make are in entry 29; those of the route and the lesson, in
+  entry 32; that of the finish, in entry 34.
 
 ### Layer 4 · Disk
 
 - `teacher/` — the "teacher" is a folder of the repository, embedded into the
   binary (entry 9 of the decision log): `prompt.md` and `teacher.yaml`
-  (allowed commands, paths) **(proposed for `teacher.yaml`)**. Today
+  (allowed commands, paths; entries 14 and 31). Today
   `prompt.md` is the system prompt of a course's chat, the same for every
-  subject: until the goal is confirmed no kit is chosen. A subject's base
-  graph, practices and how to verify come with the kit, in question since
-  the interface mockup.
+  subject: until the goal is confirmed no kit is chosen. Once it is, the
+  prompt adds the part of the route and the lesson, `route.md`, and the
+  subject's part, `go.md` (entries 9 and 32). A subject's
+  practices and how to verify come with the kit, and its prompt may suggest
+  a graph in words, but no base graph is kept as data: a folder like
+  `teacher/`, not an image (entry 31); more than one kit is still open.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:
   - `state/` — `journal.jsonl` (append-only log of everything that happened
-    in the course), `graph.json` and `lesson.md` (projections the interface
-    renders);
-  - `workspace/` — the current task: statement, tests, the learner's
-    solution. A course has it once it has a task.
-- The subject's toolchain is installed on the machine (for Go: `go test -race`,
-  `go vet`).
+    in the course); its projections, such as the graph, are rebuilt from it
+    in memory each time they are read, and no file holds them yet (entry 32);
+  - `workspace/` — a folder for each lesson, named by the model: statement,
+    tests, the learner's solution. The next lesson writes a folder of its
+    own, and gradus deletes nothing here (entry 32). A course has it once it
+    has a task.
+- The subject's toolchain is in the course's container (entry 35 of the
+  decision log), from an image gradus builds on the learner's machine, once,
+  on the learner's explicit action, from a Dockerfile in the binary, for the
+  learner's uid: the base `codercom/code-server` by tag and digest, Go's
+  archive by version and sha256, `golang.Go` from Open VSX by sha256, gopls
+  at an exact version, and Debian's `gcc` and `libc6-dev`, which `go test
+  -race` needs, from a snapshot of Debian's archive at exact versions. The
+  build alone reaches the network, for those programs; no image is pulled
+  ready and gradus releases none. Its builds and module cache go to a
+  volume of Docker's that gradus names by the learner's uid; the home of
+  the container, with the IDE's own state, is a tmpfs, lost when the
+  container stops. The learner needs no toolchain on the machine; gradus's
+  cache of entry 31 on the machine, `~/.cache/gradus`, is no longer used
+  and may be deleted. A task of Go uses the standard library alone for now:
+  the commands download no module (entry 32).
 
-## State **(proposed, except that state lives in files and the journal, entry 28)**
+## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
 
 - **The journal is the source of truth**, one for each course, only appended
   to (entry 28 of the decision log). It stores raw evidence: the learner's
@@ -230,20 +383,47 @@ The agent loop is the only place where the model runs.
   from it.
   Mastery scores are derived from it. A better
   model can later re-evaluate the whole history, which makes today's LLM
-  mistakes reversible.
-- **The graph is a projection of the journal.** The model does not return a new
-  graph. It emits operations (`add_node`, `skip`, `reorder`,
-  `adjust_difficulty`) with a reason; code applies them and appends them to the
-  log. The model restructures freely, and it stays possible to see why the
-  learner ended up at a node and to roll back.
+  mistakes reversible. A last line cut off by a crash is set aside, never
+  cut away: gradus ends it and appends an entry of its own that names it
+  (entry 30).
+- **The graph is a projection of the journal** (entry 32). The model does not
+  return a new graph. It changes it by one tool, `change_route`, whose call
+  adds, changes, removes nodes and marks them «со слов», with a reason; gradus
+  checks the graph it leaves — keys, no cycle, bounds — and applies the
+  change whole or not at all, and the journal records the call as every call
+  of a tool. The model restructures freely, and it stays possible to see why
+  the learner ended up at a node and to roll back.
+- **The state of a node** is derived from the journal: current or ahead,
+  added from another node, a large topic, and what is known, which the last
+  verdict on the node sets — «подтверждено делом» by a verdict «верно»
+  reached by running, «проверено на глаз» by one reached by judging — and,
+  with no verdict, the model's mark «со слов» (entry 32).
 - **Each verdict records how it was reached**: `executed` (tests or commands
-  ran) or `judged` (the model assessed the text). Judged verdicts are the ones
-  to trust less and to re-evaluate later.
-- **Each node carries the date of its last successful use**, passed into the
-  context. This is data, not a rule: the model has no sense of time, and
-  without the date it cannot decide whether something needs revisiting.
+  ran) or `judged` (the model assessed the text). The mark is gradus's: a
+  verdict that names runs of the same call, which ran within the boundary of
+  execution — the course's container (entry 35) —, is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
+  later. The result of a verdict names the folder of its lesson, which is
+  that lesson's alone: the verdict is read on that lesson whatever the order
+  in which the provider gave the results of one call (entry 32).
+- **Each node carries the date of its last verdict**, of either kind, given
+  with that verdict in the route of the context, `verdict: {passed, mark,
+  at}` (entries 11 and 33): whether and how the node was last confirmed, and
+  when. A mark `said`, a skip and a lesson opened do not change it. The date
+  is read from the journal alone: a verdict given in the call under way has
+  none until its result is written. This is data, not a rule: the model has
+  no sense of time, and without the date it cannot decide whether something
+  needs revisiting.
+- **The finish is a projection of the journal too** (entry 34): the model's
+  proposal is a call of the tool `propose_finish`, the learner's
+  confirmation the entry `finish.confirmed`, and the course is at its finish
+  when its latest confirmation comes after its latest goal confirmed. What
+  is known of the nodes at the finish is the route's projection up to the
+  confirmation. The finish locks nothing.
 - **Intermediate test runs are logged locally without calling the LLM**, so the
-  model can tell "solved first try" from "solved on the fifteenth attempt".
+  model can tell "solved first try" from "solved on the fifteenth attempt"
+  **(deferred, entry 13)**: the learner runs tests in their own terminal,
+  which gradus does not see; meanwhile each «Проверить», with its snapshot
+  and verdict, is the signal.
 
 ## Verification
 
@@ -252,8 +432,18 @@ The LLM decides how to verify. Three things make that work:
 1. An execution tool, so the model can run `go test -race`, an SQL query or a
    script itself.
 2. A line in the teacher prompt: if the answer can be checked by execution,
-   execute it instead of judging the text **(proposed)**.
-3. The `executed` / `judged` mark on each verdict **(proposed)**.
+   execute it instead of judging the text (entries 6 and 32).
+3. The `executed` / `judged` mark on each verdict, set by gradus: the verdict,
+   `give_verdict {passed, runs}`, names the ids of the runs it rests on, and
+   is `executed` when they are runs of the same call that ran within the
+   boundary of execution in the lesson's folder (entries 6 and 32). Only a
+   verdict «верно» reached by running makes a node «подтверждено делом».
+
+Where `run` refuses — no container to run in: Docker missing, the image not
+built or building, a container that crashed (entry 35) — the model is told
+why, and a verdict it gives is `judged`. What «Проверить» does while there is
+no container stays open («Open questions», 7): today it calls the model as
+it does with one.
 
 Where nothing can be executed (history, philosophy), nobody verifies the model
 and its mistakes are accepted. The cheap mitigation is asking the model for
@@ -264,30 +454,51 @@ sources the learner can spot-check.
 There is no fixed repetition schedule. In hierarchical subjects, later skills
 depend on earlier ones, so earlier material is revisited naturally. Explicit
 repetition happens when the LLM decides it is needed or when the learner asks.
+To decide it, the model is given the date of each node's last verdict with
+the route (entry 33), and the prompt adds no rule of repetition.
 
-## Stack **(proposed but for the frontend, the agent loop and the LLM client)**
+## Stack **(proposed but for the frontend, the IDE, the agent loop, the LLM client, execution and the teacher)**
 
 | Layer | Choice | Alternative and when it is better |
 |---|---|---|
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
-| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; the IDE of a lesson in an iframe beside the chat | — |
+| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
-| Model output | **Decided for the chat, entry 29:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; later `verdict`, `graph_ops`, `lesson` | Free-form JSON with parsing: more fragile and provider-dependent |
-| Execution | `os/exec` with a timeout and a command allowlist from the teacher config | A container, once third-party teachers appear |
-| State | Files: `journal.jsonl` and JSON projections | SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
-| Teacher | `prompt.md` and `teacher.yaml` | — |
+| Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
+| Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
+| State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
+| Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |
 
 ## Development environment
 
 The project itself is developed in a dev container (`.devcontainer/`): Go,
 Node, the tools of the checks, the browser the interface is tested in and
-compared with the interface mockup in (entries 24 and 26 of the decision log), gopls, Claude Code and the GitHub CLI at pinned
-versions. It is the
-developer's environment, not part of the product: a learner needs no
-container. When gradus runs inside it, the container is the learner's machine
-and its Go is the subject's toolchain.
+compared with the interface mockup in (entries 24 and 26 of the decision
+log), gopls, Claude Code, the GitHub CLI and Docker at pinned versions. It is
+the developer's environment, not part of the product: a learner needs no dev
+container. When gradus runs inside it, the dev container is the learner's
+machine: gradus builds the image of a course's container and starts the
+container through the dev container's own Docker, below, and the lesson's
+IDE and the model's commands run there (entry 35).
+
+The container of a course was probed there on 2026-12-09, as entry 35
+records: the image built, the container with no network as the learner's
+uid, the bridge of `/ide/`, the iframe in Chromium through Playwright, `go
+test -race` inside, and what it reaches, by `tools/hostlog/` and `strace`
+on the daemon. Its tests need the dev container's Docker, and CI a job with
+Docker of its own.
+
+Docker in Docker (entry 19, amended by entry 35): the container
+runs a Docker daemon of its own — Docker's static release and the buildx
+plugin, at pinned versions with their sums —, privileged, started by
+`.devcontainer/dockerd.sh` each time the container starts, with its images
+and containers in a volume of their own on `/var/lib/docker`; `vscode`
+reaches it through the group `docker`. It is there to build and test the
+container of a course where gradus is developed. A privileged container with
+`sudo` is root on the host for whatever runs in it.
 
 CI runs the checks inside the stage of the same image that holds their tools.
 How quality is held — the checks, CI, the review that ends every task — is
@@ -301,7 +512,13 @@ off; a done task moves to an archive under `docs/plan/`.
 ## Out of scope for now
 
 - A server, multiple users, a catalog of teachers with an orchestrator.
-- Teacher Docker images or teacher dev containers.
+- A kit's container with gradus and the engines in it, teacher dev
+  containers, an image released by gradus to a registry: entries 31 and 35
+  reject them. The container of a course (entry 35) holds code-server and
+  the subject's toolchain alone, from an image built on the learner's
+  machine.
+- Docker Desktop on macOS, Podman and Windows with Docker: not checked, and
+  Windows not decided (entry 35).
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 
@@ -320,27 +537,52 @@ off; a done task moves to an archive under `docs/plan/`.
    knows. Decided on 2026-12-08, entry 29 of the decision log: the model finds
    it out in the chat, through widgets, and gradus fixes no method. A
    proposal was made (two or three free-text questions, then two to four
-   diagnostic tasks by binary search over the base graph, with everything
-   below the found level marked "presumed mastered"); it is not built into
-   code, and the model may still choose it.
+   diagnostic tasks by binary search over a base graph, which entry 32 has
+   since dropped, with everything below the found level marked "presumed
+   mastered"); it is not built into code, and the model may still choose it.
 5. **The LLM call contract.** Exactly what goes into the context, the tool
    schemas, and what the model returns. Its frame is entry 27: tools
    described once by JSON Schema, for every provider; the context put
    together from the journal for every call; nothing only one provider has.
    For the course's chat, entry 29 decides what goes into the context, which
    tools there are, what the model returns and what the journal records,
-   and, since, the names and schemas of the tools. Still open: how a journal
-   longer than the model's context is cut, and the contract of the route and
-   the lesson.
+   and, since, the names and schemas of the tools. For the route and the
+   lesson, entry 32 decides the same: the tools, the triggers, the context
+   and the verdict, and that a task uses the standard library alone while
+   the commands download nothing (entries 31 and 35). How a journal longer than the
+   model's context is cut was decided on 2026-12-09, entry 33: always and by
+   the count of lessons, the current lesson whole, the three before it
+   without their raw evidence, each older one as a line, within a bound of
+   gradus's own; the journal itself does not change. A summary of a lesson
+   written by the model, and the size of a call in tokens, are not decided.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first
    screen (entry 25 of the decision log); sending its request creates a
    course and opens its chat, and the dialog «Новый курс» does the same with
    a name and context (entry 28). The widgets are decided by entry 29. Open
-   are the button of a kit in «Наборы», a course deleted or archived, the way
-   from a course's page back to its chat, the mark of where a fact came from
-   on a node of the route, context, more than one kit, the server of the IDE
-   in the browser, the image, and what is not drawn. Each with its options is in
-   [draft/mockup/README.md](../draft/mockup/README.md), "What is open". Which
-   comes first, speed or proof, is entry 22 of the decision log.
+   are the button of a kit in «Наборы», a course deleted or archived,
+   context, more than one kit, and what is not drawn. Entry 31 decided the
+   IDE and the image: none, the learner's own editor; entry 35 decided
+   otherwise on 2026-12-09: code-server in the browser, on the lesson's
+   page, in a container of the course built on the learner's machine, which
+   is also the boundary of the model's commands. How the lesson's page holds
+   the IDE, and its states — Docker missing or out of reach, the image not
+   built, building or failed, the container starting or fallen —, is drawn
+   in the mockup and agreed by the owner on 2026-12-09, and built on
+   2026-12-10, with the departures it lists:
+   [draft/mockup/README.md](../draft/mockup/README.md), "The lesson with the
+   IDE". Open with it: whether a build of the image may be cancelled, and
+   what becomes of one when the learner leaves the page; what «Проверить»
+   does while there is no container — no Docker, no image, a build running
+   —, since the model's commands run in it, while the chat and the lesson's
+   card work beside the IDE's state. Entry 32 decides the mark of where a fact came from
+   on a node of the route, and the way from a course's page back to its chat. Each
+   with its options is in [draft/mockup/README.md](../draft/mockup/README.md),
+   "What is open". Which
+   comes first, speed or proof, entry 22 of the decision log, was decided
+   on 2026-12-09 by entry 34, with the finish: the model's, by the goal, and
+   the finish shows what is proven; how the finish looks is drawn in the
+   mockup and agreed by the owner on 2026-12-09, and built the same day,
+   with the departures entries 26 and 34 name:
+   [draft/mockup/README.md](../draft/mockup/README.md), "The finish".

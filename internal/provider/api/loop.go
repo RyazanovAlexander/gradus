@@ -85,7 +85,7 @@ func Loop(ctx context.Context, req provider.Request, f Format, emit func(provide
 		results := make([]provider.ToolResult, 0, len(answer.Calls))
 		for _, call := range answer.Calls {
 			emit(provider.ToolUse{ID: call.ID, Name: call.Name, Input: call.Input})
-			result := run(req.Tools, call)
+			result := run(ctx, req.Tools, call)
 			emit(result)
 			results = append(results, result)
 		}
@@ -97,11 +97,11 @@ func Loop(ctx context.Context, req provider.Request, f Format, emit func(provide
 }
 
 // run is the result of the call: its tool's, or a refusal if the request has no tool of its name.
-func run(tools []provider.Tool, call Call) provider.ToolResult {
+func run(ctx context.Context, tools []provider.Tool, call Call) provider.ToolResult {
 	names := make([]string, 0, len(tools))
 	for _, tool := range tools {
 		if tool.Name == call.Name {
-			text, failed := tool.Run(call.Input)
+			text, failed := tool.Run(ctx, call.Input)
 			return provider.ToolResult{ID: call.ID, Text: text, Failed: failed}
 		}
 		names = append(names, tool.Name)

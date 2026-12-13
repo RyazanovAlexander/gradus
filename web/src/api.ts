@@ -1,9 +1,12 @@
-// What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28 and 29): to
-// create one with the learner's request, to read one, to send the tutor a message, to answer a
-// widget, to confirm a draft of the goal, and to watch what happens in one. The server answers in
-// JSON, and an error as {"error": "…"}; it streams a course's events as server-sent events.
+// What the interface asks of gradus's server about the courses (DECISIONS.md, entries 28, 29 and
+// 32): to list them, to create one with the learner's request, to read one and its route, to send
+// the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
+// finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
+// and build the image of its container (entry 35), and to watch what happens in one. The server
+// answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
+// events.
 
-import type { Answer } from './widget';
+import type { Answer, GoalInput } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
 export type Course = {
@@ -15,11 +18,15 @@ export type Course = {
 /** The server has no course with the id. */
 export class CourseNotFound extends Error {}
 
-/** The server refused or failed: its status and what it said. */
+/**
+ * The server refused or failed: its status and what it said, and, for a refusal it names, the word
+ * that names it — of a confirmation of the finish, `replaced`, `confirmed` or `before-goal`.
+ */
 export class ServerError extends Error {
     constructor(
         readonly status: number,
         message: string,
+        readonly why: string = '',
     ) {
         super(message);
     }
@@ -62,6 +69,284 @@ export async function getCourse(id: string): Promise<Course> {
 }
 
 /**
+ * A course as the list of the courses gives it: the course, when its journal was last appended to,
+ * whether its route has a node, the title of its current node — the open lesson's —, whether a
+ * lesson was ever opened in it, when the learner confirmed the finish of its goal confirmed last —
+ * none while it has none (DECISIONS.md, entry 34) —, and whether its journal cannot be read — such a
+ * course is named by its id.
+ */
+export type ListedCourse = Course & {
+    changed: string;
+    routed: boolean;
+    current?: string;
+    begun?: boolean;
+    finished?: string;
+    broken?: boolean;
+};
+
+/** Reads the courses, those changed last first, as the server orders them. */
+export async function listCourses(): Promise<ListedCourse[]> {
+    const response = await fetch('/api/courses');
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(body) && body.every(isListed)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+function isListed(value: unknown): value is ListedCourse {
+    if (!isCourse(value)) {
+        return false;
+    }
+    const { changed, routed, current, begun, finished, broken } = value as Record<string, unknown>;
+    return (
+        typeof changed === 'string' &&
+        typeof routed === 'boolean' &&
+        (current === undefined || typeof current === 'string') &&
+        (finished === undefined || typeof finished === 'string') &&
+        (begun === undefined || typeof begun === 'boolean') &&
+        (broken === undefined || typeof broken === 'boolean')
+    );
+}
+
+/**
+ * What is known of the learner on a node (DECISIONS.md, entry 32), as gradus gives it: proven by a
+ * run, a verdict that the solution is right reached by running; checked by reading, one reached by
+ * judging; known from the learner's words, the model's mark with no verdict. Nothing, when nothing
+ * is known.
+ */
+export type Known = 'proven' | 'judged' | 'said';
+
+/**
+ * A node of the course's route as the projection of its journal keeps it (DECISIONS.md, entry 32):
+ * the model's key, its title, whether it is a large topic, the nodes it builds on, the node it was
+ * added from, whether the model marked it as covered by the learner's words, and what is known of
+ * the learner on it, which a verdict decides over that mark.
+ */
+export type RouteNode = {
+    node: string;
+    title: string;
+    area?: boolean;
+    after?: string[];
+    from?: string;
+    said?: boolean;
+    known?: Known;
+};
+
+/**
+ * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
+ * node, the line that names its task, its folder in the workspace, its theory and task, and the
+ * whole path of its folder on the learner's machine.
+ */
+export type OpenLesson = {
+    seq: number;
+    node: string;
+    title: string;
+    dir: string;
+    theory: string;
+    task: string;
+    path: string;
+};
+
+/**
+ * The finish of the goal confirmed last (DECISIONS.md, entry 34): when the learner confirmed it, and
+ * the nodes as they were then, each with what was known of the learner on it.
+ */
+export type Reached = { at: string; nodes: RouteNode[] };
+
+/**
+ * A proposal of the finish shown in the chat, by the seq of the call of its tool, with the nodes its
+ * card counts and names: a confirmed one as at its confirmation, one that may still be confirmed as
+ * the route stands, any other as when it was shown.
+ */
+export type Proposal = { tool: number; nodes: RouteNode[] };
+
+/**
+ * The course's route: the confirmed goal, which is its finish, or null before one is; its nodes; the
+ * open lesson, whose node is the current one, or null; whether a lesson was ever opened; the finish
+ * of the goal confirmed last, or null; and the proposals of the finish shown, in the order of their
+ * calls.
+ */
+export type Route = {
+    goal: GoalInput | null;
+    nodes: RouteNode[];
+    lesson: OpenLesson | null;
+    begun: boolean;
+    finish: Reached | null;
+    proposals: Proposal[];
+};
+
+/** Reads the route of the course with the id. */
+export async function getRoute(id: string): Promise<Route> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/route`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isRoute(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+const isStrings = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+function isRoute(value: unknown): value is Route {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { goal, nodes, lesson, begun, finish, proposals } = value as Record<string, unknown>;
+    return (
+        (goal === null || isGoal(goal)) &&
+        isNodes(nodes) &&
+        (lesson === null || isLesson(lesson)) &&
+        typeof begun === 'boolean' &&
+        (finish === null || isReached(finish)) &&
+        Array.isArray(proposals) &&
+        proposals.every(isProposal)
+    );
+}
+
+const isNodes = (value: unknown): value is RouteNode[] => Array.isArray(value) && value.every(isNode);
+
+function isReached(value: unknown): value is Reached {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { at, nodes } = value as Record<string, unknown>;
+    return typeof at === 'string' && isNodes(nodes);
+}
+
+function isProposal(value: unknown): value is Proposal {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { tool, nodes } = value as Record<string, unknown>;
+    return typeof tool === 'number' && isNodes(nodes);
+}
+
+function isLesson(value: unknown): value is OpenLesson {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { seq, node, title, dir, theory, task, path } = value as Record<string, unknown>;
+    return typeof seq === 'number' && [node, title, dir, theory, task, path].every((text) => typeof text === 'string');
+}
+
+/**
+ * The state of the course's IDE (DECISIONS.md, entry 35), as GET /api/courses/{id}/ide and the event
+ * ide of the course's stream give it: while the course has no container, the state of the image of
+ * the containers — Docker missing or refusing, the image not built, building, built or failed —; then
+ * the container's — starting, running or crashed —, with the address of its iframe; and the name of
+ * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
+ * when it began and the last lines of its output; one that failed, and a container that crashed,
+ * the code docker or the container exited with and what failed.
+ */
+export type IDEState = {
+    state: string;
+    image?: string;
+    step?: { n: number; of: number; name: string };
+    startedAt?: string;
+    output?: string[];
+    exitCode?: number;
+    error?: string;
+    address?: string;
+};
+
+function isIDEState(value: unknown): value is IDEState {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { state, image, step, startedAt, output, exitCode, error, address } = value as Record<string, unknown>;
+    return (
+        typeof state === 'string' &&
+        (image === undefined || typeof image === 'string') &&
+        (step === undefined || isStep(step)) &&
+        (startedAt === undefined || typeof startedAt === 'string') &&
+        (output === undefined || isStrings(output)) &&
+        (exitCode === undefined || typeof exitCode === 'number') &&
+        (error === undefined || typeof error === 'string') &&
+        (address === undefined || typeof address === 'string')
+    );
+}
+
+function isStep(value: unknown): value is IDEState['step'] {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { n, of, name } = value as Record<string, unknown>;
+    return typeof n === 'number' && typeof of === 'number' && typeof name === 'string';
+}
+
+/**
+ * What the server answered a start of the course's IDE, or a build of the image, with the state it
+ * left: 202, starting or building; 200, running or built already; 409, with no image to start the
+ * container from, or with Docker missing or refusing — the state of the image.
+ */
+export type Started = { status: number; state: IDEState };
+
+/**
+ * Starts the course's IDE — the lesson's page that opens with the image built, or the learner's
+ * action that checks Docker again or restarts a container that crashed —: the server starts the
+ * course's container unless one starts or runs.
+ */
+export async function startIDE(id: string): Promise<Started> {
+    return started(await postEmpty(`/api/courses/${encodeURIComponent(id)}/ide`));
+}
+
+/**
+ * Builds the image of the courses' containers — the learner's action, from the lesson's page —, or
+ * builds it again after a build that failed.
+ */
+export async function buildEnvironment(): Promise<Started> {
+    return started(await postEmpty('/api/environment/build'));
+}
+
+/** Posts {} to the path: the body is JSON, which a page of another site cannot send without a preflight. */
+function postEmpty(path: string): Promise<Response> {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+}
+
+async function started(response: Response): Promise<Started> {
+    const body: unknown = await response.json().catch(() => null);
+    if ([200, 202, 409].includes(response.status) && isIDEState(body)) {
+        return { status: response.status, state: body };
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+function isGoal(value: unknown): value is GoalInput {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { subject, why, term, finish } = value as Record<string, unknown>;
+    return typeof subject === 'string' && typeof why === 'string' && typeof term === 'string' && isStrings(finish);
+}
+
+function isNode(value: unknown): value is RouteNode {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { node, title, area, after, from, said, known } = value as Record<string, unknown>;
+    return (
+        typeof node === 'string' &&
+        typeof title === 'string' &&
+        (area === undefined || typeof area === 'boolean') &&
+        (after === undefined || isStrings(after)) &&
+        (from === undefined || typeof from === 'string') &&
+        (said === undefined || typeof said === 'boolean') &&
+        (known === undefined || known === 'proven' || known === 'judged' || known === 'said')
+    );
+}
+
+/**
  * The server refused, 409, and wrote nothing: the tutor is still answering, or the draft of the goal
  * is replaced or confirmed already.
  */
@@ -94,10 +379,49 @@ export async function answerWidget(id: string, tool: number, answer: Answer): Pr
 
 /**
  * Confirms the draft of the goal whose call of a tool is numbered tool; the server writes it and
- * calls no tutor. A draft replaced or confirmed already is refused, 409, as while the tutor answers.
+ * calls the tutor, which builds the route. A draft replaced or confirmed already is refused, 409, as
+ * while the tutor answers.
  */
 export async function confirmGoal(id: string, tool: number): Promise<Entry> {
     return post(id, 'goal', { tool });
+}
+
+/**
+ * Confirms the proposal of the finish shown by the call of a tool numbered tool — the learner's
+ * confirmation of the finish (DECISIONS.md, entry 34) —: the server writes it, and calls no model.
+ * A proposal not the latest, confirmed already or made before the latest goal confirmed is refused,
+ * 409, with the word that names which, as while the tutor answers, with none.
+ */
+export async function confirmFinish(id: string, tool: number): Promise<Entry> {
+    return post(id, 'finish', { tool });
+}
+
+/**
+ * Asks for the next lesson — the action that continues the lesson, taken with no lesson open —: the
+ * server writes it and calls the tutor, which opens one. While a lesson is open, before the goal is
+ * confirmed, and while the tutor answers, it is refused, 409.
+ */
+export async function askLesson(id: string): Promise<Entry> {
+    return post(id, 'lesson', {});
+}
+
+/**
+ * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson — the
+ * learner's check —: the server writes it with the snapshot of the lesson's folder and calls the
+ * tutor, which checks it (DECISIONS.md, entry 32). With no lesson open, on another lesson, with a
+ * folder that cannot be read and while the tutor answers, it is refused, 409.
+ */
+export async function checkLesson(id: string, lesson: number): Promise<Entry> {
+    return post(id, 'lesson/check', { lesson });
+}
+
+/**
+ * Skips the open lesson whose call of start_lesson is numbered lesson — the learner's skip —: the
+ * server writes it, which closes the lesson, and calls the tutor. With no lesson open, on another
+ * lesson and while the tutor answers, it is refused, 409.
+ */
+export async function skipLesson(id: string, lesson: number): Promise<Entry> {
+    return post(id, 'lesson/skip', { lesson });
 }
 
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */
@@ -112,12 +436,13 @@ async function post(id: string, path: string, body: unknown): Promise<Entry> {
         return answer;
     }
     const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
+    const why = typeof answer === 'object' && answer !== null && 'why' in answer ? String(answer.why) : '';
     const message = said || `the server answered ${response.status}`;
     if (response.status === 404) {
         throw new CourseNotFound(message);
     }
     if (response.status === 409) {
-        throw new TutorBusy(response.status, message);
+        throw new TutorBusy(response.status, message, why);
     }
     throw new ServerError(response.status, message);
 }
@@ -131,8 +456,9 @@ export type Quota = { status: string; windows: Window[] };
 /**
  * What the stream of a course gives (DECISIONS.md, entry 29): an entry of the journal; the call
  * under way when the stream began, 0 for none; a piece of the message the model is writing, or the
- * whole of it so far; the share of the subscription. `lost` is the stream broken, which the browser
- * opens again by itself; `closed`, broken for good, as for a course that is not there.
+ * whole of it so far; the share of the subscription; the state of the course's IDE (entry 35).
+ * `lost` is the stream broken, which the browser opens again by itself; `closed`, broken for good,
+ * as for a course that is not there.
  */
 export type StreamEvent =
     | { kind: 'entry'; entry: Entry }
@@ -140,6 +466,7 @@ export type StreamEvent =
     | { kind: 'delta'; call: number; text: string }
     | { kind: 'partial'; call: number; text: string }
     | { kind: 'quota'; quota: Quota }
+    | { kind: 'ide'; ide: IDEState }
     | { kind: 'lost' }
     | { kind: 'closed' };
 
@@ -185,6 +512,7 @@ export function watchCourse(
         );
     }
     listen('quota', (data) => (isQuota(data) ? { kind: 'quota', quota: data } : null));
+    listen('ide', (data) => (isIDEState(data) ? { kind: 'ide', ide: data } : null));
     source.addEventListener('error', () => {
         on({ kind: source.readyState === closedState ? 'closed' : 'lost' });
     });

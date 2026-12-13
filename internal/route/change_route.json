@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason"],
+  "properties": {
+    "reason": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+    "add": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["node", "title"],
+        "properties": {
+          "node": { "type": "string", "maxLength": 40, "pattern": "\\S" },
+          "title": { "type": "string", "maxLength": 80, "pattern": "\\S" },
+          "area": { "type": "boolean" },
+          "after": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+          },
+          "from": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+        }
+      }
+    },
+    "change": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["node"],
+        "properties": {
+          "node": { "type": "string", "maxLength": 40, "pattern": "\\S" },
+          "title": { "type": "string", "maxLength": 80, "pattern": "\\S" },
+          "area": { "type": "boolean" },
+          "after": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+          }
+        }
+      }
+    },
+    "remove": {
+      "type": "array",
+      "maxItems": 60,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+    },
+    "said": {
+      "type": "array",
+      "maxItems": 60,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+    }
+  }
+}

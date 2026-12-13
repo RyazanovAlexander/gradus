@@ -1,13 +1,14 @@
 // The widgets as the screen reads them from the journal, in Node: the input of each tool against
-// the shape of its schema in internal/widget/schemas/, and the answers kept to a scale, a choice and
-// a free text.
+// the shape of its schema in internal/widget/schemas/ and internal/lesson/, and the answers kept
+// to a scale, a choice and a free text.
 import { describe, expect, it } from 'vitest';
 
-import { answerOf, isAnswered, type Widget, widgetOf } from './widget';
+import { answerOf, isAnswered, runOf, verdictOf, type Widget, widgetOf } from './widget';
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
 const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Т', task: 'З' };
 
 describe('widgetOf', () => {
     it('reads the input of each tool of the chat', () => {
@@ -20,6 +21,11 @@ describe('widgetOf', () => {
             input: { replies: ['Да'] },
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
+        expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
+        expect(widgetOf('propose_finish', { summary: 'Готово.' })).toEqual({
+            name: 'propose_finish',
+            input: { summary: 'Готово.' },
+        });
     });
 
     it('refuses an input not of the shape of its schema, and a tool that is none', () => {
@@ -39,6 +45,20 @@ describe('widgetOf', () => {
             ['offer_replies', { replies: ['x'.repeat(121)] }],
             ['draft_goal', { ...goal, finish: [] }],
             ['draft_goal', { ...goal, why: 5 }],
+            ['start_lesson', { ...lesson, node: 'x'.repeat(41) }],
+            ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
+            ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],
+            ['start_lesson', { ...lesson, theory: 'x'.repeat(16385) }],
+            ['start_lesson', { ...lesson, task: ' ' }],
+            ['start_lesson', { ...lesson, extra: 1 }],
+            ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],
+            ['propose_finish', { summary: ' ' }],
+            // Blank as gradus reads it: Unicode's spaces, U+0085 among them, which ECMAScript's \s leaves out.
+            ['propose_finish', { summary: '\u00a0\u3000' }],
+            ['propose_finish', { summary: '\u0085' }],
+            ['propose_finish', { summary: 'x'.repeat(16385) }],
+            ['propose_finish', { summary: 'Готово.', extra: 1 }],
+            ['propose_finish', {}],
             ['run_command', { command: 'ls' }],
             [5, {}],
         ];
@@ -74,6 +94,7 @@ describe('answerOf', () => {
             [asked('ask_choice', { ...choice, multiple: true }), { chosen: [0, 0] }],
             [asked('ask_choice', choice), { chosen: [2] }],
             [asked('ask_text', { title: 'Где?' }), { text: ' ' }],
+            [asked('ask_text', { title: 'Где?' }), { text: '\u0085' }],
             [asked('draft_goal', goal), {}],
         ];
         for (const [widget, answer] of misfits) {
@@ -86,5 +107,44 @@ describe('answerOf', () => {
         expect(isAnswered(asked('ask_text', { title: 'Где?' }))).toBe(true);
         expect(isAnswered(asked('draft_goal', goal))).toBe(false);
         expect(isAnswered(asked('offer_replies', { replies: ['Да'] }))).toBe(false);
+    });
+});
+
+describe('runOf and verdictOf', () => {
+    it('read the input of run as internal/workspace/run.json shapes it', () => {
+        const run = { command: ['go', 'test', '-race', './...'], dir: 'lessons/01' };
+        expect(runOf(run)).toEqual(run);
+        for (const input of [
+            null,
+            { command: [], dir: 'a' },
+            { command: ['go', ' '], dir: 'a' },
+            { command: ['go'], dir: ' ' },
+            { command: ['go'] },
+            { command: 'go', dir: 'a' },
+            { command: ['go'], dir: 'a', env: [] },
+            { command: Array.from({ length: 41 }, () => 'x'), dir: 'a' },
+            { command: ['x'.repeat(401)], dir: 'a' },
+        ]) {
+            expect(runOf(input), JSON.stringify(input)).toBeNull();
+        }
+        // Arguments may repeat, as a command's do.
+        expect(runOf({ command: ['go', 'go'], dir: 'a' })).not.toBeNull();
+    });
+
+    it('read the input of give_verdict as internal/lesson/give_verdict.json shapes it', () => {
+        expect(verdictOf({ passed: true, runs: ['run-0a'] })).toEqual({ passed: true, runs: ['run-0a'] });
+        expect(verdictOf({ passed: false, runs: [] })).toEqual({ passed: false, runs: [] });
+        for (const input of [
+            null,
+            { passed: 'yes', runs: [] },
+            { passed: true },
+            { runs: [] },
+            { passed: true, runs: [' '] },
+            { passed: true, runs: ['x'.repeat(41)] },
+            { passed: true, runs: Array.from({ length: 21 }, (_, i) => `run-${i}`) },
+            { passed: true, runs: [], mark: 'executed' },
+        ]) {
+            expect(verdictOf(input), JSON.stringify(input)).toBeNull();
+        }
     });
 });

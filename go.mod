@@ -1,12 +1,15 @@
 module github.com/RyazanovAlexander/gradus
 
-go 1.27.4
+go 1.27.5
 
 // The npm packages, which ci-build installs into node_modules/, are no part of the module: one of
 // them, flatted, ships Go code, which ./... would otherwise take into every Go check.
 ignore ./node_modules
 
-require github.com/modelcontextprotocol/go-sdk v1.9.0
+require (
+	github.com/modelcontextprotocol/go-sdk v1.9.0
+	go.yaml.in/yaml/v3 v3.0.6
+)
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect

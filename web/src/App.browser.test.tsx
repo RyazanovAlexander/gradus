@@ -41,12 +41,40 @@ describe('App in the browser', () => {
                 close() {}
             },
         );
-        render(<App path={`/courses/${course.id}`} />);
+        render(<App path={`/courses/${course.id}/chat`} />);
         const heading = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(heading.checkVisibility()).toBe(true);
         const rail = screen.getByRole('navigation', { name: 'Разделы' });
         expect(rail.nextElementSibling?.contains(screen.getByRole('main'))).toBe(true);
         expect(screen.getByRole('textbox', { name: 'Сообщение тьютору' }).checkVisibility()).toBe(true);
+    });
+
+    it('opens the lesson of the course at its path, beside the rail', async () => {
+        const course = { id: '2026-12-08-153012-k7f2', name: 'Go с нуля', created: '2026-12-08T15:30:12+03:00' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                Response.json(
+                    url.endsWith('/route')
+                        ? { goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] }
+                        : course,
+                ),
+            ),
+        );
+        vi.stubGlobal(
+            'EventSource',
+            class {
+                readyState = 0;
+                addEventListener() {}
+                close() {}
+            },
+        );
+        render(<App path={`/courses/${course.id}/lesson`} />);
+        expect(await screen.findByRole('heading', { level: 1, name: course.name })).not.toBeNull();
+        expect(screen.getByRole('link', { name: 'К странице курса' }).getAttribute('href')).toBe(
+            `/courses/${course.id}`,
+        );
+        expect(screen.getByRole('complementary', { name: 'Чат с тьютором' })).not.toBeNull();
     });
 
     it('makes the chat of another course anew, with nothing of the one before', async () => {
@@ -85,11 +113,11 @@ describe('App in the browser', () => {
                     }),
                 ),
             );
-        const { rerender } = render(<App path="/courses/first" />);
+        const { rerender } = render(<App path="/courses/first/chat" />);
         await vi.waitFor(() => expect(sources).toHaveLength(1));
         await say(0, 'Первый курс');
         expect(screen.getByText('Первый курс').checkVisibility()).toBe(true);
-        rerender(<App path="/courses/second" />);
+        rerender(<App path="/courses/second/chat" />);
         await vi.waitFor(() => expect(sources).toHaveLength(2));
         expect(sources[1]?.url).toBe('/api/courses/second/events');
         expect(screen.queryByText('Первый курс')).toBeNull();

@@ -33,10 +33,10 @@ FROM mcr.microsoft.com/devcontainers/base:3.0.14-noble@sha256:88171bb581e19bbb45
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# Go builds the core, and is the toolchain of the first subject too: the teacher runs
-# `go test -race` and `go vet` on the learner's solutions. The race detector needs cgo, and the
-# base image already has gcc.
-ARG GO_VERSION=1.27.4
+# Go builds the core. The image of a course's container, whose Go is the first subject's toolchain,
+# takes the same version and sums, which ci-lint holds together. The race detector of the tests needs
+# cgo, and the base image already has gcc.
+ARG GO_VERSION=1.27.5
 # just runs the checks: the recipes of the justfile are what CI calls.
 ARG JUST_VERSION=1.58.0
 # golangci-lint runs the linters and formatters of .golangci.yml. It is under GPL-3.0, which is
@@ -49,8 +49,8 @@ ARG NODE_VERSION=24.21.0
 # Each archive's sha256 per architecture, as its publisher lists it: go.dev/dl for Go, SHA256SUMS
 # of just's release, the checksums.txt of golangci-lint's, SHASUMS256.txt of the Node release. A
 # sum written here keeps a download from being swapped, and is raised with its version.
-ARG GO_SHA256_AMD64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
-ARG GO_SHA256_ARM64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+ARG GO_SHA256_AMD64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+ARG GO_SHA256_ARM64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 ARG JUST_SHA256_AMD64=4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d
 ARG JUST_SHA256_ARM64=748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df
 ARG GOLANGCI_LINT_SHA256_AMD64=9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea
@@ -216,6 +216,58 @@ RUN echo "claude code ${CLAUDE_CODE_VERSION}" \
     && node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs" \
     && claude --version \
     && npm cache clean --force
+
+# Docker in Docker (DECISIONS.md, entry 35): the IDE of a lesson and the model's
+# commands are to run in a container of the course, built and started through the learner's
+# Docker, and that container is the product's boundary, so it is tested where it is developed. The
+# container runs a daemon of its own, which .devcontainer/dockerd.sh starts each time the container
+# starts, privileged by devcontainer.json; not the host's socket, so that its images, containers and
+# paths stay its own. Privileged, it is root on the host all the same (entry 35).
+# Only here: nothing the toolchain stage runs needs Docker. Docker's static release,
+# docker-<version>.tgz — dockerd, containerd, runc and the CLI —, and the buildx plugin, which
+# `docker build` builds with. The sums are the .sha256 Docker publishes beside each archive and the
+# checksums.txt of buildx's release. iptables, which dockerd needs, is in the base image already.
+# The group docker owns the daemon's socket, and vscode is in it.
+ARG DOCKER_VERSION=29.10.1
+ARG BUILDX_VERSION=0.39.1
+ARG DOCKER_SHA256_AMD64=061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962
+ARG DOCKER_SHA256_ARM64=a38c8a9ef6d17bce07499bfd3a3688542274769dc3b4f75c06ea2705fe65053e
+ARG BUILDX_SHA256_AMD64=903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+ARG BUILDX_SHA256_ARM64=05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8
+
+RUN arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) docker_arch=x86_64; \
+            docker_sha256="$DOCKER_SHA256_AMD64"; buildx_sha256="$BUILDX_SHA256_AMD64" ;; \
+        arm64) docker_arch=aarch64; \
+            docker_sha256="$DOCKER_SHA256_ARM64"; buildx_sha256="$BUILDX_SHA256_ARM64" ;; \
+        *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    workdir="$(mktemp -d)"; \
+    fetch() { \
+        local url="$1" out="$2" sha256="$3"; \
+        curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+            -o "$out" "$url"; \
+        echo "${sha256}  ${out}" | sha256sum --check --strict -; \
+    }; \
+    \
+    echo "docker ${DOCKER_VERSION}"; \
+    fetch "https://download.docker.com/linux/static/stable/${docker_arch}/docker-${DOCKER_VERSION}.tgz" \
+        "$workdir/docker-${DOCKER_VERSION}-${arch}.tgz" "$docker_sha256"; \
+    tar -C "$workdir" -xzf "$workdir/docker-${DOCKER_VERSION}-${arch}.tgz"; \
+    install -m 0755 "$workdir"/docker/* /usr/local/bin/; \
+    \
+    echo "buildx ${BUILDX_VERSION}"; \
+    fetch "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-${arch}" \
+        "$workdir/docker-buildx" "$buildx_sha256"; \
+    install -D -m 0755 "$workdir/docker-buildx" /usr/local/lib/docker/cli-plugins/docker-buildx; \
+    \
+    rm -rf "$workdir"; \
+    groupadd --system docker; \
+    usermod -aG docker vscode; \
+    docker --version | grep -F "Docker version ${DOCKER_VERSION},"; \
+    dockerd --version | grep -F "Docker version ${DOCKER_VERSION},"; \
+    docker buildx version | grep -F "v${BUILDX_VERSION} "
 
 # The dirs the named volumes are mounted over are created here so the volumes inherit vscode
 # ownership — a dir Docker makes for a mount belongs to root, and VS Code Server could not write

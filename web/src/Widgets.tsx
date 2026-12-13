@@ -1,28 +1,39 @@
 // The cards of the tutor's widgets in the course's chat (DECISIONS.md, entry 29), as the interface
-// mockup draws them in draft/mockup/Main.dc.html: a scale, a choice, a free text and «Цель курса».
+// mockup draws them in draft/mockup/Main.dc.html: a scale, a choice, a free text and the course's
+// goal.
 //
-// The mockup draws the scale once its answers are sent: «Ответы отправлены» and «Изменить ответы».
-// The rest is the owner's decision of 2026-12-08: before it is sent, a card has its fields — the
-// scale's sliders, each at the first step until moved, the choice's radio buttons or, for a choice
-// of several, check boxes, the free text's field — and «Отправить ответы»; sent, it shows the last
-// answer of the journal, and «Изменить ответы», or a change of one of its fields, opens it again,
-// with «Отмена» beside «Отправить ответы». A card sent waits for its answer to come by the stream
-// before it says it was sent.
+// The mockup draws the scale once its answers are sent: that they were sent, and a button that
+// changes them. The rest is the owner's decision of 2026-12-08: before it is sent, a card has its
+// fields — the scale's sliders, each at the first step until moved, the choice's radio buttons or,
+// for a choice of several, check boxes, the free text's field — and a button that sends the
+// answers; sent, it shows the last answer of the journal, and the button that changes the answers,
+// or a change of one of its fields, opens it again, with a button that cancels beside the one that
+// sends. A card sent waits for its answer to come by the stream before it says it was sent.
 //
-// «Цель курса» is a draft the learner confirms with «Подтвердить и построить маршрут», or asks to
-// change with «Изменить», which opens the field of the chat; the draft confirmed says so and that
-// the route comes later; a draft a later one replaced says that. The line «Набор» of the mockup is
+// The course's goal is a draft the learner confirms with a button that confirms it, which calls the
+// tutor to build the route, or asks to change with a button that opens the field of the chat; the
+// draft confirmed says so; a draft a later one replaced says that. The mockup's line of the kit is
 // not drawn while there are no kits.
+//
+// The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard);
+// the card of a verdict, give_verdict, which the mockup does not draw, as the owner decided
+// (VerdictCard). The card of a proposal of the finish, propose_finish, is drawn as
+// draft/mockup/FinishChat.dc.html draws it (FinishCard).
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { CourseNotFound, type Entry, ServerError, TutorBusy } from './api';
-import type { Shown } from './conversation';
+import './finish.css';
+import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } from './api';
+import { exitOf, type Run, type Shown, type Verdict } from './conversation';
+import { finishTime, unproven } from './finish';
+import { counts } from './graph';
 import { CheckIcon } from './icons';
 import {
     type Answer,
     type ChoiceAnswer,
     type ChoiceInput,
+    type FinishInput,
     type GoalInput,
+    type LessonInput,
     MAX_TEXT,
     type ScaleAnswer,
     type ScaleInput,
@@ -356,7 +367,7 @@ export type Mark = 'draft' | 'confirmed' | 'replaced';
 
 const marks: Record<Mark, string> = { draft: 'черновик', confirmed: 'подтверждена', replaced: 'заменена' };
 
-/** «Цель курса»: a draft of the goal, as the mark says it is now. */
+/** The course's goal: a draft of the goal, as the mark says it is now. */
 export function GoalCard({
     goal,
     mark,
@@ -462,8 +473,386 @@ export function GoalCard({
                     <p className="chat-goal-note">Цель можно менять по ходу курса так же, как маршрут.</p>
                 </>
             )}
-            {mark === 'confirmed' && (
-                <p className="chat-goal-note">Маршрут по этой цели появится в следующей версии gradus.</p>
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** How a lesson no longer open ended: conversation.ts, endOf. */
+export type End = 'passed' | 'skipped' | 'closed';
+
+const ends: Record<End, string> = { passed: 'Урок · пройден', skipped: 'Урок · пропущен', closed: 'Урок · закрыт' };
+
+/**
+ * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
+ * that it is the lesson of the current node and the title of the lesson's node, its theory and its
+ * task, drawn as the tutor's text is, and a button that checks, which hands the solution in, and
+ * one that skips, which closes the lesson; each calls the tutor, and both are closed while a call
+ * runs. From the check until its call ends the card says that the tutor checks the solution. A
+ * lesson no longer open says how it ended, by the owner's decisions: passed after a verdict that
+ * the solution is right, skipped after the skip, else closed — replaced by another, or closed by a
+ * change of the route —, with no buttons.
+ */
+export function LessonCard({
+    lesson,
+    title,
+    open,
+    end,
+    last,
+    closed,
+    checking,
+    handed,
+    check,
+    skip,
+    stale,
+}: {
+    lesson: LessonInput;
+    title: string;
+    open: boolean;
+    end: End;
+    last: number;
+    closed: boolean;
+    checking: boolean;
+    /** The seq of the learner's last check or skip of the lesson the stream gave, 0 for none. */
+    handed: number;
+    check: () => Promise<Entry>;
+    skip: () => Promise<Entry>;
+    stale: () => void;
+}) {
+    // What is on its way, and the seq of its entry, 0 until the server has answered: the card waits
+    // for the stream to go past it, as the card of the course's goal does.
+    const [pending, setPending] = useState<{ what: 'check' | 'skip'; seq: number } | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    // A press whose sending failed when the server may have written it all the same: the answer was
+    // lost, or was no entry. Should the stream give one of this lesson after `handed` was this, it
+    // was sent, and the failure goes.
+    const [unsure, setUnsure] = useState<number | null>(null);
+    const busy = useRef(false);
+    const unavailable = closed || checking || pending !== null;
+
+    useEffect(() => {
+        if (pending !== null && pending.seq > 0 && last >= pending.seq) {
+            setPending(null);
+        }
+    }, [last, pending]);
+
+    useEffect(() => {
+        if (unsure !== null && handed > unsure) {
+            setUnsure(null);
+            setFailure(null);
+        }
+    }, [handed, unsure]);
+
+    const act = async (what: 'check' | 'skip') => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending({ what, seq: 0 });
+        setFailure(null);
+        setUnsure(null);
+        try {
+            const entry = await (what === 'check' ? check() : skip());
+            setPending({ what, seq: entry.seq });
+        } catch (error) {
+            setPending(null);
+            if (error instanceof TutorBusy) {
+                // The lesson may have been replaced or closed since the route was read.
+                stale();
+            }
+            // A refusal of the server wrote nothing; another failure may have come after the write.
+            if (!refused(error)) {
+                setUnsure(handed);
+            }
+            setFailure(failed(what, error));
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    return (
+        <section className="chat-card chat-lesson" aria-label="Урок">
+            <div className="chat-lesson-head">
+                <div className={open ? 'chat-lesson-mark chat-lesson-open' : 'chat-lesson-mark'}>
+                    {open ? 'Урок · текущий узел' : ends[end]}
+                </div>
+                <h2 className="chat-card-title">{title}</h2>
+            </div>
+            <div className="chat-lesson-text">
+                <b>Теория.</b>
+                {` ${lesson.theory}`}
+            </div>
+            <div className="chat-lesson-text">
+                <b>Задача.</b>
+                {` ${lesson.task}`}
+            </div>
+            {open && (
+                <div className="chat-lesson-actions">
+                    <button
+                        type="button"
+                        className="chat-lesson-check"
+                        aria-disabled={unavailable}
+                        onClick={() => void act('check')}
+                    >
+                        Проверить
+                    </button>
+                    <button
+                        type="button"
+                        className="chat-lesson-skip"
+                        aria-disabled={unavailable}
+                        onClick={() => void act('skip')}
+                    >
+                        Пропустить
+                    </button>
+                </div>
+            )}
+            {open && (checking || pending?.what === 'check') && (
+                <p className="chat-lesson-checking" aria-live="polite">
+                    Тьютор проверяет решение…
+                </p>
+            )}
+            {failure !== null && (
+                <p role="alert" className="chat-card-error">
+                    {failure}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** What the card says when the check or the skip failed. */
+function failed(what: 'check' | 'skip', error: unknown): string {
+    if (what === 'check') {
+        return error instanceof TutorBusy
+            ? 'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.'
+            : 'Не удалось сдать решение. Попробуйте ещё раз.';
+    }
+    return error instanceof TutorBusy
+        ? 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'
+        : 'Не удалось пропустить урок. Попробуйте ещё раз.';
+}
+
+/**
+ * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by
+ * the owner's decision of 2026-12-08: a mark that the verdict was checked by a run, for one that
+ * rests on runs, or by eye, for one judged by reading; right or wrong, large — amber and red, the
+ * colours the mockup gives what was proven and what failed —; and under it the runs it rests on,
+ * each its command and how it ended.
+ */
+export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }) {
+    const executed = verdict.runs.length > 0;
+    return (
+        <section className="chat-card chat-verdict" aria-label="Вердикт">
+            <div className="chat-lesson-mark">{executed ? 'Вердикт · проверено запуском' : 'Вердикт · на глаз'}</div>
+            <div
+                className={
+                    verdict.passed ? 'chat-verdict-word chat-verdict-right' : 'chat-verdict-word chat-verdict-wrong'
+                }
+            >
+                {verdict.passed ? 'Верно' : 'Неверно'}
+            </div>
+            {runs.length > 0 && (
+                <ul aria-label="Запуски" className="chat-verdict-runs">
+                    {runs.map((run) => {
+                        const exit = run.ran === null ? null : exitOf(run.ran);
+                        return (
+                            <li key={run.ran?.id ?? run.command.join(' ')} className="chat-verdict-run">
+                                <code className="chat-verdict-command">{run.command.join(' ')}</code>
+                                {exit !== null && <span className="chat-verdict-exit">{exit}</span>}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+/**
+ * What the card of a proposal says when the confirmation of the finish failed: each refusal of the
+ * server by what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already,
+ * a later goal —, or the tutor still answering, or a failure.
+ */
+function finishFailure(error: unknown): string {
+    if (!(error instanceof TutorBusy)) {
+        return 'Не удалось подтвердить финиш. Попробуйте ещё раз.';
+    }
+    switch (error.why) {
+        case 'replaced':
+            return 'Это предложение уже заменено: тьютор предложил финиш позже.';
+        case 'confirmed':
+            return 'Финиш уже подтверждён.';
+        case 'before-goal':
+            return 'Это предложение было о прежней цели: после него подтверждена новая.';
+    }
+    return 'Финиш сейчас не подтвердить: тьютор ещё отвечает.';
+}
+
+/** What a proposal of the finish is now: conversation.ts, finishMarkOf. */
+export type FinishMark = 'proposed' | 'reached' | 'replaced';
+
+const finishMarks: Record<FinishMark, string> = { proposed: 'предложение', reached: 'достигнут', replaced: 'заменено' };
+
+/**
+ * The counts of the nodes and those not proven by doing, as the cards of the finish draw them
+ * (DECISIONS.md, entry 34): the line of the course's page, with no node current, then a heading of
+ * the nodes not proven by doing and the nodes, each with the swatch of its state and the state
+ * after a dash; nothing of them when every node is proven.
+ */
+export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
+    return (
+        <div className="finish-facts">
+            <div className="finish-counts">{counts(nodes)}</div>
+            <Unproven nodes={nodes} />
+        </div>
+    );
+}
+
+/** The heading of the nodes not proven by doing and the nodes, or nothing when every node is proven. */
+export function Unproven({ nodes }: { nodes: RouteNode[] }) {
+    const left = unproven(nodes);
+    if (left.length === 0) {
+        return null;
+    }
+    return (
+        <>
+            <div className="finish-label">Не подтверждено делом</div>
+            <ul aria-label="Не подтверждено делом" className="finish-list">
+                {left.map(({ node, kind, state }) => (
+                    <li key={node.node} className="finish-item">
+                        <span className={`finish-swatch finish-swatch-${kind}`} />
+                        <span>
+                            {`${node.title} `}
+                            <span className="finish-state">{`— ${state}`}</span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+/**
+ * The course's finish: a proposal of the finish (DECISIONS.md, entry 34), as
+ * draft/mockup/FinishChat.dc.html draws it — the tutor's words, the counts of the route and the
+ * nodes not proven by doing (`nodes`, null while they are not read), and, as the mark says it is
+ * now: the proposal the learner may confirm, with a button that confirms the finish, which calls no
+ * model, and one for a learner not ready yet, which opens the field of the chat with the beginning
+ * of an answer; the finish reached, with a check and when it was confirmed (`at`); or a proposal
+ * replaced, with neither.
+ */
+export function FinishCard({
+    proposal,
+    mark,
+    nodes,
+    at,
+    last,
+    closed,
+    confirm,
+    notReady,
+    stale,
+}: {
+    proposal: FinishInput;
+    mark: FinishMark;
+    nodes: RouteNode[] | null;
+    at: string | null;
+    last: number;
+    closed: boolean;
+    confirm: () => Promise<Entry>;
+    notReady: () => void;
+    stale: () => void;
+}) {
+    // The seq of the confirmation on its way, 0 until the server has answered: the card waits for
+    // the stream to go past it, as the card of the course's goal does.
+    const [pending, setPending] = useState<number | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const busy = useRef(false);
+    const heading = useId();
+    const unavailable = closed || pending !== null;
+
+    useEffect(() => {
+        if (pending !== null && pending > 0 && last >= pending) {
+            setPending(null);
+        }
+    }, [last, pending]);
+
+    // What a failure said holds no longer once the proposal is something else — confirmed, replaced
+    // —, or the call that refused it has ended.
+    const shown = useRef({ mark, closed });
+    useEffect(() => {
+        if (mark !== shown.current.mark || (shown.current.closed && !closed)) {
+            setFailure(null);
+        }
+        shown.current = { mark, closed };
+    }, [mark, closed]);
+
+    const submit = async () => {
+        if (unavailable || busy.current) {
+            return;
+        }
+        busy.current = true;
+        setPending(0);
+        setFailure(null);
+        try {
+            setPending((await confirm()).seq);
+        } catch (error) {
+            setPending(null);
+            if (error instanceof TutorBusy) {
+                // A later proposal, a finish or a goal may have come since the route was read.
+                stale();
+            }
+            setFailure(finishFailure(error));
+        } finally {
+            busy.current = false;
+        }
+    };
+
+    return (
+        <section className="chat-card" aria-labelledby={heading}>
+            <div className="chat-goal-head">
+                <h2 id={heading} className="chat-card-title">
+                    Финиш курса
+                </h2>
+                <span className={mark === 'reached' ? 'chat-goal-mark chat-goal-confirmed' : 'chat-goal-mark'}>
+                    {finishMarks[mark]}
+                </span>
+            </div>
+            <div className="finish-summary">{proposal.summary}</div>
+            {nodes !== null && <FinishFacts nodes={nodes} />}
+            {mark === 'proposed' && (
+                <>
+                    <div className="chat-goal-actions">
+                        <button
+                            type="button"
+                            className="chat-goal-confirm"
+                            aria-disabled={unavailable}
+                            onClick={submit}
+                        >
+                            Подтвердить финиш
+                        </button>
+                        <button
+                            type="button"
+                            className="chat-card-button"
+                            aria-disabled={closed}
+                            onClick={() => !closed && notReady()}
+                        >
+                            Ещё не готов
+                        </button>
+                    </div>
+                    <p className="chat-goal-note">
+                        После финиша курс остаётся открытым: можно повторять, спрашивать и поставить новую цель.
+                    </p>
+                </>
+            )}
+            {mark === 'reached' && at !== null && (
+                <div className="chat-card-done">
+                    <CheckIcon />
+                    <span>{`Финиш достигнут ${finishTime(at)}`}</span>
+                </div>
             )}
             {failure !== null && (
                 <p role="alert" className="chat-card-error">

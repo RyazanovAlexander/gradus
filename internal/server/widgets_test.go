@@ -25,7 +25,7 @@ var asking = []provider.Event{
 
 func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: asking})
-	handler := Handler(tu)
+	handler := Handler(tu, testEnv(), testIDE())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)
@@ -50,6 +50,8 @@ func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 	if confirmed.Seq != 15 || confirmed.Type != widget.TypeConfirmed || string(confirmed.Data) != `{"tool":12}` {
 		t.Errorf("the confirmation is %+v", confirmed)
 	}
+	// The confirmation calls the model, which builds the route (entry 32).
+	ended(t, tu, created.ID, 16)
 	answer(t, postTo(t, handler, goal, `{"tool": 12}`, nil), http.StatusConflict, &failure)
 
 	var got course.Course
@@ -61,7 +63,7 @@ func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 
 func TestAnAnswerOrAConfirmationThatIsNotOneIsRefused(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: asking})
-	handler := Handler(tu)
+	handler := Handler(tu, testEnv(), testIDE())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)

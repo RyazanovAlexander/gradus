@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -46,7 +47,7 @@ func TestToolsAreGivenWithTheirSchemas(t *testing.T) {
 func TestRunShowsAWidgetWhoseInputMeetsItsSchema(t *testing.T) {
 	inputs := map[string]string{Scale: scaleIn, Choice: multiIn, Text: textIn, Replies: repliesIn, Goal: goalIn}
 	for _, tool := range Tools() {
-		text, failed := tool.Run(json.RawMessage(inputs[tool.Name]))
+		text, failed := tool.Run(context.Background(), json.RawMessage(inputs[tool.Name]))
 		if failed || !strings.Contains(text, "shown") {
 			t.Errorf("%s: Run = %q, %v, want it shown", tool.Name, text, failed)
 		}
@@ -75,42 +76,18 @@ func TestRunRefusesAnInputThatDoesNotMeetItsSchema(t *testing.T) {
 		{Replies, `{"replies":[]}`, "fewer than 1"},
 		{Goal, `{"subject":"S","why":"W","term":"T","finish":[]}`, "finish has 0 items"},
 	}
-	run := map[string]func(json.RawMessage) (string, bool){}
+	run := map[string]func(context.Context, json.RawMessage) (string, bool){}
 	for _, tool := range Tools() {
 		run[tool.Name] = tool.Run
 	}
 	for _, c := range cases {
-		text, failed := run[c.tool](json.RawMessage(c.input))
+		text, failed := run[c.tool](context.Background(), json.RawMessage(c.input))
 		if !failed || !strings.HasPrefix(text, "Nothing is shown: ") || !strings.Contains(text, c.says) {
 			t.Errorf("%s %s: Run = %q, %v, want it refused with %q", c.tool, c.input, text, failed, c.says)
 		}
 	}
 	if err := CheckInput("ask_colour", json.RawMessage(`{}`)); err == nil {
 		t.Error("CheckInput takes a tool that is not one")
-	}
-}
-
-func TestParseSchemaRefusesWhatItDoesNotCheck(t *testing.T) {
-	cases := map[string]string{
-		`{"type":"object","additionalProperties":false,"minProperties":1}`: "unknown field",
-		`{"type":"object"}`:                                               "allows no property",
-		`{"type":"object","additionalProperties":true}`:                   "allows no property",
-		`{"type":"object","additionalProperties":false,"required":["a"]}`: `"a" is required`,
-		`{"type":"array"}`:                                                "describes its items",
-		`{"type":"array","items":{"type":"boolean"},"uniqueItems":true}`:  "only items that are strings",
-		`{"type":"string","pattern":"^a"}`:                                "is not checked",
-		`{"type":"integer"}`:                                              `the type "integer"`,
-		`{"type":"object","additionalProperties":false,"properties":{"n":{"type":"number"}}}`:     `n: the type "number"`,
-		`{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{}}}`: "",
-	}
-	for raw, says := range cases {
-		_, err := parseSchema([]byte(raw))
-		switch {
-		case says == "" && err != nil:
-			t.Errorf("parseSchema(%s) = %v, want it read", raw, err)
-		case says != "" && (err == nil || !strings.Contains(err.Error(), says)):
-			t.Errorf("parseSchema(%s) = %v, want %q", raw, err, says)
-		}
 	}
 }
 
@@ -266,6 +243,9 @@ func TestReadNamesTheCourse(t *testing.T) {
 	if err := w.Confirmable(1); !errors.Is(err, ErrConfirmed) {
 		t.Errorf("Confirmable of a draft confirmed = %v, want ErrConfirmed", err)
 	}
+	if !w.IsConfirmed(1) || w.IsConfirmed(2) {
+		t.Error("IsConfirmed says another draft is confirmed")
+	}
 	w, err = Read(entries(t,
 		TypeTool, called(Goal, goalIn),
 		TypeResult, Result{Tool: 1, Text: "shown"},
@@ -277,6 +257,37 @@ func TestReadNamesTheCourse(t *testing.T) {
 	}
 	if name, _ := w.Name(); name != "Второй" {
 		t.Errorf("Name() with no draft confirmed = %q, want the latest draft's subject", name)
+	}
+}
+
+func TestGoalIsTheDraftConfirmedLast(t *testing.T) {
+	w, err := Read(entries(t,
+		TypeTool, called(Goal, goalIn), // 1
+		TypeResult, Result{Tool: 1, Text: "shown"}, // 2
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if goal, ok := w.Goal(); ok {
+		t.Errorf("Goal() with no draft confirmed = %+v", goal)
+	}
+	second := `{"subject":"Второй","why":"Зачем","term":"T","finish":["Первое","Второе"]}`
+	w, err = Read(entries(t,
+		TypeTool, called(Goal, goalIn), // 1
+		TypeResult, Result{Tool: 1, Text: "shown"}, // 2
+		TypeConfirmed, Confirmed{Tool: 1}, // 3
+		TypeTool, called(Goal, second), // 4
+		TypeResult, Result{Tool: 4, Text: "shown"}, // 5
+		TypeConfirmed, Confirmed{Tool: 4}, // 6
+		TypeTool, called(Goal, `{"subject":"Третий","why":"W","term":"T","finish":["F"]}`), // 7
+		TypeResult, Result{Tool: 7, Text: "shown"}, // 8
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, ok := w.Goal()
+	if !ok || goal.Subject != "Второй" || goal.Why != "Зачем" || strings.Join(goal.Finish, "|") != "Первое|Второе" {
+		t.Errorf("Goal() = %+v, %v, want the second draft, confirmed last", goal, ok)
 	}
 }
 

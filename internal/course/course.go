@@ -10,14 +10,19 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
@@ -105,6 +110,7 @@ type Store struct {
 	dir  string
 	now  func() time.Time
 	tail func() string
+	logf func(format string, args ...any)
 
 	mu      sync.Mutex
 	courses map[string]*held
@@ -118,7 +124,7 @@ type held struct {
 
 // NewStore is the store of the courses in dir.
 func NewStore(dir string) *Store {
-	return &Store{dir: dir, now: time.Now, tail: randomTail, courses: map[string]*held{}}
+	return &Store{dir: dir, now: time.Now, tail: randomTail, logf: log.Printf, courses: map[string]*held{}}
 }
 
 // Dir is the folder of courses.
@@ -141,7 +147,9 @@ func (s *Store) held(id string) (*held, bool) {
 	if !idPattern.MatchString(id) {
 		return nil, false
 	}
-	if _, err := os.Stat(s.journalPath(id)); err != nil {
+	// Only a journal that is not there makes no course: one that cannot be looked at, for its
+	// folder's mode say, is a course whose journal cannot be read, and reading it says why.
+	if _, err := os.Stat(s.journalPath(id)); errors.Is(err, fs.ErrNotExist) {
 		return nil, false
 	}
 	h := &held{}
@@ -156,7 +164,24 @@ func (s *Store) Has(id string) bool {
 }
 
 func (s *Store) journalPath(id string) string {
-	return filepath.Join(s.dir, id, stateDir, journalFile)
+	return JournalPath(s.Folder(id))
+}
+
+// Folder is the folder of the course with the id, whether or not there is one.
+func (s *Store) Folder(id string) string {
+	return filepath.Join(s.dir, id)
+}
+
+// JournalPath is the journal in the course's folder, state/journal.jsonl.
+func JournalPath(folder string) string {
+	return filepath.Join(folder, stateDir, journalFile)
+}
+
+// WorkspacePath is the course's workspace/, in its folder: the files of its lessons, which the
+// learner opens in their editor and the model's tools of execution reach (DECISIONS.md, entry 31).
+// It is made by the first lesson.
+func WorkspacePath(folder string) string {
+	return filepath.Join(folder, "workspace")
 }
 
 // Create makes a course with the request: its folder, its state/ and its journal, whose first
@@ -244,6 +269,11 @@ func (s *Store) Get(id string) (Course, error) {
 	if err != nil {
 		return Course{}, err
 	}
+	return courseOf(id, entries)
+}
+
+// courseOf is the course with the id as its journal's entries tell it.
+func courseOf(id string, entries []journal.Entry) (Course, error) {
 	if len(entries) == 0 || entries[0].Type != TypeCreated {
 		return Course{}, fmt.Errorf("the journal of the course %s does not begin with %s", id, TypeCreated)
 	}
@@ -262,6 +292,106 @@ func (s *Store) Get(id string) (Course, error) {
 		name = created.Request
 	}
 	return Course{ID: id, Name: name, Created: entries[0].At}, nil
+}
+
+// Listed is what the list of courses shows of a course: the course, when its journal was last
+// appended to, whether its route has a node, so that it opens its page and not its chat
+// (DECISIONS.md, entry 32), the title of the current node — that of the open lesson —, empty with
+// none open, whether a lesson was ever opened, and when the learner confirmed the finish of the goal
+// confirmed last, omitted while it has none (entry 34). A course whose journal cannot be read is
+// listed all the same, Broken, by its id and with the time of its creation the id says: it is not
+// hidden, and opened, it shows what is wrong.
+type Listed struct {
+	Course
+	Changed  time.Time  `json:"changed"`
+	Routed   bool       `json:"routed"`
+	Current  string     `json:"current,omitempty"`
+	Begun    bool       `json:"begun"`
+	Finished *time.Time `json:"finished,omitempty"`
+	Broken   bool       `json:"broken,omitempty"`
+}
+
+// List is every course in the folder of courses: those changed last first, then those created last,
+// and those whose journal cannot be read after the rest. A folder of another name, or with no
+// journal, is no course; nor is one whose journal has no entry yet, a course Create is still making.
+// With no folder of courses yet there are none, and the folder is not made.
+//
+// Each course is read from its journal whole, as Get reads it: a learner's courses are a few, and
+// the list is read when a page asks for it, not on a timer. Should their journals grow large, what
+// the list shows can be kept by the store as it appends.
+func (s *Store) List() ([]Listed, error) {
+	dirs, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []Listed{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the folder of courses: %w", err)
+	}
+	out := []Listed{}
+	for _, dir := range dirs {
+		id := dir.Name()
+		if !dir.IsDir() || !idPattern.MatchString(id) {
+			continue
+		}
+		entries, err := s.Entries(id)
+		if errors.Is(err, ErrNotFound) || (err == nil && len(entries) == 0) {
+			continue
+		}
+		out = append(out, listed(id, entries, err))
+	}
+	slices.SortFunc(out, func(a, b Listed) int {
+		switch {
+		case a.Broken && !b.Broken:
+			return 1
+		case b.Broken && !a.Broken:
+			return -1
+		case !a.Changed.Equal(b.Changed):
+			return b.Changed.Compare(a.Changed)
+		case !a.Created.Equal(b.Created):
+			return b.Created.Compare(a.Created)
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
+	return out, nil
+}
+
+// listedOf is the course as the list shows it, from its journal's entries, its route, its lessons
+// and its finish, which the same entries give.
+func listedOf(got Course, entries []journal.Entry, graph *route.Graph, lessons *lesson.Lessons, finishes *finish.Finishes) Listed {
+	nodes := graph.Nodes()
+	out := Listed{Course: got, Changed: entries[len(entries)-1].At, Routed: len(nodes) > 0, Begun: lessons.Begun()}
+	if open, ok := lessons.Open(); ok {
+		// The open lesson's node is in the route: a lesson whose node is removed is closed.
+		i := slices.IndexFunc(nodes, func(n route.Node) bool { return n.Key == open.Node })
+		out.Current = nodes[i].Title
+	}
+	if done, ok := finishes.Reached(); ok {
+		out.Finished = &done.At
+	}
+	return out
+}
+
+// listed is the course with the id as the list shows it, from its journal's entries, or from the
+// error of reading them.
+func listed(id string, entries []journal.Entry, err error) Listed {
+	if err == nil {
+		var got Course
+		if got, err = courseOf(id, entries); err == nil {
+			var graph *route.Graph
+			if graph, err = route.Read(entries); err == nil {
+				var lessons *lesson.Lessons
+				if lessons, err = lesson.Read(entries, graph); err == nil {
+					var finishes *finish.Finishes
+					if finishes, err = finish.Read(entries); err == nil {
+						return listedOf(got, entries, graph, lessons, finishes)
+					}
+				}
+			}
+		}
+	}
+	// The id matched idPattern, so it begins with the time it was created at.
+	created, _ := time.ParseInLocation(idLayout, id[:len(idLayout)], time.Local)
+	return Listed{Course: Course{ID: id, Name: id, Created: created}, Changed: created, Broken: true}
 }
 
 // Entries are the entries of the journal of the course with the id, in order, read strictly
@@ -284,7 +414,8 @@ func (s *Store) Entries(id string) ([]journal.Entry, error) {
 // does, and returns it; a course that is not there is ErrNotFound. The journal is opened, and so
 // read, by the first append of the process. An append that fails lets it go: the next one opens it
 // again and goes on after what is in the file, whatever the failure left there, or fails to read
-// it and says so.
+// it and says so. A last line cut off, which the journal sets aside as it is opened, is said in
+// gradus's log, once.
 func (s *Store) Append(id string, by journal.Author, typ string, data any) (journal.Entry, error) {
 	h, ok := s.held(id)
 	if !ok {
@@ -299,6 +430,10 @@ func (s *Store) Append(id string, by journal.Author, typ string, data any) (jour
 		}
 		if err != nil {
 			return journal.Entry{}, err
+		}
+		if aside, ok := j.Aside(); ok {
+			s.logf("gradus: the journal of the course %s: line %d was cut off; entry %d sets it aside, and it stays in the file",
+				id, aside.Line, aside.Entry.Seq)
 		}
 		h.journal = j
 	}

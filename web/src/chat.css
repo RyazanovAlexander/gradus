@@ -2,8 +2,9 @@
  * The look of the course's chat: the styles of draft/mockup/Main.dc.html for its header, its column,
  * the cards of the widgets, the ready replies and its field, value for value, with the colours of
  * frame.css. What the mockup does not draw — a card before it is sent, a choice, a free text, the
- * marks of a draft of the goal but «черновик» — takes the same values. «Отправить» departs from it:
- * it is drawn muted while it has nothing to send, by the owner's decision, as «Начать курс» is.
+ * marks of a draft of the goal but the mark of a draft — takes the same values. The button that
+ * sends departs from it: it is drawn muted while it has nothing to send, by the owner's decision,
+ * as the start screen's button that starts the course is.
  */
 
 .chat {
@@ -29,6 +30,34 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* With a route, the header holds the link to the course's page beside the name. */
+.chat-head-routed {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.chat-head-routed .chat-title {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+/* A target of 44 px that does not make the header higher. */
+.chat-route {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px 0;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.chat-route:hover {
+    color: #ffd08a;
 }
 
 .chat-messages {
@@ -117,7 +146,8 @@
 .chat-field {
     position: relative;
     display: flex;
-    align-items: center;
+    /* The button stays at the bottom as the field grows downwards. */
+    align-items: flex-end;
     gap: 12px;
     padding: 8px 8px 8px 24px;
     border-radius: 32px;
@@ -130,9 +160,16 @@
     min-width: 0;
     box-sizing: border-box;
     min-height: 48px;
-    padding: 0;
+    /* Past this it scrolls; up to it, GrowingField sets its height to its text. */
+    max-height: 30vh;
+    display: block;
+    /* A line of the body's 22 px in the middle of the 48 px of one line, as the input drew it. */
+    padding: 13px 0;
     border: 0;
-    outline-offset: 6px;
+    resize: none;
+    overflow-y: auto;
+    /* No ring of the focus around the text, as on the start screen: the caret shows the focus. */
+    outline: none;
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -142,6 +179,10 @@
 .chat-input::placeholder {
     color: var(--text-secondary);
     opacity: 1;
+    /* On one line, as the input drew it: the field is as high as its text, not its placeholder. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Closed while the tutor answers: what is in it is drawn secondary. */
@@ -201,7 +242,7 @@
     overflow-wrap: anywhere;
 }
 
-/* «Можно выбрать несколько», under the title of a choice of several. */
+/* The line that says several may be chosen, under the title of a choice of several. */
 .chat-card-hint {
     margin: -8px 0 0;
     font-size: 13px;
@@ -291,7 +332,7 @@
     opacity: 1;
 }
 
-/* The foot of a card: «Отправить ответы», or what was sent and «Изменить ответы». */
+/* The foot of a card: the button that sends the answers, or what was sent and the one that changes them. */
 .chat-card-foot {
     display: flex;
     flex-wrap: wrap;
@@ -320,7 +361,7 @@
     stroke-linejoin: round;
 }
 
-/* «Изменить ответы», «Отмена» and «Изменить»: outlined. */
+/* The buttons that change the answers, cancel the change and change the goal: outlined. */
 .chat-card-button {
     min-height: 44px;
     padding: 0 18px;
@@ -338,7 +379,7 @@
     cursor: default;
 }
 
-/* «Отправить ответы» and «Подтвердить и построить маршрут»: amber, muted while unavailable. */
+/* The buttons that send the answers and confirm the goal: amber, muted while unavailable. */
 .chat-card-send,
 .chat-goal-confirm {
     display: inline-flex;
@@ -366,7 +407,7 @@
     color: var(--text-secondary);
 }
 
-/* «Цель курса»: its title with the mark, the fields on the left and the finish on the right. */
+/* The card of the course's goal: its title with the mark, the fields on the left and the finish on the right. */
 .chat-goal-head {
     display: flex;
     flex-wrap: wrap;
@@ -462,4 +503,215 @@
 .chat-reply[aria-disabled="true"] {
     color: var(--text-secondary);
     cursor: default;
+}
+
+/*
+ * The card of a lesson, as draft/mockup/Course.dc.html draws it: the mark of the current node's
+ * lesson in amber over the node's title, the theory and the task, and the button that checks,
+ * amber, and the one that skips, outlined — both muted until the check of a lesson is built. A
+ * lesson closed says so in the secondary colour.
+ */
+.chat-lesson {
+    padding: 16px;
+    gap: 12px;
+}
+
+.chat-lesson-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.chat-lesson-mark {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.chat-lesson-open {
+    color: var(--accent);
+}
+
+.chat-lesson-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-lesson-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.chat-lesson-check,
+.chat-lesson-skip {
+    min-height: 44px;
+    border-radius: 22px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.chat-lesson-check {
+    padding: 0 20px;
+    border: 0;
+    background: var(--accent);
+    color: var(--page);
+    font-weight: 600;
+}
+
+.chat-lesson-skip {
+    padding: 0 18px;
+    border: 1px solid var(--outline);
+    background: transparent;
+    color: var(--text);
+    font-weight: 500;
+}
+
+.chat-lesson-check[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.chat-lesson-skip[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.chat-lesson-checking {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+/*
+ * The card of a verdict, which the mockup does not draw (the owner's decision of 2026-12-08): its
+ * mark as the lesson's, a right one in the amber of what was proven, a wrong one in the red of the
+ * mockup's FAIL, and the runs it rests on in the terminal's font.
+ */
+.chat-verdict {
+    padding: 16px;
+    gap: 8px;
+}
+
+.chat-verdict-word {
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 600;
+}
+
+.chat-verdict-right {
+    color: var(--accent);
+}
+
+.chat-verdict-wrong {
+    color: #ff9b8f;
+}
+
+.chat-verdict-runs {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-verdict-run {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.chat-verdict-command {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+
+.chat-verdict-exit {
+    color: var(--text-secondary);
+}
+
+/*
+ * The chat beside the lesson, as draft/mockup/Course.dc.html draws it: a narrower column on the
+ * surface of the panel, its items 18 px apart, the learner's bubble and the field smaller than on
+ * the chat's page. The conversation scrolls in its own box, and the field stays under it.
+ */
+.chat-side {
+    flex: 1 1 400px;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 16px;
+    background: #14171b;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.chat-side .chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    gap: 18px;
+}
+
+.chat-side .chat-turn {
+    gap: 18px;
+}
+
+.chat-side .chat-learner {
+    max-width: 90%;
+    padding: 10px 16px;
+}
+
+.chat-side .chat-compose {
+    position: static;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.chat-side .chat-field {
+    padding: 6px 6px 6px 20px;
+    border-radius: 28px;
+}
+
+.chat-side .chat-input {
+    min-height: 44px;
+    padding: 11px 0;
+    font-size: inherit;
+}
+
+.chat-side .chat-send {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+}
+
+/* The way to the whole conversation, over the lesson's part of it. */
+.chat-whole {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.chat-whole:hover {
+    color: #ffd08a;
+}
+
+/* The switch of the chat hides the chat beside the lesson, and keeps it: what is typed in its field stays. */
+.chat-side[hidden] {
+    display: none;
 }

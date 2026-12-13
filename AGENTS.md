@@ -8,8 +8,9 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`), creates and reads the courses, takes the
-learner's messages and streams what happens in a course over SSE;
+from the binary (`just run`), lists, creates and reads the courses, takes the
+learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
+finish confirmed and streams what happens in a course over SSE;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
@@ -20,28 +21,71 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
 `internal/provider/api`: `cmd/gradus` takes the one its flags choose.
-`internal/widget` holds the tools of the chat, and `internal/toolserver`
-gradus's MCP server of them, which an engine starts as `gradus mcp`.
+`internal/widget` holds the tools of the chat, `internal/route` the
+course's route — `change_route` and the graph as a projection of the
+journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
+`give_verdict` with its mark, «Проверить» and «Пропустить», and the open
+lesson and the verdicts as a projection of the journal —, `internal/finish`
+the finish — `propose_finish`, the finish confirmed, which calls no model, and
+the finish as a projection of the journal —, all checked against their JSON
+Schema by `internal/schema`;
+`internal/toolset` builds the tools of a call from the journal, and
+`internal/toolserver` is gradus's MCP server of them, which an engine starts
+as `gradus mcp` with the course's folder, the call and gradus's own
+address;
+`internal/workspace` holds the tools of execution — `write_file`,
+`read_file` and `run` on the course's `workspace/`, and the snapshot of a
+lesson's folder that «Проверить» hands in —; `run` runs its command in the
+course's container, in gradus or, from `gradus mcp`, through gradus's own
+`/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
+run. `internal/docker` is gradus's thin wrapper of the learner's `docker`
+program, and `internal/image` the image of a course's container (entry 35 of
+`docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
+script embedded in `internal/image/files/`, its tag by the learner's uid and
+the hash of those files, and its build on the learner's action, whose state
+the server gives at `/api/environment`; `internal/container` the container
+of a course from that image — started by the lesson's page at
+`/api/courses/{id}/ide`, which gives its state too, as the course's stream
+does, or by a command of the model, stopped once no page of the course is
+open and no command runs and when gradus stops —, the bridge of
+`/ide/{id}/` to code-server in it and the model's commands in it, both by
+`docker exec`.
 `internal/tutor`
-calls the model on the triggers of the chat, with the context put together
-from the journal, and writes the call into it; its system prompt is the
-teacher's, `teacher/prompt.md`, embedded into the binary. The interface is an
+calls the model on the triggers of the chat, on the goal confirmed and on a
+lesson asked for, checked or skipped, with the context put together from the
+journal, shortened by its lessons on a long course, and writes the call into it; its
+system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
+and the subject's `teacher/go.md` once the goal is confirmed, embedded into
+the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
-as the course's stream gives it, with the cards of the tutor's widgets and
-its ready replies, sends the learner's messages and answers, and confirms the
-course's goal.
+as the course's stream gives it, with the cards of the tutor's widgets, of
+its lessons, of its verdicts, of its proposals of the finish and its ready
+replies, sends the learner's messages and answers, confirms the course's goal
+and its finish, and hands a lesson in with «Проверить» or skips it; the page
+of a course with a route, its goal, the block of its lesson with «Продолжить
+урок», the graph of its route, with what is known of each node, and at the
+finish its card; the lesson, with the IDE of the course's container in an
+iframe in the whole main area, or the card of its state in its place —
+Docker missing or out of reach, the image not built, building or failed, the
+container starting or fallen —, which starts the container and builds the
+image on the learner's action, beside the chat from the lesson on; and
+«Мои курсы», the list of the courses, and with none what a course is.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
-`tools/screens/` the comparison of the start screen and of the chat with
-the mockup by snapshots, with a tutor of its own that answers in the
-mockup's words and widgets, which leaves what differs in `.screens/`. The design is in
-`docs/`, the work plan in `RUN.md`, the interface mockup the owner agreed in
-`draft/mockup/`.
+`tools/screens/` the comparison of the start screen, of «Мои курсы», of the
+chat, of the course's page, of the lesson with its IDE and in each state of
+the IDE and of the finish with the mockup by snapshots, with a tutor of its
+own that answers in the mockup's words and widgets, builds its route, opens
+lessons and checks them by a run, opens its lesson and proposes the finish,
+and a `docker` of its own that answers as a Docker in the state a screen
+draws and gives the board's workbench in place of the live IDE, which
+leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
+`RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
 
@@ -71,7 +115,9 @@ mockup's words and widgets, which leaves what differs in `.screens/`. The design
   through their own Claude Code or Codex, under their subscription, or
   through an API with their key; a local model leaves nothing. An engine is
   started with its telemetry, error reports and updates switched off
-  (`docs/DECISIONS.md`, entry 27).
+  (`docs/DECISIONS.md`, entry 27). One written exception: the build of the
+  image of a course's container, on the learner's action, fetches programs,
+  not the learner's data, from the hosts entry 35 names, and from no other.
 - **Never handle the learner's credentials.** gradus offers no sign-in to
   claude.ai and does not read, store or pass on the credentials of Claude or
   of another engine: the files of `~/.claude` and `~/.codex`, the keychain,
@@ -87,7 +133,13 @@ mockup's words and widgets, which leaves what differs in `.screens/`. The design
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; file writes stay inside the course's `workspace/`.
+  teacher's allowlist; `write_file` writes only inside the course's
+  `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
+  `*.code-workspace`; every command runs in the course's container — no
+  network, no capability, a read-only root, nothing of the learner's home or
+  environment passed in —, by `docker exec`, as the learner's uid, with its
+  limit of time enforced inside it; with no container it does not run
+  (`docs/DECISIONS.md`, entry 35).
   An engine runs with none of its own tools, only gradus's, in a directory of
   gradus's own; if it shows, or the model uses, any other tool, MCP server
   or plugin than entry 27 accepts, the call is stopped.
@@ -101,6 +153,11 @@ mockup's words and widgets, which leaves what differs in `.screens/`. The design
 - **No secrets in the repository.** A learner's API key comes from an
   environment variable gradus names, never from a committed file, and gradus
   passes it to its adapter explicitly; an engine is given none.
+- **Comments in code are in English only.** A label of the interface is
+  described by what it means, not quoted: "the action that continues the
+  lesson", not the label itself. Russian stays in the strings of the
+  interface, in the tests of those strings and in the documents that already
+  hold it.
 
 ## Finishing a task
 

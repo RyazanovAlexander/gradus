@@ -38,7 +38,7 @@ function renderSending(answer: () => Promise<Response> = async () => Response.js
 // Nothing the start screen does in a test leaves the page: a request sent opens nothing.
 const renderStart = () => renderSending();
 
-const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Что и зачем вы хотите изучить' });
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Что и зачем вы хотите изучить' });
 const send = () => screen.getByRole('button', { name: 'Начать курс' });
 const example = (label: string) => screen.getByRole('button', { name: label });
 
@@ -141,7 +141,7 @@ describe('Start in the browser', () => {
         const { fetch, open } = renderSending();
         await userEvent.type(field(), '  Хочу понять каналы в Go ');
         await userEvent.click(send());
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(fetch).toHaveBeenCalledWith('/api/courses', expect.objectContaining({ method: 'POST' }));
         expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: '  Хочу понять каналы в Go ' });
@@ -151,8 +151,26 @@ describe('Start in the browser', () => {
         const { fetch, open } = renderSending();
         await userEvent.click(example(examples[1].label));
         await userEvent.keyboard('{Enter}');
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: examples[1].request });
+    });
+
+    it('breaks the request’s line by Shift+Enter, growing the field downwards with «Начать курс» at its bottom', async () => {
+        const { fetch } = renderSending();
+        const box = field().parentElement as HTMLElement;
+        expect(field().getBoundingClientRect().height).toBe(48);
+        await userEvent.type(field(), 'Go{Shift>}{Enter}{/Shift}с нуля');
+        expect(field().value).toBe('Go\nс нуля');
+        expect(fetch).not.toHaveBeenCalled();
+        expect(field().getBoundingClientRect().height).toBe(70);
+        expect(box.getBoundingClientRect().bottom - send().getBoundingClientRect().bottom).toBe(11);
+    });
+
+    it('wraps a long example in the field, which grows to show it whole', async () => {
+        renderStart();
+        await userEvent.click(example(examples[0].label));
+        expect(field().getBoundingClientRect().height).toBe(70);
+        expect(field().scrollHeight).toBe(field().clientHeight);
     });
 
     it('sends a request once, however often «Начать курс» is pressed while it is on its way', async () => {
@@ -181,7 +199,7 @@ describe('Start in the browser', () => {
 
         fetch.mockImplementation(async () => Response.json(course, { status: 201 }));
         await userEvent.click(send());
-        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -215,7 +233,7 @@ describe('Start in the browser', () => {
         renderStart();
         const order = [
             screen.getByRole('button', { name: 'Открыть панель' }),
-            screen.getByRole('button', { name: 'Мои курсы' }),
+            screen.getByRole('link', { name: 'Мои курсы' }),
             screen.getByRole('button', { name: 'Наборы' }),
             field(),
             send(),
@@ -287,14 +305,26 @@ describe('Start in the browser', () => {
         }
     });
 
+    it('draws no ring of the focus around the text, and keeps the field’s border as it is', () => {
+        renderStart();
+        const box = field().parentElement as HTMLElement;
+        field().focus();
+        expect(document.activeElement).toBe(field());
+        expect(getComputedStyle(field()).outlineStyle).toBe('none');
+        expect(getComputedStyle(box).borderColor).toBe('rgb(47, 53, 62)');
+    });
+
     // The stylesheet as text is checked here: the project in Node reads a stylesheet as empty.
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
     });
 
-    it('names no other address', async () => {
+    it('names no other address than gradus’s own pages', async () => {
         const { container } = renderStart();
         await userEvent.click(example(examples[0].label));
-        expect(container.querySelector('[href], [src]')).toBeNull();
+        expect(container.querySelector('[src]')).toBeNull();
+        expect([...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'))).toEqual([
+            '/courses',
+        ]);
     });
 });

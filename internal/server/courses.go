@@ -10,6 +10,9 @@ import (
 	"net/http"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/finish"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -18,10 +21,23 @@ import (
 // course.MaxRequest bytes, or a message of course.MaxMessage, each escaped in JSON.
 const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
-// routeCourses adds what the interface asks of the courses: to create one, to read one, to send
-// the tutor a message, to answer a widget, to confirm a draft of the goal and to watch what
-// happens in it; and the page of a course's chat, which is the page of the build as at /.
-func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
+// routeCourses adds what the interface asks of the courses: to list them, to create one, to read
+// one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
+// the next lesson and to watch what happens in it, the state of its IDE among it; the page of the
+// list of courses at /courses; and, by routeCourse, the course's route, the files of its open
+// lesson and its three pages.
+func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor, ide IDE) {
+	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
+		got, err := tu.Store().List()
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, got)
+	})
+	mux.HandleFunc("GET /courses", func(w http.ResponseWriter, r *http.Request) {
+		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+	})
 	mux.HandleFunc("POST /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		createCourse(w, r, tu)
 	})
@@ -42,17 +58,22 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
 		confirmGoal(w, r, tu)
 	})
+	mux.HandleFunc("POST /api/courses/{id}/finish", func(w http.ResponseWriter, r *http.Request) {
+		confirmFinish(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
+		askLesson(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson/check", func(w http.ResponseWriter, r *http.Request) {
+		actOnLesson(w, r, tu.Check)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/lesson/skip", func(w http.ResponseWriter, r *http.Request) {
+		actOnLesson(w, r, tu.Skip)
+	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu)
+		streamEvents(w, r, tu, ide)
 	})
-	mux.HandleFunc("GET /courses/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := tu.Store().Get(r.PathValue("id")); errors.Is(err, course.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
-		// A course whose journal cannot be read still gets its page, which says so from the API.
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
-	})
+	routeCourse(mux, files, tu)
 }
 
 // createCourse takes {"request": "…"}, creates the course, which calls the model on it, and
@@ -134,9 +155,9 @@ func answerWidget(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 }
 
 // confirmGoal takes {"tool": n}, writes that the learner confirmed the draft of the goal the call
-// of a tool numbered n showed, which calls no model, and answers 201 with the entry. A number that
-// is no draft is refused, 400; a draft replaced by a later one or confirmed already, and any while
-// the tutor answers, 409.
+// of a tool numbered n showed, which calls the model to build the route (DECISIONS.md, entry 32),
+// and answers 201 with the entry. A number that is no draft is refused, 400; a draft replaced by a
+// later one or confirmed already, and any while the tutor answers, 409.
 func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct {
 		Tool *int64 `json:"tool"`
@@ -150,6 +171,76 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 		return
 	}
 	entry, err := tu.Confirm(r.PathValue("id"), *body.Tool)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// confirmFinish takes {"tool": n}, the proposal of the finish by the seq of the call of its tool,
+// writes that the learner confirmed it — the button that confirms the finish —, which calls no
+// model (DECISIONS.md, entry 34), and answers 201 with the entry. A body that names no proposal
+// shown is refused, 400; a proposal not the latest shown, one confirmed already, one made before
+// the latest goal confirmed, and any while the tutor answers, 409 — the first three with the word
+// `why` that names which (finishRefusals) —; a refusal is not written.
+func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct {
+		Tool *int64 `json:"tool"`
+	}
+	const shape = `{"tool": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Tool == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, err := tu.Finish(r.PathValue("id"), *body.Tool)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// askLesson takes {}, writes that the learner asked for the next lesson — the button that goes on
+// with the course, with no lesson open —, which calls the model to open one (DECISIONS.md, entry
+// 32), and answers 201 with the entry. Before the goal is confirmed, while a lesson is open and
+// while the tutor answers, it is refused, 409, and not written. The body is JSON though it says
+// nothing: a page of another site cannot send JSON without a preflight (readJSON).
+func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	var body struct{}
+	if !readJSON(w, r, &body, `{}`, errLongBody) {
+		return
+	}
+	entry, err := tu.Ask(r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// actOnLesson takes {"lesson": n}, the open lesson by the seq of the call of the tool that opened
+// it, and writes that the learner handed in its solution — the button that checks it, with the
+// snapshot of its folder — or skipped it — the button that skips it —, which calls the model
+// (DECISIONS.md, entry 32), and answers 201 with the entry. A lesson not named is refused, 400; with
+// no lesson open, on another lesson — a page left open while the lesson was replaced —, with a
+// folder that cannot be read and while the tutor answers, it is refused, 409, and not written.
+func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64) (journal.Entry, error)) {
+	var body struct {
+		Lesson int64 `json:"lesson"`
+	}
+	const shape = `{"lesson": n}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Lesson < 1 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson")
+		return
+	}
+	entry, err := act(r.PathValue("id"), body.Lesson)
 	if err != nil {
 		fail(w, err)
 		return
@@ -184,16 +275,38 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 	return true
 }
 
+// finishRefusals are the refusals of a confirmation of the finish, 409, each with the word the
+// answer names it by, `why`, so that the screen says which it is (DECISIONS.md, entry 34): a later
+// proposal replaced it, it is confirmed already — from another page, say —, or a later goal was
+// confirmed after it.
+var finishRefusals = []struct {
+	err error
+	why string
+}{
+	{finish.ErrNotLatest, "replaced"},
+	{finish.ErrConfirmed, "confirmed"},
+	{finish.ErrBeforeGoal, "before-goal"},
+}
+
 // fail answers with the status the error of the store or the tutor means; a fault of the disk is
 // 500, and is written to the log too, where the learner who started gradus sees it.
 func fail(w http.ResponseWriter, err error) {
+	for _, refusal := range finishRefusals {
+		if errors.Is(err, refusal.err) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "why": refusal.why})
+			return
+		}
+	}
 	switch {
 	case errors.Is(err, course.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
-		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft):
+		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft),
+		errors.Is(err, finish.ErrNoProposal):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed):
+	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
+		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

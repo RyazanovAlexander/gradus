@@ -128,11 +128,15 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	if e.model == "" {
 		return &provider.FailedError{Detail: "Codex is given no model to ask"}
 	}
-	if len(req.Tools) > 0 && (len(e.server) == 0 || e.server[0] == "") {
-		return &provider.FailedError{Detail: "the call has tools, and Codex is given no command of gradus's MCP server to reach them"}
-	}
 	if err := textual(e.server); err != nil {
 		return err
+	}
+	var server []string
+	if len(req.Tools) > 0 {
+		var err error
+		if server, err = engine.Server(e.server, req.Server, "Codex"); err != nil {
+			return err
+		}
 	}
 	path, err := exec.LookPath(e.binary)
 	if err != nil {
@@ -167,7 +171,7 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	defer stop(nil)
 
 	tools := names(req.Tools)
-	cmd := exec.CommandContext(running, path, e.args(f, tools)...)
+	cmd := exec.CommandContext(running, path, e.args(f, tools, server)...)
 	cmd.Dir = f.work
 	cmd.Env = env
 	stderr := &engine.Tail{Limit: stderrLimit}

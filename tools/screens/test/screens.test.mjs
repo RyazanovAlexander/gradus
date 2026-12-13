@@ -4,16 +4,33 @@
 // mockup are still needed. GRADUS names the binary of gradus, as for mockup.test.mjs.
 
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
 import {
+    BUILD_FAILED,
+    BUILD_STEPS,
+    BUILDING,
     CHAT,
+    COURSES,
     compare,
+    EMPTY,
+    FALLEN,
+    FINISH_CHAT,
+    FINISH_LIST,
+    FINISH_PAGE,
+    FINISHED_CHAT,
+    fakeDocker,
+    GO_VERSION,
+    LESSON,
     launch,
+    NO_IMAGE,
     offline,
+    outputOf,
+    PAGE,
     record,
     SCREENS,
     START,
@@ -24,8 +41,30 @@ import {
     startGradus,
     steps,
     style,
+    workbench,
 } from '../screens.mjs';
-import { ANSWER_TO_SCALE, ANSWERS, CHOSEN, MODEL, pieces, STEPS, serveTutor, TOPICS, TURNS } from '../tutor.mjs';
+import {
+    ANSWER_TO_SCALE,
+    ANSWERS,
+    answerTo,
+    CHOSEN,
+    DESIGN,
+    FINISH_ASK,
+    FINISH_WORDS,
+    LEAKS,
+    MODEL,
+    NOT_READY,
+    PROVEN,
+    pieces,
+    runID,
+    STEPS,
+    SUMMARIES,
+    SYNC,
+    serveTutor,
+    TOPICS,
+    TURNS,
+    VERDICT_WORDS,
+} from '../tutor.mjs';
 
 let browser;
 let page;
@@ -157,6 +196,134 @@ test('startGradus passes the flags after its port', async (t) => {
     assert.equal(await fs.readFile(path.join(dir, 'args'), 'utf8'), '-port 0 -model m\n');
 });
 
+test('startGradus gives gradus the environment it is given', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const echo = path.join(dir, 'echo');
+    await fs.writeFile(
+        echo,
+        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        {
+            mode: 0o755,
+        },
+    );
+    const gradus = await startGradus(echo, { env: { ...process.env, MARK: 'given' } });
+    await gradus.close();
+    assert.equal(await fs.readFile(path.join(dir, 'mark'), 'utf8'), 'given\n');
+});
+
+/**
+ * Runs the docker program of the comparison with the arguments, the input written to it: what it
+ * wrote, or a failure with its code and what it wrote on each stream. A program that ends before it
+ * reads its input is no failure of the writing.
+ */
+function docker(program, args, input = '') {
+    return new Promise((resolve, reject) => {
+        const child = execFile(program, args, (error, stdout, stderr) =>
+            error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout),
+        );
+        child.stdin.on('error', () => {});
+        child.stdin.end(input);
+    });
+}
+
+test('the docker of the comparison answers as a Docker with the image built, and runs nothing', async (t) => {
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
+    assert.match(await run(['version', '--format', '{{.Server.Version}}']), /^\d+\.\d+\.\d+\n$/);
+    assert.match(await run(['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0']), /^sha256:/);
+    assert.equal(await run(['volume', 'create', 'gradus-cache-1000']), 'gradus-cache-1000\n');
+    assert.equal(await run(['ps', '--all']), '');
+    // The bridge: code-server's health, once the request is read, and the board's workbench for the rest.
+    const relay = ['exec', '--interactive', 'gradus-course-1000-x', 'node', '-e', 'relay', '/run/ide/ide.sock'];
+    const health = await run(relay, 'GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n');
+    assert.ok(health.startsWith('HTTP/1.1 200 OK\r\n'), health);
+    const ide = await run(relay, 'GET /?folder=/workspace HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n');
+    const [head, body] = ide.split('\r\n\r\n');
+    assert.match(head, /^HTTP\/1\.1 200 OK\r\nContent-Type: text\/html; charset=utf-8\r\n/);
+    assert.equal(body, await workbench());
+    assert.equal(Number(/Content-Length: (\d+)/.exec(head)[1]), Buffer.byteLength(body));
+    // A command of the model: nothing runs, and nothing is said.
+    const command = ['exec', '--user', '1000:1000', 'gradus-course-1000-x', 'timeout', '-s', 'KILL', '120s'];
+    assert.equal(await run([...command, 'gofmt', '-l', '.']), '');
+    assert.equal(await run(['rm', '--force', 'gradus-course-1000-x']), '');
+});
+
+test('the docker of the comparison answers in each of its modes as such a Docker would', async (t) => {
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const program = path.join(fake.bin, 'docker');
+    const run = (args, input) => docker(program, args, input);
+    const fails = async (args, said, input) => {
+        const error = await run(args, input).then(
+            () => null,
+            (failed) => failed,
+        );
+        assert.ok(error, `docker ${args.join(' ')} did not fail`);
+        assert.match(error.stderr, said);
+        return error;
+    };
+    const version = ['version', '--format', '{{.Server.Version}}'];
+    const inspect = ['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0'];
+    await fake.mode('no-docker');
+    await fails(version, /Cannot connect to the Docker daemon/);
+    await fake.mode('no-access');
+    await fails(version, /permission denied/);
+    await fake.mode('not-built');
+    assert.match(await run(version), /^\d/);
+    await fails(inspect, /No such image: gradus-course:1000-1000-0/);
+    // A build that fails writes the board's lines of one, and one in progress those of one going on.
+    await fake.mode('failed');
+    const failed = await fails(['build', '--progress=plain', '-'], /^$/, 'the context');
+    assert.equal(failed.code, 1);
+    assert.deepEqual(failed.stdout.trimEnd().split('\n'), await outputOf('LessonBuildFailed.dc.html'));
+    await fake.mode('building');
+    await fails(inspect, /No such image/);
+    const building = execFile(program, ['build', '--progress=plain', '-']);
+    building.stdin.end('the context');
+    let out = '';
+    building.stdout.on('data', (chunk) => {
+        out += chunk;
+    });
+    const lines = await outputOf('LessonBuilding.dc.html');
+    while (out.split('\n').length <= lines.length) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.deepEqual(out.trimEnd().split('\n'), lines);
+    assert.equal(building.exitCode, null);
+    building.kill();
+    // A container that never answers, and one that ends at once with 137.
+    await fake.mode('starting');
+    const relay = ['exec', '--interactive', 'x', 'node', '-e', 'relay'];
+    assert.equal(await run(relay, 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    await fake.mode('crashed');
+    assert.equal(await run(['wait', 'x']), '137\n');
+    assert.match(await run(inspect), /^sha256:/);
+});
+
+test('the board of the lesson gives its workbench, and the boards of the build their output, in steps of gradus’s', async () => {
+    const page = await workbench();
+    assert.match(page, /^<!doctype html>/);
+    assert.match(page, /<div title="IDE урока: code-server в iframe"/);
+    assert.match(page, /EXPLORER/);
+    assert.doesNotMatch(page, /<sc-|\{\{/);
+    const building = await outputOf('LessonBuilding.dc.html');
+    assert.equal(building.length, 9);
+    assert.equal(building[0], '#5 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
+    assert.ok(building.every((line) => !line.includes('&amp;') && !/\[\d+\/9\]/.test(line)));
+    assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
+    // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
+    // one the comparison draws on the board.
+    const dockerfile = await fs.readFile(
+        path.resolve(import.meta.dirname, '../../../internal/image/files/Dockerfile'),
+        'utf8',
+    );
+    assert.equal(dockerfile.match(/^# step: /gm).length, BUILD_STEPS);
+    assert.ok(dockerfile.includes(`\n# step: Go ${GO_VERSION}\n`));
+    assert.ok(dockerfile.includes(`\nARG GO_VERSION=${GO_VERSION}\n`));
+});
+
 test('startGradus fails on a program that does not start', async () => {
     await assert.rejects(startGradus(path.join(os.tmpdir(), 'gradus-no-such-binary')), /did not start/);
 });
@@ -239,6 +406,15 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
     assert.equal(steps(CHAT.departures).length, 3);
+    assert.equal(steps(PAGE.departures).length, 6);
+    assert.equal(steps(LESSON.departures).length, 3);
+    assert.equal(steps(NO_IMAGE.departures).length, 2);
+    assert.equal(steps(BUILDING.departures).length, 3);
+    assert.equal(steps(BUILD_FAILED.departures).length, 3);
+    assert.equal(steps(EMPTY.departures).length, 2);
+    assert.equal(steps(FINISH_CHAT.departures).length, 3);
+    assert.equal(steps(FINISHED_CHAT.departures).length, 4);
+    assert.equal(steps(FINISH_PAGE.departures).length, 6);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -289,35 +465,66 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
         return read.map((chunk) => chunk.choices[0]);
     };
-    for (const [i, turn] of TURNS.entries()) {
-        const messages = [{ role: 'system', content: 'S' }];
-        for (let before = 0; before <= i; before++) {
-            messages.push(user(`turn ${before}`));
-            if (before < i) {
-                messages.push({ role: 'assistant', content: ANSWERS[before] });
-            }
-        }
-        const choices = await read(await ask({ model: 'x', messages, stream: true }));
-        assert.equal(choices.map((choice) => choice.delta.content ?? '').join(''), turn.text);
-        assert.equal(choices.at(-1).finish_reason, turn.calls.length > 0 ? 'tool_calls' : 'stop');
-        // The calls, put together from their pieces by their index, as the format's reader does.
+    // The calls of a stream, put together from their pieces by their index, as the format's reader does.
+    const callsOf = (choices) => {
         const calls = [];
         for (const piece of choices.flatMap((choice) => choice.delta.tool_calls ?? [])) {
             calls[piece.index] ??= { id: piece.id, name: piece.function.name, args: '' };
             calls[piece.index].args += piece.function.arguments;
         }
+        return calls;
+    };
+    const ids = new Set();
+    for (const [i, turn] of TURNS.entries()) {
+        const messages = [{ role: 'system', content: 'S' }];
+        for (let before = 0; before <= i; before++) {
+            messages.push(user(`turn ${before}`));
+            if (before < i) {
+                messages.push({ role: 'assistant', content: TURNS[before]?.text });
+            }
+        }
+        const choices = await read(await ask({ model: 'x', messages, stream: true }));
+        assert.equal(choices.map((choice) => choice.delta.content ?? '').join(''), turn.text);
+        assert.equal(choices.at(-1).finish_reason, turn.calls.length > 0 ? 'tool_calls' : 'stop');
+        const calls = callsOf(choices);
         assert.deepEqual(
             calls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
             turn.calls,
         );
-        assert.equal(new Set(calls.map((call) => call.id)).size, calls.length);
-        // Once the results of its tools come back, the turn ends with no more words.
+        for (const call of calls) {
+            assert.ok(!ids.has(call.id), call.id);
+            ids.add(call.id);
+        }
+        messages.push({ role: 'assistant', content: turn.text });
+        if (turn.next) {
+            // Given the results of its tools, it takes the step that follows them.
+            messages.push({
+                role: 'tool',
+                tool_call_id: 'call',
+                content: 'Run run-0a1b: gofmt -l . exited with code 0, with no output.',
+            });
+            const next = await read(await ask({ model: 'x', messages, stream: true }));
+            const step = turn.next('Run run-0a1b: gofmt -l . exited with code 0, with no output.');
+            assert.equal(next.map((choice) => choice.delta.content ?? '').join(''), step.text);
+            const stepCalls = callsOf(next);
+            assert.deepEqual(
+                stepCalls.map((call) => ({ name: call.name, input: JSON.parse(call.args) })),
+                step.calls,
+            );
+            for (const call of stepCalls) {
+                assert.ok(!ids.has(call.id), call.id);
+                ids.add(call.id);
+            }
+            messages.push({ role: 'assistant', content: step.text });
+        }
+        // Once the results of its last tools come back, the turn ends with no more words.
         messages.push({ role: 'tool', tool_call_id: 'call', content: 'shown' });
         const after = await read(await ask({ model: 'x', messages, stream: true }));
         assert.deepEqual(after, [{ index: 0, delta: {}, finish_reason: 'stop' }]);
     }
     assert.deepEqual(ANSWERS, [TURNS[0].text, ANSWER_TO_SCALE, TURNS[2].text]);
-    assert.equal((await ask({ messages: [user('a'), user('b'), user('c'), user('d')], stream: true })).status, 400);
+    const past = Array.from({ length: TURNS.length + 1 }, (_, i) => user(`turn ${i}`));
+    assert.equal((await ask({ messages: past, stream: true })).status, 400);
     assert.equal((await ask({ messages: [user('a')] })).status, 400);
     assert.equal((await ask({ messages: [], stream: true })).status, 400);
     assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
@@ -326,19 +533,140 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
 });
 
+test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «верно» that rests on its id', () => {
+    for (const [i, { lesson, file }] of PROVEN.entries()) {
+        // After the four turns to the route, two turns a lesson: it is opened, then checked.
+        const opened = TURNS[4 + 2 * i];
+        const checked = TURNS[5 + 2 * i];
+        assert.deepEqual(opened?.calls, [
+            { name: 'start_lesson', input: lesson },
+            { name: 'write_file', input: file },
+        ]);
+        assert.ok(file.path.startsWith(`${lesson.dir}/`));
+        assert.deepEqual(checked?.calls, [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir: lesson.dir } }]);
+        assert.deepEqual(checked.next('Run run-0123abcd: gofmt -l . exited with code 0, with no output.'), {
+            text: VERDICT_WORDS,
+            calls: [{ name: 'give_verdict', input: { passed: true, runs: ['run-0123abcd'] } }],
+        });
+        // A run gradus refused has no id: the verdict rests on none.
+        assert.deepEqual(checked.next('gofmt: refused').calls[0].input.runs, []);
+    }
+    assert.equal(runID('Run run-ff: x'), 'run-ff');
+    assert.equal(runID('No run'), null);
+    // A step past the one after the results ends the turn.
+    const messages = [
+        { role: 'user', content: 'a' },
+        ...Array.from({ length: 5 }, () => [
+            { role: 'user', content: 'b' },
+            { role: 'assistant', content: '' },
+        ]).flat(),
+        { role: 'assistant', content: '' },
+        { role: 'tool', content: 'x' },
+        { role: 'assistant', content: '' },
+        { role: 'tool', content: 'x' },
+    ];
+    assert.deepEqual(answerTo(messages), { text: '', calls: [] });
+});
+
+test('the tutor counts the turns of the learner of each course, not the messages of a call', async (t) => {
+    const tutor = await serveTutor();
+    t.after(() => tutor.close());
+    const ask = async (messages) => {
+        const response = await fetch(`${tutor.baseURL}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: 'x', messages, stream: true }),
+        });
+        const events = (await response.text()).split('\n\n').filter((each) => each.startsWith('data: {'));
+        return events.map((each) => JSON.parse(each.slice('data: '.length)).choices[0].delta.content ?? '').join('');
+    };
+    const user = (text) => ({ role: 'user', content: text });
+    // A request refused, here one not streamed, uses no turn up.
+    const refused = await fetch(`${tutor.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'x', messages: [user('Go')] }),
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(await ask([user('Go')]), TURNS[0].text);
+    // Another course begins at its first turn.
+    assert.equal(await ask([user('Профилирование')]), TURNS[0].text);
+    // A long course gives its older lessons in short, with fewer messages of the learner: the turn
+    // is the next of the course all the same.
+    assert.equal(await ask([user('Go'), { role: 'assistant', content: 'a' }, user('b')]), ANSWER_TO_SCALE);
+    assert.equal(await ask([user('Go'), user('c')]), TURNS[2].text);
+    // A step of the same call is no turn.
+    assert.equal(
+        await ask([user('Go'), user('c'), { role: 'assistant', content: 'd' }, { role: 'tool', content: 'e' }]),
+        '',
+    );
+    assert.equal(await ask([user('Go'), user('f')]), TURNS[3].text);
+});
+
+test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
+    // After the mockup's lesson and the question in it, eight turns: its check, the lesson on
+    // goroutine leaks, the lesson on design under constraints, the first proposal, the short lesson
+    // and its check.
+    const finish = TURNS.slice(12);
+    assert.equal(finish.length, 8);
+    assert.deepEqual(finish[0].calls[0].input.dir, 'memory-race');
+    assert.deepEqual(finish[1].calls[0], { name: 'start_lesson', input: LEAKS.lesson });
+    assert.deepEqual(finish[2].calls[0].input.dir, LEAKS.lesson.dir);
+    assert.deepEqual(
+        finish[3].calls.map((call) => call.name),
+        ['change_route', 'start_lesson', 'write_file'],
+    );
+    assert.deepEqual(finish[3].calls[0].input.change, [{ node: 'design', area: false }]);
+    assert.deepEqual(finish[3].calls[1].input, DESIGN.lesson);
+    // Judged by reading: the verdict rests on no run.
+    assert.deepEqual(finish[4].calls, [{ name: 'give_verdict', input: { passed: true, runs: [] } }]);
+    assert.deepEqual(finish[5], {
+        text: FINISH_WORDS[0],
+        calls: [{ name: 'propose_finish', input: { summary: SUMMARIES[0] } }],
+    });
+    assert.deepEqual(finish[6].calls[0], { name: 'start_lesson', input: SYNC.lesson });
+    assert.equal(finish[6].text, '');
+    const proposed = finish[7].next('Run run-0a: gofmt -l . exited with code 0, with no output.');
+    assert.deepEqual(proposed, {
+        text: FINISH_WORDS[1],
+        calls: [
+            { name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+            { name: 'propose_finish', input: { summary: SUMMARIES[1] } },
+        ],
+    });
+    assert.ok(FINISH_ASK && NOT_READY);
+});
+
 test('the widgets of the tutor meet the schemas of gradus, which say what is shown', async () => {
     // The bounds the comparison leans on: the mockup's scale, goal and replies fit their tools.
     assert.equal(TOPICS.length, CHOSEN.length);
     assert.ok(CHOSEN.every((step) => step >= 0 && step < STEPS.length));
-    const schemas = path.resolve(import.meta.dirname, '../../../internal/widget/schemas');
-    for (const call of TURNS.flatMap((turn) => turn.calls)) {
-        const schema = JSON.parse(await fs.readFile(path.join(schemas, `${call.name}.json`), 'utf8'));
+    const internal = path.resolve(import.meta.dirname, '../../../internal');
+    // The schema of each tool: a widget's, the lesson's or that of a tool of execution.
+    const schemaOf = (name) =>
+        ({
+            start_lesson: path.join(internal, 'lesson', 'start_lesson.json'),
+            give_verdict: path.join(internal, 'lesson', 'give_verdict.json'),
+            write_file: path.join(internal, 'workspace', 'write_file.json'),
+            run: path.join(internal, 'workspace', 'run.json'),
+            propose_finish: path.join(internal, 'finish', 'propose_finish.json'),
+        })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
+    // The calls of each turn, and of the step after its results.
+    const steps = TURNS.flatMap((turn) => [
+        ...turn.calls,
+        ...(turn.next?.('Run run-0a: gofmt -l . exited with code 0, with no output.').calls ?? []),
+    ]);
+    // The route is no widget: gradus checks it when it builds the course's page, which fails if it refuses it.
+    for (const call of steps.filter((call) => call.name !== 'change_route')) {
+        const schema = JSON.parse(await fs.readFile(schemaOf(call.name), 'utf8'));
         assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
         for (const [key, value] of Object.entries(call.input)) {
             const property = schema.properties[key];
-            if (property.type === 'array') {
+            if (property.type === 'boolean') {
+                assert.equal(typeof value, 'boolean', `${call.name}.${key}`);
+            } else if (property.type === 'array') {
                 assert.ok(
-                    value.length >= property.minItems && value.length <= property.maxItems,
+                    value.length >= (property.minItems ?? 0) && value.length <= property.maxItems,
                     `${call.name}.${key}`,
                 );
                 assert.ok(
@@ -359,22 +687,32 @@ const withGradus = { skip: binary ? false : 'GRADUS names no binary of gradus: r
 test('with gradus', withGradus, async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
-    const gradus = await serveGradus(binary);
-    t.after(() => gradus.close());
+    // Each screen in a gradus of its own, as the comparison draws it.
     const urls = new Map();
-    const at = async (screen) => {
+    // A screen prepared once, a failure too: it is not tried again for each test.
+    const at = (screen) => {
         if (!urls.has(screen)) {
-            urls.set(screen, screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url);
+            urls.set(
+                screen,
+                (async () => {
+                    const gradus = await serveGradus(binary);
+                    t.after(() => gradus.close());
+                    return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url };
+                })(),
+            );
         }
         return urls.get(screen);
     };
     const differs = async (screen, state, { departures = screen.departures, mockupStep = true, look } = {}) => {
+        // gradus is prepared first: a departure may draw what the preparing made.
+        const { gradus, url } = await at(screen);
         const expected = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, state, {
             style: style(departures),
             steps: steps(departures),
             mockup: mockupStep,
         });
-        const actual = await shoot(browser, await at(screen), screen, state, look ? { style: look } : {});
+        await screen.reset?.(gradus);
+        const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
 
@@ -403,6 +741,19 @@ test('with gradus', withGradus, async (t) => {
     await t.test('a changed look of gradus fails the comparison', async () => {
         assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
         assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
+        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
+        assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
+        assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
+        assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-head { padding-left: 17px; }' }));
+        assert.ok(await differs(NO_IMAGE, NO_IMAGE.states[0], { look: '.ide-facts { row-gap: 7px; }' }));
+        assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
+        assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
+        assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
+        assert.ok(await differs(FINISH_PAGE, FINISH_PAGE.states[0], { look: '.finish-card { padding: 25px; }' }));
+        assert.ok(
+            await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
+        );
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

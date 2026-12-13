@@ -1,0 +1,261 @@
+/*
+ * The look of the IDE in the lesson's main area: edge to edge, with no border of its own,
+ * code-server's workbench in its iframe, as draft/mockup/Lesson.dc.html draws it; until it runs,
+ * and once it has fallen, a card of its state in its place, at the top of the main area, in the
+ * styles of the boards of its states (draft/mockup/LessonNoDocker.dc.html and the others), value
+ * for value, with the colours of frame.css.
+ */
+.ide {
+    flex: 1 1 auto;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 48px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.ide-running {
+    padding: 0;
+    align-items: stretch;
+}
+
+.ide-frame {
+    flex-grow: 1;
+    min-height: 0;
+    width: 100%;
+    border: 0;
+    display: block;
+}
+
+.ide-card {
+    width: 100%;
+    max-width: 640px;
+    box-sizing: border-box;
+    padding: 24px 28px 28px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ide-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ide-mark {
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ide-mark-track {
+    stroke: var(--border);
+}
+
+/* The mark of the container starting turns while it starts, unless the learner asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .ide-mark-turning {
+        animation: ide-turn 1s linear infinite;
+    }
+}
+
+@keyframes ide-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.ide-names {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ide-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.ide-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+}
+
+/* A state that stops the IDE through a fault — a build failed, a container fallen — has its mark and its label in red. */
+.ide-card-fault .ide-mark {
+    stroke: #ff9b8f;
+}
+
+.ide-card-fault .ide-label {
+    color: #ff9b8f;
+}
+
+.ide-text {
+    margin: 0;
+}
+
+.ide-note {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+.ide-word {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 14px;
+}
+
+.ide-command {
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #0b0d10;
+    border: 1px solid var(--border);
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.ide-action {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--page);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ide-action:hover {
+    background: #ffd08a;
+}
+
+.ide-failure {
+    margin: 0;
+    color: #ff9b8f;
+}
+
+/* What the environment is: its figures, and the hosts it is downloaded from. */
+.ide-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+}
+
+.ide-facts dt,
+.ide-hosts-list dt {
+    color: var(--text-secondary);
+}
+
+.ide-facts dd,
+.ide-hosts-list dd {
+    margin: 0;
+}
+
+.ide-hosts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ide-hosts-title {
+    font-weight: 600;
+}
+
+.ide-hosts-list {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 20px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ide-hosts-list dd {
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+}
+
+/* The build: its step and how long it has run, and a bar of the steps done. */
+.ide-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ide-step {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.ide-step-name {
+    flex-grow: 1;
+}
+
+.ide-elapsed {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.ide-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--hover);
+    overflow: hidden;
+}
+
+.ide-bar-done {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+}
+
+/* The build's output, or what failed, in monospace, wrapped. */
+.ide-output-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ide-output-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.ide-output {
+    overflow-x: auto;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #0b0d10;
+    border: 1px solid var(--border);
+    color: #d5dae3;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.ide-output-line {
+    min-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

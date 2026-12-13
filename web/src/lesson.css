@@ -1,0 +1,202 @@
+/*
+ * The look of the lesson's screen: the styles of the boards of the lesson with the IDE,
+ * draft/mockup/Lesson.dc.html and the boards of its states, for its top line and the switch of the
+ * chat, value for value, with the colours of frame.css; the IDE and the cards of its states are
+ * ide.css's, the chat beside it chat.css's .chat-side. The screen is the window's height, and its two columns
+ * scroll apart: the chat's field stays at its bottom, as on the chat's page, a departure of the
+ * owner's.
+ */
+
+.lesson {
+    flex: 999 1 320px;
+    min-width: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-head {
+    box-sizing: border-box;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.lesson-back {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    color: var(--text);
+}
+
+.lesson-names {
+    flex-grow: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-course {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.lesson-title {
+    margin: 0;
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+}
+
+/* The switch of the chat: light while the chat is shown, outlined while it is hidden. */
+.lesson-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--outline);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.lesson-toggle[aria-pressed="true"] {
+    background: var(--text);
+    color: var(--page);
+}
+
+/*
+ * One row, not wrapped as the mockup's: a row that wraps is as high as its highest column, and the
+ * chat would grow past the window, its field with it. Held to the window, each column scrolls.
+ */
+.lesson-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+}
+
+.lesson-main {
+    flex: 999 1 480px;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+/* What the main area says with no IDE in it: a course not there, a lesson prepared, none open. */
+.lesson-pane {
+    box-sizing: border-box;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lesson-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+/* No lesson open: what the course's page says between lessons, and the action that continues the lesson. */
+.lesson-closed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.lesson-closed-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.lesson-continue {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--accent);
+    color: var(--page);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lesson-failure {
+    margin: 0;
+    color: #ff9b8f;
+}
+
+/*
+ * The separator between the main area and the chat, which sets the chat's width: no width of its
+ * own, so that the screen at rest is the mockup's; it takes the pointer 4 px to each side of the
+ * chat's border, and draws a line there under the pointer, with the keyboard's focus and while
+ * dragged.
+ */
+.lesson-separator {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 0;
+    width: 0;
+    outline: none;
+}
+
+.lesson-separator::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 8px;
+    cursor: col-resize;
+}
+
+.lesson-separator::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    pointer-events: none;
+}
+
+.lesson-separator:hover::after {
+    background: var(--outline);
+}
+
+.lesson-separator:focus-visible::after,
+.lesson-body-dragging .lesson-separator::after {
+    background: var(--accent);
+}
+
+/* While the separator is dragged, nothing is chosen, and the IDE's frame does not take the pointer from it. */
+.lesson-body-dragging {
+    cursor: col-resize;
+    user-select: none;
+}
+
+.lesson-body-dragging iframe {
+    pointer-events: none;
+}

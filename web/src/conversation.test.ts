@@ -3,7 +3,29 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Entry, StreamEvent } from './api';
-import { advice, type Conversation, empty, goalOf, markOf, nameOf, quotaLine, reduce } from './conversation';
+import {
+    advice,
+    arranged,
+    type Conversation,
+    cleaned,
+    empty,
+    endOf,
+    exitOf,
+    finishedAt,
+    finishMarkOf,
+    fromLesson,
+    goalOf,
+    keptVerdict,
+    lessonOf,
+    markOf,
+    nameOf,
+    proposalOf,
+    quotaLine,
+    readRun,
+    reduce,
+    runsOf,
+    verdictFolder,
+} from './conversation';
 
 const at = '2026-12-08T15:30:12.345+03:00';
 const entry = (seq: number, type: string, data: Record<string, unknown>, by: Entry['by'] = 'gradus'): StreamEvent => ({
@@ -38,6 +60,22 @@ describe('reduce', () => {
             { kind: 'turn', call: 6, seq: 7, parts: [{ kind: 'text', seq: 7, text: 'Вот как я понял задачу.' }] },
         ]);
         expect(state).toMatchObject({ last: 8, call: 0, writing: null });
+    });
+
+    it('counts the calls that end after the page came, not those of the journal it was given first', () => {
+        expect(run(answered.slice(0, 4))).toMatchObject({ live: false, settled: 0 });
+        expect(run(answered)).toMatchObject({ live: true, settled: 0 });
+        const state = run([
+            ...answered,
+            entry(5, 'message.sent', { text: 'Пишу сервисы на Go' }, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            entry(7, 'call.ended', { call: 6, outcome: 'failed' }),
+            { kind: 'lost' },
+            entry(8, 'message.sent', { text: 'Ещё раз' }, 'learner'),
+            entry(9, 'call.started', { cause: 8, provider: 'openai' }),
+            entry(10, 'call.ended', { call: 9, outcome: 'answered' }),
+        ]);
+        expect(state.settled).toBe(2);
     });
 
     it('does not know whether a call runs until the stream says it', () => {
@@ -288,7 +326,8 @@ describe('reduce, the tools of the tutor', () => {
         expect(markOf(drafted, 3)).toBe('draft');
 
         const confirmed = run([entry(6, 'goal.confirmed', { tool: 3 }, 'learner')], drafted);
-        expect(confirmed.call).toBe(0);
+        // A call of the model follows the confirmation, which builds the route.
+        expect(confirmed.call).toBeNull();
         expect(markOf(confirmed, 3)).toBe('confirmed');
 
         const redrafted = run(
@@ -369,5 +408,500 @@ describe('quotaLine', () => {
         expect(quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] })).toBe(
             'Подписка: 5 часов — 0 %',
         );
+    });
+});
+
+const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Гонка — это…', task: 'Исправьте' };
+
+describe('the lessons', () => {
+    /** A course answered, the learner's ask for a lesson, and the call that opens one, 5. */
+    const opened: StreamEvent[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        entry(7, 'call.message', { call: 6, text: 'Добавил в маршрут узел.' }, 'model'),
+        ...tool(8, 6, 'start_lesson', lesson),
+        ...tool(10, 6, 'write_file', { path: 'lessons/01/task.md', content: '#' }),
+        entry(12, 'call.ended', { call: 6, outcome: 'answered' }),
+    ];
+
+    it('take an ask for a lesson as a turn of the learner, not drawn, which a call follows', () => {
+        const before = run([...answered, ...tool(5, 2, 'offer_replies', { replies: ['Ещё'] })]);
+        const state = run([entry(7, 'lesson.asked', {}, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, asked: [7] });
+        expect(state.items).toEqual(before.items);
+    });
+
+    it('draw a lesson shown as a card of its turn, and keep its input', () => {
+        const state = run(opened);
+        expect(state.lessons).toEqual([8]);
+        expect(lessonOf(state, 8)).toEqual(lesson);
+        expect(lessonOf(state, 10)).toBeNull();
+        expect(state.items.at(-1)).toMatchObject({
+            kind: 'turn',
+            call: 6,
+            parts: [
+                { kind: 'text', seq: 7 },
+                { kind: 'widget', seq: 8 },
+            ],
+        });
+        // A lesson refused is not shown, and one not of the shape of its schema is no card.
+        const refused = run([...answered, ...tool(5, 2, 'start_lesson', lesson, true)]);
+        expect(refused.lessons).toEqual([]);
+        expect(lessonOf(refused, 5)).toBeNull();
+        const other = run([...answered, ...tool(5, 2, 'start_lesson', { ...lesson, node: ' ' })]);
+        expect(other.lessons).toEqual([]);
+    });
+
+    it('begin the chat of the lesson at the turn that opened it, else after the last ask, else at the first item', () => {
+        const state = run([...opened, entry(13, 'message.sent', { text: 'Почему?' }, 'learner')]);
+        expect(fromLesson(state, 8)).toBe(2);
+        // Not shown yet, or not there: after the last ask.
+        expect(fromLesson(state, 99)).toBe(2);
+        expect(fromLesson(state, null)).toBe(2);
+        const asked = run([...answered, entry(5, 'lesson.asked', {}, 'learner')]);
+        expect(fromLesson(asked, null)).toBe(asked.items.length);
+        expect(fromLesson(run(answered), null)).toBe(0);
+        expect(fromLesson(run(answered), 3)).toBe(0);
+    });
+});
+
+describe('an ask for a lesson', () => {
+    it('waits for its call to end, or for the stream to say that none runs', () => {
+        const asked = run([...answered, entry(5, 'lesson.asked', {}, 'learner')]);
+        expect(asked.preparing).toBe(true);
+        const started = run([entry(6, 'call.started', { cause: 5 })], asked);
+        expect(started.preparing).toBe(true);
+        expect(run([entry(7, 'call.ended', { call: 6, outcome: 'answered' })], started).preparing).toBe(false);
+        expect(run([{ kind: 'call', call: 0 }], asked).preparing).toBe(false);
+        expect(run([{ kind: 'call', call: 6 }], asked).preparing).toBe(true);
+        expect(run([{ kind: 'closed' }], asked).preparing).toBe(false);
+        expect(run(answered).preparing).toBe(false);
+    });
+});
+
+describe('a check of a lesson', () => {
+    /** A lesson opened, 8, by the call 6, and its folder's solution handed in, 13, with the call it started, 14. */
+    const opened: StreamEvent[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        ...tool(7, 6, 'start_lesson', lesson),
+        entry(9, 'call.ended', { call: 6, outcome: 'answered' }),
+    ];
+    const checked: StreamEvent[] = [
+        ...opened,
+        entry(13, 'lesson.checked', { lesson: 7, files: [], omitted: [], more: 0 }, 'learner'),
+        entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+    ];
+    const race = ['go', 'test', '-race', './...'];
+    const ranRace = (seq: number, call: number, text: string, failed = false): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name: 'run', input: { command: race, dir: 'lessons/01' } }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text, failed }),
+    ];
+    const verdict = (seq: number, call: number, input: unknown, failed = false): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name: 'give_verdict', input }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'The verdict is kept', failed }),
+    ];
+
+    it('keeps a verdict whose result names no folder, of an older gradus, only on the last lesson while it is open', () => {
+        const passed = run([...checked, ...verdict(19, 14, { passed: true, runs: [] })]);
+        expect(keptVerdict(passed, 19)?.lesson).toBe(7);
+        // The lesson is passed: a later verdict is on no lesson, as gradus reads it (lesson.Read).
+        const again = run(verdict(21, 14, { passed: false, runs: [] }), passed);
+        expect(keptVerdict(again, 21)).toBeNull();
+        expect(again.passed).toEqual([7]);
+        const skipped = run([
+            ...opened,
+            entry(13, 'lesson.skipped', { lesson: 7 }, 'learner'),
+            entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+            ...verdict(19, 14, { passed: true, runs: [] }),
+        ]);
+        expect(keptVerdict(skipped, 19)).toBeNull();
+        expect(skipped.passed).toEqual([]);
+    });
+
+    it('takes «Проверить» as a turn of the learner, not drawn, and checks until its call ends', () => {
+        const before = run(opened);
+        const state = run([entry(13, 'lesson.checked', { lesson: 7 }, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, checking: true });
+        expect(state.checks).toEqual([{ seq: 13, lesson: 7, call: null }]);
+        expect(state.items).toEqual(before.items);
+        const started = run([entry(14, 'call.started', { cause: 13 })], state);
+        expect(started.checks).toEqual([{ seq: 13, lesson: 7, call: 14 }]);
+        expect(started.checking).toBe(true);
+        expect(run([entry(20, 'call.ended', { call: 14, outcome: 'answered' })], started).checking).toBe(false);
+        expect(run([{ kind: 'call', call: 0 }], state).checking).toBe(false);
+        expect(run([{ kind: 'closed' }], started).checking).toBe(false);
+        // A call another turn caused is not the check's.
+        expect(run([entry(14, 'call.started', { cause: 12 })], state).checks).toEqual([
+            { seq: 13, lesson: 7, call: null },
+        ]);
+    });
+
+    it('takes «Пропустить» as a turn of the learner, not drawn, which ends the lesson skipped', () => {
+        const before = run(opened);
+        const state = run([entry(13, 'lesson.skipped', { lesson: 7 }, 'learner')], before);
+        expect(state).toMatchObject({ call: null, replies: null, skipped: [7], checking: false });
+        expect(state.items).toEqual(before.items);
+        expect(endOf(state, 7)).toBe('skipped');
+        expect(endOf(before, 7)).toBe('closed');
+    });
+
+    it('keeps the runs of the tutor and what each gave, and leaves those refused out of the check', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'go: the command is not on the teacher’s list', true),
+            ...ranRace(
+                17,
+                14,
+                'Run run-0a1b: go test -race ./... exited with code 1. Its output:\nWARNING: DATA RACE\nFAIL',
+            ),
+            entry(
+                19,
+                'call.tool',
+                { call: 14, name: 'run', input: { command: ['go', 'vet', '.'], dir: 'lessons/01' } },
+                'model',
+            ),
+        ]);
+        expect(state.runs[15]).toMatchObject({ refused: true, ran: null });
+        expect(state.runs[17]).toEqual({
+            call: 14,
+            command: race,
+            dir: 'lessons/01',
+            refused: false,
+            ran: { id: 'run-0a1b', code: 1, killed: false, output: 'WARNING: DATA RACE\nFAIL', truncated: false },
+        });
+        expect(state.checks).toEqual([{ seq: 13, lesson: 7, call: 14 }]);
+        // The run still running is there, with nothing it gave yet.
+        expect(state.runs[19]).toMatchObject({ command: ['go', 'vet', '.'], ran: null, refused: false });
+        // A run's input not of its shape is no run.
+        const other = run(
+            [entry(21, 'call.tool', { call: 14, name: 'run', input: { command: [], dir: 'x' } }, 'model')],
+            state,
+        );
+        expect(other.runs[21]).toBeUndefined();
+    });
+
+    it('keeps the last state of the course’s IDE the stream gave', () => {
+        const building = { state: 'building', step: { n: 4, of: 8, name: 'Go 1.27.4' } };
+        const state = run([...answered, { kind: 'ide', ide: building }]);
+        expect(state.ide).toEqual(building);
+        expect(state.items).toEqual(run(answered).items);
+        const running = run([{ kind: 'ide', ide: { state: 'running', address: '/ide/x/' } }, { kind: 'lost' }], state);
+        expect(running.ide).toEqual({ state: 'running', address: '/ide/x/' });
+        expect(empty.ide).toBeNull();
+    });
+
+    it('reads what a run gave from its result', () => {
+        const ok = readRun(race, 'Run run-ff: go test -race ./... exited with code 0, with no output.');
+        expect(ok).toEqual({ id: 'run-ff', code: 0, killed: false, output: '', truncated: false });
+        const killed = readRun(
+            race,
+            'Run run-ff: go test -race ./... was killed at its limit of 2m0s. Its output:\nok',
+        );
+        expect(killed).toEqual({ id: 'run-ff', code: null, killed: true, output: 'ok', truncated: false });
+        const long = readRun(
+            race,
+            'Run run-ff: go test -race ./... exited with code 2. The last 65536 bytes of its output:\na\nb',
+        );
+        expect(long).toEqual({ id: 'run-ff', code: 2, killed: false, output: 'a\nb', truncated: true });
+        // A command whose words say what a result says is read by the command the call gave.
+        const odd = ['go', 'run', 'exited with code 9'];
+        expect(readRun(odd, 'Run run-ff: go run exited with code 9 exited with code -1, with no output.').code).toBe(
+            -1,
+        );
+        // Another shape is all output.
+        const other = { id: '', code: null, killed: false, output: 'something else', truncated: false };
+        expect(readRun(race, 'something else')).toEqual(other);
+        expect(readRun(race, 'Run run-ff: go vet exited with code 0')).toMatchObject({
+            id: '',
+            output: 'Run run-ff: go vet exited with code 0',
+        });
+        expect(readRun(race, 'Run run-ff: go test -race ./... ended')).toMatchObject({ id: '', code: null });
+        expect(exitOf(ok)).toBe('код выхода 0');
+        expect(exitOf(killed)).toBe('остановлен по пределу времени');
+        expect(exitOf(other)).toBeNull();
+    });
+
+    it('draws a verdict gradus kept in the turn of its call, on the open lesson, with the runs it names', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'Run run-0a: go test -race ./... exited with code 1. Its output:\nFAIL'),
+            ...ranRace(17, 14, 'Run run-0b: go test -race ./... exited with code 0, with no output.'),
+            ...verdict(19, 14, { passed: true, runs: ['run-0b', 'run-0a'] }),
+            entry(21, 'call.message', { call: 14, text: 'Теперь верно.' }, 'model'),
+        ]);
+        const kept = keptVerdict(state, 19);
+        expect(kept).toEqual({ call: 14, passed: true, runs: ['run-0b', 'run-0a'], kept: true, lesson: 7 });
+        expect(runsOf(state, kept ?? (null as never)).map((each) => each.ran?.id)).toEqual(['run-0b', 'run-0a']);
+        expect(state.passed).toEqual([7]);
+        expect(endOf(state, 7)).toBe('passed');
+        expect(state.items.at(-1)).toMatchObject({
+            kind: 'turn',
+            call: 14,
+            parts: [
+                { kind: 'verdict', seq: 19 },
+                { kind: 'text', seq: 21 },
+            ],
+        });
+    });
+
+    it('draws no verdict gradus refused, nor one not of its shape, and «неверно» passes no lesson', () => {
+        const refused = run([...checked, ...verdict(15, 14, { passed: true, runs: ['run-zz'] }, true)]);
+        expect(keptVerdict(refused, 15)).toBeNull();
+        expect(refused.passed).toEqual([]);
+        expect(refused.items).toEqual(run(checked).items);
+        const shapeless = run([...checked, ...verdict(15, 14, { passed: 'yes', runs: [] })]);
+        expect(shapeless.verdicts[15]).toBeUndefined();
+        const wrong = run([...checked, ...verdict(15, 14, { passed: false, runs: [] })]);
+        expect(keptVerdict(wrong, 15)).toMatchObject({ passed: false, runs: [], lesson: 7 });
+        expect(wrong.passed).toEqual([]);
+        expect(endOf(wrong, 7)).toBe('closed');
+        // A result given again changes nothing.
+        expect(
+            run([entry(17, 'call.result', { call: 14, tool: 15, text: 'again', failed: false })], wrong).items,
+        ).toEqual(wrong.items);
+        // With no lesson shown, a verdict is kept on none.
+        const none = run([...calling, ...verdict(3, 2, { passed: true, runs: [] })]);
+        expect(keptVerdict(none, 3)).toBeNull();
+    });
+
+    it('keeps a verdict on the lesson its result names by its folder, whatever the order of the results', () => {
+        const keptOn = (seq: number, call: number, dir: string, passed: boolean): StreamEvent[] => [
+            entry(seq, 'call.tool', { call, name: 'give_verdict', input: { passed, runs: [] } }, 'model'),
+            entry(seq + 1, 'call.result', {
+                call,
+                tool: seq,
+                text: `The verdict is kept on the lesson in the folder ${JSON.stringify(dir)}: the solution is right, judged.`,
+                failed: false,
+            }),
+        ];
+        const next = { ...lesson, dir: 'lessons/02/' };
+        // A verdict on the lesson the same call opens, whose result comes after the verdict's.
+        const first = run([
+            ...checked,
+            entry(15, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            ...keptOn(16, 14, 'lessons/02', true),
+            entry(18, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+        ]);
+        expect(keptVerdict(first, 16)).toMatchObject({ lesson: 15 });
+        expect(first.passed).toEqual([15]);
+        expect(first.lessons).toEqual([7, 15]);
+        // A verdict on the open lesson, whose result comes after that of the next lesson the call opens.
+        const last = run([...checked, ...tool(15, 14, 'start_lesson', next), ...keptOn(17, 14, 'lessons/01', true)]);
+        expect(keptVerdict(last, 17)).toMatchObject({ lesson: 7 });
+        expect(last.passed).toEqual([7]);
+        // A folder no lesson has keeps it on none; a result of an earlier gradus, on the last lesson shown.
+        expect(keptVerdict(run([...checked, ...keptOn(15, 14, 'lessons/09', true)]), 15)).toBeNull();
+        expect(
+            keptVerdict(
+                run([
+                    ...checked,
+                    ...tool(15, 14, 'start_lesson', next),
+                    ...verdict(17, 14, { passed: true, runs: [] }),
+                ]),
+                17,
+            ),
+        ).toMatchObject({ lesson: 15 });
+    });
+
+    it('keeps no verdict on a lesson gradus refused, though it names the same folder', () => {
+        const next = { ...lesson, dir: 'lessons/02' };
+        // The lesson 15 opened, the lesson 17 in its folder refused; the results come 17, 19, 15.
+        const state = run([
+            ...checked,
+            entry(15, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            entry(17, 'call.tool', { call: 14, name: 'start_lesson', input: next }, 'model'),
+            entry(18, 'call.result', { call: 14, tool: 17, text: 'No lesson is opened', failed: true }),
+            entry(19, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(20, 'call.result', {
+                call: 14,
+                tool: 19,
+                text: 'The verdict is kept on the lesson in the folder "lessons/02": the solution is right, judged.',
+                failed: false,
+            }),
+            entry(21, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+        ]);
+        expect(state.widgets[17]?.refused).toBe(true);
+        expect(keptVerdict(state, 19)).toMatchObject({ lesson: 15 });
+        expect(state.passed).toEqual([15]);
+        expect(state.lessons).toEqual([7, 15]);
+    });
+
+    it('keeps the lessons in the order of their calls, whatever the order of their results', () => {
+        const state = run([
+            ...checked,
+            entry(
+                15,
+                'call.tool',
+                { call: 14, name: 'start_lesson', input: { ...lesson, dir: 'lessons/02' } },
+                'model',
+            ),
+            entry(
+                16,
+                'call.tool',
+                { call: 14, name: 'start_lesson', input: { ...lesson, dir: 'lessons/03' } },
+                'model',
+            ),
+            entry(17, 'call.result', { call: 14, tool: 16, text: 'The lesson is open', failed: false }),
+            entry(18, 'call.result', { call: 14, tool: 15, text: 'The lesson is open', failed: false }),
+            ...verdict(19, 14, { passed: true, runs: [] }),
+        ]);
+        expect(state.lessons).toEqual([7, 15, 16]);
+        // A result of an earlier gradus, which names no folder, is on the last lesson, of the latest call.
+        expect(keptVerdict(state, 19)).toMatchObject({ lesson: 16 });
+    });
+
+    it('reads a backslash in a folder as a slash, wherever gradus runs', () => {
+        const state = run([
+            ...checked,
+            ...tool(15, 14, 'start_lesson', { ...lesson, dir: 'lessons\\02\\' }),
+            entry(17, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(18, 'call.result', {
+                call: 14,
+                tool: 17,
+                text: 'The verdict is kept on the lesson in the folder "lessons/02": the solution is right, judged.',
+                failed: false,
+            }),
+        ]);
+        expect(keptVerdict(state, 17)).toMatchObject({ lesson: 15 });
+        expect(cleaned('a\\b')).toBe('a/b');
+    });
+
+    it('reads the folder of a verdict kept as gradus writes it', () => {
+        expect(
+            verdictFolder(
+                'The verdict is kept on the lesson in the folder "a/\\"b\\" «в»": the solution is right, judged.',
+            ),
+        ).toBe('a/"b" «в»');
+        expect(verdictFolder('The verdict is kept: the solution is right, judged.')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder a: x')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder "\\x": x')).toBeNull();
+        expect(verdictFolder('The verdict is kept on the lesson in the folder 7: x')).toBeNull();
+        const cases: [string, string][] = [
+            ['a/', 'a'],
+            ['./a//b/.', 'a/b'],
+            ['a/../b', 'b'],
+            ['a/..', '.'],
+            ['../../a', '../../a'],
+        ];
+        for (const [dir, want] of cases) {
+            expect(cleaned(dir)).toBe(want);
+        }
+    });
+
+    it('draws a verdict after the tutor’s words that follow it, up to the next card drawn', () => {
+        const text = (seq: number) => ({ kind: 'text' as const, seq, text: '' });
+        // The widget 5 is shown, the widget 7 refused: it draws nothing, and holds back no verdict.
+        const state = run([
+            ...calling,
+            ...tool(5, 2, 'ask_text', { title: 'Где?' }),
+            ...tool(7, 2, 'ask_text', { title: 'Почему?' }, true),
+        ]);
+        expect(
+            arranged(state, [
+                text(1),
+                { kind: 'verdict', seq: 2 },
+                text(3),
+                text(4),
+                { kind: 'widget', seq: 5 },
+                text(6),
+            ]),
+        ).toEqual([text(1), text(3), text(4), { kind: 'verdict', seq: 2 }, { kind: 'widget', seq: 5 }, text(6)]);
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }, { kind: 'widget', seq: 7 }, text(3)])).toEqual([
+            text(3),
+            { kind: 'verdict', seq: 2 },
+        ]);
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }, text(3)])).toEqual([text(3), { kind: 'verdict', seq: 2 }]);
+        expect(arranged(state, [text(1), { kind: 'verdict', seq: 2 }])).toEqual([text(1), { kind: 'verdict', seq: 2 }]);
+        // The message being written is the last words, seq 0, with the verdict after it.
+        expect(arranged(state, [{ kind: 'verdict', seq: 2 }], 'Пишу…')).toEqual([
+            { kind: 'text', seq: 0, text: 'Пишу…' },
+            { kind: 'verdict', seq: 2 },
+        ]);
+    });
+
+    it('names each run of a verdict once, and keeps the learner’s last «Проверить» or «Пропустить» of each lesson', () => {
+        const state = run([
+            ...checked,
+            ...ranRace(15, 14, 'Run run-0a: go test -race ./... exited with code 0, with no output.'),
+            ...verdict(17, 14, { passed: false, runs: ['run-0a', 'run-0a'] }),
+        ]);
+        const kept = keptVerdict(state, 17);
+        expect(kept).not.toBeNull();
+        expect(runsOf(state, kept ?? (null as never))).toHaveLength(1);
+        expect(state.handed).toEqual({ 7: 13 });
+        expect(run([entry(20, 'lesson.skipped', { lesson: 7 }, 'learner')], state).handed).toEqual({ 7: 20 });
+    });
+});
+
+describe('the finish', () => {
+    const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+    const tool = (seq: number, call: number, name: string, input: unknown): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name, input }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),
+    ];
+    const opening: StreamEvent[] = [
+        entry(1, 'course.created', { request: 'Go' }, 'learner'),
+        entry(2, 'call.started', { cause: 1 }),
+        ...tool(3, 2, 'draft_goal', goal),
+        entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+        entry(6, 'goal.confirmed', { tool: 3 }, 'learner'),
+        entry(7, 'call.started', { cause: 6 }),
+        ...tool(8, 7, 'propose_finish', { summary: 'Готово.' }),
+        // A proposal refused is not shown, and one not of its shape is not drawn.
+        entry(10, 'call.tool', { call: 7, name: 'propose_finish', input: { summary: 'Нет.' } }, 'model'),
+        entry(11, 'call.result', { call: 7, tool: 10, text: 'refused', failed: true }),
+        ...tool(12, 7, 'propose_finish', { summary: ' ' }),
+        ...tool(14, 7, 'propose_finish', { summary: 'Теперь готово.' }),
+        entry(16, 'call.ended', { call: 7, outcome: 'answered' }),
+        { kind: 'call', call: 0 },
+    ];
+
+    it('draws each proposal shown as a card of its turn, the latest the one to confirm', () => {
+        const state = run(opening);
+        expect(state.proposals).toEqual([8, 14]);
+        expect(proposalOf(state, 8)).toEqual({ summary: 'Готово.' });
+        expect(proposalOf(state, 10)).toBeNull();
+        expect(proposalOf(state, 12)).toBeNull();
+        expect(proposalOf(state, 3)).toBeNull();
+        expect(finishMarkOf(state, 8)).toBe('replaced');
+        expect(finishMarkOf(state, 14)).toBe('proposed');
+        expect(finishedAt(state, 14)).toBeNull();
+        const turn = state.items.at(-1);
+        expect(turn?.kind === 'turn' && turn.parts.map((part) => part.seq)).toEqual([8, 10, 14]);
+    });
+
+    it('takes a confirmation as the learner’s turn that calls no model, and marks the finish reached', () => {
+        const replied = run([
+            ...opening.slice(0, -2),
+            ...tool(16, 7, 'offer_replies', { replies: ['Ещё не готов'] }),
+            entry(18, 'call.ended', { call: 7, outcome: 'answered' }),
+            { kind: 'call', call: 0 },
+        ]);
+        expect(replied.replies?.texts).toEqual(['Ещё не готов']);
+        const state = run([entry(19, 'finish.confirmed', { tool: 14 }, 'learner')], replied);
+        // No call follows: the field stays open.
+        expect(state.call).toBe(0);
+        expect(state.replies).toBeNull();
+        expect(state.finishes).toEqual([{ tool: 14, seq: 19, at }]);
+        expect(finishMarkOf(state, 14)).toBe('reached');
+        expect(finishedAt(state, 14)).toBe(at);
+        expect(state.items.at(-1)?.kind).toBe('turn');
+        // A confirmation of no proposal shown is passed over.
+        expect(run([entry(20, 'finish.confirmed', { tool: 3 }, 'learner')], state).finishes).toHaveLength(1);
+    });
+
+    it('takes a proposal made before the latest goal confirmed for replaced: it was about another goal', () => {
+        const state = run(
+            [
+                ...tool(17, 7, 'draft_goal', { ...goal, why: 'Другое' }),
+                entry(19, 'goal.confirmed', { tool: 17 }, 'learner'),
+            ],
+            run(opening),
+        );
+        expect(state.goal).toBe(19);
+        expect(finishMarkOf(state, 14)).toBe('replaced');
     });
 });

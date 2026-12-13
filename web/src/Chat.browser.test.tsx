@@ -3,12 +3,12 @@
 // draft/mockup/Main.dc.html; the field, closed while the tutor answers; what to do about a call that
 // ended without an answer; the share of the subscription; and what it says when the course is not
 // there or cannot be read. The stream and the server are the test's own.
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { type Course, CourseNotFound, type Entry, ServerError, type StreamEvent, TutorBusy } from './api';
-import { Chat, type Send } from './Chat';
+import { type Course, CourseNotFound, type Entry, type Route, ServerError, type StreamEvent, TutorBusy } from './api';
+import { Chat, type LessonAct, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
 import { Frame } from './Frame';
@@ -69,18 +69,37 @@ const answered: [Entry, Entry, Entry, Entry] = [
     entry(4, 'call.ended', { call: 2, model: 'm', outcome: 'answered' }),
 ];
 
+const noRoute: Route = { goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] };
+
 const renderChat = ({
     read = async () => course,
     send = vi.fn<Send>(),
     watch = stream().watch,
+    readRoute = async () => noRoute,
+    open = vi.fn(),
+    check = vi.fn<LessonAct>(),
+    skip = vi.fn<LessonAct>(),
 }: {
     read?: (id: string) => Promise<Course>;
     send?: Send;
     watch?: ReturnType<typeof stream>['watch'];
+    readRoute?: (id: string) => Promise<Route>;
+    open?: (path: string) => void;
+    check?: LessonAct;
+    skip?: LessonAct;
 } = {}) =>
     render(
         <Frame>
-            <Chat id={course.id} read={read} watch={watch} send={send} />
+            <Chat
+                id={course.id}
+                read={read}
+                watch={watch}
+                send={send}
+                readRoute={readRoute}
+                open={open}
+                check={check}
+                skip={skip}
+            />
         </Frame>,
     );
 
@@ -93,7 +112,7 @@ async function opened(send: Send = vi.fn<Send>()) {
 }
 
 const title = () => screen.getByRole('heading', { level: 1 });
-const field = () => screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLTextAreaElement;
 const sendButton = () => screen.getByRole('button', { name: 'Отправить' });
 const isOpen = () => field().getAttribute('aria-disabled') === 'false' && !field().readOnly;
 
@@ -348,6 +367,11 @@ describe('Chat in the browser', () => {
             'rgb(28, 32, 38)',
             '8px 8px 8px 24px',
         ]);
+        // No ring of the focus around the text, and the field's border stays as it is.
+        field().focus();
+        expect(document.activeElement).toBe(field());
+        expect(getComputedStyle(field()).outlineStyle).toBe('none');
+        expect(look.borderColor).toBe('rgb(47, 53, 62)');
         expect(sendButton().getAttribute('aria-disabled')).toBe('true');
         expect(getComputedStyle(sendButton()).backgroundColor).toBe('rgb(35, 39, 46)');
         await userEvent.type(field(), '   ');
@@ -384,6 +408,21 @@ describe('Chat in the browser', () => {
         await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
         expect(isOpen()).toBe(true);
         expect(document.activeElement).toBe(field());
+    });
+
+    it('breaks the message’s line by Shift+Enter, growing the field downwards, and sends it whole by Enter', async () => {
+        const send = vi.fn<Send>(() => new Promise<Entry>(() => {}));
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(field().getBoundingClientRect().height).toBe(48);
+        await userEvent.type(field(), 'Каналы{Shift>}{Enter}{/Shift}и select');
+        expect(send).not.toHaveBeenCalled();
+        expect(field().getBoundingClientRect().height).toBe(70);
+        const box = (field().parentElement as HTMLElement).getBoundingClientRect();
+        expect(box.bottom - sendButton().getBoundingClientRect().bottom).toBe(9);
+        await userEvent.keyboard('{Enter}');
+        expect(send).toHaveBeenCalledWith(course.id, 'Каналы\nи select');
     });
 
     it('sends the message by «Отправить», and sends nothing from an empty field', async () => {
@@ -504,6 +543,26 @@ describe('Chat in the browser', () => {
         window.scrollTo({ top: 0 });
     });
 
+    it('keeps the newest message in sight over the field as the field grows with the learner’s message', async () => {
+        const s = await opened();
+        const many: Entry[] = [answered[0]];
+        for (let seq = 2; seq <= 40; seq++) {
+            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
+        }
+        await s.entries(...many);
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
+        await userEvent.type(
+            field(),
+            'один{Shift>}{Enter}{/Shift}два{Shift>}{Enter}{/Shift}три{Shift>}{Enter}{/Shift}четыре',
+        );
+        const box = (field().parentElement as HTMLElement).getBoundingClientRect();
+        expect(box.height).toBeGreaterThan(64);
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(screen.getByText('Сообщение 40').getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+        window.scrollTo({ top: 0 });
+    });
+
     it('stops watching the stream when it goes', async () => {
         const s = stream();
         const { unmount } = renderChat({ watch: s.watch });
@@ -514,5 +573,473 @@ describe('Chat in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+});
+
+describe('Chat and the course’s route', () => {
+    const routed: Route = {
+        goal: null,
+        nodes: [{ node: 'a', title: 'Горутины' }],
+        lesson: null,
+        begun: false,
+        finish: null,
+        proposals: [],
+    };
+
+    it('leads to the course’s page from its header once the course has a route, the name still on one line', async () => {
+        renderChat({ readRoute: async () => routed });
+        const link = await screen.findByRole('link', { name: 'Маршрут' });
+        expect(link.getAttribute('href')).toBe(`/courses/${course.id}`);
+        expect(screen.getByRole('banner').contains(link)).toBe(true);
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+        expect(link.getBoundingClientRect().height).toBe(44);
+        expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(53);
+    });
+
+    it('has no link to the page while the course has no route, or its route cannot be read', async () => {
+        renderChat();
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+        cleanup();
+        renderChat({
+            readRoute: async () => {
+                throw new Error('read the journal: line 1');
+            },
+        });
+        await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+    });
+
+    it('opens the course’s page once a call ends with the first route', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let route = noRoute;
+        const readRoute = vi.fn(async () => route);
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        // The calls of the journal the page is given first ended before it came.
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(readRoute).toHaveBeenCalledTimes(1);
+        // A call that ends with no route yet leaves the chat where it is.
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'failed' }));
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        expect(open).not.toHaveBeenCalled();
+        route = routed;
+        await s.entries(
+            entry(8, 'message.sent', { text: 'Ещё раз' }, 'learner'),
+            entry(9, 'call.started', { cause: 8 }),
+        );
+        await s.entries(entry(10, 'call.ended', { call: 9, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+    });
+
+    it('opens the course’s page once a call ends with a route, though the route could not be read at first', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let failing = true;
+        const readRoute = vi.fn(async () => {
+            if (failing) {
+                throw new Error('the server answered 502');
+            }
+            return routed;
+        });
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        failing = false;
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+    });
+
+    it('does not open the page by itself when the chat was opened with a route', async () => {
+        const s = stream();
+        const open = vi.fn();
+        const readRoute = vi.fn(async () => routed);
+        renderChat({ watch: s.watch, readRoute, open });
+        await screen.findByRole('link', { name: 'Маршрут' });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(
+            entry(5, 'message.sent', { text: 'Вопрос' }, 'learner'),
+            entry(6, 'call.started', { cause: 5 }),
+        );
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        // The route is read again at the end of the call, for the cards of the lessons, and the chat
+        // stays where it is.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        expect(open).not.toHaveBeenCalled();
+    });
+});
+
+describe('Chat and the lessons', () => {
+    const lesson = {
+        node: 'memory',
+        title: 'тест падает под детектором гонок',
+        dir: 'lessons/01',
+        theory: 'Гонка данных — это два обращения к одной переменной.\nЗащищать нужно и чтение.',
+        task: 'Исправьте counter.go.',
+    };
+    const nodes = [{ node: 'memory', title: 'Модель памяти и гонки данных' }];
+    /** The course answered, the learner's ask for a lesson, and the call, 6, that opens it with the call of start_lesson 8. */
+    const opening: Entry[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        entry(7, 'call.message', { call: 6, text: 'Добавил в маршрут узел.' }, 'model'),
+        entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: lesson }, 'model'),
+        entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+    ];
+    const openOn = (seq: number): Route => ({
+        goal: null,
+        nodes,
+        lesson: { seq, ...lesson, path: '/home/l/workspace/lessons/01' },
+        begun: true,
+        finish: null,
+        proposals: [],
+    });
+
+    it('draws the open lesson as the mockup does: the node, the theory, the task, and the buttons closed while the call runs', async () => {
+        const s = stream();
+        const readRoute = vi.fn(async () => openOn(8));
+        renderChat({ watch: s.watch, readRoute });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening);
+        await s.give({ kind: 'call', call: 6 });
+        // The route is read again once the tutor has opened the lesson, the stream live.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const mark = await within(card).findByText('Урок · текущий узел');
+        expect(getComputedStyle(mark).color).toBe('rgb(242, 184, 102)');
+        expect(getComputedStyle(mark).fontSize).toBe('13px');
+        expect(within(card).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' })).not.toBeNull();
+        expect(card.textContent).toContain(`Теория. ${lesson.theory}`);
+        expect(card.textContent).toContain(`Задача. ${lesson.task}`);
+        const theory = within(card).getByText(/^Гонка данных/);
+        expect(getComputedStyle(theory).whiteSpace).toBe('pre-wrap');
+        const look = getComputedStyle(card);
+        expect([look.paddingTop, look.rowGap, look.borderTopLeftRadius, look.backgroundColor]).toEqual([
+            '16px',
+            '12px',
+            '16px',
+            'rgb(24, 27, 32)',
+        ]);
+        const check = within(card).getByRole('button', { name: 'Проверить' });
+        const skip = within(card).getByRole('button', { name: 'Пропустить' });
+        for (const button of [check, skip]) {
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.getBoundingClientRect().height).toBe(44);
+            expect(getComputedStyle(button).color).toBe('rgb(163, 171, 182)');
+        }
+        expect(getComputedStyle(check).backgroundColor).toBe('rgb(35, 39, 46)');
+        expect(getComputedStyle(skip).borderTopColor).toBe('rgb(74, 82, 94)');
+        // The ask for the lesson is the learner's turn, not drawn.
+        expect(screen.queryByText('Продолжить урок')).toBeNull();
+    });
+
+    it('says that a lesson no longer open is closed, with no buttons, and names it by its task once its node is gone', async () => {
+        const s = stream();
+        renderChat({
+            watch: s.watch,
+            readRoute: async () => ({ goal: null, nodes: [], lesson: null, begun: true, finish: null, proposals: [] }),
+        });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening);
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const mark = within(card).getByText('Урок · закрыт');
+        expect(getComputedStyle(mark).color).toBe('rgb(163, 171, 182)');
+        expect(within(card).getByRole('heading', { level: 2, name: lesson.title })).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+    });
+
+    it('opens «Проверить» and «Пропустить» once the call ended, drawn as the mockup draws them', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const check = await within(card).findByRole('button', { name: 'Проверить' });
+        const skip = within(card).getByRole('button', { name: 'Пропустить' });
+        await vi.waitFor(() => expect(check.getAttribute('aria-disabled')).toBe('false'));
+        expect(skip.getAttribute('aria-disabled')).toBe('false');
+        expect([getComputedStyle(check).backgroundColor, getComputedStyle(check).color]).toEqual([
+            'rgb(242, 184, 102)',
+            'rgb(15, 17, 20)',
+        ]);
+        expect([getComputedStyle(skip).color, getComputedStyle(skip).backgroundColor]).toEqual([
+            'rgb(236, 238, 241)',
+            'rgba(0, 0, 0, 0)',
+        ]);
+    });
+
+    it('hands the solution in with «Проверить», says that the tutor checks it until its call ends, and draws the verdict', async () => {
+        const s = stream();
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        let route = openOn(8);
+        renderChat({ watch: s.watch, readRoute: async () => route, check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Проверить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        expect(await within(card).findByText('Тьютор проверяет решение…')).not.toBeNull();
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(isOpen()).toBe(false);
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+        );
+        expect(within(card).getByText('Тьютор проверяет решение…')).not.toBeNull();
+        // The verdict comes before the tutor's words, and is drawn after them.
+        await s.entries(
+            entry(
+                13,
+                'call.tool',
+                { call: 12, name: 'run', input: { command: ['go', 'test', '-race', './...'], dir: 'lessons/01' } },
+                'model',
+            ),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: 'Run run-0a: go test -race ./... exited with code 0, with no output.',
+                failed: false,
+            }),
+            entry(
+                15,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+                'model',
+            ),
+            entry(16, 'call.result', { call: 12, tool: 15, text: 'The verdict is kept', failed: false }),
+            entry(17, 'call.message', { call: 12, text: 'Гонки больше нет.' }, 'model'),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        const words = screen.getByText('Гонки больше нет.');
+        expect(words.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(verdict).getByText('Вердикт · проверено запуском')).not.toBeNull();
+        const right = within(verdict).getByText('Верно');
+        expect([getComputedStyle(right).color, getComputedStyle(right).fontSize]).toEqual([
+            'rgb(242, 184, 102)',
+            '28px',
+        ]);
+        const runs = within(verdict).getByRole('list', { name: 'Запуски' });
+        expect(runs.textContent).toBe('go test -race ./...код выхода 0');
+        // The call ends, the route is read again: the lesson is passed.
+        route = { ...openOn(8), lesson: null };
+        await s.entries(entry(18, 'call.ended', { call: 12, outcome: 'answered' }));
+        expect(await within(card).findByText('Урок · пройден')).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+    });
+
+    it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(
+                13,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-zz'] } },
+                'model',
+            ),
+            entry(14, 'call.result', { call: 12, tool: 13, text: 'No verdict is given', failed: true }),
+            entry(15, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: false, runs: [] } }, 'model'),
+            entry(16, 'call.result', { call: 12, tool: 15, text: 'The verdict is kept', failed: false }),
+            entry(17, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdicts = await screen.findAllByRole('region', { name: 'Вердикт' });
+        expect(verdicts).toHaveLength(1);
+        const verdict = verdicts[0] as HTMLElement;
+        expect(within(verdict).getByText('Вердикт · на глаз')).not.toBeNull();
+        expect(getComputedStyle(within(verdict).getByText('Неверно')).color).toBe('rgb(255, 155, 143)');
+        expect(within(verdict).queryByRole('list')).toBeNull();
+        // A verdict that the solution is wrong leaves the lesson open.
+        expect(within(screen.getByRole('region', { name: 'Урок' })).getByText('Урок · текущий узел')).not.toBeNull();
+    });
+
+    it('draws the verdict after the words the tutor is still writing, where it stays once they are written', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: false, runs: [] } }, 'model'),
+            entry(14, 'call.result', { call: 12, tool: 13, text: 'The verdict is kept', failed: false }),
+        );
+        await s.give({ kind: 'call', call: 12 }, { kind: 'delta', call: 12, text: 'Гонка осталась' });
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        const follows = (text: string) =>
+            Boolean(screen.getByText(text).compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(follows('Гонка осталась')).toBe(true);
+        await s.entries(entry(15, 'call.message', { call: 12, text: 'Гонка осталась в Value.' }, 'model'));
+        expect(follows('Гонка осталась в Value.')).toBe(true);
+    });
+
+    it('says that a lesson passed or skipped is no longer open before the route is read again', async () => {
+        const s = stream();
+        // The route the chat has still holds the lesson open.
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        await within(card).findByRole('button', { name: 'Проверить' });
+        await s.entries(entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'));
+        expect(await within(card).findByText('Урок · пропущен')).not.toBeNull();
+        expect(within(card).queryByRole('button')).toBeNull();
+    });
+
+    it('takes «Проверить» whose answer was lost for sent once the stream gives it, and clears its failure', async () => {
+        const s = stream();
+        const check = vi.fn<LessonAct>(async () => {
+            throw new Error('the server answered 502');
+        });
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8), check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Проверить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        expect((await within(card).findByRole('alert')).textContent).toBe(
+            'Не удалось сдать решение. Попробуйте ещё раз.',
+        );
+        await s.entries(entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        await vi.waitFor(() => expect(within(card).queryByRole('alert')).toBeNull());
+        expect(within(card).getByText('Тьютор проверяет решение…')).not.toBeNull();
+    });
+
+    it('skips the lesson with «Пропустить», which then says it was skipped', async () => {
+        const s = stream();
+        const skip = vi.fn<LessonAct>(async () => entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'));
+        let route = openOn(8);
+        renderChat({ watch: s.watch, readRoute: async () => route, skip });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        const button = await within(card).findByRole('button', { name: 'Пропустить' });
+        await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+        button.click();
+        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        // Skipping is no check.
+        expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+        route = { ...openOn(8), lesson: null };
+        await s.entries(
+            entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        expect(await within(card).findByText('Урок · пропущен')).not.toBeNull();
+    });
+
+    for (const [name, act, said] of [
+        [
+            'Проверить',
+            'check',
+            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.',
+        ],
+        ['Пропустить', 'skip', 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'],
+    ] as const) {
+        it(`says why «${name}» was refused, reads the route again, and lets it be pressed again`, async () => {
+            const s = stream();
+            const refused = vi.fn<LessonAct>(async () => {
+                throw new TutorBusy(409, 'the lesson named is not the open one');
+            });
+            const readRoute = vi.fn(async () => openOn(8));
+            renderChat({ watch: s.watch, readRoute, [act]: refused });
+            await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+            await s.entries(...opening, entry(10, 'call.ended', { call: 6, outcome: 'answered' }));
+            await s.give({ kind: 'call', call: 0 });
+            const card = await screen.findByRole('region', { name: 'Урок' });
+            const button = await within(card).findByRole('button', { name });
+            await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
+            const read = readRoute.mock.calls.length;
+            button.click();
+            expect((await within(card).findByRole('alert')).textContent).toBe(said);
+            await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(read + 1));
+            expect(button.getAttribute('aria-disabled')).toBe('false');
+            refused.mockRejectedValueOnce(new Error('the server answered 502'));
+            button.click();
+            await vi.waitFor(() =>
+                expect(within(card).getByRole('alert').textContent).toBe(
+                    act === 'check'
+                        ? 'Не удалось сдать решение. Попробуйте ещё раз.'
+                        : 'Не удалось пропустить урок. Попробуйте ещё раз.',
+                ),
+            );
+        });
+    }
+
+    it('closes the field after an ask for a lesson, until the stream says what runs', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(isOpen()).toBe(true));
+        await s.entries(entry(5, 'lesson.asked', {}, 'learner'));
+        expect(isOpen()).toBe(false);
+        await s.entries(entry(6, 'call.started', { cause: 5 }));
+        expect(isOpen()).toBe(false);
+        await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(isOpen()).toBe(true));
+    });
+});
+
+describe('Chat, the route and a lesson in one call', () => {
+    it('opens the page once the call that built the route ends, though it opened a lesson and the first read failed', async () => {
+        const s = stream();
+        const open = vi.fn();
+        let failing = true;
+        const routed: Route = {
+            goal: null,
+            nodes: [{ node: 'a', title: 'Горутины' }],
+            lesson: null,
+            begun: true,
+            finish: null,
+            proposals: [],
+        };
+        const readRoute = vi.fn(async () => {
+            if (failing) {
+                throw new Error('the server answered 502');
+            }
+            return routed;
+        });
+        renderChat({ watch: s.watch, readRoute, open });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(1));
+        failing = false;
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.entries(entry(5, 'goal.confirmed', { tool: 9 }, 'learner'), entry(6, 'call.started', { cause: 5 }));
+        const lesson = { node: 'a', title: 'T', dir: 'd', theory: 'Т', task: 'З' };
+        await s.entries(
+            entry(7, 'call.tool', { call: 6, name: 'start_lesson', input: lesson }, 'model'),
+            entry(8, 'call.result', { call: 6, tool: 7, text: 'open', failed: false }),
+        );
+        // The lesson shown reads the route mid-call: the chat does not take it for the route it opened with.
+        await vi.waitFor(() => expect(readRoute).toHaveBeenCalledTimes(2));
+        expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
+        await s.entries(entry(9, 'call.ended', { call: 6, outcome: 'answered' }));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
     });
 });

@@ -24,6 +24,7 @@ func withTools() provider.Request {
 	req := request()
 	at := req.Turns[0].At
 	req.Tools = widget.Tools()
+	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	req.Turns = append(req.Turns,
 		provider.Turn{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t3", Name: widget.Text, Input: json.RawMessage(`{"title":"Зачем?"}`)}},
 		provider.Turn{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t3", Text: "shown"}},
@@ -61,7 +62,7 @@ func TestACallWithToolsGivesClaudeCodeGradussServer(t *testing.T) {
 	if !slices.Equal(args, want) {
 		t.Errorf("arguments\n%q\nwant\n%q", args, want)
 	}
-	if got := readOut(t, out, "mcp"); got != string(e.mcpConfig()) {
+	if got := readOut(t, out, "mcp"); got != string(mcpConfig(append([]string{"/opt/gradus", "mcp"}, req.Server...))) || !strings.Contains(got, `"args":["mcp","-course","/home/a/gradus/courses/c","-call","7"]`) {
 		t.Errorf("the configuration of the server %s", got)
 	}
 	if ls, err := os.ReadFile(listed); err != nil || len(ls) != 0 {
@@ -108,6 +109,7 @@ func TestProbeWithTools(t *testing.T) {
 	req := request()
 	req.System = "You are a tutor. In this turn call the tool ask_text once, then write one short sentence."
 	req.Tools = widget.Tools()
+	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	var events []provider.Event
 	err := New(Config{Server: []string{gradus, "mcp"}}).Call(context.Background(), req, func(ev provider.Event) {
 		events = append(events, ev)
@@ -136,6 +138,26 @@ func TestACallWithToolsAndAServerOfNoProgramStartsNothing(t *testing.T) {
 	binary, out := stub(t, "exit 1", catFixture(t, "tools.jsonl"))
 	e := New(Config{Binary: binary, Environ: learnerEnv, Server: []string{"", "mcp"}})
 	if err := e.Call(context.Background(), withTools(), func(provider.Event) {}); !failedWith(err, "no command of gradus's MCP server") {
+		t.Errorf("error %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "args")); !errors.Is(err, fs.ErrNotExist) {
+		t.Error("Claude Code was started")
+	}
+}
+
+// A call with tools whose request names no course and call, or names them by a path that is not
+// UTF-8, which the configuration of JSON would change, starts nothing.
+func TestACallWithToolsAndNoCourseForTheServerStartsNothing(t *testing.T) {
+	binary, out := stub(t, "exit 1", catFixture(t, "tools.jsonl"))
+	e := New(Config{Binary: binary, Environ: learnerEnv, Server: []string{"/opt/gradus", "mcp"}})
+	none := withTools()
+	none.Server = nil
+	if err := e.Call(context.Background(), none, func(provider.Event) {}); !failedWith(err, "given no course and call") {
+		t.Errorf("error %v", err)
+	}
+	notUTF8 := withTools()
+	notUTF8.Server = []string{"-course", "/home/a/gr\xffdus", "-call", "7"}
+	if err := e.Call(context.Background(), notUTF8, func(provider.Event) {}); !failedWith(err, "not UTF-8") {
 		t.Errorf("error %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "args")); !errors.Is(err, fs.ErrNotExist) {

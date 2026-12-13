@@ -1,0 +1,314 @@
+// The IDE of the lesson in Chromium: the cards of its states with the words and the look of the
+// boards of the lesson with the IDE (draft/mockup/LessonNoDocker.dc.html and the others), their
+// actions — check Docker again, build the image, build it again, restart the container —, the state
+// an answer of the server gives, and the iframe once code-server runs. The server is the test's own.
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+
+import './frame.css';
+import type { IDEState, Started } from './api';
+import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
+import css from './ide.css?raw';
+
+beforeEach(async () => {
+    await page.viewport(1440, 900);
+});
+
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+});
+
+const id = '2026-12-08-153012-k7f2';
+
+/** The IDE in a main area of the lesson's size: the window's width but the chat's, under the top line. */
+function renderIDE(
+    state: IDEState | null,
+    {
+        start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } })),
+        build = vi.fn<BuildEnvironment>(async () => ({ status: 202, state: { state: 'building' } })),
+    }: { start?: StartIDE; build?: BuildEnvironment } = {},
+) {
+    const shown = (next: IDEState | null) => (
+        <div className="frame">
+            <div style={{ width: '976px', height: '835px', display: 'flex', flexDirection: 'column' }}>
+                <IDE id={id} state={next} start={start} build={build} />
+            </div>
+        </div>
+    );
+    const { rerender } = render(shown(state));
+    return { give: (next: IDEState) => act(() => rerender(shown(next))) };
+}
+
+const card = () => within(screen.getByRole('region', { name: 'IDE урока' }));
+const heading = () => card().getByRole('heading', { level: 2 });
+
+describe('IDE, the cards of its states', () => {
+    it('draws a card as the boards do: its mark, «Среда курса» over its heading, in gradus’s colours', () => {
+        renderIDE({ state: 'no-docker' });
+        const section = screen.getByRole('region', { name: 'IDE урока' });
+        const box = section.firstElementChild as HTMLElement;
+        const look = getComputedStyle(box);
+        expect([look.backgroundColor, look.borderTopColor, look.borderRadius, look.padding]).toEqual([
+            'rgb(24, 27, 32)',
+            'rgb(47, 53, 62)',
+            '16px',
+            '24px 28px 28px',
+        ]);
+        // At most 640 px, in the middle of the main area, under its padding.
+        const { left, top, width } = box.getBoundingClientRect();
+        expect([left, top, width]).toEqual([(976 - 640) / 2, 48, 640]);
+        expect(heading().textContent).toBe('Нужен Docker');
+        expect([getComputedStyle(heading()).fontSize, getComputedStyle(heading()).lineHeight]).toEqual([
+            '20px',
+            '28px',
+        ]);
+        const label = card().getByText('Среда курса');
+        expect([getComputedStyle(label).fontSize, getComputedStyle(label).color]).toEqual([
+            '13px',
+            'rgb(163, 171, 182)',
+        ]);
+        const mark = box.querySelector('svg') as SVGElement;
+        expect([mark.getAttribute('width'), getComputedStyle(mark).stroke]).toEqual(['32', 'rgb(242, 184, 102)']);
+        const command = card().getByText('docker info');
+        expect([getComputedStyle(command).backgroundColor, getComputedStyle(command).fontSize]).toEqual([
+            'rgb(11, 13, 16)',
+            '13px',
+        ]);
+        const button = card().getByRole('button', { name: 'Проверить снова' });
+        expect(getComputedStyle(button).backgroundColor).toBe('rgb(242, 184, 102)');
+        expect(button.getBoundingClientRect().height).toBe(44);
+        expect(card().getByText('Чат с тьютором работает и без IDE.')).not.toBeNull();
+    });
+
+    it('says what to do with no access to Docker, and that its group is root on the machine', () => {
+        renderIDE({ state: 'no-access' });
+        expect(heading().textContent).toBe('Нет доступа к Docker');
+        expect(card().getByText('sudo usermod -aG docker $USER')).not.toBeNull();
+        expect(
+            card().getByText(
+                'Группа docker даёт права администратора на этой машине — так у любого пользователя Docker.',
+            ),
+        ).not.toBeNull();
+        const word = card().getByText('docker', { exact: true });
+        expect(getComputedStyle(word).fontSize).toBe('14px');
+        expect(card().getByRole('button', { name: 'Проверить снова' })).not.toBeNull();
+    });
+
+    it('says what the environment is before it is built, how long, how much, and from where', () => {
+        renderIDE({ state: 'not-built' });
+        expect(heading().textContent).toBe('Соберите среду курса');
+        const terms = card()
+            .getAllByRole('term')
+            .map((term) => term.textContent);
+        expect(terms).toEqual([
+            'Сборка',
+            'Время',
+            'Загрузка',
+            'На диске',
+            'code-server',
+            'Go',
+            'gopls',
+            'Расширение Go',
+            'gcc',
+        ]);
+        const gcc = card().getByText('snapshot.debian.org');
+        expect([getComputedStyle(gcc).fontSize, getComputedStyle(gcc).color]).toEqual(['12px', 'rgb(213, 218, 227)']);
+        expect(card().getByText('около 2,3 ГБ')).not.toBeNull();
+        expect(card().getByRole('button', { name: 'Собрать среду' })).not.toBeNull();
+        expect(card().getByText('Пока среда собирается, чат и карточка урока работают.')).not.toBeNull();
+    });
+
+    it('draws a build: its step and how long it has run, a bar of the steps done, and its last lines', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(new Date('2026-12-10T10:01:03Z'));
+        const output = Array.from({ length: 14 }, (_, i) => `#${i} line`);
+        const { give } = renderIDE({
+            state: 'building',
+            step: { n: 4, of: 8, name: 'Go 1.27.4' },
+            startedAt: '2026-12-10T10:00:00Z',
+            output,
+        });
+        expect(heading().textContent).toBe('Среда собирается');
+        expect(card().getByText('Шаг 4 из 8: Go 1.27.4')).not.toBeNull();
+        expect(card().getByText('1:03')).not.toBeNull();
+        const bar = card().getByRole('progressbar', { name: 'Сборка среды' });
+        expect([bar.getAttribute('aria-valuenow'), bar.getAttribute('aria-valuemax')]).toEqual(['3', '8']);
+        const done = bar.firstElementChild as HTMLElement;
+        expect(done.getBoundingClientRect().width).toBe((bar.getBoundingClientRect().width * 3) / 8);
+        // The last twelve lines, wrapped, in monospace.
+        const lines = card().getAllByText(/^#\d+ line$/);
+        expect(lines.map((line) => line.textContent)).toEqual(output.slice(2));
+        expect(getComputedStyle(lines[0] as HTMLElement).whiteSpace).toBe('pre-wrap');
+        expect(card().getByText('Вывод сборки')).not.toBeNull();
+        expect(card().queryByRole('button')).toBeNull();
+        // The time goes on, a second at a time.
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
+        expect(card().getByText('1:05')).not.toBeNull();
+        give({ state: 'building', startedAt: '2026-12-10T10:00:00Z' });
+        expect(card().getByText('Сборка началась')).not.toBeNull();
+        expect(card().queryByText('Вывод сборки')).toBeNull();
+    });
+
+    it('says where a build failed, with its last lines, in red', () => {
+        renderIDE({
+            state: 'failed',
+            step: { n: 3, of: 8, name: 'gcc и libc6-dev' },
+            output: ['#7 [3/8] RUN apt-get update', '#7 ERROR: process did not complete successfully'],
+            exitCode: 1,
+        });
+        expect(heading().textContent).toBe('Среда не собралась');
+        expect(card().getByText('Сборка остановилась на шаге 3 из 8. Последние строки её вывода:')).not.toBeNull();
+        expect(card().getByText('#7 ERROR: process did not complete successfully')).not.toBeNull();
+        expect(getComputedStyle(card().getByText('Среда курса')).color).toBe('rgb(255, 155, 143)');
+        const mark = screen.getByRole('region', { name: 'IDE урока' }).querySelector('svg') as SVGElement;
+        expect(getComputedStyle(mark).stroke).toBe('rgb(255, 155, 143)');
+        expect(card().getByRole('button', { name: 'Собрать снова' })).not.toBeNull();
+    });
+
+    it('says that the container fell, with its code, or that it did not start, and why', () => {
+        const { give } = renderIDE({ state: 'crashed', exitCode: 137, error: 'code-server ended with 137' });
+        expect(heading().textContent).toBe('IDE остановилась');
+        expect(card().getByText('Контейнер курса неожиданно завершился, код выхода 137.')).not.toBeNull();
+        expect(card().queryByText('code-server ended with 137')).toBeNull();
+        expect(
+            card().getByText(
+                'Код урока цел: сохранённые файлы лежат в папке курса. Правки, не сохранённые в открытых вкладках, могли пропасть.',
+            ),
+        ).not.toBeNull();
+        expect(card().getByRole('button', { name: 'Перезапустить' })).not.toBeNull();
+        give({ state: 'crashed', error: 'the container did not start: no space left' });
+        expect(card().getByText('Контейнер курса не запустился.')).not.toBeNull();
+        expect(card().getByText('the container did not start: no space left')).not.toBeNull();
+    });
+
+    it('says the IDE starts while the container starts, and while the image is built', () => {
+        const { give } = renderIDE({ state: 'starting', address: `/ide/${id}/` });
+        expect(heading().textContent).toBe('IDE запускается');
+        expect(
+            card().getByText('Запускаем контейнер курса и code-server в нём. Обычно это несколько секунд.'),
+        ).not.toBeNull();
+        expect(card().queryByRole('button')).toBeNull();
+        give({ state: 'built' });
+        expect(heading().textContent).toBe('IDE запускается');
+    });
+
+    it('draws nothing while the state is not known', () => {
+        const { give } = renderIDE(null);
+        expect(screen.getByRole('region', { name: 'IDE урока' }).childElementCount).toBe(0);
+        give({ state: 'later' });
+        expect(screen.getByRole('region', { name: 'IDE урока' }).childElementCount).toBe(0);
+    });
+
+    it('takes nothing from another address in its styles, and loads no font', () => {
+        expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+});
+
+describe('IDE, its actions', () => {
+    it('checks Docker again by a start, and shows the state of the image the server answers with', async () => {
+        const start = vi.fn<StartIDE>(async () => ({ status: 409, state: { state: 'not-built' } }));
+        renderIDE({ state: 'no-docker' }, { start });
+        card().getByRole('button', { name: 'Проверить снова' }).click();
+        await vi.waitFor(() => expect(heading().textContent).toBe('Соберите среду курса'));
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+    });
+
+    it('builds the image, and leaves the building to the stream', async () => {
+        let answered: (started: Started) => void = () => {};
+        const build = vi.fn<BuildEnvironment>(() => new Promise((resolve) => (answered = resolve)));
+        const { give } = renderIDE({ state: 'not-built' }, { build });
+        const button = card().getByRole('button', { name: 'Собрать среду' });
+        button.click();
+        // A second press while the first is on its way asks nothing more.
+        button.click();
+        expect(build).toHaveBeenCalledTimes(1);
+        give({ state: 'building', step: { n: 2, of: 8, name: '' }, output: ['#6 [2/8] RUN rm'] });
+        // The answer comes after the stream's later state: the stream's stays.
+        await act(async () => answered({ status: 202, state: { state: 'building' } }));
+        expect(card().getByText('Шаг 2 из 8')).not.toBeNull();
+    });
+
+    it('builds again after a failure, and shows Docker gone if the server says so', async () => {
+        const build = vi.fn<BuildEnvironment>(async () => ({ status: 409, state: { state: 'no-docker' } }));
+        renderIDE({ state: 'failed', output: ['ERROR'] }, { build });
+        card().getByRole('button', { name: 'Собрать снова' }).click();
+        await vi.waitFor(() => expect(heading().textContent).toBe('Нужен Docker'));
+    });
+
+    it('starts a container that fell again, and says when the server cannot be reached', async () => {
+        const start = vi.fn<StartIDE>(async () => {
+            throw new Error('the server answered 502');
+        });
+        renderIDE({ state: 'crashed', exitCode: 137 }, { start });
+        card().getByRole('button', { name: 'Перезапустить' }).click();
+        const said = await card().findByRole('alert');
+        expect(said.textContent).toBe('Не удалось запустить IDE. Попробуйте ещё раз.');
+        expect(getComputedStyle(said).color).toBe('rgb(255, 155, 143)');
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+    });
+
+    it('says when a build could not be asked for', async () => {
+        const build = vi.fn<BuildEnvironment>(async () => {
+            throw new Error('the server answered 500');
+        });
+        renderIDE({ state: 'not-built' }, { build });
+        card().getByRole('button', { name: 'Собрать среду' }).click();
+        expect((await card().findByRole('alert')).textContent).toBe('Не удалось начать сборку. Попробуйте ещё раз.');
+    });
+
+    it('starts the container itself once the image is built, and shows the IDE once it runs', async () => {
+        const start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } }));
+        const { give } = renderIDE({ state: 'building' }, { start });
+        expect(start).not.toHaveBeenCalled();
+        give({ state: 'built' });
+        await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(id));
+        give({ state: 'running', address: `/ide/${id}/` });
+        const frame = screen.getByTitle('IDE урока');
+        expect(frame.getAttribute('src')).toBe(`/ide/${id}/`);
+        expect([frame.getBoundingClientRect().width, frame.getBoundingClientRect().height]).toEqual([976, 835]);
+        // Running with no address is not known to be running: its card stays.
+        give({ state: 'running' });
+        expect(heading().textContent).toBe('IDE запускается');
+    });
+
+    it('starts the container once the image is built though a press of the learner’s is on its way', async () => {
+        const build = vi.fn<BuildEnvironment>(() => new Promise(() => {}));
+        const start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } }));
+        const { give } = renderIDE({ state: 'not-built' }, { build, start });
+        card().getByRole('button', { name: 'Собрать среду' }).click();
+        give({ state: 'built' });
+        await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(id));
+    });
+
+    it('says what failed on the card it failed on, and no longer once the state has changed', async () => {
+        const start = vi.fn<StartIDE>(async () => {
+            throw new Error('the server answered 502');
+        });
+        const { give } = renderIDE({ state: 'crashed', exitCode: 137 }, { start });
+        card().getByRole('button', { name: 'Перезапустить' }).click();
+        await card().findByRole('alert');
+        give({ state: 'starting' });
+        expect(card().queryByRole('alert')).toBeNull();
+        give({ state: 'crashed', exitCode: 137 });
+        expect(card().queryByRole('alert')).toBeNull();
+    });
+
+    it('says when the container could not be started once the image is built', async () => {
+        const start = vi.fn<StartIDE>(async () => {
+            throw new Error('the server answered 503');
+        });
+        renderIDE({ state: 'built' }, { start });
+        expect((await card().findByRole('alert')).textContent).toBe('Не удалось запустить IDE. Попробуйте ещё раз.');
+        expect(start).toHaveBeenCalledTimes(1);
+        // No state will come that asks again: the learner does, by the same start.
+        start.mockResolvedValueOnce({ status: 202, state: { state: 'starting' } });
+        card().getByRole('button', { name: 'Попробовать снова' }).click();
+        await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(card().queryByRole('alert')).toBeNull());
+        expect(card().queryByRole('button')).toBeNull();
+    });
+});

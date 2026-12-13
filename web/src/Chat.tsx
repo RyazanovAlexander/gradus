@@ -1,43 +1,83 @@
 // The course's chat, as the interface mockup draws it in draft/mockup/Main.dc.html: the course's
 // name in a header over one column of messages — the learner's in bubbles on the right, the tutor's
-// turns on the left —, the ready replies and the field «Напишите тьютору» under it. The name is the
-// request until the tutor drafts a goal, then the goal's subject (DECISIONS.md, entry 28), and the
-// header cuts it to one line.
+// turns on the left —, the ready replies and the field of the learner's message under it. The name
+// is the request until the tutor drafts a goal, then the goal's subject (DECISIONS.md, entry 28),
+// and the header cuts it to one line.
 //
 // What happens in the course comes by its stream (DECISIONS.md, entry 29): the journal, then each
 // entry as it is written, the message the model is writing piece by piece, and the share of the
 // learner's subscription, which only Claude Code reports. A turn of the tutor is all that one call
-// of the model said and showed, its messages and the cards of its widgets in the order of the
-// journal (Widgets.tsx). The field, the cards' sending and the ready replies are closed while a call
-// runs; a call that ended without an answer is followed by a line of what to do about it. The
-// tutor's text is drawn as text, its line breaks kept: how its Markdown is drawn is not decided yet
-// (entry 24).
+// of the model said and showed, its messages and the cards of its widgets and of its lessons in the
+// order of the journal (Widgets.tsx), a verdict after the tutor's words. The field, the cards' sending and the ready replies are closed
+// while a call runs; a call that ended without an answer is followed by a line of what to do about
+// it. The tutor's text is drawn as text, its line breaks kept: how its Markdown is drawn is not
+// decided yet (entry 24).
 //
-// Where gradus departs from the mockup by the owner's decision: «Отправить» is muted while the field
-// is empty or closed, as «Начать курс» of the start screen is; the share of the subscription is a
-// line over the field, which the mockup has no place for (entry 27).
-import { type FormEvent, useEffect, useId, useReducer, useRef, useState } from 'react';
+// The column of the conversation and its field, ChatColumn, is the chat's on the lesson's screen
+// too, beside the IDE (Lesson.tsx), as draft/mockup/Course.dc.html and Lesson.dc.html draw it.
+//
+// Where gradus departs from the mockup by the owner's decision: the button that sends is muted
+// while the field is empty or closed, as the start screen's button that starts the course is; the
+// share of the subscription is a line over the field, which the mockup has no place for (entry 27).
+// Once the course has a route, a link to the route in the header leads to the course's page, which
+// the chat opens by itself when the call that built the first route ends (entry 32).
+//
+// The card of a proposal of the finish (entry 34) counts and names the route as gradus gives it for
+// that card; its button for a learner not ready yet opens the field with the beginning of an
+// answer, as the button that changes the card of the course's goal does, and that beginning alone
+// may be sent: it says that the learner is not ready.
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './chat.css';
 import {
     answerWidget,
     type Course,
     CourseNotFound,
+    checkLesson,
+    confirmFinish,
     confirmGoal,
     type Entry,
     getCourse,
+    getRoute,
+    type Route,
     ServerError,
     sendMessage,
+    skipLesson,
     TutorBusy,
     type Watch,
     watchCourse,
 } from './api';
-import { advice, type Conversation, empty, goalOf, type Item, markOf, nameOf, quotaLine, reduce } from './conversation';
-import { SendIcon } from './icons';
-import { AnswerCard, GoalCard } from './Widgets';
+import {
+    advice,
+    arranged,
+    type Conversation,
+    empty,
+    endOf,
+    finishedAt,
+    finishMarkOf,
+    goalOf,
+    type Item,
+    keptVerdict,
+    lessonOf,
+    markOf,
+    nameOf,
+    proposalOf,
+    quotaLine,
+    reduce,
+    runsOf,
+} from './conversation';
+import { GrowingField } from './GrowingField';
+import { SendIcon, SendSmallIcon } from './icons';
+import { coursePath, type Open, openPage } from './paths';
+import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
-type State = { kind: 'loading' } | { kind: 'ready'; course: Course } | { kind: 'missing' } | { kind: 'failed' };
+/** The course as the screen has it: loading, read, not there, or not read. */
+export type CourseState =
+    | { kind: 'loading' }
+    | { kind: 'ready'; course: Course }
+    | { kind: 'missing' }
+    | { kind: 'failed' };
 
 /** Reads the course with the id; by default from gradus's server. */
 export type Read = (id: string) => Promise<Course>;
@@ -51,48 +91,36 @@ export type AnswerWidget = (id: string, tool: number, answer: Answer) => Promise
 /** Confirms the draft of the goal numbered tool of the course with the id. */
 export type Confirm = (id: string, tool: number) => Promise<Entry>;
 
-/** What «Изменить» of «Цель курса» opens the field with. */
+/** Reads the route of the course with the id; by default from gradus's server. */
+export type ReadRoute = (id: string) => Promise<Route>;
+
+/**
+ * Hands in the solution of the lesson, by the seq of the call of start_lesson that opened it, or
+ * skips it, in the course with the id; by default to gradus's server.
+ */
+export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
+
+/** What the button that changes the card of the course's goal opens the field with. */
 export const AMEND = 'Изменить в цели: ';
 
-/** A text with nothing to send: blank, or only what «Изменить» opened the field with. */
+/**
+ * What the button of a proposal of the finish for a learner not ready yet opens the field with:
+ * sent alone, it says that the learner is not ready (the owner's decision when the finish's screen
+ * was built).
+ */
+export const NOT_READY = 'Ещё не готов к финишу: ';
+
+/** A text with nothing to send: blank, or only what the change of the goal opened the field with. */
 const blank = (text: string) => text.trim() === '' || text.trim() === AMEND.trim();
 
-export function Chat({
-    id,
-    read = getCourse,
-    watch = watchCourse,
-    send = sendMessage,
-    answer = answerWidget,
-    confirm = confirmGoal,
-}: {
-    id: string;
-    read?: Read;
-    watch?: Watch;
-    send?: Send;
-    answer?: AnswerWidget;
-    confirm?: Confirm;
-}) {
-    const [state, setState] = useState<State>({ kind: 'loading' });
+/**
+ * The course with the id, and what happens in it: read, then watched by its stream once it is
+ * there; `lost` once the stream is broken for good.
+ */
+export function useCourse(id: string, read: Read, watch: Watch) {
+    const [state, setState] = useState<CourseState>({ kind: 'loading' });
     const [conversation, dispatch] = useReducer(reduce, empty);
     const [lost, setLost] = useState(false);
-    const [message, setMessage] = useState('');
-    // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
-    // server has answered: the field stays closed until the stream has given it; then the
-    // conversation keeps it closed until the call it started begins, or the stream says that none
-    // did.
-    const [sending, setSending] = useState<number | null>(null);
-    const [failure, setFailure] = useState<string | null>(null);
-    // A message whose sending failed when the server may have written it all the same: the answer
-    // was lost, or was no entry. Should the stream give it, it was sent; if it came from the field,
-    // the field is emptied then.
-    const [unsure, setUnsure] = useState<{ after: number; text: string; field: boolean } | null>(null);
-    // A second press while the message is on its way sends nothing: the state may not have been
-    // drawn yet when it comes.
-    const busy = useRef(false);
-    const field = useId();
-    const input = useRef<HTMLInputElement>(null);
-    // How many times «Изменить» of the goal was pressed: each moves the cursor to the end of the field.
-    const [amended, setAmended] = useState(0);
 
     useEffect(() => {
         let current = true;
@@ -119,28 +147,226 @@ export function Chat({
         });
     }, [id, ready, watch]);
 
+    return { state, conversation, lost };
+}
+
+/**
+ * The course's route as last read, with whether it is the read made when the screen came, how many
+ * calls had ended after the page came when it was asked for, and how many lessons were shown; null
+ * until a read has come. It is read when the screen comes, again when a call of the model ends,
+ * which may have changed it, and when the tutor opens a lesson, whose node becomes the current one —
+ * once the stream is live, not for each lesson of the journal it gives first —; and each time
+ * `again` changes, as when the server refused what the screen asked of the route it had. A read
+ * that fails keeps the last.
+ */
+export type RouteRead = { route: Route; first: boolean; settled: number; lessons: number; again: number };
+
+export function useRoute(id: string, readRoute: ReadRoute, conversation: Conversation, again = 0): RouteRead | null {
+    const [read, setRead] = useState<RouteRead | null>(null);
+    const settled = conversation.settled;
+    const lessons = conversation.live ? conversation.lessons.length : 0;
+    // A finish confirmed calls no model, and fixes what its card shows: the route is read again.
+    const finishes = conversation.live ? conversation.finishes.length : 0;
+    useEffect(() => {
+        let current = true;
+        // Asked before anything happened in the course since the screen came.
+        const first = settled === 0 && lessons === 0 && finishes === 0 && again === 0;
+        readRoute(id).then(
+            (route) => current && setRead({ route, first, settled, lessons, again }),
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [id, readRoute, settled, lessons, finishes, again]);
+    return read;
+}
+
+export function Chat({
+    id,
+    read = getCourse,
+    watch = watchCourse,
+    send = sendMessage,
+    answer = answerWidget,
+    confirm = confirmGoal,
+    readRoute = getRoute,
+    open = openPage,
+    check = checkLesson,
+    skip = skipLesson,
+    finish = confirmFinish,
+}: {
+    id: string;
+    read?: Read;
+    watch?: Watch;
+    send?: Send;
+    answer?: AnswerWidget;
+    confirm?: Confirm;
+    finish?: Confirm;
+    readRoute?: ReadRoute;
+    open?: Open;
+    check?: LessonAct;
+    skip?: LessonAct;
+}) {
+    const { state, conversation, lost } = useCourse(id, read, watch);
+    // Each refusal of the check or the skip of a lesson reads the route again: the lesson may have
+    // been replaced or closed since.
+    const [stale, setStale] = useState(0);
+    const route = useRoute(id, readRoute, conversation, stale);
+
+    // Whether the course had a route when the chat was opened, as the first read says: null until it
+    // is known, or if it could not be read. A chat with one leads to the course's page; a chat not
+    // known to have one opens the page by itself once a call of the model ends with a route
+    // (DECISIONS.md, entry 32), as the call that the confirmation of the goal starts builds it.
+    const [routed, setRouted] = useState<boolean | null>(null);
+    useEffect(() => {
+        if (route === null) {
+            return;
+        }
+        if (route.first) {
+            setRouted(route.route.nodes.length > 0);
+        } else if (route.settled > 0 && routed !== true && route.route.nodes.length > 0) {
+            open(coursePath(id));
+        }
+    }, [id, open, route, routed]);
+
+    const ready = state.kind === 'ready';
+    const title = ready ? (nameOf(conversation) ?? state.course.name) : '';
+
+    return (
+        <div className="chat">
+            <header className={routed ? 'chat-head chat-head-routed' : 'chat-head'}>
+                <h1 className="chat-title">{title}</h1>
+                {routed && (
+                    <a className="chat-route" href={coursePath(id)}>
+                        Маршрут
+                    </a>
+                )}
+            </header>
+            <ChatColumn
+                id={id}
+                ready={ready}
+                conversation={conversation}
+                lost={lost}
+                route={route?.route ?? null}
+                send={send}
+                answer={answer}
+                confirm={confirm}
+                finish={finish}
+                check={check}
+                skip={skip}
+                stale={() => setStale((n) => n + 1)}
+            >
+                {state.kind === 'missing' && <p className="chat-note">Курс не найден.</p>}
+                {state.kind === 'failed' && (
+                    <p role="alert" className="chat-note">
+                        Не удалось открыть курс. Обновите страницу.
+                    </p>
+                )}
+            </ChatColumn>
+        </div>
+    );
+}
+
+/**
+ * The column of the conversation and the field under it. On the chat's page it follows the window;
+ * `side`, beside the lesson, it scrolls in a box of its own, drawn as draft/mockup/Course.dc.html
+ * draws the chat there. `from` is the first item drawn — the lesson's screen begins at the lesson —,
+ * and `children` stand over the items. `stale` is called when the server refused what the screen
+ * asked of a lesson, so that the route is read again.
+ */
+export function ChatColumn({
+    id,
+    ready,
+    conversation,
+    lost,
+    route,
+    send,
+    answer,
+    confirm,
+    finish = confirmFinish,
+    check,
+    skip,
+    stale,
+    from = 0,
+    side = false,
+    children,
+}: {
+    id: string;
+    ready: boolean;
+    conversation: Conversation;
+    lost: boolean;
+    route: Route | null;
+    send: Send;
+    answer: AnswerWidget;
+    confirm: Confirm;
+    finish?: Confirm;
+    check: LessonAct;
+    skip: LessonAct;
+    stale: () => void;
+    from?: number;
+    side?: boolean;
+    children?: ReactNode;
+}) {
+    const [message, setMessage] = useState('');
+    // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
+    // server has answered: the field stays closed until the stream has given it; then the
+    // conversation keeps it closed until the call it started begins, or the stream says that none
+    // did.
+    const [sending, setSending] = useState<number | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    // A message whose sending failed when the server may have written it all the same: the answer
+    // was lost, or was no entry. Should the stream give it, it was sent; if it came from the field,
+    // the field is emptied then.
+    const [unsure, setUnsure] = useState<{ after: number; text: string; field: boolean } | null>(null);
+    // A second press while the message is on its way sends nothing: the state may not have been
+    // drawn yet when it comes.
+    const busy = useRef(false);
+    const field = useId();
+    const input = useRef<HTMLTextAreaElement>(null);
+    const list = useRef<HTMLDivElement>(null);
+    // How many times the change of the goal, or the finish's button for a learner not ready yet,
+    // was pressed: each moves the cursor to the end of the field.
+    const [amended, setAmended] = useState(0);
+
     const waiting = sending !== null && (sending === 0 || conversation.last < sending);
     const closed = conversation.call !== 0 || waiting || lost;
     const unavailable = closed || blank(message);
 
     // The newest message is brought into sight, the field over it, and the one being written is
-    // followed as it grows: while the learner is at the end of the conversation, not once they
-    // have scrolled back to read.
+    // followed as it grows, as is the field growing with the learner's message: while the learner
+    // is at the end of the conversation, not once they have scrolled back to read. Beside the lesson
+    // the column scrolls in its own box, else in the window.
     const following = useRef(true);
     useEffect(() => {
+        const box = side ? list.current : null;
         const track = () => {
-            following.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
+            following.current =
+                box === null
+                    ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
+                    : box.clientHeight + box.scrollTop >= box.scrollHeight - 48;
         };
-        window.addEventListener('scroll', track, { passive: true });
-        return () => window.removeEventListener('scroll', track);
-    }, []);
+        const target = box ?? window;
+        target.addEventListener('scroll', track, { passive: true });
+        return () => target.removeEventListener('scroll', track);
+    }, [side]);
     const count = conversation.last;
     const growing = conversation.writing?.text.length ?? -1;
-    useEffect(() => {
-        if ((count > 0 || growing >= 0) && following.current) {
+    // The end of the conversation brought into sight, while it is followed.
+    const followEnd = useCallback(() => {
+        if (!following.current) {
+            return;
+        }
+        if (side) {
+            list.current?.scrollTo({ top: list.current.scrollHeight });
+        } else {
             window.scrollTo({ top: document.documentElement.scrollHeight });
         }
-    }, [count, growing]);
+    }, [side]);
+    useEffect(() => {
+        if (count > 0 || growing >= 0) {
+            followEnd();
+        }
+    }, [count, growing, followEnd]);
 
     useEffect(() => {
         if (
@@ -206,13 +432,17 @@ export function Chat({
         void post(message, true);
     };
 
-    /** Sends the answer to the widget numbered tool: a turn of the learner, which calls the tutor. */
-    const answerTo = (tool: number) => async (given: Answer) => {
+    /**
+     * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal,
+     * a solution handed in, a lesson skipped —:
+     * the field waits for it to be written, and then for the call it starts.
+     */
+    const calling = async (write: () => Promise<Entry>) => {
         setSending(0);
         setFailure(null);
         setUnsure(null);
         try {
-            const entry = await answer(id, tool, given);
+            const entry = await write();
             setSending(entry.seq);
             return entry;
         } catch (error) {
@@ -220,12 +450,24 @@ export function Chat({
             throw error;
         }
     };
+    /** Sends the answer to the widget numbered tool: a turn of the learner, which calls the tutor. */
+    const answerTo = (tool: number) => (given: Answer) => calling(() => answer(id, tool, given));
 
-    const amend = () => {
+    /**
+     * Opens the field with the beginning, before what is typed there unless it begins so already; the
+     * other beginning, if the field begins with it, gives way to it.
+     */
+    const begin = (beginning: string) => () => {
         if (closed) {
             return;
         }
-        setMessage((text) => (text.startsWith(AMEND) ? text : AMEND + text));
+        setMessage((text) => {
+            if (text.startsWith(beginning)) {
+                return text;
+            }
+            const other = [AMEND, NOT_READY].find((each) => text.startsWith(each));
+            return beginning + (other === undefined ? text : text.slice(other.length));
+        });
         setAmended((n) => n + 1);
     };
 
@@ -235,13 +477,14 @@ export function Chat({
     const last = conversation.items.at(-1);
     // The message being written goes into the turn of its call, or begins it.
     const writingAlone = writing !== null && !(last?.kind === 'turn' && last.call === writing.call);
-    const title = ready ? (nameOf(conversation) ?? state.course.name) : '';
 
     const turn = (item: Extract<Item, { kind: 'turn' }>) => {
-        const parts = item.parts.flatMap((part) => {
+        // The message being written is the turn's last words, seq 0, with the verdicts after it.
+        const growing = writing !== null && writing.call === item.call && item === last ? writing.text : null;
+        const parts = arranged(conversation, item.parts, growing).flatMap((part) => {
             if (part.kind === 'text') {
                 return [
-                    <div key={part.seq} className="chat-tutor">
+                    <div key={part.seq === 0 ? 'writing' : part.seq} className="chat-tutor">
                         {part.text}
                     </div>,
                 ];
@@ -249,19 +492,19 @@ export function Chat({
             const card = drawCard(conversation, part.seq, {
                 last: conversation.last,
                 closed,
+                route,
                 answer: answerTo(part.seq),
-                confirm: () => confirm(id, part.seq),
-                amend,
+                confirm: () => calling(() => confirm(id, part.seq)),
+                // A finish confirmed calls no model: the field does not wait for a call.
+                finish: () => finish(id, part.seq),
+                amend: begin(AMEND),
+                notReady: begin(NOT_READY),
+                check: () => calling(() => check(id, part.seq)),
+                skip: () => calling(() => skip(id, part.seq)),
+                stale,
             });
             return card === null ? [] : [card];
         });
-        if (writing !== null && writing.call === item.call && item === last) {
-            parts.push(
-                <div key="writing" className="chat-tutor">
-                    {writing.text}
-                </div>,
-            );
-        }
         // A turn whose widgets were not shown draws nothing, not even its place in the column.
         return parts.length === 0 ? null : (
             <div key={item.seq} className="chat-turn">
@@ -270,53 +513,55 @@ export function Chat({
         );
     };
 
+    const items = (
+        <>
+            {children}
+            {conversation.items.slice(from).map((item) => {
+                switch (item.kind) {
+                    case 'learner':
+                        return (
+                            <div key={item.seq} className="chat-learner">
+                                {item.text}
+                            </div>
+                        );
+                    case 'turn':
+                        return turn(item);
+                    case 'outcome':
+                        return (
+                            <div key={item.seq} className="chat-outcome">
+                                <p className="chat-advice">{advice(item.outcome)}</p>
+                                {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
+                            </div>
+                        );
+                }
+                return null;
+            })}
+            {writing !== null && writingAlone ? (
+                <div className="chat-turn">
+                    <div className="chat-tutor">{writing.text}</div>
+                </div>
+            ) : (
+                writing === null &&
+                conversation.call !== null &&
+                conversation.call !== 0 && <p className="chat-note">Тьютор пишет…</p>
+            )}
+            {lost && (
+                <p role="alert" className="chat-note">
+                    Связь с gradus потеряна. Обновите страницу.
+                </p>
+            )}
+        </>
+    );
+
     return (
-        <div className="chat">
-            <header className="chat-head">
-                <h1 className="chat-title">{title}</h1>
-            </header>
-            <main className="chat-messages">
-                {state.kind === 'missing' && <p className="chat-note">Курс не найден.</p>}
-                {state.kind === 'failed' && (
-                    <p role="alert" className="chat-note">
-                        Не удалось открыть курс. Обновите страницу.
-                    </p>
-                )}
-                {conversation.items.map((item) => {
-                    switch (item.kind) {
-                        case 'learner':
-                            return (
-                                <div key={item.seq} className="chat-learner">
-                                    {item.text}
-                                </div>
-                            );
-                        case 'turn':
-                            return turn(item);
-                        case 'outcome':
-                            return (
-                                <div key={item.seq} className="chat-outcome">
-                                    <p className="chat-advice">{advice(item.outcome)}</p>
-                                    {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
-                                </div>
-                            );
-                    }
-                    return null;
-                })}
-                {writing !== null && writingAlone ? (
-                    <div className="chat-turn">
-                        <div className="chat-tutor">{writing.text}</div>
-                    </div>
-                ) : (
-                    writing === null &&
-                    conversation.call !== null &&
-                    conversation.call !== 0 && <p className="chat-note">Тьютор пишет…</p>
-                )}
-                {lost && (
-                    <p role="alert" className="chat-note">
-                        Связь с gradus потеряна. Обновите страницу.
-                    </p>
-                )}
-            </main>
+        <>
+            {side ? (
+                <div ref={list} className="chat-messages">
+                    {items}
+                </div>
+            ) : (
+                <main className="chat-messages">{items}</main>
+            )}
             {ready && (
                 <div className="chat-compose">
                     {replies.length > 0 && (
@@ -339,11 +584,11 @@ export function Chat({
                         <label htmlFor={field} className="visually-hidden">
                             Сообщение тьютору
                         </label>
-                        <input
+                        <GrowingField
                             ref={input}
                             id={field}
-                            type="text"
                             className="chat-input"
+                            onResized={followEnd}
                             placeholder="Напишите тьютору"
                             value={message}
                             readOnly={closed}
@@ -351,7 +596,7 @@ export function Chat({
                             onChange={(event) => setMessage(event.target.value)}
                         />
                         <button type="submit" className="chat-send" aria-label="Отправить" aria-disabled={unavailable}>
-                            <SendIcon />
+                            {side ? <SendSmallIcon /> : <SendIcon />}
                         </button>
                     </form>
                     {failure !== null && (
@@ -361,7 +606,7 @@ export function Chat({
                     )}
                 </div>
             )}
-        </div>
+        </>
     );
 }
 
@@ -372,17 +617,72 @@ function drawCard(
     on: {
         last: number;
         closed: boolean;
+        route: Route | null;
         answer: (answer: Answer) => Promise<Entry>;
         confirm: () => Promise<Entry>;
+        finish: () => Promise<Entry>;
         amend: () => void;
+        notReady: () => void;
+        check: () => Promise<Entry>;
+        skip: () => Promise<Entry>;
+        stale: () => void;
     },
 ) {
+    const verdict = keptVerdict(conversation, seq);
+    if (verdict !== null) {
+        return <VerdictCard key={seq} verdict={verdict} runs={runsOf(conversation, verdict)} />;
+    }
     const shown = conversation.widgets[seq];
     if (shown === undefined || !shown.shown || shown.widget === null) {
         return null;
     }
     if (isAnswered(shown.widget)) {
         return <AnswerCard key={seq} shown={shown} last={on.last} closed={on.closed} send={on.answer} />;
+    }
+    const lesson = lessonOf(conversation, seq);
+    if (lesson !== null) {
+        // The node's title as the route names it; a node removed since names the lesson by its task.
+        const node = on.route?.nodes.find((each) => each.node === lesson.node);
+        // A lesson passed or skipped is not open, though the route read before says it is.
+        const end = endOf(conversation, seq);
+        return (
+            <LessonCard
+                key={seq}
+                lesson={lesson}
+                title={node?.title ?? lesson.title}
+                open={on.route?.lesson?.seq === seq && end === 'closed'}
+                end={end}
+                last={on.last}
+                closed={on.closed}
+                checking={conversation.checking}
+                handed={conversation.handed[seq] ?? 0}
+                check={on.check}
+                skip={on.skip}
+                stale={on.stale}
+            />
+        );
+    }
+    const proposal = proposalOf(conversation, seq);
+    if (proposal !== null) {
+        const mark = finishMarkOf(conversation, seq);
+        // The nodes gradus gives for this card; until the route is read again, the route as it
+        // stands, which is what a proposal not replaced shows.
+        const given = on.route?.proposals.find((each) => each.tool === seq)?.nodes;
+        const nodes = given ?? (mark === 'replaced' ? null : (on.route?.nodes ?? null));
+        return (
+            <FinishCard
+                key={seq}
+                proposal={proposal}
+                mark={mark}
+                nodes={nodes}
+                at={finishedAt(conversation, seq)}
+                last={on.last}
+                closed={on.closed}
+                confirm={on.finish}
+                notReady={on.notReady}
+                stale={on.stale}
+            />
+        );
     }
     const goal = goalOf(conversation, seq);
     if (goal === null) {

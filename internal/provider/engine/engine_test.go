@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -71,5 +72,27 @@ func TestAVersionIsReadAndCompared(t *testing.T) {
 	}
 	if !Older([]int{0, 173, 9}, []int{0, 174, 0}) || Older([]int{0, 174, 0}, []int{0, 174, 0}) || Older([]int{1, 0, 0}, []int{0, 174, 0}) {
 		t.Error("versions compared wrong")
+	}
+}
+
+func TestServerIsTheCommandWithTheCallsArguments(t *testing.T) {
+	got, err := Server([]string{"/opt/gradus", "mcp"}, []string{"-course", "/c", "-call", "7"}, "X")
+	if err != nil || !slices.Equal(got, []string{"/opt/gradus", "mcp", "-course", "/c", "-call", "7"}) {
+		t.Errorf("Server = %q, %v", got, err)
+	}
+	for _, c := range []struct {
+		command, call []string
+		says          string
+	}{
+		{nil, []string{"-call", "7"}, "X is given no command of gradus's MCP server"},
+		{[]string{"", "mcp"}, []string{"-call", "7"}, "X is given no command of gradus's MCP server"},
+		{[]string{"/opt/gradus", "mcp"}, nil, "given no course and call"},
+		{[]string{"/opt/gr\xffdus", "mcp"}, []string{"-call", "7"}, "is not UTF-8, and X's configuration"},
+		{[]string{"/opt/gradus", "mcp"}, []string{"-course", "/gr\xffdus"}, "is not UTF-8"},
+	} {
+		var failed *provider.FailedError
+		if _, err := Server(c.command, c.call, "X"); !errors.As(err, &failed) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("Server(%q, %q) = %v, want %q", c.command, c.call, err, c.says)
+		}
 	}
 }

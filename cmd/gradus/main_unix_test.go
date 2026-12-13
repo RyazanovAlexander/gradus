@@ -213,8 +213,8 @@ func TestACourseCallsTheModelThroughClaudeCode(t *testing.T) {
 	}
 }
 
-// openAI is an OpenAI-compatible API that answers every call with "Привет!", as qwen3:8b, and
-// keeps the Authorization of the last request.
+// openAI is an OpenAI-compatible API that answers every call with the same short greeting, as
+// qwen3:8b, and keeps the Authorization of the last request.
 func openAI(t *testing.T) (*httptest.Server, *atomic.Value) {
 	t.Helper()
 	auth := new(atomic.Value)

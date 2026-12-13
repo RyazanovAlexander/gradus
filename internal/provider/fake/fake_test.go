@@ -2,6 +2,7 @@ package fake
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -101,5 +102,77 @@ func TestACallOfADoneContextGivesNothing(t *testing.T) {
 	got, err := collect(t, p, ctx, request("Go"))
 	if !errors.Is(err, context.Canceled) || len(got) != 0 {
 		t.Errorf("events %v, error %v", got, err)
+	}
+}
+
+func TestRunToolsGivesTheResultOfTheRequestsTool(t *testing.T) {
+	req := request("Go")
+	var inputs []string
+	req.Tools = []provider.Tool{{Name: "note", Run: func(_ context.Context, input json.RawMessage) (string, bool) {
+		inputs = append(inputs, string(input))
+		return "noted", false
+	}}}
+	p := &Provider{RunTools: true, Events: []provider.Event{
+		provider.ToolUse{ID: "a", Name: "note", Input: json.RawMessage(`{"n":1}`)},
+		provider.ToolUse{ID: "b", Name: "other", Input: json.RawMessage(`{}`)},
+		provider.Message{Text: "Готово"},
+	}}
+	got, err := collect(t, p, context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []provider.Event{
+		provider.ToolUse{ID: "a", Name: "note", Input: json.RawMessage(`{"n":1}`)},
+		provider.ToolResult{ID: "a", Text: "noted"},
+		provider.ToolUse{ID: "b", Name: "other", Input: json.RawMessage(`{}`)},
+		provider.ToolResult{ID: "b", Text: "there is no tool other", Failed: true},
+		provider.Message{Text: "Готово"},
+	}
+	if !reflect.DeepEqual(got, want) || len(inputs) != 1 || inputs[0] != `{"n":1}` {
+		t.Errorf("events %+v, inputs %q", got, inputs)
+	}
+}
+
+func TestAfterIsGivenTheResultsSoFar(t *testing.T) {
+	req := request("Go")
+	n := 0
+	req.Tools = []provider.Tool{{Name: "count", Run: func(context.Context, json.RawMessage) (string, bool) {
+		n++
+		return "count " + string(rune('0'+n)), false
+	}}}
+	var given []provider.ToolResult
+	p := &Provider{RunTools: true, Events: []provider.Event{
+		provider.ToolUse{ID: "a", Name: "count", Input: json.RawMessage(`{}`)},
+	}, After: func(results []provider.ToolResult) []provider.Event {
+		given = results
+		return []provider.Event{
+			provider.ToolUse{ID: "b", Name: "count", Input: json.RawMessage(`{"after":"` + results[0].Text + `"}`)},
+			provider.Message{Text: "Готово"},
+		}
+	}}
+	got, err := collect(t, p, context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []provider.Event{
+		provider.ToolUse{ID: "a", Name: "count", Input: json.RawMessage(`{}`)},
+		provider.ToolResult{ID: "a", Text: "count 1"},
+		provider.ToolUse{ID: "b", Name: "count", Input: json.RawMessage(`{"after":"count 1"}`)},
+		provider.ToolResult{ID: "b", Text: "count 2"},
+		provider.Message{Text: "Готово"},
+	}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(given, []provider.ToolResult{{ID: "a", Text: "count 1"}}) {
+		t.Errorf("events %+v, given %+v", got, given)
+	}
+
+	// A call whose context is done before After gives nothing more.
+	ctx, cancel := context.WithCancel(context.Background())
+	p = &Provider{Events: []provider.Event{provider.Message{Text: "a"}}, After: func([]provider.ToolResult) []provider.Event {
+		cancel()
+		return []provider.Event{provider.Message{Text: "b"}}
+	}}
+	got, err = collect(t, p, ctx, req)
+	if !errors.Is(err, context.Canceled) || len(got) != 1 {
+		t.Errorf("a call cancelled before After = %+v, %v", got, err)
 	}
 }

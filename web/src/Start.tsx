@@ -5,17 +5,20 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// Sending the request, by «Начать курс» or by Enter, creates a course and opens its chat
-// (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, «Начать курс»
-// is marked aria-disabled and drawn muted, by the owner's decision; with a request it is amber, as
-// in the mockup. A request that fails says so under the field, where the mockup has nothing; the
-// page brought back from the chat by «Назад» can send again.
+// Sending the request, by the button that starts the course or by Enter — Shift+Enter breaks its
+// line, and the field grows with it (GrowingField) —, creates a course and opens
+// its chat (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, that
+// button is marked aria-disabled and drawn muted, by the owner's decision; with a request it is
+// amber, as in the mockup. A request that fails says so under the field, where the mockup has
+// nothing; the page brought back from the chat by the browser's Back can send again.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import './start.css';
 import { createCourse, ServerError } from './api';
+import { GrowingField } from './GrowingField';
 import { ExampleIcon, SendIcon } from './icons';
+import { chatPath, type Open, openPage } from './paths';
 
 /**
  * The examples of the mockup, pick1–pick3 of its script: what a button says, and the request it
@@ -38,14 +41,6 @@ export const examples = [
     },
 ] as const;
 
-/** The page of a course's chat, which the server gives at this path. */
-export const chatPath = (id: string) => `/courses/${encodeURIComponent(id)}`;
-
-/** Goes to the page at the path: by default the browser loads it, as a link would. */
-export type Open = (path: string) => void;
-
-const openPage: Open = (path) => window.location.assign(path);
-
 export function Start({ open = openPage }: { open?: Open }) {
     const [request, setRequest] = useState('');
     const [sending, setSending] = useState(false);
@@ -55,9 +50,9 @@ export function Start({ open = openPage }: { open?: Open }) {
     // been drawn yet when it comes.
     const busy = useRef(false);
     const field = useId();
-    const input = useRef<HTMLInputElement>(null);
+    const input = useRef<HTMLTextAreaElement>(null);
     const unavailable = request.trim() === '' || sending;
-    // The page the browser brings back by «Назад» from the chat is the one that sent the request,
+    // The page the browser brings back by its Back from the chat is the one that sent the request,
     // kept whole in its cache: it can send again.
     useEffect(() => {
         const restore = (event: PageTransitionEvent) => {
@@ -86,6 +81,7 @@ export function Start({ open = openPage }: { open?: Open }) {
         setFailure(null);
         try {
             const course = await createCourse(request);
+            // A course just created has no route yet: it opens its chat (DECISIONS.md, entry 32).
             open(chatPath(course.id));
         } catch (error) {
             busy.current = false;
@@ -104,10 +100,9 @@ export function Start({ open = openPage }: { open?: Open }) {
                 <label htmlFor={field} className="visually-hidden">
                     Что и зачем вы хотите изучить
                 </label>
-                <input
+                <GrowingField
                     ref={input}
                     id={field}
-                    type="text"
                     className="start-input"
                     placeholder="Опишите, что и зачем хотите изучить"
                     value={request}

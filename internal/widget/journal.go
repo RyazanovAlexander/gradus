@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -21,7 +22,7 @@ const (
 	// tool. A widget answered again has another such entry.
 	TypeAnswered = "widget.answered"
 	// TypeConfirmed is the learner's: a draft of the goal confirmed, naming the seq of the call of
-	// its tool. Confirming calls no model.
+	// its tool. Confirming calls the model, which builds the route (entry 32).
 	TypeConfirmed = "goal.confirmed"
 )
 
@@ -162,6 +163,17 @@ func (w *Widgets) Confirmable(seq int64) error {
 	return nil
 }
 
+// Confirmed says whether a draft of the goal was confirmed: the course has a goal to build its route
+// to (entry 32).
+func (w *Widgets) Confirmed() bool {
+	return len(w.confirmed) > 0
+}
+
+// IsConfirmed says whether the draft of the goal numbered seq was ever confirmed.
+func (w *Widgets) IsConfirmed(seq int64) bool {
+	return slices.Contains(w.confirmed, seq)
+}
+
 // Name is the course's name that its goal gives (entry 28): the subject of the draft confirmed
 // last, or, if none is, of the latest draft. There is none before the first draft.
 func (w *Widgets) Name() (string, bool) {
@@ -174,15 +186,31 @@ func (w *Widgets) Name() (string, bool) {
 	default:
 		return "", false
 	}
-	var draft goal
-	if err := json.Unmarshal(w.calls[seq].Input, &draft); err != nil {
-		return "", false
-	}
-	return draft.Subject, true
+	draft, ok := w.draft(seq)
+	return draft.Subject, ok
 }
 
-// goal is the input of a draft of the goal.
-type goal struct {
+// Goal is the course's goal, the draft confirmed last, which the route leads to (entry 32): its
+// subject, why, term and finish. There is none before a draft is confirmed.
+func (w *Widgets) Goal() (GoalInput, bool) {
+	if len(w.confirmed) == 0 {
+		return GoalInput{}, false
+	}
+	return w.draft(w.confirmed[len(w.confirmed)-1])
+}
+
+// draft is the input of the draft of the goal numbered seq.
+func (w *Widgets) draft(seq int64) (GoalInput, bool) {
+	var draft GoalInput
+	if err := json.Unmarshal(w.calls[seq].Input, &draft); err != nil {
+		return GoalInput{}, false
+	}
+	return draft, true
+}
+
+// GoalInput is the input of a draft of the goal, as the learner confirms it: what to learn, why, the
+// term, and the finish, what the learner will be able to do.
+type GoalInput struct {
 	Subject string   `json:"subject"`
 	Why     string   `json:"why"`
 	Term    string   `json:"term"`

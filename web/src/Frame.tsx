@@ -1,11 +1,14 @@
 // The frame of every screen, as the interface mockup draws it (draft/mockup/README.md, "The rail and
 // the panel"; DECISIONS.md, entry 25): a rail of icons on the left, each with its name as a tooltip
-// on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
-// The screen's own content, its <main>, comes as the children.
+// on hover and on focus, which the icon of gradus opens into a panel with the same items in words
+// and the recent courses, those changed last first. The screen's own content, its <main>, comes as
+// the children, and `screen` says which screen it is.
 //
-// «Мои курсы» and «Наборы» have no screens yet: they are shown, take the focus and have their
-// tooltips, and do nothing. Each is a button marked aria-disabled, drawn in the secondary colour,
-// and becomes a link when its screen comes.
+// The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
+// course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
+// of the kits has no screen yet: it is shown, takes the focus and has its tooltip, and does nothing
+// — a button marked aria-disabled, drawn in the secondary colour, which becomes a link when its
+// screen comes.
 import {
     type FocusEvent,
     type KeyboardEvent,
@@ -19,12 +22,25 @@ import {
 } from 'react';
 
 import './frame.css';
+import { type ListedCourse, listCourses } from './api';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon } from './icons';
+import { coursesPath, openingPath, type Screen } from './paths';
 
 /** The items of the rail. */
 type Item = 'panel' | 'courses' | 'kits';
 
-export function Frame({ children }: { children: ReactNode }) {
+/** Reads the courses for the recent ones of the panel; by default from gradus's server. */
+export type ReadCourses = () => Promise<ListedCourse[]>;
+
+export function Frame({
+    screen = { kind: 'start' },
+    readCourses = listCourses,
+    children,
+}: {
+    screen?: Screen;
+    readCourses?: ReadCourses;
+    children: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     // The item under the pointer, and the item with a focus the browser draws a ring for: not the
     // focus a click leaves, nor the one the panel moves after a click. Each is lit, and the icon
@@ -40,13 +56,17 @@ export function Frame({ children }: { children: ReactNode }) {
     // when the keyboard did it, without when the pointer did. Null on the first render: the page
     // does not take the focus by itself.
     const focusRing = useRef<boolean | null>(null);
-    // The Escape that folded the panel. React moves the focus, and so shows the tooltip of
-    // «Открыть панель», while that key is still on its way to the document.
+    // The Escape that folded the panel. React moves the focus, and so shows the tooltip of the icon
+    // that opens the panel, while that key is still on its way to the document.
     const foldingEscape = useRef<Event | null>(null);
 
     // One tooltip at a time: the pointer's, or else the focus's.
     const tip = dismissed ? null : (hovered ?? focused);
     const lit = (item: Item) => hovered === item || focused === item;
+    // The item of the courses on the rail is lit on the list of the courses, on a course's page and
+    // on its lesson, as the mockup draws them; the chat of a course and the start screen leave it
+    // unlit.
+    const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
 
     useEffect(() => {
         if (focusRing.current !== null) {
@@ -99,7 +119,7 @@ export function Frame({ children }: { children: ReactNode }) {
             setDismissed(false);
         },
         onMouseLeave: () => setHovered(forget(item)),
-        onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+        onFocus: (event: FocusEvent<HTMLElement>) => {
             if (event.currentTarget.matches(':focus-visible')) {
                 setFocused(item);
                 setDismissed(false);
@@ -111,7 +131,13 @@ export function Frame({ children }: { children: ReactNode }) {
     return (
         <div className="frame">
             {open ? (
-                <Panel closeButton={closeButton} onClose={toggleOnClick} onKeyDown={foldOnEscape} />
+                <Panel
+                    screen={screen}
+                    readCourses={readCourses}
+                    closeButton={closeButton}
+                    onClose={toggleOnClick}
+                    onKeyDown={foldOnEscape}
+                />
             ) : (
                 <nav aria-label="Разделы" className="rail">
                     <div className="rail-item rail-item-app">
@@ -129,15 +155,15 @@ export function Frame({ children }: { children: ReactNode }) {
                         {tip === 'panel' && <Tooltip text="Открыть панель" />}
                     </div>
                     <div className="rail-item">
-                        <button
-                            type="button"
-                            className="rail-button"
+                        <a
+                            href={coursesPath}
+                            className={lit('courses') || inCourses ? 'rail-button active' : 'rail-button'}
                             aria-label="Мои курсы"
-                            aria-disabled="true"
+                            aria-current={screen.kind === 'courses' ? 'page' : undefined}
                             {...tracking('courses')}
                         >
                             <CoursesIcon />
-                        </button>
+                        </a>
                         {tip === 'courses' && <Tooltip text="Мои курсы" />}
                     </div>
                     <div className="rail-item">
@@ -170,15 +196,19 @@ function Tooltip({ text }: { text: string }) {
 }
 
 function Panel({
+    screen,
+    readCourses,
     closeButton,
     onClose,
     onKeyDown,
 }: {
+    screen: Screen;
+    readCourses: ReadCourses;
     closeButton: RefObject<HTMLButtonElement | null>;
     onClose: (event: MouseEvent) => void;
     onKeyDown: (event: KeyboardEvent) => void;
 }) {
-    const recent = useId();
+    const onList = screen.kind === 'courses';
     return (
         <nav aria-label="Разделы" className="panel" onKeyDown={onKeyDown}>
             <div className="panel-head">
@@ -196,21 +226,67 @@ function Panel({
                 </button>
             </div>
             <div className="panel-items">
-                <button type="button" className="panel-item" aria-disabled="true">
+                <a
+                    href={coursesPath}
+                    className={onList ? 'panel-item current' : 'panel-item'}
+                    aria-current={onList ? 'page' : undefined}
+                >
                     <CoursesIcon />
                     <span>Мои курсы</span>
-                </button>
+                </a>
                 <button type="button" className="panel-item" aria-disabled="true">
                     <KitsIcon />
                     <span>Наборы</span>
                 </button>
             </div>
-            <section className="recent" aria-labelledby={recent}>
-                <h2 id={recent} className="recent-title">
-                    Недавние
-                </h2>
-                <p className="recent-empty">Курсы появятся здесь, когда вы создадите первый.</p>
-            </section>
+            <Recent screen={screen} readCourses={readCourses} />
         </nav>
+    );
+}
+
+type Courses = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
+
+/**
+ * The recent courses: every course, as the list of the courses orders them, each leading where it
+ * opens; the course whose page or chat is open is the current one. The courses are read when the
+ * panel opens.
+ */
+function Recent({ screen, readCourses }: { screen: Screen; readCourses: ReadCourses }) {
+    const title = useId();
+    const [courses, setCourses] = useState<Courses>({ kind: 'loading' });
+
+    useEffect(() => {
+        let current = true;
+        readCourses().then(
+            (read) => current && setCourses({ kind: 'ready', courses: read }),
+            () => current && setCourses({ kind: 'failed' }),
+        );
+        return () => {
+            current = false;
+        };
+    }, [readCourses]);
+
+    const open = screen.kind === 'course' || screen.kind === 'chat' || screen.kind === 'lesson' ? screen.id : null;
+    const listed = courses.kind === 'ready' && courses.courses.length > 0 ? courses.courses : null;
+    return (
+        <section className={listed ? 'recent recent-listed' : 'recent'} aria-labelledby={title}>
+            <h2 id={title} className="recent-title">
+                Недавние
+            </h2>
+            {listed?.map((course) => (
+                <a
+                    key={course.id}
+                    href={openingPath(course)}
+                    className={course.id === open ? 'recent-course current' : 'recent-course'}
+                    aria-current={course.id === open ? 'page' : undefined}
+                >
+                    {course.name}
+                </a>
+            ))}
+            {courses.kind === 'ready' && listed === null && (
+                <p className="recent-empty">Курсы появятся здесь, когда вы создадите первый.</p>
+            )}
+            {courses.kind === 'failed' && <p className="recent-empty">Не удалось загрузить курсы.</p>}
+        </section>
     );
 }

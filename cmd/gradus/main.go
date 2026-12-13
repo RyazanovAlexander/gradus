@@ -5,8 +5,10 @@
 // -model; or an API — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for
 // -model, with the key of GRADUS_API_KEY if the API needs one.
 //
-// `gradus mcp` is gradus's MCP server of the chat's tools, over stdio, which an engine — Claude
-// Code or Codex — starts by itself; the learner never runs it.
+// `gradus mcp -course DIR -call N -gradus URL` is gradus's MCP server of the tools of a call of the
+// model, over stdio, which an engine — Claude Code or Codex — starts by itself with the course, the
+// call and gradus's own address that gradus names in its configuration; the learner never runs it.
+// Its run asks gradus, at that address, to run the command in the course's container.
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -23,13 +26,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
@@ -65,8 +72,9 @@ const (
 	exitUsage = 2
 )
 
-// callsTimeout is how long a gradus whose server failed waits for its calls of the model to end:
-// as long as a stop waits for its requests.
+// callsTimeout is how long a gradus whose server failed waits for its calls of the model, the
+// build of the image and the removal of the courses' containers to end: as long as a stop waits
+// for its requests, and longer than docker.StopDelay, after which a build is killed.
 const callsTimeout = 5 * time.Second
 
 // run is the program, its arguments without the name, and its exit code.
@@ -97,14 +105,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// An engine is given gradus's tools by this very program, which it starts as gradus's MCP
-	// server: gradus mcp.
-	var self string
-	if *providerFlag == claudecode.Name || *providerFlag == codex.Name {
-		var err error
-		if self, err = os.Executable(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "gradus: its own program, which the engine starts as the server of gradus's tools, is not found: %v\n", err)
-			return exitError
-		}
+	// server, gradus mcp.
+	self, err := os.Executable()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus: its own program, which serves the model's tools, is not found: %v\n", err)
+		return exitError
 	}
 	// The key is read here, by the name gradus gives it, and passed to the adapter: nothing else
 	// reads the environment for it (entry 27).
@@ -148,7 +153,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
 	tu := tutor.New(ctx, course.NewStore(dir), model)
-	err = server.Serve(ctx, listener, tu)
+	// The image of a course's container is built by the learner's own Docker, for their uid, on
+	// their action alone (DECISIONS.md, entry 35); a build ends when gradus stops.
+	env := image.NewBuilder(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()})
+	// The container of a course runs from that image, started by the lesson's page or a command of
+	// the model and stopped once no page of the course is open and no command runs, and when gradus
+	// stops; those a gradus before left are removed.
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env})
+	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
+	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
+	// listens on 127.0.0.1 alone.
+	own := url.URL{Scheme: "http", Host: listener.Addr().String()}
+	tu.Execute(toolset.Execution{Containers: ides, Gradus: own.String()})
+	err = server.Serve(ctx, listener, tu, env, ides)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
 		// the process exits, which would leave an engine running in a group of its own. ctx is
@@ -156,7 +173,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		stop()
 		waiting, cancel := context.WithTimeout(context.WithoutCancel(ctx), callsTimeout)
 		defer cancel()
-		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting)))
+		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", errors.Join(err, tu.Wait(waiting), env.Wait(waiting), ides.Wait(waiting)))
 		return exitError
 	}
 	_, _ = fmt.Fprintln(stdout, "gradus stopped.")

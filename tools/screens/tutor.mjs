@@ -1,9 +1,17 @@
-// A tutor for the comparison of the chat with the mockup: an OpenAI-compatible API on 127.0.0.1,
-// which answers the learner with the tutor's words and widgets of draft/mockup/Main.dc.html, one
-// turn after another, by how many turns the learner has had. gradus calls it as it calls any API of
-// the format, with -provider openai and -base-url (DECISIONS.md, entry 27), and runs its tools in
-// its own loop, so the chat it draws is the one a real model would make of the same words and calls.
-// It takes no package and keeps nothing.
+// A tutor for the comparison of the chat, of the course's page and of the lesson with the mockup:
+// an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
+// widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
+// goal is confirmed, opens and checks by a run a lesson on each node the mockup draws as proven by
+// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
+// for the finish of draft/mockup/FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html,
+// checks that lesson and the rest of the route, proposes the finish, checks «sync: Mutex, WaitGroup»
+// by a short lesson when the learner is not ready, and proposes it again — one turn after another,
+// by how many turns the learner has had. gradus calls
+// it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
+// 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
+// same words and calls.
+// It takes no package, and keeps nothing but how many turns of the learner it has answered in each
+// course.
 //
 // Run alone, it listens on the port it is given, 8159 by default, for gradus run by hand:
 //
@@ -26,7 +34,7 @@ export const TOPICS = [
 ];
 export const CHOSEN = [3, 3, 3, 2, 1, 1];
 
-/** The draft of the goal, as the mockup's «Цель курса» has it, the line «Набор» left out. */
+/** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
     why: 'Пройти собеседование на позицию Staff Golang',
@@ -42,15 +50,240 @@ export const GOAL = {
 export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок собеседования'];
 
 /**
+ * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
+ * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
+ * the learner said of «sync: Mutex, WaitGroup» marks it as known from the learner's words; the
+ * nodes the mockup draws as proven by a run are so once their lessons are checked by a run
+ * (PROVEN), and the lesson's node is where the learner is.
+ */
+export const ROUTE = {
+    reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
+    add: [
+        { node: 'goroutines', title: 'Горутины и планировщик' },
+        { node: 'channels', title: 'Каналы и select' },
+        { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'] },
+        { node: 'context', title: 'context и отмена', after: ['channels'] },
+        { node: 'memory', title: 'Модель памяти и гонки данных', after: ['sync'] },
+        { node: 'leaks', title: 'Утечки горутин', after: ['context'] },
+        { node: 'patterns', title: 'Паттерны конкурентности', area: true, after: ['leaks'] },
+        { node: 'design', title: 'Проектирование под ограничения', area: true, after: ['memory', 'patterns'] },
+        { node: 'cond', title: 'sync.Cond', after: ['sync'], from: 'sync' },
+    ],
+    said: ['sync'],
+};
+
+/** The tutor's words when it has built the route, which the mockup does not draw. */
+export const ROUTE_BUILT = 'Построил маршрут к цели. Он изменится по вашим результатам и вопросам.';
+
+/**
  * The tutor's answer to the scale, which the mockup leaves out: there the learner writes after the
  * scale, while in gradus a scale sent calls the tutor (DECISIONS.md, entry 29).
  */
 export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажите коротко, где вы сейчас пишете конкурентный код на Go.';
 
 /**
+ * The lesson of draft/mockup/Course.dc.html, as the tutor opens it when the learner asks for one
+ * with the action that continues the lesson: on the memory model and data races, its theory and
+ * task the mockup's, in a folder of its own.
+ */
+export const LESSON = {
+    node: 'memory',
+    title: 'тест падает под детектором гонок',
+    dir: 'memory-race',
+    theory: 'Гонка данных — это два обращения к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись. Защищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.',
+    task: 'Тест TestCounterConcurrent падает под детектором гонок. Найдите причину в counter.go и исправьте её. В task.md объясните, почему без флага -race тест проходит.',
+};
+
+/**
+ * The files of the lesson's task, which the tutor writes into its folder: the mockup's counter.go,
+ * with the race it draws, its test, the task, and a go.mod of its own with no require, as the
+ * teacher's contract asks (DECISIONS.md, entry 32).
+ */
+export const FILES = {
+    'counter.go': `package counter
+
+import "sync"
+
+// Counter считает события из многих горутин.
+type Counter struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (c *Counter) Inc() {
+	c.mu.Lock()
+	c.n++
+	c.mu.Unlock()
+}
+
+// Value возвращает текущее значение.
+func (c *Counter) Value() int {
+	return c.n
+}
+`,
+    'counter_test.go': `package counter
+
+import (
+	"sync"
+	"testing"
+)
+
+func TestCounterConcurrent(t *testing.T) {
+	var c Counter
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Add(2)
+		go func() { defer wg.Done(); c.Inc() }()
+		go func() { defer wg.Done(); _ = c.Value() }()
+	}
+	wg.Wait()
+	if got := c.Value(); got != 100 {
+		t.Fatalf("Value() = %d, want 100", got)
+	}
+}
+`,
+    'go.mod': 'module counter\n\ngo 1.27\n',
+    'task.md': `# Модель памяти и гонки данных
+
+${LESSON.task}
+
+Запустите тест: \`go test -race ./...\`.
+
+## Почему без -race тест проходит
+
+`,
+};
+
+/**
+ * The lessons on the nodes the mockup draws as proven by a run, each with a file of its task, which
+ * the tutor opens one after another before the mockup's lesson, and checks by a run of gofmt —
+ * fast, it builds nothing — with a verdict that the solution is right on it, so that the course's
+ * page draws them as the mockup does.
+ */
+export const PROVEN = [
+    { node: 'goroutines', title: 'Горутины и планировщик', dir: 'goroutines' },
+    { node: 'channels', title: 'Каналы и select', dir: 'channels' },
+    { node: 'context', title: 'context и отмена', dir: 'context' },
+].map(({ node, title, dir }) => ({
+    title,
+    lesson: { node, title: `Задача: ${title}`, dir, theory: `Теория: ${title}.`, task: `Задача: ${title}.` },
+    file: { path: `${dir}/${dir}.go`, content: `package ${dir}\n` },
+}));
+
+/** The tutor's words on a verdict, which the mockup does not draw. */
+export const VERDICT_WORDS = 'Решение верное: запуск это подтвердил.';
+
+/** The id of a run, as the result of run says it (internal/workspace/workspace.go). */
+export function runID(result) {
+    return /^Run (run-[0-9a-f]+):/.exec(result)?.[1] ?? null;
+}
+
+/**
+ * The turn of the learner's check on the lesson in the folder dir: it runs gofmt there, and, given
+ * the run's result, says `words` and gives a verdict that the solution is right that rests on it —
+ * with no id in the result, one judged, which the comparison then sees —, then makes the calls
+ * `after`.
+ */
+function checked(dir, words = VERDICT_WORDS, after = []) {
+    return {
+        text: '',
+        calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir } }],
+        next: (result) => {
+            const id = runID(result);
+            return {
+                text: words,
+                calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }, ...after],
+            };
+        },
+    };
+}
+
+/**
+ * The turns of a lesson on a node of PROVEN: the action that continues the lesson opens it and
+ * writes its file; the learner's check checks it by a run.
+ */
+function proven({ lesson, file }) {
+    return [
+        {
+            text: `Открываю урок «${lesson.title}».`,
+            calls: [
+                { name: 'start_lesson', input: lesson },
+                { name: 'write_file', input: file },
+            ],
+        },
+        checked(lesson.dir),
+    ];
+}
+
+/** A lesson on the node, of the shape of those of PROVEN, in a folder of its own. */
+function short(node, title, dir) {
+    return {
+        title,
+        lesson: { node, title: `Задача: ${title}`, dir, theory: `Теория: ${title}.`, task: `Задача: ${title}.` },
+        file: { path: `${dir}/${dir}.go`, content: `package ${dir}\n` },
+    };
+}
+
+/** The tutor's words when it opens the lesson, the mockup's. */
+export const LESSON_OPENED =
+    'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через time.Sleep.';
+
+/** The learner's question in the lesson, and the tutor's answer and ready replies, the mockup's. */
+export const QUESTION = 'Почему без -race тест проходит?';
+export const ANSWER =
+    'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
+export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
+
+/** The lessons of the finish: on goroutine leaks and the short one on «sync: Mutex, WaitGroup», checked by a run. */
+export const LEAKS = short('leaks', 'Утечки горутин', 'leaks');
+export const SYNC = short('sync', 'sync: Mutex, WaitGroup', 'sync');
+
+/** The lesson on design under constraints, checked by reading: a task of design has nothing to run. */
+export const DESIGN = short('design', 'Проектирование под ограничения', 'design');
+
+/**
+ * The change of the route before it: the large topic split into a node, and «sync.Cond» marked as the
+ * learner's word, as draft/mockup/FinishHome.dc.html draws them.
+ */
+export const SPLIT = {
+    reason: 'Проектирование разберём задачей, sync.Cond — с ваших слов',
+    change: [{ node: 'design', area: false }],
+    said: ['cond'],
+};
+
+/** The tutor's words on a verdict judged by reading, which the mockup does not draw. */
+export const VERDICT_EYE = 'Решение верное: я прочитал его, запускать здесь нечего.';
+
+/** The learner's message the first proposal of the finish answers, which the mockup does not draw. */
+export const FINISH_ASK = 'Что ещё осталось до цели?';
+
+/** The tutor's words before each proposal of the finish, the mockup's. */
+export const FINISH_WORDS = [
+    'Кажется, цель курса достигнута. Вот что я вижу по маршруту — подтвердите, если согласны.',
+    'Проверили коротким уроком: решение с Mutex и WaitGroup верно, тесты прошли под детектором гонок. Узел подтверждён делом. Предлагаю финиш ещё раз.',
+];
+
+/** The summary of each proposal of the finish, the mockup's. */
+export const SUMMARIES = [
+    'Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держатся «sync: Mutex, WaitGroup» и «sync.Cond», а «Паттерны конкурентности» мы отдельно не разбирали.',
+    'Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держится только «sync.Cond», а «Паттерны конкурентности» остались крупной темой: их можно разобрать и после финиша.',
+];
+
+/** What the learner types after the beginning the button of a learner not ready puts in the field, the mockup's. */
+export const NOT_READY = 'Mutex и WaitGroup я знаю только на словах — давайте проверим.';
+
+/**
  * What the tutor does on each turn of the learner, in the order of the mockup: its words, and the
- * tools it calls after them. The first turn is the request, the second the answer to the scale, the
- * third the learner's message.
+ * tools it calls after them; and, for a turn with `next`, what it does once the results of those
+ * tools come back, given their text. The first turn is the request, the second the answer to the
+ * scale, the third the learner's message, the fourth the goal confirmed, which builds the route;
+ * then the ask for a lesson and its check for each lesson of PROVEN; then the ask for a lesson,
+ * which opens the mockup's lesson and writes its files, and the learner's question in the lesson.
+ * Then the finish: the check of the mockup's lesson; the ask for a lesson and its check on
+ * goroutine leaks, and on design under constraints, which the tutor splits into a node and checks
+ * by reading; the learner's message, which the first proposal answers; the answer of a learner not
+ * ready yet sent, which the short lesson answers; and the check on it, which proposes the finish
+ * again.
  */
 export const TURNS = [
     {
@@ -70,10 +303,49 @@ export const TURNS = [
             { name: 'offer_replies', input: { replies: REPLIES } },
         ],
     },
+    { text: ROUTE_BUILT, calls: [{ name: 'change_route', input: ROUTE }] },
+    ...PROVEN.flatMap(proven),
+    {
+        text: LESSON_OPENED,
+        calls: [
+            { name: 'start_lesson', input: LESSON },
+            ...Object.entries(FILES).map(([name, content]) => ({
+                name: 'write_file',
+                input: { path: `${LESSON.dir}/${name}`, content },
+            })),
+        ],
+    },
+    { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
+    // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.
+    checked(LESSON.dir),
+    ...proven(LEAKS),
+    // The lesson on design under constraints split into a node and checked by reading, and
+    // «sync.Cond» the learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.
+    {
+        text: `Открываю урок «${DESIGN.lesson.title}».`,
+        calls: [
+            { name: 'change_route', input: SPLIT },
+            { name: 'start_lesson', input: DESIGN.lesson },
+            { name: 'write_file', input: DESIGN.file },
+        ],
+    },
+    { text: VERDICT_EYE, calls: [{ name: 'give_verdict', input: { passed: true, runs: [] } }] },
+    // The learner asks what is left, and the tutor proposes the finish.
+    { text: FINISH_WORDS[0], calls: [{ name: 'propose_finish', input: { summary: SUMMARIES[0] } }] },
+    // The learner is not ready: the short lesson on «sync: Mutex, WaitGroup», with no words.
+    {
+        text: '',
+        calls: [
+            { name: 'start_lesson', input: SYNC.lesson },
+            { name: 'write_file', input: SYNC.file },
+        ],
+    },
+    // The check on it: the verdict, and the finish proposed again.
+    checked(SYNC.lesson.dir, FINISH_WORDS[1], [{ name: 'propose_finish', input: { summary: SUMMARIES[1] } }]),
 ];
 
-/** The tutor's words, turn by turn. */
-export const ANSWERS = TURNS.map((turn) => turn.text);
+/** The tutor's words in the chat of the mockup, turn by turn, to the draft of the goal. */
+export const ANSWERS = TURNS.slice(0, 3).map((turn) => turn.text);
 
 /** The learner's message of the mockup, after the scale. */
 export const MESSAGE = 'Пишу сервисы на Go, но детектор гонок запускаю редко.';
@@ -107,13 +379,51 @@ export function chunks({ text, calls }, turn) {
     return out;
 }
 
+/** The messages of the tutor's call after the learner's last turn, the last `user`. */
+function afterLearner(messages) {
+    return messages.slice(messages.findLastIndex((m) => m?.role === 'user') + 1);
+}
+
+/** Whether the messages begin a call on a turn of the learner: no message of the tutor after it yet. */
+export function isNewTurn(messages) {
+    return !afterLearner(messages).some((m) => m?.role === 'assistant');
+}
+
 /**
- * The server of the tutor. POST /v1/chat/completions answers the learner's turn, by the number of
- * the turns, `user`, in the request, as a stream of the format's chunks; once the results of its
- * tools come back, the last message `tool`, it ends its turn with no more words. A request of no
- * stream, or past the turns there are, is refused, 400; any other path is 404.
+ * What the tutor answers to the messages of a request: the turn of the learner's numbered `turns`,
+ * by default the number of the messages `user`; once the results of its tools come back — messages
+ * `tool` after it —, the turn's `next` given their text, the first time, or else the end of the turn,
+ * with no more words. Undefined past the turns there are.
+ */
+export function answerTo(messages, turns = messages.filter((m) => m?.role === 'user').length) {
+    const turn = TURNS[turns - 1];
+    if (turn === undefined) {
+        return undefined;
+    }
+    const after = afterLearner(messages);
+    const steps = after.filter((m) => m?.role === 'assistant').length;
+    if (steps === 0) {
+        return turn;
+    }
+    if (steps === 1 && turn.next && after.at(-1)?.role === 'tool') {
+        const results = after.slice(after.findLastIndex((m) => m?.role === 'assistant') + 1);
+        return turn.next(results.map((m) => m.content).join('\n'));
+    }
+    return { text: '', calls: [] };
+}
+
+/**
+ * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
+ * as a stream of the format's chunks. A request of no stream, with no turn of the learner, or past
+ * the turns there are, is refused, 400; any other path is 404.
+ *
+ * The turns are counted by the server, for each course by its request, the first message `user`:
+ * a call that begins on a turn of the learner is the next one. A long course gives its older lessons
+ * in short (DECISIONS.md, entry 33), without their checks and asks for a lesson, so the messages of
+ * a call no longer count the learner's turns.
  */
 export function createTutor() {
+    const counted = new Map();
     return http.createServer(async (request, response) => {
         if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
             response.writeHead(404, { 'Content-Type': 'application/json' });
@@ -131,19 +441,24 @@ export function createTutor() {
             body = null;
         }
         const messages = Array.isArray(body?.messages) ? body.messages : [];
-        const turns = messages.filter((m) => m?.role === 'user').length;
-        const results = messages.at(-1)?.role === 'tool';
-        const turn = results ? { text: '', calls: [] } : TURNS[turns - 1];
-        if (body?.stream !== true || turns === 0 || turn === undefined) {
+        // A request with no turn of the learner is none of a course's.
+        const first = messages.find((m) => m?.role === 'user');
+        const course = JSON.stringify(first?.content ?? null);
+        const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
+        const turn = answerTo(messages, turns);
+        if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(
                 JSON.stringify({ error: { message: `no answer to ${turns} turns of the learner, streamed` } }),
             );
             return;
         }
+        // Only a turn answered is counted: a request refused uses none up.
+        counted.set(course, turns);
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
         const send = (data) => response.write(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
-        for (const each of chunks(turn, turns)) {
+        // The ids of the calls are of the turn and of its step: a step after results is another message.
+        for (const each of chunks(turn, `${turns}_${messages.length}`)) {
             send(each);
         }
         send('[DONE]');

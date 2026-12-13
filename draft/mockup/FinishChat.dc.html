@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Чат курса: финиш</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+input::placeholder{color:#A3ABB6;opacity:1}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Разделы" style="flex: 0 0 64px; box-sizing: border-box; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="position: relative; margin-bottom: 8px">
+<button type="button" aria-label="Открыть панель" aria-expanded="false" onClick="{{ toggle }}" onMouseEnter="{{ onToggle }}" onMouseLeave="{{ off }}" onFocus="{{ onToggle }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgToggle}}; color: #ECEEF1; cursor: pointer"><sc-if value="{{ logoShown }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg></sc-if><sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16 M11.5 8 L13.5 10 L11.5 12"></path></svg></sc-if></button>
+<sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Открыть панель</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="FinishList.dc.html" aria-label="Мои курсы" onMouseEnter="{{ onCourses }}" onMouseLeave="{{ off }}" onFocus="{{ onCourses }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgCourses}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg></a>
+<sc-if value="{{ tipCourses }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Мои курсы</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="Kits.dc.html" aria-label="Наборы" onMouseEnter="{{ onKits }}" onMouseLeave="{{ off }}" onFocus="{{ onKits }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: {{bgKits}}; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg></a>
+<sc-if value="{{ tipKits }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Наборы</div>
+</sc-if>
+</div>
+</nav>
+</sc-if>
+<sc-if value="{{ sideOpen }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Разделы" style="flex: 1 1 280px; max-width: 320px; box-sizing: border-box; padding: 16px 12px; background: #181B20; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px; padding-left: 10px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg>
+<div style="flex-grow: 1; font-size: 20px; line-height: 28px; font-weight: 600">gradus</div>
+<button type="button" aria-label="Свернуть панель" aria-expanded="true" onClick="{{ toggle }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #23272E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="FinishList.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg><span>Мои курсы</span></a>
+<a href="Kits.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; color: #ECEEF1; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg><span>Наборы</span></a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="padding: 0 12px 4px; font-size: 13px; color: #A3ABB6">Недавние</div>
+<a href="FinishChat.dc.html" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 22px; background: #23272E; color: #ECEEF1; font-weight: 600; text-decoration: none">Конкурентность в Go</a>
+</div>
+</nav>
+</sc-if>
+<div style="flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column">
+<header style="box-sizing: border-box; padding: 14px 24px; border-bottom: 1px solid #2F353E; display: flex; align-items: center; gap: 16px">
+<h1 style="flex-grow: 1; min-width: 0; margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Конкурентность в Go</h1>
+<a href="FinishHome.dc.html" style="flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0; font-size: 14px; color: #F2B866; text-decoration: none">Маршрут</a>
+</header>
+<main style="flex-grow: 1; width: 100%; max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 32px 24px 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div>Кажется, цель курса достигнута. Вот что я вижу по маршруту — подтвердите, если согласны.</div>
+<section aria-label="Финиш курса" style="box-sizing: border-box; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Финиш курса</h2>
+<span style="font-size: 13px; color: #A3ABB6">заменено</span>
+</div>
+<div>Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держатся «sync: Mutex, WaitGroup» и «sync.Cond», а «Паттерны конкурентности» мы отдельно не разбирали.</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 14px; color: #A3ABB6">Подтверждено делом: 5 · проверено на глаз: 1 · со слов: 2 · впереди: 1 крупная тема</div>
+<div style="font-size: 13px; color: #A3ABB6">Не подтверждено делом</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; background: #181B20; border: 2px solid #F2B866;"></span><span>Проектирование под ограничения <span style="color: #A3ABB6">— проверено на глаз</span></span></li>
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; border: 2px dashed #F2B866;"></span><span>sync: Mutex, WaitGroup <span style="color: #A3ABB6">— со слов</span></span></li>
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; border: 2px dashed #F2B866;"></span><span>sync.Cond <span style="color: #A3ABB6">— со слов</span></span></li>
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; border: 1px dashed #8F98A4;"></span><span>Паттерны конкурентности <span style="color: #A3ABB6">— крупная тема</span></span></li>
+</ul>
+</div>
+</section>
+</div>
+<div style="align-self: flex-end; max-width: 620px; box-sizing: border-box; padding: 12px 18px; border-radius: 22px; background: #23272E">Ещё не готов к финишу: Mutex и WaitGroup я знаю только на словах — давайте проверим.</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div>Проверили коротким уроком: решение с Mutex и WaitGroup верно, тесты прошли под детектором гонок. Узел подтверждён делом. Предлагаю финиш ещё раз.</div>
+<section aria-label="Финиш курса" style="box-sizing: border-box; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Финиш курса</h2>
+<span style="font-size: 13px; color: {{ markColor }}">{{ mark }}</span>
+</div>
+<div>Все три умения цели вы показали на задачах: нашли гонку и утечку горутин, спроектировали очередь под ограничения, объяснили модель памяти. На ваших словах держится только «sync.Cond», а «Паттерны конкурентности» остались крупной темой: их можно разобрать и после финиша.</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 14px; color: #A3ABB6">Подтверждено делом: 6 · проверено на глаз: 1 · со слов: 1 · впереди: 1 крупная тема</div>
+<div style="font-size: 13px; color: #A3ABB6">Не подтверждено делом</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; background: #181B20; border: 2px solid #F2B866;"></span><span>Проектирование под ограничения <span style="color: #A3ABB6">— проверено на глаз</span></span></li>
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; border: 2px dashed #F2B866;"></span><span>sync.Cond <span style="color: #A3ABB6">— со слов</span></span></li>
+<li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; flex-shrink: 0; box-sizing: border-box; border-radius: 4px; border: 1px dashed #8F98A4;"></span><span>Паттерны конкурентности <span style="color: #A3ABB6">— крупная тема</span></span></li>
+</ul>
+</div>
+<sc-if value="{{ proposed }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" onClick="{{ confirm }}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Подтвердить финиш</button>
+<button type="button" onClick="{{ notReady }}" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Ещё не готов</button>
+</div>
+<div style="font-size: 13px; line-height: 18px; color: #A3ABB6">После финиша курс остаётся открытым: можно повторять, спрашивать и поставить новую цель.</div>
+</sc-if>
+<sc-if value="{{ confirmed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; color: #A3ABB6; font-size: 14px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg><span>Финиш достигнут 9 декабря 2026, 18:40</span></div>
+</sc-if>
+</section>
+</div>
+</main>
+<div style="width: 100%; max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 24px; border-radius: 32px; background: #1C2026; border: 1px solid #2F353E">
+<label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Сообщение тьютору</label>
+<input id="msg" type="text" placeholder="Напишите тьютору" value="{{ draft }}" onChange="{{ type }}" style="flex: 1 1 200px; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0; border: 0; outline-offset: 6px; background: transparent; color: #ECEEF1; font: inherit; font-size: 16px">
+<button type="button" aria-label="Отправить" style="width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 24px; background: #F2B866; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: #0F1114; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M10 16 V4 M5 9 L10 4 L15 9"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+state = { open: false, tip: null, confirmed: false, draft: '' };
+renderVals() {
+const s = this.state;
+const hover = '#23272E';
+const on = (k) => () => this.setState({ tip: k });
+const bg = (k) => (s.tip === k ? hover : 'transparent');
+return {
+railOpen: !s.open,
+sideOpen: s.open,
+toggle: () => this.setState({ open: !this.state.open, tip: null }),
+tipToggle: s.tip === 'toggle',
+logoShown: s.tip !== 'toggle',
+tipCourses: s.tip === 'courses',
+tipKits: s.tip === 'kits',
+onToggle: on('toggle'),
+onCourses: on('courses'),
+onKits: on('kits'),
+off: () => this.setState({ tip: null }),
+bgToggle: bg('toggle'),
+bgCourses: bg('courses'),
+bgKits: bg('kits'),
+proposed: !s.confirmed,
+confirmed: s.confirmed,
+mark: s.confirmed ? 'достигнут' : 'предложение',
+markColor: s.confirmed ? '#F2B866' : '#A3ABB6',
+confirm: () => this.setState({ confirmed: true }),
+notReady: () => {
+const begin = 'Ещё не готов к финишу: ';
+const draft = this.state.draft;
+this.setState({ draft: draft.startsWith(begin) ? draft : begin + draft });
+requestAnimationFrame(() => {
+const field = document.getElementById('msg');
+if (field) {
+field.focus();
+field.setSelectionRange(field.value.length, field.value.length);
+}
+});
+},
+draft: s.draft,
+type: (e) => this.setState({ draft: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

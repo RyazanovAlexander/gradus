@@ -1,7 +1,7 @@
 // The cards of the tutor's widgets in the course's chat, in Chromium: where a call puts them in the
-// column, a scale, a choice and a free text before they are sent, sent, and opened again,
-// «Цель курса» drafted, confirmed and replaced, «Изменить», the ready replies, and the course's name
-// by its goal. The stream and the server are the test's own.
+// column, a scale, a choice and a free text before they are sent, sent, and opened again, the card
+// of the course's goal drafted, confirmed and replaced, the change of the goal, the ready replies,
+// and the course's name by its goal. The stream and the server are the test's own.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -367,10 +367,11 @@ describe('«Цель курса»', () => {
         expect(draft.textContent).toContain('подтверждена');
         expect(screen.queryByRole('button', { name: 'Подтвердить и построить маршрут' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Изменить' })).toBeNull();
-        expect(screen.getByText('Маршрут по этой цели появится в следующей версии gradus.').checkVisibility()).toBe(
-            true,
-        );
-        // Confirming calls no tutor: the field stays open.
+        expect(draft.textContent).not.toContain('Маршрут по этой цели');
+        // Confirming calls the tutor, which builds the route: the field waits for the call.
+        expect(field().readOnly).toBe(true);
+        await s.entries(entry(92, 'call.started', { cause: 91, provider: 'openai' }));
+        await s.entries(entry(93, 'call.ended', { call: 92, outcome: 'answered' }));
         expect(field().readOnly).toBe(false);
         expect(s.read).toHaveBeenCalledTimes(1);
     });
@@ -427,12 +428,16 @@ describe('«Цель курса»', () => {
         expect(send).not.toHaveBeenCalled();
     });
 
-    it('waits no longer than the stream does for a confirmation', async () => {
+    it('waits no longer than the stream does for a confirmation and the call after it', async () => {
         const confirm = vi.fn<Confirm>(async () => entry(91, 'goal.confirmed', {}, 'learner'));
         const s = await showing(tool(3, 2, 'draft_goal', goal('Go')), { confirm });
         await userEvent.click(button('Подтвердить и построить маршрут'));
         await vi.waitFor(() => expect(unavailable('Подтвердить и построить маршрут')).toBe(true));
         await s.entries(entry(91, 'goal.confirmed', { tool: 42 }, 'learner'));
+        // A call of the tutor follows the confirmation.
+        expect(unavailable('Подтвердить и построить маршрут')).toBe(true);
+        await s.entries(entry(92, 'call.started', { cause: 91, provider: 'openai' }));
+        await s.entries(entry(93, 'call.ended', { call: 92, outcome: 'answered' }));
         expect(unavailable('Подтвердить и построить маршрут')).toBe(false);
     });
 

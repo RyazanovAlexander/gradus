@@ -106,7 +106,7 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 	body := messagesRequest{
 		Model:     "claude-opus-5-5",
 		MaxTokens: 16000,
-		System:    "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written.",
+		System:    "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands.",
 		Messages:  []message{{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?"}},
 		Stream:    true,
 	}

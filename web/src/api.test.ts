@@ -4,13 +4,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     answerWidget,
+    askLesson,
+    buildEnvironment,
     CourseNotFound,
+    checkLesson,
+    confirmFinish,
     confirmGoal,
     createCourse,
     getCourse,
+    getRoute,
+    listCourses,
     ServerError,
     type StreamEvent,
     sendMessage,
+    skipLesson,
+    startIDE,
     TutorBusy,
     watchCourse,
 } from './api';
@@ -58,6 +66,93 @@ describe('createCourse', () => {
     });
 });
 
+describe('getRoute', () => {
+    const route = {
+        goal: { subject: 'Go', why: 'Собеседование', term: 'T', finish: ['Нахожу гонку'] },
+        nodes: [
+            { node: 'a', title: 'Горутины', said: true, known: 'said' },
+            { node: 'b', title: 'Паттерны', area: true, after: ['a'], known: 'proven' },
+            { node: 'd', title: 'Утечки', known: 'judged' },
+            { node: 'c', title: 'sync.Cond', after: ['a'], from: 'a' },
+        ],
+        lesson: {
+            seq: 12,
+            node: 'a',
+            title: 'тест падает',
+            dir: 'lessons/01',
+            theory: 'Т',
+            task: 'З',
+            path: '/home/l/courses/x/workspace/lessons/01',
+        },
+        begun: true,
+        finish: { at: '2026-12-09T18:40:00+03:00', nodes: [{ node: 'a', title: 'Горутины', known: 'proven' }] },
+        proposals: [{ tool: 30, nodes: [{ node: 'a', title: 'Горутины', said: true, known: 'said' }] }],
+    };
+
+    it('reads the route of the course by its id', async () => {
+        const fetch = answer(200, route);
+        await expect(getRoute('../x')).resolves.toEqual(route);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/route');
+        const none = { goal: null, nodes: [], lesson: null, begun: false, finish: null, proposals: [] };
+        answer(200, none);
+        await expect(getRoute('x')).resolves.toEqual(none);
+    });
+
+    it('takes no answer of another shape', async () => {
+        for (const body of [
+            null,
+            { nodes: [] },
+            { goal: null },
+            { goal: { subject: 'S', why: 'W', term: 'T', finish: [1] }, nodes: [] },
+            { goal: null, nodes: [null] },
+            { goal: null, nodes: [{ node: 'a' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', area: 'yes' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', after: 'b' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', from: 1 }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', said: 1 }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', known: 'executed' }] },
+            { goal: null, nodes: [{ node: 'a', title: 'A', known: 1 }] },
+            { goal: null, nodes: [], lesson: null },
+            { goal: null, nodes: [], begun: false, finish: null, proposals: [] },
+            { goal: null, nodes: [], lesson: { ...route.lesson, seq: '12' }, begun: true, finish: null, proposals: [] },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, path: null },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            { goal: null, nodes: [], lesson: 1, begun: true, finish: null, proposals: [] },
+            { goal: null, nodes: [], lesson: null, begun: true, proposals: [] },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: { at: 1, nodes: [] }, proposals: [] },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: { at: 'a', nodes: [1] }, proposals: [] },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: null },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: null, proposals: [null] },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: null, proposals: [{ tool: '1', nodes: [] }] },
+            { goal: null, nodes: [], lesson: null, begun: true, finish: null, proposals: [{ tool: 1 }] },
+        ].map((body) =>
+            body !== null && !('begun' in body) && !('lesson' in body)
+                ? { ...body, lesson: null, begun: false, finish: null, proposals: [] }
+                : body,
+        )) {
+            answer(200, body);
+            await expect(getRoute('x')).rejects.toBeInstanceOf(ServerError);
+        }
+    });
+
+    it('says that a course is not there, apart from other failures', async () => {
+        answer(404, 'not found');
+        await expect(getRoute('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(404, { error: 'there is no course x' });
+        await expect(getRoute('x')).rejects.toMatchObject({ message: 'there is no course x' });
+        answer(500, { error: 'read the journal: line 1' });
+        await expect(getRoute('x')).rejects.toMatchObject({ status: 500, message: 'read the journal: line 1' });
+        answer(502, 'bad gateway');
+        await expect(getRoute('x')).rejects.toMatchObject({ message: 'the server answered 502' });
+    });
+});
+
 describe('getCourse', () => {
     it('reads the course by its id', async () => {
         const fetch = answer(200, course);
@@ -78,6 +173,54 @@ describe('getCourse', () => {
         const failure = getCourse('x');
         await expect(failure).rejects.toBeInstanceOf(ServerError);
         await expect(failure).rejects.toMatchObject({ message: 'read the journal: line 1' });
+    });
+});
+
+describe('listCourses', () => {
+    const listed = [
+        { ...course, changed: '2026-12-08T16:00:00+03:00', routed: true, current: 'Горутины', begun: true },
+        { ...course, changed: course.created, routed: true, begun: true, finished: '2026-12-09T18:40:00+03:00' },
+        {
+            ...course,
+            id: '2026-12-08-153012-aaaa',
+            name: '2026-12-08-153012-aaaa',
+            changed: course.created,
+            routed: false,
+            broken: true,
+        },
+    ];
+
+    it('reads the courses in the order the server gives them', async () => {
+        const fetch = answer(200, listed);
+        await expect(listCourses()).resolves.toEqual(listed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses');
+        answer(200, []);
+        await expect(listCourses()).resolves.toEqual([]);
+    });
+
+    it('fails with what the server said, or on an answer that is not a list of courses', async () => {
+        answer(500, { error: 'read the folder of courses: not a directory' });
+        const failure = listCourses();
+        await expect(failure).rejects.toBeInstanceOf(ServerError);
+        await expect(failure).rejects.toMatchObject({
+            status: 500,
+            message: 'read the folder of courses: not a directory',
+        });
+        for (const body of [
+            course,
+            [course],
+            [{ ...course, changed: 1, routed: true }],
+            [{ ...course, changed: course.created, routed: 'yes' }],
+            [{ ...course, changed: course.created, routed: false, broken: 1 }],
+            [{ ...course, changed: course.created, routed: true, current: 1 }],
+            [{ ...course, changed: course.created, routed: true, begun: 'yes' }],
+            [{ ...course, changed: course.created, routed: true, finished: 1 }],
+        ]) {
+            answer(200, body);
+            await expect(listCourses()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        }
+        answer(502, 'Bad Gateway');
+        await expect(listCourses()).rejects.toMatchObject({ status: 502 });
     });
 });
 
@@ -148,11 +291,26 @@ describe('answerWidget and confirmGoal', () => {
             headers: { 'Content-Type': 'application/json' },
             body: '{"tool":9}',
         });
+        const finished = entry('finish.confirmed', { tool: 30 });
+        fetch = answer(201, finished);
+        await expect(confirmFinish('x', 30)).resolves.toEqual(finished);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/finish', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":30}',
+        });
     });
 
     it('say a refusal as a message does', async () => {
         answer(409, { error: 'a later draft of the goal has replaced this one' });
         await expect(confirmGoal('x', 9)).rejects.toBeInstanceOf(TutorBusy);
+        answer(409, { error: 'this proposal of the finish is confirmed already', why: 'confirmed' });
+        const refused = confirmFinish('x', 30);
+        await expect(refused).rejects.toBeInstanceOf(TutorBusy);
+        // The refusal keeps the word that names it; one that names none has none.
+        await expect(refused).rejects.toMatchObject({ why: 'confirmed' });
+        answer(409, { error: 'the tutor is still answering' });
+        await expect(confirmFinish('x', 30)).rejects.toMatchObject({ why: '' });
         answer(400, { error: 'the answer does not fit its widget' });
         const bad = answerWidget('x', 4, { text: '' });
         await expect(bad).rejects.not.toBeInstanceOf(TutorBusy);
@@ -203,6 +361,7 @@ describe('watchCourse', () => {
         source.emit('partial', { call: 2, text: 'Привет' });
         source.emit('quota', quota);
         source.emit('quota', { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] });
+        source.emit('ide', { state: 'running', image: 'gradus-course:1000-1000-0', address: '/ide/x/' });
         expect(events).toEqual([
             { kind: 'entry', entry },
             { kind: 'call', call: 2 },
@@ -210,6 +369,7 @@ describe('watchCourse', () => {
             { kind: 'partial', call: 2, text: 'Привет' },
             { kind: 'quota', quota },
             { kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'seven_day', used: 0 }] } },
+            { kind: 'ide', ide: { state: 'running', image: 'gradus-course:1000-1000-0', address: '/ide/x/' } },
         ]);
     });
 
@@ -225,6 +385,8 @@ describe('watchCourse', () => {
         source.emit('quota', { status: 'allowed', windows: [null] });
         source.emit('quota', { status: 'allowed', windows: [{ name: 'five_hour', used: 1, resetsAt: 5 }] });
         source.emit('quota', { status: 'allowed' });
+        source.emit('ide', { state: 'building', step: { n: '4', of: 8, name: '' } });
+        source.emit('ide', { address: '/ide/x/' });
         for (const listener of source.listeners.get('entry') ?? []) {
             listener(new MessageEvent('entry', { data: 5 }));
         }
@@ -240,5 +402,99 @@ describe('watchCourse', () => {
         expect(source.closed).toBe(false);
         stop();
         expect(source.closed).toBe(true);
+    });
+});
+
+describe('askLesson', () => {
+    it('posts {} to the course and returns the entry written, and says a refusal as a message does', async () => {
+        const asked = { seq: 9, at: '2026-12-08T15:31:00.000+03:00', by: 'learner', type: 'lesson.asked', data: {} };
+        const fetch = answer(201, asked);
+        await expect(askLesson('../x')).resolves.toEqual(asked);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/lesson', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+        });
+        answer(409, { error: 'a lesson is open' });
+        await expect(askLesson('x')).rejects.toBeInstanceOf(TutorBusy);
+    });
+});
+
+describe('checkLesson and skipLesson', () => {
+    it('post the lesson to the course and return the entry written, and say a refusal as a message does', async () => {
+        for (const [act, path, type] of [
+            [checkLesson, 'lesson/check', 'lesson.checked'],
+            [skipLesson, 'lesson/skip', 'lesson.skipped'],
+        ] as const) {
+            const written = { seq: 14, at: '2026-12-08T15:31:00.000+03:00', by: 'learner', type, data: { lesson: 12 } };
+            const fetch = answer(201, written);
+            await expect(act('../x', 12)).resolves.toEqual(written);
+            expect(fetch).toHaveBeenCalledWith(`/api/courses/..%2Fx/${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{"lesson":12}',
+            });
+            answer(409, { error: 'the lesson named is not the open one' });
+            await expect(act('x', 12)).rejects.toBeInstanceOf(TutorBusy);
+            answer(400, { error: 'no lesson named' });
+            await expect(act('x', 12)).rejects.toMatchObject({ status: 400, message: 'no lesson named' });
+        }
+    });
+});
+
+describe('startIDE and buildEnvironment', () => {
+    const building = {
+        state: 'building',
+        image: 'gradus-course:1000-1000-0123456789ab',
+        step: { n: 4, of: 8, name: 'Go 1.27.4' },
+        startedAt: '2026-12-10T10:00:00Z',
+        output: ['#8 [4/8] RUN curl …'],
+    };
+
+    it('post {} and give the status and the state the server left', async () => {
+        for (const [act, path] of [
+            [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
+            [() => buildEnvironment(), '/api/environment/build'],
+        ] as const) {
+            const fetch = answer(202, building);
+            await expect(act()).resolves.toEqual({ status: 202, state: building });
+            expect(fetch).toHaveBeenCalledWith(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}',
+            });
+            answer(200, { state: 'running', address: '/ide/x/' });
+            await expect(act()).resolves.toEqual({ status: 200, state: { state: 'running', address: '/ide/x/' } });
+            // No image to start a container from, or Docker missing: the state of the image.
+            answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
+            await expect(act()).resolves.toEqual({
+                status: 409,
+                state: { state: 'no-docker', error: 'Cannot connect to the Docker daemon' },
+            });
+        }
+    });
+
+    it('take no answer of another shape, and say what the server said', async () => {
+        for (const body of [
+            null,
+            { state: 1 },
+            { state: 'built', image: 1 },
+            { state: 'building', step: { n: 4, of: 8 } },
+            { state: 'building', step: null },
+            { state: 'building', startedAt: 5 },
+            { state: 'building', output: [1] },
+            { state: 'crashed', exitCode: '137' },
+            { state: 'crashed', error: [] },
+            { state: 'running', address: 1 },
+        ]) {
+            answer(202, body);
+            await expect(startIDE('x')).rejects.toMatchObject({ status: 202 });
+        }
+        answer(503, { error: 'gradus is stopping' });
+        await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
+        answer(500, 'oops');
+        await expect(buildEnvironment()).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        answer(404, { error: 'there is no course x' });
+        await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
     });
 });

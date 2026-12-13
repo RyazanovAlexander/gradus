@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -105,7 +106,7 @@ func TestTheToolsRunIsGivenTheInputAsItCame(t *testing.T) {
 	tool := provider.Tool{
 		Name:   "echo",
 		Schema: json.RawMessage(`{"type":"object"}`),
-		Run: func(input json.RawMessage) (string, bool) {
+		Run: func(_ context.Context, input json.RawMessage) (string, bool) {
 			got = input
 			return "seen", false
 		},
@@ -116,6 +117,35 @@ func TestTheToolsRunIsGivenTheInputAsItCame(t *testing.T) {
 	}
 	if !sameJSON(t, got, json.RawMessage(`{"a":[1,2]}`)) {
 		t.Errorf("Run was given %s", got)
+	}
+}
+
+// TestTheToolsRunEndsWithItsRequest: a tool runs in the context of its request, which ends when the
+// engine cancels the call of the tool or is gone, so that a command it runs does not outlive it.
+func TestTheToolsRunEndsWithItsRequest(t *testing.T) {
+	started, ended := make(chan struct{}), make(chan error, 1)
+	tool := provider.Tool{
+		Name:   "wait",
+		Schema: json.RawMessage(`{"type":"object"}`),
+		Run: func(ctx context.Context, _ json.RawMessage) (string, bool) {
+			close(started)
+			select {
+			case <-ctx.Done():
+				ended <- ctx.Err()
+			case <-time.After(10 * time.Second):
+				ended <- nil
+			}
+			return "ended", true
+		},
+	}
+	session := connect(t, []provider.Tool{tool})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _, _ = session.CallTool(ctx, &mcp.CallToolParams{Name: "wait", Arguments: map[string]any{}}) }()
+	<-started
+	cancel()
+	if err := <-ended; err == nil {
+		t.Error("the tool ran on after its call was cancelled")
 	}
 }
 

@@ -40,8 +40,19 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `Main.dc.html` | 3 · Чат курса: уточнение деталей | the chat of a course just created, with the tutor's two widgets |
 | `CourseHome.dc.html` | 4 · Страница курса: граф и «Продолжить урок» | the page of a course: the lesson to continue and the graph of topics |
 | `Course.dc.html` | 5 · Урок: IDE и чат | a lesson: the IDE and the chat with the tutor |
+| `Lesson.dc.html` | 5a · Урок с IDE | the lesson with the IDE: code-server's workbench in the whole main area, and the chat |
+| `LessonNoDocker.dc.html` | 5b · Урок: нет Docker | the lesson with no Docker, or with its daemon not answering, in the IDE's place |
+| `LessonNoAccess.dc.html` | 5c · Урок: нет доступа к Docker | the lesson with Docker the learner may not reach: not in its group |
+| `LessonNoImage.dc.html` | 5d · Урок: среда не собрана | the lesson with the course's environment not built: what it is, and «Собрать среду» |
+| `LessonBuilding.dc.html` | 5e · Урок: среда собирается | the environment building: its step and the build's output |
+| `LessonBuildFailed.dc.html` | 5f · Урок: сборка не удалась | the build failed: the tail of its output and «Собрать снова» |
+| `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
+| `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the catalogue of kits, with one kit |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
+| `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
+| `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
+| `FinishList.dc.html` | Мои курсы: финиш достигнут | «Мои курсы» with the finish reached on one course |
 | `canvas.json` | — | the boards, their titles and places on the canvas, and its one note, in Russian |
 
 Each `*.dc.html` is one screen. Its markup is in `<x-dc>`, its styles inline
@@ -49,8 +60,22 @@ but for the few rules of the helmet's `<style>`: the colours of links and of
 placeholders. Its state and behaviour are in the class `Component` of the
 script after it: what a screen draws is the values of its `renderVals`.
 
-The files stay as published. Four things in them are left over from earlier
-drafts and decide nothing:
+The three boards of the finish, `FinishChat.dc.html`, `FinishHome.dc.html`
+and `FinishList.dc.html`, were drawn here, after the 20th version, by entry
+34 of [docs/DECISIONS.md](../../docs/DECISIONS.md), and `canvas.json` took
+their boards: the canvas on claude.ai does not have them. They are made of the
+published screens' markup — the rail, the panel, the cards, the graph — and
+draw what entry 34 left to the mockup: see "The finish".
+
+The eight boards of the lesson with the IDE, `Lesson.dc.html` and the seven
+of its states, were drawn here too, after the 20th version, by entry 35, and
+`canvas.json` took their boards, in two rows under «Мои курсы». Each is
+`Course.dc.html` — its rail, its top line, its chat and its script — with
+the main area drawn anew: code-server's workbench, or a state of the IDE in
+its place. See "The lesson with the IDE".
+
+The published files stay as published. Four things in them are left over from
+earlier drafts and decide nothing:
 
 - the scripts of several screens still compute values for a button «Новый
   курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
@@ -102,13 +127,27 @@ How it is made:
 `just mockup-test` runs the tests of both; `just check` and CI run it too
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
-The start screen and the course's chat are also the reference of a check:
-`just ci-web-mockup` draws `Start.dc.html` and `Main.dc.html` beside
-gradus's start screen and chat, the chat with the mockup's conversation, and
-fails where a pixel differs, but for the departures the owner decided, which
+The start screen, «Мои курсы», the course's chat, the course's page, the
+lesson with the IDE and the finish are also the reference of a check: `just
+ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
+`CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`,
+`Lesson.dc.html` and the seven boards of its states, `FinishChat.dc.html`,
+`FinishHome.dc.html` and `FinishList.dc.html` beside gradus's start screen,
+list of courses with none and with two, chat, course's page, lesson with the
+IDE and in each state of it, and finish, the chat with the mockup's
+conversation, the page with the mockup's route, the lesson the mockup's, its
+IDE the board's drawing of code-server's workbench, and the finish the
+mockup's, and fails where a pixel differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
-either file is a change of what gradus must look like.
+any of these files is a change of what gradus must look like. The boards of
+the finish joined the check when the screen of the finish was built: "The
+finish".
+
+The boards of the lesson with the IDE took the place of `Course.dc.html` in
+the comparison when the screen of the lesson with the IDE was built, on
+2026-12-10 ("The lesson with the IDE"). `Course.dc.html` is no longer
+compared.
 
 One thing differs from the canvas for the eye: a node of a screen that stays
 on the page is updated in place, and what a hidden block held is made anew
@@ -129,7 +168,9 @@ on:
 
 A card of «Мои курсы» opens the course's page; the card of a course whose
 goal is not confirmed yet opens its chat (entry 28), though the mockup has it
-lead to the page. «Мои курсы» and «Наборы» are reached from every screen by
+lead to the page. While there is no dialog, «Новый курс» of «Мои курсы»
+leads to the start screen, whose request creates a course: decided on
+2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached from every screen by
 the rail.
 
 ## The screens
@@ -264,6 +305,20 @@ nodes yet, so a percentage would claim a precision the route does not have.
 | крупная тема | крупная тема | a dashed border `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
 
 The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
+Once the finish is confirmed it has a check, and no node is current: the
+node of an open lesson is drawn by what is known of it (entry 34,
+`FinishHome.dc.html`).
+
+Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
+mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
+judging, not by running. How it is drawn is a departure agreed with the
+owner when the course's page is built: decided on 2026-12-08, entry 32 —
+with the verdict, which gives it; until then the legend is the mockup's.
+Drawn since, with the check's screen: the background of «не начат», a solid
+amber border `#F2B866` of 2 px — «со слов» has a dashed one, «подтверждено
+делом» a fill — and an eye; in the legend after «подтверждено делом», and in
+the counts «проверено на глаз: N» after «Подтверждено делом» while N is more
+than 0.
 
 ### A lesson — `Course.dc.html`
 
@@ -286,6 +341,326 @@ The finish is a light card, `#ECEEF1`, with the abilities of «Цель курс
 The lesson has no graph: by the owner's word, the graph is on the course's
 page alone.
 
+The IDE was not built at first: entry 31 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md) decided that the learner writes
+code in their own editor. Its place on the
+lesson's page is a departure from this screen, decided with the owner when
+the lesson was built, on 2026-12-08, entry 32: the lesson's folder, its whole
+path with «Скопировать путь», «Откройте её в своём редакторе» and its files
+with their sizes; the terminal's place holds the runs of the lesson's last
+check — «$ command», its output as it is, with no colour, and its code of
+exit —, and nothing before the lesson is first checked (decided on
+2026-12-09, entry 32). So are the words that promise an IDE: «IDE в браузере» of «Наборы»;
+«практика в IDE» of «Мои курсы» with no course says «практика в вашем
+редакторе», decided on 2026-12-08, entry 26. The widget of the
+lesson, «Проверить» and «Пропустить», and the chat beside it stand: entry 32
+decides what they record and call; the chat begins at the lesson, with
+«Весь разговор» over it. The verdict, which this screen does not draw, is a
+card of the chat after the tutor's words: «Вердикт · проверено запуском» or
+«Вердикт · на глаз», «Верно» in amber or «Неверно» in red, and the runs it
+rests on; the lesson's card then says «Урок · пройден», or «Урок ·
+пропущен» after «Пропустить» (decided on 2026-12-08, entry 32).
+
+Decided since on 2026-12-09, entry 35: the IDE comes back. It is
+code-server, Coder's server of VS Code in the browser, in an iframe on the
+lesson's page beside the chat, opened on the course's `workspace/`, from a
+container of the course that gradus builds on the learner's machine; it is
+the only editor, and no lesson is worked without it: its page opens with
+the IDE's state in its place, the chat and the lesson's card beside it. This
+screen's placeholder is not what it looks like: the frame of the lesson with
+the IDE was drawn first, and agreed with the owner, and built on 2026-12-10
+— "The lesson with the IDE". Since then `Course.dc.html` is the reference
+of nothing gradus has: the folder, the runs of the last check and their
+departures above are gone with the screen they were of.
+
+### The lesson with the IDE — `Lesson.dc.html` and the boards of its states
+
+Drawn by entry 35, with what the owner decided on 2026-12-09 for the frame:
+
+1. **Nothing stays beside the IDE.** Neither the lesson's folder, with its
+   path, «Скопировать путь» and its files, nor the runs of the last check:
+   the IDE takes the whole main area. Its explorer and its terminal show the
+   files and the learner's own runs; the model's runs are in the verdict's
+   card in the chat (entry 32); and with no editor of the learner's own,
+   there is no path to copy.
+2. **One board per state**, each a file of its own beside `Course.dc.html`,
+   which stays as it is.
+3. **The image is built from the lesson's page alone**, in the IDE's place.
+   The chat and the lesson's card work while it builds.
+4. **The IDE in the working frame is a placeholder** of code-server's
+   workbench, drawn in markup as the rest of the mockup is. The comparison
+   of the screen puts the same drawing in place of the live IDE for its
+   snapshot.
+
+Every board has the top line of `Course.dc.html` — the way back to the
+course's page, the course's name, the lesson's name and «Чат», which hides
+and shows the chat — and its chat, with «Весь разговор» over it, as gradus
+draws it since entry 32: the tutor's words of the route, the card of the
+lesson with «Проверить» and «Пропустить», the learner's question and the
+answer, the ready replies and the field. «Весь разговор» leads to the
+course's chat. The chat is the same on every board: a state of the IDE
+changes the main area alone. The boards are 1440 × 944: «Весь разговор»
+makes the chat taller than the 900 of `Course.dc.html`.
+
+**The lesson**, `Lesson.dc.html`. The main area is the iframe of
+`/ide/`, edge to edge, with no border of its own: what marks it is
+code-server's workbench in VS Code's «Default Dark Modern», which differs
+from gradus's colours. The workbench is drawn in code-server's own words, in
+English, as it shows itself with no language pack:
+
+- the activity bar, the Explorer current;
+- the Explorer on the course's `workspace/`, «WORKSPACE»: the folders of the
+  earlier lessons, closed, and the lesson's folder, `memory-race`, open, with
+  `counter.go`, chosen, `counter_test.go`, `go.mod` and `task.md`;
+- the tabs `counter.go`, `counter_test.go` and `task.md`, the breadcrumbs,
+  and the editor with the mockup's `counter.go`, the cursor on line 19;
+- the panel with the terminal: `cd memory-race`, `go test -race ./...` and
+  its output as Go gives it — the data race, «--- FAIL:
+  TestCounterConcurrent», `FAIL` —, uncoloured, under the prompt of the
+  container's `coder`;
+- the status bar: no problems, the line and the column, `Go` and its
+  version.
+
+**The states**, each in the IDE's place, as a card in the colours of
+gradus: a mark, «Среда курса» over the heading, what happened in a few
+lines, and the one action. Their words:
+
+- `LessonNoDocker.dc.html`, Docker missing or its daemon not answering:
+  «Нужен Docker»; «IDE урока и проверки тьютора работают в контейнере
+  курса, а контейнер запускает Docker. gradus не нашёл Docker на этой
+  машине, или его служба не отвечает.»; «Установите Docker и запустите его
+  службу. Работает ли он, покажет команда в терминале:» `docker info`;
+  «Проверить снова»; «Чат с тьютором работает и без IDE.»
+- `LessonNoAccess.dc.html`, Docker there but the learner not in its group:
+  «Нет доступа к Docker»; «Docker на этой машине есть, но gradus не может к
+  нему обратиться: ваш пользователь не в группе docker.»; «Добавьте себя в
+  группу, войдите в систему заново и снова запустите gradus:» `sudo usermod
+  -aG docker $USER` — a gradus running keeps the groups it started with;
+  «Группа docker даёт права администратора на этой машине — так у любого
+  пользователя Docker.»; «Проверить снова». A board of its own, not a line
+  of the board without Docker: what the learner is to do differs, and the
+  warning that the group is root on the machine (entry 35, "Not covered,
+  and known") belongs to this state alone.
+- `LessonNoImage.dc.html`, the image not built: «Соберите среду курса»;
+  what the environment is — «контейнер с IDE и инструментами Go:
+  code-server, Go, gopls и gcc для детектора гонок», where the learner
+  writes and the tutor checks, with no network while the course runs and,
+  of the learner's files, «только папку с кодом курса», its `workspace/` —; «Сборка» once on this
+  machine, for every course, and again when a new gradus changes what it is
+  built from; «Время» 1–2 minutes on a fast network; «Загрузка» about 600
+  MB; «На диске» about 2.3 GB; «Откуда скачивается», the hosts entry 35
+  names, by what each gives; «Всё — точных версий и проверяется по
+  контрольным суммам и подписям. Скачиваются только программы, ваши данные
+  никуда не уходят.»; «Собрать среду»; «Пока среда собирается, чат и
+  карточка урока работают.» The figures are the probe's of entry 35: the
+  base's 432 MB, Go's archive, gopls's modules, the extension and Debian's
+  57 MB to download; 2.03 GB of the image and 217 MB of `gcc` on disk; a
+  pull of 22 seconds, a build of 36 and `apt-get` of 35.
+- `LessonBuilding.dc.html`, the image building: «Среда собирается»; the
+  step of the build, «Шаг 4 из 9: Go 1.27.4», the time since it began and a
+  bar filled by the steps done, three of nine, read from the `[4/9]` of
+  BuildKit's output; «Вывод
+  сборки», its last lines in monospace, wrapped; «Сборка идёт один раз.
+  Пока она идёт, можно читать урок и спрашивать тьютора в чате; IDE
+  откроется сама, когда среда будет готова.» No button: the build goes on
+  to the container by itself.
+- `LessonBuildFailed.dc.html`, the build failed: «Среда не собралась», its
+  mark in red; «Сборка остановилась на шаге 3 из 9. Последние строки её
+  вывода:» and the tail of the output, here `snapshot.debian.org` not
+  answering; «Чаще всего причина в сети: один из адресов не ответил. Шаги,
+  которые уже прошли, Docker сохранил, и новая сборка начнётся с того, на
+  котором эта остановилась.»; «Собрать снова». The build keeps BuildKit's
+  cache, with no `--no-cache`, so that it does (entry 35, "Decided since …
+  by the frame of the lesson").
+- `LessonStarting.dc.html`, the container starting: «IDE запускается»;
+  «Запускаем контейнер курса и code-server в нём. Обычно это несколько
+  секунд.» No button: the workbench replaces the card when code-server
+  answers.
+- `LessonFallen.dc.html`, the container fallen: «IDE остановилась», its
+  mark in red; «Контейнер курса неожиданно завершился, код выхода 137.»;
+  «Код урока цел: сохранённые файлы лежат в папке курса. Правки, не
+  сохранённые в открытых вкладках, могли пропасть.»; «Перезапустить».
+
+The buttons lead along the chain, as the boards of the finish lead to each
+other: «Проверить снова» of either board of Docker to the image not built;
+«Собрать среду» and «Собрать снова» to the building; «Перезапустить» to the
+container starting. The building and the starting lead on by themselves in
+gradus, and on no board: the next is opened from the list of the screens.
+Not drawn: a build cancelled, which is not decided ("What is open", 10).
+
+The chat beside a state is the same as beside the IDE: the card of the
+lesson with «Проверить» and «Пропустить» as they are, since the owner
+decided that the chat and the lesson's card work while the IDE is not
+there. «Проверить» drawn so on a board of a state decides nothing of what it
+does with no container, where the model's commands run: that is open
+("What is open", 10). No lesson is worked without the IDE, but its page
+opens: the state takes the IDE's place.
+
+The words that promise an IDE, «практика в IDE» of «Мои курсы» with no
+course and «IDE в браузере» of «Наборы», are right again by entry 35: the
+departure of entry 26, which had gradus say «практика в вашем редакторе»,
+ended when the screen of the lesson with the IDE was built — «Мои курсы» says
+the mockup's words again. «Наборы» has no screen in gradus yet.
+
+**Built since**, on 2026-12-10, by the agent on the owner's leave to work
+alone, each to be reread and overturned (entry 35 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), "What the lesson's screen
+chose"):
+
+- The IDE is code-server of the course's container in an iframe of
+  `/ide/{id}/`, in the whole main area, edge to edge; the cards of the
+  states are the boards', in their words. The IDE, and so its start, is the
+  main area of a lesson that is open: with none open the page says so, as
+  before.
+- The page starts the container itself each time the state comes to the
+  image built — the page opened so, a build that ended —, and shows the card
+  of the container starting meanwhile; while nothing is known yet the IDE's
+  place is empty. «Проверить снова» starts the container too: with no image
+  the server answers with the image's state, which the page shows. A
+  container that fell is started again only by «Перезапустить».
+- The card of a build: «Шаг k из n: <name>», the name from the Dockerfile,
+  the time since it began, a bar of the steps done, k − 1 of n, and the last
+  twelve lines of its output, as many as BuildKit wrote, long ones wrapped;
+  «Сборка началась» before BuildKit names a step. A failed build with no step
+  says «Сборка не удалась.», and with no output its error alone. A container
+  that fell with no code of exit — `docker run` refused, or code-server did
+  not answer — says «Контейнер курса не запустился.» and what failed, in
+  gradus's words. None of these is drawn on a board.
+- The mark of the container starting turns, unless the learner's system asks
+  for less motion; a snapshot takes it at rest, as the board draws it.
+- The chat's width is the learner's to change, by the owner's wish of
+  2026-12-10, which no board draws: the border between the IDE and the chat
+  is a separator, dragged by the pointer, moved by the arrows, Home and End
+  to its bounds — the chat 320 px at least, the IDE 400 px at least —, and
+  back to the board's width by a double click. The width chosen is kept in
+  the browser. At rest the separator draws nothing, so the screen is the
+  board's and no departure is needed; a line shows under the pointer, with
+  the keyboard's focus and while dragged. The chat stands beside the lesson
+  alone: no other page of a course has it as a side panel.
+
+The departures of the comparison, laid over the boards
+([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
+lesson before — «Наборы» on the rail, the course's name the subject of the
+goal, the chat held to the window and scrolled to its end, «Отправить»
+muted —; the build of eight steps, as gradus's Dockerfile has, where the
+boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
+three steps of eight and `[k/8]` in the lines of the output; and the board's
+workbench laid out a whole number of pixels wide, as the page of the iframe
+is, beside the chat. In the comparison the iframe shows the board's drawing
+of the workbench, which gradus's bridge gives from a docker of the
+comparison's own, and the board of the build is drawn at its moment, a
+minute and three seconds after the build began.
+
+Where the frame and what is built differ, found when the screen was built:
+
+- The boards of the build draw nine steps; the Dockerfile of entry 35 as
+  built has eight — the base, Copilot and the ways to root removed, `gcc`,
+  Go, gopls, the extension, code-server's settings, the learner's user —, so
+  gradus says «из 8» (above).
+- The board of the build names its step «Go 1.27.4»; gradus names the Go of
+  its Dockerfile, raised since — 1.27.5 —, and the comparison draws that. The
+  lines of the build's output, which the comparison's docker gives from the
+  board, keep the board's `go1.27.4`: they are the board's text, not gradus's.
+- The boards draw code-server's workbench in «Default Dark Modern» with no
+  side bar on the right. code-server's settings of entry 35 set no theme and
+  left its secondary side bar as it opens: in Chrome Headless Shell, whose
+  colour scheme is light, the live IDE was light, with an empty side bar on
+  the right. Taken in the same day: the image's settings set the board's
+  theme and hide that side bar, whatever the browser prefers (entry 35).
+
+### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
+
+Drawn by entry 34 of [docs/DECISIONS.md](../../docs/DECISIONS.md) and agreed
+by the owner on 2026-12-09: the model proposes the finish,
+the learner confirms it. The example is the course of the other screens at
+its end: of its nine nodes six «подтверждено делом», «Проектирование под
+ограничения» «проверено на глаз», «sync.Cond» «со слов», and «Паттерны
+конкурентности» a large topic never split. The three boards lead to each
+other as the course's chat, page and «Мои курсы» do.
+
+**The chat**, `FinishChat.dc.html`. The header has the course's name and
+«Маршрут». The card of a proposal, **«Финиш курса»**, is drawn as «Цель
+курса» is:
+
+- the heading «Финиш курса» and its mark: «предложение», «достигнут» in
+  amber once confirmed, «заменено» once a later proposal replaced it;
+- the tutor's words, the `summary` of `propose_finish`;
+- the counts of the course's page, «Подтверждено делом: 6 · проверено на
+  глаз: 1 · со слов: 1 · впереди: 1 крупная тема»;
+- «Не подтверждено делом» and the nodes not proven by doing, each with the
+  swatch of its state from the legend and the state after a dash: «—
+  проверено на глаз», «— со слов», «— крупная тема». A node not begun would be
+  «— не начат»;
+- while it is the proposal, the buttons «Подтвердить финиш» and «Ещё не
+  готов», and the line «После финиша курс остаётся открытым: можно
+  повторять, спрашивать и поставить новую цель»;
+- once confirmed, no buttons: a check and «Финиш достигнут 9 декабря 2026,
+  18:40»; replaced, no buttons and no line.
+
+«Ещё не готов» puts «Ещё не готов к финишу: » at the beginning of the field,
+before what is typed there unless it begins so already, the cursor at the
+end, and sends nothing, as «Изменить» of «Цель курса» does. The
+conversation drawn: the tutor's words and a proposal, replaced; the learner's
+«Ещё не готов к финишу: Mutex и WaitGroup я знаю только на словах — давайте
+проверим.»; the tutor's words that a short lesson checked it by a run; the
+proposal again, which «Подтвердить финиш» confirms. A reload draws the
+proposal again. No ready replies are drawn: the model offers them.
+
+**The course's page**, `FinishHome.dc.html`, as gradus draws it: the link
+«Мои курсы», the name, the goal and «Чат с тьютором»; the block of the
+lesson between lessons, «Урок закрыт», «Следующий урок», «Тьютор выберет его
+по маршруту» and «Продолжить урок» — the course stays open —; «Маршрут» with
+its counts, the legend with «проверено на глаз» and the graph in its states.
+No node is current. The node of the finish has a check. Under the graph, the
+card of the finish:
+
+- a check and «Финиш достигнут · 9 декабря 2026», in amber;
+- the heading, the finish of the goal: «Готов к собеседованию на Staff»;
+- the counts, as over the graph;
+- «Что вы умеете», the abilities of «Цель курса»;
+- «Не подтверждено делом», the same nodes as in the chat's card;
+- «Курс открыт: можно повторять темы перед собеседованием или поставить
+  новую цель в чате с тьютором».
+
+**«Мои курсы»**, `FinishList.dc.html`: the second line of a course at its
+finish is «Финиш достигнут · 9 декабря». With a lesson open it is «Вы здесь:
+«…»», as on the card of «Go с нуля»: where the learner is now matters more
+than what was reached.
+
+**Built since**, with the departures and the answers the owner delegated on
+2026-12-09 and confirms at the end of the epic (entries 26 and 34 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), "Decided since … when the
+finish's screen was built"), each to be reread and overturned:
+
+- The card of a proposal shows the route gradus gives for it: one that may
+  still be confirmed as the route stands, one replaced — by a later proposal,
+  or made before the latest goal confirmed — as the call that showed it left it, as
+  the first card of `FinishChat.dc.html` is drawn, and one confirmed as it was
+  at its confirmation. No node is current in it. A proposal made before the
+  latest goal confirmed, never confirmed, is «заменено», with no buttons.
+- «Ещё не готов к финишу: » alone may be sent: it says the learner is not
+  ready. «Отправить» is amber then, as the board draws it.
+- The page's card of the finish has the goal's «зачем», as it is, for its
+  heading — the goal has no line of its own for the finish, and none is added
+  to `draft_goal` —, and its last line says nothing of what the goal was for:
+  «Курс открыт: можно повторять темы или поставить новую цель в чате с
+  тьютором.»
+- The eye of «проверено на глаз» is drawn with the board's line, 1.75 px, on
+  the course's page as in the card.
+- Departures of the chat at the finish: the cards of the short lesson, which
+  the board tells in the tutor's words alone — a lesson and a verdict are
+  cards in gradus (entry 32) —; the conversation before the first proposal,
+  the learner's message it answers and, out of sight, the rest of the course;
+  the field at the bottom of the window and the conversation followed to its
+  end, as in the chat; «Отправить» muted while the field is empty; with the
+  finish confirmed, the date and the time of the comparison's run.
+- Departures of the page at the finish: those of the course's page — «Наборы»
+  on the rail, the course's name, the goal's «зачем», a title cut at its end,
+  no arrow from «Паттерны конкурентности» to the finish, the finish with the
+  abilities one a line, its check kept —; the card's heading, its date and its
+  last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
+  courses, and the date.
+
 ### «Наборы» — `Kits.dc.html`
 
 The title, a line that says what a kit is — «Набор — готовая среда для
@@ -303,6 +678,18 @@ owner decided, the model chooses the kit. Whether it stays is open.
 - One accent, amber `#F2B866`, with dark text on it; light blue `#8DB8FF` for
   what the tutor added; `#FF9B8F` for «Удалить» and a failed test.
 - Inter for the interface, JetBrains Mono for code.
+- The field of the request and the chat's field, by the owner's decisions of
+  2026-12-13, which the boards do not draw:
+  - no ring of the focus around their text: inside the rounded field the
+    browser's ring looked wrong. The caret shows the focus. The boards keep the
+    browser's ring, `outline-offset: 6px`, and the comparison of the screens
+    takes it off them;
+  - each grows downwards with its text, as ChatGPT's does, line by line, as a
+    long text wraps or Shift+Enter breaks a line, with its button at the
+    bottom, up to 40 % of the window's height for the request and 30 % for a
+    message, past which it scrolls; Enter sends, as before. The boards draw a
+    field of one line, which scrolls a long request; the comparison draws the
+    request of the first example in a field grown to it.
 - Every target is at least 44 × 44 px, and every control is a real `button`,
   `a`, `input` or `textarea` with its label.
 - The screens are fluid, drawn at 1440 px wide. No narrower width was looked
@@ -315,11 +702,16 @@ the colours, the icon and the words are gradus's own.
 
 Decided on 2026-12-06, in the session that drew the mockup. Of all of it,
 [docs/DECISIONS.md](../../docs/DECISIONS.md) holds so far what was put off,
-as entry 22, where the IDE stands in the page, as entry 24, the rail and a
+as entry 22, decided since by entry 34, where the IDE stands in the page, as
+entry 24, until entry 31 decided otherwise — no kit's container, no IDE, the
+learner's own editor — and entry 35 brought the IDE back, from a container
+of the course, the rail and a
 request that is a subject and a goal, as entry 25, a course's state as a
 folder with its journal, as entry 28, the chat with its widgets, the finish
 written down and confirmed and the model finding out the starting level, as
-entry 29, and a note that names the entries the rest puts in question.
+entry 29, the route built by the model from the goal and drawn whole to the
+finish, the lesson, «Проверить» and «Пропустить», and the states of a node,
+as entry 32, and a note that names the entries the rest puts in question.
 
 **The product**
 
@@ -358,6 +750,22 @@ entry 29, and a note that names the entries the rest puts in question.
 - **No program of gradus on the learner's machine yet**: the container is
   started by one `docker run`. A CLI comes when it is needed.
 
+Decided otherwise on 2026-12-08, entry 31 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md): no kit's container and no
+image for now. gradus is a binary on the learner's machine, the model's
+commands run there in a sandbox of the OS, and the learner writes code in
+their own editor; a kit is a folder in the binary. A kit for an area, its
+registry and the model choosing it stand as above, for when there is more
+than one.
+
+Decided since on 2026-12-09, entry 35: the IDE in the browser comes back,
+code-server, from a container of the course that gradus builds on the
+learner's machine from a Dockerfile in the binary. The container holds the
+IDE and the subject's toolchain, not gradus and not an engine, and the
+model's commands run in it, in place of the sandbox of the OS; the core
+stays a binary on the machine, and Docker becomes a requirement of it. The
+kit's container of the points above, with the core in it, stays rejected.
+
 **The interface**
 
 - A rail of icons with tooltips, which opens into a panel; the application's
@@ -366,12 +774,15 @@ entry 29, and a note that names the entries the rest puts in question.
   details are settled in the chat.
 - «Мои курсы» lists the courses; a course opens its page, with the graph from
   top to bottom, the progress and «Продолжить урок».
-- The lesson is the IDE with a chat that can be hidden, and no graph.
+- The lesson is the IDE with a chat that can be hidden, and no graph. Entry
+  31 keeps the chat and drops the IDE: the learner's own editor. Entry 35
+  brings the IDE back: code-server in an iframe, beside the chat, in the
+  whole main area (`Lesson.dc.html`).
 - The catalogue of kits is named «Наборы».
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry
-22 of the decision log, Deferred.
+22 of the decision log, decided on 2026-12-09 by entry 34: "What is open", 2.
 
 ## Where the documents differ
 
@@ -382,28 +793,38 @@ the documents take in leaves the table: on 2026-12-07 entry 25 of the
 decision log took the rail and its panel, and a request that is a subject and
 a goal; on 2026-12-08 entries 28 and 29 took several courses, each a folder,
 the finish written down and confirmed, and the starting level, and narrowed
-the rows of the pages and of what the tutor answers to what is left of them.
+the rows of the pages and of what the tutor answers to what is left of them;
+the same day entry 31 took where code runs and where the learner writes it —
+the learner's machine with a sandbox of the OS, their own editor — and with
+it the rows of the kit's container, the IDE in the browser, the model's
+commands in the container and the IDE of the kit, and narrowed the row of
+what is pulled to the clone of a repository; the same day entry 32 took the
+route and the lesson — the pages of the course and of a lesson, the whole
+graph, the graph built from the request's goal, «Проверить» and «Пропустить»
+— and with them four rows, and narrowed the row of the check by doing to the
+words that promise it; the same day entry 26 took those words, «Решения
+проверяются запуском, где это возможно» of «Мои курсы» with no course, and
+the row with them. On 2026-12-09 entry 35 brought the IDE in the browser
+back, from a container of the course that holds it and the toolchain, not
+the core: the lesson of this mockup stands again, but for how the page holds
+the IDE and its states, which the frame of the lesson draws since, in the
+boards of the lesson with the IDE ("A lesson", "What is open", 9 and 10).
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
-| Everything runs in a container of the kit, whose image holds the toolchain and the IDE | "A teacher is a folder", no image; "a learner needs no container" | entries 9 and 19; DESIGN, principle 5, the diagram of "Architecture", "Layer 4 · Disk", "Stack" (Execution, Teacher), "Development environment", "Out of scope for now" (teacher Docker images) |
-| The IDE is in the browser, part of the kit | Any editor, beside the panel; no editor of gradus's own | entry 10; DESIGN, "Core loop", step 2, and "Layer 1 · Learner" |
-| Pages behind the rail: a page of the course and a lesson | Tabs, Lesson and Route, and the buttons Check and Skip | entry 10; DESIGN, "Layer 1 · Learner" |
-| The whole graph to the finish | "Route, not the full graph": what is done, the current node and the next two or three | entry 10; DESIGN, "Layer 1 · Learner" |
 | A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
-| The model builds the course's graph from the request | "A base graph exists", in the teacher's `prompt.md` | entry 2; DESIGN, principle 3 and "Layer 4 · Disk" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
-| The image is pulled, and a repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
-| The tutor answers «Проверить» and «Пропустить» of a lesson | Called when the learner finishes a task, "Check"; the buttons Check and Skip | entry 7; DESIGN, "Core loop" (the triggers) and "Layer 1 · Learner" |
-| The model's commands run in the container | "Without a container the model executes commands on the learner's own machine"; the model "runs only the commands the teacher's allowlist names and writes only inside the `workspace/` of the course it works in" | entry 14; DESIGN, "Layer 3 · Tools and context" and "Stack" (Execution); [SECURITY.md](../../SECURITY.md), "What counts" |
-| The screens promise «Решения проверяются запуском, а не на глаз», and the value is "checks by doing" | The LLM decides how to verify; to prefer execution is proposed; where nothing can be executed, the model judges | entries 5 and 6; DESIGN, "Verification" |
-| The IDE of the kit | "hands-on practice in your own editor" | [README.md](../../README.md) |
+| A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
+| The build of the image in nine steps: «Шаг 4 из 9», «на шаге 3 из 9» (`LessonBuilding.dc.html`, `LessonBuildFailed.dc.html`) | The Dockerfile of entry 35 as built has eight; gradus says «из 8», a departure of the comparison | entry 35; `internal/image/files/Dockerfile`; "The lesson with the IDE" |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.
 The node's state says where what gradus knows about the learner came from.
-Both stay.
+Both stay, and entry 32 ties them: a verdict «верно» marked `executed` makes
+a node «подтверждено делом»; one marked `judged` makes it «проверено на
+глаз», a state the legend of the mockup does not have; `said` of the model's
+`change_route` makes it «со слов» while no verdict is on it.
 
 No call on a save or on a timer appears anywhere in the mockup: that part of
 entry 7 holds.
@@ -422,11 +843,20 @@ entry 7 holds.
      that the model chooses it.
    - Recommendation for the button: drop it; «Наборы» only shows what kits
      there are.
-2. **Speed or proof.** Put off by the owner: entry 22 of
+2. **Speed or proof.** Put off by the owner, decided since by entry 34:
+   entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
    gives it a place: a skipped node is not blocked and is not proven.
-   - What is left to decide: whether a course may reach its finish with such
-     nodes.
+   - Decided on 2026-12-08, entry 32: «Пропустить» closes the lesson, calls
+     the model and marks nothing by itself; the projection keeps «со слов»,
+     «проверено на глаз» and «подтверждено делом» apart.
+   - Decided on 2026-12-09, entry 34: a course may reach its finish with
+     such nodes. gradus blocks no finish by the state of the nodes; the
+     model proposes the finish and the learner confirms it, and the finish
+     shows what is proven by doing, what was judged by eye and what rests
+     on the learner's word. «Это я знаю» stays a ready reply the model
+     offers, a message: the tutor marks the node «со слов» or checks it by
+     a short lesson.
 3. **A course that is deleted or archived.** The menu of a course has «В
    архив» and «Удалить», and a course's folder holds its journal, which is
    never deleted.
@@ -438,38 +868,94 @@ entry 7 holds.
      opened from, not its page. Entry 29: while there is no route, a course
      whose goal is confirmed opens its chat too, and «Подтвердить и
      построить маршрут» marks the goal «подтверждена» there.
-   - What is left to decide: the course's page has no way back to the chat
-     the course began in.
+   - Decided on 2026-12-08, entry 32: the page has a link «Чат с тьютором»
+     under the goal, the chat of a course with a route a link «Маршрут»; the
+     page is at `/courses/{id}`, the chat at `/courses/{id}/chat`.
 5. **The widgets.** What the tutor may show in the chat. Decided on
    2026-12-08, entry 29: (a), a set of primitives the model combines — a
    scale, a choice, free text, ready replies and «Цель курса» —, not (b),
    any HTML the model writes. A page that can run commands should not run a
    script a model wrote, and answers of one shape go into the journal as
-   they are. A task in the workspace, as a primitive, comes with the lesson.
+   they are. The lesson, decided by entry 32, is a card of the same kind,
+   `start_lesson`; its task's files go into a folder of the lesson in the
+   workspace by `write_file`.
 6. **Where what gradus knows came from.** The mockup marks «со слов» and
    «подтверждено делом».
    - Decided on 2026-12-08, entry 29, for the chat: every entry of the
      journal says whose it is, and the learner's entries are «со слов».
-   - What is left to decide: the state of a node of the route, and how the
-     contract of a call ([DESIGN.md](../../docs/DESIGN.md), open question 5)
-     carries it once something is executed.
+   - Decided on 2026-12-08, entry 32, for the route: «со слов» is the
+     model's mark, `said` of `change_route`; «подтверждено делом» is a
+     verdict «верно» that names runs of the same call, which gradus checked
+     ran in the sandbox; a verdict «верно» judged by eye is «проверено на
+     глаз», a state the mockup does not draw. The last verdict on a node sets
+     its state, and a mark «со слов» never overrides a verdict.
 7. **Context.** Where the files and the folder are kept, what the tutor does
    with them, and how a repository is taken: a clone is a network call.
 8. **More than one kit.** The model chooses the kit and the learner confirms
-   it in «Цель курса». The list of courses then cannot live inside one kit's
-   container, and a program on the learner's machine comes back.
-9. **The IDE in the browser.** It stands in an iframe beside the chat, served
-   by the IDE's own server in the kit: entry 24 of
-   [docs/DECISIONS.md](../../docs/DECISIONS.md). Not checked: which server to
-   take, and whether Go's extension is to be had outside Microsoft's
-   marketplace.
-10. **The image.** Built for amd64 and arm64, published, and raised with its
-    versions: a release, which gradus does not have.
+   it in «Цель курса».
+   - Decided on 2026-12-08, entry 31: a kit is a folder in the binary, not a
+     container, and gradus is a program on the learner's machine, so the
+     list of courses lives there.
+   - What is left to decide: the registry of kits, and how the model chooses
+     one.
+9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
+   [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
+   their own editor; the iframe of entry 24 is gone.
+   - Decided otherwise on 2026-12-09, entry 35: code-server, in an iframe
+     on the lesson's page beside the chat, served by gradus under `/ide/`
+     of its own origin from a container of the course; the only editor, and
+     no lesson is worked without it.
+   - Drawn on 2026-12-09, the frame of the lesson, with what the owner
+     decided for it: the IDE takes the whole main area, and neither the
+     lesson's folder nor the runs of the last check stay beside it; its
+     states take its place, one board each; the words that promise it are
+     right again ("The lesson with the IDE"). Agreed by the owner on
+     2026-12-09, the eight boards as drawn.
+   - Built on 2026-12-10, with the departures and the choices "The lesson
+     with the IDE" lists under "Built since".
+10. **The image.** Decided on 2026-12-08, entry 31: none for now. A container
+    for the model's commands comes back when a subject needs a toolchain the
+    learner cannot install.
+    - Decided otherwise on 2026-12-09, entry 35: an image of code-server and
+      the subject's toolchain — Go, its extension and gopls, a C compiler for
+      `go test -race` —, built on the learner's machine, by the learner's
+      explicit action, from a Dockerfile in the binary; no image is
+      released. Its container, with no network, runs the IDE and the
+      model's commands; gradus and the engines stay on the machine.
+    - Drawn on 2026-12-09, with the owner's decision that the image is
+      built from the lesson's page alone, in the IDE's place, while the
+      chat and the lesson's card work: what the environment is, once, how
+      long, how much and from where, and «Собрать среду»; the build's step
+      and output; its failure, the tail of its output and «Собрать снова»
+      ("The lesson with the IDE").
+    - What is left to decide: whether a build may be cancelled, and what
+      becomes of a build when the learner leaves the page; what «Проверить»
+      does while there is no container — no Docker, no image, a build
+      running —, since the model's commands run in it: the boards of the
+      states draw it as it is, and decide nothing of it. Both are in
+      [docs/DESIGN.md](../../docs/DESIGN.md), "Open questions", 7; Podman, Docker
+      Desktop on macOS and Windows, which a row of
+      [run/DEBT.md](../../run/DEBT.md) holds.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
+    - Decided on 2026-12-08, entry 26: until the lesson gives the current
+      node, the line says where the course is — «Цель уточняется в чате»
+      while it has no route, «Вы ещё не начинали» once it has one.
+    - Decided on 2026-12-08, entry 32, when the lesson was built: with a
+      lesson open, the mockup's «Вы здесь: «…»», its node; between lessons,
+      «Следующий урок — по маршруту».
+    - Decided on 2026-12-09, entry 34: once the finish is confirmed, the line
+      says the finish is reached, but with a lesson open, which keeps «Вы
+      здесь: «…»». Drawn the same day: «Финиш достигнут · 9 декабря»,
+      `FinishList.dc.html`.
 12. **Not drawn:**
-    - the verdict after «Проверить»;
-    - the finish: how the tutor confirms that the goal is reached;
+    - the verdict after «Проверить», which entry 32 decides but does not
+      draw — drawn since by the owner's decision, a departure: "A lesson";
+    - the state «проверено на глаз» of a node (entry 32) — drawn since by
+      the owner's decision, a departure: "The states of a node";
+    - the finish: how the tutor confirms that the goal is reached — decided
+      on 2026-12-09, entry 34, drawn and agreed by the owner the same day:
+      "The finish";
     - the dialog with context added;
     - «Настройки», the archive, the search and the sorting;
     - a load, an error and a failed call of the model;
@@ -483,8 +969,9 @@ A sketch for the plan. The owner chooses the order.
 - **The documents first.** `docs/DECISIONS.md` and `docs/DESIGN.md` take in
   what the owner decided, entry by entry, with what was rejected kept; the
   table above is the list. Until then nothing here is built.
-- **The kit `go`**: the image with the toolchain and the IDE, its description
-  as a dev container, the tutor's prompt, the commands it may run.
+- **The kit `go`**: the tutor's prompt and the commands it may run, in a
+  folder of the binary; no image and no IDE (entry 31), and since entry 35
+  the image of the course's container, with code-server and the toolchain.
 - **The core**: the journal and the courses' folders, the agent loop, the
   model's contract with its widgets and the mark of where a fact came from,
   the choice of a kit.

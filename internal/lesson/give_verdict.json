@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passed", "runs"],
+  "properties": {
+    "passed": { "type": "boolean" },
+    "runs": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "maxLength": 40, "pattern": "\\S" }
+    }
+  }
+}

@@ -32,9 +32,10 @@ func New(tools []provider.Tool) *mcp.Server {
 
 // handler gives the model the tool's result for the input as it came: the text, and whether the
 // input was refused. A refusal is no fault of the protocol: the model is told and may call again.
+// The tool runs in the request's context, which ends when the engine cancels the call or is gone.
 func handler(tool provider.Tool) mcp.ToolHandler {
-	return func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		text, failed := tool.Run(req.Params.Arguments)
+	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		text, failed := tool.Run(ctx, req.Params.Arguments)
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}, IsError: failed}, nil
 	}
 }
