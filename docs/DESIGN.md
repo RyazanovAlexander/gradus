@@ -198,8 +198,10 @@ The agent loop is the only place where the model runs.
   is known — «со слов», «проверено на глаз», «подтверждено делом». The page
   is at `/courses/{id}`, the chat at `/courses/{id}/chat`; a link leads from
   each to the other, and the chat opens the page once the first route is
-  built. The graph runs from top to bottom by a rule that places each node
-  under the first it builds on.
+  built. The graph runs from top to bottom, a node a row, each after all it
+  builds on, with the tracks between them on the left as a graph of commits
+  draws its lines; it is as wide as the page's column and follows the
+  window's width, with no scroll to the side.
 - **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
   with the IDE, code-server of the course's container, in an iframe of
   `/ide/{id}/` that takes the whole main area, edge to edge, beside the

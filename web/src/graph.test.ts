@@ -1,9 +1,9 @@
-// The rule that places the route's nodes and arrows: on the graph of the mockup it gives the mockup's
-// own places, draft/mockup/CourseHome.dc.html; and the counts over the graph.
+// The rule that puts the route's nodes in rows and draws the tracks between them, on the route of
+// the mockup, draft/mockup/CourseHome.dc.html, and on a longer one; and the counts over the graph.
 import { describe, expect, it } from 'vitest';
 
 import type { RouteNode } from './api';
-import { counts, kindOf, layout } from './graph';
+import { counts, kindOf, laneX, measures, NARROW, paths, textLeft, tracks } from './graph';
 
 /** The route of the mockup, as the tutor of tools/screens builds it. */
 const MOCKUP: RouteNode[] = [
@@ -18,211 +18,272 @@ const MOCKUP: RouteNode[] = [
     { node: 'cond', title: 'sync.Cond', after: ['sync'], from: 'sync' },
 ];
 
-const places = (nodes: RouteNode[]) =>
-    Object.fromEntries(layout(nodes).boxes.map((b) => [b.node.node, [b.left, b.top, b.width]]));
+/** The mockup's route as the mockup draws it: three nodes proven by a run. */
+const PROVEN = MOCKUP.map(
+    (node): RouteNode =>
+        ['goroutines', 'channels', 'context'].includes(node.node) ? { ...node, known: 'proven' } : node,
+);
 
-describe('layout', () => {
-    it('places the graph of the mockup where the mockup draws it', () => {
-        const drawn = layout(MOCKUP);
-        expect(drawn.width).toBe(972);
-        expect(places(MOCKUP)).toEqual({
-            goroutines: [316, 24, 280],
-            channels: [668, 24, 280],
-            sync: [316, 136, 280],
-            context: [668, 136, 280],
-            memory: [316, 248, 280],
-            leaks: [668, 248, 280],
-            patterns: [668, 360, 280],
-            design: [316, 360, 280],
-            cond: [24, 136, 220],
-        });
-        expect(drawn.finish).toEqual({ left: 316, top: 472, width: 632 });
+/** A longer route, of a course on profiling Go: more links that skip rows, and more tracks. */
+const PROFILING: RouteNode[] = [
+    { node: 'bench', title: 'Бенчмарки', said: true, known: 'said' },
+    { node: 'benchstat', title: 'benchstat', after: ['bench'] },
+    { node: 'cpu', title: 'CPU-профиль', after: ['bench'] },
+    { node: 'flame', title: 'Flame graph', after: ['cpu'] },
+    { node: 'mem', title: 'Профиль памяти', after: ['cpu'] },
+    { node: 'escape', title: 'Escape analysis', after: ['mem'] },
+    { node: 'allocs', title: 'Меньше аллокаций', after: ['escape', 'benchstat'] },
+    { node: 'pool', title: 'sync.Pool', after: ['allocs'] },
+    { node: 'http', title: 'net/http/pprof', after: ['mem', 'flame'] },
+    { node: 'trace', title: 'go tool trace', area: true, after: ['http'] },
+    { node: 'gc', title: 'GC', area: true, after: ['mem', 'trace'] },
+    { node: 'final', title: 'Полный цикл', after: ['pool', 'gc', 'benchstat'] },
+];
+
+/** The rows of a graph as `key:lane`. */
+const rows = (nodes: RouteNode[], current: string | null = null) =>
+    tracks(nodes, current).rows.map((row) => `${row.node.node}:${row.lane}`);
+
+/** The links of a graph as `from>to@lane look`, by the keys of their nodes; the finish is `finish`. */
+const links = (nodes: RouteNode[], current: string | null = null, finished = false) => {
+    const drawn = tracks(nodes, current, finished);
+    return drawn.links.map(
+        (link) =>
+            `${drawn.rows[link.from]?.node.node}>${link.to === null ? 'finish' : drawn.rows[link.to]?.node.node}@${link.lane} ${link.look}`,
+    );
+};
+
+describe('tracks', () => {
+    it('puts the mockup’s route in rows, each after what it builds on, on three tracks', () => {
+        const drawn = tracks(PROVEN, 'memory');
+        expect(drawn.lanes).toBe(3);
+        expect(drawn.rows.map((row) => [row.node.node, row.kind, row.lane])).toEqual([
+            ['goroutines', 'proven', 0],
+            ['channels', 'proven', 1],
+            ['sync', 'said', 0],
+            ['context', 'proven', 1],
+            ['memory', 'current', 0],
+            ['cond', 'added', 2],
+            ['leaks', 'ahead', 1],
+            ['patterns', 'area', 1],
+            ['design', 'area', 0],
+        ]);
     });
 
-    it('draws the arrows of the mockup, but that from «Паттерны конкурентности» to the finish', () => {
-        const arrows = layout(MOCKUP).arrows.map(({ label, added, left, top, width, height, d }) => [
-            label,
-            added,
-            `${left} ${top} ${width} ${height}`,
-            d,
+    it('links the mockup’s nodes, travelled to the current one, and names each link', () => {
+        expect(links(PROVEN, 'memory')).toEqual([
+            'goroutines>sync@0 done',
+            'channels>context@1 done',
+            'sync>memory@0 done',
+            'sync>cond@2 added',
+            'context>leaks@1 ahead',
+            'memory>design@0 ahead',
+            'leaks>patterns@1 ahead',
+            'patterns>design@1 ahead',
+            'design>finish@0 ahead',
         ]);
-        const down = 'M 4 0 L 4 43';
-        const aside = 'M 71 4 L 4 4';
-        expect(arrows).toEqual([
-            ['От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»', false, '452 88 8 47', down],
-            ['От узла «Каналы и select» к узлу «context и отмена»', false, '804 88 8 47', down],
-            ['От узла «sync: Mutex, WaitGroup» к узлу «Модель памяти и гонки данных»', false, '452 200 8 47', down],
-            ['От узла «context и отмена» к узлу «Утечки горутин»', false, '804 200 8 47', down],
-            ['От узла «Утечки горутин» к теме «Паттерны конкурентности»', false, '804 312 8 47', down],
-            [
-                'От узла «Модель памяти и гонки данных» к теме «Проектирование под ограничения»',
-                false,
-                '452 312 8 47',
-                down,
-            ],
-            ['От темы «Паттерны конкурентности» к теме «Проектирование под ограничения»', false, '597 388 71 8', aside],
-            ['От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»', true, '245 164 71 8', aside],
-            ['От темы «Проектирование под ограничения» к финишу', false, '452 424 8 47', down],
+        expect(tracks(PROVEN, 'memory').links.map((link) => link.label)).toEqual([
+            'От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»',
+            'От узла «Каналы и select» к узлу «context и отмена»',
+            'От узла «sync: Mutex, WaitGroup» к узлу «Модель памяти и гонки данных»',
+            'От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»',
+            'От узла «context и отмена» к узлу «Утечки горутин»',
+            'От узла «Модель памяти и гонки данных» к теме «Проектирование под ограничения»',
+            'От узла «Утечки горутин» к теме «Паттерны конкурентности»',
+            'От темы «Паттерны конкурентности» к теме «Проектирование под ограничения»',
+            'От темы «Проектирование под ограничения» к финишу',
         ]);
     });
 
-    it('puts a node below all it builds on when one is lower or not beside it', () => {
+    it('orders a step by the mean place of what it builds on, and takes a free track for a link that skips rows', () => {
+        expect(rows(PROFILING)).toEqual([
+            'bench:0',
+            'benchstat:0',
+            'cpu:1',
+            'flame:1',
+            'mem:3',
+            'http:1',
+            'escape:4',
+            'trace:1',
+            'allocs:0',
+            'gc:1',
+            'pool:0',
+            'final:0',
+        ]);
+        const drawn = tracks(PROFILING);
+        expect(drawn.lanes).toBe(6);
+        // From «benchstat» to the last node, past nine rows, on a track of its own.
+        expect(links(PROFILING)).toContain('benchstat>final@2 ahead');
+        expect(links(PROFILING).at(-1)).toBe('final>finish@0 ahead');
+    });
+
+    it('keeps the order the nodes were added in when the places are the same', () => {
+        const nodes: RouteNode[] = [
+            { node: 'a', title: 'A' },
+            { node: 'c', title: 'C', after: ['a'] },
+            { node: 'b', title: 'B', after: ['a'] },
+        ];
+        expect(rows(nodes)).toEqual(['a:0', 'c:0', 'b:1']);
+        expect(links(nodes)).toEqual(['a>c@0 ahead', 'a>b@1 ahead', 'c>finish@0 ahead', 'b>finish@1 ahead']);
+    });
+
+    it('puts a node below the longest way to it, not only below the first it builds on', () => {
+        const nodes: RouteNode[] = [
+            { node: 'end', title: 'End', after: ['a', 'c'] },
+            { node: 'a', title: 'A' },
+            { node: 'b', title: 'B', after: ['a'] },
+            { node: 'c', title: 'C', after: ['b'] },
+        ];
+        expect(rows(nodes)).toEqual(['a:0', 'b:0', 'c:0', 'end:0']);
+        expect(links(nodes)).toEqual([
+            'a>b@0 ahead',
+            'a>end@1 ahead',
+            'b>c@0 ahead',
+            'c>end@0 ahead',
+            'end>finish@0 ahead',
+        ]);
+    });
+
+    it('starts a node that builds on nothing on the first free track', () => {
         const nodes: RouteNode[] = [
             { node: 'a', title: 'A' },
             { node: 'b', title: 'B' },
-            { node: 'b2', title: 'B2', after: ['b'] },
-            { node: 'b3', title: 'B3', after: ['b2'] },
-            { node: 'c', title: 'C', after: ['a', 'b3'] },
-        ];
-        expect(places(nodes).c).toEqual([24, 360, 280]);
-        const arrow = layout(nodes).arrows.find((a) => a.label === 'От узла «B3» к узлу «C»');
-        // Down into the gap under B3, across to the column of C, down into it.
-        expect(arrow).toMatchObject({
-            left: 160,
-            top: 312,
-            width: 360,
-            height: 47,
-            d: 'M 356 0 L 356 24 L 4 24 L 4 43',
-        });
-    });
-
-    it('takes the next free column when the cell is taken', () => {
-        const nodes: RouteNode[] = [
-            { node: 'a', title: 'A' },
-            { node: 'b', title: 'B', after: ['a'] },
             { node: 'c', title: 'C', after: ['a'] },
         ];
-        expect(places(nodes)).toEqual({ a: [24, 24, 280], b: [24, 136, 280], c: [376, 136, 280] });
-        const drawn = layout(nodes);
-        expect(drawn.width).toBe(680);
-        expect(drawn.finish).toEqual({ left: 24, top: 248, width: 632 });
-        expect(drawn.arrows.map((a) => a.label)).toEqual([
-            'От узла «A» к узлу «B»',
-            'От узла «A» к узлу «C»',
-            'От узла «B» к финишу',
-            'От узла «C» к финишу',
-        ]);
+        expect(rows(nodes)).toEqual(['a:0', 'b:1', 'c:0']);
+        expect(links(nodes)).toEqual(['a>c@0 ahead', 'b>finish@1 ahead', 'c>finish@0 ahead']);
     });
 
-    it('routes a long arrow down the gap between the columns', () => {
-        const nodes: RouteNode[] = [
+    it('gives no link to the finish from a node added beside another, but from one that builds on more', () => {
+        expect(links(MOCKUP).filter((link) => link.includes('finish'))).toEqual(['design>finish@0 ahead']);
+        const more: RouteNode[] = [
             { node: 'a', title: 'A' },
-            { node: 'b', title: 'B', after: ['a'] },
-            { node: 'c', title: 'C', after: ['b'] },
-            { node: 'x', title: 'X' },
-            { node: 'd', title: 'D', after: ['x', 'c'] },
-            { node: 'e', title: 'E', after: ['a'] },
+            { node: 'b', title: 'B' },
+            { node: 'c', title: 'C', after: ['a', 'b'], from: 'a' },
         ];
-        expect(places(nodes)).toMatchObject({ d: [376, 360, 280], e: [376, 136, 280] });
-        const drawn = layout(nodes);
-        // From X down the gap on the right of the column of D, back over it, down into it.
-        expect(drawn.arrows.find((a) => a.label === 'От узла «X» к узлу «D»')).toMatchObject({
-            d: 'M 4 0 L 4 24 L 156 24 L 156 248 L 4 248 L 4 267',
-        });
-        // A sink with a node under it in its column goes round it to the finish.
-        expect(drawn.arrows.find((a) => a.label === 'От узла «E» к финишу')).toMatchObject({ left: 512 });
-        expect(drawn.arrows.find((a) => a.label === 'От узла «D» к финишу')).toMatchObject({ d: 'M 4 0 L 4 43' });
+        expect(links(more)).toEqual(['a>c@0 added', 'b>c@1 ahead', 'c>finish@0 ahead']);
     });
 
-    it('goes down a column with nothing between in one line', () => {
-        const nodes: RouteNode[] = [
-            { node: 'a', title: 'A' },
-            { node: 'b', title: 'B', after: ['a'] },
-            { node: 'c', title: 'C', after: ['b'] },
-            { node: 'd', title: 'D', after: ['a', 'c'] },
-            { node: 'x', title: 'X' },
-            { node: 'y', title: 'Y', after: ['x'] },
-        ];
-        const drawn = layout(nodes);
-        expect(drawn.arrows.find((a) => a.label === 'От узла «A» к узлу «D»')).toMatchObject({
-            d: 'M 4 0 L 4 24 L 180 24 L 180 248 L 4 248 L 4 267',
-        });
-        // The finish of a node of another column, with no node under it: one line down.
-        expect(drawn.arrows.find((a) => a.label === 'От узла «Y» к финишу')).toMatchObject({
-            top: 200,
-            height: 271,
-            d: 'M 4 0 L 4 267',
-        });
-    });
-
-    it('draws a node added from another as a node of its own when it cannot stand beside it', () => {
-        const nodes: RouteNode[] = [
-            { node: 'a', title: 'A' },
-            { node: 'b', title: 'B', after: ['a'], from: 'a' },
-            { node: 'c', title: 'C', after: ['a'], from: 'a' },
-            { node: 'd', title: 'D', from: 'gone' },
-            { node: 'e', title: 'E', after: ['b'], from: 'b' },
-        ];
-        expect(places(nodes)).toEqual({
-            a: [316, 24, 280],
-            b: [24, 24, 220],
-            c: [316, 136, 280],
-            d: [668, 24, 280],
-            e: [668, 136, 280],
-        });
-        const drawn = layout(nodes);
-        expect(drawn.arrows.filter((a) => a.added).map((a) => a.label)).toEqual([
-            'От узла «A» к добавленному узлу «B»',
-            'От узла «A» к добавленному узлу «C»',
-            'От узла «B» к добавленному узлу «E»',
-        ]);
-        // A node beside another leads to the finish through it; one that builds on it stands in a
-        // main column, and leads to the finish itself.
-        expect(drawn.arrows.filter((a) => a.label.endsWith('финишу')).map((a) => a.label)).toEqual([
-            'От узла «C» к финишу',
-            'От узла «D» к финишу',
-            'От узла «E» к финишу',
-        ]);
-    });
-
-    it('puts what builds on a node added beside another in a main column, with its arrow to the finish', () => {
-        const nodes: RouteNode[] = [
-            { node: 'sync', title: 'sync' },
-            { node: 'cond', title: 'sync.Cond', after: ['sync'], from: 'sync' },
-            { node: 'use', title: 'Очередь на sync.Cond', after: ['cond'] },
-        ];
-        expect(places(nodes)).toEqual({ sync: [316, 24, 280], cond: [24, 24, 220], use: [316, 136, 280] });
-        expect(layout(nodes).arrows.map((a) => a.label)).toEqual([
-            'От узла «sync» к добавленному узлу «sync.Cond»',
-            'От узла «sync.Cond» к узлу «Очередь на sync.Cond»',
-            'От узла «Очередь на sync.Cond» к финишу',
-        ]);
-    });
-
-    it('draws the arrow of a node added from one it does not build on', () => {
+    it('links a node added from one it does not build on, dashed, beside its own links', () => {
         const nodes: RouteNode[] = [
             { node: 'a', title: 'A' },
             { node: 'b', title: 'B', after: ['a'] },
             { node: 'c', title: 'C', after: ['b'], from: 'a' },
         ];
-        const drawn = layout(nodes);
-        expect(places(nodes).c).toEqual([24, 248, 280]);
-        expect(drawn.arrows.find((a) => a.added)).toMatchObject({ label: 'От узла «A» к добавленному узлу «C»' });
+        expect(links(nodes)).toEqual(['a>b@0 ahead', 'a>c@1 added', 'b>c@0 ahead', 'c>finish@0 ahead']);
     });
 
-    it('places a node on the right of the one it builds on beside it', () => {
+    it('leaves out what names no node, the node itself, and what is named twice', () => {
         const nodes: RouteNode[] = [
             { node: 'a', title: 'A' },
-            { node: 'b', title: 'B' },
-            { node: 'a2', title: 'A2', after: ['a'] },
-            { node: 'c', title: 'C', after: ['b', 'a2'] },
+            { node: 'b', title: 'B', after: ['a', 'a', 'b', 'gone'], from: 'gone' },
         ];
-        expect(places(nodes).c).toEqual([376, 136, 280]);
-        expect(layout(nodes).arrows.find((a) => a.label === 'От узла «A2» к узлу «C»')).toMatchObject({
-            left: 304,
-            top: 164,
-            width: 71,
-            height: 8,
-            d: 'M 0 4 L 67 4',
-        });
+        expect(links(nodes)).toEqual(['a>b@0 ahead', 'b>finish@0 ahead']);
+        expect(tracks(nodes).rows.map((row) => row.kind)).toEqual(['ahead', 'added']);
     });
 
-    it('takes the nodes of a cycle in order rather than lose them', () => {
+    it('takes the nodes of a cycle in order rather than lose them, and draws every link down', () => {
         const nodes: RouteNode[] = [
             { node: 'a', title: 'A', after: ['b'] },
             { node: 'b', title: 'B', after: ['a'] },
         ];
-        expect(layout(nodes).boxes).toHaveLength(2);
+        const drawn = tracks(nodes);
+        expect(drawn.rows).toHaveLength(2);
+        expect(drawn.links.every((link) => link.to === null || link.to > link.from)).toBe(true);
+        expect(Number.isFinite(drawn.lanes)).toBe(true);
+    });
+
+    it('draws a node that comes to build on the one added from it, with no link against the order', () => {
+        // gradus refuses a cycle of afters, not one through from: a builds on x, which was added from a.
+        const nodes: RouteNode[] = [
+            { node: 'a', title: 'A', after: ['x'] },
+            { node: 'x', title: 'X', from: 'a' },
+        ];
+        expect(rows(nodes)).toEqual(['x:0', 'a:0']);
+        expect(links(nodes)).toEqual(['x>a@0 ahead', 'a>finish@0 ahead']);
+        expect(tracks(nodes).lanes).toBe(1);
+    });
+
+    it('links a node to the finish when only a node added beside it builds on it', () => {
+        expect(
+            links([
+                { node: 'a', title: 'A' },
+                { node: 'b', title: 'B', from: 'a' },
+            ]),
+        ).toEqual(['a>b@0 added', 'a>finish@1 ahead']);
+        expect(
+            links([
+                { node: 'a', title: 'A' },
+                { node: 'b', title: 'B', after: ['a'] },
+                { node: 'c', title: 'C', after: ['b'], from: 'b' },
+            ]),
+        ).toEqual(['a>b@0 ahead', 'b>c@0 added', 'b>finish@1 ahead']);
+    });
+
+    it('travels a track between nodes known, to the current one, and to the finish once it is confirmed', () => {
+        const nodes: RouteNode[] = [
+            { node: 'a', title: 'A', known: 'proven' },
+            { node: 'b', title: 'B', after: ['a'], known: 'judged' },
+            { node: 'c', title: 'C', after: ['b'], said: true, known: 'said' },
+            { node: 'd', title: 'D', after: ['c'] },
+        ];
+        expect(links(nodes)).toEqual(['a>b@0 done', 'b>c@0 done', 'c>d@0 ahead', 'd>finish@0 ahead']);
+        expect(links(nodes, 'd')).toEqual(['a>b@0 done', 'b>c@0 done', 'c>d@0 done', 'd>finish@0 ahead']);
+        expect(links(nodes.slice(0, 3), null, true)).toEqual(['a>b@0 done', 'b>c@0 done', 'c>finish@0 done']);
+        expect(links(nodes, null, true).at(-1)).toBe('d>finish@0 ahead');
+    });
+
+    it('draws an empty route with no track', () => {
+        expect(tracks([])).toEqual({ rows: [], links: [], lanes: 0 });
+    });
+});
+
+describe('measures', () => {
+    it('narrows the padding and the space between tracks on a narrow frame', () => {
+        expect(measures(1038)).toEqual({ pad: 24, step: 22 });
+        expect(measures(NARROW)).toEqual({ pad: 24, step: 22 });
+        expect(measures(NARROW - 1)).toEqual({ pad: 16, step: 16 });
+    });
+
+    it('puts the tracks from the left and the text past the last of them', () => {
+        const wide = measures(1038);
+        expect([0, 1, 2].map((lane) => laneX(lane, wide))).toEqual([36, 58, 80]);
+        expect(textLeft(3, wide)).toBe(110);
+        expect(textLeft(0, wide)).toBe(66);
+        expect(textLeft(3, measures(300))).toBe(90);
+    });
+});
+
+describe('paths', () => {
+    const wide = measures(1038);
+
+    it('runs a link down its track, curving out of a station and into another, and into the finish', () => {
+        const nodes: RouteNode[] = [
+            { node: 'a', title: 'A' },
+            { node: 'b', title: 'B', after: ['a'] },
+            { node: 'c', title: 'C', after: ['a'] },
+        ];
+        // a on track 0, then b on 0 and c on 1; the stations 16 below the tops of their rows.
+        expect(paths(tracks(nodes), wide, [24, 80, 136], 220)).toEqual([
+            'M 36 40 L 36 96',
+            'M 36 40 C 36 53 58 51 58 66 L 58 152',
+            'M 36 96 L 36 220',
+            'M 58 152 L 58 220',
+        ]);
+    });
+
+    it('curves into the track of the node it reaches when its own track is another', () => {
+        const nodes: RouteNode[] = [
+            { node: 'a', title: 'A' },
+            { node: 'b', title: 'B' },
+            { node: 'c', title: 'C', after: ['b', 'a'] },
+        ];
+        // c stands on track 0, a's: the link from b comes down track 1 and curves into it.
+        expect(paths(tracks(nodes), wide, [24, 80, 136], 220)).toEqual([
+            'M 36 40 L 36 152',
+            'M 58 96 L 58 126 C 58 141 36 139 36 152',
+            'M 36 152 L 36 220',
+        ]);
     });
 });
 
@@ -246,13 +307,13 @@ describe('kindOf', () => {
         expect(kindOf({ node: 'a', title: 'A' }, 'b')).toBe('ahead');
         expect(kindOf({ node: 'a', title: 'A' }, null)).toBe('ahead');
         expect(
-            layout(
+            tracks(
                 [
                     { node: 'a', title: 'A' },
                     { node: 'b', title: 'B', after: ['a'] },
                 ],
                 'b',
-            ).boxes.map((box) => box.kind),
+            ).rows.map((row) => row.kind),
         ).toEqual(['ahead', 'current']);
     });
 });

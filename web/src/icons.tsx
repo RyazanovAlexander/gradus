@@ -126,38 +126,21 @@ export function ForwardIcon() {
     );
 }
 
-/** A check: a node of the route the learner proved by a run. */
-export function ProvenIcon() {
+/** A flag: the finish of the route, not reached yet. */
+export function FlagIcon() {
     return (
-        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
-            <path d="M3 8.5 L6.5 12 L13 4.5" />
+        <svg aria-hidden="true" className="icon-flag" width="20" height="20" viewBox="0 0 24 24">
+            <path d="M5 21 V4 M5 4 H17 L14.5 8.5 L17 13 H5" />
         </svg>
     );
 }
 
-/** An eye: a node of the route whose solution the tutor checked by reading it. */
-export function EyeIcon() {
+/** A circle with a check: an ability the finish of the route leads to. */
+export function AbilityIcon() {
     return (
-        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
-            <path d="M1.5 8 C3.5 4.5 5.5 3.5 8 3.5 C10.5 3.5 12.5 4.5 14.5 8 C12.5 11.5 10.5 12.5 8 12.5 C5.5 12.5 3.5 11.5 1.5 8 Z M8 6 A2 2 0 1 0 8 10 A2 2 0 1 0 8 6 Z" />
-        </svg>
-    );
-}
-
-/** A speech bubble: a node of the route covered by the learner's words. */
-export function SaidIcon() {
-    return (
-        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
-            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
-        </svg>
-    );
-}
-
-/** A plus: a node of the route the tutor added from another. */
-export function AddedIcon() {
-    return (
-        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
-            <path d="M8 3 V13 M3 8 H13" />
+        <svg aria-hidden="true" className="icon-ability" width="18" height="18" viewBox="0 0 18 18">
+            <circle cx="9" cy="9" r="7.5" />
+            <path d="M5.8 9.2 L8 11.3 L12.3 6.9" />
         </svg>
     );
 }
@@ -225,16 +208,6 @@ export function MachinePointIcon() {
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
             <rect x="4" y="4.5" width="12" height="8" rx="1.5" />
             <path d="M2.5 15.5 H17.5" />
-        </svg>
-    );
-}
-
-/** A target: the current node of the route, the open lesson's, where the learner is. */
-export function CurrentIcon() {
-    return (
-        <svg aria-hidden="true" className="icon-node" width="18" height="18" viewBox="0 0 16 16">
-            <circle cx="8" cy="8" r="5.5" />
-            <circle cx="8" cy="8" r="1.5" />
         </svg>
     );
 }

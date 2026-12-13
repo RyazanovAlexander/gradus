@@ -82,6 +82,12 @@ and `Kit.dc.html`, the page of an open kit, a board of its own, which
 published screens' markup — the rail, the panel, the way back of the
 course's page, the cards, the chips. See "«Наборы»".
 
+The graph of the course's page, in `CourseHome.dc.html` and
+`FinishHome.dc.html`, was drawn anew on 2026-12-13, by entry 32: a node a
+row with the tracks between them on the left, the legend by the stations
+and the finish as a dark card, in the markup the published page gives, its
+tracks placed by the page's own rule. See "The course's page".
+
 The published files stay as published, but where a section above says they
 were redrawn. Three things in them are left over from earlier drafts and
 decide nothing:
@@ -285,47 +291,64 @@ among them, and the model's turn is what offers them: entry 29 of
 - The block «Вы остановились на уроке»: the lesson's name, the task in work
   and the button «Продолжить урок».
 - «Маршрут»: a line of counts, «Подтверждено делом: 3 · со слов: 1 · впереди:
-  2 узла и 2 крупные темы», a legend of the states and the graph.
+  2 узла и 2 крупные темы», a legend of the states, each by its station, and
+  the graph.
 
-The graph runs from top to bottom. Two chains of topics end in one finish:
+The graph runs from top to bottom, a node a row, as wide as the column; on
+the left of the rows, tracks join the nodes as a graph of commits draws its
+lines, each node a station on its track. Two chains of topics end in one
+finish:
 
 - «Горутины и планировщик» → «sync: Mutex, WaitGroup» → «Модель памяти и
   гонки данных» → «Проектирование под ограничения»;
 - «Каналы и select» → «context и отмена» → «Утечки горутин» → «Паттерны
   конкурентности»;
 - «Паттерны конкурентности» → «Проектирование под ограничения»;
-- both last topics → «Финиш: готов к собеседованию на Staff»;
-- «sync.Cond» stands beside «sync: Mutex, WaitGroup», which it was added
-  from.
+- «Проектирование под ограничения» → the finish;
+- «sync.Cond» was added from «sync: Mutex, WaitGroup»: a dashed blue track
+  leads to it, and none from it to the finish.
+
+A row comes after all its node builds on, by the longest way to it, and the
+rows of one step by the mean place of what they build on: «Горутины», «Каналы»,
+«sync», «context», «Модель памяти», «sync.Cond», «Утечки», «Паттерны»,
+«Проектирование», on three tracks. Each title is whole, and wraps on a
+narrow window; under it, what is known of the node, none for a node not
+begun. The tracks between nodes known, and to the current one, are amber;
+the rest grey. Under the rows, the finish: a dark card, a flag in a circle,
+«Финиш», «что вы будете уметь» and the three abilities of «Цель курса»,
+side by side. The page follows the window's width with no scroll to the
+side; the boards are drawn at 1440 px wide, the page whole, 1240 px high.
 
 The progress is counts, not a percentage: the far topics are not split into
 nodes yet, so a percentage would claim a precision the route does not have.
 
 ### The states of a node
 
-| On the node | In the legend | Look | What it says |
+| Under the title | In the legend | Station | What it says |
 |---|---|---|---|
-| подтверждено делом | подтверждено делом | filled amber `#F2B866`, a check | the learner did it, and it was checked |
-| со слов, не проверено | со слов, не проверено | a dashed amber border | the learner said so; nothing checked it |
-| вы здесь | текущий | an amber border of 3 px on `#2E2616` | the current node |
-| не начат | не начат | `#181B20` with a border `#6B7480` | a node ahead |
-| добавлен: найден пробел | добавлен по вопросу или пробелу | `#17202E` with a border `#8DB8FF`, a plus | the tutor added it after a question or a gap |
-| крупная тема | крупная тема | a dashed border `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
+| подтверждено делом | подтверждено делом | filled amber `#F2B866`, a dark check | the learner did it, and it was checked |
+| проверено на глаз | проверено на глаз | an amber ring, an eye | the tutor checked it by reading |
+| со слов, не проверено | со слов, не проверено | a dashed amber ring | the learner said so; nothing checked it |
+| вы здесь | текущий | a larger amber ring of 3 px on `#2E2616`, a halo that pulses; the row on `#2E2616` | the current node |
+| — | не начат | a grey ring `#8F98A4`; the title quieter, `#C5CBD3` | a node ahead |
+| добавлен | добавлен по вопросу или пробелу | a blue ring `#8DB8FF`, a plus; a dashed blue track from the node it was added from | the tutor added it after a question or a gap |
+| крупная тема | крупная тема | a dashed square `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
 
-The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
-Once the finish is confirmed it has a check, and no node is current: the
-node of an open lesson is drawn by what is known of it (entry 34,
-`FinishHome.dc.html`).
+The finish is a dark card, `#181B20`, a flag in a circle `#2E2616`, with
+the abilities of «Цель курса». Once the finish is confirmed the flag
+becomes a check on amber, and no node is current: the node of an open
+lesson is drawn by what is known of it (entry 34, `FinishHome.dc.html`).
+Until 2026-12-13 a node was a box of 64 px in a grid, its title cut, and
+the finish a light card: entry 32, "Decided since … by a remark".
 
 Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
 mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
 judging, not by running. How it is drawn is a departure agreed with the
 owner when the course's page is built: decided on 2026-12-08, entry 32 —
 with the verdict, which gives it; until then the legend is the mockup's.
-Drawn since, with the check's screen: the background of «не начат», a solid
-amber border `#F2B866` of 2 px — «со слов» has a dashed one, «подтверждено
-делом» a fill — and an eye; in the legend after «подтверждено делом», and in
-the counts «проверено на глаз: N» after «Подтверждено делом» while N is more
+Drawn since, with the check's screen, and by its station since 2026-12-13,
+in the table above; in the legend after «подтверждено делом», and in the
+counts «проверено на глаз: N» after «Подтверждено делом» while N is more
 than 0.
 
 ### A lesson — `Course.dc.html`
@@ -620,8 +643,9 @@ proposal again. No ready replies are drawn: the model offers them.
 lesson between lessons, «Урок закрыт», «Следующий урок», «Тьютор выберет его
 по маршруту» and «Продолжить урок» — the course stays open —; «Маршрут» with
 its counts, the legend with «проверено на глаз» and the graph in its states.
-No node is current. The node of the finish has a check. Under the graph, the
-card of the finish:
+No node is current. The finish of the graph has a check on amber, and the
+track to it from «Проектирование под ограничения», checked by eye, is
+amber. Under the graph, the card of the finish:
 
 - a check and «Финиш достигнут · 9 декабря 2026», in amber;
 - the heading, the finish of the goal: «Готов к собеседованию на Staff»;
@@ -664,10 +688,9 @@ finish's screen was built"), each to be reread and overturned:
   end, as in the chat; «Отправить» muted while the field is empty; with the
   finish confirmed, the date and the time of the comparison's run.
 - Departures of the page at the finish: those of the course's page — the
-  course's name, the goal's «зачем», a title cut at its end,
-  no arrow from «Паттерны конкурентности» to the finish, the finish with the
-  abilities one a line, its check kept —; the card's heading, its date and its
-  last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
+  course's name, the goal's «зачем» —; the card's heading, its date and its
+  last line, as above. The graph the board draws as gradus does, since
+  2026-12-13. Of «Мои курсы» at the finish: those of «Мои курсы» with
   courses, and the date.
 
 ### «Наборы» — `Kits.dc.html` and `Kit.dc.html`
@@ -806,7 +829,8 @@ under the pointer, while it had no screen, are gone with them.
 - Every target is at least 44 × 44 px, and every control is a real `button`,
   `a`, `input` or `textarea` with its label.
 - The screens are fluid, drawn at 1440 px wide. No narrower width was looked
-  at.
+  at, but for the graph of the course's page, chosen at every width of its
+  column (entry 32, 2026-12-13).
 
 The arrangement of the parts follows interfaces the owner showed as samples;
 the colours, the icon and the words are gradus's own.
@@ -901,6 +925,14 @@ kit's container of the points above, with the core in it, stays rejected.
   kit's picture, not its id; the picture of «Go» is the word «Go», bold,
   in the blue of the language, chosen from drawings on the tile itself.
   `Kits.dc.html` draws it; the kit's page shows none.
+- Decided on 2026-12-13, entry 32 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): the graph of the course's
+  page by lines — a node a row, its title whole, the tracks between the
+  nodes on the left, a station a node, the travelled ones amber —, as wide
+  as the column at any width of the window, with no scroll to the side; the
+  finish a dark card with a flag and the abilities in columns. Chosen from
+  drawings at the page's size, a control of its width on them.
+  `CourseHome.dc.html` and `FinishHome.dc.html` draw them.
 - Decided on 2026-12-13, entry 36 of
   [docs/DECISIONS.md](../../docs/DECISIONS.md), by a second remark: the
   kit's page draws its environment as a diagram of layers — the frames of

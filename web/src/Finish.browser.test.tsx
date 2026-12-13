@@ -327,8 +327,9 @@ describe('the course’s page at the finish', () => {
         );
         const counts = screen.getByRole('region', { name: 'Маршрут курса' });
         expect(counts.textContent).toContain('Подтверждено делом: 2');
-        // The finish of the graph has a check.
-        expect(document.querySelector('.course-finish svg')).not.toBeNull();
+        // The finish of the graph has a check on amber in place of its flag.
+        expect(document.querySelector('.course-finish-reached .icon-check')).not.toBeNull();
+        expect(document.querySelector('.course-finish .icon-flag')).toBeNull();
     });
 
     it('draws no node current at the finish: the open lesson’s is drawn by what is known of it', async () => {
@@ -351,6 +352,7 @@ describe('the course’s page at the finish', () => {
         render(<CoursePage id={course.id} readCourse={async () => course} readRoute={async () => route([])} />);
         await screen.findByRole('region', { name: 'Маршрут курса' });
         expect(screen.queryByRole('region', { name: 'Финиш курса' })).toBeNull();
-        expect(document.querySelector('.course-finish svg')).toBeNull();
+        expect(document.querySelector('.course-finish-reached')).toBeNull();
+        expect(document.querySelector('.course-finish .icon-flag')).not.toBeNull();
     });
 });

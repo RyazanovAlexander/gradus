@@ -2539,10 +2539,11 @@ built:**
   the learner first, then «добавлен», then a large topic. A node with `from`
   is «добавлен», not «добавлен: найден пробел» as the mockup has it: gradus
   does not know whether a gap or a question added it.
-- **The layout of the graph**, from top to bottom, in the mockup's grid: a
-  node stands in the column of the first node of its `after`, a row below
-  it; another it builds on, in the same row and the column beside, gives an
-  arrow from the side; one lower or farther puts the node a row below all it
+- **The layout of the graph** (superseded on 2026-12-13 by a remark of the
+  owner: below, after the frame of the lesson), from top to bottom, in the
+  mockup's grid: a node stands in the column of the first node of its
+  `after`, a row below it; another it builds on, in the same row and the
+  column beside, gives an arrow from the side; one lower or farther puts the node a row below all it
   builds on; a cell taken sends it to the next free column on the right. A
   node with `from`, which builds on nothing but it, stands beside it on the
   left, in a narrower column, the arrow dashed and blue. A long arrow goes
@@ -2550,9 +2551,9 @@ built:**
   mockup's graph the rule gives the mockup to the pixel. Rejected: rows by
   the longest path — «Проектирование под ограничения» would leave the row of
   «Паттерны конкурентности», where the mockup draws it.
-- **The finish** is a light card under the last row, across the main
-  columns: «Финиш: что вы будете уметь» and the abilities of the goal, one a
-  line. An arrow leads to it from each node no other builds on, but a node
+- **The finish** (superseded on 2026-12-13 by the same remark: below) is a
+  light card under the last row, across the main columns: «Финиш: что вы
+  будете уметь» and the abilities of the goal, one a line. An arrow leads to it from each node no other builds on, but a node
   added beside another. Rejected: an arrow from every such node — a long one
   from the node beside, past its column; no arrow to the finish at all — the
   mockup draws the chains ending in it. The mockup's arrow from a node
@@ -2884,6 +2885,63 @@ the IDE** — the IDE's explorer and terminal show the files and the
 learner's runs, the model's runs are in the verdict's card, and with no
 editor of the learner's own there is no path to copy: kept, they would
 repeat the IDE in a narrower main area.
+
+**Decided since by the owner, on 2026-12-13, by a remark** on the page of a
+course of twelve nodes: the graph in the mockup's grid ran 1384 px wide in a
+column of 1040 at most, so the frame scrolled to the side; a node was a box
+of 64 px with its title cut; and the finish was a light block of lines. The
+learner changes the size of the window, and the graph must fit it with no
+scroll to the side. The owner chose from drawings at the page's real size
+and in its colours, the course's own route on them, with a control of the
+column's width: a first round of four graphs and three finishes, and the
+graph by lines on the whole page halfway through a course.
+
+- **The graph by lines.** The nodes are rows of a list, from top to
+  bottom, each title whole and wrapped where it is long, under it what is
+  known of the node — none for a node not begun. On the left of the rows,
+  tracks join them as a graph of commits draws its lines: each node is a
+  station on its track. A row comes after all a node builds on: the rows go
+  by the longest way to them from a node that builds on nothing, and those
+  of one step by the mean place of what they build on, else in the order
+  the nodes were added. A node stands on the track of the leftmost link
+  that reaches it, or on the first free one; its links leave on its own
+  track first, then on the first free ones. The graph is as wide as the
+  page's column, and its rows are measured once drawn and again whenever
+  its frame changes its size, so the tracks follow the text; on a frame
+  narrower than 480 px the padding and the space between the tracks
+  narrow. Since the rows no longer stand in a grid, «rows by the longest
+  path», rejected above for the mockup's grid, is the rule.
+- **The stations** keep the states and their colours: «подтверждено делом»
+  filled amber with a check; «проверено на глаз» an amber ring with an eye;
+  «со слов» a dashed amber ring; the current node a larger amber ring with a
+  halo that pulses, where motion is not reduced, its row on `#2E2616` and
+  «вы здесь»; a node not begun a grey ring, its title quieter; «добавлен» a
+  blue ring with a plus, its link from the node it was added from a dashed
+  blue track; a large topic a dashed square. The legend draws each state by
+  its station. A track between two nodes known, or to the current node, is
+  travelled, in amber; the rest are grey.
+- **The finish** is the last station: a dark card under the rows, a flag in
+  a circle, «Финиш», «что вы будете уметь» and the abilities of the goal, a
+  hollow check before each, in columns as wide as they fit. A track leads
+  to it from each node no other builds on, a node added beside it not
+  counted, but from such a node, added from another and building on
+  nothing else, as before. A link that would run up is not drawn: gradus
+  refuses a cycle of `after`s, not one through `from`, so a node may come
+  to build on the one added from it, and then its `from` is left out. With no goal it says «Финиш»
+  alone. Once the finish is confirmed (entry 34) the flag becomes a check
+  on amber, and the track to it from a node known is travelled.
+- **A screen reader** reads the rows as an ordered list and each link by
+  its words, as before: «От узла «…» к узлу «…»», «… к финишу».
+
+Rejected: **the mockup's grid, scrolled to the side** — the remark itself;
+**the grid scaled to the column** — the text shrinks with it, to nothing on
+a narrow window; **rows of nodes in columns, the links in channels
+between them** — a narrow window needs another drawing all the same, and
+the channels cross; **steps with no lines, the links lit under the
+pointer** — the route's shape is not seen at rest; **one column with the
+links as arcs on the left** — the arcs of a long route stack into a wide
+fan; **a light finish** — the block the remark was on, tidied; **a finish
+folded into one line** — what the course is for hides behind a click.
 
 ## 33. The context of a long course and the date of a node — Accepted
 
@@ -3231,7 +3289,8 @@ was never split.
     what is known of it, as any other;
   - on the course's page, the card of the finish under the graph says it
     is reached and when, with the abilities of the goal, the same counts
-    and the same nodes; the graph keeps its states;
+    and the same nodes; the graph keeps its states, and its finish has a
+    check (since 2026-12-13, on amber in place of the flag: entry 32);
   - in «Мои курсы», a card's second line says the finish is reached, but
     with a lesson open, when it says «Вы здесь: «…»» as before (entry 32):
     where the learner is now matters more than what was reached.

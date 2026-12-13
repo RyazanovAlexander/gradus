@@ -1,8 +1,9 @@
 // The course's page in Chromium, in the frame of the screens: the way back, the name and the goal,
 // the way to the chat, the block of the lesson in each of its states and the action that continues
-// the lesson, and the route — its counts, its legend and its graph, each node and arrow where
-// graph.ts puts it, with the look of draft/mockup/CourseHome.dc.html; and what it says when the
-// course is not there, cannot be read or has no route. The server is the test's own.
+// the lesson, and the route — its counts, its legend and its graph, each node a row and each link a
+// track where graph.ts puts it, with the look of draft/mockup/CourseHome.dc.html, at any width with
+// no scroll to the side; and what it says when the course is not there, cannot be read or has no
+// route. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -84,8 +85,33 @@ const renderPage = ({
         </Frame>,
     );
 
-/** The node of the graph with the title. */
-const node = (title: string) => screen.getByTitle(title);
+/** The row of the graph with the title. */
+const node = (title: string) => screen.getByText(title, { selector: '.course-row-title' }).closest('li') as HTMLElement;
+
+/** The graph's frame. */
+const graph = () => document.querySelector('.course-graph') as HTMLElement;
+
+/** The station of the row at the index, in the frame. */
+const station = (i: number) => graph().querySelectorAll('svg[aria-hidden="true"] > g')[i] as SVGGElement;
+
+/** Where an element stands in the graph's frame: its left and top edges, its width and its height. */
+const at = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    const origin = graph().getBoundingClientRect();
+    return [box.left - origin.left, box.top - origin.top, box.width, box.height];
+};
+
+/** The middle of an element in the graph's frame. */
+const middle = (element: Element) => {
+    const [left = 0, top = 0, width = 0, height = 0] = at(element);
+    return [left + width / 2, top + height / 2];
+};
+
+/** Nothing of the page or of its graph scrolls to the side. */
+const noScroll = () => {
+    expect(graph().scrollWidth).toBeLessThanOrEqual(graph().clientWidth);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+};
 
 describe('CoursePage in the browser', () => {
     it('shows the course’s name, its goal, the way back and the way to its chat', async () => {
@@ -192,14 +218,11 @@ describe('CoursePage in the browser', () => {
         expect(ask).not.toHaveBeenCalled();
         const here = node('sync: Mutex, WaitGroup');
         expect(here.textContent).toBe('sync: Mutex, WaitGroupвы здесь');
-        const drawn = getComputedStyle(here);
-        expect([drawn.backgroundColor, drawn.borderTopWidth, drawn.borderTopColor]).toEqual([
-            'rgb(46, 38, 22)',
-            '3px',
-            'rgb(242, 184, 102)',
-        ]);
-        expect(here.querySelector('svg circle')).not.toBeNull();
+        expect(getComputedStyle(here).backgroundColor).toBe('rgb(46, 38, 22)');
         expect(getComputedStyle(within(here).getByText('вы здесь')).color).toBe('rgb(242, 184, 102)');
+        // Its station is the large one with a halo, in the second row.
+        expect(station(1).querySelector('.course-station-halo')?.getAttribute('r')).toBe('16');
+        expect(graph().querySelectorAll('.course-station-halo')).toHaveLength(1);
         expect(
             screen.getByText('Подтверждено делом: 0 · со слов: 0 · впереди: 2 узла и 1 крупная тема'),
         ).not.toBeNull();
@@ -231,13 +254,14 @@ describe('CoursePage in the browser', () => {
             'добавлен по вопросу или пробелу',
             'крупная тема',
         ]);
-        const swatch = (i: number) => getComputedStyle(legend.children[i]?.firstElementChild as HTMLElement);
-        expect(swatch(0).backgroundColor).toBe('rgb(242, 184, 102)');
-        expect([swatch(1).backgroundColor, swatch(1).borderTopStyle, swatch(1).borderTopColor]).toEqual([
-            'rgb(24, 27, 32)',
-            'solid',
-            'rgb(242, 184, 102)',
-        ]);
+        // Each state with the station the graph draws it with, with no halo.
+        const drawn = (i: number) => legend.children[i]?.firstElementChild as SVGSVGElement;
+        expect(drawn(0).querySelector('circle')?.getAttribute('fill')).toBe('#f2b866');
+        expect(drawn(1).querySelector('path')?.getAttribute('d')).toBe('M -5 0 Q 0 -4.5 5 0 Q 0 4.5 -5 0 Z');
+        expect(drawn(2).querySelector('circle')?.getAttribute('stroke-dasharray')).toBe('3.2 2.6');
+        expect(drawn(3).querySelectorAll('circle')).toHaveLength(2);
+        expect(drawn(6).querySelector('rect')).not.toBeNull();
+        expect(legend.querySelector('.course-station-halo')).toBeNull();
     });
 
     it('draws what verdicts made known of the nodes, and counts the nodes checked by eye only when there are any', async () => {
@@ -248,29 +272,21 @@ describe('CoursePage in the browser', () => {
                   ? { ...node, known: 'judged' }
                   : node;
         renderPage({ readRoute: async () => ({ ...route, nodes: route.nodes.map(known) }) });
-        await screen.findByTitle('sync.Cond');
+        await screen.findByText('sync.Cond');
         expect(
             screen.getByText(
                 'Подтверждено делом: 1 · проверено на глаз: 1 · со слов: 0 · впереди: 1 узел и 1 крупная тема',
             ),
         ).not.toBeNull();
-        const proven = node('Горутины и планировщик');
-        expect(proven.textContent).toBe('Горутины и планировщикподтверждено делом');
-        const look = getComputedStyle(proven);
-        expect([look.backgroundColor, look.color]).toEqual(['rgb(242, 184, 102)', 'rgb(15, 17, 20)']);
-        expect(getComputedStyle(within(proven).getByText('подтверждено делом')).color).toBe('rgb(15, 17, 20)');
-        expect(proven.querySelector('svg path')?.getAttribute('d')).toBe('M3 8.5 L6.5 12 L13 4.5');
-        const judged = node('sync: Mutex, WaitGroup');
-        expect(judged.textContent).toBe('sync: Mutex, WaitGroupпроверено на глаз');
-        const eye = getComputedStyle(judged);
-        expect([eye.backgroundColor, eye.borderTopStyle, eye.borderTopWidth, eye.borderTopColor]).toEqual([
-            'rgb(24, 27, 32)',
-            'solid',
-            '2px',
-            'rgb(242, 184, 102)',
-        ]);
-        expect(getComputedStyle(within(judged).getByText('проверено на глаз')).color).toBe('rgb(242, 184, 102)');
-        expect(judged.querySelector('svg')).not.toBeNull();
+        expect(node('Горутины и планировщик').textContent).toBe('Горутины и планировщикподтверждено делом');
+        expect(station(0).querySelector('path')?.getAttribute('d')).toBe('M -4 0 L -1 3 L 4.5 -3');
+        expect(node('sync: Mutex, WaitGroup').textContent).toBe('sync: Mutex, WaitGroupпроверено на глаз');
+        expect(station(1).querySelector('path')?.getAttribute('d')).toBe('M -5 0 Q 0 -4.5 5 0 Q 0 4.5 -5 0 Z');
+        // The track between them is travelled, in amber; the one on to the large topic is not.
+        const track = (name: string) =>
+            getComputedStyle(screen.getByRole('img', { name }).querySelector('path') as SVGPathElement).stroke;
+        expect(track('От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»')).toBe('rgb(242, 184, 102)');
+        expect(track(`От узла «sync: Mutex, WaitGroup» к теме «${route.nodes[2]?.title}»`)).toBe('rgb(74, 82, 94)');
 
         // None checked by eye: the line is the mockup's.
         cleanup();
@@ -285,59 +301,95 @@ describe('CoursePage in the browser', () => {
         ).not.toBeNull();
     });
 
-    it('draws each node where the route puts it, in the look of its kind', async () => {
+    it('draws each node in its row, its title whole, its station on its track beside it', async () => {
         renderPage();
-        await screen.findByTitle('sync.Cond');
-        const graph = node('Горутины и планировщик').parentElement as HTMLElement;
-        const at = (element: HTMLElement) => {
-            const box = element.getBoundingClientRect();
-            const origin = graph.getBoundingClientRect();
-            return [box.left - origin.left, box.top - origin.top, box.width, box.height];
-        };
-        expect(at(node('Горутины и планировщик'))).toEqual([316, 24, 280, 64]);
-        expect(at(node('sync: Mutex, WaitGroup'))).toEqual([316, 136, 280, 64]);
-        expect(at(node('sync.Cond'))).toEqual([24, 136, 220, 64]);
-        expect(graph.getBoundingClientRect().width).toBe(620);
-
-        expect(within(node('Горутины и планировщик')).getByText('не начат')).not.toBeNull();
-        const said = node('sync: Mutex, WaitGroup');
-        expect(within(said).getByText('со слов, не проверено')).not.toBeNull();
-        expect(getComputedStyle(said).borderStyle).toBe('dashed');
-        expect(said.querySelector('svg')).not.toBeNull();
-        const added = node('sync.Cond');
-        expect(within(added).getByText('добавлен')).not.toBeNull();
-        expect(getComputedStyle(added).backgroundColor).toBe('rgb(23, 32, 46)');
-
-        // A title too long for its node is cut at its end, on one line.
-        const area = node(route.nodes[2]?.title ?? '');
-        expect(within(area).getByText('крупная тема')).not.toBeNull();
-        const text = area.querySelector('.course-node-text') as HTMLElement;
-        expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-        expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
-        expect(area.getBoundingClientRect().height).toBe(64);
+        await screen.findByText('sync.Cond');
+        expect([...graph().querySelectorAll('ol > li')].map((row) => row.textContent)).toEqual([
+            'Горутины и планировщик',
+            'sync: Mutex, WaitGroupсо слов, не проверено',
+            `${route.nodes[2]?.title}крупная тема`,
+            'sync.Condдобавлен',
+        ]);
+        // A node not begun has no words under its title, and its title is quieter.
+        const ahead = node('Горутины и планировщик');
+        expect(getComputedStyle(ahead.firstElementChild as HTMLElement).color).toBe('rgb(197, 203, 211)');
+        expect(at(ahead)).toEqual([79, 25, 936, 32]);
+        expect(getComputedStyle(within(node('sync.Cond')).getByText('добавлен')).color).toBe('rgb(141, 184, 255)');
+        // Each station on its track, level with the first line of its row: the added node on the second.
+        const rows = [...graph().querySelectorAll('ol > li')];
+        rows.forEach((row, i) => {
+            expect(middle(station(i))[1]).toBeCloseTo((at(row)[1] ?? 0) + 16, 0);
+        });
+        expect(middle(station(0))[0]).toBeCloseTo(37, 0);
+        expect(middle(station(3))[0]).toBeCloseTo(59, 0);
+        // The title is whole, never cut.
+        const title = node(route.nodes[2]?.title ?? '').firstElementChild as HTMLElement;
+        expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+        noScroll();
     });
 
-    it('draws the arrows, each named for a screen reader, and the finish with its abilities', async () => {
+    it('draws the tracks, each named for a screen reader, and the finish with its abilities', async () => {
         renderPage();
-        await screen.findByTitle('sync.Cond');
-        expect(screen.getAllByRole('img').map((arrow) => arrow.getAttribute('aria-label'))).toEqual([
+        await screen.findByText('sync.Cond');
+        // Those ahead first, the added one over them.
+        expect(screen.getAllByRole('img').map((track) => track.getAttribute('aria-label'))).toEqual([
             'От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»',
             'От узла «sync: Mutex, WaitGroup» к теме «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании»',
-            'От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»',
             'От темы «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании» к финишу',
+            'От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»',
         ]);
-        const added = screen.getByRole('img', { name: /к добавленному узлу/ });
-        expect(getComputedStyle(added).strokeDasharray).toBe('6px, 6px');
-        const finish = screen.getByText('Финиш: что вы будете уметь').closest('.course-finish') as HTMLElement;
-        expect(finish.textContent).toBe(`Финиш: что вы будете уметь${route.goal?.finish.join('') ?? ''}`);
-        // The title and each ability on a line of their own.
-        const tops = [...finish.querySelectorAll('.course-finish-ability')].map(
-            (line) => line.getBoundingClientRect().top,
+        const added = screen.getByRole('img', { name: /к добавленному узлу/ }).querySelector('path') as SVGPathElement;
+        expect([getComputedStyle(added).stroke, getComputedStyle(added).strokeDasharray]).toEqual([
+            'rgb(141, 184, 255)',
+            '6px, 6px',
+        ]);
+        // The track to the finish ends at its top, inside the frame's border, as the tracks are drawn.
+        const finish = graph().querySelector('.course-finish') as HTMLElement;
+        const toFinish = screen.getByRole('img', { name: /к финишу/ }).querySelector('path') as SVGPathElement;
+        expect(toFinish.getAttribute('d')).toMatch(new RegExp(` ${(at(finish)[1] ?? 0) - 1}$`));
+
+        expect(within(finish).getByRole('heading', { level: 3, name: 'Финиш' })).not.toBeNull();
+        expect(within(finish).getByText('что вы будете уметь')).not.toBeNull();
+        expect(finish.querySelector('.icon-flag')).not.toBeNull();
+        const abilities = [...finish.querySelectorAll('li')];
+        expect(abilities.map((ability) => ability.textContent)).toEqual(route.goal?.finish);
+        // Side by side, in columns, on a wide page.
+        expect(new Set(abilities.map((ability) => ability.getBoundingClientRect().top)).size).toBe(1);
+        expect(at(finish)[2]).toBe(graph().clientWidth - 48);
+    });
+
+    it('fits the graph into the column at any width, and draws the tracks anew when it changes', async () => {
+        renderPage();
+        await screen.findByText('sync.Cond');
+        noScroll();
+        const long = node(route.nodes[2]?.title ?? '');
+        const toFinish = () =>
+            screen
+                .getByRole('img', { name: /к финишу/ })
+                .querySelector('path')
+                ?.getAttribute('d');
+        const wide = toFinish();
+        expect(long.getBoundingClientRect().height).toBe(49);
+
+        // Narrow: the long title runs on several lines, the rows below move down, and so do the
+        // tracks; the padding and the space between the tracks narrow too.
+        await page.viewport(400, 900);
+        await vi.waitFor(() => expect(toFinish()).not.toBe(wide));
+        noScroll();
+        expect(long.getBoundingClientRect().height).toBeGreaterThan(49);
+        expect(middle(station(0))[0]).toBeCloseTo(29, 0);
+        const rows = [...graph().querySelectorAll('ol > li')];
+        rows.forEach((row, i) => {
+            expect(middle(station(i))[1]).toBeCloseTo((at(row)[1] ?? 0) + 16, 0);
+        });
+        // The abilities of the finish one under another.
+        const abilities = [...graph().querySelectorAll('.course-finish li')].map(
+            (li) => li.getBoundingClientRect().top,
         );
-        expect(tops).toHaveLength(3);
-        expect(tops.every((top, i) => i === 0 || top > (tops[i - 1] ?? 0))).toBe(true);
-        expect(finish.getBoundingClientRect().height).toBeGreaterThan(72);
-        expect(finish.getBoundingClientRect().width).toBe(280);
+        expect(new Set(abilities).size).toBe(3);
+
+        await page.viewport(1440, 1060);
+        await vi.waitFor(() => expect(toFinish()).toBe(wide));
     });
 
     it('opens the chat when the course has no route', async () => {
@@ -378,8 +430,11 @@ describe('CoursePage in the browser', () => {
                 proposals: [],
             }),
         });
-        const finish = (await screen.findByText('Финиш: что вы будете уметь')).closest('.course-finish') as HTMLElement;
-        expect(finish.textContent).toBe('Финиш: что вы будете уметь');
+        const finish = (await screen.findByRole('heading', { level: 3, name: 'Финиш' })).closest(
+            '.course-finish',
+        ) as HTMLElement;
+        expect(finish.textContent).toBe('Финиш');
+        expect(finish.querySelector('ul')).toBeNull();
         expect(screen.queryByText(/^Цель:/)).toBeNull();
     });
 

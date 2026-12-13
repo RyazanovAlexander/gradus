@@ -410,7 +410,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
     assert.equal(steps(CHAT.departures).length, 3);
-    assert.equal(steps(PAGE.departures).length, 6);
+    assert.equal(steps(PAGE.departures).length, 3);
     assert.equal(steps(LESSON.departures).length, 3);
     assert.equal(steps(NO_IMAGE.departures).length, 2);
     assert.equal(steps(BUILDING.departures).length, 3);
@@ -418,7 +418,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
-    assert.equal(steps(FINISH_PAGE.departures).length, 6);
+    assert.equal(steps(FINISH_PAGE.departures).length, 5);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -745,7 +745,7 @@ test('with gradus', withGradus, async (t) => {
     await t.test('a changed look of gradus fails the comparison', async () => {
         assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
         assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
-        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
+        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-row { padding-left: 11px; }' }));
         assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
         assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
         assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-head { padding-left: 17px; }' }));

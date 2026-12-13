@@ -51,7 +51,7 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
 
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
- * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
+ * two chains of topics, the far ones large, and «sync.Cond» added from «sync: Mutex, WaitGroup». What
  * the learner said of «sync: Mutex, WaitGroup» marks it as known from the learner's words; the
  * nodes the mockup draws as proven by a run are so once their lessons are checked by a run
  * (PROVEN), and the lesson's node is where the learner is.

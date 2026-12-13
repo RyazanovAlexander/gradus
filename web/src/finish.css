@@ -44,7 +44,7 @@
     color: var(--text-secondary);
 }
 
-/* The swatch of a node's state, as the legend of the course's page draws it. */
+/* The swatch of a node's state, as the boards of the finish draw it. */
 .finish-swatch {
     width: 22px;
     height: 14px;

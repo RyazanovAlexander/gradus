@@ -356,17 +356,15 @@ const say = (selector, text) => async (page) => {
  * conversation the chat had, once its goal is confirmed, the tutor has built the mockup's route and
  * opened the mockup's lesson, whose node is where the learner is.
  *
- * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: the
- * course's name the subject of the goal; the goal its why as it is; the link to the chat with the tutor under it; checked by reading in
- * the legend after proven by a run — a state the mockup does not draw —; a title too long for its
- * node cut at its end, on one line — the mockup's fit in its font, Inter, and two of them not in
- * the system's —; the mark of a node added from another; no arrow to the finish from a node another
- * builds on; the finish with the abilities of the goal, one a line.
+ * Its departures (DECISIONS.md, entries 26 and 32), each a step over the mockup: the course's name
+ * the subject of the goal; the goal its why as it is; the link to the chat with the tutor under it.
+ * The route — the legend, the graph in rows with its tracks, and the finish with the abilities of
+ * the goal — the board draws as gradus does, since the owner's remark of 2026-12-13.
  */
 export const PAGE = {
     name: 'the course’s page',
     mockup: 'CourseHome.dc.html',
-    viewport: { width: 1440, height: 1060 },
+    viewport: { width: 1440, height: 1240 },
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
         await page.getByRole('region', { name: 'Маршрут курса' }).waitFor();
@@ -393,7 +391,7 @@ PAGE.departures = pageDepartures('the page');
 /**
  * The departures of the course's page seen in the state `seen` (DECISIONS.md, entries 26 and 32);
  * `finished`, those of the page at its finish, whose mockup draws the link to the chat with the
- * tutor, checked by reading in the legend and no node added from another.
+ * tutor. The route — its legend, its graph and its finish — the boards draw as gradus does.
  */
 function pageDepartures(seen, finished = false) {
     const all = [
@@ -421,82 +419,8 @@ function pageDepartures(seen, finished = false) {
                 });
             },
         },
-        {
-            name: '«проверено на глаз» in the legend after «подтверждено делом»',
-            seen,
-            step: async (page) => {
-                // The legend's, the first: the nodes' come after it.
-                await page
-                    .getByText('подтверждено делом', { exact: true })
-                    .first()
-                    .evaluate((text) => {
-                        const item = text.parentElement;
-                        const judged = item.cloneNode(true);
-                        judged.lastElementChild.textContent = 'проверено на глаз';
-                        const swatch = judged.firstElementChild;
-                        swatch.style.background = '#181B20';
-                        swatch.style.border = '2px solid #F2B866';
-                        item.after(judged);
-                    });
-            },
-        },
-        {
-            name: 'a title too long for its node cut at its end, on one line',
-            seen,
-            css: 'section[aria-label="Маршрут курса"] div[style*="position: absolute"] > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }',
-        },
-        {
-            name: '«добавлен» on a node added from another',
-            seen,
-            step: async (page) => {
-                await page.getByText('добавлен: найден пробел', { exact: true }).evaluate((state) => {
-                    state.textContent = 'добавлен';
-                });
-            },
-        },
-        {
-            name: 'no arrow to the finish from a node another builds on',
-            seen,
-            css: 'svg[aria-label="От темы «Паттерны конкурентности» к финишу"] { display: none !important; }',
-        },
-        {
-            name: 'the finish with the abilities of the goal, one a line',
-            seen,
-            step: async (page, finish) => {
-                await page.getByText(/^Финиш: /).evaluate((title, abilities) => {
-                    const card = title.closest('div');
-                    const graph = card.parentElement;
-                    graph.style.height = 'auto';
-                    graph.style.boxSizing = 'border-box';
-                    graph.style.padding = `${card.style.top} 24px 24px ${card.style.left}`;
-                    card.style.position = 'static';
-                    card.style.width = 'auto';
-                    card.style.height = 'auto';
-                    card.style.minHeight = '72px';
-                    const text = document.createElement('span');
-                    const heading = document.createElement('b');
-                    heading.style.fontSize = '16px';
-                    heading.textContent = 'Финиш: что вы будете уметь';
-                    text.append(heading);
-                    for (const ability of abilities) {
-                        const line = document.createElement('span');
-                        const said = document.createElement('span');
-                        said.style.fontSize = '13px';
-                        said.textContent = ability;
-                        line.append(document.createElement('br'), said);
-                        text.append(line);
-                    }
-                    card.replaceChildren(...card.querySelectorAll(':scope > svg'), text);
-                }, finish);
-            },
-            arg: GOAL.finish,
-        },
     ];
-    const drawn = [
-        '«Чат с тьютором» under the goal',
-        '«проверено на глаз» in the legend after «подтверждено делом»',
-        '«добавлен» on a node added from another',
-    ];
+    const drawn = ['«Чат с тьютором» under the goal'];
     return finished ? all.filter((departure) => !drawn.includes(departure.name)) : all;
 }
 
@@ -1378,17 +1302,15 @@ FINISHED_CHAT.departures.push(
  * The course's page at its finish, draft/mockup/FinishHome.dc.html, against the page of the course
  * whose finish the chat confirmed.
  *
- * Its departures (DECISIONS.md, entries 26 and 34), each a style or a step over the mockup: those of
- * the course's page — the course's name the subject of the goal,
- * the goal its why as it is, a title too long for its node cut at its end, no arrow to the finish
- * from a node another builds on, the finish with the abilities of the goal, one a line, its check
- * kept —; and of the card of the finish: its heading the goal's why as it is, the date of the
- * comparison's run, and its last line with nothing of what the goal was for.
+ * Its departures (DECISIONS.md, entries 26 and 34), each a step over the mockup: those of the
+ * course's page — the course's name the subject of the goal, the goal its why as it is —; and of the
+ * card of the finish: its heading the goal's why as it is, the date of the comparison's run, and its
+ * last line with nothing of what the goal was for.
  */
 export const FINISH_PAGE = {
     name: 'the course’s page at its finish',
     mockup: 'FinishHome.dc.html',
-    viewport: { width: 1440, height: 1440 },
+    viewport: { width: 1440, height: 1640 },
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
         await page.getByRole('region', { name: 'Финиш курса' }).waitFor();
