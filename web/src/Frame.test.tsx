@@ -56,12 +56,24 @@ describe('Frame', () => {
         expect(lit({ kind: 'start' })).toBe(false);
     });
 
-    it('shows «Наборы» as a button marked unavailable, which leads nowhere', () => {
-        const kits = named(markup(), 'button', 'Наборы');
-        expect(kits).toContain('type="button"');
-        expect(kits).toContain('aria-disabled="true"');
-        expect(kits).not.toContain(' disabled');
-        expect(kits).not.toContain('href=');
+    it('leads by «Наборы» to the kits, the current page on the kits alone', () => {
+        const kits = named(markup(), 'a', 'Наборы');
+        expect(kits).toContain('href="/kits"');
+        expect(kits).not.toContain('aria-disabled');
+        expect(kits).not.toContain('aria-current');
+        expect(named(markup({ kind: 'kits' }), 'a', 'Наборы')).toContain('aria-current="page"');
+        expect(named(markup({ kind: 'kit', id: 'go' }), 'a', 'Наборы')).not.toContain('aria-current');
+        expect(named(markup({ kind: 'kits' }), 'a', 'Мои курсы')).not.toContain('aria-current');
+    });
+
+    it('lights «Наборы» on the kits and on a kit’s page, and on no other screen', () => {
+        const lit = (screen: Screen) => named(markup(screen), 'a', 'Наборы').includes('rail-button active');
+        expect(lit({ kind: 'kits' })).toBe(true);
+        expect(lit({ kind: 'kit', id: 'go' })).toBe(true);
+        expect(lit({ kind: 'courses' })).toBe(false);
+        expect(lit({ kind: 'course', id: 'a' })).toBe(false);
+        expect(lit({ kind: 'start' })).toBe(false);
+        expect(named(markup({ kind: 'kits' }), 'a', 'Мои курсы')).not.toContain('rail-button active');
     });
 
     it('hides every icon from a screen reader', () => {
@@ -76,6 +88,6 @@ describe('Frame', () => {
     it('takes nothing from another address in its markup, and links only to gradus’s own pages', () => {
         const html = markup();
         expect(html).not.toMatch(/(?:https?:)?\/\/|\ssrc=/);
-        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"']);
+        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"', 'href="/kits"']);
     });
 });

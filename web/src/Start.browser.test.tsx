@@ -234,7 +234,7 @@ describe('Start in the browser', () => {
         const order = [
             screen.getByRole('button', { name: 'Открыть панель' }),
             screen.getByRole('link', { name: 'Мои курсы' }),
-            screen.getByRole('button', { name: 'Наборы' }),
+            screen.getByRole('link', { name: 'Наборы' }),
             field(),
             send(),
             ...examples.map(({ label }) => example(label)),
@@ -325,6 +325,7 @@ describe('Start in the browser', () => {
         expect(container.querySelector('[src]')).toBeNull();
         expect([...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'))).toEqual([
             '/courses',
+            '/kits',
         ]);
     });
 });

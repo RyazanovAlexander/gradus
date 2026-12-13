@@ -1,6 +1,7 @@
 // The icons of the frame, of the start screen, of the chat, of the course's page, of the list of
-// the courses and of the states of the IDE, drawn as in the mockup, draft/mockup/. Each is hidden
-// from a screen reader: the control that holds it, or the heading beside it, has the name.
+// the courses, of the states of the IDE and of the page of a kit, drawn as in the mockup,
+// draft/mockup/. Each is hidden from a screen reader: the control that holds it, or the heading or
+// the text beside it, has the name.
 
 /** The icon of gradus: three amber steps. */
 export function LogoIcon() {
@@ -80,7 +81,7 @@ export function ExampleIcon() {
     );
 }
 
-/** A check: an answer sent. */
+/** A check: an answer sent, or the image of a kit built. */
 export function CheckIcon() {
     return (
         <svg aria-hidden="true" className="icon-check" width="16" height="16" viewBox="0 0 16 16">
@@ -89,7 +90,7 @@ export function CheckIcon() {
     );
 }
 
-/** A chevron to the left: the way back to the list of the courses. */
+/** A chevron to the left: the way back to the list of the courses, or to the kits. */
 export function BackIcon() {
     return (
         <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">

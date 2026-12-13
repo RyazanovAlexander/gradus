@@ -4,9 +4,10 @@
 // conversation had with the tutor of tutor.mjs, the course's page against
 // draft/mockup/CourseHome.dc.html, its route built by the same tutor, the list of the courses with
 // courses against draft/mockup/CourseList.dc.html, the lesson against draft/mockup/Lesson.dc.html,
-// opened by the same tutor, and with each state of its IDE against the board that draws it, and the
-// finish against the boards of the finish. The check of `just ci-web-mockup`. GRADUS names the
-// binary to compare, which the recipe builds.
+// opened by the same tutor, and with each state of its IDE against the board that draws it, the
+// finish against the boards of the finish, and the kits and the page of a kit, its image built and
+// not, against draft/mockup/Kits.dc.html and Kit.dc.html. The check of `just ci-web-mockup`. GRADUS
+// names the binary to compare, which the recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
 // screen makes is not seen on another. A screen that resets its gradus has it reset before each

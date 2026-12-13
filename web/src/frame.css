@@ -237,14 +237,3 @@ body {
     background: var(--hover);
     font-weight: 600;
 }
-
-/*
- * An item whose screen is not there yet: the secondary colour, no highlight under the pointer and
- * the plain cursor. It keeps the focus and its tooltip.
- */
-.rail-button[aria-disabled="true"],
-.panel-item[aria-disabled="true"] {
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: default;
-}

@@ -1045,6 +1045,15 @@ Dockerfile, where the boards of the build draw nine; and the board's
 workbench laid out a whole number of pixels wide, as the page of a frame
 is.
 
+**Ended since, on 2026-12-13, by the screens of entry 36**: «Наборы» on the
+rail and in the panel is a link to the page of the kits, lit as the boards
+light it, so the departures that drew it in the secondary colour with no
+highlight, on every screen above, are gone. «Наборы» and the page of a kit
+are compared with `Kits.dc.html` and `Kit.dc.html`, with no departure; the
+page of a kit whose image is not built, which no board draws, against
+`Kit.dc.html` with its chip drawn in the words of the mockup's README
+([draft/mockup/README.md](../draft/mockup/README.md), "«Наборы»").
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of

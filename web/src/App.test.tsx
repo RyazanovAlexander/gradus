@@ -34,6 +34,20 @@ describe('App', () => {
         expect(html).not.toContain('start-title');
     });
 
+    it('opens the kits at their path, in the frame, «Наборы» the current page', () => {
+        const html = renderToStaticMarkup(<App path="/kits" />);
+        expect(html).toContain('<main class="kits">');
+        expect(html).toContain('<a href="/kits" class="rail-button active" aria-label="Наборы" aria-current="page">');
+        expect(html).not.toContain('start-title');
+    });
+
+    it('opens the page of a kit at its path, in the frame', () => {
+        const html = renderToStaticMarkup(<App path="/kits/go" />);
+        expect(html).toContain('<main class="kit">');
+        expect(html).toContain('<a href="/kits" class="rail-button active" aria-label="Наборы">');
+        expect(html).not.toContain('start-title');
+    });
+
     it('takes nothing from another address', () => {
         expect(renderToStaticMarkup(<App path="/" />)).not.toMatch(/(?:https?:)?\/\//);
     });

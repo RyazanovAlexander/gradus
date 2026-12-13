@@ -1,9 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/web"
 )
 
 const jsonType = "application/json; charset=utf-8"
@@ -114,5 +117,28 @@ func TestTheLimitIsInWholeSecondsRoundedUp(t *testing.T) {
 		if got := wholeSeconds(d); got != want {
 			t.Errorf("%v is %d seconds, want %d", d, got, want)
 		}
+	}
+}
+
+func TestThePagesOfTheKitsAreThePageOfTheBuild(t *testing.T) {
+	want, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/kits", "/kits/go"} {
+		if body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", path), "text/html; charset=utf-8"); !bytes.Equal(body, want) {
+			t.Errorf("%s is not the page of the build:\n%s", path, body)
+		}
+	}
+}
+
+func TestThePageOfAKitThatIsNotThereIsNotFound(t *testing.T) {
+	for _, path := range []string{"/kits/nope", "/kits/Go", "/kits/go%2Fx", "/kits/go/x", "/kits/"} {
+		if response := get(t, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
+		}
+	}
+	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/go"); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST /kits/go: %d, want 405", response.StatusCode)
 	}
 }

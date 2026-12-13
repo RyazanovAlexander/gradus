@@ -1,0 +1,324 @@
+/*
+ * The look of the kits and of an open kit: the styles of draft/mockup/Kits.dc.html and
+ * Kit.dc.html, value for value, with the colours of frame.css. The tiles are a list, each a link.
+ */
+
+.kits,
+.kit {
+    flex: 999 1 320px;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.kits {
+    padding: 40px 24px;
+}
+
+.kit {
+    padding: 32px 24px 40px;
+}
+
+.kits-column,
+.kit-column {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+}
+
+.kits-column {
+    gap: 28px;
+}
+
+.kit-column {
+    gap: 24px;
+}
+
+.kits-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kits-title,
+.kit-title {
+    margin: 0;
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 500;
+}
+
+.kits-line {
+    max-width: 640px;
+    color: var(--text-secondary);
+}
+
+.kits-note,
+.kit-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.kits-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 24px;
+}
+
+/* A tile fills its cell. */
+.kits-grid > li {
+    display: grid;
+}
+
+.kits-tile {
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    color: var(--text);
+    text-decoration: none;
+}
+
+/* The kit's id, large, over its name. */
+.kits-tile-art {
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--hover);
+    color: var(--accent);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 56px;
+    line-height: 64px;
+    font-weight: 500;
+}
+
+.kits-tile-text {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kits-tile-name,
+.kit-card-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.kits-tile-purpose,
+.kit-purpose {
+    color: var(--text-secondary);
+}
+
+/* An open kit. */
+
+.kit-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* The way back to the kits. */
+.kit-back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-decoration: none;
+}
+
+.kit-description {
+    margin: 0;
+    max-width: 720px;
+}
+
+.kit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.kit-card {
+    box-sizing: border-box;
+    padding: 20px 24px 24px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.kit-environment {
+    flex: 3 1 420px;
+    min-width: 0;
+}
+
+.kit-ide {
+    flex: 2 1 300px;
+    min-width: 0;
+}
+
+.kit-card p {
+    margin: 0;
+}
+
+.kit-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+}
+
+/* The state of the image, by the heading of the environment. */
+.kit-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 10px;
+    border-radius: 12px;
+    background: var(--hover);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.kit-chip svg {
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.kit-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kit-steps-title {
+    font-weight: 600;
+}
+
+.kit-steps-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 14px;
+}
+
+.kit-steps-list > li {
+    display: contents;
+}
+
+.kit-step-number {
+    color: var(--text-secondary);
+}
+
+.kit-card .kit-small {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+.kit-card .kit-wide {
+    max-width: 720px;
+}
+
+.kit-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+}
+
+.kit-facts dt {
+    color: var(--text-secondary);
+}
+
+.kit-facts dd {
+    margin: 0;
+}
+
+.kit-table-frame {
+    overflow-x: auto;
+}
+
+.kit-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.kit-table thead tr {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.kit-table th {
+    padding: 0 20px 8px 0;
+    font-weight: 400;
+}
+
+.kit-table th:last-child {
+    padding: 0 0 8px;
+}
+
+.kit-table tbody tr {
+    border-top: 1px solid var(--border);
+}
+
+.kit-table td {
+    padding: 10px 20px 10px 0;
+    vertical-align: top;
+}
+
+.kit-table td:last-child {
+    padding: 10px 0;
+    white-space: nowrap;
+}
+
+.kit-command {
+    white-space: nowrap;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 14px;
+}
+
+.kit-no-flags {
+    color: var(--text-secondary);
+}
+
+.kit-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.kit-flag {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--hover);
+}

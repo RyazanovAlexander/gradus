@@ -11,7 +11,7 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 from the binary (`just run`), lists, creates and reads the courses, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits built into the binary at `/api/kits`;
+kits built into the binary at `/api/kits` and their pages at `/kits`;
 `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
@@ -73,15 +73,19 @@ finish its card; the lesson, with the IDE of the course's container in an
 iframe in the whole main area, or the card of its state in its place —
 Docker missing or out of reach, the image not built, building or failed, the
 container starting or fallen —, which starts the container and builds the
-image on the learner's action, beside the chat from the lesson on; and
-«Мои курсы», the list of the courses, and with none what a course is.
+image on the learner's action, beside the chat from the lesson on;
+«Мои курсы», the list of the courses, and with none what a course is; and
+«Наборы», the tiles of the kits built into the binary, and the page of a
+kit, with its environment and whether its image is built, its IDE and what
+the tutor may run.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
-the IDE and of the finish with the mockup by snapshots, with a tutor of its
+the IDE, of the finish, of «Наборы» and of the page of a kit, its image
+built and not, with the mockup by snapshots, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen

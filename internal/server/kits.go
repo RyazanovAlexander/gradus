@@ -1,6 +1,7 @@
 package server
 
 import (
+	"io/fs"
 	"log"
 	"math"
 	"net/http"
@@ -51,8 +52,20 @@ type kitCommand struct {
 var stepNames = image.StepNames
 
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
-// of: their tiles, and a kit by its id, 404 for a kit that is not there.
-func routeKits(mux *http.ServeMux) {
+// of: their tiles, and a kit by its id, 404 for a kit that is not there; and the pages of the
+// interface that show them, the page of the kits at /kits and the page of a kit at /kits/{id}, 404
+// for a kit that is not there, as for a course.
+func routeKits(mux *http.ServeMux, files fs.FS) {
+	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
+		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+	})
+	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if _, found := kitOf(r.PathValue("id")); !found {
+			http.NotFound(w, r)
+			return
+		}
+		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
 		tiles := make([]kitTile, 0, len(teacher.Kits))
 		for _, kit := range teacher.Kits {
@@ -62,14 +75,23 @@ func routeKits(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/kits/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		for _, kit := range teacher.Kits {
-			if kit.ID == id {
-				serveKit(w, kit)
-				return
-			}
+		kit, found := kitOf(id)
+		if !found {
+			writeError(w, http.StatusNotFound, "there is no kit "+id)
+			return
 		}
-		writeError(w, http.StatusNotFound, "there is no kit "+id)
+		serveKit(w, kit)
 	})
+}
+
+// kitOf is the kit built into the binary with the id, if there is one.
+func kitOf(id string) (teacher.Kit, bool) {
+	for _, kit := range teacher.Kits {
+		if kit.ID == id {
+			return kit, true
+		}
+	}
+	return teacher.Kit{}, false
 }
 
 // serveKit writes the page of the kit, or 500 if the Dockerfile in the binary names no steps.

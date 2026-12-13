@@ -134,21 +134,22 @@ How it is made:
 ([docs/QUALITY.md](../../docs/QUALITY.md)).
 
 The start screen, «Мои курсы», the course's chat, the course's page, the
-lesson with the IDE and the finish are also the reference of a check: `just
-ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
+lesson with the IDE, the finish and «Наборы» are also the reference of a
+check: `just ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
 `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`,
 `Lesson.dc.html` and the seven boards of its states, `FinishChat.dc.html`,
-`FinishHome.dc.html` and `FinishList.dc.html` beside gradus's start screen,
-list of courses with none and with two, chat, course's page, lesson with the
-IDE and in each state of it, and finish, the chat with the mockup's
-conversation, the page with the mockup's route, the lesson the mockup's, its
-IDE the board's drawing of code-server's workbench, and the finish the
-mockup's, and fails where a pixel differs, but for the departures the owner decided, which
+`FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html` and
+`Kit.dc.html` beside gradus's start screen, list of courses with none and
+with two, chat, course's page, lesson with the IDE and in each state of it,
+finish, kits and page of a kit, the chat with the mockup's conversation, the
+page with the mockup's route, the lesson the mockup's, its IDE the board's
+drawing of code-server's workbench, the finish the mockup's, and the kit's
+image built and not, and fails where a pixel differs, but for the departures the owner decided, which
 [tools/screens/screens.mjs](../../tools/screens/screens.mjs) lays over the
 mockup (entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md)). A change of
 any of these files is a change of what gradus must look like. The boards of
 the finish joined the check when the screen of the finish was built: "The
-finish".
+finish"; the boards of the kits, when their screens were built: "«Наборы»".
 
 The boards of the lesson with the IDE took the place of `Course.dc.html` in
 the comparison when the screen of the lesson with the IDE was built, on
@@ -506,7 +507,8 @@ The words that promise an IDE, «практика в IDE» of «Мои курс�
 course and «IDE в браузере» of «Наборы», are right again by entry 35: the
 departure of entry 26, which had gradus say «практика в вашем редакторе»,
 ended when the screen of the lesson with the IDE was built — «Мои курсы» says
-the mockup's words again. «Наборы» has no screen in gradus yet.
+the mockup's words again. «Наборы» says them too: its page of a kit,
+built since, says what the IDE is, as `Kit.dc.html` draws it ("«Наборы»").
 
 **Built since**, on 2026-12-10, by the agent on the owner's leave to work
 alone, each to be reread and overturned (entry 35 of
@@ -546,7 +548,7 @@ chose"):
 
 The departures of the comparison, laid over the boards
 ([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
-lesson before — «Наборы» on the rail, the course's name the subject of the
+lesson before — the course's name the subject of the
 goal, the chat held to the window and scrolled to its end, «Отправить»
 muted —; the build of eight steps, as gradus's Dockerfile has, where the
 boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
@@ -660,8 +662,8 @@ finish's screen was built"), each to be reread and overturned:
   the field at the bottom of the window and the conversation followed to its
   end, as in the chat; «Отправить» muted while the field is empty; with the
   finish confirmed, the date and the time of the comparison's run.
-- Departures of the page at the finish: those of the course's page — «Наборы»
-  on the rail, the course's name, the goal's «зачем», a title cut at its end,
+- Departures of the page at the finish: those of the course's page — the
+  course's name, the goal's «зачем», a title cut at its end,
   no arrow from «Паттерны конкурентности» to the finish, the finish with the
   abilities one a line, its check kept —; the card's heading, its date and its
   last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
@@ -731,6 +733,38 @@ The board draws the image built. Not built — any other state of
 sentence on where the image is built already says how. No board draws it:
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
+
+**Built since**, on 2026-12-13, by the agent, each to be reread and
+overturned:
+
+- The pages are gradus's, `/kits` and `/kits/{id}`. The page of a kit that is
+  not there is not found, 404, as the page of a course that is not there: the
+  server answers so before the interface is loaded.
+- The tiles are a list, each a link to its kit's page, drawn as the board's
+  tile. The name, what the kit is for and its description are its file's,
+  `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
+  limit, `teacher/teacher.yaml`'s. The other words — the line under the title
+  of «Наборы», the cards «Среда» and «IDE», the line over the commands and
+  the note under them — are the interface's, as the boards write them.
+- While the state of the image is read, and when `/api/environment` cannot be
+  read, the chip is not there: neither built nor not built is known.
+- The limit is said in minutes when it is whole minutes, else in seconds, in
+  the form that follows «не больше»: «не больше 2 минут на команду», «не
+  больше 1 минуты», «не больше 90 секунд».
+- A command after which no path may follow says «нет» under «Пути», as a
+  command with no flag does under «Флаги»; no command of `teacher.yaml` is
+  such today.
+- A list of kits that cannot be read says «Не удалось загрузить наборы.
+  Обновите страницу.», and a kit, «Не удалось открыть набор. Обновите
+  страницу.», as «Мои курсы» and a course's page do. No board draws them.
+
+The comparison of the screens: «Наборы» — the kits, the tooltip of
+«Наборы», the panel open — and the page of the kit «Go» — the image built,
+the page and the panel open; the image not built, the board's chip drawn by
+a step of the mockup's in the words above, since no board draws it. Neither
+has a departure. The departures of the other screens that drew «Наборы» on
+the rail and in the panel in the secondary colour, and with no highlight
+under the pointer, while it had no screen, are gone with them.
 
 ### The look
 
@@ -915,6 +949,8 @@ entry 7 holds.
    - Drawn on 2026-12-13, by entry 36: `Kits.dc.html` redrawn, its tile
      with no button and a link to its kit, and the open kit,
      `Kit.dc.html`, a board of its own ("«Наборы»").
+   - Built on 2026-12-13, with no departure and with the choices
+     "«Наборы»" lists under "Built since".
 2. **Speed or proof.** Put off by the owner, decided since by entry 34:
    entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
