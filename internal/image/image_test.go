@@ -182,21 +182,46 @@ func TestEachStepOfTheDockerfileHasItsName(t *testing.T) {
 	}
 }
 
-func TestStepNamesAreReadFromTheComments(t *testing.T) {
-	good := "# about\nARG A=1\n# step: base\nFROM x\n\nUSER root\n# a comment\n# step: two\nRUN a \\\n    && b \\\n    # step: not this\n    && c\n# step: three\ncopy a b\nENV X=1\n"
-	names, err := stepNames([]byte(good))
-	if err != nil || !slices.Equal(names, []string{"base", "two", "three"}) {
-		t.Errorf("the names are %q, %v", names, err)
+func TestEachStepOfTheDockerfileLiesOnItsLayer(t *testing.T) {
+	steps, err := LayeredSteps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := make([]string, len(steps))
+	for i, step := range steps {
+		layers[i] = step.Layer
+	}
+	want := []string{"ide", "system", "toolchain", "toolchain", "tools", "tools", "ide", "system"}
+	if !slices.Equal(layers, want) {
+		t.Errorf("the layers are %q, want %q", layers, want)
+	}
+}
+
+func TestStepsAreReadFromTheComments(t *testing.T) {
+	good := "# about\nARG A=1\n# step: base\n# layer: system\nFROM x\n\nUSER root\n# a comment\n# step: two\n# layer:  ide \nRUN a \\\n    && b \\\n    # step: not this\n    # layer: nor this\n\n    copy c\n# step: three\n# layer: tools\ncopy a b\nENV X=1\n"
+	steps, err := layeredSteps([]byte(good))
+	want := []LayeredStep{{"base", "system"}, {"two", "ide"}, {"three", "tools"}}
+	if err != nil || !slices.Equal(steps, want) {
+		t.Errorf("the steps are %q, %v", steps, err)
 	}
 	for _, bad := range []string{
 		"FROM x\n",
-		"# step: a\n# step: b\nFROM x\n",
-		"# step: a\nFROM x\n# step: b\n",
-		"# step:\nFROM x\n",
-		"# step: a\nFROM x\nWORKDIR /w\n",
+		"# step: a\n# layer: ide\n# step: b\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\n# step: b\n# layer: ide\n",
+		"# step:\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\nWORKDIR /w\n",
+		// A name with no layer right under it, of another id, or two; a layer under no name.
+		"# step: a\nFROM x\n",
+		"# step: a\n\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: kernel\nFROM x\n",
+		"# step: a\n# layer:\nFROM x\n",
+		"# step: a\n# layer: ide\n# layer: tools\nFROM x\n",
+		"# layer: ide\n# step: a\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\n# layer: tools\nRUN b\n",
+		"# step: a\n",
 	} {
-		if names, err := stepNames([]byte(bad)); err == nil {
-			t.Errorf("%q gives %q", bad, names)
+		if steps, err := layeredSteps([]byte(bad)); err == nil {
+			t.Errorf("%q gives %q", bad, steps)
 		}
 	}
 }

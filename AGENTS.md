@@ -77,8 +77,10 @@ container starting or fallen —, which starts the container and builds the
 image on the learner's action, beside the chat from the lesson on;
 «Мои курсы», the list of the courses, and with none what a course is; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
-kit, with its environment and whether its image is built, its IDE and what
-the tutor may run.
+kit, with its environment drawn as a diagram of layers — the frames of the
+machine, Docker and the course's container, the steps of its image on
+their layers — and whether its image is built, and what the tutor may run
+as a synopsis.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the

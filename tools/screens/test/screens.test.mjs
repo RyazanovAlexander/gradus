@@ -759,7 +759,7 @@ test('with gradus', withGradus, async (t) => {
             await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
         );
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
-        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-flag { padding-left: 9px; }' }));
+        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-block { padding-left: 13px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
     });
 

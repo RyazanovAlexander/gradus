@@ -147,15 +147,9 @@
     max-width: 720px;
 }
 
-.kit-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 24px;
-}
-
 .kit-card {
     box-sizing: border-box;
+    min-width: 0;
     padding: 20px 24px 24px;
     border-radius: 16px;
     background: var(--surface);
@@ -165,29 +159,15 @@
     gap: 14px;
 }
 
-.kit-environment {
-    flex: 3 1 420px;
-    min-width: 0;
-}
-
-.kit-ide {
-    flex: 2 1 300px;
-    min-width: 0;
-}
-
 .kit-card p {
     margin: 0;
 }
 
-.kit-card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 24px;
+.kit-card .kit-wide {
+    max-width: 720px;
 }
 
-/* The state of the image, by the heading of the environment. */
+/* The state of the image, by the name of Docker. */
 .kit-chip {
     display: inline-flex;
     align-items: center;
@@ -208,118 +188,231 @@
     stroke-linejoin: round;
 }
 
-.kit-steps {
+/* The diagram of the environment: the browser over the frames, the layers in the container. */
+.kit-diagram {
+    display: flex;
+    flex-direction: column;
+}
+
+.kit-browser {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-bottom: 6px;
+}
+
+.kit-browser > .icon {
+    stroke: var(--outline);
+}
+
+.kit-actor {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-frame {
+    min-width: 0;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
-.kit-steps-title {
+.kit-machine {
+    border: 1px dashed var(--outline);
+}
+
+.kit-docker {
+    background: var(--field);
+    border: 1px solid var(--border);
+}
+
+.kit-container {
+    border: 1.5px solid var(--accent);
+    background: rgba(242, 184, 102, 0.03);
+}
+
+.kit-frame-head {
+    min-height: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+
+.kit-frame-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-weight: 600;
 }
 
-.kit-steps-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 6px 14px;
-}
-
-.kit-steps-list > li {
-    display: contents;
-}
-
-.kit-step-number {
-    color: var(--text-secondary);
-}
-
-.kit-card .kit-small {
-    font-size: 14px;
-    line-height: 20px;
-    color: var(--text-secondary);
-}
-
-.kit-card .kit-wide {
-    max-width: 720px;
-}
-
-.kit-facts {
-    margin: 0;
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 6px 20px;
-}
-
-.kit-facts dt {
-    color: var(--text-secondary);
-}
-
-.kit-facts dd {
-    margin: 0;
-}
-
-.kit-table-frame {
-    overflow-x: auto;
-}
-
-.kit-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.kit-table thead tr {
+/* What bounds the container: no network, a root read only, no rights of root. */
+.kit-guard {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 13px;
     line-height: 18px;
     color: var(--text-secondary);
 }
 
-.kit-table th {
-    padding: 0 20px 8px 0;
-    font-weight: 400;
+.icon.kit-accent {
+    stroke: var(--accent);
 }
 
-.kit-table th:last-child {
-    padding: 0 0 8px;
+.icon.kit-blue {
+    stroke: #00add8;
 }
 
-.kit-table tbody tr {
-    border-top: 1px solid var(--border);
+.kit-layers,
+.kit-blocks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
 }
 
-.kit-table td {
-    padding: 10px 20px 10px 0;
-    vertical-align: top;
+.kit-layers {
+    flex-direction: column;
+    gap: 8px;
 }
 
-.kit-table td:last-child {
-    padding: 10px 0;
-    white-space: nowrap;
+/* A layer: its name on the left, its steps as blocks; each layer in a colour of its own. */
+.kit-layer {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
 }
 
-.kit-command {
-    white-space: nowrap;
-    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+.kit-layer-ide {
+    background: #262c37;
+}
+
+.kit-layer-tools {
+    background: #133c48;
+}
+
+.kit-layer-toolchain {
+    background: #0f3440;
+}
+
+.kit-layer-system {
+    background: #2a2740;
+}
+
+.kit-layer-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+}
+
+.kit-blocks {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.kit-block {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
     font-size: 14px;
+    line-height: 20px;
 }
 
-.kit-no-flags {
+.kit-dim {
     color: var(--text-secondary);
 }
 
-.kit-flags {
+.kit-frame-foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-    font-size: 12px;
-    line-height: 18px;
+    gap: 8px;
 }
 
-.kit-flag {
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: var(--hover);
+/* On a narrow screen a layer's blocks go under its name. */
+@media (max-width: 640px) {
+    .kit-layer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* What the tutor may run, as a terminal prints it; the block scrolls sideways within itself. */
+.kit-terminal {
+    overflow-x: auto;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: var(--page);
+    border: 1px solid var(--border);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 14px;
+    line-height: 24px;
+}
+
+.kit-terminal-lines {
+    min-width: 560px;
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    column-gap: 12px;
+}
+
+.kit-terminal-line {
+    display: contents;
+}
+
+.kit-terminal-prompt {
+    color: var(--outline);
+}
+
+.kit-terminal-command {
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.kit-terminal-args {
+    color: var(--accent);
+}
+
+.kit-terminal-part {
+    white-space: nowrap;
+}
+
+.kit-terminal-value {
+    color: var(--text-secondary);
+}
+
+.kit-terminal-comment {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    color: var(--text-secondary);
+}
+
+.kit-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+.kit-legend code {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    color: var(--text);
 }

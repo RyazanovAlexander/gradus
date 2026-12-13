@@ -4340,7 +4340,10 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
     of every lesson (entry 35); their versions are those of the steps;
   - **what the tutor may run**: the commands of `teacher.Commands`, each
     with the flags it takes and whether paths may follow them, and their
-    limit of time, the `limit` of `teacher.yaml`;
+    limit of time, the `limit` of `teacher.yaml` — the environment and
+    the IDE drawn since as one diagram of layers, and the commands as a
+    synopsis (below, "Decided since by the owner, on 2026-12-13, by a
+    second remark");
   - **the state of the image**: built on this machine or not, by `GET
     /api/environment` when the page opens — built is the state `built`, any
     other, Docker missing or refusing and a build under way among them, is
@@ -4351,7 +4354,8 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   A kit that is not there is not found: its page and `GET /api/kits/{id}`
   answer 404, as the page of a course that is not there does.
 - **The server** gives the tiles at `GET /api/kits` and a kit at `GET
-  /api/kits/{id}`, in JSON, from the kit's file, `image.StepNames()` and
+  /api/kits/{id}`, in JSON, from the kit's file, `image.StepNames()` —
+  since, `image.LayeredSteps()`, each step with its layer — and
   `teacher.Commands`; the pages `/kits` and `/kits/{id}` give the
   interface's `index.html`, as `/courses` does.
 - **The boards come first**: «Наборы» without the button and the page of an
@@ -4417,8 +4421,84 @@ of the interface is.
   server gives boards alone; the comparison of the screens holds the two
   the same.
 
+**Decided since by the owner, on 2026-12-13, by a second remark.** The
+page of a kit draws its environment as a diagram of layers, not as two
+cards of text and a numbered list, and what the tutor may run as a
+terminal prints a command's synopsis, not as a table. The owner chose both
+from drawings on the page at its real size and in its colours: a first
+round of six diagrams, mostly words, rejected as text; a second of five
+diagrams of layers, of which the stack in frames; and four ways to draw
+the commands, of which the synopsis.
+
+- **The diagram, «Среда»**: a frame of this machine, dashed, holds a frame
+  of Docker, with the state of the image in its chip, which holds the
+  course's container, framed in the accent, with three marks of its
+  boundary — «без сети», «только чтение», «без прав root». Inside the
+  container, the image's layers from the top: «IDE», «Инструменты», the
+  toolchain, named by the kit's name — «Go» —, and «Система», each in a
+  colour of its own, and on each layer the names of the steps that are
+  its, in the Dockerfile's order, as blocks. Under the layers, what is
+  mounted — `/workspace` the course's `workspace/`, `/cache` the cache
+  of the toolchain —; under Docker, in the machine's frame, gradus and the
+  course's `workspace/`; over the frames, the browser, the lesson's page,
+  with an arrow into them. A layer with no step is not drawn. Under the
+  heading, one sentence: «Образ контейнера курса gradus собирает на этой
+  машине — один раз для всех курсов набора, на странице урока, по вашему
+  действию.» The card «IDE» and its sentences go: the IDE is the top layer.
+- **The layer of a step is a mark of the Dockerfile**, `# layer: <id>`,
+  the line right under its `# step: <name>`, and one of four ids —
+  `system`, `toolchain`, `tools`, `ide` —, common to any kit; package
+  image reads both, and a step with no layer, with two, with one under no
+  name or of another id is an error, found by its first test. The
+  versions keep their one source, the names of the steps: the layers only
+  sort them. The server gives a step as its name and its layer. The words
+  of the layers and of the frames are the interface's, the toolchain's
+  name the kit's.
+- **Only the steps are drawn on the layers**: no word the Dockerfile's
+  steps do not hold — not the base's system, Debian, which no step names
+  and which would go stale unseen.
+- **What the tutor may run** is a block drawn as a terminal: a line for
+  each command of `teacher.yaml`, in its order, its words, then each flag
+  in brackets in the list's order — a flag that takes a value as
+  `[-flag=…]` —, then `[пути…]` if paths may follow; a line of comment
+  under them, «# каждая — в контейнере курса, без сети, не больше 2
+  минут», the limit of `teacher.yaml` in words; and under the block what
+  the brackets, `=…` and the paths mean. The table, «Время» over it, and
+  the note under it go. The line over the block stays.
+- **The colours of the layers are the interface's**, the same for any
+  kit: the IDE's grey-blue, the blues of the tools and of the toolchain —
+  their icons in the blue `#00ADD8` —, the system's muted violet. A kit's
+  own colours, if a second kit needs them, are not decided here.
+- **The diagram and the block are HTML and CSS in the interface**, with
+  its own icons inline, no library: on a narrow screen a layer's blocks go
+  under its name and the frames stay; the block of commands scrolls
+  sideways within itself.
+- **The mark in the Dockerfile changes the hash of its files**, and so the
+  image's tag: a learner's image is not built again until the next build,
+  which takes its layers from BuildKit's cache.
+
 **Rejected.**
 
+- **The first round, diagrams mostly of words**: a stack of the steps
+  beside the cards' sentences, a nesting of machine, Docker and container
+  with lists in it, the paths of the browser and of the tutor to the
+  container, the build's steps as stairs with the hosts each reaches, the
+  build and the work as two tiers, and the list of steps with a small
+  diagram: the owner wanted a picture of the architecture, not text.
+- **The second round's other diagrams**: isometric plates, the stack with
+  the browser, the tutor and the disk wired to it, a pyramid, frames of
+  icons as a cloud's diagram draws its services.
+- **The layers as a field of `kit.yaml`**: the names of the steps would
+  stand in two files, and the kit's file holds four fields. **A choice of
+  the layers in code**, by the step's place: the kit's words in code, wrong
+  at the first step added.
+- **The diagram without the steps**, the steps a list under it: the versions
+  are what the layers hold.
+- **«Debian» on the system's layer**, a word of the interface: see above.
+- **The commands as a card each, as their way through gradus's check into
+  the container, or as examples of what runs and what does not**: the
+  owner chose the synopsis; examples would be words to keep in step with
+  the list by hand.
 - **«Новый курс на этом наборе»**, the button of the mockup's tile: the
   model chooses the kit, and a button would choose it for the model. It was
   drawn before the dialog «Новый курс», when a course began from the start

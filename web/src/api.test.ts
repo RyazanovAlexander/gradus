@@ -531,7 +531,10 @@ describe('getKit', () => {
         name: 'Go',
         purpose: 'Курсы по Go',
         description: 'Набор для курсов по Go.',
-        steps: ['Go 1.27.5'],
+        steps: [
+            { name: 'Go 1.27.5', layer: 'toolchain' },
+            { name: 'gopls 0.24.0', layer: 'tools' },
+        ],
         commands: [
             { run: ['go', 'test'], flags: ['-race'], paths: true },
             { run: ['go', 'vet'], flags: [], paths: true },
@@ -570,6 +573,11 @@ describe('getKit', () => {
             { ...kit, name: 1 },
             { ...kit, description: null },
             { ...kit, steps: [1] },
+            { ...kit, steps: ['Go 1.27.5'] },
+            { ...kit, steps: [null] },
+            { ...kit, steps: [{ name: 1, layer: 'ide' }] },
+            { ...kit, steps: [{ name: 'Go 1.27.5', layer: 'kernel' }] },
+            { ...kit, steps: [{ name: 'Go 1.27.5' }] },
             { ...kit, commands: {} },
             { ...kit, commands: [null] },
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },

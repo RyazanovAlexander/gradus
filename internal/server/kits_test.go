@@ -31,7 +31,7 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
 	var page struct {
 		ID, Name, Purpose, Description string
-		Steps                          []string
+		Steps                          []struct{ Name, Layer string }
 		Commands                       []struct {
 			Run, Flags []string
 			Paths      bool
@@ -45,13 +45,22 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose || page.Description != kit.Description {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
 	}
-	// The steps, the versions among them, are the Dockerfile's, read from it: no second list.
-	steps, err := image.StepNames()
+	// The steps, the versions among them, and their layers are the Dockerfile's, read from it: no
+	// second list.
+	steps, err := image.LayeredSteps()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(page.Steps, steps) {
-		t.Errorf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
+	if len(page.Steps) != len(steps) {
+		t.Fatalf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
+	}
+	for i, step := range steps {
+		if page.Steps[i].Name != step.Name || page.Steps[i].Layer != step.Layer {
+			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i], step)
+		}
+	}
+	if !strings.Contains(string(body), `"steps":[{"name":"code-server 4.149.1","layer":"ide"},`) {
+		t.Errorf("a step is not given as its name and its layer: %s", body)
 	}
 	if page.LimitSeconds != int(teacher.Commands.Limit.Seconds()) || page.LimitSeconds != 120 {
 		t.Errorf("the limit is %d seconds, want teacher.yaml's", page.LimitSeconds)
@@ -108,9 +117,9 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 }
 
 func TestAKitWithNoStepsIsAFaultOfGradus(t *testing.T) {
-	saved := stepNames
-	t.Cleanup(func() { stepNames = saved })
-	stepNames = func() ([]string, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
+	saved := layeredSteps
+	t.Cleanup(func() { layeredSteps = saved })
+	layeredSteps = func() ([]image.LayeredStep, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
 	response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go")
 	body, _ := io.ReadAll(response.Body)
 	if response.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), "the steps of the image: line 1") {

@@ -118,12 +118,23 @@ export type KitTile = { id: string; name: string; purpose: string };
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
 
 /**
- * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the names of the
- * steps of its image in order, the commands the tutor may run and their limit of time, in seconds.
+ * The layers of the diagram of a kit's environment a step of its image lies on (DECISIONS.md, entry
+ * 36), from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+ */
+export const kitLayers = ['system', 'toolchain', 'tools', 'ide'] as const;
+
+export type KitLayer = (typeof kitLayers)[number];
+
+/** A step of a kit's image: its name, the version among it, and the layer it lies on. */
+export type KitStep = { name: string; layer: KitLayer };
+
+/**
+ * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the steps of its
+ * image in order, the commands the tutor may run and their limit of time, in seconds.
  */
 export type Kit = KitTile & {
     description: string;
-    steps: string[];
+    steps: KitStep[];
     commands: KitCommand[];
     limitSeconds: number;
 };
@@ -174,11 +185,20 @@ function isKit(value: unknown): value is Kit {
     const { description, steps, commands, limitSeconds } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
-        isStrings(steps) &&
+        Array.isArray(steps) &&
+        steps.every(isKitStep) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
         typeof limitSeconds === 'number'
     );
+}
+
+function isKitStep(value: unknown): value is KitStep {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { name, layer } = value as Record<string, unknown>;
+    return typeof name === 'string' && kitLayers.some((known) => known === layer);
 }
 
 function isKitCommand(value: unknown): value is KitCommand {

@@ -1530,7 +1530,7 @@ const kitReady = async (page) => {
 export const KIT = {
     name: 'the kit «Go»',
     mockup: 'Kit.dc.html',
-    viewport: { width: 1440, height: 1240 },
+    viewport: { width: 1440, height: 1440 },
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
     departures: [],
@@ -1541,12 +1541,12 @@ export const KIT = {
  * The page of the kit «Go» with the image not built, against draft/mockup/Kit.dc.html, which draws
  * it built: gradus started again with its docker in `not-built` (FAKE_DOCKER). No board draws this
  * state, which the mockup's README says in words: the chip reads that the image is not built yet,
- * with no mark, and the card is otherwise the same — the state's step of the mockup draws it so.
+ * with no mark, and the diagram is otherwise the same — the state's step of the mockup draws it so.
  */
 export const KIT_NOT_BUILT = {
     name: 'the kit «Go», its image not built',
     mockup: 'Kit.dc.html',
-    viewport: { width: 1440, height: 1240 },
+    viewport: { width: 1440, height: 1440 },
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
     reset: (gradus) => gradus.restart('not-built'),

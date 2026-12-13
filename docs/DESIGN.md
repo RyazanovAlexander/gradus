@@ -229,9 +229,11 @@ The agent loop is the only place where the model runs.
   binary at `/kits`, a tile for each — its picture, its name and what it is
   for —, the whole tile a link to the kit's page at `/kits/{id}`: its
   description, its environment — whether the image is built on this
-  machine, by `/api/environment` when the page opens, and the names of the
-  image's steps with their versions —, its IDE, and what the tutor may run,
-  with its limit of time. Both only show: no course is created, no kit
+  machine, by `/api/environment` when the page opens, and the image's
+  steps with their versions, drawn as a diagram of layers in the frames of
+  the machine, Docker and the course's container, the IDE its top layer —,
+  and what the tutor may run, with its limit of time, as a terminal's
+  synopsis. Both only show: no course is created, no kit
   chosen and no image built there. A kit that is not there is not found,
   404, as a course that is not there. Built as the mockup's boards draw it,
   with no departure (entry 26).
@@ -365,7 +367,8 @@ The agent loop is the only place where the model runs.
   «Наборы» —, and the picture of its tile, `kit.svg`, both read strictly.
   The server gives the kits' tiles at `/api/kits`, a tile's picture at
   `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
-  the names of the steps of its image, the versions among them, and the
+  the names of the steps of its image, the versions among them, each with
+  its layer — the Dockerfile's `# layer:` under its `# step:` —, and the
   commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`

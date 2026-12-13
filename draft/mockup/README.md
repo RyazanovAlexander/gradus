@@ -49,7 +49,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
-| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment and the steps of its image, its IDE, what the tutor may run |
+| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
 | `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
@@ -700,30 +700,37 @@ own there, and no course is open. From the top:
   конкурентности и модели памяти. Код уроков вы пишете в IDE в браузере, а
   тьютор проверяет решения запуском: тестами, детектором гонок, go vet. И
   IDE, и проверки работают в контейнере курса на этой машине, без сети.»;
-- «Среда», a card: the state of the image in a chip by the heading, drawn
-  built — «Образ собран на этой машине», with the mark of a check —; «Образ
-  контейнера курса. gradus собирает его на этой машине из Dockerfile,
-  встроенного в программу, — один раз для всех курсов набора. Собирается
-  образ на странице урока, по вашему действию.»; and «Из чего собран», the
-  names of the Dockerfile's steps, numbered, in order: «code-server
-  4.149.1», «Без Copilot, sudo и fixuid», «gcc 14.2.0 и libc6-dev 2.41», «Go
-  1.27.5», «gopls 0.24.0», «Расширение Go 0.58.0», «Настройки code-server»,
-  «Пользователь ученика». The step of `gcc` is named with the versions entry
-  36 gives it;
-- «IDE», a card beside it: «code-server в браузере, с расширением Go, — IDE
-  каждого урока. Она открывается на странице урока, рядом с чатом.» and «Их
-  версии — в шагах среды.» The versions are not drawn a second time: neither
-  the kit's file nor the names of the steps say which steps are the IDE's,
-  and a choice of them in code would be the kit's words in code;
+- «Среда», a card with a diagram of the environment's layers, which the
+  owner chose on 2026-12-13 from drawings at the page's size, in place of
+  the cards «Среда» and «IDE» first drawn (entry 36). Under the heading,
+  «Образ контейнера курса gradus собирает на этой машине — один раз для
+  всех курсов набора, на странице урока, по вашему действию.» Then, from the
+  top: «Браузер, страница урока», with an arrow down into the frames; «Эта
+  машина», a dashed frame; in it «Docker», a frame of the cards' fill, with
+  the state of the image in a chip by its name, drawn built — «Образ собран
+  на этой машине», with the mark of a check —; in it «Контейнер курса», a
+  frame in the accent, with «без сети», «только чтение» and «без прав root»
+  by its name, each with an icon; in it the layers, each a band of a colour
+  of its own, its icon and name on the left and its steps as blocks on the
+  right, in the Dockerfile's order: «IDE» — «code-server 4.149.1»,
+  «Настройки code-server»; «Инструменты» — «gopls 0.24.0», «Расширение Go
+  0.58.0»; «Go», the kit's name — «Go 1.27.5», «gcc 14.2.0 и libc6-dev
+  2.41»; «Система» — «Без Copilot, sudo и fixuid», «Пользователь ученика»;
+  under the layers, in the container, «/workspace ← workspace/ курса» and
+  «/cache ← кэш Go»; under Docker, in the machine's frame, «gradus» and
+  «workspace/ курса». Every block on a layer is a step's name: the versions
+  are drawn once, and the layer of a step is the Dockerfile's `# layer:`
+  under its `# step:`;
 - «Что запускает тьютор», a card: «Тьютор запускает в контейнере курса
   только эти команды, с этими флагами. Другую команду или другой флаг gradus
-  не запустит.»; «Время» — «не больше 2 минут на команду», the `limit` of
-  `teacher/teacher.yaml`; a table of its commands, «Команда», «Флаги» and
-  «Пути»: `go test` with its fourteen flags, `go vet` with none, «нет»,
-  `go build` and `go run` with `-race`, `gofmt -l` with none, and «можно»
-  for the paths of each; under it, «Флаг, который кончается на «=», берёт
-  значение: -count=1. Пути — папки, файлы и пакеты внутри папки, где
-  запущена команда.»
+  не запустит.»; a block drawn as a terminal, a line for each command of
+  `teacher/teacher.yaml` — `$`, its words, its flags in brackets in the
+  list's order, a flag that takes a value as `[-run=…]`, and `[пути…]` —:
+  `go test` with its fourteen flags, `go vet`, `go build [-race]`, `go run
+  [-race]`, `gofmt -l`; under them «# каждая — в контейнере курса, без
+  сети, не больше 2 минут», the `limit` of `teacher.yaml`; and under the
+  block «[ ] — можно не писать», «=… — со значением: -count=1», «пути —
+  папки, файлы и пакеты внутри папки, где запущена команда».
 
 The versions, the steps and the commands are those of the binary as the
 boards were drawn: the page is to take them from the Dockerfile's steps and
@@ -733,7 +740,7 @@ words of the tile's line and of the description are the kit's own,
 
 The board draws the image built. Not built — any other state of
 `/api/environment`, a build under way among them — the chip reads «Образ
-ещё не собран», with no mark, and the card is otherwise the same: the
+ещё не собран», with no mark, and the diagram is otherwise the same: the
 sentence on where the image is built already says how. No board draws it:
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
@@ -749,16 +756,21 @@ overturned:
   `/api/kits/{id}/picture` and the board holds in its markup. The name, what
   the kit is for and its description are its file's, `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
   limit, `teacher/teacher.yaml`'s. The other words — the line under the title
-  of «Наборы», the cards «Среда» and «IDE», the line over the commands and
-  the note under them — are the interface's, as the boards write them.
+  of «Наборы», the sentence under «Среда», the frames and the layers of its
+  diagram, the line over the commands and the note under them — are the
+  interface's, as the boards write them; but the name of the toolchain's
+  layer, and of its cache, «кэш Go», is the kit's name.
+- A layer of the diagram with no step of the Dockerfile on it is not drawn.
+  The layer of a step is the line `# layer: <id>` right under its `# step:`,
+  one of `system`, `toolchain`, `tools` and `ide`.
 - While the state of the image is read, and when `/api/environment` cannot be
   read, the chip is not there: neither built nor not built is known.
 - The limit is said in minutes when it is whole minutes, else in seconds, in
-  the form that follows «не больше»: «не больше 2 минут на команду», «не
-  больше 1 минуты», «не больше 90 секунд».
-- A command after which no path may follow says «нет» under «Пути», as a
-  command with no flag does under «Флаги»; no command of `teacher.yaml` is
-  such today.
+  the form that follows «не больше»: «не больше 2 минут», «не больше 1
+  минуты», «не больше 90 секунд».
+- A command after which no path may follow has no `[пути…]` in its line, as
+  a command with no flag has no brackets of flags; no command of
+  `teacher.yaml` takes no path today.
 - A list of kits that cannot be read says «Не удалось загрузить наборы.
   Обновите страницу.», and a kit, «Не удалось открыть набор. Обновите
   страницу.», as «Мои курсы» and a course's page do. No board draws them.
@@ -889,6 +901,15 @@ kit's container of the points above, with the core in it, stays rejected.
   kit's picture, not its id; the picture of «Go» is the word «Go», bold,
   in the blue of the language, chosen from drawings on the tile itself.
   `Kits.dc.html` draws it; the kit's page shows none.
+- Decided on 2026-12-13, entry 36 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a second remark: the
+  kit's page draws its environment as a diagram of layers — the frames of
+  the machine, Docker and the course's container, and in it the layers
+  «IDE», «Инструменты», «Go» and «Система», each in a colour of its own,
+  with the Dockerfile's steps on them —, in place of the cards «Среда» and
+  «IDE»; and what the tutor may run as a terminal's synopsis, in place of
+  the table. Both chosen from drawings at the page's size. `Kit.dc.html`
+  draws them.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

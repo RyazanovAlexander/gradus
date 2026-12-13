@@ -21,13 +21,13 @@ type kitTile struct {
 }
 
 // kitPage is a kit as GET /api/kits/{id} gives it, its page: its description, from the kit's file;
-// the names of the steps of its image, in order, the versions among them, from the Dockerfile in
-// the binary; and what the tutor may run, from teacher.yaml — each command with the flags that may
-// follow it, [] for none, and whether paths may follow them — and for how long at most, in whole
-// seconds, a fraction of one rounded up:
+// the steps of its image, in order, each its name, the versions among them, and the layer of the
+// diagram it lies on, from the Dockerfile in the binary; and what the tutor may run, from
+// teacher.yaml — each command with the flags that may follow it, [] for none, and whether paths
+// may follow them — and for how long at most, in whole seconds, a fraction of one rounded up:
 //
 //	{"id": "go", "name": "Go", "purpose": "…", "description": "…",
-//	 "steps": ["code-server 4.149.1", …],
+//	 "steps": [{"name": "code-server 4.149.1", "layer": "ide"}, …],
 //	 "commands": [{"run": ["go", "test"], "flags": ["-race", …], "paths": true}, …],
 //	 "limitSeconds": 120}
 //
@@ -35,9 +35,15 @@ type kitTile struct {
 type kitPage struct {
 	kitTile
 	Description  string       `json:"description"`
-	Steps        []string     `json:"steps"`
+	Steps        []kitStep    `json:"steps"`
 	Commands     []kitCommand `json:"commands"`
 	LimitSeconds int          `json:"limitSeconds"`
+}
+
+// kitStep is a step of the image's Dockerfile as a kit's page gives it: its name and its layer.
+type kitStep struct {
+	Name  string `json:"name"`
+	Layer string `json:"layer"`
 }
 
 // kitCommand is a command of teacher.yaml as a kit's page gives it.
@@ -47,9 +53,9 @@ type kitCommand struct {
 	Paths bool     `json:"paths"`
 }
 
-// stepNames are the names of the steps of the image's Dockerfile; a variable, so that a test can
-// give a Dockerfile that has none.
-var stepNames = image.StepNames
+// layeredSteps are the steps of the image's Dockerfile, with their layers; a variable, so that a
+// test can give a Dockerfile that has none.
+var layeredSteps = image.LayeredSteps
 
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
 // of: their tiles, a kit by its id and the picture of its tile, an SVG file of the kit's own, 404
@@ -106,11 +112,15 @@ func kitOf(id string) (teacher.Kit, bool) {
 
 // serveKit writes the page of the kit, or 500 if the Dockerfile in the binary names no steps.
 func serveKit(w http.ResponseWriter, kit teacher.Kit) {
-	steps, err := stepNames()
+	layered, err := layeredSteps()
 	if err != nil {
 		log.Printf("gradus: the steps of the image: %v", err)
 		writeError(w, http.StatusInternalServerError, "the steps of the image: "+err.Error())
 		return
+	}
+	steps := make([]kitStep, len(layered))
+	for i, step := range layered {
+		steps[i] = kitStep{Name: step.Name, Layer: step.Layer}
 	}
 	commands := make([]kitCommand, 0, len(teacher.Commands.Commands))
 	for _, command := range teacher.Commands.Commands {

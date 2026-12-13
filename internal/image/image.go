@@ -161,24 +161,55 @@ func contextTar() ([]byte, error) {
 // ARG, ENV, USER, ENTRYPOINT and the like — change only the image's configuration.
 var numbered = map[string]bool{"FROM": true, "RUN": true, "COPY": true, "ADD": true, "WORKDIR": true}
 
-// stepPrefix opens the comment that names the step below it.
-const stepPrefix = "# step:"
+// stepPrefix opens the comment that names the step below it, and layerPrefix the comment right
+// under that name, which puts the step on its layer.
+const (
+	stepPrefix  = "# step:"
+	layerPrefix = "# layer:"
+)
 
-// StepNames are the names of the steps of the embedded Dockerfile, in order: the comment
-// `# step: <name>` above each instruction BuildKit numbers. An instruction with no name above it, a
-// name with no instruction under it, or two names for one, is an error.
-func StepNames() ([]string, error) {
+// Layers are the layers of the diagram of a kit's page a step may lie on (DECISIONS.md, entry 36),
+// from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+var Layers = []string{"system", "toolchain", "tools", "ide"}
+
+// LayeredStep is a step of the embedded Dockerfile as a kit's page shows it: its name, the version among
+// it, and the layer it lies on.
+type LayeredStep struct {
+	Name  string
+	Layer string
+}
+
+// LayeredSteps are the steps of the embedded Dockerfile, in order: the comment `# step: <name>` above each
+// instruction BuildKit numbers, and the comment `# layer: <id>` right under that name, one of
+// Layers. An instruction with no name above it, a name with no instruction under it, two names for
+// one, a name with no layer right under it, a layer of another id, or a layer under no name, is an
+// error.
+func LayeredSteps() ([]LayeredStep, error) {
 	content, err := readFile("Dockerfile")
 	if err != nil {
 		return nil, err
 	}
-	return stepNames(content)
+	return layeredSteps(content)
 }
 
-func stepNames(dockerfile []byte) ([]string, error) {
+// StepNames are the names of the steps of the embedded Dockerfile, in order, as LayeredSteps reads
+// them.
+func StepNames() ([]string, error) {
+	steps, err := LayeredSteps()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(steps))
+	for i, step := range steps {
+		names[i] = step.Name
+	}
+	return names, nil
+}
+
+func layeredSteps(dockerfile []byte) ([]LayeredStep, error) {
 	var (
-		names   []string
-		pending string
+		found   []LayeredStep
+		pending *LayeredStep
 		named   int // the line of the pending name
 		goesOn  bool
 	)
@@ -186,8 +217,24 @@ func stepNames(dockerfile []byte) ([]string, error) {
 	for line := 1; scanner.Scan(); line++ {
 		text := strings.TrimSpace(scanner.Text())
 		if goesOn {
-			goesOn = strings.HasSuffix(text, `\`)
+			// Docker skips a comment or an empty line inside an instruction continued, which goes on.
+			if text != "" && !strings.HasPrefix(text, "#") {
+				goesOn = strings.HasSuffix(text, `\`)
+			}
 			continue
+		}
+		layer, isLayer := strings.CutPrefix(text, layerPrefix)
+		if pending != nil && pending.Layer == "" {
+			if !isLayer {
+				return nil, fmt.Errorf("line %d names a step, and the line under it gives no %q", named, layerPrefix)
+			}
+			if pending.Layer = strings.TrimSpace(layer); !slices.Contains(Layers, pending.Layer) {
+				return nil, fmt.Errorf("line %d gives the layer %q, not one of %q", line, pending.Layer, Layers)
+			}
+			continue
+		}
+		if isLayer {
+			return nil, fmt.Errorf("line %d gives a layer right under no step's name", line)
 		}
 		if text == "" {
 			continue
@@ -197,10 +244,11 @@ func stepNames(dockerfile []byte) ([]string, error) {
 			if !isStep {
 				continue
 			}
-			if pending != "" {
+			if pending != nil {
 				return nil, fmt.Errorf("line %d names a step, and line %d named one with no instruction between", line, named)
 			}
-			if pending = strings.TrimSpace(name); pending == "" {
+			pending = &LayeredStep{Name: strings.TrimSpace(name)}
+			if pending.Name == "" {
 				return nil, fmt.Errorf("line %d names a step with no name", line)
 			}
 			named = line
@@ -211,17 +259,20 @@ func stepNames(dockerfile []byte) ([]string, error) {
 		if !numbered[strings.ToUpper(instruction)] {
 			continue
 		}
-		if pending == "" {
+		if pending == nil {
 			return nil, fmt.Errorf("line %d, %s, is a step with no %q above it", line, strings.ToUpper(instruction), stepPrefix)
 		}
-		names = append(names, pending)
-		pending = ""
+		found = append(found, *pending)
+		pending = nil
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}
-	if pending != "" {
+	if pending != nil {
+		if pending.Layer == "" {
+			return nil, fmt.Errorf("line %d names a step, and the line under it gives no %q", named, layerPrefix)
+		}
 		return nil, fmt.Errorf("line %d names a step, and no instruction follows", named)
 	}
-	return names, nil
+	return found, nil
 }
