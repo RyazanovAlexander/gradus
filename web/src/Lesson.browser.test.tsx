@@ -174,10 +174,11 @@ describe('Lesson in the browser', () => {
         expect(getComputedStyle(toggle).backgroundColor).toBe('rgb(236, 238, 241)');
         expect(toggle.getBoundingClientRect().height).toBe(44);
         expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(65);
-        // The item of the courses on the rail is lit, as the mockup draws it on the lesson.
-        expect(getComputedStyle(screen.getByRole('link', { name: 'Мои курсы' })).backgroundColor).toBe(
-            'rgb(35, 39, 46)',
-        );
+        // No rail on the lesson: the top line begins at the window's left edge, and its arrow is the way back.
+        expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Мои курсы' })).toBeNull();
+        expect(screen.getByRole('banner').getBoundingClientRect().left).toBe(0);
+        expect(back.getBoundingClientRect().left).toBe(16);
     });
 
     it('puts the IDE in the whole main area, and nothing of the lesson’s folder beside it', async () => {
@@ -201,7 +202,7 @@ describe('Lesson in the browser', () => {
         expect(screen.queryByText('Папка урока')).toBeNull();
         expect(screen.queryByText('Скопировать путь')).toBeNull();
         expect(screen.queryByText('Терминал')).toBeNull();
-        // The chat hidden, the IDE takes the window's width but the rail's.
+        // The chat hidden, the IDE takes the window's whole width.
         screen.getByRole('button', { name: 'Чат' }).click();
         await vi.waitFor(() => expect(chat()).toBeNull());
         expect(frame.getBoundingClientRect().right).toBe(1440);
@@ -251,7 +252,7 @@ describe('Lesson in the browser', () => {
             'rgb(47, 53, 62)',
         ]);
         // 400 px and its share of what the row leaves, as the mockup's.
-        expect(aside.getBoundingClientRect().width).toBe(400.5);
+        expect(aside.getBoundingClientRect().width).toBe(400.5625);
         const field = within(aside).getByRole('textbox', { name: 'Сообщение тьютору' });
         expect(field.getBoundingClientRect().height).toBe(44);
         const send = within(aside).getByRole('button', { name: 'Отправить' });
@@ -438,8 +439,8 @@ describe('Lesson, after the review', () => {
 describe('Lesson, the chat’s width', () => {
     const separator = () => screen.getByRole('separator', { name: 'Ширина чата' });
     const width = () => (chat() as HTMLElement).getBoundingClientRect().width;
-    // The row beside the rail: the window's width but the rail's 64 px.
-    const row = 1440 - 64;
+    // The row of the lesson, which has no rail: the window's whole width.
+    const row = 1440;
     const pointer = (type: string, x: number) =>
         act(() => {
             separator().dispatchEvent(
@@ -459,7 +460,7 @@ describe('Lesson, the chat’s width', () => {
         const line = separator();
         expect(line.getAttribute('aria-orientation')).toBe('vertical');
         expect(line.tabIndex).toBe(0);
-        expect(width()).toBe(400.5);
+        expect(width()).toBe(400.5625);
         expect(line.getAttribute('aria-valuenow')).toBe('401');
         expect([line.getAttribute('aria-valuemin'), line.getAttribute('aria-valuemax')]).toEqual([
             String(CHAT_MIN),
@@ -518,7 +519,7 @@ describe('Lesson, the chat’s width', () => {
         act(() => {
             line.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         });
-        expect(width()).toBe(400.5);
+        expect(width()).toBe(400.5625);
         expect(store.items.has(KEY)).toBe(false);
     });
 
@@ -526,7 +527,7 @@ describe('Lesson, the chat’s width', () => {
         await opened({ store: memory(new Map([[KEY, '700']])) });
         expect(width()).toBe(700);
         await page.viewport(1000, 900);
-        await vi.waitFor(() => expect(width()).toBe(1000 - 64 - IDE_MIN));
+        await vi.waitFor(() => expect(width()).toBe(1000 - IDE_MIN));
         await page.viewport(1440, 900);
         await vi.waitFor(() => expect(width()).toBe(700));
         cleanup();
@@ -542,13 +543,13 @@ describe('Lesson, the chat’s width', () => {
             },
         };
         await opened({ store: refusing });
-        expect(width()).toBe(400.5);
+        expect(width()).toBe(400.5625);
         separator().focus();
         await userEvent.keyboard('{ArrowLeft}');
         expect(width()).toBe(401 + STEP);
         cleanup();
         await opened({ store: null });
-        expect(width()).toBe(400.5);
+        expect(width()).toBe(400.5625);
     });
 
     it('keeps the width in the browser’s own storage by default', async () => {

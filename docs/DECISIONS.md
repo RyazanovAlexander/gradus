@@ -719,7 +719,10 @@ first screen was chosen when its building was planned.
   focus. The application's icon opens a panel with the same items in words
   and a list of recent courses, which the owner removed on 2026-12-13
   (below). The rail has no item to create a course, no search, no settings
-  and no profile. What its items lead to is not decided here.
+  and no profile. What its items lead to is not decided here. Every page
+  but a lesson's: the owner took the rail off the lesson on 2026-12-13
+  (below, "Decided since by the owner, on 2026-12-13, by a remark on the
+  lesson").
 - **The first screen** is the start screen: the title «Чему хотите
   научиться?», one field for the request and examples of requests.
 - **A request is a subject and a goal**: what the learner wants to learn and
@@ -765,6 +768,17 @@ said so: it repeated the page and added nothing. The courses are listed at
 `/courses` alone, and the boards of the mockup draw the panel without the
 list.
 
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson.**
+The lesson's page, `/courses/{id}/lesson`, has no rail, and so no panel:
+its top line, its IDE and the chat beside it take the window from its
+left edge. The way back is the arrow of the lesson's top line, to the
+course's page, and from there the rail leads on. Every other page keeps
+the rail. The owner's remark: the lesson itself needs no menu on its
+left. It is gradus's rail that goes; the bar of icons on the IDE's own
+left, code-server's — the Explorer, the search, Source Control and the
+rest —, is the IDE's and stays as it is. The boards of the lesson,
+`Lesson.dc.html` and those of the states of the IDE, draw it so.
+
 **Rejected.**
 
 - One panel of three tabs, Lesson, Dialog and Route, next to the editor
@@ -775,6 +789,9 @@ list.
 - «Недавние» in the panel with every course, as built on 2026-12-08: it
   repeated «Мои курсы», the same courses in the same order, and added
   nothing (the owner, 2026-12-13).
+- The rail on the lesson's page, as built on 2026-12-10: the lesson itself
+  needs no menu on its left, and its top line leads back to the course's
+  page (the owner, 2026-12-13).
 
 ## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
 
@@ -4057,7 +4074,11 @@ chose"); the states of the image's build it draws are what
   the lesson's folder with its path and files, nor the runs of the last
   check, which entry 32 had in its place (entry 32, "Decided since … by the
   frame of the lesson"). The model's runs are in the verdict's card in the
-  chat.
+  chat. Since the owner's remark of 2026-12-13 the page has no rail of
+  gradus on its left either, and the IDE beside the chat takes the window's
+  width; the arrow of the lesson's top line leads back to the course's
+  page (entry 25, "Decided since by the owner, on 2026-12-13, by a remark
+  on the lesson").
 - **The states of the IDE are drawn in its place**, one board each, the
   chat beside them as it is: Docker missing or its daemon not answering,
   which gradus says to install; Docker there but the learner not in its

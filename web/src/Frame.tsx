@@ -3,10 +3,12 @@
 // on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
 // The panel holds no list of the courses: the owner dropped it, as the list of the courses holds
 // them already (DECISIONS.md, entry 25). The screen's own content, its <main>, comes as the
-// children, and `screen` says which screen it is.
+// children, and `screen` says which screen it is. A lesson has neither the rail nor the panel: its
+// top line and its IDE take the window from its left edge, and the arrow of that line leads back to
+// the course's page (DECISIONS.md, entry 25, the owner's remark of 2026-12-13).
 //
-// The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
-// course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
+// The item of the courses leads to the list of the courses. It is lit on the rail on the list and on
+// a course's page, and in the panel on the list, as the mockup draws it. The item
 // of the kits leads to the kits built into gradus (DECISIONS.md, entry 36): it is lit on the rail
 // on the kits and on a kit's page, and in the panel on the kits, as draft/mockup/Kits.dc.html and
 // Kit.dc.html draw it.
@@ -51,10 +53,9 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
     // One tooltip at a time: the pointer's, or else the focus's.
     const tip = dismissed ? null : (hovered ?? focused);
     const lit = (item: Item) => hovered === item || focused === item;
-    // The item of the courses on the rail is lit on the list of the courses, on a course's page and
-    // on its lesson, as the mockup draws them; the chat of a course and the start screen leave it
-    // unlit.
-    const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
+    // The item of the courses on the rail is lit on the list of the courses and on a course's page,
+    // as the mockup draws them; the chat of a course and the start screen leave it unlit.
+    const inCourses = screen.kind === 'courses' || screen.kind === 'course';
     // The item of the kits on the rail is lit on the kits and on a kit's page, as the mockup draws them.
     const inKits = screen.kind === 'kits' || screen.kind === 'kit';
 
@@ -120,7 +121,7 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
 
     return (
         <div className="frame">
-            {open ? (
+            {screen.kind === 'lesson' ? null : open ? (
                 <Panel screen={screen} closeButton={closeButton} onClose={toggleOnClick} onKeyDown={foldOnEscape} />
             ) : (
                 <nav aria-label="Разделы" className="rail">

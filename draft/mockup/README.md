@@ -73,7 +73,8 @@ of its states, were drawn here too, after the 20th version, by entry 35, and
 `canvas.json` took their boards, in two rows under «Мои курсы». Each is
 `Course.dc.html` — its rail, its top line, its chat and its script — with
 the main area drawn anew: code-server's workbench, or a state of the IDE in
-its place. See "The lesson with the IDE".
+its place. Their rail was taken off on 2026-12-13, by the owner's remark
+on the lesson. See "The lesson with the IDE".
 
 The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 `Kits.dc.html`, the published board, redrawn with no button on its tile,
@@ -183,14 +184,17 @@ A card of «Мои курсы» opens the course's page; the card of a course wh
 goal is not confirmed yet opens its chat (entry 28), though the mockup has it
 lead to the page. While there is no dialog, «Новый курс» of «Мои курсы»
 leads to the start screen, whose request creates a course: decided on
-2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached from every screen by
-the rail.
+2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached by
+the rail from every screen but the lesson, whose arrow leads back to the
+course's page.
 
 ## The screens
 
 ### The rail and the panel
 
-On the left of every screen is a rail 64 px wide, with icons and no text:
+On the left of every screen but the lesson's is a rail 64 px wide, with
+icons and no text (the lesson's page has none since the owner's remark of
+2026-12-13: "The lesson with the IDE"):
 
 - the application's icon, three amber steps. Under the pointer or the
   keyboard focus it becomes the icon of a panel, with the tooltip «Открыть
@@ -433,6 +437,14 @@ course's chat. The chat is the same on every board: a state of the IDE
 changes the main area alone. The boards are 1440 × 944: «Весь разговор»
 makes the chat taller than the 900 of `Course.dc.html`.
 
+No board of the lesson has the rail or the panel, by the owner's remark of
+2026-12-13 (entry 25 of [docs/DECISIONS.md](../../docs/DECISIONS.md)): the
+lesson itself needs no menu on its left. The top line begins at the
+window's left edge with its arrow, the way back to the course's page, and
+the IDE and the chat take the window's whole width. The bar of icons on
+the workbench's left is code-server's own and stays. `Course.dc.html`,
+the lesson before the IDE, which no comparison draws, keeps its rail.
+
 **The lesson**, `Lesson.dc.html`. The main area is the iframe of
 `/ide/`, edge to edge, with no border of its own: what marks it is
 code-server's workbench in VS Code's «Default Dark Modern», which differs
@@ -578,10 +590,11 @@ muted —; the build of eight steps, as gradus's Dockerfile has, where the
 boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
 three steps of eight and `[k/8]` in the lines of the output; and the board's
 workbench laid out a whole number of pixels wide, as the page of the iframe
-is, beside the chat. In the comparison the iframe shows the board's drawing
-of the workbench, which gradus's bridge gives from a docker of the
-comparison's own, and the board of the build is drawn at its moment, a
-minute and three seconds after the build began.
+is, beside the chat — its main area is 1039.4375 px wide, the window's
+1440 with no rail but the chat's 400.5625. In the comparison the iframe
+shows the board's drawing of the workbench, which gradus's bridge gives
+from a docker of the comparison's own, and the board of the build is
+drawn at its moment, a minute and three seconds after the build began.
 
 Where the frame and what is built differ, found when the screen was built:
 
@@ -942,6 +955,12 @@ kit's container of the points above, with the core in it, stays rejected.
   «IDE»; and what the tutor may run as a terminal's synopsis, in place of
   the table. Both chosen from drawings at the page's size. `Kit.dc.html`
   draws them.
+- Decided on 2026-12-13, entry 25 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a remark on the lesson:
+  the lesson's page has no rail and no panel; its top line, the IDE and the
+  chat take the window from its left edge, and the arrow of the top line
+  leads back to the course's page. code-server's own bar of icons in the
+  IDE stays. `Lesson.dc.html` and the boards of the IDE's states draw it.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

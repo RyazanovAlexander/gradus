@@ -427,7 +427,7 @@ function pageDepartures(seen, finished = false) {
 /** The page of the list of the courses of the gradus at `url`. */
 const list = (url) => new URL('courses', url).href;
 
-/** Opens the panel and waits for its last item, «Наборы», in words. */
+/** Opens the panel and waits for its last item, the link to the kits, in words. */
 const openPanel = async (page, viewport) => {
     await page.getByLabel('Открыть панель', { exact: true }).click();
     await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
@@ -726,7 +726,8 @@ const lessonPage = async (browser, url) => {
  *
  * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
  * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
- * chat is 975.5 px wide, as the board's main area is: the board's workbench is drawn so too, a step.
+ * chat is 1039.4375 px wide, as the board's main area is, with no rail beside the lesson: the
+ * board's workbench is drawn so too, a step.
  */
 export const LESSON = {
     name: 'the lesson',

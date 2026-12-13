@@ -172,8 +172,10 @@ The agent loop is the only place where the model runs.
 ### Layer 1 · Learner
 
 - **Web interface** served by the local process on localhost: pages in the
-  browser under a rail of icons with tooltips, which opens into a panel. The
-  first page is the start screen, whose one field asks what the learner wants
+  browser under a rail of icons with tooltips, which opens into a panel;
+  the lesson's page alone has no rail, and its top line leads back to the
+  course's page (entry 25 of the decision log). The first page is the start
+  screen, whose one field asks what the learner wants
   to learn and why (entry 25 of the decision log).
 - **«Мои курсы»** (entries 25 and 26 of the decision log): the list of the
   courses at `/courses`, a card for each, those changed last first; a card

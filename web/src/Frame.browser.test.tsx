@@ -171,7 +171,7 @@ describe('Frame in the browser', () => {
         expect(background()).toBe('rgba(0, 0, 0, 0)');
     });
 
-    it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page and lesson', async () => {
+    it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page', async () => {
         const background = () => getComputedStyle(named('Мои курсы')).backgroundColor;
         renderFrame();
         const link = named('Мои курсы');
@@ -191,12 +191,30 @@ describe('Frame in the browser', () => {
         expect(background()).toBe(hoverColour);
         expect(named('Мои курсы').getAttribute('aria-current')).toBeNull();
         cleanup();
-        renderFrame({ screen: { kind: 'lesson', id: 'a' } });
-        expect(background()).toBe(hoverColour);
-        expect(named('Мои курсы').getAttribute('aria-current')).toBeNull();
-        cleanup();
         renderFrame({ screen: { kind: 'chat', id: 'a' } });
         expect(background()).toBe('rgba(0, 0, 0, 0)');
+    });
+
+    it('draws neither the rail nor the panel on a lesson, its screen from the left edge of the window', () => {
+        renderFrame({ screen: { kind: 'lesson', id: 'a' } });
+        expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Открыть панель' })).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(screen.getByRole('main').getBoundingClientRect().left).toBe(0);
+        // Every other screen keeps the rail.
+        for (const shown of [
+            { kind: 'start' },
+            { kind: 'courses' },
+            { kind: 'course', id: 'a' },
+            { kind: 'chat', id: 'a' },
+            { kind: 'kits' },
+            { kind: 'kit', id: 'go' },
+        ] satisfies Screen[]) {
+            cleanup();
+            renderFrame({ screen: shown });
+            expect(screen.getByRole('navigation', { name: 'Разделы' })).not.toBeNull();
+            expect(screen.getByRole('main').getBoundingClientRect().left).toBe(64);
+        }
     });
 
     it('opens the panel in place of the rail, with the focus on «Свернуть панель»', async () => {
