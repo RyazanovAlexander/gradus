@@ -39,7 +39,8 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы».
+run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы», and
+`teacher/kit.svg` is the picture of its tile.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start

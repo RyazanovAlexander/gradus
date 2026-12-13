@@ -131,6 +131,9 @@ export type Kit = KitTile & {
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
 
+/** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
+export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
+
 /** Reads the kits built into gradus, in the order the server gives them. */
 export async function listKits(): Promise<KitTile[]> {
     const response = await fetch('/api/kits');

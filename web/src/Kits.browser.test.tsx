@@ -24,7 +24,6 @@ afterEach(() => {
 
 const textColour = 'rgb(236, 238, 241)';
 const secondaryColour = 'rgb(163, 171, 182)';
-const accentColour = 'rgb(242, 184, 102)';
 const surfaceColour = 'rgb(24, 27, 32)';
 const hoverColour = 'rgb(35, 39, 46)';
 
@@ -79,20 +78,23 @@ describe('Kits in the browser', () => {
         const list = await screen.findByRole('list', { name: 'Наборы' });
         const tiles = within(list).getAllByRole('link');
         expect(tiles.map((each) => each.getAttribute('href'))).toEqual(['/kits/go', '/kits/rust-1']);
-        expect(tiles.map((each) => each.textContent)).toEqual([`goGo${tile.purpose}`, 'rust-1RustКурсы по Rust.']);
+        expect(tiles.map((each) => each.textContent)).toEqual([`Go${tile.purpose}`, 'RustКурсы по Rust.']);
         expect(within(tiles[0] as HTMLElement).getByRole('heading', { level: 2, name: 'Go' })).toBeTruthy();
-        // The id over the name is drawn, not read: the name says it.
-        expect(
-            within(tiles[0] as HTMLElement)
-                .getByText('go')
-                .getAttribute('aria-hidden'),
-        ).toBe('true');
+        // Over the name, the kit's picture from the server, each kit its own; drawn, not read: the
+        // name says it.
+        const pictures = tiles.map((each) => each.querySelector('img'));
+        expect(pictures.map((each) => each?.getAttribute('src'))).toEqual([
+            '/api/kits/go/picture',
+            '/api/kits/rust-1/picture',
+        ]);
+        expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['', '']);
+        expect(pictures[0]?.parentElement?.getAttribute('aria-hidden')).toBe('true');
         // The page only shows the kits: no button, and no link but the tiles in it.
         expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
         expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
     });
 
-    it('draws a tile as the board does: the id large and amber over the name, the purpose secondary', async () => {
+    it('draws a tile as the board does: the picture in the middle of its field over the name, the purpose secondary', async () => {
         renderKits();
         const link = await screen.findByRole('link', { name: /Курсы по Go/ });
         const look = getComputedStyle(link);
@@ -100,11 +102,15 @@ describe('Kits in the browser', () => {
         expect(look.borderRadius).toBe('16px');
         expect(look.color).toBe(textColour);
         expect(look.textDecorationLine).toBe('none');
-        const art = within(link).getByText('go');
-        expect(getComputedStyle(art).color).toBe(accentColour);
+        const art = link.querySelector('.kits-tile-art') as HTMLElement;
         expect(getComputedStyle(art).backgroundColor).toBe(hoverColour);
-        expect(getComputedStyle(art).fontSize).toBe('56px');
         expect(art.getBoundingClientRect().height).toBe(150);
+        expect(getComputedStyle(art).justifyContent).toBe('center');
+        expect(getComputedStyle(art).alignItems).toBe('center');
+        // A picture larger than its field is made smaller to fit it, not cut.
+        const picture = art.querySelector('img') as HTMLImageElement;
+        expect(getComputedStyle(picture).maxWidth).toBe('100%');
+        expect(getComputedStyle(picture).maxHeight).toBe('100%');
         expect(getComputedStyle(within(link).getByText(tile.purpose)).color).toBe(secondaryColour);
         expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
     });

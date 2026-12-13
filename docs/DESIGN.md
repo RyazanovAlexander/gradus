@@ -226,8 +226,8 @@ The agent loop is the only place where the model runs.
   «практика в IDE» of «Мои курсы» with no course, are the mockup's again
   (entries 26 and 35).
 - **«Наборы»** (entry 36 of the decision log): the kits built into the
-  binary at `/kits`, a tile for each — its id, its name and what it is for
-  —, the whole tile a link to the kit's page at `/kits/{id}`: its
+  binary at `/kits`, a tile for each — its picture, its name and what it is
+  for —, the whole tile a link to the kit's page at `/kits/{id}`: its
   description, its environment — whether the image is built on this
   machine, by `/api/environment` when the page opens, and the names of the
   image's steps with their versions —, its IDE, and what the tutor may run,
@@ -362,10 +362,11 @@ The agent loop is the only place where the model runs.
   With the files of the course's image, `internal/image/files/` (entry
   35), it is the one kit; entry 36 puts its description beside
   `teacher.yaml`, `kit.yaml` — its id, name, purpose and description, for
-  «Наборы» —, read strictly. The server gives the kits' tiles at
-  `/api/kits` and a kit at `/api/kits/{id}`: its description, the names of
-  the steps of its image, the versions among them, and the commands and
-  the limit of `teacher.yaml`; the interface shows them at `/kits` and
+  «Наборы» —, and the picture of its tile, `kit.svg`, both read strictly.
+  The server gives the kits' tiles at `/api/kits`, a tile's picture at
+  `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
+  the names of the steps of its image, the versions among them, and the
+  commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was

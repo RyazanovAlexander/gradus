@@ -1476,13 +1476,24 @@ FINISH_LIST.departures = [
 const kits = (url) => new URL('kits', url).href;
 const kitGo = (url) => new URL('kits/go', url).href;
 
-/** The panel opened on a page of the kits. */
-const kitsPanel = { name: 'the panel open', act: openPanel };
+/** Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. */
+const picturesDrawn = async (page) => {
+    await page.locator('main img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+};
+
+/** The panel opened on a page of the kits, its pictures drawn again. */
+const kitsPanel = {
+    name: 'the panel open',
+    act: async (page, ...rest) => {
+        await openPanel(page, ...rest);
+        await picturesDrawn(page);
+    },
+};
 
 /**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
- * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml.
- * No departure.
+ * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml,
+ * and its picture, teacher/kit.svg, which the board holds in its markup. No departure.
  */
 export const KITS = {
     name: '«Наборы»',
@@ -1491,6 +1502,9 @@ export const KITS = {
     ready: async (page) => {
         await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
         await page.getByRole('heading', { level: 2, name: 'Go' }).waitFor();
+        // The picture of the tile, gradus's from its server and the board's in its markup, drawn.
+        await page.locator('main img').first().waitFor();
+        await picturesDrawn(page);
     },
     prepare: async (_browser, url) => kits(url),
     departures: [],

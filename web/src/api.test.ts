@@ -16,6 +16,7 @@ import {
     getKit,
     getRoute,
     KitNotFound,
+    kitPicture,
     listCourses,
     listKits,
     ServerError,
@@ -537,6 +538,11 @@ describe('getKit', () => {
         ],
         limitSeconds: 120,
     };
+
+    it('gives the address of the picture of a kit, its id escaped into one segment', () => {
+        expect(kitPicture('go')).toBe('/api/kits/go/picture');
+        expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+    });
 
     it('reads the kit by its id', async () => {
         const fetch = answer(200, kit);

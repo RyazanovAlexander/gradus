@@ -4385,6 +4385,38 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   lesson's page alone, where the learner sees what the build costs —
   its time, its download, its place on disk, its hosts.
 
+**Decided since by the owner, on 2026-12-13.** The tile of a kit shows a
+picture of the kit over its name, not its id in large letters as the board
+drew it and as it was built: the id said nothing a picture does not say
+better. The owner chose the picture of «Go» from three rounds of drawings,
+each on the tile at its real size and in its colours: the word «Go», bold,
+in the blue of the language, `#00ADD8`, in the system's font, as the rest
+of the interface is.
+
+- **The picture is a file of the kit, `teacher/kit.svg`**, beside
+  `kit.yaml`, embedded into the binary, and required. `kit.yaml` keeps its
+  four fields and no other.
+- **It is read strictly**, as the description is: one element `svg` at its
+  root; every element in SVG's namespace and one of shapes, text, groups and
+  paint — no `script`, `style`, `foreignObject`, `image`, `a`, `use`,
+  animation or filter —; no attribute `on…` and no `style`; no reference
+  outside the picture, an `href` or a `url()` not to an id of its own, nor
+  an `xml:base` or an escape of CSS that could hide one; no declaration of
+  a document type, no instruction but XML's declaration at its start, no
+  text outside the root and no second root. A picture that fails is a fault of gradus,
+  found by its first test.
+- **The server gives it at `GET /api/kits/{id}/picture`**, `image/svg+xml`,
+  with the headers of every answer, its policy among them unchanged; 404 for
+  a kit that is not there. The tile shows it as an image, `<img>`, from that
+  address, in the middle of its field, at its own size and never larger than
+  the field.
+- **Only on the tile**: the page of a kit, `/kits/{id}`, shows none.
+- **The picture is drawn for gradus**: nobody else's image, so `NOTICE`
+  and the check of licences do not change.
+- **The board draws the same file**, in its own markup, since the mockup's
+  server gives boards alone; the comparison of the screens holds the two
+  the same.
+
 **Rejected.**
 
 - **«Новый курс на этом наборе»**, the button of the mockup's tile: the
@@ -4404,6 +4436,19 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
 - **The catalogue of entry 8, with a launcher and a reverse proxy**, stays
   rejected, with multiple users and sessions in the cloud: nothing here
   launches or proxies.
+- **The id in large letters**, as drawn and built first: see above.
+- **The Go logo**, go.dev's file: a trademark of Google, used only by the
+  rules of the Go brand — not recoloured, not changed, with no suggestion
+  that the Go project endorses gradus —, which is no open licence.
+- **The gopher**: under CC BY 4.0, with its author and licence named
+  wherever it is shown, and in a style apart from gradus's flat icons.
+- **A picture of the kit's layers** — Docker, the course's container, Go,
+  its tools, the IDE —: the owner chose a picture of Go alone.
+- **The picture as fields of `kit.yaml`**, a mark and a colour the tile
+  draws as text: a second kit could not bring a picture of its own.
+- **The SVG's markup in the JSON of `/api/kits`, put into the page**:
+  markup from outside the build inside the page; an image runs no script.
+- **The picture on the kit's page too**: the remark was on the tile.
 
 **Not decided here.** A second kit, and how two kits lie in the binary; the
 registry of kits and how the model chooses one

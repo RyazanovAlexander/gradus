@@ -680,9 +680,12 @@ launches nothing. Neither board has a button.
 the panel, as «Мои курсы» is on the list of courses. The title, a line that
 says what a kit is — «Набор — готовая среда для предмета: инструменты, IDE и
 настройки тьютора. Курс под вашу цель тьютор строит поверх набора» — and the
-kits as tiles. There is one, «Go»: its id, `go`, large over it, its name and
-what it is for, «Курсы по Go: решения тьютор проверяет запуском, а не на
-глаз.» The whole tile is a link to the kit's page, `Kit.dc.html`. The
+kits as tiles. There is one, «Go»: its picture over it — the word «Go»,
+bold, in the blue of the language, `#00ADD8`, which the owner chose on
+2026-12-13 in place of the id, `go`, large, drawn first (entry 36) —, its
+name and what it is for, «Курсы по Go: решения тьютор проверяет
+запуском, а не на глаз.» The whole tile is a link to the kit's page,
+`Kit.dc.html`. The
 button «Новый курс на этом наборе» and the chips of what the kit held, «go
 test с детектором гонок», «go vet» and «IDE в браузере», are gone: the
 model chooses the kit, and what the kit holds is its page's.
@@ -742,8 +745,9 @@ overturned:
   not there is not found, 404, as the page of a course that is not there: the
   server answers so before the interface is loaded.
 - The tiles are a list, each a link to its kit's page, drawn as the board's
-  tile. The name, what the kit is for and its description are its file's,
-  `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
+  tile. The picture is the kit's file `teacher/kit.svg`, which gradus gives at
+  `/api/kits/{id}/picture` and the board holds in its markup. The name, what
+  the kit is for and its description are its file's, `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
   limit, `teacher/teacher.yaml`'s. The other words — the line under the title
   of «Наборы», the cards «Среда» and «IDE», the line over the commands and
   the note under them — are the interface's, as the boards write them.
@@ -880,6 +884,11 @@ kit's container of the points above, with the core in it, stays rejected.
   [docs/DECISIONS.md](../../docs/DECISIONS.md): the panel holds no
   «Недавние», as the list repeated «Мои курсы»; every board draws the panel
   without it.
+- Decided on 2026-12-13, entry 36 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): a kit's tile shows the
+  kit's picture, not its id; the picture of «Go» is the word «Go», bold,
+  in the blue of the language, chosen from drawings on the tile itself.
+  `Kits.dc.html` draws it; the kit's page shows none.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

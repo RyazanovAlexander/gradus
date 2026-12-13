@@ -84,8 +84,18 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	}
 }
 
+func TestTheKitsPictureIsItsFile(t *testing.T) {
+	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go/picture"), "image/svg+xml")
+	if !bytes.Equal(body, teacher.Kits[0].Picture) || !bytes.HasPrefix(body, []byte("<svg ")) {
+		t.Errorf("the picture is %s, want the kit's", body)
+	}
+	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/api/kits/go/picture"); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST the picture: %d, want 405", response.StatusCode)
+	}
+}
+
 func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
-	for _, path := range []string{"/api/kits/nope", "/api/kits/Go", "/api/kits/go%2Fx"} {
+	for _, path := range []string{"/api/kits/nope", "/api/kits/Go", "/api/kits/go%2Fx", "/api/kits/nope/picture", "/api/kits/go%2Fx/picture"} {
 		response := get(t, http.MethodGet, "127.0.0.1:8158", path)
 		body, _ := io.ReadAll(response.Body)
 		if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), `"error":"there is no kit `) {

@@ -52,9 +52,9 @@ type kitCommand struct {
 var stepNames = image.StepNames
 
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
-// of: their tiles, and a kit by its id, 404 for a kit that is not there; and the pages of the
-// interface that show them, the page of the kits at /kits and the page of a kit at /kits/{id}, 404
-// for a kit that is not there, as for a course.
+// of: their tiles, a kit by its id and the picture of its tile, an SVG file of the kit's own, 404
+// for a kit that is not there; and the pages of the interface that show them, the page of the kits
+// at /kits and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course.
 func routeKits(mux *http.ServeMux, files fs.FS) {
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
@@ -81,6 +81,16 @@ func routeKits(mux *http.ServeMux, files fs.FS) {
 			return
 		}
 		serveKit(w, kit)
+	})
+	mux.HandleFunc("GET /api/kits/{id}/picture", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		kit, found := kitOf(id)
+		if !found {
+			writeError(w, http.StatusNotFound, "there is no kit "+id)
+			return
+		}
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write(kit.Picture)
 	})
 }
 
