@@ -75,10 +75,10 @@ RUN set -eu; \
 # Go, the subject's toolchain, from go.dev's archive by version and sha256 for each architecture, as
 # go.dev/dl lists them: GO_VERSION and its sums are those of .devcontainer/Dockerfile.
 ARG TARGETARCH
-ARG GO_VERSION=1.27.4
-ARG GO_SHA256_AMD64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
-ARG GO_SHA256_ARM64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
-# step: Go 1.27.4
+ARG GO_VERSION=1.27.5
+ARG GO_SHA256_AMD64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+ARG GO_SHA256_ARM64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
+# step: Go 1.27.5
 RUN set -eu; \
     case "$TARGETARCH" in \
         amd64) sum="$GO_SHA256_AMD64" ;; \

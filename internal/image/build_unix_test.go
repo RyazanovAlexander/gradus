@@ -337,7 +337,7 @@ func TestTheOldBuildersStepsAreSeen(t *testing.T) {
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	got := until(t, b, func(s State) bool { return s.Step != nil })
-	if *got.Step != (Step{N: 4, Of: 8, Name: "Go 1.27.4"}) {
+	if *got.Step != (Step{N: 4, Of: 8, Name: "Go 1.27.5"}) {
 		t.Errorf("the step is %+v", *got.Step)
 	}
 	f.write("go", "")

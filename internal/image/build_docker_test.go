@@ -104,7 +104,7 @@ func TestTheImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 	if got := inside(t, ctr, "gopls version"); !strings.HasPrefix(got, "golang.org/x/tools/gopls v0.24.0") {
 		t.Errorf("gopls version says %q", got)
 	}
-	if got := inside(t, ctr, "go version"); !strings.HasPrefix(got, "go version go1.27.4 linux/") {
+	if got := inside(t, ctr, "go version"); !strings.HasPrefix(got, "go version go1.27.5 linux/") {
 		t.Errorf("go version says %q", got)
 	}
 	// The race detector catches a race: gcc and libc6-dev are there, and cgo with them.

@@ -24,6 +24,7 @@ import {
     FINISH_PAGE,
     FINISHED_CHAT,
     fakeDocker,
+    GO_VERSION,
     LESSON,
     launch,
     NO_IMAGE,
@@ -312,13 +313,15 @@ test('the board of the lesson gives its workbench, and the boards of the build t
     assert.equal(building[0], '#5 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
     assert.ok(building.every((line) => !line.includes('&amp;') && !/\[\d+\/9\]/.test(line)));
     assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
-    // gradus's Dockerfile has as many steps as the comparison says.
+    // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
+    // one the comparison draws on the board.
     const dockerfile = await fs.readFile(
         path.resolve(import.meta.dirname, '../../../internal/image/files/Dockerfile'),
         'utf8',
     );
     assert.equal(dockerfile.match(/^# step: /gm).length, BUILD_STEPS);
-    assert.match(dockerfile, /^# step: Go 1\.27\.4$/m);
+    assert.ok(dockerfile.includes(`\n# step: Go ${GO_VERSION}\n`));
+    assert.ok(dockerfile.includes(`\nARG GO_VERSION=${GO_VERSION}\n`));
 });
 
 test('startGradus fails on a program that does not start', async () => {

@@ -28,7 +28,8 @@
     max-width: 760px;
     box-sizing: border-box;
     display: flex;
-    align-items: center;
+    /* The button stays at the bottom as the field grows downwards. */
+    align-items: flex-end;
     gap: 12px;
     padding: 10px 10px 10px 26px;
     border-radius: 34px;
@@ -41,9 +42,19 @@
     min-width: 0;
     box-sizing: border-box;
     min-height: 48px;
-    padding: 0;
+    /* Past this it scrolls; up to it, GrowingField sets its height to its text. */
+    max-height: 40vh;
+    display: block;
+    /* A line of the body's 22 px in the middle of the 48 px of one line, as the input drew it. */
+    padding: 13px 0;
     border: 0;
-    outline-offset: 6px;
+    resize: none;
+    overflow-y: auto;
+    /*
+     * No ring of the focus around the text, by the owner's decision: inside the rounded field it
+     * looks wrong, though the mockup draws the browser's ring. The caret shows where the focus is.
+     */
+    outline: none;
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -53,6 +64,10 @@
 .start-input::placeholder {
     color: var(--text-secondary);
     opacity: 1;
+    /* On one line, as the input drew it: the field is as high as its text, not its placeholder. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* The mockup draws it amber, #F2B866, with a dark arrow; unavailable, it is muted. */

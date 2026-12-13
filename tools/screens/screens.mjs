@@ -80,6 +80,16 @@ const sendMuted = (seen) => ({
     css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
 });
 
+/**
+ * The field of the request and the chat's field draw no ring of the focus around their text, by the
+ * owner's decision: the mockup leaves the browser's ring, outline-offset 6px, inside the rounded field.
+ */
+const noRing = (seen) => ({
+    name: 'no ring of the focus around the text of the field',
+    seen,
+    css: 'input[type="text"] { outline: none !important; }',
+});
+
 function hover(label) {
     return async (page) => {
         await page.getByLabel(label, { exact: true }).hover();
@@ -87,8 +97,16 @@ function hover(label) {
     };
 }
 
-function example(label, request) {
-    return {
+/**
+ * The example `label` chosen, which puts `request` in the field. gradus moves the focus into the
+ * field when an example is chosen, by the owner's choice, with the caret at the end; the mockup
+ * leaves it on the example. The field draws no ring of the focus, and the snapshot no caret, so the
+ * focus is seen on neither. A request that wraps, `wraps`, grows gradus's field downwards, by the
+ * owner's decision of 2026-12-13, where the mockup's field of one line scrolls it: the mockup's field
+ * becomes a textarea drawn as web/src/start.css draws gradus's, as high as its text.
+ */
+function example(label, request, wraps = false) {
+    const state = {
         name: `the example «${label}» chosen`,
         act: async (page, viewport) => {
             await page.getByRole('button', { name: label, exact: true }).click();
@@ -96,13 +114,22 @@ function example(label, request) {
             const field = await page.getByLabel(FIELD, { exact: true }).elementHandle();
             await page.waitForFunction(([input, text]) => input.value === text, [field, request]);
         },
-        // gradus moves the focus into the field when an example is chosen, by the owner's choice; the
-        // mockup leaves it on the example. The field's ring is compared, so the mockup gets the
-        // focus there too.
-        mockup: async (page) => {
-            await page.getByLabel(FIELD, { exact: true }).focus();
-        },
     };
+    if (wraps) {
+        state.mockup = async (page) => {
+            await page.getByLabel(FIELD, { exact: true }).evaluate((input) => {
+                const area = document.createElement('textarea');
+                area.rows = 1;
+                area.value = input.value;
+                area.style.cssText = input.style.cssText;
+                Object.assign(area.style, { display: 'block', padding: '13px 0', resize: 'none', outline: 'none' });
+                input.parentElement.style.alignItems = 'flex-end';
+                input.replaceWith(area);
+                area.style.height = `${area.scrollHeight}px`;
+            });
+        };
+    }
+    return state;
 }
 
 /**
@@ -155,6 +182,7 @@ export const START = {
         example(
             'Конкурентность в Go для собеседования на Staff',
             'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
+            true,
         ),
         example('Профилирование и ускорение кода на Go', 'Научи меня профилировать и ускорять код на Go.'),
     ],
@@ -171,13 +199,13 @@ async function converse(page, url) {
     await page.getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true }).click();
     await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
     await page.getByText(ANSWERS[0], { exact: true }).waitFor();
-    await page.locator('input[aria-disabled="false"]').waitFor();
+    await page.locator('textarea[aria-disabled="false"]').waitFor();
     for (const [i, topic] of TOPICS.entries()) {
         await page.getByLabel(topic, { exact: true }).fill(String(CHOSEN[i]));
     }
     await page.getByRole('button', { name: 'Отправить ответы', exact: true }).click();
     await page.getByText(ANSWER_TO_SCALE, { exact: true }).waitFor();
-    await page.locator('input[aria-disabled="false"]').waitFor();
+    await page.locator('textarea[aria-disabled="false"]').waitFor();
     const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
     await field.fill(MESSAGE);
     await field.press('Enter');
@@ -210,7 +238,7 @@ export const CHAT = {
         if (await page.locator('.chat').count()) {
             await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
             await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
-            await page.locator('input[aria-disabled="false"]').waitFor();
+            await page.locator('textarea[aria-disabled="false"]').waitFor();
         }
     },
     // The course is made once, through the start screen, as the learner makes one, and the
@@ -275,6 +303,7 @@ export const CHAT = {
             seen: 'the conversation',
             css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
         },
+        noRing('a message typed'),
     ],
     states: [
         { name: 'the conversation', act: async () => {} },
@@ -325,7 +354,7 @@ async function lesson(page, url) {
     }
     await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
     await page.getByRole('region', { name: 'IDE урока' }).waitFor();
-    await chat.locator('input[aria-disabled="false"]').waitFor();
+    await chat.locator('textarea[aria-disabled="false"]').waitFor();
     const field = chat.getByLabel(MESSAGE_FIELD, { exact: true });
     await field.fill(QUESTION);
     await field.press('Enter');
@@ -578,7 +607,7 @@ export const COURSES = {
             await page.getByRole('button', { name: 'Профилирование и ускорение кода на Go', exact: true }).click();
             await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
             await page.getByText(ANSWERS[0], { exact: true }).waitFor();
-            await page.locator('input[aria-disabled="false"]').waitFor();
+            await page.locator('textarea[aria-disabled="false"]').waitFor();
             await lesson(page, url);
             return list(url);
         } finally {
@@ -785,7 +814,7 @@ const lessonReady = (main) => async (page) => {
         const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
         await chat.getByText(ANSWER, { exact: true }).waitFor();
         await chat.getByRole('button', { name: LESSON_REPLIES[0], exact: true }).waitFor();
-        await chat.locator('input[aria-disabled="false"]').waitFor();
+        await chat.locator('textarea[aria-disabled="false"]').waitFor();
     }
 };
 
@@ -851,6 +880,9 @@ export const LESSON = {
 
 /** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
 export const BUILD_STEPS = 8;
+
+/** The Go of gradus's Dockerfile, which its step names; the mockup's board names 1.27.4. */
+export const GO_VERSION = '1.27.5';
 
 /** The text `board` of the board said with the steps of gradus's Dockerfile, BUILD_STEPS, not nine. */
 const ofSteps = (board) => async (page) => {
@@ -968,9 +1000,14 @@ export const BUILDING = ideState({
     },
     departures: [
         {
-            name: 'the build of the steps of gradus’s Dockerfile, not nine',
+            name: 'the build of the steps of gradus’s Dockerfile, not nine, and its Go',
             step: async (page) => {
                 await ofSteps('Шаг 4 из 9: Go 1.27.4')(page);
+                await page
+                    .getByText(`Шаг 4 из ${BUILD_STEPS}: Go 1.27.4`, { exact: true })
+                    .evaluate((element, version) => {
+                        element.textContent = element.textContent.replace('1.27.4', version);
+                    }, GO_VERSION);
                 await page.getByRole('progressbar').evaluate((bar, of) => {
                     bar.firstElementChild.style.width = `${(3 / of) * 100}%`;
                 }, BUILD_STEPS);
@@ -1050,7 +1087,7 @@ async function finish(page, url, { confirm = false } = {}) {
     const chatPath = page.url().replace(/\/lesson$/, '/chat');
     await page.goto(chatPath);
     const field = page.getByLabel(MESSAGE_FIELD, { exact: true });
-    await page.locator('input[aria-disabled="false"]').waitFor();
+    await page.locator('textarea[aria-disabled="false"]').waitFor();
     await field.fill(FINISH_ASK);
     await field.press('Enter');
     await page.locator('button[aria-disabled="false"]', { hasText: 'Ещё не готов' }).click();
@@ -1282,7 +1319,7 @@ const finishReady = (confirmed) => async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
     if (await page.locator('.chat').count()) {
         await page.getByText(/^Подтверждено делом: 6 /).waitFor();
-        await page.locator('input[aria-disabled="false"]').waitFor();
+        await page.locator('textarea[aria-disabled="false"]').waitFor();
         if (confirmed) {
             await page.getByText(/^Финиш достигнут /).waitFor();
         }
@@ -1328,6 +1365,7 @@ FINISH_CHAT.departures = [
     shortLesson('the proposal'),
     ...followed('the proposal'),
     sendMuted('the proposal'),
+    noRing('«Ещё не готов» pressed'),
 ];
 
 /**
@@ -1450,7 +1488,7 @@ export const FINISH_LIST = {
             await page.getByRole('button', { name: 'Профилирование и ускорение кода на Go', exact: true }).click();
             await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
             await page.getByText(ANSWERS[0], { exact: true }).waitFor();
-            await page.locator('input[aria-disabled="false"]').waitFor();
+            await page.locator('textarea[aria-disabled="false"]').waitFor();
         } finally {
             await context.close();
         }

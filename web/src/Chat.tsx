@@ -26,7 +26,7 @@
 // that card; its button for a learner not ready yet opens the field with the beginning of an
 // answer, as the button that changes the card of the course's goal does, and that beginning alone
 // may be sent: it says that the learner is not ready.
-import { type FormEvent, type ReactNode, useEffect, useId, useReducer, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './chat.css';
 import {
@@ -66,6 +66,7 @@ import {
     reduce,
     runsOf,
 } from './conversation';
+import { GrowingField } from './GrowingField';
 import { SendIcon, SendSmallIcon } from './icons';
 import { coursePath, type Open, openPage } from './paths';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
@@ -321,7 +322,7 @@ export function ChatColumn({
     // drawn yet when it comes.
     const busy = useRef(false);
     const field = useId();
-    const input = useRef<HTMLInputElement>(null);
+    const input = useRef<HTMLTextAreaElement>(null);
     const list = useRef<HTMLDivElement>(null);
     // How many times the change of the goal, or the finish's button for a learner not ready yet,
     // was pressed: each moves the cursor to the end of the field.
@@ -332,9 +333,9 @@ export function ChatColumn({
     const unavailable = closed || blank(message);
 
     // The newest message is brought into sight, the field over it, and the one being written is
-    // followed as it grows: while the learner is at the end of the conversation, not once they
-    // have scrolled back to read. Beside the lesson the column scrolls in its own box, else in the
-    // window.
+    // followed as it grows, as is the field growing with the learner's message: while the learner
+    // is at the end of the conversation, not once they have scrolled back to read. Beside the lesson
+    // the column scrolls in its own box, else in the window.
     const following = useRef(true);
     useEffect(() => {
         const box = side ? list.current : null;
@@ -350,15 +351,22 @@ export function ChatColumn({
     }, [side]);
     const count = conversation.last;
     const growing = conversation.writing?.text.length ?? -1;
-    useEffect(() => {
-        if ((count > 0 || growing >= 0) && following.current) {
-            if (side) {
-                list.current?.scrollTo({ top: list.current.scrollHeight });
-            } else {
-                window.scrollTo({ top: document.documentElement.scrollHeight });
-            }
+    // The end of the conversation brought into sight, while it is followed.
+    const followEnd = useCallback(() => {
+        if (!following.current) {
+            return;
         }
-    }, [count, growing, side]);
+        if (side) {
+            list.current?.scrollTo({ top: list.current.scrollHeight });
+        } else {
+            window.scrollTo({ top: document.documentElement.scrollHeight });
+        }
+    }, [side]);
+    useEffect(() => {
+        if (count > 0 || growing >= 0) {
+            followEnd();
+        }
+    }, [count, growing, followEnd]);
 
     useEffect(() => {
         if (
@@ -576,11 +584,11 @@ export function ChatColumn({
                         <label htmlFor={field} className="visually-hidden">
                             Сообщение тьютору
                         </label>
-                        <input
+                        <GrowingField
                             ref={input}
                             id={field}
-                            type="text"
                             className="chat-input"
+                            onResized={followEnd}
                             placeholder="Напишите тьютору"
                             value={message}
                             readOnly={closed}

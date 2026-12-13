@@ -36,7 +36,7 @@ SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 # Go builds the core. The image of a course's container, whose Go is the first subject's toolchain,
 # takes the same version and sums, which ci-lint holds together. The race detector of the tests needs
 # cgo, and the base image already has gcc.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 # just runs the checks: the recipes of the justfile are what CI calls.
 ARG JUST_VERSION=1.58.0
 # golangci-lint runs the linters and formatters of .golangci.yml. It is under GPL-3.0, which is
@@ -49,8 +49,8 @@ ARG NODE_VERSION=24.21.0
 # Each archive's sha256 per architecture, as its publisher lists it: go.dev/dl for Go, SHA256SUMS
 # of just's release, the checksums.txt of golangci-lint's, SHASUMS256.txt of the Node release. A
 # sum written here keeps a download from being swapped, and is raised with its version.
-ARG GO_SHA256_AMD64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
-ARG GO_SHA256_ARM64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+ARG GO_SHA256_AMD64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+ARG GO_SHA256_ARM64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 ARG JUST_SHA256_AMD64=4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d
 ARG JUST_SHA256_ARM64=748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df
 ARG GOLANGCI_LINT_SHA256_AMD64=9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea

@@ -5,7 +5,8 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// Sending the request, by the button that starts the course or by Enter, creates a course and opens
+// Sending the request, by the button that starts the course or by Enter — Shift+Enter breaks its
+// line, and the field grows with it (GrowingField) —, creates a course and opens
 // its chat (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, that
 // button is marked aria-disabled and drawn muted, by the owner's decision; with a request it is
 // amber, as in the mockup. A request that fails says so under the field, where the mockup has
@@ -15,6 +16,7 @@ import { flushSync } from 'react-dom';
 
 import './start.css';
 import { createCourse, ServerError } from './api';
+import { GrowingField } from './GrowingField';
 import { ExampleIcon, SendIcon } from './icons';
 import { chatPath, type Open, openPage } from './paths';
 
@@ -48,7 +50,7 @@ export function Start({ open = openPage }: { open?: Open }) {
     // been drawn yet when it comes.
     const busy = useRef(false);
     const field = useId();
-    const input = useRef<HTMLInputElement>(null);
+    const input = useRef<HTMLTextAreaElement>(null);
     const unavailable = request.trim() === '' || sending;
     // The page the browser brings back by its Back from the chat is the one that sent the request,
     // kept whole in its cache: it can send again.
@@ -98,10 +100,9 @@ export function Start({ open = openPage }: { open?: Open }) {
                 <label htmlFor={field} className="visually-hidden">
                     Что и зачем вы хотите изучить
                 </label>
-                <input
+                <GrowingField
                     ref={input}
                     id={field}
-                    type="text"
                     className="start-input"
                     placeholder="Опишите, что и зачем хотите изучить"
                     value={request}

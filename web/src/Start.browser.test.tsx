@@ -38,7 +38,7 @@ function renderSending(answer: () => Promise<Response> = async () => Response.js
 // Nothing the start screen does in a test leaves the page: a request sent opens nothing.
 const renderStart = () => renderSending();
 
-const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Что и зачем вы хотите изучить' });
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Что и зачем вы хотите изучить' });
 const send = () => screen.getByRole('button', { name: 'Начать курс' });
 const example = (label: string) => screen.getByRole('button', { name: label });
 
@@ -153,6 +153,24 @@ describe('Start in the browser', () => {
         await userEvent.keyboard('{Enter}');
         await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
         expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: examples[1].request });
+    });
+
+    it('breaks the request’s line by Shift+Enter, growing the field downwards with «Начать курс» at its bottom', async () => {
+        const { fetch } = renderSending();
+        const box = field().parentElement as HTMLElement;
+        expect(field().getBoundingClientRect().height).toBe(48);
+        await userEvent.type(field(), 'Go{Shift>}{Enter}{/Shift}с нуля');
+        expect(field().value).toBe('Go\nс нуля');
+        expect(fetch).not.toHaveBeenCalled();
+        expect(field().getBoundingClientRect().height).toBe(70);
+        expect(box.getBoundingClientRect().bottom - send().getBoundingClientRect().bottom).toBe(11);
+    });
+
+    it('wraps a long example in the field, which grows to show it whole', async () => {
+        renderStart();
+        await userEvent.click(example(examples[0].label));
+        expect(field().getBoundingClientRect().height).toBe(70);
+        expect(field().scrollHeight).toBe(field().clientHeight);
     });
 
     it('sends a request once, however often «Начать курс» is pressed while it is on its way', async () => {
@@ -285,6 +303,15 @@ describe('Start in the browser', () => {
             ]);
             expect(getComputedStyle(example(label).querySelector('svg') as SVGElement).stroke).toBe(secondaryColour);
         }
+    });
+
+    it('draws no ring of the focus around the text, and keeps the field’s border as it is', () => {
+        renderStart();
+        const box = field().parentElement as HTMLElement;
+        field().focus();
+        expect(document.activeElement).toBe(field());
+        expect(getComputedStyle(field()).outlineStyle).toBe('none');
+        expect(getComputedStyle(box).borderColor).toBe('rgb(47, 53, 62)');
     });
 
     // The stylesheet as text is checked here: the project in Node reads a stylesheet as empty.

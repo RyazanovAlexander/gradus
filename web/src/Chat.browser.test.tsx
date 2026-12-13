@@ -112,7 +112,7 @@ async function opened(send: Send = vi.fn<Send>()) {
 }
 
 const title = () => screen.getByRole('heading', { level: 1 });
-const field = () => screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLTextAreaElement;
 const sendButton = () => screen.getByRole('button', { name: 'Отправить' });
 const isOpen = () => field().getAttribute('aria-disabled') === 'false' && !field().readOnly;
 
@@ -367,6 +367,11 @@ describe('Chat in the browser', () => {
             'rgb(28, 32, 38)',
             '8px 8px 8px 24px',
         ]);
+        // No ring of the focus around the text, and the field's border stays as it is.
+        field().focus();
+        expect(document.activeElement).toBe(field());
+        expect(getComputedStyle(field()).outlineStyle).toBe('none');
+        expect(look.borderColor).toBe('rgb(47, 53, 62)');
         expect(sendButton().getAttribute('aria-disabled')).toBe('true');
         expect(getComputedStyle(sendButton()).backgroundColor).toBe('rgb(35, 39, 46)');
         await userEvent.type(field(), '   ');
@@ -403,6 +408,21 @@ describe('Chat in the browser', () => {
         await s.entries(entry(7, 'call.ended', { call: 6, outcome: 'answered' }));
         expect(isOpen()).toBe(true);
         expect(document.activeElement).toBe(field());
+    });
+
+    it('breaks the message’s line by Shift+Enter, growing the field downwards, and sends it whole by Enter', async () => {
+        const send = vi.fn<Send>(() => new Promise<Entry>(() => {}));
+        const s = await opened(send);
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        expect(field().getBoundingClientRect().height).toBe(48);
+        await userEvent.type(field(), 'Каналы{Shift>}{Enter}{/Shift}и select');
+        expect(send).not.toHaveBeenCalled();
+        expect(field().getBoundingClientRect().height).toBe(70);
+        const box = (field().parentElement as HTMLElement).getBoundingClientRect();
+        expect(box.bottom - sendButton().getBoundingClientRect().bottom).toBe(9);
+        await userEvent.keyboard('{Enter}');
+        expect(send).toHaveBeenCalledWith(course.id, 'Каналы\nи select');
     });
 
     it('sends the message by «Отправить», and sends nothing from an empty field', async () => {
@@ -520,6 +540,26 @@ describe('Chat in the browser', () => {
         const box = (field().parentElement as HTMLElement).getBoundingClientRect();
         expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
         expect(last.bottom).toBeLessThanOrEqual(box.top);
+        window.scrollTo({ top: 0 });
+    });
+
+    it('keeps the newest message in sight over the field as the field grows with the learner’s message', async () => {
+        const s = await opened();
+        const many: Entry[] = [answered[0]];
+        for (let seq = 2; seq <= 40; seq++) {
+            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
+        }
+        await s.entries(...many);
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
+        await userEvent.type(
+            field(),
+            'один{Shift>}{Enter}{/Shift}два{Shift>}{Enter}{/Shift}три{Shift>}{Enter}{/Shift}четыре',
+        );
+        const box = (field().parentElement as HTMLElement).getBoundingClientRect();
+        expect(box.height).toBeGreaterThan(64);
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(screen.getByText('Сообщение 40').getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
         window.scrollTo({ top: 0 });
     });
 

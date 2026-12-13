@@ -557,6 +557,10 @@ Where the frame and what is built differ, found when the screen was built:
   built has eight — the base, Copilot and the ways to root removed, `gcc`,
   Go, gopls, the extension, code-server's settings, the learner's user —, so
   gradus says «из 8» (above).
+- The board of the build names its step «Go 1.27.4»; gradus names the Go of
+  its Dockerfile, raised since — 1.27.5 —, and the comparison draws that. The
+  lines of the build's output, which the comparison's docker gives from the
+  board, keep the board's `go1.27.4`: they are the board's text, not gradus's.
 - The boards draw code-server's workbench in «Default Dark Modern» with no
   side bar on the right. code-server's settings of entry 35 set no theme and
   left its secondary side bar as it opens: in Chrome Headless Shell, whose
@@ -674,6 +678,18 @@ owner decided, the model chooses the kit. Whether it stays is open.
 - One accent, amber `#F2B866`, with dark text on it; light blue `#8DB8FF` for
   what the tutor added; `#FF9B8F` for «Удалить» and a failed test.
 - Inter for the interface, JetBrains Mono for code.
+- The field of the request and the chat's field, by the owner's decisions of
+  2026-12-13, which the boards do not draw:
+  - no ring of the focus around their text: inside the rounded field the
+    browser's ring looked wrong. The caret shows the focus. The boards keep the
+    browser's ring, `outline-offset: 6px`, and the comparison of the screens
+    takes it off them;
+  - each grows downwards with its text, as ChatGPT's does, line by line, as a
+    long text wraps or Shift+Enter breaks a line, with its button at the
+    bottom, up to 40 % of the window's height for the request and 30 % for a
+    message, past which it scrolls; Enter sends, as before. The boards draw a
+    field of one line, which scrolls a long request; the comparison draws the
+    request of the first example in a field grown to it.
 - Every target is at least 44 × 44 px, and every control is a real `button`,
   `a`, `input` or `textarea` with its label.
 - The screens are fluid, drawn at 1440 px wide. No narrower width was looked
