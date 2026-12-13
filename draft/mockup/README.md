@@ -48,7 +48,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonBuildFailed.dc.html` | 5f · Урок: сборка не удалась | the build failed: the tail of its output and «Собрать снова» |
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
-| `Kits.dc.html` | Каталог наборов | «Наборы», the catalogue of kits, with one kit |
+| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
+| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment and the steps of its image, its IDE, what the tutor may run |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
 | `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
@@ -74,16 +75,19 @@ of its states, were drawn here too, after the 20th version, by entry 35, and
 the main area drawn anew: code-server's workbench, or a state of the IDE in
 its place. See "The lesson with the IDE".
 
-The published files stay as published. Four things in them are left over from
-earlier drafts and decide nothing:
+The two boards of the kits were drawn here on 2026-12-13, by entry 36:
+`Kits.dc.html`, the published board, redrawn with no button on its tile,
+and `Kit.dc.html`, the page of an open kit, a board of its own, which
+`canvas.json` took under «Каталог наборов». The new board is made of the
+published screens' markup — the rail, the panel, the way back of the
+course's page, the cards, the chips. See "«Наборы»".
+
+The published files stay as published, but where a section above says they
+were redrawn. Three things in them are left over from earlier drafts and
+decide nothing:
 
 - the scripts of several screens still compute values for a button «Новый
   курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
-- the button «Новый курс на этом наборе» of `Kits.dc.html` leads to
-  `Start.dc.html`. It was drawn before the dialog, when a course began from
-  the start screen; entry 36 of
-  [docs/DECISIONS.md](../../docs/DECISIONS.md) drops it, and the board
-  draws it until it is redrawn, see "What is open", 1;
 - «Мои курсы» is two files, one for each state. The rail of
   `Courses.dc.html` leads to itself; the rail of every other screen leads to
   `CourseList.dc.html`;
@@ -663,20 +667,70 @@ finish's screen was built"), each to be reread and overturned:
   last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
   courses, and the date.
 
-### «Наборы» — `Kits.dc.html`
+### «Наборы» — `Kits.dc.html` and `Kit.dc.html`
 
-The title, a line that says what a kit is — «Набор — готовая среда для
-предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор
-строит поверх набора» — and the kits as tiles. There is one: «Go», with what
-it holds, «go test с детектором гонок», «go vet» and «IDE в браузере», and the
-button «Новый курс на этом наборе». The button is a leftover: by what the
-owner decided, the model chooses the kit. Entry 36 of
-[docs/DECISIONS.md](../../docs/DECISIONS.md), proposed on 2026-12-13, drops
-it: «Наборы» only shows the kits built into the binary, and a tile opens
-its kit on a page of its own, `/kits/{id}` — what it is for, its
-environment with its versions, its IDE, what the tutor may run, whether its
-image is built. This board still draws the button, and no board draws an
-open kit yet: both are drawn from entry 36 before the screens are built.
+Drawn by entry 36 of [docs/DECISIONS.md](../../docs/DECISIONS.md): «Наборы»
+only shows the kits built into the binary, and creates, chooses, builds and
+launches nothing. Neither board has a button.
+
+**«Наборы»**, `Kits.dc.html`, at `/kits`. «Наборы» is lit on the rail and in
+the panel, as «Мои курсы» is on the list of courses. The title, a line that
+says what a kit is — «Набор — готовая среда для предмета: инструменты, IDE и
+настройки тьютора. Курс под вашу цель тьютор строит поверх набора» — and the
+kits as tiles. There is one, «Go»: its id, `go`, large over it, its name and
+what it is for, «Курсы по Go: решения тьютор проверяет запуском, а не на
+глаз.» The whole tile is a link to the kit's page, `Kit.dc.html`. The
+button «Новый курс на этом наборе» and the chips of what the kit held, «go
+test с детектором гонок», «go vet» and «IDE в браузере», are gone: the
+model chooses the kit, and what the kit holds is its page's.
+
+**An open kit**, `Kit.dc.html`, at `/kits/go`. «Наборы» is lit on the rail
+alone, as «Мои курсы» is on a course's page: the panel lights no item of its
+own there, and no course is open. From the top:
+
+- the way back, «Наборы», as «Мои курсы» on a course's page; the name, «Go»,
+  and under it what the kit is for, the tile's line;
+- its description: «Набор для курсов по языку Go — от основ до
+  конкурентности и модели памяти. Код уроков вы пишете в IDE в браузере, а
+  тьютор проверяет решения запуском: тестами, детектором гонок, go vet. И
+  IDE, и проверки работают в контейнере курса на этой машине, без сети.»;
+- «Среда», a card: the state of the image in a chip by the heading, drawn
+  built — «Образ собран на этой машине», with the mark of a check —; «Образ
+  контейнера курса. gradus собирает его на этой машине из Dockerfile,
+  встроенного в программу, — один раз для всех курсов набора. Собирается
+  образ на странице урока, по вашему действию.»; and «Из чего собран», the
+  names of the Dockerfile's steps, numbered, in order: «code-server
+  4.149.1», «Без Copilot, sudo и fixuid», «gcc 14.2.0 и libc6-dev 2.41», «Go
+  1.27.5», «gopls 0.24.0», «Расширение Go 0.58.0», «Настройки code-server»,
+  «Пользователь ученика». The step of `gcc` is named with the versions entry
+  36 gives it;
+- «IDE», a card beside it: «code-server в браузере, с расширением Go, — IDE
+  каждого урока. Она открывается на странице урока, рядом с чатом.» and «Их
+  версии — в шагах среды.» The versions are not drawn a second time: neither
+  the kit's file nor the names of the steps say which steps are the IDE's,
+  and a choice of them in code would be the kit's words in code;
+- «Что запускает тьютор», a card: «Тьютор запускает в контейнере курса
+  только эти команды, с этими флагами. Другую команду или другой флаг gradus
+  не запустит.»; «Время» — «не больше 2 минут на команду», the `limit` of
+  `teacher/teacher.yaml`; a table of its commands, «Команда», «Флаги» and
+  «Пути»: `go test` with its fourteen flags, `go vet` with none, «нет»,
+  `go build` and `go run` with `-race`, `gofmt -l` with none, and «можно»
+  for the paths of each; under it, «Флаг, который кончается на «=», берёт
+  значение: -count=1. Пути — папки, файлы и пакеты внутри папки, где
+  запущена команда.»
+
+The versions, the steps and the commands are those of the binary as the
+boards were drawn: the page is to take them from the Dockerfile's steps and
+from `teacher.yaml` (entry 36), and the board follows them by hand. The
+words of the tile's line and of the description are the kit's own,
+`teacher/kit.yaml`, and these are what it is to hold.
+
+The board draws the image built. Not built — any other state of
+`/api/environment`, a build under way among them — the chip reads «Образ
+ещё не собран», with no mark, and the card is otherwise the same: the
+sentence on where the image is built already says how. No board draws it:
+the state is one chip, not a frame of its own as a state of the lesson's IDE
+is.
 
 ### The look
 
@@ -858,8 +912,9 @@ entry 7 holds.
      the recommendation is taken, the button goes. «Наборы» only shows the
      kits built into the binary, and a tile opens its kit on a page of its
      own, `/kits/{id}`.
-     `Kits.dc.html` still draws the button: the boards of «Наборы» and of
-     an open kit are drawn from entry 36 before the screens are built.
+   - Drawn on 2026-12-13, by entry 36: `Kits.dc.html` redrawn, its tile
+     with no button and a link to its kit, and the open kit,
+     `Kit.dc.html`, a board of its own ("«Наборы»").
 2. **Speed or proof.** Put off by the owner, decided since by entry 34:
    entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»
