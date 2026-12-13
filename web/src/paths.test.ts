@@ -1,7 +1,8 @@
-// The paths of the interface's pages: what a path shows, and the path of each page of a course.
+// The paths of the interface's pages: what a path shows, and the path of each page of a course and
+// of a kit.
 import { describe, expect, it } from 'vitest';
 
-import { chatPath, coursePath, coursesPath, lessonPath, openingPath, screenOf } from './paths';
+import { chatPath, coursePath, coursesPath, kitPath, kitsPath, lessonPath, openingPath, screenOf } from './paths';
 
 describe('paths', () => {
     it('gives the page and the chat of a course, the id escaped into one segment', () => {
@@ -10,6 +11,12 @@ describe('paths', () => {
         expect(coursePath('a/b')).toBe('/courses/a%2Fb');
         expect(chatPath('a/b')).toBe('/courses/a%2Fb/chat');
         expect(lessonPath('a/b')).toBe('/courses/a%2Fb/lesson');
+    });
+
+    it('gives the page of the kits and of a kit, the id escaped into one segment', () => {
+        expect(kitsPath).toBe('/kits');
+        expect(kitPath('go')).toBe('/kits/go');
+        expect(kitPath('a/b')).toBe('/kits/a%2Fb');
     });
 
     it('opens a course with a route at its page, one without at its chat, and one that cannot be read at its page', () => {
@@ -23,6 +30,9 @@ describe('paths', () => {
         expect(screenOf('/courses/2026-12-08-153012-k7f2')).toEqual({ kind: 'course', id: '2026-12-08-153012-k7f2' });
         expect(screenOf('/courses/a%2Fb/chat')).toEqual({ kind: 'chat', id: 'a/b' });
         expect(screenOf('/courses/a%2Fb/lesson')).toEqual({ kind: 'lesson', id: 'a/b' });
+        expect(screenOf(kitsPath)).toEqual({ kind: 'kits' });
+        expect(screenOf('/kits/go')).toEqual({ kind: 'kit', id: 'go' });
+        expect(screenOf('/kits/a%2Fb')).toEqual({ kind: 'kit', id: 'a/b' });
         for (const path of [
             '/',
             '/courses/',
@@ -35,6 +45,10 @@ describe('paths', () => {
             '/courses/%E0%A4%A',
             '/courses/%E0%A4%A/chat',
             '/courses/%E0%A4%A/lesson',
+            '/kits/',
+            '/kits/go/x',
+            '/x/kits',
+            '/kits/%E0%A4%A',
         ]) {
             expect(screenOf(path), path).toEqual({ kind: 'start' });
         }

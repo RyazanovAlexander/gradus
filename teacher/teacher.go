@@ -4,7 +4,8 @@
 // part after that. The first two are the same for every subject: before the goal no kit is chosen,
 // and a subject's own prompt — its practices, how it is verified — comes with the kit; until there
 // is more than one kit, the subject is Go. What the model may run is its list, teacher.yaml
-// (entries 14 and 35): Commands.
+// (entries 14 and 35): Commands. The kit's description, for the page of kits, is kit.yaml (entry
+// 36): Kits.
 package teacher
 
 import _ "embed"

@@ -145,17 +145,20 @@ func TestACommandWithNoContainerToRunIn(t *testing.T) {
 // once gradus stops, no command runs.
 func TestACommandWhoseContainerStops(t *testing.T) {
 	m := manager(t, time.Minute)
-	m.docker.write("exec.sh", `echo 3 > "$dir/exit-`+Name(1000, testCourse)+`"`+"\nsleep 0.5\n")
+	// The command ends its container and runs on until the container is removed, which the manager
+	// does once it has marked it ended.
+	name := Name(1000, testCourse)
+	m.docker.write("exec.sh", `echo 3 > "$dir/exit-`+name+`"`+"\n"+`while [ ! -f "$dir/gone-`+name+`" ]; do sleep 0.02; done`+"\n")
 	if _, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); err == nil ||
 		err.Error() != "the course's container stopped while the command ran" {
 		t.Errorf("a container that ended: %v", err)
 	}
 
 	// Started again by the learner, it does not answer in time.
+	m.code.down.Store(true)
 	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	m.code.down.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	if _, err := m.Exec(ctx, testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, context.DeadlineExceeded) {
@@ -277,6 +280,36 @@ func TestADockerExecThatDidNotRunTheCommand(t *testing.T) {
 		if res, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, time.Minute); err != nil || res.Code != code {
 			t.Errorf("go test that failed with %d: %+v, %v", code, res, err)
 		}
+	}
+}
+
+// TestACommandWaitingForItsContainerWhenGradusStops: a command that waits for the container it
+// started, whose code-server does not answer yet, is ErrStopping once gradus stops that container,
+// at once, not when its call ends: a container stopped on purpose keeps the state it had.
+func TestACommandWaitingForItsContainerWhenGradusStops(t *testing.T) {
+	m := manager(t, time.Minute)
+	m.code.down.Store(true)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := m.Exec(ctx, testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
+		done <- err
+	}()
+	// The command's start has made the container: the command waits for it to run.
+	m.until(t, Starting)
+	m.quit()
+	if err := <-done; !errors.Is(err, ErrStopping) {
+		t.Errorf("a command waiting for its container when gradus stops: %v", err)
+	}
+	// Its docker run, cancelled with gradus's context, is no crash.
+	waiting, stopWaiting := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stopWaiting()
+	if err := m.Wait(waiting); err != nil {
+		t.Fatal(err)
+	}
+	if state := m.State(context.Background(), testCourse); state.State == Crashed {
+		t.Errorf("the container gradus stopped crashed: %+v", state)
 	}
 }
 

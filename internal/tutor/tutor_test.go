@@ -665,10 +665,17 @@ func TestAMessageOfTheModelThatIsNotWrittenFailsTheCall(t *testing.T) {
 	tu := New(t.Context(), store, losing{path: path})
 	l := &logs{}
 	tu.logf = l.printf
+	// Watched before the call: while the call has its journal away, the course is not there.
+	w, err := tu.Watch(created.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
 	if _, err := tu.Send(created.ID, "Go"); err != nil {
 		t.Fatal(err)
 	}
-	end := waitEnded(t, tu, created.ID, 3)
+	events := untilEnded(t, w, 3)
+	end := ended(t, events[len(events)-1].(Entry))
 	if end.Outcome != OutcomeFailed || !strings.Contains(end.Detail, "the model's message could not be written into the journal") {
 		t.Errorf("the call ended %+v", end)
 	}

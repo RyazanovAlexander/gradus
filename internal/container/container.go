@@ -327,7 +327,7 @@ func (m *Manager) Start(ctx context.Context, id, folder string) (image.State, er
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed {
+	if m.ending() {
 		return image.State{}, ErrStopping
 	}
 	c := m.course(id)
@@ -365,13 +365,20 @@ func (m *Manager) Start(ctx context.Context, id, folder string) (image.State, er
 func (m *Manager) current(id string) (image.State, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed {
+	if m.ending() {
 		return image.State{}, false, ErrStopping
 	}
 	if c, ok := m.courses[id]; ok && c.box != nil && c.box.state.State != Crashed {
 		return c.box.state, true, nil
 	}
 	return image.State{}, false, nil
+}
+
+// ending says whether gradus stops: its context has ended, which stopAll, setting closed, follows in
+// a goroutine of its own, and which comes before any end of a container it stops is told to the
+// watchers; mu is held.
+func (m *Manager) ending() bool {
+	return m.closed || m.ctx.Err() != nil
 }
 
 // run starts the container: once the one before it of the course is removed, and those a gradus
@@ -537,10 +544,12 @@ func answers(ctx context.Context, client *http.Client) bool {
 }
 
 // crash ends the container as crashed, with its exit code, if it has one, and what failed: the tail
-// of its log is read before it is removed. A container stopped on purpose has not crashed.
+// of its log is read before it is removed. A container stopped on purpose has not crashed, and its
+// stop ends it: one whose context has ended is, by its stop or by gradus's, which cancels it before
+// stopAll marks it — what failed then is the cancel.
 func (m *Manager) crash(c *course, b *box, exitCode *int, reason string) {
 	m.mu.Lock()
-	stopping := b.stopping || b.ended
+	stopping := b.stopping || b.ended || b.ctx.Err() != nil
 	// Another crash may end it meanwhile, and write its state: what is kept of it is read here.
 	tag, startedAt := b.state.Image, b.state.StartedAt
 	m.mu.Unlock()

@@ -33,9 +33,11 @@ lesson, «Проверить» and «Пропустить», the verdict and its
 in entries 2, 5, 6, 7 and 12, the route and the lesson of entry 10, and puts
 entry 13 off; entry 34 holds the finish — proposed by the model, confirmed
 by the learner, blocked by no state of the nodes —, which decides entry 22.
-Still in question: entry 8, for the catalogue of kits and the
-clone of a repository, and what deleting or archiving a course does to its
-journal (entries 12 and 28).
+Entry 36, accepted on 2026-12-13, takes in entry 8 for the catalogue of
+kits: «Наборы» as a page that only shows the kits built into the binary,
+with no button of a kit. Still in
+question: entry 8, for the clone of a repository, and what deleting or
+archiving a course does to its journal (entries 12 and 28).
 
 ---
 
@@ -154,6 +156,10 @@ reverse proxy, cloud-hosted sessions.
 learner chose: their own Claude Code or Codex under their subscription, an
 API by their key, or a local model, which needs no key. The learner's API
 key is one option among several.
+
+**Amended by entry 36**, accepted on 2026-12-13: «Наборы», a page that only
+shows the kits built into the binary — no launcher, no proxy, no download —,
+is not the catalogue rejected here, which stays rejected.
 
 ## 9. No teacher Docker image for now — Accepted; amended by entry 35, the course's image
 
@@ -739,6 +745,8 @@ of a course. The pages behind the rail and what is on them. All are in the
 README of the mockup, "What is open" and "Where the documents differ". On
 2026-12-08 entry 28 decided the request and the dialog, and entry 29 the
 finish, written down and confirmed, and the course's chat as a page.
+On 2026-12-13 entry 36 decided «Наборы» as a page that only shows the
+kits, without the button.
 
 **Decided since by the owner, on 2026-12-08, when «Мои курсы» was built.**
 «Мои курсы» of the rail and of the panel lead to the list of the courses, at
@@ -1036,6 +1044,15 @@ the window, «Отправить» muted —; the build of the eight steps of gr
 Dockerfile, where the boards of the build draw nine; and the board's
 workbench laid out a whole number of pixels wide, as the page of a frame
 is.
+
+**Ended since, on 2026-12-13, by the screens of entry 36**: «Наборы» on the
+rail and in the panel is a link to the page of the kits, lit as the boards
+light it, so the departures that drew it in the secondary colour with no
+highlight, on every screen above, are gone. «Наборы» and the page of a kit
+are compared with `Kits.dc.html` and `Kit.dc.html`, with no departure; the
+page of a kit whose image is not built, which no board draws, against
+`Kit.dc.html` with its chip drawn in the words of the mockup's README
+([draft/mockup/README.md](../draft/mockup/README.md), "«Наборы»").
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
@@ -4241,3 +4258,143 @@ stream gives the same state (above, "when the container was built");
 **the board's workbench drawn in gradus's page by the comparison** in place
 of its iframe: the iframe, its address and gradus's bridge would go
 uncompared.
+
+## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
+
+Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
+owner decided that day: «Наборы» is a page of tiles of the kits there are —
+the image of a container, the IDE and the tutor's settings, from which the
+model chooses a kit for a new course —, a tile opens and shows what the kit
+holds, what it is for and its description, and no button on the page
+creates a course. Three questions of the plan — where an open kit is, where
+its description lies, whether the state of the image is shown — the agent
+settled by the plan's own recommendations, on the owner's leave. The owner
+read it and accepted it the same day. It amends entry 8 for the
+catalogue of kits, and decides the button «Новый курс на этом наборе» that
+entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
+"What is open", 1).
+
+**Decision.**
+
+- **«Наборы» is a page of gradus, at `/kits`**, which «Наборы» of the rail
+  and of the panel lead to, lit there as «Мои курсы» is on its pages (entry
+  25). It shows the kits built into the binary as tiles — one today, «Go» —
+  and **only shows them**: it creates no course, chooses no kit, starts no
+  container, builds no image, launches, proxies and downloads nothing. The
+  model chooses the kit by the request, and the learner confirms it with the
+  goal (entry 9).
+- **A kit in the binary, today**, is what stays the same for a subject
+  area: the folder `teacher/` — the tutor's prompts, the subject's `go.md`
+  among them, and `teacher.yaml`, what the model may run (entries 9 and 14)
+  — and the files of the image of a course's container,
+  `internal/image/files/` (entry 35). There is one kit, so these are its
+  folders as they lie: none is moved, renamed or split for it.
+- **Its description is a file of the kit, `teacher/kit.yaml`**, beside
+  `teacher.yaml`, embedded into the binary, with four fields, each required,
+  and no other:
+  - `id` — the kit in its address, `go`: lowercase Latin letters, digits and
+    hyphens, a letter first;
+  - `name` — the name of its tile and of its page, «Go»;
+  - `purpose` — what it is for, one line, on its tile and under its name;
+  - `description` — its description, a few sentences, on its page.
+
+  It is read strictly, as `teacher.ReadList` reads `teacher.yaml`: a field
+  it does not know, a field missing or empty, an `id` of other characters,
+  or a `name` or a `purpose` of more than one line fails it, and a file that
+  fails is a fault of gradus, found by its first test. Its words are the
+  interface's, in Russian. It holds no version and no list of programs or
+  commands.
+- **The versions have one source, the names of the Dockerfile's steps**,
+  `image.StepNames()`: those of code-server, Go, gopls and the Go extension
+  hold their versions. The card of a build shows the same names, and the
+  tests of `internal/image` hold the version a name gives to the one its
+  step installs ([QUALITY.md](QUALITY.md), "Versions"): a version raised
+  without its name fails them. The step of `gcc` and `libc6-dev`, which
+  `go test -race` needs, names no version yet: when the kit's API is built
+  it names Debian's versions of both without their epoch and revision,
+  `gcc 14.2.0 и libc6-dev 2.41` today, held by the same test to
+  `GCC_VERSION` and `LIBC6_DEV_VERSION`, so that the page shows them too.
+- **A tile** shows the kit's name and what it is for, and the whole tile
+  opens the kit.
+- **An open kit is a page of its own, at `/kits/{id}`**, as a course's page
+  is at `/courses/{id}`. It shows:
+  - the kit's name, what it is for and its description, from its file;
+  - **its environment**: the image of a course's container, which gradus
+    builds on this machine from the Dockerfile in the binary (entry 35),
+    and what it is built of — the names of its steps, in order, the versions
+    among them;
+  - **its IDE**: code-server in the browser, with the Go extension, the IDE
+    of every lesson (entry 35); their versions are those of the steps;
+  - **what the tutor may run**: the commands of `teacher.Commands`, each
+    with the flags it takes and whether paths may follow them, and their
+    limit of time, the `limit` of `teacher.yaml`;
+  - **the state of the image**: built on this machine or not, by `GET
+    /api/environment` when the page opens — built is the state `built`, any
+    other, Docker missing or refusing and a build under way among them, is
+    not —, **with no button to build it**: the image is built from a
+    lesson's page alone, by the learner's action (entry 35, "Decided since
+    by the owner, on 2026-12-09, by the frame of the lesson").
+
+  A kit that is not there is not found: its page and `GET /api/kits/{id}`
+  answer 404, as the page of a course that is not there does.
+- **The server** gives the tiles at `GET /api/kits` and a kit at `GET
+  /api/kits/{id}`, in JSON, from the kit's file, `image.StepNames()` and
+  `teacher.Commands`; the pages `/kits` and `/kits/{id}` give the
+  interface's `index.html`, as `/courses` does.
+- **The boards come first**: «Наборы» without the button and the page of an
+  open kit are drawn in the mockup from this entry and agreed by the owner
+  before the screens are built, and the screens are compared with them
+  (entry 26).
+- **The work** is three tasks: the boards; the kit's file, read strictly,
+  and the API; the screens, compared with the boards.
+
+**Why.**
+
+- **What changed since entry 8.** Entry 8 rejected a catalogue of teachers,
+  each a server of its own, which gradus would launch and reach through a
+  reverse proxy: a server to run and a routing to keep. A kit is now a
+  folder in the binary (entries 9 and 31) and its environment an image built
+  on the learner's machine from the binary's own files (entry 35): there is
+  nothing to launch, to proxy or to download. The page reads what the
+  binary holds already.
+- **What the page is for**: before a lesson asks for Docker and a build, the
+  learner sees what a course of the kit runs in, which IDE it opens and what
+  the tutor may run on their machine, and for how long.
+- **A page of its own**: its link lives, and the browser's back leaves it
+  for «Наборы», as from a course's page.
+- **The description in a file of the kit**: the kit's other parts are
+  files of the binary, and a second kit brings its own file; read strictly,
+  a mistake in it fails the first test, not a page.
+- **One source of versions**: a second list goes stale at the first version
+  raised, and the names of the steps are held to the steps by tests
+  already.
+- **The state without the button**: entry 35 builds the image from the
+  lesson's page alone, where the learner sees what the build costs —
+  its time, its download, its place on disk, its hosts.
+
+**Rejected.**
+
+- **«Новый курс на этом наборе»**, the button of the mockup's tile: the
+  model chooses the kit, and a button would choose it for the model. It was
+  drawn before the dialog «Новый курс», when a course began from the start
+  screen. The recommendation of the mockup's README, "What is open", 1.
+- **The open kit as a tile unfolded on «Наборы»**: no address of its own,
+  and the browser's back leaves «Наборы» instead of folding it.
+- **A second list of versions**, in the kit's file or in code: two sources,
+  one stale after the first version raised.
+- **The description in `teacher.yaml`**, beside `limit`: that file is the
+  model's allowlist, a boundary of execution (entry 14), and the page's
+  words do not belong in it. **And in code**, beside `teacher.Prompt`:
+  words of the interface in Go, which a second kit could not bring as a
+  file.
+- **A button on the kit's page that builds the image**: see "Why".
+- **The catalogue of entry 8, with a launcher and a reverse proxy**, stays
+  rejected, with multiple users and sessions in the cloud: nothing here
+  launches or proxies.
+
+**Not decided here.** A second kit, and how two kits lie in the binary; the
+registry of kits and how the model chooses one
+([draft/mockup/README.md](../draft/mockup/README.md), "What is open", 8,
+which stays open); a dev container as the format of a kit's environment —
+it stays a Dockerfile in the binary (entry 35); a build of the image from
+the kit's page. The words and the look of the two pages are the boards'.

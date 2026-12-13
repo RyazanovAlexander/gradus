@@ -6,9 +6,9 @@
 //
 // The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
 // course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
-// of the kits has no screen yet: it is shown, takes the focus and has its tooltip, and does nothing
-// — a button marked aria-disabled, drawn in the secondary colour, which becomes a link when its
-// screen comes.
+// of the kits leads to the kits built into gradus (DECISIONS.md, entry 36): it is lit on the rail
+// on the kits and on a kit's page, and in the panel on the kits, as draft/mockup/Kits.dc.html and
+// Kit.dc.html draw it.
 import {
     type FocusEvent,
     type KeyboardEvent,
@@ -24,7 +24,7 @@ import {
 import './frame.css';
 import { type ListedCourse, listCourses } from './api';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon } from './icons';
-import { coursesPath, openingPath, type Screen } from './paths';
+import { coursesPath, kitsPath, openingPath, type Screen } from './paths';
 
 /** The items of the rail. */
 type Item = 'panel' | 'courses' | 'kits';
@@ -67,6 +67,8 @@ export function Frame({
     // on its lesson, as the mockup draws them; the chat of a course and the start screen leave it
     // unlit.
     const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
+    // The item of the kits on the rail is lit on the kits and on a kit's page, as the mockup draws them.
+    const inKits = screen.kind === 'kits' || screen.kind === 'kit';
 
     useEffect(() => {
         if (focusRing.current !== null) {
@@ -167,15 +169,15 @@ export function Frame({
                         {tip === 'courses' && <Tooltip text="Мои курсы" />}
                     </div>
                     <div className="rail-item">
-                        <button
-                            type="button"
-                            className="rail-button"
+                        <a
+                            href={kitsPath}
+                            className={lit('kits') || inKits ? 'rail-button active' : 'rail-button'}
                             aria-label="Наборы"
-                            aria-disabled="true"
+                            aria-current={screen.kind === 'kits' ? 'page' : undefined}
                             {...tracking('kits')}
                         >
                             <KitsIcon />
-                        </button>
+                        </a>
                         {tip === 'kits' && <Tooltip text="Наборы" />}
                     </div>
                 </nav>
@@ -209,6 +211,7 @@ function Panel({
     onKeyDown: (event: KeyboardEvent) => void;
 }) {
     const onList = screen.kind === 'courses';
+    const onKits = screen.kind === 'kits';
     return (
         <nav aria-label="Разделы" className="panel" onKeyDown={onKeyDown}>
             <div className="panel-head">
@@ -234,10 +237,14 @@ function Panel({
                     <CoursesIcon />
                     <span>Мои курсы</span>
                 </a>
-                <button type="button" className="panel-item" aria-disabled="true">
+                <a
+                    href={kitsPath}
+                    className={onKits ? 'panel-item current' : 'panel-item'}
+                    aria-current={onKits ? 'page' : undefined}
+                >
                     <KitsIcon />
                     <span>Наборы</span>
-                </button>
+                </a>
             </div>
             <Recent screen={screen} readCourses={readCourses} />
         </nav>

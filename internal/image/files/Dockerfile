@@ -36,11 +36,11 @@ RUN set -eu; \
 # over HTTPS by the base's ca-certificates and checked by apt against Debian's keyring of the
 # base. The snapshot is the first that holds the base's libc6, and libc6-dev must be of the same
 # version: the step fails, saying so, where the base's libc6 is another, and where the install
-# would change it.
+# would change it. The step's name gives both versions as Debian's, without their epoch and revision.
 ARG DEBIAN_SNAPSHOT=20261209T000000Z
 ARG GCC_VERSION=4:14.2.0-1
 ARG LIBC6_DEV_VERSION=2.41-12+deb13u6
-# step: gcc и libc6-dev
+# step: gcc 14.2.0 и libc6-dev 2.41
 RUN set -eu; \
     libc6="$(dpkg-query -W -f '${Version}' libc6)"; \
     if [ "$libc6" != "$LIBC6_DEV_VERSION" ]; then \

@@ -12,8 +12,12 @@ import {
     confirmGoal,
     createCourse,
     getCourse,
+    getEnvironment,
+    getKit,
     getRoute,
+    KitNotFound,
     listCourses,
+    listKits,
     ServerError,
     type StreamEvent,
     sendMessage,
@@ -496,5 +500,94 @@ describe('startIDE and buildEnvironment', () => {
         await expect(buildEnvironment()).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
         answer(404, { error: 'there is no course x' });
         await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
+    });
+});
+
+describe('listKits', () => {
+    const tiles = [{ id: 'go', name: 'Go', purpose: 'Курсы по Go' }];
+
+    it('reads the kits in the order the server gives them', async () => {
+        const fetch = answer(200, tiles);
+        await expect(listKits()).resolves.toEqual(tiles);
+        expect(fetch).toHaveBeenCalledWith('/api/kits');
+    });
+
+    it('fails with what the server said, or on an answer that is not a list of kits', async () => {
+        answer(500, { error: 'down' });
+        await expect(listKits()).rejects.toMatchObject({ status: 500, message: 'down' });
+        for (const body of [tiles[0], [{ id: 'go', name: 'Go' }], [{ id: 1, name: 'Go', purpose: '' }], [null]]) {
+            answer(200, body);
+            await expect(listKits()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        }
+        answer(502, 'Bad Gateway');
+        await expect(listKits()).rejects.toBeInstanceOf(ServerError);
+    });
+});
+
+describe('getKit', () => {
+    const kit = {
+        id: 'go',
+        name: 'Go',
+        purpose: 'Курсы по Go',
+        description: 'Набор для курсов по Go.',
+        steps: ['Go 1.27.5'],
+        commands: [
+            { run: ['go', 'test'], flags: ['-race'], paths: true },
+            { run: ['go', 'vet'], flags: [], paths: true },
+        ],
+        limitSeconds: 120,
+    };
+
+    it('reads the kit by its id', async () => {
+        const fetch = answer(200, kit);
+        await expect(getKit('go')).resolves.toEqual(kit);
+        expect(fetch).toHaveBeenCalledWith('/api/kits/go');
+    });
+
+    it('says that a kit is not there, its id escaped into one segment, apart from other failures', async () => {
+        const fetch = answer(404, { error: 'there is no kit ../x' });
+        const missing = getKit('../x');
+        await expect(missing).rejects.toBeInstanceOf(KitNotFound);
+        await expect(missing).rejects.toMatchObject({ message: 'there is no kit ../x' });
+        expect(fetch).toHaveBeenCalledWith('/api/kits/..%2Fx');
+        answer(404, 'not found');
+        await expect(getKit('x')).rejects.toMatchObject({ message: 'there is no such kit' });
+        answer(500, { error: 'the steps of the image: line 1' });
+        const failure = getKit('go');
+        await expect(failure).rejects.toBeInstanceOf(ServerError);
+        await expect(failure).rejects.toMatchObject({ status: 500, message: 'the steps of the image: line 1' });
+    });
+
+    it('takes no answer of another shape', async () => {
+        for (const body of [
+            [kit],
+            { ...kit, name: 1 },
+            { ...kit, description: null },
+            { ...kit, steps: [1] },
+            { ...kit, commands: {} },
+            { ...kit, commands: [null] },
+            { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },
+            { ...kit, commands: [{ run: ['go'], flags: [1], paths: true }] },
+            { ...kit, commands: [{ run: ['go'], flags: [], paths: 'yes' }] },
+            { ...kit, limitSeconds: '120' },
+        ]) {
+            answer(200, body);
+            await expect(getKit('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        }
+    });
+});
+
+describe('getEnvironment', () => {
+    it('reads the state of the image', async () => {
+        const fetch = answer(200, { state: 'built', image: 'gradus-course:1000-1000-0' });
+        await expect(getEnvironment()).resolves.toEqual({ state: 'built', image: 'gradus-course:1000-1000-0' });
+        expect(fetch).toHaveBeenCalledWith('/api/environment');
+    });
+
+    it('fails with what the server said, or on an answer that is not a state', async () => {
+        answer(500, { error: 'down' });
+        await expect(getEnvironment()).rejects.toMatchObject({ status: 500, message: 'down' });
+        answer(200, { image: 'x' });
+        await expect(getEnvironment()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
     });
 });

@@ -2,7 +2,8 @@
 // 32): to list them, to create one with the learner's request, to read one and its route, to send
 // the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
 // finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
-// and build the image of its container (entry 35), and to watch what happens in one. The server
+// and build the image of its container (entry 35), and to watch what happens in one; and to read
+// the kits built into gradus and the state of the image of the courses' containers (entry 36). The server
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
@@ -108,6 +109,81 @@ function isListed(value: unknown): value is ListedCourse {
         (begun === undefined || typeof begun === 'boolean') &&
         (broken === undefined || typeof broken === 'boolean')
     );
+}
+
+/** A kit built into gradus as its tile gives it (DECISIONS.md, entry 36): its id, its name and what it is for. */
+export type KitTile = { id: string; name: string; purpose: string };
+
+/** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
+export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
+
+/**
+ * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the names of the
+ * steps of its image in order, the commands the tutor may run and their limit of time, in seconds.
+ */
+export type Kit = KitTile & {
+    description: string;
+    steps: string[];
+    commands: KitCommand[];
+    limitSeconds: number;
+};
+
+/** The server has no kit with the id. */
+export class KitNotFound extends Error {}
+
+/** Reads the kits built into gradus, in the order the server gives them. */
+export async function listKits(): Promise<KitTile[]> {
+    const response = await fetch('/api/kits');
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(body) && body.every(isKitTile)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+/** Reads the kit with the id. */
+export async function getKit(id: string): Promise<Kit> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isKit(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new KitNotFound(said || 'there is no such kit');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+function isKitTile(value: unknown): value is KitTile {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, name, purpose } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string' && typeof purpose === 'string';
+}
+
+function isKit(value: unknown): value is Kit {
+    if (!isKitTile(value)) {
+        return false;
+    }
+    const { description, steps, commands, limitSeconds } = value as Record<string, unknown>;
+    return (
+        typeof description === 'string' &&
+        isStrings(steps) &&
+        Array.isArray(commands) &&
+        commands.every(isKitCommand) &&
+        typeof limitSeconds === 'number'
+    );
+}
+
+function isKitCommand(value: unknown): value is KitCommand {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { run, flags, paths } = value as Record<string, unknown>;
+    return isStrings(run) && isStrings(flags) && typeof paths === 'boolean';
 }
 
 /**
@@ -303,6 +379,21 @@ export async function startIDE(id: string): Promise<Started> {
  */
 export async function buildEnvironment(): Promise<Started> {
     return started(await postEmpty('/api/environment/build'));
+}
+
+/**
+ * Reads the state of the image of the courses' containers (DECISIONS.md, entry 35) — Docker missing
+ * or refusing, the image not built, building, built or failed —, as the page of a kit shows it
+ * (entry 36).
+ */
+export async function getEnvironment(): Promise<IDEState> {
+    const response = await fetch('/api/environment');
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isIDEState(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
 }
 
 /** Posts {} to the path: the body is JSON, which a page of another site cannot send without a preflight. */

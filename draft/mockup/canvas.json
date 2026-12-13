@@ -65,6 +65,15 @@
       "x": 3040,
       "y": 1400
     },
+    "Kit.dc.html": {
+      "expand": "fill",
+      "h": 1240,
+      "is_interactive": true,
+      "title": "Открытый набор: Go",
+      "w": 1440,
+      "x": -1520,
+      "y": 2040
+    },
     "Kits.dc.html": {
       "expand": "fill",
       "h": 900,
@@ -196,6 +205,7 @@
     "LessonFallen.dc.html",
     "Start.dc.html",
     "Kits.dc.html",
+    "Kit.dc.html",
     "Courses.dc.html",
     "CourseList.dc.html",
     "CourseHome.dc.html",

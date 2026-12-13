@@ -29,6 +29,31 @@ func arg(t *testing.T, name string) string {
 	return string(m[1])
 }
 
+// upstream is a version of a Debian package without its epoch and its revision, as the name of a
+// step gives it: 14.2.0 of 4:14.2.0-1, 2.41 of 2.41-12+deb13u6.
+func upstream(version string) string {
+	if _, rest, epoch := strings.Cut(version, ":"); epoch {
+		version = rest
+	}
+	if i := strings.LastIndex(version, "-"); i >= 0 {
+		version = version[:i]
+	}
+	return version
+}
+
+func TestUpstreamDropsTheEpochAndTheRevision(t *testing.T) {
+	for version, want := range map[string]string{
+		"4:14.2.0-1":      "14.2.0",
+		"2.41-12+deb13u6": "2.41",
+		"1:2.3-4-5":       "2.3-4",
+		"2.41":            "2.41",
+	} {
+		if got := upstream(version); got != want {
+			t.Errorf("upstream(%q) = %q, want %q", version, got, want)
+		}
+	}
+}
+
 func TestTheFilesAreTheBuildsContext(t *testing.T) {
 	names, err := Files()
 	if err != nil {
@@ -141,7 +166,7 @@ func TestEachStepOfTheDockerfileHasItsName(t *testing.T) {
 	want := []string{
 		"code-server 4.149.1",
 		"Без Copilot, sudo и fixuid",
-		"gcc и libc6-dev",
+		"gcc " + upstream(arg(t, "GCC_VERSION")) + " и libc6-dev " + upstream(arg(t, "LIBC6_DEV_VERSION")),
 		"Go " + arg(t, "GO_VERSION"),
 		"gopls " + arg(t, "GOPLS_VERSION"),
 		"Расширение Go " + arg(t, "GOLANG_GO_VERSION"),

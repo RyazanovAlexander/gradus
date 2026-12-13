@@ -156,7 +156,7 @@ describe('IDE, the cards of its states', () => {
     it('says where a build failed, with its last lines, in red', () => {
         renderIDE({
             state: 'failed',
-            step: { n: 3, of: 8, name: 'gcc и libc6-dev' },
+            step: { n: 3, of: 8, name: 'gcc 14.2.0 и libc6-dev 2.41' },
             output: ['#7 [3/8] RUN apt-get update', '#7 ERROR: process did not complete successfully'],
             exitCode: 1,
         });

@@ -1,0 +1,12 @@
+# The kit's description (DECISIONS.md, entry 36): its tile on the page of kits, and its own page.
+# Four fields, each required, and no other: id, the kit in its address — lowercase Latin letters,
+# digits and hyphens, a letter first —; name and purpose, one line each; description, a few
+# sentences. Its words are the interface's. No version and no list of programs or commands: the
+# versions are the names of the steps of the image's Dockerfile, the commands teacher.yaml.
+id: go
+name: Go
+purpose: "Курсы по Go: решения тьютор проверяет запуском, а не на глаз."
+description: >-
+  Набор для курсов по языку Go — от основ до конкурентности и модели памяти. Код уроков вы
+  пишете в IDE в браузере, а тьютор проверяет решения запуском: тестами, детектором гонок, go
+  vet. И IDE, и проверки работают в контейнере курса на этой машине, без сети.

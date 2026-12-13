@@ -130,6 +130,11 @@ func (m *Manager) started(ctx context.Context, id, folder string) (string, error
 		if err != nil {
 			return "", err
 		}
+		// A container gradus stops keeps the state it had, starting too: no later change would tell
+		// the command that it will never run.
+		if m.stopping() {
+			return "", ErrStopping
+		}
 		switch state.State {
 		case Running:
 			return Name(m.uid, id), nil
@@ -214,11 +219,11 @@ func (m *Manager) crashed(id string) (image.State, bool) {
 	return image.State{}, false
 }
 
-// stopping says whether gradus stops.
+// stopping says whether gradus stops, as ending does.
 func (m *Manager) stopping() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.closed
+	return m.ending()
 }
 
 // stillRuns says whether the course's container of the name still starts or runs: neither stopped nor

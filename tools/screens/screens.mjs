@@ -5,9 +5,10 @@
 //
 // The screens are the start screen, the list of the courses with no course and with courses, the
 // course's chat, the course's page, the lesson with its IDE and in each state of the IDE, and the
-// finish — the chat, the page and the list of the courses at it. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
-// OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
-// widgets, and the learner's words and answers are given as the mockup has them; once the goal is
+// finish — the chat, the page and the list of the courses at it —, and the kits built into gradus
+// and the page of a kit, its image built and not. The chat's conversation is the mockup's: gradus
+// calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words and
+// calls its tools for the mockup's widgets, and the learner's words and answers are given as the mockup has them; once the goal is
 // confirmed, the tutor builds the mockup's route, and the chat opens the course's page; the action
 // that continues the lesson there has the tutor open a lesson on each node the mockup draws as
 // proven by a run, which the learner's check has it check by a run, and then the mockup's lesson,
@@ -19,7 +20,9 @@
 //
 // gradus departs from the mockup where the owner decided so. Those departures are written here, in
 // the departures of a screen and in the step `mockup` of a state, and applied to the mockup before
-// it is drawn; the rest of the screen is compared whole.
+// it is drawn; the rest of the screen is compared whole. The step `mockup` of a state may also draw
+// on a board what the mockup's README says in words and no board draws: a state of the page of a
+// kit.
 //
 // The page asks the network for nothing: a request to another address than the server's own is
 // aborted, so the mockup takes the system's font, as gradus does.
@@ -64,13 +67,6 @@ export const OUT = path.resolve(HERE, '../../.screens');
 /** A point with nothing under it, in a page of the size: the pointer waits there, so it lights nothing it should not. */
 const away = (viewport) => ({ x: viewport.width - 1, y: viewport.height - 1 });
 
-/** The item of the kits has no screen yet: on the rail it is drawn in the secondary colour. */
-const railColour = (seen) => ({
-    name: '«Наборы» on the rail in the secondary colour',
-    seen,
-    css: 'nav a[aria-label="Наборы"] { color: #a3abb6 !important; }',
-});
-
 const FIELD = 'Что и зачем вы хотите изучить';
 
 /** The chat's button that sends has nothing to send while the field is empty: it is drawn muted then. */
@@ -90,9 +86,10 @@ const noRing = (seen) => ({
     css: 'input[type="text"] { outline: none !important; }',
 });
 
+/** The item `label` of the rail under the pointer, and its tooltip shown. */
 function hover(label) {
     return async (page) => {
-        await page.getByLabel(label, { exact: true }).hover();
+        await page.locator('nav').getByLabel(label, { exact: true }).hover();
         await page.getByRole('tooltip').waitFor();
     };
 }
@@ -135,10 +132,8 @@ function example(label, request, wraps = false) {
 /**
  * The start screen, draft/mockup/Start.dc.html, against gradus's page at /.
  *
- * Its departures, each a style laid over the mockup, with the state it is seen in: the item of the
- * kits, on the rail and in the panel, has no screen yet: it is drawn in the secondary colour, with
- * no highlight under the pointer. The button that starts the course has nothing to send while the
- * field is empty: it is drawn muted then, not amber.
+ * Its departure, a style laid over the mockup, with the state it is seen in: the button that starts
+ * the course has nothing to send while the field is empty: it is drawn muted then, not amber.
  *
  * Its states, what is done to the page before its snapshot: `mockup`, where there is one, is a
  * departure of the owner's, done to the mockup alone after `act`.
@@ -149,17 +144,6 @@ export const START = {
     viewport: { width: 1440, height: 900 },
     ready: (page) => page.getByRole('heading', { name: 'Чему хотите научиться?' }).waitFor(),
     departures: [
-        railColour('the start'),
-        {
-            name: '«Наборы» on the rail with no highlight under the pointer',
-            seen: 'the tooltip of «Наборы»',
-            css: 'nav a[aria-label="Наборы"] { background: transparent !important; }',
-        },
-        {
-            name: '«Наборы» in the panel in the secondary colour',
-            seen: 'the panel open',
-            css: 'nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
-        },
         {
             name: '«Начать курс» muted, not amber, while the field is empty',
             seen: 'the start',
@@ -219,8 +203,7 @@ async function converse(page, url) {
  * which the learner answers with the mockup's steps; the tutor's answer to the scale; the learner's
  * message; the tutor's words, its draft of the goal and its ready replies.
  *
- * Its departures, each seen in the conversation: the item of the kits on the rail, as on the start
- * screen. A scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup leaves
+ * Its departures, each seen in the conversation: a scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup leaves
  * out: a step adds it to the mockup, since no style adds a text. The line of the kit on the card of
  * the course's goal is not drawn while there are no kits (entry 29). The course's name is the
  * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
@@ -255,7 +238,6 @@ export const CHAT = {
         }
     },
     departures: [
-        railColour('the conversation'),
         {
             name: 'the tutor’s answer to the scale, which the mockup leaves out',
             seen: 'the conversation',
@@ -375,8 +357,7 @@ const say = (selector, text) => async (page) => {
  * opened the mockup's lesson, whose node is where the learner is.
  *
  * Its departures (DECISIONS.md, entries 26 and 32), each a style or a step over the mockup: the
- * item of the kits on the rail, as on the other screens; the course's name the subject of the goal;
- * the goal its why as it is; the link to the chat with the tutor under it; checked by reading in
+ * course's name the subject of the goal; the goal its why as it is; the link to the chat with the tutor under it; checked by reading in
  * the legend after proven by a run — a state the mockup does not draw —; a title too long for its
  * node cut at its end, on one line — the mockup's fit in its font, Inter, and two of them not in
  * the system's —; the mark of a node added from another; no arrow to the finish from a node another
@@ -416,7 +397,6 @@ PAGE.departures = pageDepartures('the page');
  */
 function pageDepartures(seen, finished = false) {
     const all = [
-        railColour(seen),
         {
             name: 'the subject of the goal as the course’s name',
             seen,
@@ -535,9 +515,8 @@ const openPanel = async (page, viewport) => {
  * The list of the courses with no course, draft/mockup/Courses.dc.html, against gradus's list of
  * courses at /courses, in a gradus with none.
  *
- * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: the item of the
- * kits on the rail, as on the other screens; the dialog of a new course, which the mockup draws
- * open, not there — the button of a new course leads to the start screen; the point that promises a
+ * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: the
+ * dialog of a new course, which the mockup draws open, not there — the button of a new course leads to the start screen; the point that promises a
  * check by running says a check by running where it can be run (entry 32). Its point on practice in
  * the IDE is the mockup's (entry 35).
  */
@@ -551,7 +530,6 @@ export const EMPTY = {
             .waitFor(),
     prepare: async (_browser, url) => list(url),
     departures: [
-        railColour('the list with no course'),
         {
             name: 'the dialog «Новый курс» not there',
             seen: 'the list with no course',
@@ -586,8 +564,8 @@ const PROFILING = 'Научи меня профилировать и ускор�
  * conversation, its goal confirmed, its route built and its lesson opened, so changed last and
  * listed first.
  *
- * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: the item of the
- * kits on the rail and in the panel; no search and no sorting; one grid of cards, with no sections,
+ * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: no search
+ * and no sorting; one grid of cards, with no sections,
  * no pinning and no menu of a course; the two courses the comparison makes, not the mockup's three;
  * their names the subject of the goal and the request (entry 28); the recent courses with every
  * course. The course with a route has its lesson open, so its second line is the mockup's, the node
@@ -615,12 +593,6 @@ export const COURSES = {
         }
     },
     departures: [
-        railColour('the list'),
-        {
-            name: '«Наборы» in the panel in the secondary colour',
-            seen: 'the panel open',
-            css: 'nav a[href="Kits.dc.html"]:not([aria-label]) { color: #a3abb6 !important; }',
-        },
         {
             name: 'no search and no sorting',
             seen: 'the list',
@@ -763,8 +735,8 @@ body { margin: 0; display: flex; flex-direction: column; background: #0F1114; co
 
 /**
  * The departures of the lesson's screen in the state `seen`, against a board of the lesson with the
- * IDE (DECISIONS.md, entries 26 and 35), each a style or a step over the mockup: the item of the
- * kits on the rail, as on the other screens; the course's name the subject of the goal; the chat
+ * IDE (DECISIONS.md, entries 26 and 35), each a style or a step over the mockup: the course's name
+ * the subject of the goal; the chat
  * held to the window, its conversation scrolled to its end in a box of its own and the field under
  * it, as the field of the chat's page stays at the bottom of the window — the conversation, in the
  * system's font, is taller than the board's window —, a step; the button that sends muted while the
@@ -773,7 +745,6 @@ body { margin: 0; display: flex; flex-direction: column; background: #0F1114; co
  */
 function lessonDepartures(seen) {
     return [
-        railColour(seen),
         {
             name: 'the subject of the goal as the course’s name',
             seen,
@@ -1425,7 +1396,7 @@ FINISHED_CHAT.departures.push(
  * whose finish the chat confirmed.
  *
  * Its departures (DECISIONS.md, entries 26 and 34), each a style or a step over the mockup: those of
- * the course's page — the item of the kits on the rail, the course's name the subject of the goal,
+ * the course's page — the course's name the subject of the goal,
  * the goal its why as it is, a title too long for its node cut at its end, no arrow to the finish
  * from a node another builds on, the finish with the abilities of the goal, one a line, its check
  * kept —; and of the card of the finish: its heading the goal's why as it is, the date of the
@@ -1518,6 +1489,96 @@ FINISH_LIST.departures = [
     ),
 ];
 
+/** The page of the kits of the gradus at `url`, and the page of its kit «Go». */
+const kits = (url) => new URL('kits', url).href;
+const kitGo = (url) => new URL('kits/go', url).href;
+
+/**
+ * The panel opened on a page of the kits: in gradus with no course, the recent courses say so once
+ * they are read.
+ */
+const kitsPanel = {
+    name: 'the panel open',
+    act: async (page, viewport) => {
+        await page.getByLabel('Открыть панель', { exact: true }).click();
+        await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
+        await page.getByText('Курсы появятся здесь, когда вы создадите первый.', { exact: true }).waitFor();
+        await page.mouse.move(away(viewport).x, away(viewport).y);
+    },
+};
+
+/**
+ * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
+ * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml.
+ * No departure.
+ */
+export const KITS = {
+    name: '«Наборы»',
+    mockup: 'Kits.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
+        await page.getByRole('heading', { level: 2, name: 'Go' }).waitFor();
+    },
+    prepare: async (_browser, url) => kits(url),
+    departures: [],
+    states: [
+        { name: 'the kits', act: async () => {} },
+        { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
+        kitsPanel,
+    ],
+};
+
+/** Waits for the page of the kit «Go»: its name, and the state of the image in its chip. */
+const kitReady = async (page) => {
+    await page.getByRole('heading', { level: 1, name: 'Go' }).waitFor();
+    await page.getByText(/^Образ (собран на этой машине|ещё не собран)$/).waitFor();
+};
+
+/**
+ * The page of the kit «Go», draft/mockup/Kit.dc.html, against gradus's at /kits/go (DECISIONS.md,
+ * entry 36), with the image built — the docker of the comparison says so —: its words from its file,
+ * the steps of its image from gradus's Dockerfile and what the tutor may run from
+ * teacher/teacher.yaml, as the board draws them by hand. No departure.
+ */
+export const KIT = {
+    name: 'the kit «Go»',
+    mockup: 'Kit.dc.html',
+    viewport: { width: 1440, height: 1240 },
+    ready: kitReady,
+    prepare: async (_browser, url) => kitGo(url),
+    departures: [],
+    states: [{ name: 'the kit', act: async () => {} }, kitsPanel],
+};
+
+/**
+ * The page of the kit «Go» with the image not built, against draft/mockup/Kit.dc.html, which draws
+ * it built: gradus started again with its docker in `not-built` (FAKE_DOCKER). No board draws this
+ * state, which the mockup's README says in words: the chip reads that the image is not built yet,
+ * with no mark, and the card is otherwise the same — the state's step of the mockup draws it so.
+ */
+export const KIT_NOT_BUILT = {
+    name: 'the kit «Go», its image not built',
+    mockup: 'Kit.dc.html',
+    viewport: { width: 1440, height: 1240 },
+    ready: kitReady,
+    prepare: async (_browser, url) => kitGo(url),
+    reset: (gradus) => gradus.restart('not-built'),
+    departures: [],
+    states: [
+        {
+            name: 'the image not built',
+            act: async () => {},
+            mockup: async (page) => {
+                await page.getByText('Образ собран на этой машине', { exact: true }).evaluate((text) => {
+                    text.previousElementSibling.remove();
+                    text.textContent = 'Образ ещё не собран';
+                });
+            },
+        },
+    ],
+};
+
 /** The screens compared. */
 export const SCREENS = [
     START,
@@ -1537,6 +1598,9 @@ export const SCREENS = [
     FINISHED_CHAT,
     FINISH_PAGE,
     FINISH_LIST,
+    KITS,
+    KIT,
+    KIT_NOT_BUILT,
 ];
 
 /** The style that lays the departures over the mockup. */

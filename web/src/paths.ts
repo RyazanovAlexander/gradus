@@ -1,8 +1,8 @@
-// The paths of the interface's pages, which gradus's server gives (DECISIONS.md, entry 32): the
-// start screen at /, the list of the courses at /courses, a course at /courses/{id} — its page,
-// once its route has a node, else the server sends the browser on to its chat —, its lesson at
-// /courses/{id}/lesson, which the server sends on so too, and the course's chat at
-// /courses/{id}/chat.
+// The paths of the interface's pages, which gradus's server gives (DECISIONS.md, entries 32 and
+// 36): the start screen at /, the list of the courses at /courses, a course at /courses/{id} — its
+// page, once its route has a node, else the server sends the browser on to its chat —, its lesson
+// at /courses/{id}/lesson, which the server sends on so too, the course's chat at
+// /courses/{id}/chat, the kits built into gradus at /kits and a kit at /kits/{id}.
 
 /** The list of the courses. */
 export const coursesPath = '/courses';
@@ -15,6 +15,12 @@ export const chatPath = (id: string) => `${coursePath(id)}/chat`;
 
 /** The lesson of the course with the id: the screen of its open lesson. */
 export const lessonPath = (id: string) => `${coursePath(id)}/lesson`;
+
+/** The kits built into gradus. */
+export const kitsPath = '/kits';
+
+/** The page of the kit with the id. */
+export const kitPath = (id: string) => `${kitsPath}/${encodeURIComponent(id)}`;
 
 /**
  * Where a course opens: its page, once its route has a node, else its chat (DECISIONS.md, entries
@@ -30,25 +36,47 @@ export type Screen =
     | { kind: 'courses' }
     | { kind: 'course'; id: string }
     | { kind: 'chat'; id: string }
-    | { kind: 'lesson'; id: string };
+    | { kind: 'lesson'; id: string }
+    | { kind: 'kits' }
+    | { kind: 'kit'; id: string };
 
 const pathOfCourse = /^\/courses\/([^/]+)(\/chat|\/lesson)?$/;
+const pathOfKit = /^\/kits\/([^/]+)$/;
 
-/** The screen of the path: the list of the courses, a course's page, its chat or its lesson, or else the start screen. */
+/**
+ * The screen of the path: the list of the courses, a course's page, its chat or its lesson, the kits
+ * or a kit, or else the start screen.
+ */
 export function screenOf(path: string): Screen {
     if (path === coursesPath) {
         return { kind: 'courses' };
+    }
+    if (path === kitsPath) {
+        return { kind: 'kits' };
+    }
+    const kit = pathOfKit.exec(path);
+    if (kit !== null) {
+        const id = decoded(kit[1] ?? '');
+        return id === null ? { kind: 'start' } : { kind: 'kit', id };
     }
     const match = pathOfCourse.exec(path);
     if (match === null) {
         return { kind: 'start' };
     }
     const [, segment = '', page] = match;
-    try {
-        const id = decodeURIComponent(segment);
-        return page === undefined ? { kind: 'course', id } : { kind: page === '/chat' ? 'chat' : 'lesson', id };
-    } catch {
+    const id = decoded(segment);
+    if (id === null) {
         return { kind: 'start' };
+    }
+    return page === undefined ? { kind: 'course', id } : { kind: page === '/chat' ? 'chat' : 'lesson', id };
+}
+
+/** The segment of a path decoded, or null if it is not a whole escape. */
+function decoded(segment: string): string | null {
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return null;
     }
 }
 

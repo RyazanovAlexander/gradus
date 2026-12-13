@@ -149,7 +149,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 		t.Fatal("the start of the build was not told to the watcher")
 	}
 	got := until(t, b, func(s State) bool { return s.Step != nil && s.Step.N == 3 && len(s.Output) == 8 })
-	if want := (Step{N: 3, Of: 8, Name: "gcc и libc6-dev"}); *got.Step != want {
+	if want := (Step{N: 3, Of: 8, Name: "gcc 14.2.0 и libc6-dev 2.41"}); *got.Step != want {
 		t.Errorf("the step is %+v, want %+v", *got.Step, want)
 	}
 	if got.State != Building || got.Output[0] != "#1 [internal] load build definition from Dockerfile" || got.Output[7] != "#7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease" {
@@ -215,7 +215,7 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get up
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	failed := until(t, b, is(Failed))
-	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 8, Name: "gcc и libc6-dev"}) {
+	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 8, Name: "gcc 14.2.0 и libc6-dev 2.41"}) {
 		t.Errorf("the build failed at %+v, want the step of gcc", failed.Step)
 	}
 	if failed.ExitCode == nil || *failed.ExitCode != 1 {
