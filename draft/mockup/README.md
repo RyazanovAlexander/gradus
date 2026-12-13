@@ -817,7 +817,7 @@ back, from a container of the course that holds it and the toolchain, not
 the core: the lesson of this mockup stands again, but for how the page holds
 the IDE and its states, which the frame of the lesson draws since, in the
 boards of the lesson with the IDE ("A lesson", "What is open", 9 and 10).
-On 2026-12-13 entry 36, proposed, for the owner to accept, took the
+On 2026-12-13 entry 36 took the
 catalogue of kits, «Наборы», as a page that only shows the kits built into
 the binary and launches nothing, which entry 8 does not reject, and the row
 with it; the registry of kits, a list in a file, stays open with more than
@@ -854,7 +854,7 @@ entry 7 holds.
      learner choose a kit, while the owner decided that the model chooses
      it. The recommendation was to drop it, «Наборы» only showing what kits
      there are.
-   - Decided on 2026-12-13, entry 36, proposed, for the owner to accept:
+   - Decided on 2026-12-13, entry 36:
      the recommendation is taken, the button goes. «Наборы» only shows the
      kits built into the binary, and a tile opens its kit on a page of its
      own, `/kits/{id}`.

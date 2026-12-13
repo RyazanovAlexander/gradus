@@ -33,9 +33,9 @@ lesson, «Проверить» and «Пропустить», the verdict and its
 in entries 2, 5, 6, 7 and 12, the route and the lesson of entry 10, and puts
 entry 13 off; entry 34 holds the finish — proposed by the model, confirmed
 by the learner, blocked by no state of the nodes —, which decides entry 22.
-Entry 36, proposed on 2026-12-13, takes in entry 8 for the catalogue of
+Entry 36, accepted on 2026-12-13, takes in entry 8 for the catalogue of
 kits: «Наборы» as a page that only shows the kits built into the binary,
-with no button of a kit; it is settled once the owner accepts it. Still in
+with no button of a kit. Still in
 question: entry 8, for the clone of a repository, and what deleting or
 archiving a course does to its journal (entries 12 and 28).
 
@@ -157,7 +157,7 @@ learner chose: their own Claude Code or Codex under their subscription, an
 API by their key, or a local model, which needs no key. The learner's API
 key is one option among several.
 
-**Amended by entry 36**, proposed on 2026-12-13: «Наборы», a page that only
+**Amended by entry 36**, accepted on 2026-12-13: «Наборы», a page that only
 shows the kits built into the binary — no launcher, no proxy, no download —,
 is not the catalogue rejected here, which stays rejected.
 
@@ -745,7 +745,7 @@ of a course. The pages behind the rail and what is on them. All are in the
 README of the mockup, "What is open" and "Where the documents differ". On
 2026-12-08 entry 28 decided the request and the dialog, and entry 29 the
 finish, written down and confirmed, and the course's chat as a page.
-On 2026-12-13 entry 36 proposed «Наборы» as a page that only shows the
+On 2026-12-13 entry 36 decided «Наборы» as a page that only shows the
 kits, without the button.
 
 **Decided since by the owner, on 2026-12-08, when «Мои курсы» was built.**
@@ -4250,7 +4250,7 @@ stream gives the same state (above, "when the container was built");
 of its iframe: the iframe, its address and gradus's bridge would go
 uncompared.
 
-## 36. «Наборы» shows the kits built into the binary and launches nothing — Proposed
+## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
 owner decided that day: «Наборы» is a page of tiles of the kits there are —
@@ -4260,7 +4260,7 @@ holds, what it is for and its description, and no button on the page
 creates a course. Three questions of the plan — where an open kit is, where
 its description lies, whether the state of the image is shown — the agent
 settled by the plan's own recommendations, on the owner's leave. The owner
-reads it and decides whether it is accepted. It amends entry 8 for the
+read it and accepted it the same day. It amends entry 8 for the
 catalogue of kits, and decides the button «Новый курс на этом наборе» that
 entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
 "What is open", 1).
@@ -4337,8 +4337,7 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   before the screens are built, and the screens are compared with them
   (entry 26).
 - **The work** is three tasks: the boards; the kit's file, read strictly,
-  and the API; the screens, compared with the boards. Nothing of it is
-  built before the owner accepts this entry.
+  and the API; the screens, compared with the boards.
 
 **Why.**
 
