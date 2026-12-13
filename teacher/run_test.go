@@ -73,6 +73,8 @@ func TestReadList(t *testing.T) {
 		"not a flag":        "limit: 1m\ncommands:\n  - run: [go]\n    flags: [race]\n",
 		"a flag and value":  "limit: 1m\ncommands:\n  - run: [go]\n    flags: [-count=2]\n",
 		"not yaml":          "limit: [\n",
+		"two documents":     good + "---\nlimit: 2m\n",
+		"rubbish after it":  good + "---\n[\n",
 	} {
 		if _, err := ReadList([]byte(raw)); err == nil {
 			t.Errorf("%s: read", name)

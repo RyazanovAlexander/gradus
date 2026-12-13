@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,13 +47,18 @@ type Command struct {
 const maxLimit = 4 * time.Minute
 
 // ReadList reads a list of commands, strictly: a field it does not know fails it, as a command
-// with no program, a program named by a path, or a flag that is not one.
+// with no program, a program named by a path, a flag that is not one, or a second document after
+// the list.
 func ReadList(raw []byte) (List, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
 	var list List
 	if err := decoder.Decode(&list); err != nil {
 		return List{}, err
+	}
+	// One list, one document: a second after it would be dropped unread.
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return List{}, errors.New("the file holds more than one document")
 	}
 	if list.Limit <= 0 || list.Limit > maxLimit {
 		return List{}, fmt.Errorf("the limit is %v, not more than nothing and at most %v", list.Limit, maxLimit)
