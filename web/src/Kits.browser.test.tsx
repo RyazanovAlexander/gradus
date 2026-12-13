@@ -146,7 +146,16 @@ describe('KitPage in the browser', () => {
         expect(getComputedStyle(back).color).toBe(secondaryColour);
         expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(getComputedStyle(screen.getByText(tile.purpose)).color).toBe(secondaryColour);
-        expect(screen.getByText(kit.description).tagName).toBe('P');
+        const description = screen.getByText(kit.description);
+        expect(description.tagName).toBe('P');
+        // The description runs the width of the column, as the cards under it do; and so do their lines.
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        expect(description.getBoundingClientRect().width).toBe(environment.getBoundingClientRect().width);
+        for (const card of screen.getAllByRole('region')) {
+            const line = card.querySelector('p') as HTMLElement;
+            const padding = Number.parseFloat(getComputedStyle(card).paddingLeft) * 2 + 2;
+            expect(line.getBoundingClientRect().width).toBe(card.getBoundingClientRect().width - padding);
+        }
     });
 
     it('draws the environment as frames: the browser over this machine, Docker with the image built in a chip, the course’s container', async () => {

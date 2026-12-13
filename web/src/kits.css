@@ -142,9 +142,9 @@
     text-decoration: none;
 }
 
+/* The description and the lines of the cards run the width of the column, as the cards do. */
 .kit-description {
     margin: 0;
-    max-width: 720px;
 }
 
 .kit-card {
@@ -161,10 +161,6 @@
 
 .kit-card p {
     margin: 0;
-}
-
-.kit-card .kit-wide {
-    max-width: 720px;
 }
 
 /* The state of the image, by the name of Docker. */

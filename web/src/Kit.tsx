@@ -124,7 +124,7 @@ function KitBody({ kit, image }: { kit: Kit; image: Image }) {
             <p className="kit-description">{kit.description}</p>
             <section aria-label="Среда набора" className="kit-card">
                 <h2 className="kit-card-title">Среда</h2>
-                <p className="kit-wide">
+                <p>
                     Образ контейнера курса gradus собирает на этой машине — один раз для всех курсов набора, на странице
                     урока, по вашему действию.
                 </p>
@@ -132,7 +132,7 @@ function KitBody({ kit, image }: { kit: Kit; image: Image }) {
             </section>
             <section aria-label="Что запускает тьютор" className="kit-card">
                 <h2 className="kit-card-title">Что запускает тьютор</h2>
-                <p className="kit-wide">
+                <p>
                     Тьютор запускает в контейнере курса только эти команды, с этими флагами. Другую команду или другой
                     флаг gradus не запустит.
                 </p>
