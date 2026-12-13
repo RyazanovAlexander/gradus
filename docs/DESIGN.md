@@ -180,9 +180,8 @@ The agent loop is the only place where the model runs.
   says where the course is — its goal still settled in the chat, its route
   before the first lesson, the node of its open lesson, or the next lesson
   to come — and opens the course where it opens.
-  «Новый курс» leads to the start screen while there is no dialog. The
-  panel's «Недавние» holds the same courses. With no course the page says
-  what a course is.
+  «Новый курс» leads to the start screen while there is no dialog. With no
+  course the page says what a course is.
 - **The course's chat** (entry 29 of the decision log): one column of
   messages under the course's name and a field at the bottom. The tutor's
   answer comes in a stream, and the tutor asks through widgets, cards in the

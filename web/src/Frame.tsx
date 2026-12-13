@@ -1,8 +1,9 @@
 // The frame of every screen, as the interface mockup draws it (draft/mockup/README.md, "The rail and
 // the panel"; DECISIONS.md, entry 25): a rail of icons on the left, each with its name as a tooltip
-// on hover and on focus, which the icon of gradus opens into a panel with the same items in words
-// and the recent courses, those changed last first. The screen's own content, its <main>, comes as
-// the children, and `screen` says which screen it is.
+// on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
+// The panel holds no list of the courses: the owner dropped it, as the list of the courses holds
+// them already (DECISIONS.md, entry 25). The screen's own content, its <main>, comes as the
+// children, and `screen` says which screen it is.
 //
 // The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
 // course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
@@ -16,31 +17,18 @@ import {
     type ReactNode,
     type RefObject,
     useEffect,
-    useId,
     useRef,
     useState,
 } from 'react';
 
 import './frame.css';
-import { type ListedCourse, listCourses } from './api';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon } from './icons';
-import { coursesPath, kitsPath, openingPath, type Screen } from './paths';
+import { coursesPath, kitsPath, type Screen } from './paths';
 
 /** The items of the rail. */
 type Item = 'panel' | 'courses' | 'kits';
 
-/** Reads the courses for the recent ones of the panel; by default from gradus's server. */
-export type ReadCourses = () => Promise<ListedCourse[]>;
-
-export function Frame({
-    screen = { kind: 'start' },
-    readCourses = listCourses,
-    children,
-}: {
-    screen?: Screen;
-    readCourses?: ReadCourses;
-    children: ReactNode;
-}) {
+export function Frame({ screen = { kind: 'start' }, children }: { screen?: Screen; children: ReactNode }) {
     const [open, setOpen] = useState(false);
     // The item under the pointer, and the item with a focus the browser draws a ring for: not the
     // focus a click leaves, nor the one the panel moves after a click. Each is lit, and the icon
@@ -133,13 +121,7 @@ export function Frame({
     return (
         <div className="frame">
             {open ? (
-                <Panel
-                    screen={screen}
-                    readCourses={readCourses}
-                    closeButton={closeButton}
-                    onClose={toggleOnClick}
-                    onKeyDown={foldOnEscape}
-                />
+                <Panel screen={screen} closeButton={closeButton} onClose={toggleOnClick} onKeyDown={foldOnEscape} />
             ) : (
                 <nav aria-label="Разделы" className="rail">
                     <div className="rail-item rail-item-app">
@@ -199,13 +181,11 @@ function Tooltip({ text }: { text: string }) {
 
 function Panel({
     screen,
-    readCourses,
     closeButton,
     onClose,
     onKeyDown,
 }: {
     screen: Screen;
-    readCourses: ReadCourses;
     closeButton: RefObject<HTMLButtonElement | null>;
     onClose: (event: MouseEvent) => void;
     onKeyDown: (event: KeyboardEvent) => void;
@@ -246,54 +226,6 @@ function Panel({
                     <span>Наборы</span>
                 </a>
             </div>
-            <Recent screen={screen} readCourses={readCourses} />
         </nav>
-    );
-}
-
-type Courses = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
-
-/**
- * The recent courses: every course, as the list of the courses orders them, each leading where it
- * opens; the course whose page or chat is open is the current one. The courses are read when the
- * panel opens.
- */
-function Recent({ screen, readCourses }: { screen: Screen; readCourses: ReadCourses }) {
-    const title = useId();
-    const [courses, setCourses] = useState<Courses>({ kind: 'loading' });
-
-    useEffect(() => {
-        let current = true;
-        readCourses().then(
-            (read) => current && setCourses({ kind: 'ready', courses: read }),
-            () => current && setCourses({ kind: 'failed' }),
-        );
-        return () => {
-            current = false;
-        };
-    }, [readCourses]);
-
-    const open = screen.kind === 'course' || screen.kind === 'chat' || screen.kind === 'lesson' ? screen.id : null;
-    const listed = courses.kind === 'ready' && courses.courses.length > 0 ? courses.courses : null;
-    return (
-        <section className={listed ? 'recent recent-listed' : 'recent'} aria-labelledby={title}>
-            <h2 id={title} className="recent-title">
-                Недавние
-            </h2>
-            {listed?.map((course) => (
-                <a
-                    key={course.id}
-                    href={openingPath(course)}
-                    className={course.id === open ? 'recent-course current' : 'recent-course'}
-                    aria-current={course.id === open ? 'page' : undefined}
-                >
-                    {course.name}
-                </a>
-            ))}
-            {courses.kind === 'ready' && listed === null && (
-                <p className="recent-empty">Курсы появятся здесь, когда вы создадите первый.</p>
-            )}
-            {courses.kind === 'failed' && <p className="recent-empty">Не удалось загрузить курсы.</p>}
-        </section>
     );
 }

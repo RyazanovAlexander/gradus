@@ -193,8 +193,9 @@ On the left of every screen is a rail 64 px wide, with icons and no text:
 - «Наборы».
 
 Each icon shows its name as a tooltip on hover and on focus. The open panel
-holds the name «gradus», the button «Свернуть панель», the same two items with
-their text, and the list «Недавние» of courses.
+holds the name «gradus», the button «Свернуть панель» and the same two items
+with their text. The owner removed the list «Недавние» of courses, which it
+held, on 2026-12-13: it repeated «Мои курсы».
 
 The rail has no item to create a course, no search, no settings and no
 profile. The owner removed «Новый курс» from it as redundant; the rest was
@@ -875,6 +876,10 @@ kit's container of the points above, with the core in it, stays rejected.
   brings the IDE back: code-server in an iframe, beside the chat, in the
   whole main area (`Lesson.dc.html`).
 - The catalogue of kits is named «Наборы».
+- Decided on 2026-12-13, entry 25 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): the panel holds no
+  «Недавние», as the list repeated «Мои курсы»; every board draws the panel
+  without it.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

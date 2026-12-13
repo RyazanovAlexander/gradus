@@ -3,8 +3,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import type { ListedCourse } from './api';
-import { Frame, type ReadCourses } from './Frame';
+import { Frame } from './Frame';
 import css from './frame.css?raw';
 import type { Screen } from './paths';
 
@@ -14,15 +13,9 @@ afterEach(async () => {
     await userEvent.unhover(document.body);
 });
 
-const renderFrame = ({
-    screen: shown = { kind: 'start' },
-    readCourses = async () => [],
-}: {
-    screen?: Screen;
-    readCourses?: ReadCourses;
-} = {}) =>
+const renderFrame = ({ screen: shown = { kind: 'start' } }: { screen?: Screen } = {}) =>
     render(
-        <Frame screen={shown} readCourses={readCourses}>
+        <Frame screen={shown}>
             <main>
                 <button type="button">кнопка экрана</button>
             </main>
@@ -215,10 +208,6 @@ describe('Frame in the browser', () => {
         expect(document.activeElement).toBe(fold);
         const panel = screen.getByRole('navigation', { name: 'Разделы' });
         expect(panel.textContent).toContain('gradus');
-        expect(screen.getByRole('heading', { level: 2, name: 'Недавние' }).checkVisibility()).toBe(true);
-        expect((await screen.findByText('Курсы появятся здесь, когда вы создадите первый.')).checkVisibility()).toBe(
-            true,
-        );
         expect(tooltip()).toBeNull();
     });
 
@@ -263,55 +252,18 @@ describe('Frame in the browser', () => {
         expect(getComputedStyle(named('Мои курсы')).fontWeight).toBe('600');
     });
 
-    it('lists every course under «Недавние», as read when the panel opens, each where it opens, the open one current', async () => {
-        const courses: ListedCourse[] = [
-            { id: 'a', name: 'Конкурентность в Go', created: '', changed: '', routed: true },
-            { id: 'b', name: 'Профилирование', created: '', changed: '', routed: false },
-            { id: 'c', name: 'c', created: '', changed: '', routed: false, broken: true },
-        ];
-        let reads = 0;
-        renderFrame({
-            screen: { kind: 'chat', id: 'b' },
-            readCourses: async () => {
-                reads++;
-                return courses;
-            },
-        });
-        expect(reads).toBe(0);
+    it('holds no list of the courses in the panel: its two items are its only links', async () => {
+        renderFrame({ screen: { kind: 'course', id: 'a' } });
         await userEvent.click(named('Открыть панель'));
-        const recent = screen.getByRole('region', { name: 'Недавние' });
-        const links = await within(recent).findAllByRole('link');
-        expect(reads).toBe(1);
-        expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-            ['Конкурентность в Go', '/courses/a'],
-            ['Профилирование', '/courses/b/chat'],
-            ['c', '/courses/c'],
-        ]);
-        expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([null, 'page', null]);
-        expect(getComputedStyle(links[1] as HTMLElement).backgroundColor).toBe(hoverColour);
-        expect(getComputedStyle(links[1] as HTMLElement).fontWeight).toBe('600');
-        expect(getComputedStyle(links[0] as HTMLElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-        expect(within(recent).queryByText('Курсы появятся здесь, когда вы создадите первый.')).toBeNull();
-        for (const link of links) {
-            expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-        }
-    });
-
-    it('marks the course of the lesson current under «Недавние»', async () => {
-        renderFrame({
-            screen: { kind: 'lesson', id: 'a' },
-            readCourses: async () => [{ id: 'a', name: 'Go', created: '', changed: '', routed: true }],
-        });
-        await userEvent.click(named('Открыть панель'));
-        const [link] = await within(screen.getByRole('region', { name: 'Недавние' })).findAllByRole('link');
-        expect(link?.getAttribute('aria-current')).toBe('page');
-    });
-
-    it('says so under «Недавние» when the courses cannot be read', async () => {
-        renderFrame({ readCourses: async () => Promise.reject(new Error('down')) });
-        await userEvent.click(named('Открыть панель'));
-        expect(await screen.findByText('Не удалось загрузить курсы.')).toBeTruthy();
-        expect(screen.queryByText('Курсы появятся здесь, когда вы создадите первый.')).toBeNull();
+        const panel = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(within(panel).queryByRole('region')).toBeNull();
+        expect(within(panel).queryByRole('heading')).toBeNull();
+        expect(within(panel).queryByText('Недавние')).toBeNull();
+        expect(
+            within(panel)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Мои курсы', 'Наборы']);
     });
 
     it('folds the panel back into the rail, with the focus on «Открыть панель» and no tooltip after a click', async () => {
@@ -393,15 +345,12 @@ describe('Frame in the browser', () => {
     });
 
     it('names no other address than gradus’s own pages, in the rail or in the panel', async () => {
-        const { container } = renderFrame({
-            readCourses: async () => [{ id: 'a', name: 'Go', created: '', changed: '', routed: true }],
-        });
+        const { container } = renderFrame();
         const addresses = () => [...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'));
         expect(container.querySelector('[src]')).toBeNull();
         expect(addresses()).toEqual(['/courses', '/kits']);
         await userEvent.click(named('Открыть панель'));
-        await screen.findByRole('link', { name: 'Go' });
         expect(container.querySelector('[src]')).toBeNull();
-        expect(addresses()).toEqual(['/courses', '/kits', '/courses/a']);
+        expect(addresses()).toEqual(['/courses', '/kits']);
     });
 });

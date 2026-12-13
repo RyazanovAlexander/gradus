@@ -503,11 +503,11 @@ function pageDepartures(seen, finished = false) {
 /** The page of the list of the courses of the gradus at `url`. */
 const list = (url) => new URL('courses', url).href;
 
-/** Opens the panel and waits for its third link: in the mockup a recent course, in gradus the second. */
+/** Opens the panel and waits for its last item, «Наборы», in words. */
 const openPanel = async (page, viewport) => {
     await page.getByLabel('Открыть панель', { exact: true }).click();
     await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
-    await page.locator('nav').getByRole('link').nth(2).waitFor();
+    await page.locator('nav').getByRole('link', { name: 'Наборы', exact: true }).waitFor();
     await page.mouse.move(away(viewport).x, away(viewport).y);
 };
 
@@ -564,12 +564,11 @@ const PROFILING = 'Научи меня профилировать и ускор�
  * conversation, its goal confirmed, its route built and its lesson opened, so changed last and
  * listed first.
  *
- * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: no search
- * and no sorting; one grid of cards, with no sections,
- * no pinning and no menu of a course; the two courses the comparison makes, not the mockup's three;
- * their names the subject of the goal and the request (entry 28); the recent courses with every
- * course. The course with a route has its lesson open, so its second line is the mockup's, the node
- * where the learner is.
+ * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: no search and
+ * no sorting; one grid of cards, with no sections, no pinning and no menu of a course; the two
+ * courses the comparison makes, not the mockup's three; their names the subject of the goal and the
+ * request (entry 28). The course with a route has its lesson open, so its second line is the
+ * mockup's, the node where the learner is.
  */
 export const COURSES = {
     name: '«Мои курсы» with courses',
@@ -648,22 +647,6 @@ export const COURSES = {
             act: openPanel,
             // Opening the panel draws the mockup's screen anew: the departures' steps are done after it.
             redraws: true,
-            // The recent courses hold every course, each by its name, as the list has them: the
-            // mockup's one course, renamed, and the other after it.
-            mockup: async (page) => {
-                await page
-                    .locator('nav')
-                    .getByRole('link', { name: 'Конкурентность в Go', exact: true })
-                    .evaluate(
-                        (link, [subject, request]) => {
-                            link.textContent = subject;
-                            const other = link.cloneNode();
-                            other.textContent = request;
-                            link.after(other);
-                        },
-                        [GOAL.subject, PROFILING],
-                    );
-            },
         },
     ],
 };
@@ -1493,19 +1476,8 @@ FINISH_LIST.departures = [
 const kits = (url) => new URL('kits', url).href;
 const kitGo = (url) => new URL('kits/go', url).href;
 
-/**
- * The panel opened on a page of the kits: in gradus with no course, the recent courses say so once
- * they are read.
- */
-const kitsPanel = {
-    name: 'the panel open',
-    act: async (page, viewport) => {
-        await page.getByLabel('Открыть панель', { exact: true }).click();
-        await page.getByLabel('Свернуть панель', { exact: true }).waitFor();
-        await page.getByText('Курсы появятся здесь, когда вы создадите первый.', { exact: true }).waitFor();
-        await page.mouse.move(away(viewport).x, away(viewport).y);
-    },
-};
+/** The panel opened on a page of the kits. */
+const kitsPanel = { name: 'the panel open', act: openPanel };
 
 /**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,

@@ -19,7 +19,6 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import './courses.css';
 import { type ListedCourse, listCourses } from './api';
-import type { ReadCourses } from './Frame';
 import { finishDay } from './finish';
 import {
     ChatCourseIcon,
@@ -32,6 +31,9 @@ import {
     RoutePointIcon,
 } from './icons';
 import { openingPath } from './paths';
+
+/** Reads the courses; by default from gradus's server. */
+export type ReadCourses = () => Promise<ListedCourse[]>;
 
 type State = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
 

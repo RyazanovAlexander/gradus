@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import type { ListedCourse } from './api';
-import { Courses } from './Courses';
+import { Courses, type ReadCourses } from './Courses';
 import css from './courses.css?raw';
-import { Frame, type ReadCourses } from './Frame';
+import { Frame } from './Frame';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -48,7 +48,7 @@ const listed: ListedCourse[] = [
 
 const renderList = (readCourses: ReadCourses = async () => listed) =>
     render(
-        <Frame screen={{ kind: 'courses' }} readCourses={readCourses}>
+        <Frame screen={{ kind: 'courses' }}>
             <Courses readCourses={readCourses} />
         </Frame>,
     );

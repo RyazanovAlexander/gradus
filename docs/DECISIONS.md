@@ -717,9 +717,9 @@ first screen was chosen when its building was planned.
 - **The frame.** The interface is pages in the browser. On the left of every
   page is a rail of icons, each with its name as a tooltip on hover and on
   focus. The application's icon opens a panel with the same items in words
-  and a list of recent courses. The rail has no item to create a course, no
-  search, no settings and no profile. What its items lead to is not decided
-  here.
+  and a list of recent courses, which the owner removed on 2026-12-13
+  (below). The rail has no item to create a course, no search, no settings
+  and no profile. What its items lead to is not decided here.
 - **The first screen** is the start screen: the title «Чему хотите
   научиться?», one field for the request and examples of requests.
 - **A request is a subject and a goal**: what the learner wants to learn and
@@ -753,7 +753,17 @@ kits, without the button.
 `/courses`; it is lit where the mockup lights it, on the list and on a
 course's page. «Недавние» of the panel holds every course, as the list
 orders them, each leading where the course opens, the one open lit. What
-the list shows and where it departs from the mockup is in entry 26.
+the list shows and where it departs from the mockup is in entry 26. The
+sentences on «Недавние» are history: the decision of 2026-12-13 below
+undid them.
+
+**Decided since by the owner, on 2026-12-13.** The panel holds no
+«Недавние»: the name «gradus», «Свернуть панель», «Мои курсы» and
+«Наборы», and nothing else. The list of the recent courses held the same
+courses as «Мои курсы», in the same order, and with no course a line that
+said so: it repeated the page and added nothing. The courses are listed at
+`/courses` alone, and the boards of the mockup draw the panel without the
+list.
 
 **Rejected.**
 
@@ -762,6 +772,9 @@ the list shows and where it departs from the mockup is in entry 26.
 - Dropping the start screen and opening on «Мои курсы»: the recommendation
   of the mockup's README, "What is open", 1. The owner kept the start screen.
 - A request of a subject alone, as `docs/DESIGN.md` had it: see "Why".
+- «Недавние» in the panel with every course, as built on 2026-12-08: it
+  repeated «Мои курсы», the same courses in the same order, and added
+  nothing (the owner, 2026-12-13).
 
 ## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
 
@@ -916,8 +929,8 @@ built:**
   above; with courses, no search and no sorting, one grid of cards with no
   sections, no pinning and no menu, the two courses the comparison makes and
   not the mockup's three, their names the subject of the goal and the
-  request (entry 28), «Вы ещё не начинали», and «Недавние» with every
-  course. Each is left out in turn as before.
+  request (entry 28) and «Вы ещё не начинали». Each is left out in turn as
+  before.
 
 **Decided since by the owner, on 2026-12-08, when the lesson's screen was
 built:**

@@ -48,7 +48,7 @@ const kit: Kit = {
 
 const renderKits = (readKits: ReadKits = async () => [tile]) =>
     render(
-        <Frame screen={{ kind: 'kits' }} readCourses={async () => []}>
+        <Frame screen={{ kind: 'kits' }}>
             <Kits readKits={readKits} />
         </Frame>,
     );
@@ -61,7 +61,7 @@ const renderKit = ({
     readEnvironment?: ReadEnvironment;
 } = {}) =>
     render(
-        <Frame screen={{ kind: 'kit', id: 'go' }} readCourses={async () => []}>
+        <Frame screen={{ kind: 'kit', id: 'go' }}>
             <KitPage id="go" readKit={readKit} readEnvironment={readEnvironment} />
         </Frame>,
     );
