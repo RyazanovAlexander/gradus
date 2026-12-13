@@ -202,8 +202,8 @@ func TestTheDockerfilePinsWhatItTakes(t *testing.T) {
 	for _, want := range []string{
 		`"gcc=${GCC_VERSION}" "libc6-dev=${LIBC6_DEV_VERSION}"`,
 		"--no-install-recommends",
-		"http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}",
-		"http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}",
+		"https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}",
+		"https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}",
 		"Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp",
 		"Check-Valid-Until: no",
 		`go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"`,
@@ -313,5 +313,16 @@ func TestNoImageIsBuiltForRoot(t *testing.T) {
 		if tag, err := Tag(c.uid, c.gid, hash); err == nil || !strings.HasPrefix(err.Error(), c.says) {
 			t.Errorf("uid %d, gid %d: %q, %v", c.uid, c.gid, tag, err)
 		}
+	}
+}
+
+func TestOnlyAFileAtTheRootOfTheContextIsRead(t *testing.T) {
+	for _, name := range []string{"../image.go", "../../go.mod", "/etc/passwd", "files/Dockerfile", "a/../Dockerfile", ".", ""} {
+		if content, err := readFile(name); err == nil {
+			t.Errorf("%q was read, %d bytes", name, len(content))
+		}
+	}
+	if _, err := readFile("Dockerfile"); err != nil {
+		t.Errorf("the Dockerfile was not read: %v", err)
 	}
 }

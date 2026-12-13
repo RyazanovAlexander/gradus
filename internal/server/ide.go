@@ -261,9 +261,10 @@ func isUpgrade(r *http.Request) bool {
 	return false
 }
 
-// sameOrigin says whether the request has one Origin, and it is gradus's own: http:// and the Host
-// it was sent to, which loopbackHost has checked.
+// sameOrigin says whether the request has one Origin, and it is gradus's own: plain HTTP, on which
+// gradus serves 127.0.0.1 alone, and the Host it was sent to, which loopbackHost has checked.
 func sameOrigin(r *http.Request) bool {
 	origins := r.Header.Values("Origin")
-	return len(origins) == 1 && strings.EqualFold(origins[0], "http://"+r.Host)
+	own := url.URL{Scheme: "http", Host: r.Host}
+	return len(origins) == 1 && strings.EqualFold(origins[0], own.String())
 }

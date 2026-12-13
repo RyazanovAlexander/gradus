@@ -85,12 +85,14 @@ jobs:
 
       # As the runner's user, so that what the checks write in the checkout and in the caches is
       # the runner's; that user has no home in the image, and HOME is where a tool looks for one.
+      # With --init, whose PID 1 reaps what is left to it, as the dev container's does: under sleep a
+      # process a test killed stays a zombie, which the test of the kill takes for alive.
       - name: Toolchain stage
         id: toolchain
         run: |
           docker build --target toolchain --tag gradus-toolchain .devcontainer
           mkdir -p "$RUNNER_TEMP/caches"
-          docker run --detach --name toolchain --user "$(id -u):$(id -g)" --env HOME=/tmp \
+          docker run --detach --name toolchain --init --user "$(id -u):$(id -g)" --env HOME=/tmp \
               --env GOMODCACHE=/caches/mod --env GOCACHE=/caches/build \
               --env GOLANGCI_LINT_CACHE=/caches/golangci-lint --env npm_config_cache=/caches/npm \
               --volume "$RUNNER_TEMP/caches:/caches" \
@@ -268,10 +270,14 @@ jobs:
           GOTOOLCHAIN=local "$RUNNER_TEMP/go/bin/go" version
 
       # The same command as `just ci-image`: just is not on the runner, and the recipe adds only the
-      # check that Docker answers, which the tests make too.
+      # check that Docker answers, which the tests make too. The tests of the container serve
+      # gradus's API, whose package embeds the build of the interface, web/dist/, not in the
+      # repository; they load no page of it, so an empty one stands in for it, as in codeql.yml.
       - name: Build and check the image
         if: steps.built.outputs.cache-hit != 'true'
         run: |
+          mkdir -p web/dist
+          printf '<!doctype html>\n' > web/dist/index.html
           go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...
           date --utc > "$RUNNER_TEMP/image-built"
 

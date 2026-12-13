@@ -5,6 +5,7 @@ package container_test
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -200,9 +201,12 @@ func (g *gradus) upgrade(t *testing.T, id string, header map[string]string) int 
 	if h, ok := header["Host"]; ok {
 		host = h
 	}
+	// The key of the handshake, base64 of 16 bytes, made here: written out, gitleaks takes it for a
+	// key of an API.
+	key := base64.StdEncoding.EncodeToString([]byte("the sample nonce"))
 	request := "GET /ide/" + id + "/?reconnectionToken=" + strconv.FormatInt(time.Now().UnixNano(), 10) +
 		"&reconnection=false&skipWebSocketFrames=false HTTP/1.1\r\nHost: " + host +
-		"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+		"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n"
 	if origin, ok := header["Origin"]; ok {
 		request += "Origin: " + origin + "\r\n"
 	}

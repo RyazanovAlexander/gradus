@@ -33,9 +33,10 @@ RUN set -eu; \
 
 # gcc and libc6-dev, which `go test -race` needs — cgo and a C compiler —, by exact versions from
 # Debian's archive and its security updates as they stood at DEBIAN_SNAPSHOT, snapshot.debian.org,
-# checked by apt against Debian's keyring of the base. The snapshot is the first that holds the
-# base's libc6, and libc6-dev must be of the same version: the step fails, saying so, where the
-# base's libc6 is another, and where the install would change it.
+# over HTTPS by the base's ca-certificates and checked by apt against Debian's keyring of the
+# base. The snapshot is the first that holds the base's libc6, and libc6-dev must be of the same
+# version: the step fails, saying so, where the base's libc6 is another, and where the install
+# would change it.
 ARG DEBIAN_SNAPSHOT=20261209T000000Z
 ARG GCC_VERSION=4:14.2.0-1
 ARG LIBC6_DEV_VERSION=2.41-12+deb13u6
@@ -49,14 +50,14 @@ RUN set -eu; \
     rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*; \
     printf '%s\n' \
         'Types: deb' \
-        "URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}" \
+        "URIs: https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}" \
         'Suites: trixie trixie-updates' \
         'Components: main' \
         'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
         'Check-Valid-Until: no' \
         '' \
         'Types: deb' \
-        "URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}" \
+        "URIs: https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}" \
         'Suites: trixie-security' \
         'Components: main' \
         'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \

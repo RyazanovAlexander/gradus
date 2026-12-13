@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -160,8 +161,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// stops; those a gradus before left are removed.
 	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env})
 	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
-	// through gradus's own address from gradus mcp, which an engine starts.
-	tu.Execute(toolset.Execution{Containers: ides, Gradus: "http://" + listener.Addr().String()})
+	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
+	// listens on 127.0.0.1 alone.
+	own := url.URL{Scheme: "http", Host: listener.Addr().String()}
+	tu.Execute(toolset.Execution{Containers: ides, Gradus: own.String()})
 	err = server.Serve(ctx, listener, tu, env, ides)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before

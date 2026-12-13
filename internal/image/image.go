@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,8 +69,12 @@ func Files() ([]string, error) {
 	return names, nil
 }
 
-// readFile is an embedded file of the build's context.
+// readFile is an embedded file of the build's context, by its name, which is a plain name of a
+// file at the context's root, as Files gives it: a path, with a folder or a parent in it, is refused.
 func readFile(name string) ([]byte, error) {
+	if !fs.ValidPath(name) || path.Base(name) != name || name == "." {
+		return nil, fmt.Errorf("%q is not the name of a file of the image's context", name)
+	}
 	return fs.ReadFile(buildFiles, name)
 }
 

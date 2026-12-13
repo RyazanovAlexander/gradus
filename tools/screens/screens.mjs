@@ -702,7 +702,7 @@ const BOARDS = path.resolve(HERE, '../../draft/mockup');
 /** The text of an element of a board's markup: its entities read as the browser reads them. */
 const textOf = (markup) =>
     markup
-        .replace(/<[^>]*>/g, '')
+        .replace(/<[^<>]*>/g, '')
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"')
