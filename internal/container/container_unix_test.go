@@ -463,6 +463,16 @@ func TestTheContainersStopWithGradus(t *testing.T) {
 	}
 }
 
+// TestNothingStartsOnceGradusStops: a start right after gradus's context has ended, before the stop
+// of its containers has run, is ErrStopping: no container is made.
+func TestNothingStartsOnceGradusStops(t *testing.T) {
+	m := manager(t, time.Minute)
+	m.quit()
+	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrStopping) {
+		t.Errorf("a start once gradus stops gave %v, want ErrStopping", err)
+	}
+}
+
 func TestAStopDuringTheRunRemovesTheContainer(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
