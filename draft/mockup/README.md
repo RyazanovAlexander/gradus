@@ -81,7 +81,9 @@ earlier drafts and decide nothing:
   курс» of the rail (`tipNew`, `onNew`, `bgNew`), which the owner removed;
 - the button «Новый курс на этом наборе» of `Kits.dc.html` leads to
   `Start.dc.html`. It was drawn before the dialog, when a course began from
-  the start screen; whether it stays is open, see "What is open";
+  the start screen; entry 36 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md) drops it, and the board
+  draws it until it is redrawn, see "What is open", 1;
 - «Мои курсы» is two files, one for each state. The rail of
   `Courses.dc.html` leads to itself; the rail of every other screen leads to
   `CourseList.dc.html`;
@@ -668,7 +670,13 @@ The title, a line that says what a kit is — «Набор — готовая с
 строит поверх набора» — and the kits as tiles. There is one: «Go», with what
 it holds, «go test с детектором гонок», «go vet» and «IDE в браузере», and the
 button «Новый курс на этом наборе». The button is a leftover: by what the
-owner decided, the model chooses the kit. Whether it stays is open.
+owner decided, the model chooses the kit. Entry 36 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), proposed on 2026-12-13, drops
+it: «Наборы» only shows the kits built into the binary, and a tile opens
+its kit on a page of its own, `/kits/{id}` — what it is for, its
+environment with its versions, its IDE, what the tutor may run, whether its
+image is built. This board still draws the button, and no board draws an
+open kit yet: both are drawn from entry 36 before the screens are built.
 
 ### The look
 
@@ -809,10 +817,14 @@ back, from a container of the course that holds it and the toolchain, not
 the core: the lesson of this mockup stands again, but for how the page holds
 the IDE and its states, which the frame of the lesson draws since, in the
 boards of the lesson with the IDE ("A lesson", "What is open", 9 and 10).
+On 2026-12-13 entry 36, proposed, for the owner to accept, took the
+catalogue of kits, «Наборы», as a page that only shows the kits built into
+the binary and launches nothing, which entry 8 does not reject, and the row
+with it; the registry of kits, a list in a file, stays open with more than
+one kit ("What is open", 8).
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
-| A catalogue of kits, «Наборы», from a list in a file | Rejected for now: "a teacher catalog with a launcher and a reverse proxy" | entry 8; DESIGN, "Out of scope for now" |
 | A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
@@ -838,11 +850,16 @@ entry 7 holds.
    - Decided on 2026-12-08, entry 28: sending its request creates a course
      and opens its chat; the dialog «Новый курс» does the same with a name
      and context, and its «Что и зачем хотите изучить?» is the request.
-   - What is left to decide: the button «Новый курс на этом наборе» of
-     «Наборы», which lets the learner choose a kit, while the owner decided
-     that the model chooses it.
-   - Recommendation for the button: drop it; «Наборы» only shows what kits
+   - The button «Новый курс на этом наборе» of «Наборы», which let the
+     learner choose a kit, while the owner decided that the model chooses
+     it. The recommendation was to drop it, «Наборы» only showing what kits
      there are.
+   - Decided on 2026-12-13, entry 36, proposed, for the owner to accept:
+     the recommendation is taken, the button goes. «Наборы» only shows the
+     kits built into the binary, and a tile opens its kit on a page of its
+     own, `/kits/{id}`.
+     `Kits.dc.html` still draws the button: the boards of «Наборы» and of
+     an open kit are drawn from entry 36 before the screens are built.
 2. **Speed or proof.** Put off by the owner, decided since by entry 34:
    entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»

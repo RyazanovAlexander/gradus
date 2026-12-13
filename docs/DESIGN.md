@@ -30,9 +30,13 @@ code-server, the IDE in the browser, on the lesson's page, from a container
 of the course that gradus builds on the learner's machine and that is also
 the boundary of the model's commands, in place of the learner's own editor
 and the sandbox of the OS (entry 35); the image, the container, the
-model's commands in it and the lesson's screen with the IDE are built. It
-does not hold yet: more than one kit. The mockup's README lists the places
-found where this document differs from it; a place it missed counts the
+model's commands in it and the lesson's screen with the IDE are built. On
+2026-12-13 it took in a proposal, entry 36: «Наборы», a page that only
+shows the kits built into the binary — what each is for, its environment
+with its versions, its IDE, what the tutor may run, whether its image is
+built —, and creates no course. It does not hold yet: more than one kit.
+The mockup's README lists the places found where this document differs
+from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
 is not built from.
 
@@ -344,6 +348,10 @@ The agent loop is the only place where the model runs.
   practices and how to verify come with the kit, and its prompt may suggest
   a graph in words, but no base graph is kept as data: a folder like
   `teacher/`, not an image (entry 31); more than one kit is still open.
+  With the files of the course's image, `internal/image/files/` (entry
+  35), it is the one kit; entry 36 proposes its description beside
+  `teacher.yaml`, `kit.yaml` — its id, name, purpose and description, for
+  «Наборы» —, read strictly.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
   names, and in it one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
@@ -511,7 +519,10 @@ off; a done task moves to an archive under `docs/plan/`.
 
 ## Out of scope for now
 
-- A server, multiple users, a catalog of teachers with an orchestrator.
+- A server, multiple users, a catalog of teachers with a launcher, a
+  reverse proxy or an orchestrator (entry 8). «Наборы» is not one: it only
+  shows the kits built into the binary, and launches, proxies and
+  downloads nothing (entry 36, proposed).
 - A kit's container with gradus and the engines in it, teacher dev
   containers, an image released by gradus to a registry: entries 31 and 35
   reject them. The container of a course (entry 35) holds code-server and
@@ -560,10 +571,12 @@ off; a done task moves to an archive under `docs/plan/`.
 7. **What the interface mockup leaves open.** The start screen is the first
    screen (entry 25 of the decision log); sending its request creates a
    course and opens its chat, and the dialog «Новый курс» does the same with
-   a name and context (entry 28). The widgets are decided by entry 29. Open
-   are the button of a kit in «Наборы», a course deleted or archived,
-   context, more than one kit, and what is not drawn. Entry 31 decided the
-   IDE and the image: none, the learner's own editor; entry 35 decided
+   a name and context (entry 28). The widgets are decided by entry 29.
+   «Наборы» is proposed by entry 36, on 2026-12-13: a page of the kits
+   built into the binary, each opening on a page of its own, `/kits/{id}`,
+   with no button of a kit — the model chooses the kit. Open are a course
+   deleted or archived, context, more than one kit, and what is not drawn.
+   Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided
    otherwise on 2026-12-09: code-server in the browser, on the lesson's
    page, in a container of the course built on the learner's machine, which
    is also the boundary of the model's commands. How the lesson's page holds
