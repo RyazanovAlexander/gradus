@@ -699,15 +699,23 @@ export const COURSES = {
 /** The boards of the mockup, in draft/mockup/. */
 const BOARDS = path.resolve(HERE, '../../draft/mockup');
 
-/** The text of an element of a board's markup: its entities read as the browser reads them. */
-const textOf = (markup) =>
-    markup
-        .replace(/<[^<>]*>/g, '')
+/**
+ * The text of an element of a board's markup: its entities read as the browser reads them. Its tags
+ * are taken out until none is left: one pass would leave a tag that taking out another put together.
+ */
+export const textOf = (markup) => {
+    let text = markup;
+    for (let before = null; before !== text; ) {
+        before = text;
+        text = text.replace(/<[^<>]*>/g, '');
+    }
+    return text
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"')
         .replace(/&#39;/g, "'")
         .replace(/&amp;/g, '&');
+};
 
 /**
  * The lines of the build's output the board draws, draft/mockup/LessonBuilding.dc.html or

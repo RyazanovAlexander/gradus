@@ -41,6 +41,7 @@ import {
     startGradus,
     steps,
     style,
+    textOf,
     workbench,
 } from '../screens.mjs';
 import {
@@ -782,4 +783,10 @@ test('with gradus', withGradus, async (t) => {
             );
         }
     }
+});
+
+test('the text of a board’s markup has no tag, not even one that taking out others put together', () => {
+    assert.equal(textOf('<b>Шаг</b> 4 &lt;из&gt; 8 &amp; &quot;Go&quot;'), 'Шаг 4 <из> 8 & "Go"');
+    assert.equal(textOf('<scr<b>ipt>x</scr<i>ipt>'), 'x');
+    assert.equal(textOf('a < b'), 'a < b');
 });
