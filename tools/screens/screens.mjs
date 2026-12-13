@@ -1508,8 +1508,9 @@ const kitsPanel = {
 };
 
 /**
- * «Наборы», draft/mockup/Kits.dc.html, against gradus's page of the kits built into it, at /kits
- * (DECISIONS.md, entry 36): its tile «Go», the words of its file, teacher/kit.yaml. No departure.
+ * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
+ * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml.
+ * No departure.
  */
 export const KITS = {
     name: '«Наборы»',
