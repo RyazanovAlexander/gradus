@@ -435,3 +435,32 @@ export function KitGradusIcon() {
         </svg>
     );
 }
+
+/** Two sheets, one over the other: the action that copies a block of code. */
+export function CopyIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 20 20">
+            <rect x="7.5" y="7.5" width="9" height="9" rx="2" />
+            <path d="M4 12.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H12.5" />
+        </svg>
+    );
+}
+
+/** A tick: a block of code copied. */
+export function CopiedIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 20 20">
+            <path d="M4.5 10.5 L8.5 14.5 L15.5 6" />
+        </svg>
+    );
+}
+
+/** A mark of exclamation in a ring: a block of code the clipboard refused, selected instead. */
+export function CopyRefusedIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 20 20">
+            <circle cx="10" cy="10" r="7" />
+            <path d="M10 6.5 V10.5 M10 13.5 H10.01" />
+        </svg>
+    );
+}

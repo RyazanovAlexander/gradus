@@ -294,11 +294,16 @@ among them, and the model's turn is what offers them: entry 29 of
 
 The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
 bold, italics, code on its own ground in JetBrains Mono, blocks of code on
-the dark of the IDE's cards, lists with muted markers, a heading as a line
-of bold, a link to the web in amber; no picture, and HTML as text. A board
+the ground of the IDE's editor, lists with muted markers, a heading as a line
+of bold, a link to the web in amber; no picture, and HTML as text. Since
+2026-12-14 a block of Go or of the shell is highlighted in the colours of
+the IDE's theme, «Default Dark Modern», and an icon in its top right corner,
+seen while the pointer is over the block, copies it. A board
 whose words hold markup draws it as gradus's `web/src/markdown.css` does:
 each block a `<p>` or a list, ten pixels apart, `<code>` with its padding,
-radius and ground. The boards of the lesson draw it.
+radius and ground, a block of code with a `<span>` of each token's colour
+and no icon, which a block at rest does not show. The boards of the lesson draw
+it: their theory holds a block of Go and a block of the shell.
 
 ### The course's page — `CourseHome.dc.html`
 

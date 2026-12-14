@@ -1,0 +1,124 @@
+// The code of the tutor's text, as DECISIONS.md, entry 24, decided on 2026-12-14: a block of code in
+// Go or in the shell drawn by its tokens (highlight.ts), a <span> of each token's class, in the
+// colours of the lesson's IDE (markdown.css); code within a line as it is. A block holds the action
+// that copies it, an icon in its top right corner, seen while the pointer is over the block or the
+// action has the focus: it copies the block's text, and says so for two seconds by a tick; when the
+// clipboard refuses, it selects the text instead, and says to copy it by the keys of the learner's
+// system. A block gone — a message the model finished is drawn anew — says nothing more.
+
+import type { MarkdownComponentProps } from '@tanstack/markdown/react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+
+import { languageOf, tokensOf } from './highlight';
+import { CopiedIcon, CopyIcon, CopyRefusedIcon } from './icons';
+
+/** How long the action says what it did, in milliseconds. */
+export const SAID_FOR = 2000;
+
+const LANGUAGE = 'language-';
+
+/** The text of a code's children: TanStack Markdown gives a custom code its text whole. */
+function textOf(children: ReactNode): string {
+    if (typeof children === 'string') {
+        return children;
+    }
+    return Array.isArray(children) ? children.filter((child) => typeof child === 'string').join('') : '';
+}
+
+/** Code: of a block — the class names its language — drawn by its tokens; within a line, as it is. */
+export function Code({ className, children }: MarkdownComponentProps<'code'>) {
+    const lang = className?.startsWith(LANGUAGE) ? className.slice(LANGUAGE.length) : undefined;
+    const text = textOf(children);
+    const language = lang === undefined ? null : languageOf(lang, text);
+    const tokens = useMemo(() => (language === null ? null : tokensOf(text, language)), [text, language]);
+    if (tokens === null) {
+        return <code className={className}>{children}</code>;
+    }
+    return (
+        <code className={className}>
+            {tokens.map((token, i) =>
+                token.className === undefined ? (
+                    token.value
+                ) : (
+                    // The tokens of a text never change but with it: their place is their key.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                    <span key={i} className={`tok-${token.className}`}>
+                        {token.value}
+                    </span>
+                ),
+            )}
+        </code>
+    );
+}
+
+type Said = 'none' | 'copied' | 'selected';
+
+/** The keys that copy what is selected, on the system of the browser `agent` names: ⌘C on Apple's, Ctrl+C on any other. */
+export function keysToCopy(agent: string): string {
+    return /Macintosh|Mac OS X|iPhone|iPad/.test(agent) ? '⌘C' : 'Ctrl+C';
+}
+
+const WORDS: Record<Said, string> = {
+    none: '',
+    copied: 'Скопировано',
+    selected: `Выделено — ${keysToCopy(navigator.userAgent)}`,
+};
+
+/** A block of code, with the action that copies it. */
+export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
+    const block = useRef<HTMLPreElement>(null);
+    const timer = useRef<number | undefined>(undefined);
+    const present = useRef(true);
+    const [said, setSaid] = useState<Said>('none');
+    useEffect(() => {
+        present.current = true;
+        return () => {
+            present.current = false;
+            window.clearTimeout(timer.current);
+        };
+    }, []);
+
+    const say = (what: Said) => {
+        if (!present.current) {
+            return;
+        }
+        setSaid(what);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setSaid('none'), SAID_FOR);
+    };
+    const copy = () => {
+        const pre = block.current;
+        if (pre === null) {
+            return;
+        }
+        // The clipboard refused, or there is none: the text is selected, for the keys to copy.
+        const select = () => {
+            if (!present.current) {
+                return;
+            }
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            say('selected');
+        };
+        try {
+            navigator.clipboard.writeText(pre.textContent ?? '').then(() => say('copied'), select);
+        } catch {
+            select();
+        }
+    };
+
+    return (
+        <div className={said === 'none' ? 'md-code' : `md-code md-code-${said}`}>
+            <pre ref={block} {...props} />
+            <button type="button" className="md-copy" aria-label="Скопировать код" onClick={copy}>
+                {said === 'copied' ? <CopiedIcon /> : said === 'selected' ? <CopyRefusedIcon /> : <CopyIcon />}
+            </button>
+            <span className="md-copy-said" aria-live="polite">
+                {WORDS[said]}
+            </span>
+        </div>
+    );
+}

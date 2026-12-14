@@ -693,8 +693,8 @@ snapshots.
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
 choice is between the server and the SPA; until then the chat draws the
-tutor's text as text (entry 29) — decided below, on 2026-12-13, but for the
-highlighting of code, which is not done yet. The layout of the graph. The
+tutor's text as text (entry 29) — decided below, on 2026-12-13, and the
+highlighting of code on 2026-12-14. The layout of the graph. The
 IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
 open", 9. The widgets, open here at first, are decided by entry 29.
 
@@ -730,7 +730,7 @@ HTML of a string, no `innerHTML` —; the look is gradus's own,
   last block cut where it is not whole yet, by the library's own extension
   for streaming.
 
-No code is highlighted yet. The subset grows as the tutor needs it: the
+Code is highlighted since 2026-12-14, below. The subset grows as the tutor needs it: the
 pictures of the course's own workspace are a decision for later. The
 version is 1.2.2, though it was published the day it was chosen:
 Dependabot's three days hold its own pull requests, not the owner's
@@ -768,7 +768,65 @@ Rejected, the sizes gzipped and React left out, measured on 2026-12-13:
   is there already: what it lacked was the drawing of Markdown;
 - **goldmark and chroma on the server**: the SPA draws the stream as it
   comes, and HTML of a string would take `innerHTML`;
-- **shiki** for code (45 packages, 73 KB): no code is highlighted yet.
+- **shiki** for code (45 packages, 73 KB): no code was highlighted yet;
+  measured again on 2026-12-14, below.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson.**
+The owner's remark: the blocks of code in the tutor's Markdown had no
+highlighting of their syntax and no action to copy them. A block of code
+of the tutor's text — in the chat, in the cards, in the lesson's area and
+in its tasks — is highlighted, and copied by an action of its own:
+
+- **TanStack Highlight**, `@tanstack/highlight` 1.2.12 (MIT, no package of
+  its own, about 3.3 KB gzipped with its core, Go and the shell), splits
+  the code into tokens, and gradus draws them into elements of React, a
+  `<span>` of the token's class each. The library's own way into TanStack
+  Markdown, its option `highlighter`, is not taken: it hands Markdown HTML
+  of a string, which Markdown puts in by `dangerouslySetInnerHTML`.
+- **Two languages, Go and the shell**; a block in any other is drawn as it
+  is. **The language** is the block's own, ` ```go ` or ` ```sh `, which the
+  teacher's prompt asks the model to write; a block with none, as every
+  block of the courses begun, is guessed by gradus: Go by a declaration at
+  the head of a line or a `:=`, else the shell by a known command at the
+  head of its first line, else none — the output of a command is not
+  highlighted, nor a transcript of a console, whose output the tokens of the
+  shell would draw as commands.
+- **The colours are those of the lesson's IDE**, code-server's «Default
+  Dark Modern» (entry 35), on its editor's ground, `#1f1f1f`: the learner
+  sees the code of the theory as the editor beside it shows it. The library
+  gives all keywords one class, so `return` and `for` take the blue of
+  `func`, where VS Code makes them purple; a variable of the shell takes
+  the IDE's light blue, a field of Go the colour of the text.
+- **The action that copies a block** is an icon in its top right corner,
+  seen while the pointer is over the block or the action has the focus;
+  it copies the block's text by `navigator.clipboard`, which works on
+  `127.0.0.1`, a secure context, and shows a tick and the word that says it
+  is copied for two seconds. When the clipboard refuses, it selects the
+  block's text and says to copy it by the keys, ⌘C on a Mac, Ctrl+C
+  elsewhere.
+- **The license**: the package ships its text of MIT, and NOTICE takes it;
+  `licenses.json` keeps no text for it. Its `NOTICE.md` gives the BSD-3-Clause
+  of highlight.js for the vocabularies of forty languages it adapted; Go and
+  the shell are not among them, and the build of gradus takes none of those
+  languages.
+
+The variants the owner saw: https://claude.ai/artifact/734ZpmP8RnBuwaZzqChXiw.
+
+Rejected, measured on 2026-12-14, the sizes gzipped with Go and the shell:
+
+- **gradus's own colours** for the tokens, keywords in its amber: the amber
+  is the accent of gradus, and the code of the theory would differ from the
+  IDE's;
+- **the icon always seen**, which hides the end of a long first line, and
+  **a head over each block** with its language and the word of the action,
+  thirty pixels more on each block;
+- **only the prompt**, which leaves the blocks the model wrote without a
+  language unhighlighted, and **only the guess**, which tells the model
+  nothing;
+- **Prism** 1.30.0 (MIT, 7 KB) and **highlight.js** 11.12.0 (BSD-3-Clause,
+  10.5 KB): heavier, and each gives HTML of a string; **sugar-high** 2.8.0
+  ships no text of its license and has no Go; **shiki** 4.6.1 (45
+  packages, 73 KB): twenty times heavier for two languages.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 

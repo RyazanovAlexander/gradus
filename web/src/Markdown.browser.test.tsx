@@ -33,7 +33,7 @@ describe('Markdown', () => {
         expect(md.textContent).not.toMatch(/[*`]/);
     });
 
-    it('draws code on its own ground in JetBrains Mono, and a block of code on the dark of the cards', () => {
+    it("draws code on its own ground in JetBrains Mono, and a block of code on the ground of the IDE's editor", () => {
         const md = drawn('Код `top -cum`:\n\n```\ngo test -bench=.\n```');
         const inline = md.querySelector('p code') as HTMLElement;
         const look = getComputedStyle(inline);
@@ -45,15 +45,17 @@ describe('Markdown', () => {
         ]);
         const block = getComputedStyle(md.querySelector('pre') as HTMLElement);
         expect([block.backgroundColor, block.borderTopColor, block.borderRadius, block.overflowX]).toEqual([
-            'rgb(11, 13, 16)',
+            'rgb(31, 31, 31)',
             'rgb(47, 53, 62)',
             '8px',
             'auto',
         ]);
-        expect(getComputedStyle(md.querySelector('pre code') as HTMLElement).whiteSpace).toBe('pre');
-        // Blocks ten pixels apart, the first at the top.
+        const code = getComputedStyle(md.querySelector('pre code') as HTMLElement);
+        expect([code.whiteSpace, code.color, code.tabSize]).toEqual(['pre', 'rgb(204, 204, 204)', '4']);
+        // Blocks ten pixels apart, the first at the top: the block of code with its action is one.
         expect(getComputedStyle(md.querySelector('p') as HTMLElement).marginTop).toBe('0px');
-        expect(getComputedStyle(md.querySelector('pre') as HTMLElement).marginTop).toBe('10px');
+        expect(getComputedStyle(md.querySelector('.md-code') as HTMLElement).marginTop).toBe('10px');
+        expect(getComputedStyle(md.querySelector('pre') as HTMLElement).marginTop).toBe('0px');
     });
 
     it('draws no picture but its words, shows HTML as text, and opens a link to the web in a new tab', () => {

@@ -1,6 +1,7 @@
 /*
  * The tutor's text drawn by its Markdown (Markdown.tsx): blocks ten pixels apart, code in JetBrains
- * Mono on its own ground, a block of code on the dark of the IDE's cards, lists with muted markers,
+ * Mono on its own ground, a block of code on the ground of the IDE's editor, highlighted in its
+ * theme's colours, with the action that copies it (Code.tsx), lists with muted markers,
  * a heading as a line of bold, as the mockup's boards draw them.
  */
 .md {
@@ -67,20 +68,158 @@
     line-height: 20px;
 }
 
+/*
+ * A block of code (Code.tsx): on the ground of the IDE's editor, its tokens in the colours of the
+ * IDE's theme, «Default Dark Modern» (DECISIONS.md, entry 24, decided on 2026-12-14), a tab four
+ * columns wide as there.
+ */
+.md-code {
+    position: relative;
+}
+
 .md pre {
+    margin: 0;
     overflow-x: auto;
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #0b0d10;
+    background: #1f1f1f;
+    tab-size: 4;
 }
 
 .md pre code {
     padding: 0;
     background: none;
-    color: #d5dae3;
+    color: #cccccc;
     white-space: pre;
     overflow-wrap: normal;
+}
+
+.md .tok-keyword,
+.md .tok-literal {
+    color: #569cd6;
+}
+
+.md .tok-command,
+.md .tok-function {
+    color: #dcdcaa;
+}
+
+.md .tok-type {
+    color: #4ec9b0;
+}
+
+.md .tok-string {
+    color: #ce9178;
+}
+
+.md .tok-number {
+    color: #b5cea8;
+}
+
+.md .tok-comment {
+    color: #6a9955;
+}
+
+.md .tok-operator {
+    color: #d4d4d4;
+}
+
+/* A variable of the shell, $HOME or a name given a value; a field of Go stays the text's colour. */
+.md .tok-variable {
+    color: #9cdcfe;
+}
+
+/*
+ * The action that copies a block: an icon in its top right corner, seen while the pointer is over
+ * the block or the action has the focus, and while it says what it did — a tick, or a mark when the
+ * clipboard refused and the text was selected —, with its words beside it. With no pointer that
+ * hovers, it is always seen.
+ */
+.md-copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--copy-colour, var(--text-secondary));
+    cursor: pointer;
+    opacity: var(--copy-seen, 0);
+}
+
+/* The block says, by its own state, whether its action is seen and in what colour. */
+.md-code:where(:has(.md-copy:focus-visible)),
+.md-code-copied,
+.md-code-selected,
+.md-code:hover {
+    --copy-seen: 1;
+}
+
+.md-code-copied {
+    --copy-colour: #7fd18f;
+}
+
+.md-code-selected {
+    --copy-colour: #f08c7a;
+}
+
+.md-copy:hover,
+.md-copy:focus-visible {
+    background: var(--hover);
+    color: var(--copy-colour, var(--text));
+}
+
+.md-copy:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+@media (hover: none) {
+    .md-code {
+        --copy-seen: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .md-copy {
+        transition:
+            opacity 0.12s,
+            background-color 0.12s,
+            color 0.12s;
+    }
+}
+
+.md-copy-said {
+    position: absolute;
+    pointer-events: none;
+    top: 10px;
+    right: 40px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--hover);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+/* Unseen while it says nothing, but there: a screen reader hears a region that was. */
+.md-copy-said:empty {
+    padding: 0;
+    opacity: 0;
+}
+
+/* A block of code within an item or a quote stands apart from the words around it, as at the top. */
+.md li > .md-code,
+.md blockquote > .md-code {
+    margin: 8px 0;
 }
 
 .md a {

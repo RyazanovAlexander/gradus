@@ -7,10 +7,13 @@
 // is its words alone. A heading is a line of bold, not a heading of the page, and nothing of the
 // text takes an id, which two messages would repeat. A line break is kept, as when the text was
 // drawn as text. The message the model is still writing is drawn as it stands, its last block cut
-// where it is not yet whole.
+// where it is not yet whole. A block of code is highlighted, and copied by an action of its own, as
+// decided on 2026-12-14 (Code.tsx); its code is drawn whole as it grows, not the library's groups of
+// lines, which it keeps only with no code of gradus's own.
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming';
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
 
+import { Code, CodeBlock } from './Code';
 import './markdown.css';
 
 const WEB = /^https?:\/\//i;
@@ -48,7 +51,18 @@ function Item({ id: _id, ...props }: MarkdownComponentProps<'li'>) {
     return <li {...props} />;
 }
 
-const components = { a: Link, h1: Heading, h2: Heading, h3: Heading, h4: Heading, h5: Heading, h6: Heading, li: Item };
+const components = {
+    a: Link,
+    code: Code,
+    h1: Heading,
+    h2: Heading,
+    h3: Heading,
+    h4: Heading,
+    h5: Heading,
+    h6: Heading,
+    li: Item,
+    pre: CodeBlock,
+};
 const streaming = [streamingMarkdownExtension()];
 const whole: never[] = [];
 

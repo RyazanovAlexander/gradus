@@ -65,7 +65,8 @@ embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, the tutor's words drawn by their Markdown
-with TanStack Markdown, with the cards of the tutor's widgets, of
+with TanStack Markdown, their blocks of code highlighted by TanStack
+Highlight and copied by an action of each, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish and its ready
 replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
