@@ -159,7 +159,7 @@ func withCourse(t *testing.T, ide IDE) (http.Handler, *course.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Handler(tu, testEnv(), ide), tu.Store(), created.ID
+	return Handler(tu, testEnv(), ide, testSettings()), tu.Store(), created.ID
 }
 
 func ideStateOf(t *testing.T, data string) ideState {
@@ -361,7 +361,9 @@ func TestAStopWaitsForTheContainers(t *testing.T) {
 	ide := testIDE()
 	ide.waitErr = errors.New("the containers of the courses did not stop")
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide) }()
+	go func() {
+		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide, testSettings())
+	}()
 	cancel()
 	select {
 	case err := <-served:

@@ -173,7 +173,8 @@ The agent loop is the only place where the model runs.
 
 - **Web interface** served by the local process on localhost: pages in the
   browser under a rail of icons with tooltips, which opens into a panel;
-  the rail and the panel stay in place while the page scrolls beside them;
+  the rail and the panel stay in place while the page scrolls beside them,
+  and hold «Настройки» apart at their bottom;
   the lesson's page alone has no rail, and its top line leads back to the
   course's page (entry 25 of the decision log). The first page is the start
   screen, whose one field asks what the learner wants
@@ -240,6 +241,14 @@ The agent loop is the only place where the model runs.
   departures `draft/mockup/README.md` lists; the words that promise the IDE,
   «практика в IDE» of «Мои курсы» with no course, are the mockup's again
   (entries 26 and 35).
+- **«Настройки»** (entries 25 and 27 of the decision log): the settings of
+  gradus at `/settings`, a card of the model — a tile for each provider,
+  Claude Code, Codex, the OpenAI-compatible API and Anthropic's messages,
+  the model and, for an API, its base URL —, kept as soon as chosen, with
+  no button, and used from the next call of the model; whether the API kept
+  is called with `GRADUS_API_KEY`, which goes to the API gradus started
+  with alone, never the key. The language and the theme of
+  the interface come to it next.
 - **«Наборы»** (entry 36 of the decision log): the kits built into the
   binary at `/kits`, a tile for each — its picture, its name and what it is
   for —, the whole tile a link to the kit's page at `/kits/{id}`: its
@@ -296,9 +305,11 @@ The agent loop is the only place where the model runs.
   folder and the call, whose journal up to the call's start
   it reads for the state its tools check (entry 32); or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
-  llama.cpp) or Anthropic's messages. The learner chooses by flags —
-  `-provider`, `-base-url`, `-model` — with the key of an API in
-  `GRADUS_API_KEY`; with no flag, Claude Code.
+  llama.cpp) or Anthropic's messages. The learner chooses on the page of
+  the settings, kept in `settings.json` of the folder of courses, or for one
+  run by flags — `-provider`, `-base-url`, `-model` —, with the key of an API
+  in `GRADUS_API_KEY`; with neither, Claude Code with its own model (entry
+  27).
 
 ### Layer 3 · Tools and context
 
@@ -387,7 +398,8 @@ The agent loop is the only place where the model runs.
   commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
-  names, and in it one folder for each course, named by the time it was
+  names, with `settings.json`, the learner's settings (entry 27), and in it
+  one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:
   - `state/` — `journal.jsonl` (append-only log of everything that happened

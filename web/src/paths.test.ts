@@ -2,7 +2,17 @@
 // of a kit.
 import { describe, expect, it } from 'vitest';
 
-import { chatPath, coursePath, coursesPath, kitPath, kitsPath, lessonPath, openingPath, screenOf } from './paths';
+import {
+    chatPath,
+    coursePath,
+    coursesPath,
+    kitPath,
+    kitsPath,
+    lessonPath,
+    openingPath,
+    screenOf,
+    settingsPath,
+} from './paths';
 
 describe('paths', () => {
     it('gives the page and the chat of a course, the id escaped into one segment', () => {
@@ -33,6 +43,8 @@ describe('paths', () => {
         expect(screenOf(kitsPath)).toEqual({ kind: 'kits' });
         expect(screenOf('/kits/go')).toEqual({ kind: 'kit', id: 'go' });
         expect(screenOf('/kits/a%2Fb')).toEqual({ kind: 'kit', id: 'a/b' });
+        expect(settingsPath).toBe('/settings');
+        expect(screenOf(settingsPath)).toEqual({ kind: 'settings' });
         for (const path of [
             '/',
             '/courses/',
@@ -49,6 +61,8 @@ describe('paths', () => {
             '/kits/go/x',
             '/x/kits',
             '/kits/%E0%A4%A',
+            '/settings/',
+            '/settings/x',
         ]) {
             expect(screenOf(path), path).toEqual({ kind: 'start' });
         }

@@ -340,11 +340,11 @@ mockup-test:
 
 # The screens of gradus, the binary built here from the working tree — the start screen, the list of
 # the courses, the course's chat, the course's page, the lesson with its IDE and each state of the
-# IDE, the finish, and the kits and the page of a kit — against draft/mockup/Start.dc.html,
+# IDE, the finish, the kits and the page of a kit, and the settings — against draft/mockup/Start.dc.html,
 # Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Lesson.dc.html and the
 # boards of its states, LessonNoDocker, LessonNoAccess, LessonNoImage, LessonBuilding,
 # LessonBuildFailed, LessonStarting and LessonFallen, FinishChat.dc.html, FinishHome.dc.html and
-# FinishList.dc.html, and Kits.dc.html and Kit.dc.html, which tools/mockup/ serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
+# FinishList.dc.html, Kits.dc.html and Kit.dc.html, and Settings.dc.html, which tools/mockup/ serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
 # each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
 # answers in the mockup's words, runs a docker program of the comparison's own, which answers as a
 # Docker in the state a screen draws and gives the board's workbench in place of the live IDE, and

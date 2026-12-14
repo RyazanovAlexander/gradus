@@ -10,6 +10,7 @@ import { Frame } from './Frame';
 import css from './frame.css?raw';
 import kitsCss from './kits.css?raw';
 import type { Screen } from './paths';
+import settingsCss from './settings.css?raw';
 
 afterEach(async () => {
     cleanup();
@@ -26,9 +27,10 @@ const renderFrame = ({ screen: shown = { kind: 'start' } }: { screen?: Screen } 
         </Frame>,
     );
 
-/** The item with the name: the items of the courses and of the kits are links, the rest are buttons. */
-const named = (name: string) =>
-    screen.getByRole(name === 'Мои курсы' || name === 'Наборы' ? 'link' : 'button', { name });
+/** The items that are links: the courses, the kits and the settings. */
+const links = ['Мои курсы', 'Наборы', 'Настройки'];
+/** The item with the name: the items of the courses, of the kits and of the settings are links, the rest are buttons. */
+const named = (name: string) => screen.getByRole(links.includes(name) ? 'link' : 'button', { name });
 const tooltip = () => screen.queryByRole('tooltip');
 /** The icon the button shows: the icon of gradus has the class icon-logo. */
 const icon = (button: HTMLElement) => button.querySelector('svg')?.getAttribute('class');
@@ -40,6 +42,7 @@ const screenSheets = {
     'course.css': courseCss,
     'courses.css': coursesCss,
     'kits.css': kitsCss,
+    'settings.css': settingsCss,
 };
 
 const textColour = 'rgb(236, 238, 241)';
@@ -48,7 +51,7 @@ const hoverColour = 'rgb(35, 39, 46)';
 describe('Frame in the browser', () => {
     it('shows the name of each item of the rail as a tooltip under the pointer', async () => {
         renderFrame();
-        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы']) {
+        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы', 'Настройки']) {
             await userEvent.hover(named(name));
             expect(tooltip()?.textContent).toBe(name);
             expect(tooltip()?.checkVisibility()).toBe(true);
@@ -71,7 +74,7 @@ describe('Frame in the browser', () => {
 
     it('takes the keyboard focus on every item, and shows its tooltip', async () => {
         renderFrame();
-        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы']) {
+        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы', 'Настройки']) {
             await userEvent.tab();
             expect(document.activeElement).toBe(named(name));
             expect(tooltip()?.textContent).toBe(name);
@@ -122,6 +125,7 @@ describe('Frame in the browser', () => {
         await userEvent.tab();
         await userEvent.tab();
         await userEvent.hover(named('Наборы'));
+        await userEvent.tab();
         await userEvent.tab();
         await userEvent.tab();
         expect(document.activeElement).toBe(named('кнопка экрана'));
@@ -184,6 +188,30 @@ describe('Frame in the browser', () => {
         expect(background()).toBe('rgba(0, 0, 0, 0)');
     });
 
+    it('stands «Настройки» apart at the bottom of the rail, and of the panel, lit on the settings', async () => {
+        renderFrame();
+        const rail = screen.getByRole('navigation', { name: 'Разделы' });
+        const style = getComputedStyle(rail);
+        expect(named('Настройки').getBoundingClientRect().bottom + Number.parseFloat(style.paddingBottom)).toBe(
+            rail.getBoundingClientRect().bottom,
+        );
+        expect(
+            named('Настройки').getBoundingClientRect().top - named('Наборы').getBoundingClientRect().bottom,
+        ).toBeGreaterThan(100);
+        expect(getComputedStyle(named('Настройки')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        cleanup();
+        renderFrame({ screen: { kind: 'settings' } });
+        expect(getComputedStyle(named('Настройки')).backgroundColor).toBe(hoverColour);
+        expect(named('Настройки').getAttribute('aria-current')).toBe('page');
+        await userEvent.click(named('Открыть панель'));
+        const panel = screen.getByRole('navigation', { name: 'Разделы' });
+        const item = within(panel).getByRole('link', { name: 'Настройки' });
+        expect(item.getAttribute('aria-current')).toBe('page');
+        expect(item.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(panel).paddingBottom)).toBe(
+            panel.getBoundingClientRect().bottom,
+        );
+    });
+
     it('draws «Мои курсы» on the rail as a link to the list, lit under the pointer, on the list and on a course’s page', async () => {
         const background = () => getComputedStyle(named('Мои курсы')).backgroundColor;
         renderFrame();
@@ -222,6 +250,7 @@ describe('Frame in the browser', () => {
             { kind: 'chat', id: 'a' },
             { kind: 'kits' },
             { kind: 'kit', id: 'go' },
+            { kind: 'settings' },
         ] satisfies Screen[]) {
             cleanup();
             renderFrame({ screen: shown });
@@ -283,7 +312,7 @@ describe('Frame in the browser', () => {
         expect(getComputedStyle(named('Мои курсы')).fontWeight).toBe('600');
     });
 
-    it('holds no list of the courses in the panel: its two items are its only links', async () => {
+    it('holds no list of the courses in the panel: its three items are its only links', async () => {
         renderFrame({ screen: { kind: 'course', id: 'a' } });
         await userEvent.click(named('Открыть панель'));
         const panel = screen.getByRole('navigation', { name: 'Разделы' });
@@ -294,7 +323,7 @@ describe('Frame in the browser', () => {
             within(panel)
                 .getAllByRole('link')
                 .map((link) => link.textContent),
-        ).toEqual(['Мои курсы', 'Наборы']);
+        ).toEqual(['Мои курсы', 'Наборы', 'Настройки']);
     });
 
     it('folds the panel back into the rail, with the focus on «Открыть панель» and no tooltip after a click', async () => {
@@ -354,10 +383,10 @@ describe('Frame in the browser', () => {
             expect(box.height, target.textContent ?? '').toBeGreaterThanOrEqual(44);
         };
         expect(screen.getByRole('navigation').getBoundingClientRect().width).toBe(64);
-        expect(targets()).toHaveLength(3);
+        expect(targets()).toHaveLength(4);
         targets().forEach(atLeast44);
         await userEvent.click(named('Открыть панель'));
-        expect(targets()).toHaveLength(3);
+        expect(targets()).toHaveLength(4);
         targets().forEach(atLeast44);
     });
 
@@ -379,10 +408,10 @@ describe('Frame in the browser', () => {
         const { container } = renderFrame();
         const addresses = () => [...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'));
         expect(container.querySelector('[src]')).toBeNull();
-        expect(addresses()).toEqual(['/courses', '/kits']);
+        expect(addresses()).toEqual(['/courses', '/kits', '/settings']);
         await userEvent.click(named('Открыть панель'));
         expect(container.querySelector('[src]')).toBeNull();
-        expect(addresses()).toEqual(['/courses', '/kits']);
+        expect(addresses()).toEqual(['/courses', '/kits', '/settings']);
     });
 });
 
@@ -428,7 +457,7 @@ describe('Frame in a scrolled window', () => {
         window.scrollTo(0, 1500);
         expect(window.scrollY).toBe(1500);
         heldToWindow();
-        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы']) {
+        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы', 'Настройки']) {
             const box = named(name).getBoundingClientRect();
             expect(box.top).toBeGreaterThanOrEqual(0);
             expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
@@ -477,9 +506,12 @@ describe('Frame in a scrolled window', () => {
         renderTall();
         const rail = screen.getByRole('navigation', { name: 'Разделы' });
         expect(getComputedStyle(rail).position).toBe('static');
-        // The rail itself, its items and its padding, is the 188 px frame.css asks the window for.
-        const padding = Number.parseFloat(getComputedStyle(rail).paddingBottom);
-        expect(named('Наборы').getBoundingClientRect().bottom + padding - rail.getBoundingClientRect().top).toBe(188);
+        // The rail itself, its items and its padding, is the 240 px frame.css asks the window for:
+        // the item of the settings, at its bottom, stands one gap under the kits where the rail is
+        // no taller than its items.
+        const style = getComputedStyle(rail);
+        const below = Number.parseFloat(style.rowGap) + 44 + Number.parseFloat(style.paddingBottom);
+        expect(named('Наборы').getBoundingClientRect().bottom + below - rail.getBoundingClientRect().top).toBe(240);
         window.scrollTo(0, 100);
         expect(named('Наборы').getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
         window.scrollTo(0, 0);
@@ -490,7 +522,9 @@ describe('Frame in a scrolled window', () => {
         const panel = screen.getByRole('navigation', { name: 'Разделы' });
         expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
         panel.scrollTo(0, panel.scrollHeight);
-        expect(named('Наборы').getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(
+            within(panel).getByRole('link', { name: 'Настройки' }).getBoundingClientRect().bottom,
+        ).toBeLessThanOrEqual(window.innerHeight);
     });
 
     // The frame wraps the page under the rail or the panel at the page's basis of 320 px, which each

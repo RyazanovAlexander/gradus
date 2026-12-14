@@ -36,6 +36,7 @@ import {
     PAGE,
     record,
     SCREENS,
+    SETTINGS,
     START,
     serveGradus,
     serveMockup,
@@ -773,6 +774,7 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
         assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-block { padding-left: 13px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
+        assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

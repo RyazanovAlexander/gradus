@@ -50,6 +50,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
+| `Settings.dc.html` | Настройки: модель | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
 | `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
@@ -203,11 +204,13 @@ icons and no text (the lesson's page has none since the owner's remark of
   keyboard focus it becomes the icon of a panel, with the tooltip «Открыть
   панель», and a click opens the panel;
 - «Мои курсы»;
-- «Наборы».
+- «Наборы»;
+- «Настройки», a gear, apart at the bottom of the rail, by the owner's remark
+  of 2026-12-14.
 
 Each icon shows its name as a tooltip on hover and on focus. The open panel
-holds the name «gradus», the button «Свернуть панель» and the same two items
-with their text. The owner removed the list «Недавние» of courses, which it
+holds the name «gradus», the button «Свернуть панель» and the same three
+items with their text, «Настройки» at its bottom. The owner removed the list «Недавние» of courses, which it
 held, on 2026-12-13: it repeated «Мои курсы».
 
 The rail, and the panel when it is open, stay where they are while the page
@@ -218,9 +221,10 @@ goes under them, they scroll with it; in a window lower than the rail, the
 rail does, and the panel scrolls its own items. The boards hold them so at
 their width, and draw no other change.
 
-The rail has no item to create a course, no search, no settings and no
-profile. The owner removed «Новый курс» from it as redundant; the rest was
-never agreed, and gradus has no accounts.
+The rail has no item to create a course, no search and no profile. The
+owner removed «Новый курс» from it as redundant; the rest was never agreed,
+and gradus has no accounts. The settings, never agreed before, the owner
+asked for on 2026-12-14: «Настройки», below.
 
 ### The start screen — `Start.dc.html`
 
@@ -876,6 +880,46 @@ has a departure. The departures of the other screens that drew «Наборы» 
 the rail and in the panel in the secondary colour, and with no highlight
 under the pointer, while it had no screen, are gone with them.
 
+### «Настройки» — `Settings.dc.html`
+
+Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
+the bottom left, the settings of the application — the language, the theme
+and the model. Of three looks drawn in Claude Artifacts, the owner chose the
+cards of a kit's page; of two icons, the gear (DECISIONS.md, entries 25 and
+27). The page holds the model; the language and the theme come to it by
+tasks of their own.
+
+- The title «Настройки», and the card «Модель» in the column and the colours
+  of a kit's page.
+- A tile for each provider, four in a row, a ring on its right filled with
+  amber once chosen, the chosen tile edged in amber: «Claude Code» — «Ваш
+  Claude Code, по вашей подписке»; «Codex» — «Ваш Codex, по вашей
+  подписке»; «API OpenAI» — «OpenAI, OpenRouter, Ollama, llama.cpp»; «API
+  Anthropic» — «Anthropic или Ollama».
+- Under them, two fields, «Модель» and «Адрес API», in the font of code.
+  Empty, the model says what the provider takes without one — «модель Claude
+  Code по умолчанию», «название модели у OpenAI», «название модели у
+  провайдера» —, and the address says the API's own, or «только для API»,
+  dimmed, for an engine.
+- A line under them: «Пусто — модель Claude Code по умолчанию.» for Claude
+  Code, then for every provider «Новый выбор — со следующего ответа
+  тьютора.» For the API kept, a chip: «Ключ — из переменной GRADUS_API_KEY»,
+  or «Запросы — без ключа: GRADUS_API_KEY не задана или оставлена API, с
+  которым запущен gradus».
+- One choice is sent at a time: one made while another is on its way waits,
+  and only the last of those is sent after it.
+- No button: a tile is kept when it is chosen, a field when it is left or by
+  Enter, and the head of the card says «Сохранено» with an amber check. A
+  provider that needs a model waits for it: «Укажите модель: без неё Codex
+  не позвать, и выбор не сохранён.» A choice gradus refuses: «Не сохранено:»
+  and what gradus said; one it cannot keep: «Не удалось сохранить.
+  Попробуйте ещё раз.»; settings that cannot be read: «Не удалось загрузить
+  настройки. Обновите страницу.» No board draws these.
+
+The board draws Claude Code chosen with no model, as a gradus started with
+no flag has it. The comparison of the screens: the page, the tooltip of
+«Настройки» and the panel open, with no departure.
+
 ### The look
 
 - A dark theme: the page `#0F1114`, the panel and the cards `#181B20`, a
@@ -1216,7 +1260,8 @@ entry 7 holds.
       on 2026-12-09, entry 34, drawn and agreed by the owner the same day:
       "The finish";
     - the dialog with context added;
-    - «Настройки», the archive, the search and the sorting;
+    - the archive, the search and the sorting; «Настройки» is drawn since
+      2026-12-14 by the owner's remark, `Settings.dc.html`;
     - a load, an error and a failed call of the model;
     - a width below 1440 px;
     - a light theme.

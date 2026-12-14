@@ -21,7 +21,7 @@ import (
 
 func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE()), tu.Store()
+	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
 
 func TestTheRouteGivesTheStepsOfTheOpenLessonAndTheirMarks(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE()), tu.Store()
+	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestTheLessonOfNoCourseIsNotFound(t *testing.T) {
 func TestALessonIsCheckedAndSkipped(t *testing.T) {
 	hold := make(chan struct{})
 	tu := newTutor(t, context.Background(), &fake.Provider{Hold: hold})
-	handler, store := Handler(tu, testEnv(), testIDE()), tu.Store()
+	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	id := routed(t, store)
 	check, skip := "/api/courses/"+id+"/lesson/check", "/api/courses/"+id+"/lesson/skip"
 	var failure struct{ Error string }

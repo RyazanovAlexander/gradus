@@ -14,7 +14,10 @@ finish confirmed, streams what happens in a course over SSE and gives the
 kits built into the binary at `/api/kits` and their pages at `/kits`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
-IDE; `internal/course` keeps the courses, one folder each, and `internal/journal`
+IDE, and reads and changes the learner's settings at `/api/settings`;
+`internal/settings` keeps them, what the model is called through, in
+`settings.json` of the folder of courses, and gives a choice to the tutor
+from its next call; `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -23,7 +26,8 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/engine`, and an OpenAI-compatible API in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
-`internal/provider/api`: `cmd/gradus` takes the one its flags choose.
+`internal/provider/api`: `cmd/gradus` takes the one the settings choose,
+or for one run its flags.
 `internal/widget` holds the tools of the chat, `internal/route` the
 course's route — `change_route` and the graph as a projection of the
 journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
@@ -89,7 +93,8 @@ the lesson is a link that shows the file in the IDE;
 kit, with its environment drawn as a diagram of layers — the frames of the
 machine, Docker and the course's container, the steps of its image on
 their layers — and whether its image is built, and what the tutor may run
-as a synopsis.
+as a synopsis; and «Настройки», at the bottom of the rail, with the card of
+the model: a tile for each provider, the model and the address of an API.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
 with the license texts kept for packages that ship none;
@@ -97,8 +102,8 @@ with the license texts kept for packages that ship none;
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
-the IDE, of the finish, of «Наборы» and of the page of a kit, its image
-built and not, with the mockup by snapshots, with a tutor of its
+the IDE, of the finish, of «Наборы», of the page of a kit, its image
+built and not, and of «Настройки», with the mockup by snapshots, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen

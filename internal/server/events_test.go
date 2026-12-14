@@ -36,7 +36,7 @@ func liveWith(t *testing.T, p provider.Provider, ide IDE) (string, *tutor.Tutor,
 	served, done := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(done)
-		served <- Serve(ctx, listener, tu, testEnv(), ide)
+		served <- Serve(ctx, listener, tu, testEnv(), ide, testSettings())
 	}()
 	t.Cleanup(func() {
 		cancel()

@@ -846,10 +846,10 @@ first screen was chosen when its building was planned.
   focus. The application's icon opens a panel with the same items in words
   and a list of recent courses, which the owner removed on 2026-12-13
   (below). The rail has no item to create a course, no search, no settings
-  and no profile. What its items lead to is not decided here. Every page
-  but a lesson's: the owner took the rail off the lesson on 2026-12-13
-  (below, "Decided since by the owner, on 2026-12-13, by a remark on the
-  lesson").
+  — until the owner's remark of 2026-12-14 (below) — and no profile. What
+  its items lead to is not decided here. Every page but a lesson's: the
+  owner took the rail off the lesson on 2026-12-13 (below, "Decided since by
+  the owner, on 2026-12-13, by a remark on the lesson").
 - **The first screen** is the start screen: the title «Чему хотите
   научиться?», one field for the request and examples of requests.
 - **A request is a subject and a goal**: what the learner wants to learn and
@@ -919,6 +919,20 @@ or the panel, they scroll with the page, or they would cover it. In a window
 lower than the rail itself, one zoomed far in, the rail scrolls with the
 page too, or its last items could not be reached; the panel stays and
 scrolls its own items. The boards of the mockup hold them so at their width.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the rail.** The
+rail gains a fourth item, «Настройки», a gear, at its bottom, apart from
+«Мои курсы» and «Наборы»; the panel has it at its bottom too, in words. It
+leads to the settings of gradus, at `/settings`, and is lit on them. The
+owner's remark: one more item of the menu, at the bottom left, the settings
+of the application — for now the language of the interface, the theme, and
+the model. The page holds the model since then (entry 27); the language and
+the theme come to it by tasks of their own. Of two icons drawn, a gear and
+sliders, the owner chose the gear; of three looks of the page — cards, as on
+a kit's page; rows with the name on the left; sections of its own on the left
+—, the cards. A window lower than the rail, 240 px with this item, scrolls the
+rail with the page, as above. `Settings.dc.html` draws the page, and the
+boards with the rail draw the item.
 
 **Rejected.**
 
@@ -1256,7 +1270,8 @@ quoted, the candidates and the probe this entry rests on.
 - **The learner chooses by flags**: the provider, the base URL, the model;
   with no flag, Claude Code. A key comes from an environment variable gradus
   names and is passed to its adapter explicitly. There is no file of
-  settings.
+  settings — until 2026-12-14, below, when the page of the settings brought
+  one.
 - **The adapters are written on `net/http`**, both formats with their
   streams: no module is added, and nothing reads a key or a base URL from the
   environment behind gradus. **gradus's tools reach an engine through an MCP
@@ -1362,6 +1377,7 @@ ports save little over it.
 - Claude Code's `--bare`: it never reads the sign-in of a subscription.
 - Gemini CLI with a Google sign-in: Google's terms.
 - A file of settings for the choice: flags need no parser and keep nothing.
+  It came back on 2026-12-14 with the page of the settings, below.
 - Claude Code as the default only after its traffic is measured: the
   switches are documented, and the check by hand comes before the tutor is
   relied on.
@@ -1407,9 +1423,10 @@ API was built:**
 - **The flags**: `-provider claude-code|openai`, `claude-code` by default;
   `-base-url`, by default `https://api.openai.com/v1`; `-model`, which an
   API needs, since a model's name in the code ages. `-base-url` and `-model`
-  with Claude Code are refused. The adapter of Anthropic's messages adds
-  `anthropic`, a task of its own. gradus prints, when it starts, what the
-  model is called through: the provider, the model, the base URL, and
+  with Claude Code are refused — `-model` taken since 2026-12-14, below.
+  The adapter of Anthropic's messages adds `anthropic`, a task of its own.
+  gradus prints, when it starts, what the model is called through: the
+  provider, the model, the base URL, and
   whether a key is given — never the key.
 - **The key** comes from `GRADUS_API_KEY`, one variable for whichever API a
   run calls, so that a key goes only to the base URL of that run. With none,
@@ -1672,6 +1689,53 @@ learner's data —, from `registry-1.docker.io`, `auth.docker.io`,
 `open-vsx.org`, `openvsx.eclipsecontent.org`, `proxy.golang.org`,
 `storage.googleapis.com`, `sum.golang.org` and `snapshot.debian.org`. While
 a course works its container has no network.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings.**
+The learner chooses the model on the page of the settings too, and the
+choice is kept: the file of settings, rejected above, comes back. What
+changed: the choice moved into the interface, which the owner asked for with
+the settings of the application, and a choice made on a page is lost on the
+next start unless it is written down; the flags kept nothing because a start
+needed nothing kept.
+
+- **What is chosen**: the provider — Claude Code, Codex, the
+  OpenAI-compatible API, Anthropic's messages —, the model and, for an API,
+  its base URL. **Claude Code takes a model too**, by `--model`; with none it
+  asks Claude Code for its own, as before. The key of an API still comes from
+  `GRADUS_API_KEY` alone, and still goes only to the API of the run's start —
+  its provider at its base URL, the format's own where none is given —: a
+  choice of the page for another API or another address is called with no
+  key until gradus is started with it, so that a key set for one vendor
+  never reaches another. The page says only whether the API kept is called
+  with the key, never what it is, and no key is written anywhere.
+- **The file** is `settings.json` in the folder of courses, beside the
+  courses, which the list of the courses does not take for one; gradus alone
+  writes it, whole, into a file beside it first and then in its place. It
+  will hold the language and the theme of the interface as well; a field it
+  does not know is refused, and a file with no provider leaves it Claude
+  Code.
+- **The flags of the model** — `-provider`, `-model`, `-base-url` — choose
+  for that run alone and write nothing. Without them, gradus starts with the
+  file's choice; with neither, Claude Code with its own model. A file that
+  cannot be read, or whose choice cannot be called, stops the start and says
+  so.
+- **The page wins over the flags**: a choice made on it is checked as the
+  flags are, written, and used from the next call of the model on, for the
+  rest of the run and the next ones; a call under way ends with the provider
+  it began with, which its start in the journal names. gradus prints the new
+  line of what the model is called through. A choice that cannot be called
+  is refused with the field to blame and changes nothing.
+- **The name of a model** given to an engine, an argument of its program, is
+  letters, digits and `. _ : / @ + [ ] -`, a letter or a digit first, from
+  the flags and from the page alike: an engine is never given a flag of its
+  own in its place. An API takes the name in JSON, and refuses only one with
+  a character of control.
+- The page: entry 25, "Decided since … by a remark on the rail".
+- Rejected: a choice of the model only within the provider the flags chose,
+  which would leave the provider to the start; a choice that lives until the
+  next start, which would keep no file but lose the page's choice; the
+  language and the theme in the browser's storage, apart from the model: one
+  file holds the settings of gradus.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 

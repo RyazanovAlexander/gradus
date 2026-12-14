@@ -267,6 +267,40 @@ func TestAMessageWhileTheTutorAnswersIsRefused(t *testing.T) {
 	waitEnded(t, tu, created.ID, 6)
 }
 
+// renamed is a fake provider under a name of its own.
+type renamed struct {
+	*fake.Provider
+	name string
+}
+
+func (r renamed) Name() string { return r.name }
+
+func TestAProviderChosenDuringACallServesTheNextOne(t *testing.T) {
+	hold := make(chan struct{})
+	first := renamed{&fake.Provider{Events: answer, Hold: hold}, "claude-code"}
+	tu, _, _ := newTutor(t, first)
+	created, err := tu.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := renamed{&fake.Provider{Events: answer}, "codex"}
+	tu.Choose(second)
+	close(hold)
+	waitEnded(t, tu, created.ID, 2)
+	if _, err := tu.Send(created.ID, "Ещё вопрос"); err != nil {
+		t.Fatal(err)
+	}
+	waitEnded(t, tu, created.ID, 6)
+	if len(first.Requests()) != 1 || len(second.Requests()) != 1 {
+		t.Errorf("the first provider took %d calls, the second %d", len(first.Requests()), len(second.Requests()))
+	}
+	journal := entries(t, tu, created.ID)
+	if !strings.Contains(journal, `2 gradus call.started {"cause":1,"provider":"claude-code"}`) ||
+		!strings.Contains(journal, `6 gradus call.started {"cause":5,"provider":"codex"}`) {
+		t.Errorf("the journal names other providers:\n%s", journal)
+	}
+}
+
 func TestCoursesCallTheModelEachOnItsOwn(t *testing.T) {
 	hold := make(chan struct{})
 	tu, _, _ := newTutor(t, &fake.Provider{Hold: hold})

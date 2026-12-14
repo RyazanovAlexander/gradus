@@ -1,0 +1,209 @@
+/*
+ * The look of the settings: the styles of draft/mockup/Settings.dc.html, value for value, with the
+ * colours of frame.css; the column, the title and the card are those of a kit's page (kits.css).
+ */
+
+.settings {
+    flex: 999 1 320px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 32px 24px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.settings-column {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.settings-title {
+    margin: 0;
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 500;
+}
+
+.settings-note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.settings-card {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 20px 24px 24px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.settings-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.settings-card-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+.settings-saved {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.settings-saved svg,
+.settings-chip svg {
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The providers: a tile each, four in a row where they fit. */
+.settings-tiles {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 12px;
+}
+
+.settings-tile {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 14px 14px 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--page);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.settings-tile.chosen {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.settings-tile-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.settings-tile-about {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* The radio of a tile: a ring, filled with the accent once chosen. */
+.settings-tile input {
+    appearance: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+}
+
+.settings-tile input:checked {
+    border: 5px solid var(--accent);
+}
+
+.settings-tile:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.settings-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 16px;
+}
+
+.settings-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.settings-field label {
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.settings-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--field);
+    color: var(--text);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 14px;
+}
+
+.settings-input::placeholder {
+    color: #6b7380;
+    font-family: Inter, system-ui, sans-serif;
+}
+
+.settings-input:disabled {
+    opacity: 0.4;
+}
+
+.settings-hint,
+.settings-problem {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+.settings-problem {
+    color: #ff9b8f;
+}
+
+/* Whether the environment gives an API a key. */
+.settings-chip {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 10px;
+    border-radius: 12px;
+    background: var(--hover);
+    font-size: 13px;
+    line-height: 18px;
+}

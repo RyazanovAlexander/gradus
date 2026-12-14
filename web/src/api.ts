@@ -3,7 +3,8 @@
 // the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
 // finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
 // and build the image of its container (entry 35), and to watch what happens in one; and to read
-// the kits built into gradus and the state of the image of the courses' containers (entry 36). The server
+// the kits built into gradus and the state of the image of the courses' containers (entry 36); and to
+// read and change the learner's settings, what the model is called through (entry 27). The server
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
@@ -733,5 +734,74 @@ function isQuota(value: Record<string, unknown>): value is Quota {
                 (resetsAt === undefined || typeof resetsAt === 'string')
             );
         })
+    );
+}
+
+/** The providers the model may be called through (DECISIONS.md, entry 27), by gradus's names of them. */
+export const providers = ['claude-code', 'codex', 'openai', 'anthropic'] as const;
+
+/** A provider the model may be called through. */
+export type ProviderName = (typeof providers)[number];
+
+/** What the model is called through: the provider, its model and, for an API, its base URL; "" for none. */
+export type Choice = { provider: ProviderName; model: string; baseURL: string };
+
+/** The settings as the server gives them: the choice, and whether the environment gives an API a key. */
+export type Settings = Choice & { key: boolean };
+
+/** The server refused a choice that cannot be called: what it said, and the field to blame. */
+export class ChoiceRefused extends Error {
+    constructor(
+        message: string,
+        readonly field: string,
+    ) {
+        super(message);
+    }
+}
+
+/** Reads the learner's settings. */
+export async function getSettings(): Promise<Settings> {
+    return settingsOf(await fetch('/api/settings'));
+}
+
+/**
+ * Makes the choice the learner's settings: the server writes it and calls the model through it from
+ * the next call on, and gives the settings back. A choice that cannot be called is refused with
+ * ChoiceRefused.
+ */
+export async function saveSettings(choice: Choice): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(choice),
+        }),
+    );
+}
+
+async function settingsOf(response: Response): Promise<Settings> {
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isSettings(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    const field = typeof body === 'object' && body !== null && 'field' in body ? String(body.field) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 400 && field !== '') {
+        throw new ChoiceRefused(message, field);
+    }
+    throw new ServerError(response.status, message);
+}
+
+function isSettings(value: unknown): value is Settings {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { provider, model, baseURL, key } = value as Record<string, unknown>;
+    return (
+        providers.some((known) => known === provider) &&
+        typeof model === 'string' &&
+        typeof baseURL === 'string' &&
+        typeof key === 'boolean'
     );
 }

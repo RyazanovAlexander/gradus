@@ -76,10 +76,22 @@ describe('Frame', () => {
         expect(named(markup({ kind: 'kits' }), 'a', 'Мои курсы')).not.toContain('rail-button active');
     });
 
+    it('leads by «Настройки» to the settings, lit and the current page on them alone', () => {
+        const settings = named(markup(), 'a', 'Настройки');
+        expect(settings).toContain('href="/settings"');
+        expect(settings).not.toContain('aria-current');
+        expect(settings).not.toContain('rail-button active');
+        const on = named(markup({ kind: 'settings' }), 'a', 'Настройки');
+        expect(on).toContain('aria-current="page"');
+        expect(on).toContain('rail-button active');
+        expect(named(markup({ kind: 'settings' }), 'a', 'Наборы')).not.toContain('rail-button active');
+        expect(named(markup({ kind: 'kits' }), 'a', 'Настройки')).not.toContain('rail-button active');
+    });
+
     it('hides every icon from a screen reader', () => {
         const html = markup();
         const icons = html.match(/<svg[^>]*>/g) ?? [];
-        expect(icons).toHaveLength(3);
+        expect(icons).toHaveLength(4);
         for (const icon of icons) {
             expect(icon).toContain('aria-hidden="true"');
         }
@@ -88,6 +100,6 @@ describe('Frame', () => {
     it('takes nothing from another address in its markup, and links only to gradus’s own pages', () => {
         const html = markup();
         expect(html).not.toMatch(/(?:https?:)?\/\/|\ssrc=/);
-        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"', 'href="/kits"']);
+        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"', 'href="/kits"', 'href="/settings"']);
     });
 });

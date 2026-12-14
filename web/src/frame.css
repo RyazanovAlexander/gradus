@@ -93,6 +93,15 @@ body {
     margin-bottom: 8px;
 }
 
+/*
+ * The settings stand apart from the sections, at the bottom of the rail and of the panel, by the
+ * owner's remark of 2026-12-14; where the rail is no taller than its items, right under them.
+ */
+.rail-item-end,
+.panel-items-end {
+    margin-top: auto;
+}
+
 .rail-button {
     width: 44px;
     height: 44px;
@@ -135,12 +144,12 @@ body {
  * panel's 280 and the page's 320, the basis each screen gives its own <main> — the frame wraps the
  * page under them, and they scroll with it, or they would cover it.
  *
- * In a window lower than the rail itself, 188 px — one zoomed far in —, the rail scrolls with the
+ * In a window lower than the rail itself, 240 px — one zoomed far in —, the rail scrolls with the
  * page, or its last items would stay under the window's bottom edge: a scroll of its own would cut
  * its tooltips off. The panel has no tooltip, and scrolls its own items instead.
  */
 @container frame (min-width: 384px) {
-    @media (min-height: 188px) {
+    @media (min-height: 240px) {
         .rail {
             position: sticky;
             top: 0;

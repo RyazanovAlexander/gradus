@@ -406,6 +406,20 @@ func TestTheFlagsLockTheEngine(t *testing.T) {
 	}
 }
 
+func TestTheFlagsAskForTheModelTheLearnerChose(t *testing.T) {
+	got := New(Config{MaxTurns: 3, Model: "sonnet"}).args("/tmp/e/system-prompt.md", "", nil)
+	want := []string{
+		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+		"--tools", "", "--strict-mcp-config", "--model", "sonnet",
+		"--setting-sources", "", "--disable-slash-commands",
+		"--system-prompt-file", "/tmp/e/system-prompt.md", "--no-session-persistence",
+		"--max-turns", "3", "--permission-prompts", "none",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("flags\n%q\nwant\n%q", got, want)
+	}
+}
+
 func TestTheFlagsGiveGradussServerAndAllowItsTools(t *testing.T) {
 	got := New(Config{}).args("/tmp/e/system-prompt.md", "/tmp/e/mcp.json", []string{"ask_text", "draft_goal"})
 	want := []string{

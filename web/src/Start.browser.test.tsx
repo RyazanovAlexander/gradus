@@ -235,6 +235,7 @@ describe('Start in the browser', () => {
             screen.getByRole('button', { name: 'Открыть панель' }),
             screen.getByRole('link', { name: 'Мои курсы' }),
             screen.getByRole('link', { name: 'Наборы' }),
+            screen.getByRole('link', { name: 'Настройки' }),
             field(),
             send(),
             ...examples.map(({ label }) => example(label)),
@@ -326,6 +327,7 @@ describe('Start in the browser', () => {
         expect([...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'))).toEqual([
             '/courses',
             '/kits',
+            '/settings',
         ]);
     });
 });

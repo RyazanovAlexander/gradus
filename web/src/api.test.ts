@@ -6,6 +6,7 @@ import {
     answerWidget,
     askLesson,
     buildEnvironment,
+    ChoiceRefused,
     CourseNotFound,
     checkLesson,
     confirmFinish,
@@ -16,6 +17,7 @@ import {
     getKit,
     getPaths,
     getRoute,
+    getSettings,
     KitNotFound,
     kitPicture,
     listCourses,
@@ -23,6 +25,7 @@ import {
     NotShown,
     ServerError,
     type StreamEvent,
+    saveSettings,
     sendMessage,
     showPath,
     skipLesson,
@@ -646,5 +649,43 @@ describe('getPaths and showPath', () => {
         await expect(getPaths('x')).rejects.toBeInstanceOf(CourseNotFound);
         answer(500, 'oops');
         await expect(getPaths('x')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+    });
+});
+
+describe('getSettings and saveSettings', () => {
+    const settings = { provider: 'codex', model: 'gpt-6.2-sol', baseURL: '', key: false };
+
+    it('reads the settings', async () => {
+        const fetch = answer(200, settings);
+        await expect(getSettings()).resolves.toEqual(settings);
+        expect(fetch).toHaveBeenCalledWith('/api/settings');
+    });
+
+    it('puts the choice as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, settings);
+        await expect(saveSettings({ provider: 'codex', model: 'gpt-6.2-sol', baseURL: '' })).resolves.toEqual(settings);
+        expect(fetch).toHaveBeenCalledWith('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"provider":"codex","model":"gpt-6.2-sol","baseURL":""}',
+        });
+    });
+
+    it('fails on a choice refused with the field to blame', async () => {
+        answer(400, { error: '-provider codex needs -model NAME', field: 'model' });
+        const failure = saveSettings({ provider: 'codex', model: '', baseURL: '' });
+        await expect(failure).rejects.toBeInstanceOf(ChoiceRefused);
+        await expect(failure).rejects.toMatchObject({ field: 'model', message: '-provider codex needs -model NAME' });
+    });
+
+    it('fails with what the server said on a fault, and on an answer that is not the settings', async () => {
+        answer(500, { error: 'permission denied' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 500, message: 'permission denied' });
+        answer(400, { error: 'the body is not …' });
+        await expect(getSettings()).rejects.toBeInstanceOf(ServerError);
+        answer(200, { ...settings, provider: 'gemini' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        answer(200, null);
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
     });
 });

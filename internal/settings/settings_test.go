@@ -1,0 +1,195 @@
+package settings
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/RyazanovAlexander/gradus/internal/provider"
+)
+
+func TestAFolderWithNoFileHasNoSettings(t *testing.T) {
+	s, found, err := Load(filepath.Join(t.TempDir(), "courses"))
+	if err != nil || found || s != (Settings{}) {
+		t.Errorf("Load is %+v, %v, %v", s, found, err)
+	}
+}
+
+func TestTheSettingsSavedAreLoaded(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "courses")
+	want := Settings{Provider: "openai", Model: "qwen3-coder:30b", BaseURL: "http://localhost:11434/v1"}
+	if err := Save(dir, want); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := Load(dir)
+	if err != nil || !found || got != want {
+		t.Errorf("Load is %+v, %v, %v", got, found, err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"baseURL": "http://localhost:11434/v1"`) {
+		t.Errorf("the file is %s", body)
+	}
+	// The file and the folder are the learner's alone, as a course's are; nothing is left beside it.
+	info, err := os.Stat(filepath.Join(dir, FileName))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("the file's mode is %v, %v", info.Mode(), err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the folder holds %v, %v", entries, err)
+	}
+}
+
+func TestAnEngineWithItsOwnModelKeepsNoEmptyFields(t *testing.T) {
+	dir := t.TempDir()
+	if err := Save(dir, Settings{Provider: "claude-code"}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil || string(body) != "{\n  \"provider\": \"claude-code\"\n}\n" {
+		t.Errorf("the file is %q, %v", body, err)
+	}
+}
+
+func TestAFileThatIsNotTheSettingsIsNamed(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("provider: codex\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(dir); err == nil || !strings.Contains(err.Error(), filepath.Join(dir, FileName)+" is not the settings of gradus") {
+		t.Errorf("Load says %v", err)
+	}
+}
+
+func TestAFileThatCannotBeReadIsAFault(t *testing.T) {
+	dir := t.TempDir()
+	// A folder in the file's place cannot be read as a file.
+	if err := os.Mkdir(filepath.Join(dir, FileName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := Load(dir); err == nil || found {
+		t.Errorf("Load is %v, %v", found, err)
+	}
+	if err := Save(dir, Settings{Provider: "claude-code"}); err == nil {
+		t.Error("the settings were written over a folder")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the folder holds %v, %v", entries, err)
+	}
+}
+
+func TestAFolderThatCannotBeMadeIsAFault(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "courses")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(file, Settings{Provider: "claude-code"}); err == nil {
+		t.Error("the settings were written under a file")
+	}
+}
+
+// named is a provider that is only its name.
+type named string
+
+func (n named) Name() string { return string(n) }
+
+func (named) Call(context.Context, provider.Request, func(provider.Event)) error { return nil }
+
+// keeper is a keeper of a folder of its own, whose build refuses a provider named "bad" and gives a
+// fake one named as the choice otherwise; used is the provider last given to the tutor.
+func keeper(t *testing.T) (k *Keeper, dir string, used *provider.Provider) {
+	t.Helper()
+	dir = filepath.Join(t.TempDir(), "courses")
+	used = new(provider.Provider)
+	build := func(s Settings) (provider.Provider, error) {
+		if s.Provider == "bad" {
+			return nil, &ChoiceError{Field: FieldProvider, Err: errors.New("no such provider")}
+		}
+		return named(s.Provider), nil
+	}
+	k = NewKeeper(dir, Settings{Provider: "claude-code"}, func(s Settings) bool { return s.Provider == "claude-code" }, build, func(p provider.Provider) { *used = p })
+	return k, dir, used
+}
+
+func TestTheKeeperGivesTheSettingsItStartedWith(t *testing.T) {
+	k, dir, used := keeper(t)
+	if got := k.Get(); got != (View{Provider: "claude-code", Key: true}) {
+		t.Errorf("Get is %+v", got)
+	}
+	// Nothing is written, and nothing given to the tutor, until the learner chooses.
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder of courses is made: %v", err)
+	}
+	if *used != nil {
+		t.Errorf("the tutor was given %v", *used)
+	}
+}
+
+func TestAChoiceIsWrittenAndUsed(t *testing.T) {
+	k, dir, used := keeper(t)
+	chosen := Settings{Provider: "codex", Model: "gpt-6.2-sol"}
+	if err := k.Set(chosen); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Key: false}) {
+		t.Errorf("Get is %+v", got)
+	}
+	if *used == nil || (*used).Name() != "codex" {
+		t.Errorf("the tutor was given %v", *used)
+	}
+	if saved, found, err := Load(dir); err != nil || !found || saved != chosen {
+		t.Errorf("the file holds %+v, %v, %v", saved, found, err)
+	}
+}
+
+func TestAChoiceThatCannotBeCalledChangesNothing(t *testing.T) {
+	k, dir, used := keeper(t)
+	err := k.Set(Settings{Provider: "bad"})
+	var refused *ChoiceError
+	if !errors.As(err, &refused) || refused.Field != FieldProvider || err.Error() != "no such provider" {
+		t.Errorf("Set says %v", err)
+	}
+	if got := k.Get(); got.Provider != "claude-code" {
+		t.Errorf("Get is %+v", got)
+	}
+	if *used != nil {
+		t.Errorf("the tutor was given %v", *used)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder of courses is made: %v", err)
+	}
+}
+
+func TestAChoiceThatCannotBeWrittenChangesNothing(t *testing.T) {
+	k, dir, used := keeper(t)
+	if err := os.MkdirAll(filepath.Join(dir, FileName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Set(Settings{Provider: "codex", Model: "m"}); err == nil {
+		t.Error("a choice was kept that was not written")
+	}
+	if got := k.Get(); got.Provider != "claude-code" {
+		t.Errorf("Get is %+v", got)
+	}
+	if *used != nil {
+		t.Errorf("the tutor was given %v", *used)
+	}
+}
+
+func TestAFieldTheSettingsDoNotKnowIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(`{"provider": "openai", "model": "qwen3", "base_url": "http://localhost:11434/v1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown field "base_url"`) {
+		t.Errorf("Load says %v", err)
+	}
+}

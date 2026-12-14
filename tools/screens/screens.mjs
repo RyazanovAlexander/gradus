@@ -1514,6 +1514,43 @@ export const KIT_NOT_BUILT = {
     ],
 };
 
+/** The page of the settings of the gradus at `url`. */
+const settings = (url) => new URL('settings', url).href;
+
+/**
+ * The settings, draft/mockup/Settings.dc.html, against gradus's at /settings (DECISIONS.md, entry
+ * 27): the card of the model with the learner's own Claude Code chosen and no model, as a gradus
+ * started with no flag has it. The comparison's gradus calls the tutor of tutor.mjs through an API, so
+ * the page is first given Claude Code, as the learner would choose it there, in a gradus of its own.
+ * No departure.
+ */
+export const SETTINGS = {
+    name: '«Настройки»',
+    mockup: 'Settings.dc.html',
+    viewport: { width: 1440, height: 900 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1, name: 'Настройки' }).waitFor();
+        await page.getByRole('heading', { level: 2, name: 'Модель' }).waitFor();
+    },
+    prepare: async (_browser, url) => {
+        const response = await fetch(new URL('api/settings', url), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: 'claude-code', model: '', baseURL: '' }),
+        });
+        if (!response.ok) {
+            throw new Error(`the settings were not kept: ${response.status} ${await response.text()}`);
+        }
+        return settings(url);
+    },
+    departures: [],
+    states: [
+        { name: 'the settings', act: async () => {} },
+        { name: 'the tooltip of «Настройки»', act: hover('Настройки') },
+        { name: 'the panel open', act: openPanel },
+    ],
+};
+
 /** The screens compared. */
 export const SCREENS = [
     START,
@@ -1536,6 +1573,7 @@ export const SCREENS = [
     KITS,
     KIT,
     KIT_NOT_BUILT,
+    SETTINGS,
 ];
 
 /** The style that lays the departures over the mockup. */

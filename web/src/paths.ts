@@ -2,7 +2,8 @@
 // 36): the start screen at /, the list of the courses at /courses, a course at /courses/{id} — its
 // page, once its route has a node, else the server sends the browser on to its chat —, its lesson
 // at /courses/{id}/lesson, which the server sends on so too, the course's chat at
-// /courses/{id}/chat, the kits built into gradus at /kits and a kit at /kits/{id}.
+// /courses/{id}/chat, the kits built into gradus at /kits, a kit at /kits/{id} and the settings of
+// gradus at /settings.
 
 /** The list of the courses. */
 export const coursesPath = '/courses';
@@ -22,6 +23,9 @@ export const kitsPath = '/kits';
 /** The page of the kit with the id. */
 export const kitPath = (id: string) => `${kitsPath}/${encodeURIComponent(id)}`;
 
+/** The settings of gradus. */
+export const settingsPath = '/settings';
+
 /**
  * Where a course opens: its page, once its route has a node, else its chat (DECISIONS.md, entries
  * 28 and 32). A course that cannot be read is sent to its page, which the server sends on to its
@@ -38,14 +42,15 @@ export type Screen =
     | { kind: 'chat'; id: string }
     | { kind: 'lesson'; id: string }
     | { kind: 'kits' }
-    | { kind: 'kit'; id: string };
+    | { kind: 'kit'; id: string }
+    | { kind: 'settings' };
 
 const pathOfCourse = /^\/courses\/([^/]+)(\/chat|\/lesson)?$/;
 const pathOfKit = /^\/kits\/([^/]+)$/;
 
 /**
- * The screen of the path: the list of the courses, a course's page, its chat or its lesson, the kits
- * or a kit, or else the start screen.
+ * The screen of the path: the list of the courses, a course's page, its chat or its lesson, the kits,
+ * a kit or the settings, or else the start screen.
  */
 export function screenOf(path: string): Screen {
     if (path === coursesPath) {
@@ -53,6 +58,9 @@ export function screenOf(path: string): Screen {
     }
     if (path === kitsPath) {
         return { kind: 'kits' };
+    }
+    if (path === settingsPath) {
+        return { kind: 'settings' };
     }
     const kit = pathOfKit.exec(path);
     if (kit !== null) {

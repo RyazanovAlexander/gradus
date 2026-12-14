@@ -12,7 +12,9 @@
 // a course's page, and in the panel on the list, as the mockup draws it. The item
 // of the kits leads to the kits built into gradus (DECISIONS.md, entry 36): it is lit on the rail
 // on the kits and on a kit's page, and in the panel on the kits, as draft/mockup/Kits.dc.html and
-// Kit.dc.html draw it.
+// Kit.dc.html draw it. The item of the settings stands apart, at the bottom of the rail and of the
+// panel, by the owner's remark of 2026-12-14 (DECISIONS.md, entry 25): it leads to the settings of
+// gradus and is lit on them.
 import {
     type FocusEvent,
     type KeyboardEvent,
@@ -25,11 +27,11 @@ import {
 } from 'react';
 
 import './frame.css';
-import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon } from './icons';
-import { coursesPath, kitsPath, type Screen } from './paths';
+import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon, SettingsIcon } from './icons';
+import { coursesPath, kitsPath, type Screen, settingsPath } from './paths';
 
 /** The items of the rail. */
-type Item = 'panel' | 'courses' | 'kits';
+type Item = 'panel' | 'courses' | 'kits' | 'settings';
 
 export function Frame({ screen = { kind: 'start' }, children }: { screen?: Screen; children: ReactNode }) {
     const [open, setOpen] = useState(false);
@@ -59,6 +61,7 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
     const inCourses = screen.kind === 'courses' || screen.kind === 'course';
     // The item of the kits on the rail is lit on the kits and on a kit's page, as the mockup draws them.
     const inKits = screen.kind === 'kits' || screen.kind === 'kit';
+    const inSettings = screen.kind === 'settings';
 
     useEffect(() => {
         if (focusRing.current !== null) {
@@ -164,6 +167,18 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
                         </a>
                         {tip === 'kits' && <Tooltip text="Наборы" />}
                     </div>
+                    <div className="rail-item rail-item-end">
+                        <a
+                            href={settingsPath}
+                            className={lit('settings') || inSettings ? 'rail-button active' : 'rail-button'}
+                            aria-label="Настройки"
+                            aria-current={inSettings ? 'page' : undefined}
+                            {...tracking('settings')}
+                        >
+                            <SettingsIcon />
+                        </a>
+                        {tip === 'settings' && <Tooltip text="Настройки" />}
+                    </div>
                 </nav>
             )}
             {children}
@@ -194,6 +209,7 @@ function Panel({
 }) {
     const onList = screen.kind === 'courses';
     const onKits = screen.kind === 'kits';
+    const onSettings = screen.kind === 'settings';
     return (
         <nav aria-label="Разделы" className="panel" onKeyDown={onKeyDown}>
             <div className="panel-head">
@@ -226,6 +242,16 @@ function Panel({
                 >
                     <KitsIcon />
                     <span>Наборы</span>
+                </a>
+            </div>
+            <div className="panel-items panel-items-end">
+                <a
+                    href={settingsPath}
+                    className={onSettings ? 'panel-item current' : 'panel-item'}
+                    aria-current={onSettings ? 'page' : undefined}
+                >
+                    <SettingsIcon />
+                    <span>Настройки</span>
                 </a>
             </div>
         </nav>

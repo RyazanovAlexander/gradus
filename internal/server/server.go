@@ -71,13 +71,14 @@ func Listen(port int) (net.Listener, error) {
 // Handler answers the requests from the build of the interface embedded in the binary — its page
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, at its lesson, /courses/{id}/lesson, at the page of the kits, /kits, and at
-// the page of each kit, /kits/{id}, the files the page loads at
-// /assets/ — and those of the interface on the courses, at /api/courses, on the course's
-// environment, at /api/environment, and on the kits built into the binary, at /api/kits; the IDE
+// the page of each kit, /kits/{id}, at the page of the settings, /settings, the files the page loads
+// at /assets/ — and those of the interface on the courses, at /api/courses, on the course's
+// environment, at /api/environment, on the kits built into the binary, at /api/kits, and on the
+// learner's settings, at /api/settings; the IDE
 // of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
-func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
-	return handler(web.Dist(), tu, env, ide)
+func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
+	return handler(web.Dist(), tu, env, ide, set)
 }
 
 // handler answers from the files of a build, index.html and assets/, from the courses and from the
@@ -93,7 +94,7 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
 // its WebSockets besides (bridge); but its answers are code-server's, with their headers as they
 // are, not gradus's: the policy of gradus's own pages would refuse the workbench its frame and
 // replace the one code-server gives a file of workspace/.
-func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
+func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	mux := http.NewServeMux()
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +114,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handle
 	routeCourses(mux, files, tu, ide)
 	routeEnvironment(mux, env)
 	routeKits(mux, files)
+	routeSettings(mux, files, set)
 	routeIDE(mux, tu, ide)
 	routeRun(mux, tu, ide)
 	routeShow(mux, tu, ide)
@@ -217,8 +219,8 @@ func newServer(handler http.Handler) *http.Server {
 // manager's, with gradus. Requests that have not finished are cut off, and Serve says so, as it says
 // of calls, of a build and of containers that have not ended. A WebSocket of the bridge, which a
 // stop does not wait for, ends with its container. A failure to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE) error {
-	return serve(ctx, listener, Handler(tu, env, ide), func(ctx context.Context) error {
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE, set Settings) error {
+	return serve(ctx, listener, Handler(tu, env, ide, set), func(ctx context.Context) error {
 		return errors.Join(tu.Wait(ctx), env.Wait(ctx), ide.Wait(ctx))
 	})
 }

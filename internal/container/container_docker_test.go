@@ -27,6 +27,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
@@ -119,7 +120,9 @@ func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.D
 		t.Fatal(err)
 	}
 	g := &gradus{addr: listener.Addr().String(), store: store, manager: manager, stop: cancel, served: make(chan error, 1)}
-	go func() { g.served <- server.Serve(ctx, listener, tu, images, manager) }()
+	go func() {
+		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, func(settings.Settings) bool { return false }, nil, nil))
+	}()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-g.served; err != nil {
