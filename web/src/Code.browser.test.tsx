@@ -5,7 +5,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { keysToCopy, SAID_FOR } from './Code';
+import { keysToCopy, PathLinksContext, SAID_FOR } from './Code';
 import './frame.css';
 import { Markdown } from './Markdown';
 
@@ -220,5 +220,56 @@ describe('the action that copies a block', () => {
         expect(keysToCopy('Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X)')).toBe('⌘C');
         expect(keysToCopy('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/140')).toBe('Ctrl+C');
         expect(keysToCopy('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('Ctrl+C');
+    });
+});
+
+describe('code that names a path of the lesson', () => {
+    const lesson = (text: string, show = vi.fn()) => {
+        const links = { pathOf: (code: string) => (code === 'NOTES.md' ? '01-pprof-cpu/NOTES.md' : null), show };
+        const { container } = render(
+            <PathLinksContext.Provider value={links}>
+                <Markdown text={text} />
+            </PathLinksContext.Provider>,
+        );
+        return container.firstElementChild as HTMLElement;
+    };
+
+    it('is the action that shows it on the lesson’s page, and a block or other code is not', () => {
+        const show = vi.fn();
+        const md = lesson('Ответьте в `NOTES.md`, пакет `wordfreq`.\n\n```\nNOTES.md\n```', show);
+        const link = screen.getByRole('button', { name: 'NOTES.md' });
+        expect(link.getAttribute('title')).toBe('Показать в IDE');
+        link.click();
+        expect(show).toHaveBeenCalledWith('01-pprof-cpu/NOTES.md');
+        expect(screen.queryByRole('button', { name: 'wordfreq' })).toBeNull();
+        expect(md.querySelector('pre button')).toBeNull();
+    });
+
+    it('turns amber with a solid line under the pointer', async () => {
+        lesson('Ответьте в `NOTES.md`.');
+        const code = screen.getByRole('button', { name: 'NOTES.md' }).querySelector('code') as HTMLElement;
+        await userEvent.hover(code);
+        await vi.waitFor(() => expect(getComputedStyle(code).textDecorationStyle).toBe('solid'));
+        await vi.waitFor(() => expect(colour(code)).toBe('rgb(242, 184, 102)'));
+    });
+
+    it('is code alone elsewhere: the course’s chat and its cards have no paths of the lesson', () => {
+        const md = drawn('Ответьте в `NOTES.md`.');
+        expect(screen.queryByRole('button', { name: 'NOTES.md' })).toBeNull();
+        expect(md.querySelector('code')?.textContent).toBe('NOTES.md');
+    });
+});
+
+describe('code that names a path within a link', () => {
+    it('is the link’s words, not an action inside it', () => {
+        const links = { pathOf: () => '01-pprof-cpu/NOTES.md', show: vi.fn() };
+        render(
+            <PathLinksContext.Provider value={links}>
+                <Markdown text="Смотрите [`NOTES.md`](https://example.com/notes)." />
+            </PathLinksContext.Provider>,
+        );
+        const link = screen.getByRole('link', { name: 'NOTES.md' });
+        expect(link.querySelector('button')).toBeNull();
+        expect(link.querySelector('code')?.textContent).toBe('NOTES.md');
     });
 });

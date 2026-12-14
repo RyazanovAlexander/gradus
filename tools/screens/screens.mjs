@@ -687,8 +687,9 @@ async function checkByTasks(page, verdict) {
 }
 
 /**
- * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks, and the
- * chat's answer and replies, out of sight on the panel's other tab.
+ * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks — the
+ * steps' codes that name the lesson's files, counter.go and task.md, links once gradus has read the
+ * workspace's paths —, and the chat's answer and replies, out of sight on the panel's other tab.
  */
 const lessonReady = (main) => async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
@@ -697,6 +698,9 @@ const lessonReady = (main) => async (page) => {
         const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
         await tasks.locator('button[aria-disabled="false"]').first().waitFor();
         await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
+        for (const file of ['counter.go', 'task.md']) {
+            await tasks.locator('button.md-path', { hasText: file }).waitFor();
+        }
         const chat = page.locator('section[aria-label="Чат с тьютором"]');
         await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
         await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
@@ -1630,7 +1634,8 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
  * - `running`: the image is built; a container "runs" until gradus removes it; the bridge to its
  *   code-server answers code-server's health with 200, and any other request with the page `ide.html`
  *   beside it, the board's drawing of the workbench (workbench); a command of the model exits with 0
- *   and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs of it;
+ *   and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs of it —,
+ *   and so does the show of a file of the lesson in the IDE;
  * - `no-docker`: its daemon does not answer; `no-access`: it refuses the learner's user;
  * - `not-built`: no image; `building`: no image, and a build writes the lines of `building.txt`
  *   beside it and goes on until gradus stops; `failed`: no image, and a build writes `failed.txt`

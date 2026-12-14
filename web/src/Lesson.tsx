@@ -29,8 +29,11 @@ import {
     confirmGoal,
     type Entry,
     getCourse,
+    getPaths,
     getRoute,
+    NotShown,
     sendMessage,
+    showPath,
     skipLesson,
     startIDE as startOnServer,
     TutorBusy,
@@ -49,11 +52,13 @@ import {
     useRoute,
 } from './Chat';
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
+import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
 import { browserStore, type Store } from './chatWidth';
 import { fromLesson, nameOf, openingWords, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PanelIcon, TasksIcon } from './icons';
+import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath } from './paths';
 import { Tasks } from './Tasks';
@@ -62,6 +67,11 @@ import { Tasks } from './Tasks';
 type Main = 'lesson' | 'ide';
 /** The tab of the panel: the lesson's tasks, or the chat. */
 type Tab = 'tasks' | 'chat';
+
+/** How long after the last entry of a burst the paths of the lesson are read again, in milliseconds. */
+const READ_PATHS_AFTER = 250;
+
+const NO_PATHS: ReadonlySet<string> = new Set();
 
 /** A button of the menu: an icon, its name for the reader of the screen and the pointer's hint. */
 function MenuButton({
@@ -107,6 +117,8 @@ export function Lesson({
     startIDE = startOnServer,
     build = buildEnvironment,
     store = browserStore(),
+    readPaths = getPaths,
+    showIn = showPath,
 }: {
     id: string;
     read?: Read;
@@ -122,6 +134,8 @@ export function Lesson({
     startIDE?: StartIDE;
     build?: BuildEnvironment;
     store?: Store;
+    readPaths?: (id: string) => Promise<string[]>;
+    showIn?: (id: string, path: string) => Promise<string>;
 }) {
     const { state, conversation, lost } = useCourse(id, read, watch);
     // Each refusal of the ask for a lesson, of the check or of the skip reads the route again: a
@@ -166,6 +180,81 @@ export function Lesson({
         }
     }, [conversation.live, seen, chatInSight, turns]);
     const unread = seen === null || chatInSight ? 0 : Math.max(0, turns - seen);
+
+    // The paths of the lesson's files (DECISIONS.md, entry 35, decided on 2026-12-14): the paths the
+    // course's environment shows, read while a lesson is open — again after the entries of the
+    // journal, which a file the tutor wrote or a run comes with, a quarter of a second after the last
+    // of a burst, and when the window takes the focus back, the learner's terminal in the IDE having
+    // written its own. A read that fails keeps the paths known. The paths read, and the path that
+    // waits, are the open lesson's: another lesson, or none, has none of them.
+    const lessonSeq = lesson?.seq ?? null;
+    const [known, setKnown] = useState<{ of: number; paths: ReadonlySet<string> } | null>(null);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the entries of the journal read the paths again
+    useEffect(() => {
+        if (lessonSeq === null) {
+            return;
+        }
+        let current = true;
+        const load = () => {
+            readPaths(id).then(
+                (paths) => current && setKnown({ of: lessonSeq, paths: new Set(paths) }),
+                () => {},
+            );
+        };
+        const later = window.setTimeout(load, READ_PATHS_AFTER);
+        window.addEventListener('focus', load);
+        return () => {
+            current = false;
+            window.clearTimeout(later);
+            window.removeEventListener('focus', load);
+        };
+    }, [id, readPaths, lessonSeq, conversation.last]);
+
+    // A path asked for while the environment did not run waits for it, the last one asked: it is
+    // shown once the IDE runs, and the card of the IDE's state says so meanwhile. Only the answer to
+    // the latest show counts: an earlier one that comes after it changes nothing.
+    const [waiting, setWaiting] = useState<{ of: number; path: string } | null>(null);
+    const asked = useRef(0);
+    const showNow = useCallback(
+        async (path: string, of: number) => {
+            const n = ++asked.current;
+            try {
+                const area = await showIn(id, path);
+                if (n !== asked.current) {
+                    return;
+                }
+                if (area === 'ide') {
+                    setMain('ide');
+                }
+                setWaiting(null);
+            } catch (error) {
+                if (n === asked.current) {
+                    setWaiting(error instanceof NotShown ? { of, path } : null);
+                }
+            }
+        },
+        [id, showIn],
+    );
+    const waitingPath = waiting !== null && waiting.of === lessonSeq ? waiting.path : null;
+    const ideRunning = conversation.ide?.state === 'running';
+    useEffect(() => {
+        if (ideRunning && waitingPath !== null && lessonSeq !== null) {
+            void showNow(waitingPath, lessonSeq);
+        }
+    }, [ideRunning, waitingPath, lessonSeq, showNow]);
+    const dir = lesson?.dir ?? null;
+    const paths = known !== null && known.of === lessonSeq ? known.paths : NO_PATHS;
+    const links: PathLinks = {
+        pathOf: (text) => pathOf(text, dir, paths),
+        // The IDE comes into the main area at once, its state's card while it does not run.
+        show: (path) => {
+            if (lessonSeq === null) {
+                return;
+            }
+            setMain('ide');
+            void showNow(path, lessonSeq);
+        },
+    };
 
     const continueLesson = async () => {
         if (busy.current) {
@@ -266,150 +355,167 @@ export function Lesson({
                     </MenuButton>
                 </nav>
             </header>
-            <div ref={body} className={panelWidth.dragging ? 'lesson-body lesson-body-dragging' : 'lesson-body'}>
-                <main className="lesson-main">
-                    {state.kind === 'missing' && (
-                        <div className="lesson-pane">
-                            <p className="lesson-note">Курс не найден.</p>
-                        </div>
-                    )}
-                    {state.kind === 'failed' && (
-                        <div className="lesson-pane">
-                            <p role="alert" className="lesson-note">
-                                Не удалось открыть курс. Обновите страницу.
-                            </p>
-                        </div>
-                    )}
-                    {lesson !== null ? (
-                        <>
-                            {/* Hidden, not taken away, while the lesson is shown: the IDE is not loaded again. */}
-                            <div className="lesson-area" hidden={main !== 'ide'}>
-                                <IDE id={id} state={conversation.ide} start={startIDE} build={build} />
-                            </div>
-                            {main === 'lesson' && (
-                                <section className="lesson-area lesson-text" aria-label="Урок">
-                                    <div className="lesson-column">
-                                        <div className="lesson-text-head">
-                                            <div className="lesson-text-mark">Урок · текущий узел</div>
-                                            <h2 className="lesson-text-title">{node ?? lesson.title}</h2>
-                                        </div>
-                                        <Markdown className="lesson-theory" text={lesson.theory} />
-                                        {openingWords(conversation, lesson.seq).map((words, i) => (
-                                            // The words of one turn never change: their place is their key.
-                                            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                                            <div key={i} className="lesson-words">
-                                                <div className="lesson-words-label">Тьютор, при открытии урока</div>
-                                                <Markdown text={words} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </section>
-                            )}
-                        </>
-                    ) : (
-                        ready &&
-                        route !== null &&
-                        conversation.live &&
-                        (preparing ? (
+            <PathLinksContext.Provider value={links}>
+                <div ref={body} className={panelWidth.dragging ? 'lesson-body lesson-body-dragging' : 'lesson-body'}>
+                    <main className="lesson-main">
+                        {state.kind === 'missing' && (
                             <div className="lesson-pane">
-                                <p className="lesson-note">Тьютор готовит урок…</p>
+                                <p className="lesson-note">Курс не найден.</p>
                             </div>
-                        ) : (
-                            <section aria-label="Урок не открыт" className="lesson-pane lesson-closed">
-                                <h2 className="lesson-closed-title">Урок не открыт</h2>
-                                <p className="lesson-note">Тьютор выберет следующий урок по маршруту.</p>
-                                <button type="button" className="lesson-continue" onClick={() => void continueLesson()}>
-                                    <span>Продолжить урок</span>
-                                    <ForwardIcon />
-                                </button>
-                                {failure !== null && (
-                                    <p role="alert" className="lesson-failure">
-                                        {failure}
-                                    </p>
-                                )}
-                            </section>
-                        ))
-                    )}
-                </main>
-                {panel && <ChatSeparator row={body} state={panelWidth} />}
-                {/* Hidden, not taken away: what is typed in the chat's field stays. */}
-                <aside
-                    ref={side}
-                    aria-label="Панель урока"
-                    className="lesson-panel"
-                    hidden={!panel}
-                    style={panelWidth.width === null ? undefined : { flex: `0 0 ${panelWidth.width}px` }}
-                >
-                    <div className="lesson-tabs" role="tablist" aria-label="Панель урока">
-                        <button
-                            type="button"
-                            role="tab"
-                            className="lesson-tab"
-                            aria-selected={tab === 'tasks'}
-                            onClick={() => setTab('tasks')}
-                        >
-                            <TasksIcon />
-                            <span>Задачи</span>
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            className="lesson-tab"
-                            aria-selected={tab === 'chat'}
-                            onClick={() => setTab('chat')}
-                        >
-                            <ChatIcon />
-                            <span>Чат</span>
-                            {unread > 0 && <span className="lesson-tab-unread">{unread}</span>}
-                        </button>
-                    </div>
-                    <section role="tabpanel" aria-label="Задачи" className="lesson-tasks" hidden={tab !== 'tasks'}>
-                        {lesson !== null ? (
-                            <Tasks
-                                key={lesson.seq}
-                                lesson={lesson}
-                                title={node ?? lesson.title}
-                                last={conversation.last}
-                                closed={conversation.call !== 0 || lost || chatWaiting}
-                                checking={conversation.checking}
-                                handed={conversation.handed[lesson.seq] ?? 0}
-                                check={() => hand(() => check(id, lesson.seq))}
-                                skip={() => hand(() => skip(id, lesson.seq))}
-                                stale={again}
-                            />
-                        ) : (
-                            <p className="lesson-note lesson-tasks-none">Урок не открыт.</p>
                         )}
-                    </section>
-                    <section role="tabpanel" aria-label="Чат с тьютором" className="chat-side" hidden={tab !== 'chat'}>
-                        <ChatColumn
-                            id={id}
-                            ready={ready}
-                            conversation={conversation}
-                            lost={lost}
-                            route={route}
-                            send={send}
-                            answer={answer}
-                            confirm={confirm}
-                            finish={finish}
-                            check={check}
-                            skip={skip}
-                            stale={again}
-                            from={from}
-                            leaves={lesson?.seq ?? null}
-                            waitsFor={handing}
-                            onWaiting={setChatWaiting}
-                            side
-                        >
-                            {from > 0 && (
-                                <a className="chat-whole" href={chatPath(id)}>
-                                    Весь разговор
-                                </a>
+                        {state.kind === 'failed' && (
+                            <div className="lesson-pane">
+                                <p role="alert" className="lesson-note">
+                                    Не удалось открыть курс. Обновите страницу.
+                                </p>
+                            </div>
+                        )}
+                        {lesson !== null ? (
+                            <>
+                                {/* Hidden, not taken away, while the lesson is shown: the IDE is not loaded again. */}
+                                <div className="lesson-area" hidden={main !== 'ide'}>
+                                    <IDE
+                                        id={id}
+                                        state={conversation.ide}
+                                        start={startIDE}
+                                        build={build}
+                                        waiting={waitingPath}
+                                    />
+                                </div>
+                                {main === 'lesson' && (
+                                    <section className="lesson-area lesson-text" aria-label="Урок">
+                                        <div className="lesson-column">
+                                            <div className="lesson-text-head">
+                                                <div className="lesson-text-mark">Урок · текущий узел</div>
+                                                <h2 className="lesson-text-title">{node ?? lesson.title}</h2>
+                                            </div>
+                                            <Markdown className="lesson-theory" text={lesson.theory} />
+                                            {openingWords(conversation, lesson.seq).map((words, i) => (
+                                                // The words of one turn never change: their place is their key.
+                                                // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                                                <div key={i} className="lesson-words">
+                                                    <div className="lesson-words-label">Тьютор, при открытии урока</div>
+                                                    <Markdown text={words} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+                            </>
+                        ) : (
+                            ready &&
+                            route !== null &&
+                            conversation.live &&
+                            (preparing ? (
+                                <div className="lesson-pane">
+                                    <p className="lesson-note">Тьютор готовит урок…</p>
+                                </div>
+                            ) : (
+                                <section aria-label="Урок не открыт" className="lesson-pane lesson-closed">
+                                    <h2 className="lesson-closed-title">Урок не открыт</h2>
+                                    <p className="lesson-note">Тьютор выберет следующий урок по маршруту.</p>
+                                    <button
+                                        type="button"
+                                        className="lesson-continue"
+                                        onClick={() => void continueLesson()}
+                                    >
+                                        <span>Продолжить урок</span>
+                                        <ForwardIcon />
+                                    </button>
+                                    {failure !== null && (
+                                        <p role="alert" className="lesson-failure">
+                                            {failure}
+                                        </p>
+                                    )}
+                                </section>
+                            ))
+                        )}
+                    </main>
+                    {panel && <ChatSeparator row={body} state={panelWidth} />}
+                    {/* Hidden, not taken away: what is typed in the chat's field stays. */}
+                    <aside
+                        ref={side}
+                        aria-label="Панель урока"
+                        className="lesson-panel"
+                        hidden={!panel}
+                        style={panelWidth.width === null ? undefined : { flex: `0 0 ${panelWidth.width}px` }}
+                    >
+                        <div className="lesson-tabs" role="tablist" aria-label="Панель урока">
+                            <button
+                                type="button"
+                                role="tab"
+                                className="lesson-tab"
+                                aria-selected={tab === 'tasks'}
+                                onClick={() => setTab('tasks')}
+                            >
+                                <TasksIcon />
+                                <span>Задачи</span>
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                className="lesson-tab"
+                                aria-selected={tab === 'chat'}
+                                onClick={() => setTab('chat')}
+                            >
+                                <ChatIcon />
+                                <span>Чат</span>
+                                {unread > 0 && <span className="lesson-tab-unread">{unread}</span>}
+                            </button>
+                        </div>
+                        <section role="tabpanel" aria-label="Задачи" className="lesson-tasks" hidden={tab !== 'tasks'}>
+                            {lesson !== null ? (
+                                <Tasks
+                                    key={lesson.seq}
+                                    lesson={lesson}
+                                    title={node ?? lesson.title}
+                                    last={conversation.last}
+                                    closed={conversation.call !== 0 || lost || chatWaiting}
+                                    checking={conversation.checking}
+                                    handed={conversation.handed[lesson.seq] ?? 0}
+                                    check={() => hand(() => check(id, lesson.seq))}
+                                    skip={() => hand(() => skip(id, lesson.seq))}
+                                    stale={again}
+                                />
+                            ) : (
+                                <p className="lesson-note lesson-tasks-none">Урок не открыт.</p>
                             )}
-                        </ChatColumn>
-                    </section>
-                </aside>
-            </div>
+                        </section>
+                        <section
+                            role="tabpanel"
+                            aria-label="Чат с тьютором"
+                            className="chat-side"
+                            hidden={tab !== 'chat'}
+                        >
+                            <ChatColumn
+                                id={id}
+                                ready={ready}
+                                conversation={conversation}
+                                lost={lost}
+                                route={route}
+                                send={send}
+                                answer={answer}
+                                confirm={confirm}
+                                finish={finish}
+                                check={check}
+                                skip={skip}
+                                stale={again}
+                                from={from}
+                                leaves={lesson?.seq ?? null}
+                                waitsFor={handing}
+                                onWaiting={setChatWaiting}
+                                side
+                            >
+                                {from > 0 && (
+                                    <a className="chat-whole" href={chatPath(id)}>
+                                        Весь разговор
+                                    </a>
+                                )}
+                            </ChatColumn>
+                        </section>
+                    </aside>
+                </div>
+            </PathLinksContext.Provider>
         </div>
     );
 }

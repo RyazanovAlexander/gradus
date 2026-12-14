@@ -812,6 +812,10 @@ in its tasks — is highlighted, and copied by an action of its own:
 
 The variants the owner saw: https://claude.ai/artifact/734ZpmP8RnBuwaZzqChXiw.
 
+Code within a line that names a path of the lesson is a link on the
+lesson's page, which shows it in the course's environment: entry 35, "the
+paths of the lesson's files", decided the same day.
+
 Rejected, measured on 2026-12-14, the sizes gzipped with Go and the shell:
 
 - **gradus's own colours** for the tokens, keywords in its amber: the amber
@@ -4546,6 +4550,87 @@ as a drawer over the IDE**: the code hidden while the task is read; and
 **«Проверить» in the top line too**: words in a menu of icons; **the card
 of the lesson in the chat as before**: its actions went up the chat as the
 learner talked.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson: the
+paths of the lesson's files.** The owner's question: might code such as
+`01-pprof-cpu`, the name of a folder in the IDE, be clicked to show that
+folder in the IDE. During the planning the owner added that the IDE may be
+another one, and that other tools of visualisation may come. The variants
+the owner saw: https://claude.ai/artifact/LdKizCSR4hdi6gGapLoPu6.
+
+- **What is a link**: code within a line of the tutor's text — the theory,
+  the tutor's words, the task, its steps, the chat — whose whole text, a
+  slash at its end let go, is a path the course's environment shows: of the
+  open lesson's folder first, then of the course's `workspace/`. gradus reads
+  the paths from the workspace itself, not from how the text looks: a link of
+  the file system is never one, nor what lies past it; `wordfreq`, a package,
+  is no file; a command that names one, `go tool pprof cpu.out`, is no path;
+  and `cpu.out` becomes a link once the benchmark has written it. The page
+  reads the paths while a lesson is open, again a quarter of a second after
+  the last of a burst of entries of the journal and when its window takes the
+  focus back from the IDE, whose terminal writes files of its own; the paths
+  are the open lesson's, and another lesson, or none, has none of them. A
+  block of code, code within a link of the text and the learner's own words
+  have no links.
+- **Its look**: the code as it is, with a thin dotted line under it at rest,
+  in the colour of secondary text; under the pointer and in focus its text
+  and its line are amber, the line solid. The boards of the lesson draw the
+  line under `counter.go` and `task.md` of the task's steps.
+- **A click on the lesson's page** turns the main area to the IDE and shows
+  the file there: code-server opens it in its editor, and its Explorer
+  reveals its folder. The panel stays as it was.
+- **Elsewhere** — the course's chat, the cards of the course's page — the
+  code is not a link: the IDE lives on the lesson's page alone, and an older
+  message there may speak of the folder of an earlier lesson.
+- **With the IDE not running** — no image, the container starting or fallen
+  — the click still turns the main area to it, whose card of the state says
+  «Откроется <the file's name>»; the file is shown once the IDE runs, the
+  last one asked, whatever order the answers come in, and only while its
+  lesson is open. gradus starts nothing for it: the build and the restart
+  stay the learner's actions. A show that fails otherwise is let go.
+- **A layer that shows a path, not a link to code-server**: the page asks
+  gradus for the paths the course's environment shows, `GET
+  /api/courses/{id}/paths`, and to show one, `POST /api/courses/{id}/show`
+  with `{"path": …}`, JSON as the other actions; gradus answers with the area
+  of the page that shows it, `{"area": "ide"}`, and the page turns to it.
+  Neither the routes nor the page name the IDE: behind them is the
+  environment's own way, in Go, today code-server of the course's container,
+  and another IDE, or a tool that shows a profile, takes its place there.
+  gradus checks the path as the model's tools check theirs — inside the
+  workspace, through no link — and that it is there; 409 with the state of
+  the IDE while it does not run, 504 when no window of it took the file.
+- **How code-server shows a file**: as its own terminal does, by the socket
+  of its CLI, which each extension host of a window opens as
+  `/tmp/vscode-ipc-*.sock`, and `code-server -r`. gradus runs a script of a
+  few lines by `docker exec` as the learner's uid, as the bridge and the
+  model's commands do, with its limit inside: for each socket it runs
+  `VSCODE_IPC_HOOK_CLI=<socket> code-server -r <file>`, all at once and each
+  for three seconds at most — the window of a page gone keeps its socket
+  while its grace lasts, and may never answer —, so that every window of the
+  course shows it; it refuses anything but a file that is not a link,
+  since the CLI opens a path that is not there as a new file; with no socket
+  yet, gradus looks again for 15 seconds while the window connects. The
+  image does not change.
+- **A folder is not shown, and is not a link**, until the environment can
+  show one: the socket of the CLI takes only `open`, `openExternal`,
+  `status` and `extensionManagement` (VS Code's `extHostCLIServer.ts`), no
+  command such as `revealInExplorer`, and an open of a folder makes it the
+  window's workspace, the IDE loaded again — the probe of 2026-12-14 saw it
+  so. The Explorer reveals a file's folder when the file is shown. A row of
+  `run/DEBT.md` holds the way to a folder.
+
+Rejected: **the code a link only under the pointer**, unseen until the
+pointer finds it; **amber code at rest**, the accent spent on every name of
+a file; **an icon of a file or a folder before the name**; **the file opened
+in the IDE behind the lesson's text**, with a word to go to it, one click
+more; **a link outside the lesson's page** that leads to the lesson and
+opens the file there: an older message may name another lesson's file;
+**no links while the IDE does not run**, which come and go with its state;
+**an extension of gradus in the image** that reveals a folder in the
+Explorer: a new part of the image, its hash and its build again on each
+machine, for a folder the Explorer shows anyway once a file of it is shown;
+**routes that name the IDE**, `…/ide/open`: another IDE or tool would take
+new ones, and a change of the page.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 

@@ -14,14 +14,17 @@ import {
     getCourse,
     getEnvironment,
     getKit,
+    getPaths,
     getRoute,
     KitNotFound,
     kitPicture,
     listCourses,
     listKits,
+    NotShown,
     ServerError,
     type StreamEvent,
     sendMessage,
+    showPath,
     skipLesson,
     startIDE,
     TutorBusy,
@@ -603,5 +606,45 @@ describe('getEnvironment', () => {
         await expect(getEnvironment()).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
         await expect(getEnvironment()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+    });
+});
+
+describe('getPaths and showPath', () => {
+    it('read the paths the environment shows, and ask to show one as JSON', async () => {
+        const fetch = answer(200, { paths: ['01-pprof-cpu/NOTES.md', '01-pprof-cpu/wordfreq.go'] });
+        await expect(getPaths('../x')).resolves.toEqual(['01-pprof-cpu/NOTES.md', '01-pprof-cpu/wordfreq.go']);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/paths');
+
+        const shown = answer(200, { area: 'ide' });
+        await expect(showPath('../x', '01-pprof-cpu/NOTES.md')).resolves.toBe('ide');
+        expect(shown).toHaveBeenCalledWith('/api/courses/..%2Fx/show', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"path":"01-pprof-cpu/NOTES.md"}',
+        });
+    });
+
+    it('say that the environment does not run, with its state, apart from other failures', async () => {
+        answer(409, { state: 'starting', address: '/ide/x/' });
+        const refused = showPath('x', 'a.go');
+        await expect(refused).rejects.toBeInstanceOf(NotShown);
+        await expect(refused).rejects.toMatchObject({ state: { state: 'starting', address: '/ide/x/' } });
+        answer(504, { error: 'no window of the course’s IDE took the file' });
+        await expect(showPath('x', 'a.go')).rejects.toMatchObject({ status: 504 });
+        answer(409, { error: 'not a state' });
+        await expect(showPath('x', 'a.go')).rejects.toBeInstanceOf(ServerError);
+        answer(200, { area: 1 });
+        await expect(showPath('x', 'a.go')).rejects.toBeInstanceOf(ServerError);
+    });
+
+    it('take no list of another shape, and say that a course is not there', async () => {
+        for (const body of [null, {}, { paths: [1] }, { paths: 'a' }]) {
+            answer(200, body);
+            await expect(getPaths('x')).rejects.toBeInstanceOf(ServerError);
+        }
+        answer(404, { error: 'there is no course x' });
+        await expect(getPaths('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(500, 'oops');
+        await expect(getPaths('x')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
     });
 });

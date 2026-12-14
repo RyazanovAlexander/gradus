@@ -216,6 +216,10 @@ The agent loop is the only place where the model runs.
   task, its steps marked as the tutor's verdict says, and under them, always
   in sight, «Проверить» and «Пропустить», which call the LLM — and the
   course's one chat from the lesson on, where a question is a message.
+  Code of the tutor's text that names a file of the lesson, `NOTES.md`, is a
+  link there, dotted at rest, which turns the main area to the IDE and shows
+  the file in it, through a layer of gradus that does not name the IDE
+  (entry 35, "the paths of the lesson's files").
   Nothing stands beside the IDE: its explorer and its terminal show the lesson's files and the
   learner's runs; the verdict is a card of the chat — «Верно» or «Неверно»,
   and whether it was reached by running or by eye, with the runs it rests

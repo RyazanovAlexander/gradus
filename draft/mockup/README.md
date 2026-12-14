@@ -473,7 +473,11 @@ in **three areas**:
 The theory, the task, its steps and the tutor's words hold markup — bold
 and code —, drawn as "The course's chat" says. The first check marked the
 first step done, as the tutor's verdict may (entry 32, the steps of a
-task). The board's script keeps which area, which tab and
+task). The codes of the steps that name the lesson's files, `counter.go`
+and `task.md`, carry a thin dotted line under them, in the colour of
+secondary text: links that show the file in the IDE (entry 35, "the paths
+of the lesson's files", decided on 2026-12-14). The board's script keeps
+which area, which tab and
 whether the panel is shown, and its icons and tabs switch them. «Весь
 разговор» leads to the course's chat. The panel is the same on every board:
 a state of the IDE changes the main area alone.

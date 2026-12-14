@@ -115,6 +115,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handle
 	routeKits(mux, files)
 	routeIDE(mux, tu, ide)
 	routeRun(mux, tu, ide)
+	routeShow(mux, tu, ide)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
 	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))

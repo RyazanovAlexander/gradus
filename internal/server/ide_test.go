@@ -39,6 +39,27 @@ type fakeIDE struct {
 	ran     []string
 	result  container.Result
 	execErr error
+	// shown are the paths shown, "id path", which give the area ide, or showErr; folders shows
+	// folders too.
+	shown   []string
+	showErr error
+	folders bool
+}
+
+func (f *fakeIDE) Shows(dir bool) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !dir || f.folders
+}
+
+func (f *fakeIDE) Show(_ context.Context, id, path string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shown = append(f.shown, id+" "+path)
+	if f.showErr != nil {
+		return "", f.showErr
+	}
+	return container.AreaIDE, nil
 }
 
 func testIDE() *fakeIDE {

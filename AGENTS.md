@@ -11,8 +11,10 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 from the binary (`just run`), lists, creates and reads the courses, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits built into the binary at `/api/kits` and their pages at `/kits`;
-`internal/course` keeps the courses, one folder each, and `internal/journal`
+kits built into the binary at `/api/kits` and their pages at `/kits`, and
+lists the paths of a course's workspace its environment shows and shows one
+there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
+IDE; `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -51,7 +53,8 @@ of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs and when gradus stops —, the bridge of
-`/ide/{id}/` to code-server in it and the model's commands in it, both by
+`/ide/{id}/` to code-server in it, the model's commands in it and the show of
+a file of the lesson in its IDE, by the socket of code-server's CLI, all by
 `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
@@ -79,7 +82,8 @@ out of reach, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
 the learner's action; and a panel that hides, with the lesson's tasks, their
 steps marked as the tutor's verdict says and «Проверить» under them, and the
-chat from the lesson on;
+chat from the lesson on; in all of it the tutor's code that names a file of
+the lesson is a link that shows the file in the IDE;
 «Мои курсы», the list of the courses, and with none what a course is; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
 kit, with its environment drawn as a diagram of layers — the frames of the

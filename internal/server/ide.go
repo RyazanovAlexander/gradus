@@ -40,6 +40,8 @@ type IDE interface {
 	Transport(id string) http.RoundTripper
 	// Wait stops the containers, once gradus stops, and waits for them until ctx ends.
 	Wait(ctx context.Context) error
+	// Shower shows a path of the course's workspace in the course's environment, the IDE (show.go).
+	Shower
 }
 
 // idePrefix is the path of the bridge: /ide/{id}/ is code-server in the container of the course.

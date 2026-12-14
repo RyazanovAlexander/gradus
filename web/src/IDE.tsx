@@ -10,7 +10,7 @@
 // a build ends. Checking Docker again is a start too: with the image built it starts the container,
 // and otherwise the server answers with the image's state. The image is built only by the learner's
 // action here; a container that fell is started again only by theirs.
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
@@ -35,7 +35,32 @@ const HOSTS: [string, string][] = [
 const START_FAILED = 'Не удалось запустить IDE. Попробуйте ещё раз.';
 const BUILD_FAILED = 'Не удалось начать сборку. Попробуйте ещё раз.';
 
+/** The path a show waits to open once the IDE runs, which a card of its state names. */
+const Waiting = createContext<string | null>(null);
+
+/**
+ * The IDE of the lesson, or the card of its state; waiting is the path of the lesson's files the
+ * learner asked to show while the IDE did not run (DECISIONS.md, entry 35, the paths of the lesson's
+ * files), which each card says will open.
+ */
 export function IDE({
+    waiting = null,
+    ...props
+}: {
+    id: string;
+    state: IDEState | null;
+    start?: StartIDE;
+    build?: BuildEnvironment;
+    waiting?: string | null;
+}) {
+    return (
+        <Waiting.Provider value={waiting}>
+            <Area {...props} />
+        </Waiting.Provider>
+    );
+}
+
+function Area({
     id,
     state,
     start = startOnServer,
@@ -280,8 +305,22 @@ function Card({
                     </div>
                 </div>
                 {children}
+                <WaitingLine />
             </div>
         </section>
+    );
+}
+
+/** That the file the learner asked to show opens once the IDE runs: its name, the last of its path. */
+function WaitingLine() {
+    const waiting = useContext(Waiting);
+    if (waiting === null) {
+        return null;
+    }
+    return (
+        <p className="ide-note ide-waiting">
+            Откроется <code className="ide-word">{waiting.slice(waiting.lastIndexOf('/') + 1)}</code>
+        </p>
     );
 }
 

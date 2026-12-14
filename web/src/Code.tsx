@@ -5,9 +5,15 @@
 // action has the focus: it copies the block's text, and says so for two seconds by a tick; when the
 // clipboard refuses, it selects the text instead, and says to copy it by the keys of the learner's
 // system. A block gone — a message the model finished is drawn anew — says nothing more.
+//
+// Code within a line whose text names a path of the lesson is a link on the lesson's page, as
+// decided on 2026-12-14 (entry 35, the paths of the lesson's files): the page gives the text the
+// paths it may show (PathLinks), and the code that names one is an action that shows it in the
+// course's environment, a dotted line under it at rest. Elsewhere there is no such context, and code
+// is code.
 
 import type { MarkdownComponentProps } from '@tanstack/markdown/react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { languageOf, tokensOf } from './highlight';
 import { CopiedIcon, CopyIcon, CopyRefusedIcon } from './icons';
@@ -25,12 +31,34 @@ function textOf(children: ReactNode): string {
     return Array.isArray(children) ? children.filter((child) => typeof child === 'string').join('') : '';
 }
 
-/** Code: of a block — the class names its language — drawn by its tokens; within a line, as it is. */
+/**
+ * The paths of the lesson a page gives its text: the path of the workspace a code's text names, or
+ * null for none, and the show of one in the course's environment.
+ */
+export type PathLinks = { pathOf: (text: string) => string | null; show: (path: string) => void };
+
+/** The paths of the lesson the text is drawn with: none but on the lesson's page. */
+export const PathLinksContext = createContext<PathLinks | null>(null);
+
+/**
+ * Code: of a block — the class names its language — drawn by its tokens; within a line, as it is, or,
+ * when it names a path of the lesson, as the action that shows it.
+ */
 export function Code({ className, children }: MarkdownComponentProps<'code'>) {
+    const links = useContext(PathLinksContext);
     const lang = className?.startsWith(LANGUAGE) ? className.slice(LANGUAGE.length) : undefined;
     const text = textOf(children);
     const language = lang === undefined ? null : languageOf(lang, text);
     const tokens = useMemo(() => (language === null ? null : tokensOf(text, language)), [text, language]);
+    // Code within a line has no class: a block's names its language, if only an empty one.
+    const path = className === undefined && links !== null ? links.pathOf(text) : null;
+    if (path !== null && links !== null) {
+        return (
+            <button type="button" className="md-path" title="Показать в IDE" onClick={() => links.show(path)}>
+                <code>{children}</code>
+            </button>
+        );
+    }
     if (tokens === null) {
         return <code className={className}>{children}</code>;
     }

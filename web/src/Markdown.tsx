@@ -13,7 +13,7 @@
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming';
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
 
-import { Code, CodeBlock } from './Code';
+import { Code, CodeBlock, PathLinksContext } from './Code';
 import './markdown.css';
 
 const WEB = /^https?:\/\//i;
@@ -36,7 +36,8 @@ function Link({ href, title, children }: MarkdownComponentProps<'a'>) {
     }
     return (
         <a href={href} title={title} target="_blank" rel="noopener noreferrer">
-            {children}
+            {/* A path of the lesson within a link is the link's words: an action inside an action is none. */}
+            <PathLinksContext.Provider value={null}>{children}</PathLinksContext.Provider>
         </a>
     );
 }

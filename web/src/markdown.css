@@ -250,3 +250,46 @@
     border: 1px solid var(--border);
     text-align: left;
 }
+
+/*
+ * Code within a line that names a path of the lesson, on the lesson's page (Code.tsx, DECISIONS.md,
+ * entry 35, decided on 2026-12-14): the action that shows it, drawn as the code it is, with a thin
+ * dotted line under it at rest; under the pointer and in focus its text and its line are amber, the
+ * line solid.
+ */
+.md .md-path {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.md .md-path code {
+    text-decoration: underline dotted var(--text-secondary);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.md .md-path:hover code,
+.md .md-path:focus-visible code {
+    color: var(--accent);
+    text-decoration: underline solid var(--accent);
+}
+
+.md .md-path:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .md .md-path code {
+        transition:
+            color 0.12s,
+            text-decoration-color 0.12s;
+    }
+}

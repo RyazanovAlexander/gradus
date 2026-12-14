@@ -427,6 +427,53 @@ export async function getEnvironment(): Promise<IDEState> {
     throw new ServerError(response.status, said || `the server answered ${response.status}`);
 }
 
+/**
+ * Reads the paths of the course's workspace that its environment shows (DECISIONS.md, entry 35, the
+ * paths of the lesson's files): counted from the workspace, with slashes — the files, while the
+ * environment shows no folder.
+ */
+export async function getPaths(id: string): Promise<string[]> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/paths`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && typeof body === 'object' && body !== null && 'paths' in body && isStrings(body.paths)) {
+        return body.paths;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+/** A path not shown since the course's environment does not run: its state, which the page shows. */
+export class NotShown extends Error {
+    constructor(readonly state: IDEState) {
+        super(`the course's environment is ${state.state}`);
+    }
+}
+
+/**
+ * Shows the path of the course's workspace in the course's environment, and gives the area of the
+ * lesson's page that shows it — the IDE. While the environment does not run it throws NotShown with
+ * its state, and the page asks again once it runs.
+ */
+export async function showPath(id: string, path: string): Promise<string> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/show`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path }),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && typeof body === 'object' && body !== null && 'area' in body && typeof body.area === 'string') {
+        return body.area;
+    }
+    if (response.status === 409 && isIDEState(body)) {
+        throw new NotShown(body);
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
 /** Posts {} to the path: the body is JSON, which a page of another site cannot send without a preflight. */
 function postEmpty(path: string): Promise<Response> {
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });

@@ -12,6 +12,7 @@ import {
     type Course,
     CourseNotFound,
     type Entry,
+    NotShown,
     type OpenLesson,
     type Route,
     type Started,
@@ -110,6 +111,8 @@ const renderLesson = ({
     start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } })),
     store = memory(),
     send = vi.fn(),
+    readPaths = vi.fn(async () => []),
+    showIn = vi.fn(async () => 'ide'),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
@@ -120,6 +123,8 @@ const renderLesson = ({
     start?: (id: string) => Promise<Started>;
     store?: Store;
     send?: (id: string, text: string) => Promise<Entry>;
+    readPaths?: (id: string) => Promise<string[]>;
+    showIn?: (id: string, path: string) => Promise<string>;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -135,6 +140,8 @@ const renderLesson = ({
                 build={vi.fn()}
                 finish={finish}
                 send={send}
+                readPaths={readPaths}
+                showIn={showIn}
             />
         </Frame>,
     );
@@ -745,5 +752,198 @@ describe('Lesson, the panel’s width', () => {
         await userEvent.keyboard('{End}');
         expect(window.localStorage.getItem(KEY)).toBe(String(row - IDE_MIN));
         window.localStorage.removeItem(KEY);
+    });
+});
+
+describe('Lesson in the browser, the paths of the lesson’s files', () => {
+    /** The lesson whose texts name its files: `counter.go` and `task.md` are, `counter` is a package. */
+    const named: Route = {
+        ...withLesson,
+        lesson: {
+            ...lesson,
+            theory: 'Код урока лежит в `memory-race/counter.go`, тесты запускает `go test -race`.',
+            task: 'Исправьте гонку в `counter.go` пакета `counter` и ответьте в `task.md`.',
+        },
+    };
+    const files = ['memory-race/counter.go', 'memory-race/counter_test.go', 'memory-race/task.md'];
+    /** The link of the path in the element, by the code's text. */
+    const link = (within_: HTMLElement, text: string) => within(within_).getByRole('button', { name: text });
+    const tasks = () => screen.getByRole('tabpanel', { name: 'Задачи' });
+
+    it('makes the code that names a file of the lesson a link, dotted at rest, in the lesson, its tasks and the chat', async () => {
+        const readPaths = vi.fn(async () => files);
+        const s = await opened({ readRoute: async () => named, readPaths });
+        await s.entries(
+            entry(11, 'message.sent', { text: 'Где ответ?' }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.message', { call: 12, text: 'Ответ пишите в `task.md`, а не в `counter`.' }, 'model'),
+            entry(14, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
+        expect(link(tasks(), 'task.md').getAttribute('title')).toBe('Показать в IDE');
+        // A package and a command are code, not links.
+        expect(within(tasks()).queryByRole('button', { name: 'counter' })).toBeNull();
+        expect(within(tasks()).getByText('counter').tagName).toBe('CODE');
+        const code = within(link(tasks(), 'counter.go')).getByText('counter.go');
+        const style = getComputedStyle(code);
+        expect([style.textDecorationLine, style.textDecorationStyle, style.textUnderlineOffset]).toEqual([
+            'underline',
+            'dotted',
+            '4px',
+        ]);
+        expect(style.textDecorationColor).toBe('rgb(163, 171, 182)');
+
+        const talk = await showChat();
+        expect(link(talk, 'task.md')).not.toBeNull();
+        expect(within(talk).queryByRole('button', { name: 'counter' })).toBeNull();
+
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        expect(link(area, 'memory-race/counter.go')).not.toBeNull();
+        expect(within(area).queryByRole('button', { name: 'go test -race' })).toBeNull();
+    });
+
+    it('shows the file in the IDE: the main area turns to it, and the environment is asked by the path of the workspace', async () => {
+        const showIn = vi.fn(async () => 'ide');
+        const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        await vi.waitFor(() => expect(link(area, 'memory-race/counter.go')).not.toBeNull());
+        link(area, 'memory-race/counter.go').click();
+        await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Урок' })).toBeNull());
+        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
+        expect(within(ide()).getByTitle('IDE урока')).not.toBeNull();
+        expect(showIn).toHaveBeenCalledWith(course.id, 'memory-race/counter.go');
+        // From the tasks, by its name in the lesson's folder: the panel stays as it is.
+        link(tasks(), 'task.md').click();
+        await vi.waitFor(() => expect(showIn).toHaveBeenLastCalledWith(course.id, 'memory-race/task.md'));
+        expect(panel()).not.toBeNull();
+    });
+
+    it('waits for the IDE that does not run, saying which file opens, and shows the last one asked once it runs', async () => {
+        let running = false;
+        const showIn = vi.fn(async (): Promise<string> => {
+            if (!running) {
+                throw new NotShown({ state: 'starting', address: `/ide/${course.id}/` });
+            }
+            return 'ide';
+        });
+        const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
+        link(tasks(), 'counter.go').click();
+        await vi.waitFor(() => expect(within(ide()).getByText('counter.go')).not.toBeNull());
+        expect(within(ide()).getByText(/^Откроется/)).not.toBeNull();
+        link(tasks(), 'task.md').click();
+        await vi.waitFor(() => expect(within(ide()).getByText('task.md')).not.toBeNull());
+        expect(showIn).toHaveBeenCalledTimes(2);
+
+        running = true;
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(3));
+        expect(showIn).toHaveBeenLastCalledWith(course.id, 'memory-race/task.md');
+        // Shown, it waits no more: a state that comes again shows nothing again.
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        expect(screen.queryByText(/^Откроется/)).toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        expect(showIn).toHaveBeenCalledTimes(3);
+    });
+
+    it('lets go of a file that the environment failed to show otherwise', async () => {
+        const showIn = vi.fn(async (): Promise<string> => {
+            throw new Error('no window of the course’s IDE took the file');
+        });
+        const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
+        link(tasks(), 'counter.go').click();
+        await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText(/^Откроется/)).toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        expect(showIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the paths again on each entry and when the window takes the focus back, and keeps them when a read fails', async () => {
+        let paths = ['memory-race/counter.go'];
+        const readPaths = vi.fn(async () => paths);
+        const s = await opened({ readRoute: async () => named, readPaths });
+        await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
+        expect(within(tasks()).queryByRole('button', { name: 'task.md' })).toBeNull();
+
+        paths = files;
+        const calls = readPaths.mock.calls.length;
+        window.dispatchEvent(new Event('focus'));
+        await vi.waitFor(() => expect(link(tasks(), 'task.md')).not.toBeNull());
+        expect(readPaths.mock.calls.length).toBe(calls + 1);
+
+        readPaths.mockImplementation(async () => {
+            throw new Error('the server is gone');
+        });
+        await s.entries(entry(11, 'message.sent', { text: 'Готово' }, 'learner'));
+        await vi.waitFor(() => expect(readPaths.mock.calls.length).toBe(calls + 2));
+        expect(link(tasks(), 'task.md')).not.toBeNull();
+    });
+
+    it('reads no paths while no lesson is open', async () => {
+        const readPaths = vi.fn(async () => files);
+        await opened({ readRoute: async () => withNone, readPaths });
+        await screen.findByRole('region', { name: 'Урок не открыт' });
+        expect(readPaths).not.toHaveBeenCalled();
+    });
+});
+
+describe('Lesson in the browser, the answers to the shows of the lesson’s files', () => {
+    const named: Route = {
+        ...withLesson,
+        lesson: { ...lesson, task: 'Исправьте `counter.go` и ответьте в `task.md`.' },
+    };
+    const files = ['memory-race/counter.go', 'memory-race/task.md'];
+    const tasks = () => screen.getByRole('tabpanel', { name: 'Задачи' });
+
+    it('waits for the last file asked though the answer to an earlier one comes after it', async () => {
+        const answers: Array<{ path: string; refuse: () => void }> = [];
+        const showIn = vi.fn(
+            (_: string, path: string) =>
+                new Promise<string>((_resolve, reject) => {
+                    answers.push({ path, refuse: () => reject(new NotShown({ state: 'starting' })) });
+                }),
+        );
+        const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'task.md' })).not.toBeNull());
+        within(tasks()).getByRole('button', { name: 'counter.go' }).click();
+        within(tasks()).getByRole('button', { name: 'task.md' }).click();
+        await vi.waitFor(() => expect(answers).toHaveLength(2));
+        await act(async () => answers[1]?.refuse());
+        await act(async () => answers[0]?.refuse());
+        await vi.waitFor(() => expect(screen.getByText(/^Откроется/).textContent).toBe('Откроется task.md'));
+    });
+
+    it('forgets the paths and the file waiting of a lesson that is closed', async () => {
+        let route = named;
+        const showIn = vi.fn(async (): Promise<string> => {
+            throw new NotShown({ state: 'starting' });
+        });
+        const s = await opened({ readRoute: async () => route, readPaths: async () => files, showIn });
+        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'counter.go' })).not.toBeNull());
+        within(tasks()).getByRole('button', { name: 'counter.go' }).click();
+        await vi.waitFor(() => expect(screen.getByText(/^Откроется/)).not.toBeNull());
+
+        // The lesson is skipped: the route reads it closed, and the chat's code is code again.
+        route = withNone;
+        await s.entries(
+            entry(11, 'lesson.skipped', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.message', { call: 12, text: 'Хорошо, `counter.go` оставим.' }, 'model'),
+            entry(14, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        await screen.findByRole('region', { name: 'Урок не открыт' });
+        const talk = await showChat();
+        await vi.waitFor(() => expect(within(talk).getByText('counter.go').tagName).toBe('CODE'));
+        expect(within(talk).queryByRole('button', { name: 'counter.go' })).toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        expect(showIn).toHaveBeenCalledTimes(1);
     });
 });
