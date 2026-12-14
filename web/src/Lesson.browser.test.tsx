@@ -20,11 +20,12 @@ import {
     TutorBusy,
 } from './api';
 import type { Confirm, LessonAct } from './Chat';
-import { CHAT_MIN, IDE_MIN, KEY, STEP, type Store } from './chatWidth';
+import { CHAT_MIN, IDE_MIN, KEY, STEP } from './chatWidth';
 import { Frame } from './Frame';
 import { Lesson } from './Lesson';
 import { inEnglish, noRussianWords } from './languages.setup';
 import css from './lesson.css?raw';
+import type { Store } from './store';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);

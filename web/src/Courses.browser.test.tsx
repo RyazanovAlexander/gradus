@@ -12,6 +12,7 @@ import { Courses, type ReadCourses } from './Courses';
 import css from './courses.css?raw';
 import { Frame } from './Frame';
 import { inEnglish, noRussianWords } from './languages.setup';
+import { markTheme } from './theme';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -126,6 +127,30 @@ describe('Courses in the browser', () => {
         }
         const line = within(cards[0] as HTMLElement).getByText('Вы ещё не начинали');
         expect(getComputedStyle(line).color).toBe(secondaryColour);
+    });
+
+    it('edges each card in the light theme, and in the dark draws it with no edge seen, its icon where the mockup has it', async () => {
+        renderList();
+        const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');
+        for (const card of cards) {
+            const look = getComputedStyle(card);
+            expect(look.borderTopWidth).toBe('1px');
+            expect(look.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+            expect(look.backgroundColor).toBe('rgb(24, 27, 32)');
+            const box = card.getBoundingClientRect();
+            const mark = (card.querySelector('.courses-mark') as HTMLElement).getBoundingClientRect();
+            expect(mark.left - box.left).toBe(20);
+            expect(look.paddingTop).toBe('13px');
+        }
+        markTheme('light');
+        for (const card of cards) {
+            const look = getComputedStyle(card);
+            expect(look.backgroundColor).toBe('rgb(255, 255, 255)');
+            for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+                expect(look[`border${side}Color`]).toBe('rgb(218, 222, 228)');
+                expect(look[`border${side}Width`]).toBe('1px');
+            }
+        }
     });
 
     it('leads by «Новый курс» to the start screen, where a request creates a course', async () => {

@@ -1,6 +1,7 @@
 // The frame of every screen, as the interface mockup draws it (draft/mockup/README.md, "The rail and
 // the panel"; DECISIONS.md, entry 25): a rail of icons on the left, each with its name as a tooltip
 // on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
+// The panel opened stays open on the page its item loads, until it is folded (panel.ts).
 // The panel holds no list of the courses: the owner dropped it, as the list of the courses holds
 // them already (DECISIONS.md, entry 25). The screen's own content, its <main>, comes as the
 // children, and `screen` says which screen it is. The rail and the panel stay where they are while
@@ -30,14 +31,26 @@ import './theme.css';
 import './frame.css';
 import { useText } from './i18n';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon, SettingsIcon } from './icons';
+import { keepOpen, readOpen } from './panel';
 import { coursesPath, kitsPath, type Screen, settingsPath } from './paths';
+import { browserStore, type Store } from './store';
 
 /** The items of the rail. */
 type Item = 'panel' | 'courses' | 'kits' | 'settings';
 
-export function Frame({ screen = { kind: 'start' }, children }: { screen?: Screen; children: ReactNode }) {
+export function Frame({
+    screen = { kind: 'start' },
+    store = browserStore(),
+    children,
+}: {
+    screen?: Screen;
+    /** The storage that keeps whether the panel is open from one page to the next (panel.ts): the browser's by default. */
+    store?: Store;
+    children: ReactNode;
+}) {
     const t = useText();
-    const [open, setOpen] = useState(false);
+    // The panel is as the page before left it: each item loads a page of its own.
+    const [open, setOpen] = useState(() => readOpen(store));
     // The item under the pointer, and the item with a focus the browser draws a ring for: not the
     // focus a click leaves, nor the one the panel moves after a click. Each is lit, and the icon
     // of gradus under either becomes the icon of the panel.
@@ -88,9 +101,25 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
         return () => document.removeEventListener('keydown', hide);
     }, [tip]);
 
+    // A page the browser brings back from its cache, by Back or Forward, would show the panel as it
+    // was when the page was left: it reads the panel again, as the pages after it left it. The focus
+    // stays where it is.
+    useEffect(() => {
+        const restored = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                focusRing.current = null;
+                setOpen(readOpen(store));
+            }
+        };
+        window.addEventListener('pageshow', restored);
+        return () => window.removeEventListener('pageshow', restored);
+    }, [store]);
+
     const toggle = (byKeyboard: boolean) => {
+        const next = !open;
         focusRing.current = byKeyboard;
-        setOpen((wasOpen) => !wasOpen);
+        setOpen(next);
+        keepOpen(store, next);
         // The items leave the page with the rail or the panel, and no event says that the pointer or
         // the focus has left them.
         setHovered(null);

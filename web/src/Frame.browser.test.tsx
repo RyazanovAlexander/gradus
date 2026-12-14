@@ -1,6 +1,6 @@
 // The frame in Chromium: its tooltips, its panel and the keyboard, with real events from the
 // pointer and the keys, and its look as the stylesheet draws it.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import chatCss from './chat.css?raw';
@@ -9,8 +9,10 @@ import coursesCss from './courses.css?raw';
 import { Frame } from './Frame';
 import css from './frame.css?raw';
 import kitsCss from './kits.css?raw';
+import { PANEL_KEY } from './panel';
 import type { Screen } from './paths';
 import settingsCss from './settings.css?raw';
+import type { Store } from './store';
 
 afterEach(async () => {
     cleanup();
@@ -18,9 +20,10 @@ afterEach(async () => {
     await userEvent.unhover(document.body);
 });
 
-const renderFrame = ({ screen: shown = { kind: 'start' } }: { screen?: Screen } = {}) =>
+/** Draws the frame on the screen `screen`, keeping the panel in `store`, or in the browser's storage with none given. */
+const renderFrame = ({ screen: shown = { kind: 'start' }, store }: { screen?: Screen; store?: Store } = {}) =>
     render(
-        <Frame screen={shown}>
+        <Frame screen={shown} {...(store === undefined ? {} : { store })}>
             <main>
                 <button type="button">кнопка экрана</button>
             </main>
@@ -281,8 +284,8 @@ describe('Frame in the browser', () => {
         expect(getComputedStyle(link).color).toBe(textColour);
         expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
         cleanup();
+        // The panel opened stays open on the next page.
         renderFrame({ screen: { kind: 'kits' } });
-        await userEvent.click(named('Открыть панель'));
         expect(named('Наборы').getAttribute('aria-current')).toBe('page');
         expect(getComputedStyle(named('Наборы')).backgroundColor).toBe(hoverColour);
         expect(getComputedStyle(named('Наборы')).fontWeight).toBe('600');
@@ -290,7 +293,6 @@ describe('Frame in the browser', () => {
         cleanup();
         // On a kit's page the panel lights no item, as on a course's page.
         renderFrame({ screen: { kind: 'kit', id: 'go' } });
-        await userEvent.click(named('Открыть панель'));
         expect(named('Наборы').getAttribute('aria-current')).toBeNull();
         expect(getComputedStyle(named('Наборы')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     });
@@ -305,8 +307,8 @@ describe('Frame in the browser', () => {
         expect(getComputedStyle(link).color).toBe(textColour);
         expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
         cleanup();
+        // The panel opened stays open on the next page.
         renderFrame({ screen: { kind: 'courses' } });
-        await userEvent.click(named('Открыть панель'));
         expect(named('Мои курсы').getAttribute('aria-current')).toBe('page');
         expect(getComputedStyle(named('Мои курсы')).backgroundColor).toBe(hoverColour);
         expect(getComputedStyle(named('Мои курсы')).fontWeight).toBe('600');
@@ -364,6 +366,63 @@ describe('Frame in the browser', () => {
         named('кнопка экрана').focus();
         await userEvent.keyboard('{Escape}');
         expect(named('Свернуть панель')).toBeInstanceOf(HTMLButtonElement);
+    });
+
+    it('keeps the panel open on the page its item loads, and folded once folded, in the browser’s storage', async () => {
+        renderFrame({ screen: { kind: 'courses' } });
+        await userEvent.click(named('Открыть панель'));
+        expect(window.localStorage.getItem(PANEL_KEY)).toBe('open');
+        // Each item loads a page of its own: the frame is drawn anew, here on the kits.
+        cleanup();
+        renderFrame({ screen: { kind: 'kits' } });
+        expect(named('Свернуть панель').getAttribute('aria-expanded')).toBe('true');
+        expect(named('Наборы').getAttribute('aria-current')).toBe('page');
+        expect(screen.queryByRole('button', { name: 'Открыть панель' })).toBeNull();
+        // The page opened with the panel takes no focus by itself.
+        expect(document.activeElement).toBe(document.body);
+        // A lesson draws no panel, kept open or not, and the next page has it open still.
+        cleanup();
+        renderFrame({ screen: { kind: 'lesson', id: 'a' } });
+        expect(screen.queryByRole('navigation')).toBeNull();
+        cleanup();
+        renderFrame({ screen: { kind: 'settings' } });
+        await userEvent.click(named('Свернуть панель'));
+        expect(window.localStorage.getItem(PANEL_KEY)).toBeNull();
+        cleanup();
+        renderFrame({ screen: { kind: 'courses' } });
+        expect(named('Открыть панель').getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByRole('button', { name: 'Свернуть панель' })).toBeNull();
+    });
+
+    it('draws the panel as the pages after it left it when the browser brings the page back from its cache', async () => {
+        const shown = (persisted: boolean) =>
+            act(() => {
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+            });
+        renderFrame({ screen: { kind: 'courses' } });
+        await userEvent.click(named('Открыть панель'));
+        named('кнопка экрана').focus();
+        // The page after it folded the panel; this one comes back by Back.
+        window.localStorage.removeItem(PANEL_KEY);
+        await shown(false);
+        expect(named('Свернуть панель')).toBeInstanceOf(HTMLButtonElement);
+        await shown(true);
+        expect(named('Открыть панель').getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(named('кнопка экрана'));
+        window.localStorage.setItem(PANEL_KEY, 'open');
+        await shown(true);
+        expect(named('Свернуть панель').getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(named('кнопка экрана'));
+    });
+
+    it('opens on the rail and still opens the panel with no storage to keep it in', async () => {
+        renderFrame({ store: null });
+        await userEvent.click(named('Открыть панель'));
+        expect(named('Свернуть панель')).toBeInstanceOf(HTMLButtonElement);
+        expect(window.localStorage.getItem(PANEL_KEY)).toBeNull();
+        cleanup();
+        renderFrame({ store: null });
+        expect(named('Открыть панель')).toBeInstanceOf(HTMLButtonElement);
     });
 
     it('does not take the focus by itself when the page opens', () => {

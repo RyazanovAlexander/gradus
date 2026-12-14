@@ -3,6 +3,8 @@
 // the owner's wish of 2026-12-10: its bounds, its steps from the keyboard, and the
 // width kept in the browser's storage, a convenience of one browser. This file holds no look.
 
+import type { Store } from './store';
+
 /** The narrowest the chat goes: its cards, its ready replies and its field still fit. */
 export const CHAT_MIN = 320;
 
@@ -43,18 +45,6 @@ export function keyed(key: string, width: number, row: number): number | null {
             return max;
         default:
             return null;
-    }
-}
-
-/** The storage of the browser, or none: one that cannot be reached, as in a private window, is none. */
-export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
-
-/** The browser's local storage, or null where reaching it throws. */
-export function browserStore(): Store {
-    try {
-        return window.localStorage;
-    } catch {
-        return null;
     }
 }
 

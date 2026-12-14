@@ -13,6 +13,8 @@
     --field: #1c2026;
     --border: #2f353e;
     --outline: #4a525e;
+    /* The edge of a card that has none in the mockup: the card of a course on the list. */
+    --card-edge: transparent;
     --text: #eceef1;
     --text-secondary: #a3abb6;
     /* Text quieter than the text, louder than the secondary: what is ahead, a legend. */
@@ -70,6 +72,8 @@
     --field: #ffffff;
     --border: #dadee4;
     --outline: #b4bbc5;
+    /* On the light ground a white card with no edge all but vanishes (the owner's remark of 2026-12-14). */
+    --card-edge: #dadee4;
     --text: #1c2024;
     --text-secondary: #5c6570;
     --text-muted: #3d444d;

@@ -55,7 +55,6 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { browserStore, type Store } from './chatWidth';
 import { fromLesson, nameOf, openingWords, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
@@ -63,6 +62,7 @@ import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PanelIcon, 
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath } from './paths';
+import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
 
 /** What the main area shows: the lesson's theory, or the IDE. */

@@ -1046,6 +1046,21 @@ one in use edged with the accent, a choice kept as soon as it is made, and a
 line that the IDE of the lesson and the code in the chat take it too;
 `Settings.dc.html` draws it, the dark chosen.
 
+**Decided since by the owner, on 2026-12-14, by a remark on the open
+panel.** The panel opened stays open on the page its item leads to, and
+folded stays folded, until the learner folds or opens it again. The
+owner's remark: moving between the items of the open menu closed it. Each
+item loads a page of its own, and the panel was folded on each. Whether it
+is open is kept in the browser's `localStorage`, as the width of the panel
+beside the lesson (entry 35): a convenience of one browser, not a setting
+of gradus. With nothing kept, or no storage to reach, the panel is folded,
+as the boards draw every screen; the lesson's page has none, kept open or
+not. A page opened with the panel takes no focus by itself, and a page the
+browser brings back from its cache, by Back or Forward, reads the panel
+again. In a window so narrow that the panel goes above the page, it stays
+open there too until folded, and folded it stays folded: one action, as in
+a wide window.
+
 **Rejected.**
 
 - One panel of three tabs, Lesson, Dialog and Route, next to the editor
@@ -1068,6 +1083,15 @@ line that the IDE of the lesson and the code in the chat take it too;
 - The rail set apart from the page by an edge or by the panel's colour, the
   two other looks drawn for it on 2026-12-14: the owner kept the rail as it
   was.
+- The panel folded on every page, as built until 2026-12-14: moving between
+  its items closed it (the owner, 2026-12-14).
+- Moving between the pages without loading them, by a router of the
+  interface, to keep the panel: a change of every screen and of how each
+  reads its data, for one state of the frame.
+- The panel kept in `sessionStorage`, for one tab alone, or in
+  `settings.json`: a new tab would open it folded, and a state of the frame
+  is no setting of gradus, as the width of the panel beside the lesson is
+  none.
 
 ## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
 

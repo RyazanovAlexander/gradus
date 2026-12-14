@@ -215,7 +215,11 @@ icons and no text (the lesson's page has none since the owner's remark of
 Each icon shows its name as a tooltip on hover and on focus. The open panel
 holds the name «gradus», the button «Свернуть панель» and the same three
 items with their text, «Настройки» at its bottom. The owner removed the list «Недавние» of courses, which it
-held, on 2026-12-13: it repeated «Мои курсы».
+held, on 2026-12-13: it repeated «Мои курсы». The panel opened stays open
+on the page its item leads to, and folded stays folded, kept in the
+browser, by the owner's remark of 2026-12-14: moving between its items
+closed it. The boards, separate pages, open folded, and gradus does too
+with nothing kept.
 
 The rail, and the panel when it is open, stay where they are while the page
 scrolls beside them — at the top of the window and as tall as it —, by the
@@ -956,7 +960,10 @@ the one they are drawn in. The comparison of the screens: the page, the tooltip 
   hovered or current item `#ECEEF2`, borders `#DADEE4`; text `#1C2024`,
   secondary text `#5C6570`; amber `#F2B866` still for what it fills, with
   dark text on it, and `#A5620C` for amber text and lines; `#2F6FD6` for what
-  the tutor added, `#C8382A` for «Удалить» and a failed test. The code of the
+  the tutor added, `#C8382A` for «Удалить» and a failed test. The card of a
+  course on «Мои курсы», which the boards draw with no edge, has the edge of
+  the other cards there, `#DADEE4`, by the owner's remark of 2026-12-14: white
+  on the light ground it all but vanished. The code of the
   tutor's text and the IDE are in «Default Light Modern» then. Every colour
   of both themes is a variable of `web/src/theme.css`.
 - The field of the request and the chat's field, by the owner's decisions of

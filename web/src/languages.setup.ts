@@ -3,7 +3,9 @@
 // settings. A test in English gives the page its own language, inEnglish, and the page is Russian
 // again after each test; noRussianWords then says that the screen shows none of the Russian words
 // of the interface, so that none was left untranslated. The page is dark, the theme with none
-// chosen, and dark again after a test that turned it light.
+// chosen, and dark again after a test that turned it light. The browser's storage is empty as each
+// test begins: what one kept, the panel open or the width of the chat, does not reach the next, of
+// its file or of another.
 import { afterEach, beforeEach, expect } from 'vitest';
 
 import { texts } from './i18n';
@@ -13,6 +15,7 @@ document.documentElement.lang = 'ru';
 
 beforeEach(() => {
     document.documentElement.lang = 'ru';
+    window.localStorage.clear();
 });
 
 afterEach(() => {

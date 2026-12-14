@@ -8,8 +8,9 @@
 // with the keyboard's focus.
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-import { bounds, browserStore, clamp, keepWidth, keyed, readWidth, type Store } from './chatWidth';
+import { bounds, clamp, keepWidth, keyed, readWidth } from './chatWidth';
 import { useText } from './i18n';
+import { browserStore, type Store } from './store';
 
 /**
  * The width of the chat in the row `row` holds, `chat` the chat: what the learner chose, held to
