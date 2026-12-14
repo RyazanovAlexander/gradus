@@ -3,7 +3,8 @@
 // on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
 // The panel holds no list of the courses: the owner dropped it, as the list of the courses holds
 // them already (DECISIONS.md, entry 25). The screen's own content, its <main>, comes as the
-// children, and `screen` says which screen it is. A lesson has neither the rail nor the panel: its
+// children, and `screen` says which screen it is. The rail and the panel stay where they are while
+// the window scrolls the page beside them (frame.css). A lesson has neither the rail nor the panel: its
 // top line and its IDE take the window from its left edge, and the arrow of that line leads back to
 // the course's page (DECISIONS.md, entry 25, the owner's remark of 2026-12-13).
 //

@@ -1,10 +1,14 @@
 // The frame in Chromium: its tooltips, its panel and the keyboard, with real events from the
 // pointer and the keys, and its look as the stylesheet draws it.
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import chatCss from './chat.css?raw';
+import courseCss from './course.css?raw';
+import coursesCss from './courses.css?raw';
 import { Frame } from './Frame';
 import css from './frame.css?raw';
+import kitsCss from './kits.css?raw';
 import type { Screen } from './paths';
 
 afterEach(async () => {
@@ -28,6 +32,15 @@ const named = (name: string) =>
 const tooltip = () => screen.queryByRole('tooltip');
 /** The icon the button shows: the icon of gradus has the class icon-logo. */
 const icon = (button: HTMLElement) => button.querySelector('svg')?.getAttribute('class');
+
+/** The stylesheets of the screens beside the rail: the page's own basis is in each. */
+const screenSheets = {
+    'frame.css': css,
+    'chat.css': chatCss,
+    'course.css': courseCss,
+    'courses.css': coursesCss,
+    'kits.css': kitsCss,
+};
 
 const textColour = 'rgb(236, 238, 241)';
 const hoverColour = 'rgb(35, 39, 46)';
@@ -370,5 +383,122 @@ describe('Frame in the browser', () => {
         await userEvent.click(named('Открыть панель'));
         expect(container.querySelector('[src]')).toBeNull();
         expect(addresses()).toEqual(['/courses', '/kits']);
+    });
+});
+
+// The owner's remark of 2026-12-14: on a long page the rail went up with it, and its items could not
+// be reached until the page was scrolled back. The window scrolls as before, and the rail and the
+// open panel stay where they are beside it; in a frame so narrow that the page goes under them, they
+// scroll with it, or they would cover it.
+describe('Frame in a scrolled window', () => {
+    // The window as the tests before these had it, given back after each.
+    let window0 = { width: 0, height: 0 };
+
+    beforeEach(async () => {
+        window0 = { width: window.innerWidth, height: window.innerHeight };
+        await page.viewport(1440, 900);
+    });
+
+    afterEach(async () => {
+        window.scrollTo(0, 0);
+        await page.viewport(window0.width, window0.height);
+    });
+
+    /** A screen far taller than the window, in a frame as wide as the window or as `width`. */
+    const renderTall = (width?: number) =>
+        render(
+            <div style={width === undefined ? undefined : { width: `${width}px` }}>
+                <Frame screen={{ kind: 'course', id: 'a' }}>
+                    <main style={{ height: '3000px' }}>
+                        <button type="button">кнопка экрана</button>
+                    </main>
+                </Frame>
+            </div>,
+        );
+
+    /** The rail or the panel, at the top of the window and as tall as it. */
+    const heldToWindow = () => {
+        const box = screen.getByRole('navigation', { name: 'Разделы' }).getBoundingClientRect();
+        expect(box.top).toBe(0);
+        expect(box.height).toBe(window.innerHeight);
+    };
+
+    it('keeps the rail at the top of the window, its items and their tooltips over the page', async () => {
+        renderTall();
+        window.scrollTo(0, 1500);
+        expect(window.scrollY).toBe(1500);
+        heldToWindow();
+        for (const name of ['Открыть панель', 'Мои курсы', 'Наборы']) {
+            const box = named(name).getBoundingClientRect();
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+            await userEvent.hover(named(name));
+            const tip = tooltip()?.getBoundingClientRect();
+            expect(tip).toBeDefined();
+            if (tip !== undefined) {
+                const over = document.elementFromPoint(tip.right - 4, tip.top + tip.height / 2);
+                expect(over?.closest('[role="tooltip"]')).toBe(tooltip());
+            }
+            await userEvent.unhover(named(name));
+        }
+    });
+
+    it('keeps the open panel at the top of the window, as tall as it', async () => {
+        renderTall();
+        await userEvent.click(named('Открыть панель'));
+        window.scrollTo(0, 1500);
+        expect(window.scrollY).toBe(1500);
+        heldToWindow();
+        expect(named('Свернуть панель').getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    });
+
+    it('lets the rail and the panel scroll with the page where the page goes under them', async () => {
+        // 64 px of the rail and 320 px of the page do not fit in 360 px.
+        renderTall(360);
+        window.scrollTo(0, 1500);
+        const rail = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(getComputedStyle(rail).position).toBe('static');
+        expect(rail.getBoundingClientRect().bottom).toBeLessThan(0);
+        cleanup();
+        // 280 px of the panel and 320 px of the page do not fit in 500 px; the rail does.
+        window.scrollTo(0, 0);
+        renderTall(500);
+        expect(getComputedStyle(screen.getByRole('navigation', { name: 'Разделы' })).position).toBe('sticky');
+        await userEvent.click(named('Открыть панель'));
+        window.scrollTo(0, 1500);
+        const panel = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(getComputedStyle(panel).position).toBe('static');
+        expect(panel.getBoundingClientRect().bottom).toBeLessThan(0);
+    });
+
+    it('lets the rail scroll with the page in a window lower than the rail, and the panel scroll in itself', async () => {
+        // A window zoomed far in: wide enough for the page beside them, lower than the rail.
+        await page.viewport(1440, 150);
+        renderTall();
+        const rail = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(getComputedStyle(rail).position).toBe('static');
+        // The rail itself, its items and its padding, is the 188 px frame.css asks the window for.
+        const padding = Number.parseFloat(getComputedStyle(rail).paddingBottom);
+        expect(named('Наборы').getBoundingClientRect().bottom + padding - rail.getBoundingClientRect().top).toBe(188);
+        window.scrollTo(0, 100);
+        expect(named('Наборы').getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+        window.scrollTo(0, 0);
+        // The panel stays, as tall as the window, and scrolls its own items into sight.
+        await userEvent.click(named('Открыть панель'));
+        window.scrollTo(0, 1500);
+        heldToWindow();
+        const panel = screen.getByRole('navigation', { name: 'Разделы' });
+        expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+        panel.scrollTo(0, panel.scrollHeight);
+        expect(named('Наборы').getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+
+    // The frame wraps the page under the rail or the panel at the page's basis of 320 px, which each
+    // screen sets for itself; frame.css holds the rail and the panel to the window by that basis.
+    it('gives every screen beside the rail the basis of 320 px the frame counts on', () => {
+        for (const [name, sheet] of Object.entries(screenSheets)) {
+            expect(sheet, name).toContain('flex: 999 1 320px;');
+            expect(sheet.match(/flex: 999 1 \d+px;/g), name).toEqual(['flex: 999 1 320px;']);
+        }
     });
 });

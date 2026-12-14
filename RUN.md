@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T67**, raised here by whoever
+was not done. The next free one: of a task — **T68**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -178,6 +178,7 @@ its rules, never such a number. To find a task:
 | [x] | T64 | Подсветка кода и «Скопировать» в блоках кода | я + агент | да | T63 |
 | [x] | T65 | Пути файлов урока в тексте тьютора открывают их в IDE | я + агент | да | T64 |
 | [x] | T66 | Подпись «Наборов» одной строкой | агент | — | — |
+| [x] | T67 | Рельс слева не уезжает при прокрутке страницы | я + агент | да | — |
 
 **Почему такой порядок.** Задачи идут в том порядке, в каком владелец
 даёт замечания.

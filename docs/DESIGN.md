@@ -173,6 +173,7 @@ The agent loop is the only place where the model runs.
 
 - **Web interface** served by the local process on localhost: pages in the
   browser under a rail of icons with tooltips, which opens into a panel;
+  the rail and the panel stay in place while the page scrolls beside them;
   the lesson's page alone has no rail, and its top line leads back to the
   course's page (entry 25 of the decision log). The first page is the start
   screen, whose one field asks what the learner wants

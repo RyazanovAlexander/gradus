@@ -210,6 +210,14 @@ holds the name «gradus», the button «Свернуть панель» and the 
 with their text. The owner removed the list «Недавние» of courses, which it
 held, on 2026-12-13: it repeated «Мои курсы».
 
+The rail, and the panel when it is open, stay where they are while the page
+scrolls beside them — at the top of the window and as tall as it —, by the
+owner's remark of 2026-12-14: on a long page the rail went up with it. The
+look of the rail is as it was. Where the window is so narrow that the page
+goes under them, they scroll with it; in a window lower than the rail, the
+rail does, and the panel scrolls its own items. The boards hold them so at
+their width, and draw no other change.
+
 The rail has no item to create a course, no search, no settings and no
 profile. The owner removed «Новый курс» from it as redundant; the rest was
 never agreed, and gradus has no accounts.

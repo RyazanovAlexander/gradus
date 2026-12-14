@@ -906,6 +906,20 @@ left, code-server's — the Explorer, the search, Source Control and the
 rest —, is the IDE's and stays as it is. The boards of the lesson,
 `Lesson.dc.html` and those of the states of the IDE, draw it so.
 
+**Decided since by the owner, on 2026-12-14, by a remark on a scrolled
+page.** The rail, and the panel when it is open, stay where they are while
+the page scrolls beside them: at the top of the window and as tall as it.
+The owner's remark, on the course's page scrolled to its route: the menu
+stayed at the top of the page and could not be reached until the page was
+scrolled back; it is to be a panel of its own that does not scroll. Of three
+looks drawn for it, the owner chose the rail as it was, on the colour of the
+page with no edge: only its behaviour changes. The window keeps the scroll,
+as before. Where the window is so narrow that the page goes under the rail
+or the panel, they scroll with the page, or they would cover it. In a window
+lower than the rail itself, one zoomed far in, the rail scrolls with the
+page too, or its last items could not be reached; the panel stays and
+scrolls its own items. The boards of the mockup hold them so at their width.
+
 **Rejected.**
 
 - One panel of three tabs, Lesson, Dialog and Route, next to the editor
@@ -919,6 +933,15 @@ rest —, is the IDE's and stays as it is. The boards of the lesson,
 - The rail on the lesson's page, as built on 2026-12-10: the lesson itself
   needs no menu on its left, and its top line leads back to the course's
   page (the owner, 2026-12-13).
+- The rail scrolling away with the page, as built until 2026-12-14: on a
+  long page its items could not be reached (the owner, 2026-12-14).
+- The page scrolling in a box of its own beside the rail, in place of the
+  window: the course's chat follows the scroll of the window and holds its
+  field to it, and the rail held to the window does the same with no change
+  to them.
+- The rail set apart from the page by an edge or by the panel's colour, the
+  two other looks drawn for it on 2026-12-14: the owner kept the rail as it
+  was.
 
 ## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
 

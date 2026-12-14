@@ -20,7 +20,12 @@ body {
     background: var(--page);
 }
 
+/*
+ * The frame is the container of its own width: the rail and the panel ask it, not the window, whether
+ * the screen fits beside them, the very width by which the frame wraps the screen under them.
+ */
 .frame {
+    container: frame / inline-size;
     min-height: 100vh;
     box-sizing: border-box;
     display: flex;
@@ -120,6 +125,41 @@ body {
     color: var(--page);
     font-size: 14px;
     font-weight: 500;
+}
+
+/*
+ * The rail and the panel stay where they are while the window scrolls the page beside them, by the
+ * owner's remark of 2026-12-14: on a long page the rail went up with it. The window keeps the
+ * scroll: the course's chat follows it, and its field is held to it. Above the page, so that a
+ * tooltip is drawn over it. Where the page no longer fits beside them — the rail's 64 px or the
+ * panel's 280 and the page's 320, the basis each screen gives its own <main> — the frame wraps the
+ * page under them, and they scroll with it, or they would cover it.
+ *
+ * In a window lower than the rail itself, 188 px — one zoomed far in —, the rail scrolls with the
+ * page, or its last items would stay under the window's bottom edge: a scroll of its own would cut
+ * its tooltips off. The panel has no tooltip, and scrolls its own items instead.
+ */
+@container frame (min-width: 384px) {
+    @media (min-height: 188px) {
+        .rail {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            align-self: flex-start;
+            z-index: 1;
+        }
+    }
+}
+
+@container frame (min-width: 600px) {
+    .panel {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+        z-index: 1;
+    }
 }
 
 /* The panel the rail opens into. */
