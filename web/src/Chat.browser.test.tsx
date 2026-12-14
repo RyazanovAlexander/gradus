@@ -81,6 +81,8 @@ const renderChat = ({
     open = vi.fn(),
     check = vi.fn<LessonAct>(),
     skip = vi.fn<LessonAct>(),
+    leave = vi.fn(),
+    remove = vi.fn(async () => {}),
 }: {
     read?: (id: string) => Promise<Course>;
     send?: Send;
@@ -89,6 +91,8 @@ const renderChat = ({
     open?: (path: string) => void;
     check?: LessonAct;
     skip?: LessonAct;
+    leave?: (path: string) => void;
+    remove?: (id: string) => Promise<void>;
 } = {}) =>
     render(
         <Frame>
@@ -101,6 +105,8 @@ const renderChat = ({
                 open={open}
                 check={check}
                 skip={skip}
+                leave={leave}
+                remove={remove}
             />
         </Frame>,
     );
@@ -1119,5 +1125,90 @@ describe('Chat in English', () => {
             'Write to the tutor',
         );
         noRussianWords();
+    });
+});
+
+describe('Chat and the deletion of the course', () => {
+    const menu = () => screen.getByRole('button', { name: `Действия с курсом «${course.name}»` });
+
+    it('has the menu of the course’s actions at the header’s end, which keeps its height, with a route or none', async () => {
+        for (const readRoute of [
+            async () => noRoute,
+            async () => ({ ...noRoute, nodes: [{ node: 'a', title: 'Горутины' }] }),
+        ]) {
+            renderChat({ readRoute });
+            await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+            const banner = screen.getByRole('banner');
+            expect(banner.contains(menu())).toBe(true);
+            expect(banner.getBoundingClientRect().height).toBe(53);
+            expect(banner.getBoundingClientRect().right - menu().getBoundingClientRect().right).toBe(24);
+            expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+            cleanup();
+        }
+    });
+
+    it('deletes the course from its menu, saying that the tutor’s answer is interrupted, and leaves for the list', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        const remove = vi.fn(async () => {});
+        renderChat({ watch: s.watch, leave, remove });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered.slice(0, 3));
+        await s.give({ kind: 'call', call: 2 });
+
+        await userEvent.click(menu());
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        const dialog = screen.getByRole('dialog', { name: 'Удалить курс?' });
+        expect(dialog.textContent).toContain('Тьютор сейчас отвечает — ответ будет прерван.');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+        expect(remove).toHaveBeenCalledWith(course.id);
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
+    });
+
+    it('says nothing of an answer while the tutor does not answer', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.click(menu());
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        expect(screen.getByRole('dialog').textContent).not.toContain('Тьютор сейчас отвечает');
+    });
+
+    it('leaves for the list once its stream says that the course is deleted elsewhere', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        renderChat({ watch: s.watch, leave });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'deleted' });
+        expect(leave).toHaveBeenCalledWith('/courses');
+    });
+});
+
+describe('Chat and a deletion it did not hear of', () => {
+    it('leaves for the list once its stream is broken for good and the course is found gone', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        let gone = false;
+        const read = vi.fn(async () => {
+            if (gone) {
+                throw new CourseNotFound('there is no such course');
+            }
+            return course;
+        });
+        renderChat({ watch: s.watch, leave, read });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+
+        // Broken for another reason: the chat stays.
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        expect(leave).not.toHaveBeenCalled();
+
+        gone = true;
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
     });
 });

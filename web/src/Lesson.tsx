@@ -61,7 +61,7 @@ import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PanelIcon, TasksIcon } from './icons';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
-import { chatPath, coursePath } from './paths';
+import { chatPath, coursePath, type Open, replacePage } from './paths';
 import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
 
@@ -121,6 +121,7 @@ export function Lesson({
     store = browserStore(),
     readPaths = getPaths,
     showIn = showPath,
+    leave = replacePage,
 }: {
     id: string;
     read?: Read;
@@ -138,9 +139,10 @@ export function Lesson({
     store?: Store;
     readPaths?: (id: string) => Promise<string[]>;
     showIn?: (id: string, path: string) => Promise<string>;
+    leave?: Open;
 }) {
     const t = useText();
-    const { state, conversation, lost } = useCourse(id, read, watch);
+    const { state, conversation, lost } = useCourse(id, read, watch, leave);
     // Each refusal of the ask for a lesson, of the check or of the skip reads the route again: a
     // lesson may have been opened or closed since.
     const [stale, setStale] = useState(0);

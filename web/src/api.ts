@@ -596,6 +596,25 @@ export async function skipLesson(id: string, lesson: number): Promise<Entry> {
     return post(id, 'lesson/skip', { lesson });
 }
 
+/**
+ * Deletes the course with the id (DECISIONS.md, entry 37): the server interrupts the tutor if it
+ * answers, removes the course's container and erases its folder whole. A course that is not there
+ * is CourseNotFound.
+ */
+export async function deleteCourse(id: string): Promise<void> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (response.ok) {
+        return;
+    }
+    const answer: unknown = await response.json().catch(() => null);
+    const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 404) {
+        throw new CourseNotFound(message);
+    }
+    throw new ServerError(response.status, message);
+}
+
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */
 async function post(id: string, path: string, body: unknown): Promise<Entry> {
     const response = await fetch(`/api/courses/${encodeURIComponent(id)}/${path}`, {
@@ -629,6 +648,7 @@ export type Quota = { status: string; windows: Window[] };
  * What the stream of a course gives (DECISIONS.md, entry 29): an entry of the journal; the call
  * under way when the stream began, 0 for none; a piece of the message the model is writing, or the
  * whole of it so far; the share of the subscription; the state of the course's IDE (entry 35).
+ * `deleted` is the course deleted (entry 37): the stream ends with it, and is not opened again.
  * `lost` is the stream broken, which the browser opens again by itself; `closed`, broken for good,
  * as for a course that is not there.
  */
@@ -639,6 +659,7 @@ export type StreamEvent =
     | { kind: 'partial'; call: number; text: string }
     | { kind: 'quota'; quota: Quota }
     | { kind: 'ide'; ide: IDEState }
+    | { kind: 'deleted' }
     | { kind: 'lost' }
     | { kind: 'closed' };
 
@@ -685,6 +706,11 @@ export function watchCourse(
     }
     listen('quota', (data) => (isQuota(data) ? { kind: 'quota', quota: data } : null));
     listen('ide', (data) => (isIDEState(data) ? { kind: 'ide', ide: data } : null));
+    // The course is deleted: the browser would come again for a course that is not there.
+    source.addEventListener('deleted', () => {
+        source.close();
+        on({ kind: 'deleted' });
+    });
     source.addEventListener('error', () => {
         on({ kind: source.readyState === closedState ? 'closed' : 'lost' });
     });

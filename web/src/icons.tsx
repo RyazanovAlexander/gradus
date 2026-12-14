@@ -474,3 +474,23 @@ export function SettingsIcon() {
         </svg>
     );
 }
+
+/** Three dots: the menu of a course's actions. */
+export function MoreIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-dots" width="20" height="20" viewBox="0 0 20 20">
+            <circle cx="5" cy="10" r="1.5" />
+            <circle cx="10" cy="10" r="1.5" />
+            <circle cx="15" cy="10" r="1.5" />
+        </svg>
+    );
+}
+
+/** A cross: the button that closes a dialog. */
+export function CloseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M5 5 L15 15 M15 5 L5 15" />
+        </svg>
+    );
+}

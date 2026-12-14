@@ -21,6 +21,9 @@
 // share of the subscription is a line over the field, which the mockup has no place for (entry 27).
 // Once the course has a route, a link to the route in the header leads to the course's page, which
 // the chat opens by itself when the call that built the first route ends (entry 32).
+// At the header's end stands the menu of the course's actions, which deletes the course (entry 37), as
+// on its card of the list, for a course whose goal is not confirmed too, which opens its chat alone;
+// the chat leaves for the list once the course is deleted, from its menu or elsewhere.
 //
 // The card of a proposal of the finish (entry 34) counts and names the route as gradus gives it for
 // that card; its button for a learner not ready yet opens the field with the beginning of an
@@ -37,6 +40,7 @@ import {
     checkLesson,
     confirmFinish,
     confirmGoal,
+    deleteCourse,
     type Entry,
     getCourse,
     getRoute,
@@ -48,6 +52,7 @@ import {
     type Watch,
     watchCourse,
 } from './api';
+import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import {
     advice,
     arranged,
@@ -71,7 +76,7 @@ import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
 import { Markdown } from './Markdown';
-import { coursePath, type Open, openPage } from './paths';
+import { coursePath, coursesPath, type Open, openPage, replacePage } from './paths';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
@@ -113,9 +118,11 @@ const blank = (text: string, amend: string) => text.trim() === '' || text.trim()
 
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is
- * there; `lost` once the stream is broken for good.
+ * there; `lost` once the stream is broken for good. Once the stream says that the course is deleted
+ * (DECISIONS.md, entry 37), or is broken for good and the course is found gone, `leave` takes the
+ * screen to the list of the courses.
  */
-export function useCourse(id: string, read: Read, watch: Watch) {
+export function useCourse(id: string, read: Read, watch: Watch, leave: Open) {
     const [state, setState] = useState<CourseState>({ kind: 'loading' });
     const [conversation, dispatch] = useReducer(reduce, empty);
     const [lost, setLost] = useState(false);
@@ -138,12 +145,23 @@ export function useCourse(id: string, read: Read, watch: Watch) {
             return;
         }
         return watch(id, (event) => {
+            if (event.kind === 'deleted') {
+                leave(coursesPath);
+                return;
+            }
             if (event.kind === 'closed') {
                 setLost(true);
+                // Broken for good, as for a course that is not there: one deleted while the stream was
+                // away, its event missed, leaves too.
+                read(id).catch((error: unknown) => {
+                    if (error instanceof CourseNotFound) {
+                        leave(coursesPath);
+                    }
+                });
             }
             dispatch(event);
         });
-    }, [id, ready, watch]);
+    }, [id, ready, read, watch, leave]);
 
     return { state, conversation, lost };
 }
@@ -192,6 +210,8 @@ export function Chat({
     check = checkLesson,
     skip = skipLesson,
     finish = confirmFinish,
+    leave = replacePage,
+    remove = deleteCourse,
 }: {
     id: string;
     read?: Read;
@@ -204,9 +224,11 @@ export function Chat({
     open?: Open;
     check?: LessonAct;
     skip?: LessonAct;
+    leave?: Open;
+    remove?: DeleteCourse;
 }) {
     const t = useText();
-    const { state, conversation, lost } = useCourse(id, read, watch);
+    const { state, conversation, lost } = useCourse(id, read, watch, leave);
     // Each refusal of the check or the skip of a lesson reads the route again: the lesson may have
     // been replaced or closed since.
     const [stale, setStale] = useState(0);
@@ -233,12 +255,21 @@ export function Chat({
 
     return (
         <div className="chat">
-            <header className={routed ? 'chat-head chat-head-routed' : 'chat-head'}>
+            <header className="chat-head">
                 <h1 className="chat-title">{title}</h1>
                 {routed && (
                     <a className="chat-route" href={coursePath(id)}>
                         {t.chat.route}
                     </a>
+                )}
+                {ready && (
+                    <CourseMenu
+                        id={id}
+                        name={title}
+                        answering={conversation.call !== null && conversation.call !== 0}
+                        remove={remove}
+                        deleted={() => leave(coursesPath)}
+                    />
                 )}
             </header>
             <ChatColumn

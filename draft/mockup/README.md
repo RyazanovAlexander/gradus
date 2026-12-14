@@ -287,6 +287,31 @@ the owner corrected a draft that had it the other way.
 - A pinned card has two buttons, «…» and the pin. The menu of «…»: «Открыть в
   новой вкладке», «Открепить», «Настройки», «В архив», «Удалить».
 
+**Built since**, on 2026-12-14, by entry 37 of
+[docs/DECISIONS.md](../../docs/DECISIONS.md), with the choices the owner
+made that day — departures of the comparison of the screens:
+
+- **«…» on every card**, shown always, as the board draws it on the pinned
+  card; there is no pin, since there is no pinning.
+- **Its menu has one item, «Удалить»**, in the colour of «Удалить» of "The
+  look": «Открыть в новой вкладке», «Открепить», «Настройки» and «В архив»
+  are not built.
+- **The same «…»** stands at the right of the course's name on its page,
+  `CourseHome.dc.html`, and at the end of the header of its chat,
+  `Main.dc.html`, for a course whose goal is not confirmed too, which opens
+  its chat alone. No board draws either.
+- **A dialog asks first**, which no board draws, after the dialog «Новый
+  курс» of `Courses.dc.html`: «Удалить курс?», the course's name, that it is
+  erased from the disk whole — the conversation with the tutor, the route
+  and the code of the lessons — and cannot be brought back; while the tutor
+  answers, «Тьютор сейчас отвечает — ответ будет прерван.»; «Отмена»,
+  outlined, and «Удалить», filled with the colour of «Удалить» with dark
+  text, white in the light theme. The cross, «Отмена» and Escape touch
+  nothing. The dialog is the browser's own modal dialog, 520 px wide at
+  most.
+- **After the deletion** the page goes to «Мои курсы», or, on «Мои курсы»,
+  the card goes; with the last one, the list with no course.
+
 ### The course's chat — `Main.dc.html`
 
 One column of messages under the course's name, with the field «Напишите
@@ -1108,6 +1133,12 @@ kit's container of the points above, with the core in it, stays rejected.
   the top line; «Проверить» is in the tasks, always in sight; the task has
   steps, which the tutor's verdict marks. A ready chat in place of gradus's
   was rejected. The eight boards of the lesson draw it.
+- Decided on 2026-12-14, entry 37 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): a course is deleted —
+  its folder erased whole after a dialog — from the menu «…», which has
+  that item alone, and there is no archive. A call of the model under way
+  is interrupted. No board draws the dialog, nor the menu on the course's
+  page and in its chat: "«Мои курсы», with courses".
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry
@@ -1142,11 +1173,12 @@ On 2026-12-13 entry 36 took the
 catalogue of kits, «Наборы», as a page that only shows the kits built into
 the binary and launches nothing, which entry 8 does not reject, and the row
 with it; the registry of kits, a list in a file, stays open with more than
-one kit ("What is open", 8).
+one kit ("What is open", 8). On 2026-12-14 entry 37 took the deletion of a
+course — its folder erased whole, its journal with it, and no archive —,
+and the row with it.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
-| A course can be deleted, «Удалить», and archived, «В архив» | "The journal is append-only": its entries are never rewritten or deleted | AGENTS.md, "The journal is append-only"; entries 12 and 28; DESIGN, "State" |
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
 | The build of the image in nine steps: «Шаг 4 из 9», «на шаге 3 из 9» (`LessonBuilding.dc.html`, `LessonBuildFailed.dc.html`) | The Dockerfile of entry 35 as built has eight; gradus says «из 8», a departure of the comparison | entry 35; `internal/image/files/Dockerfile`; "The lesson with the IDE" |
@@ -1203,6 +1235,13 @@ entry 7 holds.
    never deleted.
    - What is left to decide: what each of the two does to the folder and its
      journal, or whether «Удалить» stays at all.
+   - Decided on 2026-12-14, entry 37 of
+     [docs/DECISIONS.md](../../docs/DECISIONS.md): «Удалить» stays and
+     erases the course's folder whole, its journal with it, after a dialog
+     that asks; «В архив» is not built. The menu «…» has that one item, on
+     every card of «Мои курсы», on the course's page and in its chat.
+   - Built on 2026-12-14, with the departures "«Мои курсы», with
+     courses" lists under "Built since".
 4. **A course whose goal is not confirmed.** It has no route and no lesson
    yet.
    - Decided on 2026-12-08, entry 28: it opens its chat, wherever it is
@@ -1298,7 +1337,9 @@ entry 7 holds.
       on 2026-12-09, entry 34, drawn and agreed by the owner the same day:
       "The finish";
     - the dialog with context added;
-    - the archive, the search and the sorting; «Настройки» is drawn since
+    - the search and the sorting — the archive is not built, entry 37 —;
+      the dialog that deletes a course, built with no board: "«Мои
+      курсы», with courses"; «Настройки» is drawn since
       2026-12-14 by the owner's remark, `Settings.dc.html`;
     - a load, an error and a failed call of the model;
     - a width below 1440 px;

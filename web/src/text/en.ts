@@ -59,6 +59,18 @@ export const en = {
             machine: 'The course and its environment run on your machine',
         },
     },
+    deletion: {
+        actions: (name: string) => `Actions with the course “${name}”`,
+        delete: 'Delete',
+        title: 'Delete the course?',
+        close: 'Close',
+        line: (name: string) =>
+            `The course “${name}” will be erased from the disk whole: the conversation with the tutor, the route and the code of the lessons. It cannot be brought back.`,
+        answering: 'The tutor is answering now: the answer will be interrupted.',
+        cancel: 'Cancel',
+        deleting: 'Deleting…',
+        failed: 'Could not delete the course. Try again.',
+    },
     kits: {
         title: 'Kits',
         line: 'A kit is a ready environment for a subject: its tools, its IDE and the tutor’s settings. The tutor builds a course for your goal on top of a kit.',

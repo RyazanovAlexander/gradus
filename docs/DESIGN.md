@@ -447,7 +447,9 @@ The agent loop is the only place where the model runs.
   model can later re-evaluate the whole history, which makes today's LLM
   mistakes reversible. A last line cut off by a crash is set aside, never
   cut away: gradus ends it and appends an entry of its own that names it
-  (entry 30).
+  (entry 30). «Удалить» erases a course's folder whole, with its journal,
+  after the learner confirms it: the end of the course, not an edit of its
+  journal (entry 37).
 - **The graph is a projection of the journal** (entry 32). The model does not
   return a new graph. It changes it by one tool, `change_route`, whose call
   adds, changes, removes nodes and marks them «со слов», with a reason; gradus
@@ -629,8 +631,10 @@ off; a done task moves to an archive under `docs/plan/`.
    «Наборы» is decided by entry 36, on 2026-12-13: a page of the kits
    built into the binary, each opening on a page of its own, `/kits/{id}`,
    with no button of a kit — the model chooses the kit —, built the same
-   day. Open are a course
-   deleted or archived, context, more than one kit, and what is not drawn.
+   day. A course is
+   deleted by entry 37, on 2026-12-14: its folder erased whole, after the
+   learner confirms it, and no archive. Open are context, more than one
+   kit, and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided
    otherwise on 2026-12-09: code-server in the browser, on the lesson's
    page, in a container of the course built on the learner's machine, which

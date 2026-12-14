@@ -6,7 +6,7 @@
 // route. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { type Course, CourseNotFound, type Entry, type Route, TutorBusy } from './api';
 import { CoursePage } from './CoursePage';
@@ -73,16 +73,26 @@ const renderPage = ({
     open = vi.fn(),
     ask = vi.fn(async () => asked),
     go = vi.fn(),
+    remove = vi.fn(async () => {}),
 }: {
     readCourse?: (id: string) => Promise<Course>;
     readRoute?: (id: string) => Promise<Route>;
     open?: (path: string) => void;
     ask?: (id: string) => Promise<Entry>;
     go?: (path: string) => void;
+    remove?: (id: string) => Promise<void>;
 } = {}) =>
     render(
         <Frame>
-            <CoursePage id={course.id} readCourse={readCourse} readRoute={readRoute} open={open} ask={ask} go={go} />
+            <CoursePage
+                id={course.id}
+                readCourse={readCourse}
+                readRoute={readRoute}
+                open={open}
+                ask={ask}
+                go={go}
+                remove={remove}
+            />
         </Frame>,
     );
 
@@ -129,6 +139,48 @@ describe('CoursePage in the browser', () => {
         expect(chat.getAttribute('href')).toBe(`/courses/${course.id}/chat`);
         expect(chat.getBoundingClientRect().height).toBe(44);
         expect(getComputedStyle(chat).color).toBe('rgb(242, 184, 102)');
+    });
+
+    it('has the menu of the course’s actions at the right of its name, which deletes it and leaves for the list', async () => {
+        const open = vi.fn();
+        const remove = vi.fn(async () => {});
+        renderPage({ open, remove });
+        const title = await screen.findByRole('heading', { level: 1, name: course.name });
+        const button = screen.getByRole('button', { name: `Действия с курсом «${course.name}»` });
+        // The line of the name keeps its height, the button at the column's right edge.
+        expect(title.getBoundingClientRect().height).toBe(40);
+        expect((title.parentElement as HTMLElement).getBoundingClientRect().height).toBe(40);
+        const column = document.querySelector('.course-column') as HTMLElement;
+        expect(button.getBoundingClientRect().right).toBe(column.getBoundingClientRect().right);
+
+        await userEvent.click(button);
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+        expect(remove).toHaveBeenCalledWith(course.id);
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith('/courses'));
+    });
+
+    it('leaves for the list when, read again as its window takes the focus back, the course is gone', async () => {
+        const open = vi.fn();
+        let gone: Error | null = null;
+        const readCourse = vi.fn(async () => {
+            if (gone !== null) {
+                throw gone;
+            }
+            return course;
+        });
+        renderPage({ open, readCourse });
+        await screen.findByRole('heading', { level: 1, name: course.name });
+
+        // A read that fails otherwise keeps the page.
+        gone = new Error('the network is down');
+        window.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => expect(readCourse).toHaveBeenCalledTimes(2));
+        expect(open).not.toHaveBeenCalled();
+
+        gone = new CourseNotFound('there is no such course');
+        window.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith('/courses'));
     });
 
     it('says that there is no lesson yet, and «Продолжить урок» asks the tutor for one and opens the lesson', async () => {

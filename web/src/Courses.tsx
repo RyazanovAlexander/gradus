@@ -5,8 +5,9 @@
 //
 // Where gradus departs from the mockup by the owner's decision (DECISIONS.md, entry 26): the button
 // of a new course leads to the start screen, whose request creates a course (entry 28), while there
-// is no dialog of a new course; there is no pinning, no search, no sorting and no menu of a course,
-// so the courses are one grid with no sections; a card's second line and its icon say where the
+// is no dialog of a new course; there is no pinning, no search and no sorting, so the courses are one
+// grid with no sections; every card has the menu of the course's actions the board draws on its
+// pinned card, with one item, which deletes the course (entry 37); a card's second line and its icon say where the
 // course is — the node of its open lesson, named as where the learner is, as the mockup has it;
 // between lessons, that the next lesson follows the route; its route before the first lesson, that
 // the learner has not begun yet; or its goal still settled in its chat, that the goal is being
@@ -19,7 +20,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import './theme.css';
 import './courses.css';
-import { type ListedCourse, listCourses } from './api';
+import { deleteCourse, type ListedCourse, listCourses } from './api';
+import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import { finishDay } from './finish';
 import { type Text, useText } from './i18n';
 import {
@@ -47,7 +49,13 @@ const pointsOf = (t: Text): [ReactNode, string][] => [
     [<MachinePointIcon key="machine" />, t.courses.points.machine],
 ];
 
-export function Courses({ readCourses = listCourses }: { readCourses?: ReadCourses }) {
+export function Courses({
+    readCourses = listCourses,
+    remove = deleteCourse,
+}: {
+    readCourses?: ReadCourses;
+    remove?: DeleteCourse;
+}) {
     const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
 
@@ -85,7 +93,20 @@ export function Courses({ readCourses = listCourses }: { readCourses?: ReadCours
                     <ul aria-label={t.courses.list} className="courses-grid">
                         {state.courses.map((course) => (
                             <li key={course.id}>
-                                <Card course={course} />
+                                <Card
+                                    course={course}
+                                    remove={remove}
+                                    deleted={() =>
+                                        setState((was) =>
+                                            was.kind === 'ready'
+                                                ? {
+                                                      kind: 'ready',
+                                                      courses: was.courses.filter((each) => each.id !== course.id),
+                                                  }
+                                                : was,
+                                        )
+                                    }
+                                />
                             </li>
                         ))}
                     </ul>
@@ -95,8 +116,11 @@ export function Courses({ readCourses = listCourses }: { readCourses?: ReadCours
     );
 }
 
-/** A course's card: its icon, its name and where it is, leading where the course opens. */
-function Card({ course }: { course: ListedCourse }) {
+/**
+ * A course's card: its icon, its name and where it is, leading where the course opens, and the menu of
+ * its actions, which deletes it; `deleted` drops the card.
+ */
+function Card({ course, remove, deleted }: { course: ListedCourse; remove: DeleteCourse; deleted: () => void }) {
     const t = useText();
     const line = course.broken
         ? t.courses.broken
@@ -110,15 +134,18 @@ function Card({ course }: { course: ListedCourse }) {
                 ? t.courses.notBegun
                 : t.courses.goalInChat;
     return (
-        <a className="courses-card" href={openingPath(course)}>
-            <span className={course.routed ? 'courses-mark courses-mark-routed' : 'courses-mark'}>
-                {course.routed ? <RoutedCourseIcon /> : <ChatCourseIcon />}
-            </span>
-            <span className="courses-card-text">
-                <span className="courses-card-name">{course.name}</span>
-                <span className="courses-card-line">{line}</span>
-            </span>
-        </a>
+        <div className="courses-card">
+            <a className="courses-card-link" href={openingPath(course)}>
+                <span className={course.routed ? 'courses-mark courses-mark-routed' : 'courses-mark'}>
+                    {course.routed ? <RoutedCourseIcon /> : <ChatCourseIcon />}
+                </span>
+                <span className="courses-card-text">
+                    <span className="courses-card-name">{course.name}</span>
+                    <span className="courses-card-line">{line}</span>
+                </span>
+            </a>
+            <CourseMenu id={course.id} name={course.name} deleted={deleted} remove={remove} />
+        </div>
     );
 }
 

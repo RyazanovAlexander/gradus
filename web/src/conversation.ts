@@ -188,6 +188,8 @@ export function reduce(state: Conversation, event: StreamEvent): Conversation {
             return { ...state, call: null };
         case 'closed':
             return { ...state, call: null, writing: null, preparing: false, checking: false };
+        case 'deleted':
+            return state;
     }
 }
 

@@ -92,3 +92,6 @@ function decoded(segment: string): string | null {
 export type Open = (path: string) => void;
 
 export const openPage: Open = (path) => window.location.assign(path);
+
+/** Goes to the page at the path in place of this one, which the browser's back no longer returns to. */
+export const replacePage: Open = (path) => window.location.replace(path);

@@ -86,6 +86,15 @@ const noRing = (seen) => ({
     css: 'input[type="text"] { outline: none !important; }',
 });
 
+/**
+ * The button of the menu of a course's actions, as draft/mockup/CourseList.dc.html draws it on its
+ * pinned card: gradus has it on every card of the list, beside the course's name on its page and at
+ * the end of its chat's header (DECISIONS.md, entry 37), where no other board draws it. A departure
+ * adds it to the mockup in a frame of its own, `margin` around it, as gradus holds it.
+ */
+const menuOfACourse = (margin = '0') =>
+    `<div style="position: relative; flex-shrink: 0; display: inline-flex; vertical-align: top; margin: ${margin}"><button type="button" aria-label="Действия с курсом" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #2F353E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: currentColor; stroke: none"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg></button></div>`;
+
 /** The item `label` of the rail under the pointer, and its tooltip shown. */
 function hover(label) {
     return async (page) => {
@@ -209,7 +218,8 @@ async function converse(page, url) {
  * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
  * conversation is taller than the mockup's window, and gradus follows it to its end, the newest
  * message in sight and the field under it: a step scrolls the mockup there too. The button that
- * sends is muted while the field is empty, as the one that starts the course is.
+ * sends is muted while the field is empty, as the one that starts the course is. The menu of the
+ * course's actions ends the header (entry 37): a step.
  */
 export const CHAT = {
     name: 'the chat',
@@ -284,6 +294,22 @@ export const CHAT = {
             name: '«Отправить» muted, not amber, while the field is empty',
             seen: 'the conversation',
             css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
+        },
+        {
+            name: 'the menu of the course’s actions at the header’s end',
+            seen: 'the conversation',
+            step: async (page, menu) => {
+                await page.locator('header').evaluate((header, markup) => {
+                    header.style.display = 'flex';
+                    header.style.alignItems = 'center';
+                    header.style.gap = '16px';
+                    const title = header.querySelector('h1');
+                    title.style.flexGrow = '1';
+                    title.style.minWidth = '0';
+                    header.insertAdjacentHTML('beforeend', markup);
+                }, menu);
+            },
+            arg: menuOfACourse('-10px 0'),
         },
         noRing('a message typed'),
     ],
@@ -365,6 +391,7 @@ const say = (selector, text) => async (page) => {
  *
  * Its departures (DECISIONS.md, entries 26 and 32), each a step over the mockup: the course's name
  * the subject of the goal; the goal its why as it is; the link to the chat with the tutor under it.
+ * The menu of the course's actions at the right of its name (entry 37).
  * The route — the legend, the graph in rows with its tracks, and the finish with the abilities of
  * the goal — the board draws as gradus does, since the owner's remark of 2026-12-13.
  */
@@ -425,6 +452,23 @@ function pageDepartures(seen, finished = false) {
                     goal.after(link);
                 });
             },
+        },
+        // Last: the steps before find the goal right after the name.
+        {
+            name: 'the menu of the course’s actions at the right of its name',
+            seen,
+            step: async (page, menu) => {
+                await page.locator('main h1').evaluate((title, markup) => {
+                    const line = document.createElement('div');
+                    line.style.cssText = 'display: flex; align-items: center; gap: 16px';
+                    title.before(line);
+                    line.append(title);
+                    title.style.flexGrow = '1';
+                    title.style.minWidth = '0';
+                    line.insertAdjacentHTML('beforeend', markup);
+                }, menu);
+            },
+            arg: menuOfACourse('-2px 0'),
         },
     ];
     const drawn = ['«Чат с тьютором» under the goal'];
@@ -496,7 +540,8 @@ const PROFILING = 'Научи меня профилировать и ускор�
  * listed first.
  *
  * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: no search and
- * no sorting; one grid of cards, with no sections, no pinning and no menu of a course; the two
+ * no sorting; one grid of cards, with no sections and no pinning, each card with the button of the
+ * menu of the course's actions the board draws on its pinned card, the menu closed (entry 37); the two
  * courses the comparison makes, not the mockup's three; their names the subject of the goal and the
  * request (entry 28). The course with a route has its lesson open, so its second line is the
  * mockup's, the node where the learner is.
@@ -529,29 +574,37 @@ export const COURSES = {
             css: 'button[aria-label="Поиск по курсам"], button[aria-label="Сортировка"] { display: none !important; }',
         },
         {
-            name: 'one grid of cards, with no sections, no pinning and no menu',
+            name: 'one grid of cards, with no sections and no pinning, each with the menu of the course’s actions',
             seen: 'the list',
-            step: async (page) => {
-                await page.locator('main').evaluate((main) => {
+            step: async (page, menu) => {
+                await page.locator('main').evaluate((main, markup) => {
                     const [pinned, rest] = main.querySelectorAll('section');
                     const grid = pinned.querySelector('div');
-                    const card = rest.querySelector('a');
-                    // The pinned card is its link alone, drawn as any other card.
+                    // The pinned card keeps its button of the menu, the menu closed, and has no pin:
+                    // every card is drawn so (DECISIONS.md, entry 37).
                     const held = grid.firstElementChild;
                     const link = held.querySelector('a');
-                    link.style.cssText = card.style.cssText;
-                    held.replaceWith(link);
-                    grid.append(...rest.querySelectorAll('a'));
+                    held.replaceChildren(link);
+                    held.insertAdjacentHTML('beforeend', markup);
+                    for (const other of rest.querySelectorAll('a')) {
+                        const card = held.cloneNode(false);
+                        other.style.cssText = link.style.cssText;
+                        card.append(other);
+                        card.insertAdjacentHTML('beforeend', markup);
+                        grid.append(card);
+                    }
                     rest.remove();
                     pinned.querySelector('h2').remove();
-                });
+                }, menu);
             },
+            arg: menuOfACourse(),
         },
         {
             name: 'the two courses the comparison makes, not the mockup’s three',
             seen: 'the list',
             step: async (page) => {
-                await page.getByRole('link', { name: /Go с нуля/ }).evaluate((card) => card.remove());
+                // The card, its link and its menu.
+                await page.getByRole('link', { name: /Go с нуля/ }).evaluate((link) => link.parentElement.remove());
             },
         },
         {

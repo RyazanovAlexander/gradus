@@ -410,8 +410,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     }
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
-    assert.equal(steps(CHAT.departures).length, 3);
-    assert.equal(steps(PAGE.departures).length, 3);
+    assert.equal(steps(CHAT.departures).length, 4);
+    assert.equal(steps(PAGE.departures).length, 4);
     assert.equal(steps(LESSON.departures).length, 2);
     assert.equal(steps(NO_IMAGE.departures).length, 1);
     assert.equal(steps(BUILDING.departures).length, 2);
@@ -419,7 +419,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
-    assert.equal(steps(FINISH_PAGE.departures).length, 5);
+    assert.equal(steps(FINISH_PAGE.departures).length, 6);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {

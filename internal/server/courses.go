@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,7 +9,9 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -72,6 +75,9 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang 
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu, ide, lang)
+	})
+	mux.HandleFunc("DELETE /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
+		deleteCourse(w, r, tu, ide)
 	})
 	routeCourse(mux, page, tu)
 }
@@ -248,6 +254,27 @@ func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq
 	writeJSON(w, http.StatusCreated, entry)
 }
 
+// deleteTimeout is how long a deletion waits for the removal of the course's container: longer than
+// a removal's own time, after which docker is interrupted and then killed.
+const deleteTimeout = 30 * time.Second
+
+// deleteCourse deletes the course (DECISIONS.md, entry 37) — the button of the dialog that deletes
+// it —: the call of the model under way interrupted, the course's container removed and its folder
+// erased whole, and answers 204. A course that is not there is 404, and once gradus stops, 503. The
+// request has no body: a page of another site cannot send DELETE without a preflight this server
+// never allows, and CrossOriginProtection refuses what a browser marks as another site's besides.
+func deleteCourse(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
+	id := r.PathValue("id")
+	// A page closed while the deletion runs does not stop it half-way.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), deleteTimeout)
+	defer cancel()
+	if err := tu.Delete(id, func() error { return ide.Remove(ctx, id) }); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
 // answers why not and returns false; a body larger than maxBody is refused with tooLong. A body
 // that is not JSON is refused before it is read: a page of another site can send a form or text
@@ -298,7 +325,7 @@ func fail(w http.ResponseWriter, err error) {
 		}
 	}
 	switch {
-	case errors.Is(err, course.ErrNotFound):
+	case errors.Is(err, course.ErrNotFound), errors.Is(err, container.ErrDeleted):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft),

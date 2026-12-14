@@ -8,7 +8,9 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`), lists, creates and reads the courses, takes the
+from the binary (`just run`), lists, creates, reads and deletes the
+courses — a deletion interrupts the call of the model, removes the
+course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
 kits built into the binary at `/api/kits` and their pages at `/kits`, and
@@ -63,7 +65,8 @@ the server gives at `/api/environment`; `internal/container` the container
 of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
-open and no command runs and when gradus stops —, the bridge of
+open and no command runs, when the course is deleted and when gradus
+stops —, the bridge of
 `/ide/{id}/` to code-server in it, the model's commands in it, the theme of its
 IDE and the show of a file of the lesson in its IDE, by the socket of code-server's CLI, all by
 `docker exec`.
@@ -95,7 +98,9 @@ the learner's action; and a panel that hides, with the lesson's tasks, their
 steps marked as the tutor's verdict says and «Проверить» under them, and the
 chat from the lesson on; in all of it the tutor's code that names a file of
 the lesson is a link that shows the file in the IDE;
-«Мои курсы», the list of the courses, and with none what a course is; and
+«Мои курсы», the list of the courses, and with none what a course is,
+each card with a menu «…» whose one item deletes the course after a
+dialog, as the same menu does on the course's page and in its chat; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
 kit, with its environment drawn as a diagram of layers — the frames of the
 machine, Docker and the course's container, the steps of its image on
@@ -165,6 +170,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   on a timer.
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
+  Deleting a course, which erases its folder whole after the learner
+  confirms it, is the end of the course, not an edit of its journal (entry
+  37).
 - **Keep the execution boundary.** Commands the model runs must come from the
   teacher's allowlist; `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no

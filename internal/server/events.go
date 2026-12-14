@@ -55,6 +55,8 @@ type (
 //     comes, then each new one, at most once in minInterval (watchIDE). It is here, not in a stream
 //     of its own, since a browser keeps six connections to an origin, and the IDE in its frame
 //     needs its own.
+//   - deleted — {}: the course is deleted (DECISIONS.md, entry 37); the stream ends after it, and the
+//     page leaves the course.
 //
 // Each stream is a page of the course that is open, which keeps the course's container: once none
 // has been for its grace, the container stops (container.Manager.Hold). The stream outlives the
@@ -105,6 +107,10 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 				return
 			}
 			err = stream.event(event)
+			if _, deleted := event.(tutor.Deleted); deleted && err == nil {
+				_ = stream.flush()
+				return
+			}
 		case state := <-ideStates:
 			err = stream.send("ide", "", state)
 		case <-ticker.C:
@@ -139,6 +145,8 @@ func (s *eventStream) event(event tutor.Event) error {
 		return s.send("partial", "", textData(e))
 	case tutor.Quota:
 		return s.send("quota", "", quota(e.Quota))
+	case tutor.Deleted:
+		return s.send("deleted", "", struct{}{})
 	}
 	return fmt.Errorf("an event the stream does not know: %T", event)
 }

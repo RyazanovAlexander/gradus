@@ -12,6 +12,7 @@ import {
     confirmFinish,
     confirmGoal,
     createCourse,
+    deleteCourse,
     getCourse,
     getEnvironment,
     getKit,
@@ -406,6 +407,13 @@ describe('watchCourse', () => {
         expect(events).toEqual([]);
     });
 
+    it('says that the course is deleted, and closes the stream, which the browser would open again', () => {
+        const { source, events } = watching();
+        source.emit('deleted', {});
+        expect(events).toEqual([{ kind: 'deleted' }]);
+        expect(source.closed).toBe(true);
+    });
+
     it('says whether a broken stream is opened again or broken for good, and stops', () => {
         const { source, events, stop } = watching();
         source.emit('error');
@@ -415,6 +423,27 @@ describe('watchCourse', () => {
         expect(source.closed).toBe(false);
         stop();
         expect(source.closed).toBe(true);
+    });
+});
+
+describe('deleteCourse', () => {
+    it('sends DELETE for the course, and says a course that is not there or a failure', async () => {
+        const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+        vi.stubGlobal('fetch', fetch);
+        await expect(deleteCourse('../x')).resolves.toBeUndefined();
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx', { method: 'DELETE' });
+
+        answer(404, { error: 'there is no such course' });
+        await expect(deleteCourse('x')).rejects.toEqual(new CourseNotFound('there is no such course'));
+        answer(500, { error: 'erase the course folder: permission denied' });
+        const failed = deleteCourse('x');
+        await expect(failed).rejects.toBeInstanceOf(ServerError);
+        await expect(failed).rejects.toMatchObject({
+            status: 500,
+            message: 'erase the course folder: permission denied',
+        });
+        answer(503, 'not JSON');
+        await expect(deleteCourse('x')).rejects.toMatchObject({ status: 503, message: 'the server answered 503' });
     });
 });
 

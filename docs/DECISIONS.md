@@ -35,9 +35,9 @@ entry 13 off; entry 34 holds the finish — proposed by the model, confirmed
 by the learner, blocked by no state of the nodes —, which decides entry 22.
 Entry 36, accepted on 2026-12-13, takes in entry 8 for the catalogue of
 kits: «Наборы» as a page that only shows the kits built into the binary,
-with no button of a kit. Still in
-question: entry 8, for the clone of a repository, and what deleting or
-archiving a course does to its journal (entries 12 and 28).
+with no button of a kit. Entry 37, accepted on 2026-12-14, decides what
+deleting a course does to its folder and its journal, and drops the
+archive. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -1946,7 +1946,8 @@ a route opens its page, wherever it is opened from.
 
 **Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
 dialog, which the mockup marks optional, is left empty. What «В архив» and
-«Удалить» do to a course's folder. The way from a course's page back to its
+«Удалить» do to a course's folder: decided by entry 37, on 2026-12-14 — «Удалить»
+erases it whole, and there is no archive. The way from a course's page back to its
 chat. The button «Новый
 курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
 held it, Proposed; entry 32 accepts it.
@@ -2296,7 +2297,8 @@ written into the journal later without a change of the format.
 - **Appending.** The journal is made only where there is none, so a second
   creation never cuts it short; an entry is written at its end in one write
   and on the disk before gradus goes on. Nothing in gradus can rewrite or
-  delete an entry.
+  delete an entry. Deleting a course, its folder whole with its journal, is
+  the end of the course, not an edit of its journal (entry 37).
 - **Reading is strict.** A line that is not a whole entry, numbered next,
   of a known author, fails the read with its number: what follows it could
   not be trusted to be what happened.
@@ -5162,3 +5164,98 @@ registry of kits and how the model chooses one
 which stays open); a dev container as the format of a kit's environment —
 it stays a Dockerfile in the binary (entry 35); a build of the image from
 the kit's page. The words and the look of the two pages are the boards'.
+
+## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
+
+Decided by the owner on 2026-12-14: a course stayed in «Мои курсы» for
+good, and its folder could be removed only by hand. The owner decided that
+the action erases the course's folder whole and that «В архив» of the
+mockup is not built; how it acts while the tutor answers, where it stands
+and how it asks, the owner chose the same day from the options of the plan.
+It decides what entry 28 left open and closes
+[draft/mockup/README.md](../draft/mockup/README.md), "What is open", 3.
+
+**Decision.**
+
+- **«Удалить» erases the course's folder from the disk, whole**: its
+  `state/` with the journal, and its `workspace/` with the code of its
+  lessons. Nothing is moved, copied or kept, and it cannot be undone.
+- **It asks first**, in a dialog over the dimmed page, drawn after the
+  dialog «Новый курс» of the mockup: the course's name, that it is erased
+  from the disk whole — the conversation with the tutor, the route and the
+  code of the lessons — and cannot be brought back; while the tutor
+  answers, that the answer is interrupted. «Отмена», the cross and Escape
+  touch nothing; «Удалить» is filled with the colour of «Удалить» of the
+  mockup's "The look".
+- **Where.** A button «…» on every course's card on «Мои курсы», shown
+  always, as the board draws it on the pinned card; the same button beside
+  the course's name on its page and in the head of its chat. Its menu has
+  one item, «Удалить». A course whose goal is not confirmed opens its chat
+  alone (entry 28), and is deleted there too.
+- **While a call of the model runs** — the tutor answers, checks a lesson
+  after «Проверить», or runs a command in the container, which the model
+  does only within a call —, the deletion interrupts it: the call is
+  cancelled, and gradus waits for its end and writes nothing of it.
+- **What gradus does, in order**: from the start of the deletion, it
+  refuses what would write into the course — a message, an answer, an
+  action — as it refuses a course that is not there; it interrupts the call
+  under way; it removes the course's container, whatever pages of the
+  course are open, and starts none for it again — a page or a command that
+  asked before the deletion does not raise it on a folder being erased —;
+  then it erases the folder, that course's alone, inside the folder of
+  courses, the id checked by its shape (entry 30): `workspace/` first and
+  the journal last. The Docker volume of the toolchain's cache, which every
+  course shares, stays (entry 35). The server's request is `DELETE
+  /api/courses/{id}`: 204, or 404 for a course that is not there; it goes
+  on to its end if the page that asked is closed meanwhile.
+- **A deletion that fails.** One whose container was not removed gives the
+  course back as it was: nothing is erased yet. One whose erasure failed
+  leaves the course refused, since part of it may be gone, most likely
+  still listed with its journal; the dialog says that it failed, and the
+  deletion may be asked again.
+- **The pages.** The page the deletion was asked from goes to «Мои
+  курсы», and on «Мои курсы» the card goes. The course's stream says the
+  course is deleted, and its chat and its lesson, open elsewhere, go to
+  «Мои курсы» — one whose stream was away then, once its stream is refused
+  and the course found gone —; the course's page, which holds no stream
+  — a stream holds the course's container —, goes there once it reads the
+  course again, as its window comes back into focus.
+- **The journal is still append-only.** That rule is about the entries of
+  a course that is: none is rewritten or deleted while the course lives.
+  Deleting the course is its end; its journal goes with its folder, whole,
+  and no journal that stays loses an entry.
+
+**Why.**
+
+- Erasing is what the learner asks for: the course is theirs, on their
+  machine, and its folder takes room that a hidden or moved folder would
+  still take. The dialog is the step back that the action itself does not
+  have.
+- Interrupting rather than refusing or waiting: the learner has confirmed
+  the deletion, and the answer of a call has nowhere to go once its course
+  is erased; a check of a lesson may run for minutes.
+- The container goes before the folder: it has `workspace/` mounted, and a
+  command in it would write into a folder being erased.
+- The button shown always: a menu that appears on hover is hidden on a
+  touch screen and harder to reach from the keyboard, and the board draws
+  it shown.
+
+**Rejected.**
+
+- **A bin of gradus's own**, the folder moved there: the disk is not
+  freed, and the course comes back only by hand.
+- **«В архив», an archive in place of deletion**, the course hidden from
+  the list and its folder kept: the owner closed the question without an
+  archive.
+- **Refusing the deletion while a call runs**, as a message is refused,
+  **or waiting for the call to end**: see "Why".
+- **Deleting from «Мои курсы» alone**: a course whose goal is not
+  confirmed has only its chat, where a wrong start is seen.
+- **The button «…» shown on hover**: see "Why".
+- **The mockup's menu of five items** — «Открыть в новой вкладке»,
+  «Открепить», «Настройки», «В архив», «Удалить»: the pinning, the
+  settings of a course and the archive are not built, and a new tab is the
+  browser's.
+- **A stream held by the course's page**, so that it left at once on a
+  deletion elsewhere: the stream holds the course's container, which the
+  page of a course does not need.

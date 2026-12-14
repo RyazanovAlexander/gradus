@@ -94,6 +94,9 @@ const logLines = 100
 // ErrStopping is a start refused because gradus stops.
 var ErrStopping = errors.New("gradus is stopping")
 
+// ErrDeleted is a start, or a command, refused because the course is deleted (Remove).
+var ErrDeleted = errors.New("the course is deleted")
+
 // courseID is the shape of a course's id the names of containers are made of (package course).
 var courseID = regexp.MustCompile(`^[0-9a-z-]+$`)
 
@@ -150,6 +153,9 @@ type Manager struct {
 	// closed is set when gradus stops: nothing is started after it.
 	closed  bool
 	courses map[string]*course
+	// deleted are the courses deleted while gradus runs (Remove): none of their containers starts
+	// again. An id is never reused, and a deletion keeps one id.
+	deleted map[string]struct{}
 	// running counts the goroutines of the manager — a start, the wait for a container's end, a
 	// removal, a relay —, which Wait waits for. Each is added under mu while closed is not set.
 	running sync.WaitGroup
@@ -185,8 +191,9 @@ type box struct {
 	cancel context.CancelFunc
 	// transport is the HTTP client of the bridge, which keeps the relays it opened.
 	transport *http.Transport
-	// gone is closed once the container is removed.
-	gone chan struct{}
+	// gone is closed once the container is removed, or its removal has failed: removeErr says which.
+	gone      chan struct{}
+	removeErr error
 	// paintMu holds one write of the IDE's theme at a time; painted is the theme last written, "" for
 	// the image's own (theme.go).
 	paintMu sync.Mutex
@@ -213,6 +220,7 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		ctx:     ctx,
 		cleaned: make(chan struct{}),
 		courses: map[string]*course{},
+		deleted: map[string]struct{}{},
 	}
 	m.dial = m.relay
 	m.running.Add(2)
@@ -340,6 +348,10 @@ func (m *Manager) Start(ctx context.Context, id, folder string) (image.State, er
 	if m.ending() {
 		return image.State{}, ErrStopping
 	}
+	// The course may have been deleted while Docker was asked.
+	if _, gone := m.deleted[id]; gone {
+		return image.State{}, ErrDeleted
+	}
 	c := m.course(id)
 	// Another start may have begun while Docker was asked.
 	if c.box != nil && c.box.state.State != Crashed {
@@ -377,6 +389,9 @@ func (m *Manager) current(id string) (image.State, bool, error) {
 	defer m.mu.Unlock()
 	if m.ending() {
 		return image.State{}, false, ErrStopping
+	}
+	if _, gone := m.deleted[id]; gone {
+		return image.State{}, false, ErrDeleted
 	}
 	if c, ok := m.courses[id]; ok && c.box != nil && c.box.state.State != Crashed {
 		return c.box.state, true, nil
@@ -620,7 +635,8 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 	m.mu.Unlock()
 	b.cancel()
 	if created {
-		m.remove(b.name)
+		// Written before gone is closed, and read once it is (Remove).
+		b.removeErr = m.remove(b.name)
 	}
 	b.transport.CloseIdleConnections()
 	close(b.gone)
@@ -635,11 +651,16 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 
 // remove removes the container by force — code-server keeps nothing to save: the lesson's code is
 // in workspace/, written by the editor as it goes —, in removeTimeout, gradus's context ended by
-// then perhaps.
-func (m *Manager) remove(name string) {
+// then perhaps. It says why the container may still be there: a container that is not there is
+// removed.
+func (m *Manager) remove(name string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.ctx), removeTimeout)
 	defer cancel()
-	_, _ = m.cli.Run(ctx, "rm", "--force", name)
+	_, err := m.cli.Run(ctx, "rm", "--force", name)
+	if failed := new(docker.Error); errors.As(err, &failed) && strings.Contains(failed.Stderr, "No such container") {
+		return nil
+	}
+	return err
 }
 
 // stop stops the course's container on purpose, whatever its state. One whose `docker run` has
@@ -656,7 +677,63 @@ func (m *Manager) stop(c *course, b *box) {
 		m.end(c, b, nil)
 		return
 	}
-	m.remove(b.name)
+	_ = m.remove(b.name)
+}
+
+// Remove removes the container of the course with the id, which is being deleted (DECISIONS.md,
+// entry 37): now, whatever page of the course is open or command runs in it, and it waits until the
+// container is removed — and the one a stop left before it, if any —, or until ctx ends. No
+// container of the course starts after it: a start, or a command, is ErrDeleted. A removal that
+// failed, or was not waited for to its end, says so, and the course may start a container again:
+// it is not deleted. A course with no container asks Docker nothing.
+func (m *Manager) Remove(ctx context.Context, id string) error {
+	m.mu.Lock()
+	m.deleted[id] = struct{}{}
+	c := m.course(id)
+	var left []*box
+	if c.leaving != nil {
+		left = append(left, c.leaving)
+	}
+	b := c.box
+	if b != nil {
+		left = append(left, b)
+		c.box = nil
+		// One that crashed is removed already, or is being removed by the one that ended it.
+		if !b.ended {
+			c.leaving = b
+			// The stop runs on its own, so that ctx bounds the wait for it. Once gradus stops, Wait
+			// waits for its own stop of every container, not for this one.
+			counted := !m.closed
+			if counted {
+				m.running.Add(1)
+			}
+			go func() {
+				if counted {
+					defer m.running.Done()
+				}
+				m.stop(c, b)
+			}()
+		}
+	}
+	c.notify()
+	m.forget(c)
+	m.mu.Unlock()
+	for _, each := range left {
+		var err error
+		select {
+		case <-each.gone:
+			err = each.removeErr
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
+		if err != nil {
+			m.mu.Lock()
+			delete(m.deleted, id)
+			m.mu.Unlock()
+			return fmt.Errorf("the container of the course was not removed: %w", err)
+		}
+	}
+	return nil
 }
 
 // Hold says that a page of the course is open, or a command of the model runs in its container

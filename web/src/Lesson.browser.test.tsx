@@ -115,6 +115,7 @@ const renderLesson = ({
     send = vi.fn(),
     readPaths = vi.fn(async () => []),
     showIn = vi.fn(async () => 'ide'),
+    leave = vi.fn(),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
@@ -127,6 +128,7 @@ const renderLesson = ({
     send?: (id: string, text: string) => Promise<Entry>;
     readPaths?: (id: string) => Promise<string[]>;
     showIn?: (id: string, path: string) => Promise<string>;
+    leave?: (path: string) => void;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -144,6 +146,7 @@ const renderLesson = ({
                 send={send}
                 readPaths={readPaths}
                 showIn={showIn}
+                leave={leave}
             />
         </Frame>,
     );
@@ -985,5 +988,15 @@ describe('Lesson in English', () => {
         await screen.findByRole('region', { name: 'The lesson is not open' });
         expect(screen.getByRole('button', { name: 'Continue the lesson' })).not.toBeNull();
         noRussianWords();
+    });
+});
+
+describe('Lesson and the deletion of the course', () => {
+    it('leaves for the list once its stream says that the course is deleted', async () => {
+        const leave = vi.fn();
+        const s = await opened({ leave });
+        expect(leave).not.toHaveBeenCalled();
+        await s.give({ kind: 'deleted' });
+        expect(leave).toHaveBeenCalledWith('/courses');
     });
 });
