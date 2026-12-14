@@ -29,8 +29,13 @@ const NAMES = new Map<string, Language>([
 /** What TanStack Markdown calls the language of a block that names none. */
 const NONE = 'plaintext';
 
-/** Go: a declaration at the head of a line, or a short one, a name, a space and :=. */
-const GO = /^\s*(?:package\s+\w|import\s*[("]|func[\s(]|(?:type|var|const)\s*(?:\(|\w+\s+[\w*[(=]))|\w\s+:=\s/m;
+/**
+ * Go: a declaration at the head of a line, or a short one, a name, a space and :=. Two expressions,
+ * neither of whose runs of blanks crosses a line, so that each takes a time in line with the text.
+ */
+const GO_DECLARATION =
+    /^[ \t]*(?:package[ \t]+\w|import[ \t]*[("]|func[ \t(]|(?:type|var|const)[ \t]*(?:\(|\w+[ \t]+[\w*[(=]))/m;
+const GO_SHORT = /\w[ \t]+:=[ \t\n]/;
 const COMMAND = /^(?:go|git|cd|ls|cat|curl|docker|make|export|echo|mkdir|rm|cp|mv)(?:\s|$)/;
 
 /** The language the block of `code` is highlighted in, from the name its fence gave, `lang`. */
@@ -39,7 +44,7 @@ export function languageOf(lang: string, code: string): Language {
     if (named !== NONE) {
         return NAMES.get(named) ?? null;
     }
-    if (GO.test(code)) {
+    if (GO_DECLARATION.test(code) || GO_SHORT.test(code)) {
         return 'go';
     }
     const first = code.split('\n').find((line) => line.trim() !== '');

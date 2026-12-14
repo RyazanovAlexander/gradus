@@ -5,9 +5,18 @@
 // command that names one, `go tool pprof cpu.out`, is no path. A path that climbs out, an absolute
 // one, or one with a backslash or a space is none either.
 
+/** The text with the slashes at its end let go: a loop, where an expression would go back over a long run of them. */
+function withoutTrailingSlashes(text: string): string {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === '/') {
+        end--;
+    }
+    return text.slice(0, end);
+}
+
 /** The path of the workspace the code's text names, counted from it, or null for none. */
 export function pathOf(text: string, dir: string | null, known: ReadonlySet<string>): string | null {
-    const name = text.trim().replace(/\/+$/, '');
+    const name = withoutTrailingSlashes(text.trim());
     if (
         name === '' ||
         name.startsWith('/') ||
@@ -16,7 +25,7 @@ export function pathOf(text: string, dir: string | null, known: ReadonlySet<stri
     ) {
         return null;
     }
-    const inLesson = dir === null || dir === '' ? null : `${dir.replace(/\/+$/, '')}/${name}`;
+    const inLesson = dir === null || dir === '' ? null : `${withoutTrailingSlashes(dir)}/${name}`;
     if (inLesson !== null && known.has(inLesson)) {
         return inLesson;
     }

@@ -52,6 +52,14 @@ describe('languageOf', () => {
         expect(languageOf('plaintext', 'CFLAGS:=-O2')).toBeNull();
         expect(languageOf('plaintext', '')).toBeNull();
     });
+
+    it('guesses in a time in line with the block, however many blank lines and blanks it holds', () => {
+        const started = performance.now();
+        expect(languageOf('plaintext', `${'\n'.repeat(50_000)}x`)).toBeNull();
+        expect(languageOf('plaintext', `x${' '.repeat(50_000)}y`)).toBeNull();
+        expect(languageOf('plaintext', `${'\n'.repeat(50_000)}func main() {}`)).toBe('go');
+        expect(performance.now() - started).toBeLessThan(200);
+    });
 });
 
 describe('tokensOf', () => {

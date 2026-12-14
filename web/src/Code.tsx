@@ -111,7 +111,7 @@ export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setSaid('none'), SAID_FOR);
     };
-    const copy = () => {
+    const copy = async () => {
         const pre = block.current;
         if (pre === null) {
             return;
@@ -128,8 +128,10 @@ export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
             selection?.addRange(range);
             say('selected');
         };
+        // With no clipboard, as on a page not served securely, there is no navigator.clipboard at all.
         try {
-            navigator.clipboard.writeText(pre.textContent ?? '').then(() => say('copied'), select);
+            await navigator.clipboard.writeText(pre.textContent ?? '');
+            say('copied');
         } catch {
             select();
         }

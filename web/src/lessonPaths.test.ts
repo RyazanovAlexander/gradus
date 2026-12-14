@@ -24,6 +24,16 @@ describe('pathOf', () => {
         expect(pathOf('01-pprof-cpu/', '01-pprof-cpu', new Set(['01-pprof-cpu']))).toBe('01-pprof-cpu');
     });
 
+    it('lets the slashes at the end go, of the text and of the lesson’s folder, in a time in line with them', () => {
+        const folders = new Set([...before, '01-pprof-cpu/data']);
+        expect(pathOf('data///', '01-pprof-cpu//', folders)).toBe('01-pprof-cpu/data');
+        const started = performance.now();
+        const slashes = '/'.repeat(50_000);
+        expect(pathOf(`a${slashes}b`, `x${slashes}y`, before)).toBeNull();
+        expect(pathOf('NOTES.md', `01-pprof-cpu${slashes}`, before)).toBe('01-pprof-cpu/NOTES.md');
+        expect(performance.now() - started).toBeLessThan(200);
+    });
+
     it('guesses nothing from the look of the text', () => {
         for (const text of [
             'wordfreq',
