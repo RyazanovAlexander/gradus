@@ -14,6 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -136,7 +137,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	// Once it is: change_route too, the teacher's part for the route and the subject's, and the
 	// route as it stands after the conversation, gradus's.
 	building := requests[1]
-	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+teacher.Go {
+	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+teacher.Go {
 		t.Errorf("the call on the goal confirmed was given %v, %q", toolNames(building.Tools), building.System)
 	}
 	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open."+noFinish {

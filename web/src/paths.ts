@@ -17,6 +17,15 @@ export const chatPath = (id: string) => `${coursePath(id)}/chat`;
 /** The lesson of the course with the id: the screen of its open lesson. */
 export const lessonPath = (id: string) => `${coursePath(id)}/lesson`;
 
+/** The lesson of the course with the id, on the page of its lesson the call of show_page numbered seq made. */
+export const lessonPagePath = (id: string, seq: number) => `${lessonPath(id)}?page=${seq}`;
+
+/**
+ * The page of a lesson the call of show_page numbered seq made, as gradus serves it in its sandbox
+ * (DECISIONS.md, entry 24, "the page of a lesson").
+ */
+export const pagePath = (id: string, seq: number) => `/pages/${encodeURIComponent(id)}/${seq}`;
+
 /** The kits built into gradus. */
 export const kitsPath = '/kits';
 

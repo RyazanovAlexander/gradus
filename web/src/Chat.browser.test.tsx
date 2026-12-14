@@ -775,6 +775,83 @@ describe('Chat and the lessons', () => {
         expect(within(card).queryByRole('button')).toBeNull();
     });
 
+    it('draws a page of the lesson as a card that opens it: on the lesson’s screen while the lesson is open, else in a tab', async () => {
+        const page: Entry[] = [
+            entry(
+                10,
+                'call.tool',
+                { call: 6, name: 'show_page', input: { title: 'Две горутины', html: '<p>шаг</p>' } },
+                'model',
+            ),
+            entry(11, 'call.result', {
+                call: 6,
+                tool: 10,
+                text: 'The page is shown in the lesson in the folder "lessons/01": the learner opens «Две горутины».',
+                failed: false,
+            }),
+            entry(12, 'call.ended', { call: 6, outcome: 'answered' }),
+        ];
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, ...page);
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Страница урока' });
+        expect(within(card).getByText('Страница урока', { selector: 'div' })).not.toBeNull();
+        expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Две горутины');
+        const open = await within(card).findByRole('link', { name: 'Открыть' });
+        await vi.waitFor(() => expect(open.getAttribute('href')).toBe(`/courses/${course.id}/lesson?page=10`));
+        expect(open.getAttribute('target')).toBeNull();
+        expect(getComputedStyle(card).paddingTop).toBe('16px');
+        expect(getComputedStyle(open).borderTopColor).toBe('rgb(74, 82, 94)');
+        cleanup();
+
+        // The lesson closed since: the page in a tab of its own, which gradus's sandbox holds.
+        const t = stream();
+        renderChat({
+            watch: t.watch,
+            readRoute: async () => ({ goal: null, nodes, lesson: null, begun: true, finish: null, proposals: [] }),
+        });
+        await vi.waitFor(() => expect(t.watch).toHaveBeenCalled());
+        await t.entries(...opening, ...page);
+        const closed = await screen.findByRole('link', { name: 'Открыть' });
+        expect(closed.getAttribute('href')).toBe(`/pages/${course.id}/10`);
+        expect([closed.getAttribute('target'), closed.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+        cleanup();
+
+        // The route not read yet: the lesson may be open, and the card leads to the lesson's screen, not a tab.
+        const u = stream();
+        renderChat({ watch: u.watch, readRoute: () => new Promise<Route>(() => {}) });
+        await vi.waitFor(() => expect(u.watch).toHaveBeenCalled());
+        await u.entries(...opening, ...page);
+        const unread = await screen.findByRole('link', { name: 'Открыть' });
+        expect(unread.getAttribute('href')).toBe(`/courses/${course.id}/lesson?page=10`);
+        expect(unread.getAttribute('target')).toBeNull();
+    });
+
+    it('opens the page that took a card’s place, sent again under its title', async () => {
+        const shown = (seq: number, html: string): Entry[] => [
+            entry(seq, 'call.tool', { call: 6, name: 'show_page', input: { title: 'Канал', html } }, 'model'),
+            entry(seq + 1, 'call.result', {
+                call: 6,
+                tool: seq,
+                text: 'The page is shown in the lesson in the folder "lessons/01": …',
+                failed: false,
+            }),
+        ];
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, ...shown(10, '<p>с ошибкой</p>'), ...shown(12, '<p>исправлено</p>'));
+        await s.entries(entry(14, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const links = await screen.findAllByRole('link', { name: 'Открыть' });
+        expect(links.map((link) => link.getAttribute('href'))).toEqual([
+            `/courses/${course.id}/lesson?page=12`,
+            `/courses/${course.id}/lesson?page=12`,
+        ]);
+    });
+
     it('opens «Проверить» and «Пропустить» once the call ended, drawn as the mockup draws them', async () => {
         const s = stream();
         renderChat({ watch: s.watch, readRoute: async () => openOn(8) });

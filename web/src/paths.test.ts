@@ -8,8 +8,10 @@ import {
     coursesPath,
     kitPath,
     kitsPath,
+    lessonPagePath,
     lessonPath,
     openingPath,
+    pagePath,
     screenOf,
     settingsPath,
 } from './paths';
@@ -21,6 +23,13 @@ describe('paths', () => {
         expect(coursePath('a/b')).toBe('/courses/a%2Fb');
         expect(chatPath('a/b')).toBe('/courses/a%2Fb/chat');
         expect(lessonPath('a/b')).toBe('/courses/a%2Fb/lesson');
+    });
+
+    it('gives the lesson on a page of it, and the page itself as gradus serves it, the id escaped', () => {
+        expect(lessonPagePath('a/b', 34)).toBe('/courses/a%2Fb/lesson?page=34');
+        expect(pagePath('a/b', 34)).toBe('/pages/a%2Fb/34');
+        // The lesson on a page is the lesson's screen.
+        expect(screenOf('/courses/x/lesson')).toEqual({ kind: 'lesson', id: 'x' });
     });
 
     it('gives the page of the kits and of a kit, the id escaped into one segment', () => {

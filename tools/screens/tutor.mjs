@@ -2,7 +2,8 @@
 // an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
 // widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
 // goal is confirmed, opens and checks by a run a lesson on each node the mockup draws as proven by
-// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
+// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it with a
+// page of the lesson, the one draft/mockup/Lesson.dc.html draws; then,
 // for the finish of draft/mockup/FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html,
 // checks that lesson and the rest of the route, proposes the finish, checks «sync: Mutex, WaitGroup»
 // by a short lesson when the learner is not ready, and proposes it again — one turn after another,
@@ -19,6 +20,7 @@
 //     just run -provider openai -base-url http://127.0.0.1:8159/v1 -model mockup
 
 import { once } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -247,6 +249,40 @@ export const ANSWER =
     'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
 export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
 
+/**
+ * The page of the lesson the tutor shows with its answer (DECISIONS.md, entry 24, "the page of a
+ * lesson"): the page draft/mockup/Lesson.dc.html draws in the page's area, as a document of its own
+ * that fills its frame, under the board's title of it.
+ */
+export const PAGE = pageOfBoard();
+
+function pageOfBoard() {
+    const markup = fs.readFileSync(new URL('../../draft/mockup/Lesson.dc.html', import.meta.url), 'utf8');
+    const title = /<section aria-label="Страница урока"[^>]*>\s*<div[^>]*>\s*<h2[^>]*>([^<]*)<\/h2>/.exec(markup);
+    const page = /<div title="Страница урока: страница учителя в iframe"[^>]*>([\s\S]*?)<\/div>\s*<\/section>/.exec(
+        markup,
+    );
+    if (!title || !page) {
+        throw new Error('draft/mockup/Lesson.dc.html draws no page in the section «Страница урока»');
+    }
+    return {
+        title: title[1],
+        html: `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>${title[1]}</title>
+<style>
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>${page[1]}</body>
+</html>
+`,
+    };
+}
+
 /** The lessons of the finish: on goroutine leaks and the short one on «sync: Mutex, WaitGroup», checked by a run. */
 export const LEAKS = short('leaks', 'Утечки горутин', 'leaks');
 export const SYNC = short('sync', 'sync: Mutex, WaitGroup', 'sync');
@@ -333,7 +369,13 @@ export const TURNS = [
         text: STEP_VERDICT,
         calls: [{ name: 'give_verdict', input: { passed: false, runs: [], steps: STEPS_MARKED } }],
     },
-    { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
+    {
+        text: ANSWER,
+        calls: [
+            { name: 'offer_replies', input: { replies: LESSON_REPLIES } },
+            { name: 'show_page', input: PAGE },
+        ],
+    },
     // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.
     checked(LESSON.dir),
     ...proven(LEAKS),

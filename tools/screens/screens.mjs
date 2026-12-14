@@ -47,6 +47,7 @@ import {
     FINISH_WORDS,
     GOAL,
     LEAKS,
+    PAGE as LESSON_PAGE,
     LESSON_REPLIES,
     MESSAGE,
     MODEL,
@@ -664,7 +665,7 @@ export async function outputOf(board, of = BUILD_STEPS) {
 export async function workbench() {
     const markup = await fs.readFile(path.join(BOARDS, 'Lesson.dc.html'), 'utf8');
     const section =
-        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<sc-if value="\{\{ lessonShown \}\}"/.exec(
+        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<sc-if value="\{\{ pageShown \}\}"/.exec(
             markup,
         );
     if (!section) {
@@ -763,8 +764,9 @@ const lessonPage = async (browser, url) => {
  * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
  * iframe is the board's drawing of code-server's workbench, which the docker of the comparison
  * gives through gradus's bridge in place of the live IDE (workbench). Its states are those of the
- * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the panel
- * hidden.
+ * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the lesson's
+ * page, which the tutor showed with its answer, the board's own drawing of it in gradus's frame
+ * (tutor.mjs, PAGE); the panel hidden.
  *
  * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
  * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
@@ -792,6 +794,35 @@ export const LESSON = {
                 });
             },
         },
+        {
+            // The board draws the tutor's page in its own document, gradus in a sandboxed frame, which
+            // Chrome lays out a whole number of pixels wide and draws apart from the page, the edges of
+            // its curves a shade otherwise: the board's page is put in a sandboxed frame too, of the
+            // same document the tutor of the comparison sends (tutor.mjs).
+            name: 'the lesson’s page in a frame of its own, as gradus draws it',
+            seen: 'the lesson’s page',
+            step: async (page) => {
+                // The area is drawn in its own state alone.
+                const drawn = await page.evaluate((html) => {
+                    const frame = document.querySelector(
+                        'main section[aria-label="Страница урока"] div[title^="Страница урока"]',
+                    );
+                    if (!frame) {
+                        return false;
+                    }
+                    const iframe = document.createElement('iframe');
+                    iframe.className = 'board-page';
+                    iframe.setAttribute('sandbox', 'allow-scripts');
+                    iframe.style.cssText = 'flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block';
+                    iframe.srcdoc = html;
+                    frame.replaceChildren(iframe);
+                    return true;
+                }, LESSON_PAGE.html);
+                if (drawn) {
+                    await page.frameLocator('iframe.board-page').getByText('Шаг 2 из 4', { exact: true }).waitFor();
+                }
+            },
+        },
     ],
     states: [
         { name: 'the lesson', act: async () => {} },
@@ -809,6 +840,21 @@ export const LESSON = {
             act: async (page) => {
                 await page.getByRole('button', { name: 'Урок', exact: true }).click();
                 await page.locator('section[aria-label="Урок"]').waitFor();
+            },
+            redraws: true,
+        },
+        {
+            // The page the tutor showed with its answer, in gradus a frame of its sandbox.
+            name: 'the lesson’s page',
+            act: async (page) => {
+                await page.getByRole('button', { name: 'Страница', exact: true }).click();
+                await page.locator('main section[aria-label="Страница урока"]').waitFor();
+                if (await page.locator('main iframe.lesson-page-frame').count()) {
+                    await page
+                        .frameLocator('main iframe.lesson-page-frame')
+                        .getByText('Шаг 2 из 4', { exact: true })
+                        .waitFor();
+                }
             },
             redraws: true,
         },

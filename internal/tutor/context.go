@@ -15,6 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
@@ -257,9 +258,14 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 			if !ok {
 				result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
 			}
-			if t == shortened {
+			switch {
+			case t == shortened:
 				input = shortInput(call.Name, input)
 				result.Result = shortResult(call.Name, input, result.Result)
+			case call.Name == pages.Name:
+				// A page is left out wherever its call is given (DECISIONS.md, entry 33, amended by the page
+				// of a lesson): the model wrote it, and sends it again to change it.
+				input = shortInput(call.Name, input)
 			}
 			turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: input}
 			req.Turns = append(req.Turns, turn, result)
@@ -365,7 +371,8 @@ func leftOutText(n int) string {
 
 // shortInput is the input of a call of the tool named name in a shortened lesson: the content of
 // write_file, and the theory, the task and the steps of start_lesson, left out, each a mark in its
-// place — the steps one mark, of all of them.
+// place — the steps one mark, of all of them —; and the html of show_page, which is left out of a
+// call in any lesson.
 func shortInput(name string, input json.RawMessage) json.RawMessage {
 	var fields []string
 	mark := leftOut
@@ -374,6 +381,8 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 		fields = []string{"content"}
 	case lesson.Name:
 		fields, mark = []string{"theory", "task"}, leftOutText
+	case pages.Name:
+		fields, mark = []string{"html"}, leftOutText
 	default:
 		return input
 	}

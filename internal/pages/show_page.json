@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "html"],
+  "properties": {
+    "title": { "type": "string", "maxLength": 120, "pattern": "\\S" },
+    "html": { "type": "string", "maxLength": 65536, "pattern": "\\S" }
+  }
+}

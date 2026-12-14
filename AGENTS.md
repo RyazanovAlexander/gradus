@@ -16,9 +16,10 @@ finish confirmed, streams what happens in a course over SSE and gives the
 kits built into the binary at `/api/kits` and their pages at `/kits`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
-IDE, and reads and changes the learner's settings at `/api/settings`, and
-gives each page and its own words the learner reads in the language of
-them, and each page in their theme;
+IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
+each sandboxed by a policy of its own, and reads and changes the learner's
+settings at `/api/settings`, and gives each page and its own words the
+learner reads in the language of them, and each page in their theme;
 `internal/settings` keeps them, what the model is called through and the
 language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
@@ -41,8 +42,10 @@ journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
 `give_verdict` with its mark, «Проверить» and «Пропустить», and the open
 lesson and the verdicts as a projection of the journal —, `internal/finish`
 the finish — `propose_finish`, the finish confirmed, which calls no model, and
-the finish as a projection of the journal —, all checked against their JSON
-Schema by `internal/schema`;
+the finish as a projection of the journal —, `internal/pages` the page of a
+lesson — `show_page`, the tutor's own HTML for a mechanism in motion, and the
+pages of the lessons as a projection of the journal —, all checked against
+their JSON Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's own
@@ -91,7 +94,8 @@ and its finish, and hands a lesson in with «Проверить» or skips it; t
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
 finish its card; the lesson, in three areas a menu of icons opens: the
-lesson's theory, or the IDE of the course's container in an iframe in the
+lesson's theory, or its page in a frame of that sandbox, which a card of the
+chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or
 out of reach, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on

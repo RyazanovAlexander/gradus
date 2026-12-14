@@ -240,7 +240,7 @@ export type RouteNode = {
  * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
  * node, the line that names its task, its folder in the workspace, its theory and task, the steps
  * of its task if it has them, the whole path of its folder on the learner's machine, and the marks
- * of its steps by the last verdict that gave them, none before one did.
+ * of its steps by the last verdict that gave them, none before one did, and its pages, in their order.
  */
 export type OpenLesson = {
     seq: number;
@@ -252,7 +252,11 @@ export type OpenLesson = {
     steps?: string[];
     path: string;
     done?: boolean[];
+    pages?: LessonPage[];
 };
+
+/** A page of the open lesson (DECISIONS.md, entry 24): the seq of the call of show_page that made it, and its title. */
+export type LessonPage = { seq: number; title: string };
 
 /**
  * The finish of the goal confirmed last (DECISIONS.md, entry 34): when the learner confirmed it, and
@@ -333,16 +337,25 @@ function isProposal(value: unknown): value is Proposal {
     return typeof tool === 'number' && isNodes(nodes);
 }
 
+function isLessonPage(value: unknown): value is LessonPage {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { seq, title } = value as Record<string, unknown>;
+    return typeof seq === 'number' && typeof title === 'string';
+}
+
 function isLesson(value: unknown): value is OpenLesson {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { seq, node, title, dir, theory, task, path, steps, done } = value as Record<string, unknown>;
+    const { seq, node, title, dir, theory, task, path, steps, done, pages } = value as Record<string, unknown>;
     return (
         typeof seq === 'number' &&
         [node, title, dir, theory, task, path].every((text) => typeof text === 'string') &&
         (steps === undefined || (Array.isArray(steps) && steps.every((step) => typeof step === 'string'))) &&
-        (done === undefined || (Array.isArray(done) && done.every((mark) => typeof mark === 'boolean')))
+        (done === undefined || (Array.isArray(done) && done.every((mark) => typeof mark === 'boolean'))) &&
+        (pages === undefined || (Array.isArray(pages) && pages.every(isLessonPage)))
     );
 }
 

@@ -101,6 +101,11 @@ export type Conversation = {
     /** The tutor's runs and its verdicts, by the seq of the call of their tools. */
     runs: Record<number, Run>;
     verdicts: Record<number, Verdict>;
+    /**
+     * The pages of the lessons shown (DECISIONS.md, entry 24), by the seq of the call of show_page: the
+     * lesson each is on, by the seq of the call of start_lesson, 0 for one the page cannot tell.
+     */
+    pages: Record<number, number>;
     /** The solutions handed in, in order; the lessons a verdict that it is right closed, and those skipped. */
     checks: Check[];
     passed: number[];
@@ -141,6 +146,7 @@ export const empty: Conversation = {
     preparing: false,
     runs: {},
     verdicts: {},
+    pages: {},
     checks: [],
     passed: [],
     skipped: [],
@@ -269,7 +275,14 @@ function take(state: Conversation, entry: Entry): Conversation {
             if (verdict !== undefined) {
                 return ok ? kept(next, tool, verdict, text(data, 'text')) : next;
             }
-            return shown(next, tool, number(data, 'call'), ok);
+            const after = shown(next, tool, number(data, 'call'), ok);
+            if (ok && after !== next && state.widgets[tool]?.widget?.name === 'show_page') {
+                // The page is on the lesson whose folder its result names, as a verdict is.
+                const folder = pageFolder(text(data, 'text'));
+                const lesson = folder === null ? 0 : (lessonIn(state, folder) ?? 0);
+                return { ...after, pages: { ...state.pages, [tool]: lesson } };
+            }
+            return after;
         }
         case 'widget.answered': {
             const tool = number(data, 'tool');
@@ -544,6 +557,33 @@ export function nameOf(state: Conversation): string | null {
     return seq === undefined ? null : (goalOf(state, seq)?.subject ?? null);
 }
 
+/**
+ * The page of a lesson the call of show_page numbered seq made, if it is one shown: its title, the
+ * lesson it is on, by the seq of the call of start_lesson, 0 for one the page cannot tell, and the
+ * page that stands for it now, `latest`: the last one shown in its lesson under its title, which
+ * took its place (DECISIONS.md, entry 24), or itself.
+ */
+export function pageOf(state: Conversation, seq: number): { title: string; lesson: number; latest: number } | null {
+    const titleOf = (each: number): string | null => {
+        const called = state.widgets[each];
+        return called?.shown === true && called.widget?.name === 'show_page' ? called.widget.input.title : null;
+    };
+    const title = titleOf(seq);
+    const lesson = state.pages[seq];
+    if (title === null || lesson === undefined) {
+        return null;
+    }
+    let latest = seq;
+    if (lesson !== 0) {
+        for (const [each, on] of Object.entries(state.pages)) {
+            if (on === lesson && Number(each) > latest && titleOf(Number(each)) === title) {
+                latest = Number(each);
+            }
+        }
+    }
+    return { title, lesson, latest };
+}
+
 /** The proposal of the finish of the call numbered seq, if it is one shown. */
 export function proposalOf(state: Conversation, seq: number): FinishInput | null {
     const widget = state.widgets[seq]?.widget;
@@ -618,12 +658,25 @@ export function quotaLine(quota: Quota, say: Text['conversation'], now: Date = n
 /** What the result of a verdict kept begins with, before the folder of its lesson as a string of JSON (internal/lesson). */
 const keptOn = 'The verdict is kept on the lesson in the folder ';
 
+/** What the result of a page shown begins with, before the folder of its lesson as a string of JSON (internal/pages). */
+const shownIn = 'The page is shown in the lesson in the folder ';
+
 /** The folder of the lesson the result of a verdict kept names, null for a result that names none: an earlier gradus's. */
 export function verdictFolder(result: string): string | null {
-    if (!result.startsWith(keptOn)) {
+    return folderAfter(keptOn, result);
+}
+
+/** The folder of the lesson the result of a page shown names, null for a result that names none. */
+export function pageFolder(result: string): string | null {
+    return folderAfter(shownIn, result);
+}
+
+/** The folder as a string of JSON after the beginning `head` of the result, null for a result that has none. */
+function folderAfter(head: string, result: string): string | null {
+    if (!result.startsWith(head)) {
         return null;
     }
-    const quoted = /^"(?:[^"\\]|\\.)*"/.exec(result.slice(keptOn.length));
+    const quoted = /^"(?:[^"\\]|\\.)*"/.exec(result.slice(head.length));
     if (quoted === null) {
         return null;
     }

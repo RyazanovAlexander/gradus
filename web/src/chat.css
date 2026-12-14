@@ -729,3 +729,47 @@
 .chat-side[hidden] {
     display: none;
 }
+
+/* The card of a page of a lesson (DECISIONS.md, entry 35, "by the page of a lesson"): its mark, its
+   title and the action that opens it on one line, which wraps when the column is narrow. */
+.chat-page {
+    padding: 16px;
+    gap: 8px;
+}
+
+.chat-page-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.chat-page-title {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.chat-page-open {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 1px solid var(--outline);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.chat-page-open:hover {
+    background: var(--hover);
+    color: var(--text);
+}

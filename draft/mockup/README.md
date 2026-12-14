@@ -44,7 +44,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `Main.dc.html` | 3 · Чат курса: уточнение деталей | the chat of a course just created, with the tutor's two widgets |
 | `CourseHome.dc.html` | 4 · Страница курса: граф и «Продолжить урок» | the page of a course: the lesson to continue and the graph of topics |
 | `Course.dc.html` | 5 · Урок: IDE и чат | a lesson: the IDE and the chat with the tutor |
-| `Lesson.dc.html` | 5a · Урок с IDE | the lesson with the IDE: code-server's workbench in the whole main area, and the chat |
+| `Lesson.dc.html` | 5a · Урок с IDE | the lesson with the IDE: code-server's workbench in the whole main area, and the chat; its menu shows the lesson's text and the tutor's page there too |
 | `LessonNoDocker.dc.html` | 5b · Урок: нет Docker | the lesson with no Docker, or with its daemon not answering, in the IDE's place |
 | `LessonNoAccess.dc.html` | 5c · Урок: нет доступа к Docker | the lesson with Docker the learner may not reach: not in its group |
 | `LessonNoImage.dc.html` | 5d · Урок: среда не собрана | the lesson with the course's environment not built: what it is, and «Собрать среду» |
@@ -494,16 +494,23 @@ Drawn by entry 35, with what the owner decided on 2026-12-09 for the frame:
 Every board has the top line of `Course.dc.html` — the way back to the
 course's page, the course's name, the lesson's name — and on its right, since
 the owner's remark of 2026-12-13 (entry 35, "Decided since by the owner, on
-2026-12-13"), a **menu of icons** with no words, in place of «Чат»: «Урок»
-and «IDE», a group that chooses the main area; «Задачи» and «Чат», a group
-that opens the panel on its tab; and the switch of the panel, alone. A
-pressed icon is light. The screen is held to the window, 1440 × 944, and is
-in **three areas**:
+2026-12-13"), a **menu of icons** with no words, in place of «Чат»: «Урок»,
+«Страница» and «IDE», a group that chooses the main area — «Страница» since
+the owner's decision of 2026-12-14 (entry 35, "by the page of a lesson") —;
+«Задачи» and «Чат», a group that opens the panel on its tab; and the switch of
+the panel, alone. A pressed icon is light. The screen is held to the window,
+1440 × 944, and is in **three areas**:
 
 - **the main area**: the IDE — code-server's workbench, or a state of the
   IDE in its place —, or the **lesson**: «Урок · текущий узел», the node,
   the theory in a column of 720 px for reading, 16/26, and under it, on a
-  card, the tutor's words that opened the lesson;
+  card, the tutor's words that opened the lesson; or the **lesson's page**,
+  «Две горутины и один счётчик», under a line of its title — the tutor's own
+  page, in its own ground and colours, at its second step: G1 and G2 have
+  both read the counter `n`, 5, the step's buttons and its words under them.
+  In gradus it is a frame of gradus's sandbox (entry 24, "the page of a
+  lesson"), and the comparison of the screens has its tutor send this very
+  drawing as the page, so the frame shows what the board does;
 - the scroll bars of its areas as VS Code draws them, by the owner's remark
   of 2026-12-14: no arrows and no track, a grey thumb of 14 px, half seen —
   a rule of the helmet's `<style>` of each board of the lesson;
@@ -515,8 +522,9 @@ in **three areas**:
   3 шагов». **«Чат»**: the course's chat from the lesson on, with «Весь
   разговор» over it — the tutor's words that opened the lesson, the first
   check's words and its verdict «Неверно», by reading, the learner's
-  question and the answer, the ready replies and the field —, and
-  no card of the lesson, which is the other tab.
+  question, the answer and the card «Страница урока» of the page it showed,
+  with «Открыть», which turns the main area to it, the ready replies and the
+  field —, and no card of the lesson, which is the other tab.
 
 The theory, the task, its steps and the tutor's words hold markup — bold
 and code —, drawn as "The course's chat" says. The first check marked the
@@ -1141,6 +1149,16 @@ kit's container of the points above, with the core in it, stays rejected.
   that item alone, and there is no archive. A call of the model under way
   is interrupted. No board draws the dialog, nor the menu on the course's
   page and in its chat: "«Мои курсы», with courses".
+- Decided on 2026-12-14, entries 24 and 35 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by the remark on the
+  tutor's diagrams: a mechanism better shown in motion is a page the tutor
+  writes, `show_page`, shown in an area of the lesson of its own, «Страница»
+  of the menu of icons, and opened from its card in the chat; a frame of
+  gradus's sandbox that reaches neither the network nor gradus. Chosen from
+  three places drawn at the lesson's size
+  (https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB): the page in the theory
+  and a window over the lesson were rejected. The eight boards of the
+  lesson draw the icon and the card; `Lesson.dc.html` the page.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

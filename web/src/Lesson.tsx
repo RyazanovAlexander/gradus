@@ -2,13 +2,18 @@
 // of its states (DECISIONS.md, entry 35, the lesson in three areas the owner decided on 2026-12-13):
 // the top line — the way back to the course's page, the course's name, the title of the lesson's
 // node and the menu of the screen, icons with no words —; the main area, which is the lesson — its
-// theory, drawn by its Markdown, and the tutor's words that opened it — or the IDE, code-server of
-// the course's container, or the card of its state in its place (IDE.tsx); and on the right the
-// lesson's panel, which hides, with two tabs: the lesson's tasks (Tasks.tsx), whose actions hand
-// the solution in and skip the lesson, and the course's chat, from the lesson on. The menu's first
-// two icons choose the main area, the next two open the panel on their tab, and the last hides and
-// shows the panel; the chat's icon counts the tutor's turns that came while the chat was out of
-// sight. The IDE stays in its place while the lesson is shown, so that it is not loaded again.
+// theory, drawn by its Markdown, and the tutor's words that opened it —, or the lesson's page, the
+// tutor's own HTML in a frame of gradus's sandbox (DECISIONS.md, entry 24, "the page of a lesson"),
+// or the IDE, code-server of the course's container, or the card of its state in its place
+// (IDE.tsx); and on the right the lesson's panel, which hides, with two tabs: the lesson's tasks
+// (Tasks.tsx), whose actions hand the solution in and skip the lesson, and the course's chat, from
+// the lesson on. The menu's first three icons choose the main area — the page's muted while the
+// lesson has none —, the next two open the panel on their tab, and the last hides and shows the
+// panel; the chat's icon counts the tutor's turns that came while the chat was out of sight. The
+// page shown is the one the learner chose, or else the one made last; a page that comes chooses
+// itself, but does not take the main area from what the learner looks at, and the card of a page
+// in the chat opens it here. The IDE stays in its place while the lesson or the page is shown, so that it is not loaded
+// again, and so does the page while the others are, so that it keeps the step it is at.
 //
 // With no lesson open, the screen says that the tutor prepares one while a call runs — the action
 // of the course's page that continues the lesson brings the learner here as it asks for one —, and
@@ -32,6 +37,7 @@ import {
     getCourse,
     getPaths,
     getRoute,
+    type LessonPage,
     NotShown,
     sendMessage,
     showPath,
@@ -55,18 +61,18 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf, openingWords, turnsOf } from './conversation';
+import { fromLesson, nameOf, openingWords, pageOf, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
-import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PanelIcon, TasksIcon } from './icons';
+import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
-import { chatPath, coursePath, type Open, replacePage } from './paths';
+import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
 import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
 
-/** What the main area shows: the lesson's theory, or the IDE. */
-type Main = 'lesson' | 'ide';
+/** What the main area shows: the lesson's theory, its page, or the IDE. */
+type Main = 'lesson' | 'page' | 'ide';
 /** The tab of the panel: the lesson's tasks, or the chat. */
 type Tab = 'tasks' | 'chat';
 
@@ -74,6 +80,14 @@ type Tab = 'tasks' | 'chat';
 const READ_PATHS_AFTER = 250;
 
 const NO_PATHS: ReadonlySet<string> = new Set();
+
+const NO_PAGES: LessonPage[] = [];
+
+/** The page of the lesson the address asks the screen to open on, `?page=` and the seq of its call; null for none. */
+function pageAsked(): number | null {
+    const asked = new URLSearchParams(window.location.search).get('page');
+    return asked !== null && /^[1-9]\d*$/.test(asked) ? Number(asked) : null;
+}
 
 /** A button of the menu: an icon, its name for the reader of the screen and the pointer's hint. */
 function MenuButton({
@@ -122,6 +136,7 @@ export function Lesson({
     readPaths = getPaths,
     showIn = showPath,
     leave = replacePage,
+    page: askedPage = pageAsked(),
 }: {
     id: string;
     read?: Read;
@@ -140,6 +155,8 @@ export function Lesson({
     readPaths?: (id: string) => Promise<string[]>;
     showIn?: (id: string, path: string) => Promise<string>;
     leave?: Open;
+    /** The page of the lesson the screen opens on, by the seq of its call, as `?page=` asks; null for none. */
+    page?: number | null;
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
@@ -148,7 +165,9 @@ export function Lesson({
     const [stale, setStale] = useState(0);
     const again = useCallback(() => setStale((n) => n + 1), []);
     const route = useRoute(id, readRoute, conversation, stale)?.route ?? null;
-    const [main, setMain] = useState<Main>('ide');
+    const [main, setMain] = useState<Main>(askedPage === null ? 'ide' : 'page');
+    // The page the learner chose, by the seq of its call: null for the one made last.
+    const [chosen, setChosen] = useState<number | null>(askedPage);
     const [panel, setPanel] = useState(true);
     const [tab, setTab] = useState<Tab>('tasks');
     // The panel's width, which the separator beside it sets (ChatSeparator.tsx).
@@ -177,6 +196,43 @@ export function Lesson({
         lesson === null ? null : (route?.nodes.find((each) => each.node === lesson.node)?.title ?? lesson.title);
     const from = fromLesson(conversation, lesson?.seq ?? null);
     const chatInSight = panel && tab === 'chat';
+
+    // The pages of the open lesson (DECISIONS.md, entry 35, "by the page of a lesson"), the route's.
+    const pages = lesson?.pages ?? NO_PAGES;
+    const newest = pages.reduce<LessonPage | null>(
+        (last, each) => (last === null || each.seq > last.seq ? each : last),
+        null,
+    );
+    // A page chosen that the route does not list is one replaced since, which the page of its title in
+    // the route stands for, or one made since the route was read, which the conversation knows.
+    const card = chosen === null || pages.some((each) => each.seq === chosen) ? null : pageOf(conversation, chosen);
+    const ofCard = card !== null && card.lesson === lesson?.seq ? card : null;
+    const current =
+        pages.find((each) => each.seq === chosen) ??
+        (ofCard === null
+            ? null
+            : (pages.find((each) => each.title === ofCard.title) ?? { seq: ofCard.latest, title: ofCard.title })) ??
+        newest;
+    // A page made since chooses itself: the one made last is shown, where the learner looks or not.
+    const newestSeq = newest?.seq ?? null;
+    const seenNewest = useRef(newestSeq);
+    useEffect(() => {
+        if (seenNewest.current !== null && newestSeq !== null && newestSeq > seenNewest.current) {
+            setChosen(null);
+        }
+        seenNewest.current = newestSeq;
+    }, [newestSeq]);
+    // The page's area with no page to show — the lesson replaced, or a page asked for that is not
+    // this lesson's — gives way to the IDE, once the route is read.
+    useEffect(() => {
+        if (main === 'page' && route !== null && current === null) {
+            setMain('ide');
+        }
+    }, [main, route, current]);
+    const showPage = useCallback((seq: number) => {
+        setChosen(seq);
+        setMain('page');
+    }, []);
     const turns = turnsOf(conversation);
 
     useEffect(() => {
@@ -322,6 +378,14 @@ export function Lesson({
                             <LessonIcon />
                         </MenuButton>
                         <MenuButton
+                            name={t.lesson.page}
+                            pressed={lesson !== null && current !== null && main === 'page'}
+                            disabled={lesson === null || current === null}
+                            onClick={() => setMain('page')}
+                        >
+                            <PageIcon />
+                        </MenuButton>
+                        <MenuButton
                             name="IDE"
                             pressed={lesson !== null && main === 'ide'}
                             disabled={lesson === null}
@@ -387,6 +451,41 @@ export function Lesson({
                                         waiting={waitingPath}
                                     />
                                 </div>
+                                {/* Hidden too, not taken away: the page keeps the step it is at. */}
+                                {current !== null && (
+                                    <section
+                                        className="lesson-area lesson-page"
+                                        aria-label={t.lesson.pageLabel}
+                                        hidden={main !== 'page'}
+                                    >
+                                        <div className="lesson-page-head">
+                                            <h2 className="lesson-page-title">{current.title}</h2>
+                                            {pages.length > 1 && (
+                                                <fieldset className="lesson-page-choice" aria-label={t.lesson.pages}>
+                                                    {pages.map((each) => (
+                                                        <button
+                                                            key={each.seq}
+                                                            type="button"
+                                                            className="lesson-page-chip"
+                                                            aria-pressed={each.seq === current.seq}
+                                                            onClick={() => setChosen(each.seq)}
+                                                        >
+                                                            {each.title}
+                                                        </button>
+                                                    ))}
+                                                </fieldset>
+                                            )}
+                                        </div>
+                                        <iframe
+                                            key={current.seq}
+                                            className="lesson-page-frame"
+                                            src={pagePath(id, current.seq)}
+                                            title={current.title}
+                                            sandbox="allow-scripts"
+                                            referrerPolicy="no-referrer"
+                                        />
+                                    </section>
+                                )}
                                 {main === 'lesson' && (
                                     <section className="lesson-area lesson-text" aria-label={t.lesson.lesson}>
                                         <div className="lesson-column">
@@ -514,6 +613,7 @@ export function Lesson({
                                 leaves={lesson?.seq ?? null}
                                 waitsFor={handing}
                                 onWaiting={setChatWaiting}
+                                showPage={showPage}
                                 side
                             >
                                 {from > 0 && (

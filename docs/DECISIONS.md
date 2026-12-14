@@ -1009,6 +1009,91 @@ Rejected:
 - **a palette of gradus's**, the model naming colours the theme fills in:
   the owner left the colours to the model.
 
+**Decided since by the owner, on 2026-12-14, by the same remark: the page of
+a lesson.** A mechanism better shown in motion — goroutines moving between
+the queues of the scheduler, a goroutine parked on a channel — is a page the
+tutor writes, as Claude's artifacts are: its own HTML, with its picture, its
+style and its script, in steps or in motion. A simple picture stays SVG in
+the text, above. The variants the owner saw:
+https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
+
+- **The tutor makes it by a tool of its own**, `show_page`, with a `title`
+  and the page's `html`, whole, at any moment of an open lesson — at its
+  opening, or on the learner's question in the chat. With no lesson open it
+  is refused. The page is the lesson's: its result names the lesson's
+  folder, which is that lesson's alone, as a verdict's does (entry 32). A
+  page sent again under the same title takes the earlier one's place; both
+  stay in the journal.
+- **Its bound is 64 KiB** of HTML, in bytes: a page of steps with its SVG
+  and its script is 8 to 25 KiB. In the context of the calls after it the
+  `html` is left out wherever the call is given, a mark of gradus's in its
+  place, as the theory of a shortened lesson (entry 33): the tutor sees the
+  title, and to change a page it sends the page again.
+- **Where the learner sees it**: an area of the lesson of its own (entry
+  35, "Decided since by the owner, on 2026-12-14, by the page of a
+  lesson"), and a card in the chat that opens it.
+- **gradus serves it at an address of its own**, `/pages/{id}/{seq}`, the
+  seq of the tool's call, only a call whose result did not fail, and only
+  to a frame, as the browser's `Sec-Fetch-Dest: iframe` says, with
+  headers of its own in place of the page's: `Content-Type: text/html`;
+  the policy `sandbox allow-scripts; default-src 'none'; script-src
+  'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src
+  data:; webrtc 'block'; frame-ancestors 'self'`; `Referrer-Policy:
+  no-referrer`. The policy's `sandbox` gives the document an opaque
+  origin, never gradus's, though it comes from gradus's port; its
+  `default-src 'none'` loads nothing and connects nowhere, the network or
+  gradus's API, and lets the page no frame of an address and no worker.
+  The page's script and style are its own, within it.
+- **The frame** in the lesson is an iframe of that address with
+  `sandbox="allow-scripts"` — no same origin, no popups, no forms, no
+  navigation of the page around it — and `referrerpolicy="no-referrer"`.
+  A frame sent elsewhere by its own script is held by the policy of
+  gradus's page, whose `default-src 'self'` is its `frame-src`: the frame
+  goes to no address of the network.
+- **Opened in a tab of its own** — the card of a page of a lesson closed
+  since —, the same address gives gradus's own frame of the page, a
+  document of a few lines whose policy, `default-src 'none'; frame-src
+  'self'`, holds the page's navigation to gradus's address, as the
+  lesson's does: the page itself at the top of a tab could send itself to
+  any address, which no policy of its own forbids. A browser that sends no
+  `Sec-Fetch-Dest` gets that frame too, and its frame, which asks with
+  `?framed`, the page.
+- **WebRTC** is the one way to the network the policy does not close in
+  Chromium: it does not know `webrtc 'block'` yet (Chromium 159 says
+  "Unrecognized Content-Security-Policy directive"), which is in the
+  policy for the day it does. Until then gradus puts a script of its own
+  at the head of the page, after its doctype if it has one — past a mark of
+  the order of bytes and comments —, that removes `RTCPeerConnection`,
+  `RTCDataChannel` and their kin before the page's own script runs.
+- **Its colours are the model's**, as a picture's: the frame has no ground
+  of gradus's, and the teacher's prompt says that the page sets its own.
+
+Rejected:
+
+- **the page in the theory, in its place**, a frame as wide as the text:
+  too narrow for motion, its height to be told by the page, and no page
+  made on a question in the chat;
+- **a card in the chat that opens the page over the lesson**: the window
+  hides the theory and the tasks, and the page has no place in the lesson;
+- **a field of `start_lesson`**: one page, made only as the lesson opens;
+- **a file of the lesson's folder**, written by `write_file`: no part of the
+  journal, and beside the learner's code, in the IDE and in what
+  «Проверить» hands in;
+- **an iframe of `srcdoc`, or of an address `data:`**: either document takes
+  the policy of gradus's page, which allows no script of the page's own, so
+  the page would not run; and allowing it there would allow it in gradus's
+  page.
+
+**Not covered, and known.** A page that makes a frame of its own with no
+address — `srcdoc` or `about:blank`, which no `frame-src` governs —
+finds WebRTC in that frame, which gradus's script never reached, and may
+send STUN to any host; the review of the task found it, and a probe in
+Chromium confirmed it. Nothing of the learner's is within the page's reach
+— no file, no API of gradus, no storage, no cookie —, so what such a page
+could send is its own; it is a page the learner's own model wrote, not
+another site's. Closed by `webrtc 'block'` once Chromium knows it: a
+frame the page makes takes its policy. run/DEBT.md keeps it.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
@@ -3425,6 +3510,13 @@ on each step**: a step done is a step the tutor's check confirms;
 **`steps` required**: the journals of the courses begun would lose their
 lessons.
 
+**Decided since by the owner, on 2026-12-14, by the page of a lesson**
+(entry 24, "Decided since by the owner, on 2026-12-14, by the same remark:
+the page of a lesson"): the lesson's tools gain `show_page`, the page of the
+open lesson, offered with `give_verdict` once the goal is confirmed and
+refused, as it is, with no lesson open. Its result names the lesson's
+folder, and the projection ties the page to that lesson by it.
+
 ## 33. The context of a long course and the date of a node — Accepted
 
 Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
@@ -3677,6 +3769,12 @@ the finish of the course, so that a finish confirmed in an older lesson,
 whose calls of tools are not given, is still seen; an older lesson's
 `finish.confirmed` is not given, as a lesson asked for is not: gradus's turn
 says it.
+
+**Amended on 2026-12-14, by the page of a lesson** (entry 24): the `html` of
+`show_page` is left out of every call of it the context gives, of the
+current lesson too, its title kept, a mark of gradus's with the bytes it
+held in its place: a page is up to 64 KiB, which the model wrote and need
+not read again; to change it, it sends it again.
 
 ## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
 
@@ -4976,6 +5074,30 @@ which changes the image's files and so every learner's tag; **the
 workbench following the browser's colour scheme**,
 `window.autoDetectColorScheme`, which an iframe takes from its page only in
 some browsers.
+
+**Decided since by the owner, on 2026-12-14, by the page of a lesson**
+(entry 24, "Decided since by the owner, on 2026-12-14, by the same remark:
+the page of a lesson"). The main area has a third view, the lesson's page.
+The variants the owner saw: https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
+
+- **The menu**: the group that chooses the main area is «Урок», «Страница»
+  and «IDE». «Страница» is muted while the open lesson has no page.
+- **The area** is the page's frame, edge to edge, under a line of its own:
+  the page's title and, with more than one page in the lesson, the choice
+  of the page by its title, the last one made chosen when it comes. The IDE
+  stays loaded, hidden, while the page is shown, as it is while the lesson
+  is.
+- **The card in the chat**, «Страница урока», names the page and opens it:
+  on the lesson's screen, in this area; from the course's chat, the lesson's
+  screen on this page; a page of a lesson closed since, in a tab of its
+  own, in gradus's frame of it (entry 24). A card of a page sent again
+  since under its title opens the page that took its place.
+- The page opens on the IDE, as before: a page that comes while the
+  learner works in the IDE does not take the area from them; its card says
+  that it came.
+
+Rejected, from the same variants: **the page in the theory** and **a window
+over the lesson** (entry 24).
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 

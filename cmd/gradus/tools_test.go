@@ -17,6 +17,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -183,7 +184,7 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 // closes it: the server keeps what the call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, true)))
-	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
+	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)

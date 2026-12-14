@@ -117,6 +117,16 @@ export function LessonIcon() {
     );
 }
 
+/** A frame with a triangle of play in it: the area of the lesson's page, which shows a mechanism in motion. */
+export function PageIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+            <path d="M8.5 7.5 L12.5 10 L8.5 12.5 Z" />
+        </svg>
+    );
+}
+
 /** Angle brackets and a slash: the IDE's area of the lesson's screen. */
 export function CodeIcon() {
     return (

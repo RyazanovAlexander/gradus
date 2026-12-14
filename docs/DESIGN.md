@@ -217,7 +217,10 @@ The agent loop is the only place where the model runs.
   window's width, with no scroll to the side.
 - **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
   in three areas, which a menu of icons in its top line opens: the main area
-  is the lesson — its theory and the tutor's words that opened it — or the
+  is the lesson — its theory and the tutor's words that opened it —, or the
+  lesson's page, which the tutor writes to show a mechanism in motion, in a
+  frame of an opaque origin that reaches neither the network nor gradus
+  (entry 24, "the page of a lesson"), or the
   IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
   edge to edge; the panel on the right, which hides, has the tasks — the
   task, its steps marked as the tutor's verdict says, and under them, always
@@ -372,8 +375,8 @@ The agent loop is the only place where the model runs.
   This is a safety boundary, not a pedagogical one. The chat has none of
   them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
-  29); with the route and the lesson, `change_route`, `start_lesson` and
-  `give_verdict` (entry 32); at the finish, `propose_finish` (entry 34). What
+  29); with the route and the lesson, `change_route`, `start_lesson`,
+  `give_verdict` and `show_page`, the lesson's page (entries 32 and 24); at the finish, `propose_finish` (entry 34). What
   the model gives beyond its words to the learner goes only through tool
   calls, not through free-form JSON; each tool is described once, by JSON
   Schema (entry 27). A widget's tool returns at once; the learner's answer
@@ -663,8 +666,9 @@ off; a done task moves to an archive under `docs/plan/`.
    shown in motion — goroutines moving between the queues of the scheduler,
    a goroutine parked on a channel — is to be a page of the lesson of its
    own, written by the model as Claude's artifacts are, the owner's decision
-   of the same day. Open: how the tutor makes it — a tool of its own, a field
-   of `start_lesson` or a file of the lesson's folder —; where the learner
-   sees it — an area of the lesson, a card of the chat —; its sandbox, a
-   frame of an opaque origin that reaches neither the network nor gradus;
-   where it is kept, and its bound.
+   of the same day. Decided on 2026-12-14, entry 24, "the page of a lesson":
+   the tutor makes it by a tool of its own, `show_page`, kept in the journal,
+   64 KiB at most; the learner sees it in an area of the lesson of its own,
+   which a card of the chat opens (entry 35); gradus serves it at an address
+   of its own whose policy sandboxes it, in a frame of an opaque origin that
+   reaches neither the network nor gradus.

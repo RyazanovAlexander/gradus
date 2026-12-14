@@ -67,6 +67,7 @@ import {
     lessonOf,
     markOf,
     nameOf,
+    pageOf,
     proposalOf,
     quotaLine,
     reduce,
@@ -76,8 +77,8 @@ import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
 import { Markdown } from './Markdown';
-import { coursePath, coursesPath, type Open, openPage, replacePage } from './paths';
-import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
+import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
 /** The course as the screen has it: loading, read, not there, or not read. */
@@ -327,6 +328,7 @@ export function ChatColumn({
     leaves = null,
     waitsFor = null,
     onWaiting,
+    showPage,
     children,
 }: {
     id: string;
@@ -346,6 +348,7 @@ export function ChatColumn({
     leaves?: number | null;
     waitsFor?: number | null;
     onWaiting?: (waiting: boolean) => void;
+    showPage?: (seq: number) => void;
     children?: ReactNode;
 }) {
     const t = useText();
@@ -555,6 +558,7 @@ export function ChatColumn({
                 check: () => calling(() => check(id, part.seq)),
                 skip: () => calling(() => skip(id, part.seq)),
                 stale,
+                page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
             });
             return card === null ? [] : [card];
         });
@@ -684,6 +688,7 @@ function drawCard(
         check: () => Promise<Entry>;
         skip: () => Promise<Entry>;
         stale: () => void;
+        page: (lesson: number, latest: number) => PageOpen;
     },
 ) {
     const verdict = keptVerdict(conversation, seq);
@@ -719,6 +724,10 @@ function drawCard(
                 stale={on.stale}
             />
         );
+    }
+    const page = pageOf(conversation, seq);
+    if (page !== null) {
+        return <PageCard key={seq} title={page.title} open={on.page(page.lesson, page.latest)} />;
     }
     const proposal = proposalOf(conversation, seq);
     if (proposal !== null) {
@@ -757,4 +766,27 @@ function drawCard(
             amend={on.amend}
         />
     );
+}
+
+/**
+ * How the card of a page opens it (DECISIONS.md, entry 35, "by the page of a lesson"): the page
+ * numbered seq that stands for the card's now, the last of its title in its lesson. A page of the
+ * open lesson — or of a lesson the route, not read yet, may still hold open — on the lesson's screen,
+ * in its area, `show`, else the lesson's screen on it; a page of a lesson closed since, or one the page
+ * cannot tell, in a tab of its own, which gradus frames as the lesson does.
+ */
+function pageOpen(
+    id: string,
+    seq: number,
+    lesson: number,
+    route: Route | null,
+    conversation: Conversation,
+    show: ((seq: number) => void) | undefined,
+): PageOpen {
+    const open =
+        lesson !== 0 && (route === null || route.lesson?.seq === lesson) && endOf(conversation, lesson) === 'closed';
+    if (!open) {
+        return { href: pagePath(id, seq), newTab: true };
+    }
+    return show === undefined ? { href: lessonPagePath(id, seq), newTab: false } : { show: () => show(seq) };
 }

@@ -19,6 +19,8 @@ import {
     lessonOf,
     markOf,
     nameOf,
+    pageFolder,
+    pageOf,
     proposalOf,
     quotaLine,
     readRun,
@@ -484,6 +486,71 @@ describe('the lessons', () => {
         expect(lessonOf(refused, 5)).toBeNull();
         const other = run([...answered, ...tool(5, 2, 'start_lesson', { ...lesson, node: ' ' })]);
         expect(other.lessons).toEqual([]);
+    });
+
+    it('draw a page shown as a card of its turn, on the lesson whose folder its result names', () => {
+        const page = { title: 'Две горутины', html: '<p>шаг</p>' };
+        const shown = (seq: number, folder: string, failed = false): StreamEvent[] => [
+            entry(seq, 'call.tool', { call: 14, name: 'show_page', input: page }, 'model'),
+            entry(seq + 1, 'call.result', {
+                call: 14,
+                tool: seq,
+                text: failed
+                    ? 'No page is shown: no lesson is open.'
+                    : `The page is shown in the lesson in the folder ${folder}: …`,
+                failed,
+            }),
+        ];
+        const state = run([
+            ...opened,
+            entry(13, 'message.sent', { text: 'Покажите' }, 'learner'),
+            entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+            ...shown(15, '"lessons/01/"'),
+            ...shown(17, '"lessons/09"'),
+            ...shown(19, 'lessons/01'),
+            ...shown(21, '"lessons/01"', true),
+        ]);
+        expect(pageOf(state, 15)).toEqual({ title: 'Две горутины', lesson: 8, latest: 15 });
+        // A folder of no lesson, or none named: a page the screen cannot tie to its lesson, which stands for itself.
+        expect(pageOf(state, 17)).toEqual({ title: 'Две горутины', lesson: 0, latest: 17 });
+        expect(pageOf(state, 19)).toEqual({ title: 'Две горутины', lesson: 0, latest: 19 });
+        // Refused, or no page: none.
+        expect(pageOf(state, 21)).toBeNull();
+        expect(pageOf(state, 8)).toBeNull();
+        expect(state.items.at(-1)).toMatchObject({
+            kind: 'turn',
+            call: 14,
+            parts: [
+                { kind: 'widget', seq: 15 },
+                { kind: 'widget', seq: 17 },
+                { kind: 'widget', seq: 19 },
+                { kind: 'widget', seq: 21 },
+            ],
+        });
+        // A page sent again under its title in its lesson stands for the earlier one; another title does not.
+        const again = run(
+            [
+                ...shown(23, '"lessons/01"'),
+                entry(
+                    25,
+                    'call.tool',
+                    { call: 14, name: 'show_page', input: { title: 'Канал', html: '<p>к</p>' } },
+                    'model',
+                ),
+                entry(26, 'call.result', {
+                    call: 14,
+                    tool: 25,
+                    text: 'The page is shown in the lesson in the folder "lessons/01": …',
+                    failed: false,
+                }),
+            ],
+            state,
+        );
+        expect(pageOf(again, 15)).toEqual({ title: 'Две горутины', lesson: 8, latest: 23 });
+        expect(pageOf(again, 25)).toEqual({ title: 'Канал', lesson: 8, latest: 25 });
+        expect(pageOf(again, 17)?.latest).toBe(17);
+        expect(pageFolder('The page is shown in the lesson in the folder "a/\\"b\\"": x')).toBe('a/"b"');
+        expect(pageFolder('The verdict is kept on the lesson in the folder "a": x')).toBeNull();
     });
 
     it('begin the chat of the lesson at the turn that opened it, else after the last ask, else at the first item', () => {

@@ -1,9 +1,10 @@
 // The widgets of the chat as the screen reads them from the journal (DECISIONS.md, entries 29 and
 // 32): the input of each tool, checked against the shape of its schema in internal/widget/schemas/
-// or, for the lesson's start_lesson, in internal/lesson/, and for the proposal of the finish,
-// propose_finish, in internal/finish/ (entry 34), and the learner's answer to a scale, a
-// choice or a free text. A widget whose input is not of its shape is not drawn: gradus's server does
-// not show it either, and refuses an answer to it.
+// or, for the lesson's start_lesson, in internal/lesson/, for the proposal of the finish,
+// propose_finish, in internal/finish/ (entry 34), and for the page of a lesson, show_page, in
+// internal/pages/ (entry 24), and the learner's answer to a scale, a choice or a free text. A
+// widget whose input is not of its shape is not drawn: gradus's server does not show it either,
+// and refuses an answer to it.
 //
 // The shapes are those of the schemas, bound for bound: an object of the properties named and no
 // other, each string not blank and not longer than its bound, each list of its count, its items
@@ -16,6 +17,8 @@ export type RepliesInput = { replies: string[] };
 export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
 export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string; steps?: string[] };
 export type FinishInput = { summary: string };
+/** The page of a lesson, show_page (DECISIONS.md, entry 24): its title; its HTML is gradus's to serve, not the page's to keep. */
+export type PageInput = { title: string };
 
 /** A widget: the name of its tool and its input. */
 export type Widget =
@@ -25,7 +28,8 @@ export type Widget =
     | { name: 'offer_replies'; input: RepliesInput }
     | { name: 'draft_goal'; input: GoalInput }
     | { name: 'start_lesson'; input: LessonInput }
-    | { name: 'propose_finish'; input: FinishInput };
+    | { name: 'propose_finish'; input: FinishInput }
+    | { name: 'show_page'; input: PageInput };
 
 /** An answer to a scale, a choice or a free text, as gradus keeps it: the steps from 0, the options chosen from 0, the text. */
 export type ScaleAnswer = { steps: number[] };
@@ -35,6 +39,9 @@ export type Answer = ScaleAnswer | ChoiceAnswer | TextAnswer;
 
 /** The longest free text, in bytes, as internal/widget's MaxText: as long as a message may be. */
 export const MAX_TEXT = 16 << 10;
+
+/** The largest page of a lesson, in bytes, as internal/pages's MaxHTML. */
+export const MAX_PAGE = 64 << 10;
 
 type Fields = Record<string, unknown>;
 
@@ -132,6 +139,13 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
         case 'propose_finish':
             return keys(input, ['summary']) && isText(input.summary, 16384)
                 ? { name, input: { summary: input.summary } }
+                : null;
+        case 'show_page':
+            return keys(input, ['title', 'html']) &&
+                isText(input.title, 120) &&
+                isText(input.html, 65536) &&
+                new TextEncoder().encode(input.html).length <= MAX_PAGE
+                ? { name, input: { title: input.title } }
                 : null;
     }
     return null;

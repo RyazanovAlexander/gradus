@@ -28,7 +28,7 @@ import { exitOf, type Run, type Shown, type Verdict } from './conversation';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
 import { type Text, useText } from './i18n';
-import { CheckIcon } from './icons';
+import { CheckIcon, ForwardIcon } from './icons';
 import { Markdown } from './Markdown';
 import {
     type Answer,
@@ -692,6 +692,45 @@ function failed(what: 'check' | 'skip', error: unknown, t: Text): string {
         return error instanceof TutorBusy ? t.widgets.checkBusy : t.widgets.checkFailed;
     }
     return error instanceof TutorBusy ? t.widgets.skipBusy : t.widgets.skipFailed;
+}
+
+/**
+ * How the card of a page opens it (DECISIONS.md, entry 35, "by the page of a lesson"): on the
+ * lesson's screen, in its area of the page, by `show`; from the course's chat, the lesson's screen
+ * on the page, by `href`; a page of a lesson closed since, in a tab of its own, `href` and `newTab`.
+ */
+export type PageOpen = { show: () => void } | { href: string; newTab: boolean };
+
+/** The card of a page of a lesson the tutor made, show_page: its title, and the action that opens it. */
+export function PageCard({ title, open }: { title: string; open: PageOpen }) {
+    const t = useText();
+    const words = (
+        <>
+            <span>{t.widgets.openPage}</span>
+            <ForwardIcon />
+        </>
+    );
+    return (
+        <section className="chat-card chat-page" aria-label={t.widgets.page}>
+            <div className="chat-lesson-mark">{t.widgets.page}</div>
+            <div className="chat-page-row">
+                <h2 className="chat-card-title chat-page-title">{title}</h2>
+                {'show' in open ? (
+                    <button type="button" className="chat-page-open" onClick={open.show}>
+                        {words}
+                    </button>
+                ) : (
+                    <a
+                        className="chat-page-open"
+                        href={open.href}
+                        {...(open.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
+                        {words}
+                    </a>
+                )}
+            </div>
+        </section>
+    );
 }
 
 /**

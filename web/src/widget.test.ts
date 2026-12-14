@@ -1,9 +1,9 @@
 // The widgets as the screen reads them from the journal, in Node: the input of each tool against
-// the shape of its schema in internal/widget/schemas/ and internal/lesson/, and the answers kept
-// to a scale, a choice and a free text.
+// the shape of its schema in internal/widget/schemas/, internal/lesson/ and internal/pages/, and the
+// answers kept to a scale, a choice and a free text.
 import { describe, expect, it } from 'vitest';
 
-import { answerOf, isAnswered, runOf, verdictOf, type Widget, widgetOf } from './widget';
+import { answerOf, isAnswered, MAX_PAGE, runOf, verdictOf, type Widget, widgetOf } from './widget';
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
@@ -148,6 +148,27 @@ describe('runOf and verdictOf', () => {
             { passed: true, runs: [], mark: 'executed' },
         ]) {
             expect(verdictOf(input), JSON.stringify(input)).toBeNull();
+        }
+    });
+});
+
+describe('show_page', () => {
+    it('reads the page of a lesson as internal/pages/show_page.json shapes it, and keeps its title alone', () => {
+        const page = { title: 'Две горутины и счётчик', html: '<!doctype html><p>шаг</p>' };
+        expect(widgetOf('show_page', page)).toEqual({ name: 'show_page', input: { title: page.title } });
+        // The bound in bytes, as gradus's: a page of exactly 64 KiB is one, a byte more is none.
+        expect(widgetOf('show_page', { title: 'T', html: 'я'.repeat(MAX_PAGE / 2) })).not.toBeNull();
+        for (const input of [
+            { title: 'T' },
+            { html: '<p>x</p>' },
+            { title: ' ', html: '<p>x</p>' },
+            { title: 'x'.repeat(121), html: '<p>x</p>' },
+            { title: 'T', html: '\u0085' },
+            { title: 'T', html: 'я'.repeat(MAX_PAGE / 2 + 1) },
+            { title: 'T', html: 'x'.repeat(65537) },
+            { title: 'T', html: '<p>x</p>', css: '' },
+        ]) {
+            expect(widgetOf('show_page', input), JSON.stringify(input).slice(0, 80)).toBeNull();
         }
     });
 });

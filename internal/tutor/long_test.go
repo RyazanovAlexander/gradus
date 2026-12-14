@@ -14,6 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -718,4 +719,28 @@ func TestShortResultKeepsTheRunsHeadWhateverItsCommand(t *testing.T) {
 	if got := shortResult(workspace.RunName, input, other); got != other {
 		t.Errorf("a result of another shape is %+v", got)
 	}
+}
+
+func TestThePageOfALessonIsLeftOutOfEveryCall(t *testing.T) {
+	entries := writeLongCourse(t, 1, true)
+	c := &longCourse{t: t, entries: entries, at: entries[len(entries)-1].At}
+	c.learner(course.TypeMessage, course.Message{Text: "Покажите, как горутины теряют инкремент"})
+	html := "<!doctype html><p>" + filler("Страница", 3000) + "</p>"
+	c.tool(pages.Name, map[string]string{"title": "Две горутины и счётчик", "html": html}, `The page is shown in the lesson in the folder "lessons/01": …`)
+	c.end()
+	req := longRequest(t, c.entries)
+	var input string
+	for _, turn := range req.Turns {
+		if turn.Tool != nil && turn.Tool.Name == pages.Name {
+			input = string(turn.Tool.Input)
+		}
+	}
+	want := `{"html":"` + leftOutText(len(html)) + `","title":"Две горутины и счётчик"}`
+	if input != want {
+		t.Errorf("show_page in the open lesson is given as %s, want %s", input, want)
+	}
+	if all := strings.Join(turnLines(req), "\n"); strings.Contains(all, "Страница —") || !strings.Contains(all, "Теория урока 01") {
+		t.Error("the page is given whole, or the lesson is not")
+	}
+	checkPairs(t, req)
 }
