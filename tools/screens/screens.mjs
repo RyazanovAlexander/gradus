@@ -312,10 +312,10 @@ async function route(page, url) {
 /**
  * The route built, then the action that continues the lesson on the course's page, and the lesson's
  * screen comes: the tutor opens a lesson on each node of PROVEN in turn, which the learner's check
- * has it check by a run and close with a verdict that the solution is right, and the same action of
- * the screen asks for the next; last the mockup's lesson, whose files the tutor writes, and its IDE
- * in its place; then the learner's question in the chat beside it, and the tutor's answer and ready
- * replies.
+ * from its tasks has it check by a run and close with a verdict that the solution is right, and the
+ * same action of the screen asks for the next; last the mockup's lesson, whose files the tutor
+ * writes, and its IDE in its place; then the learner's question in the chat, the panel's other tab,
+ * and the tutor's answer and ready replies.
  */
 async function lesson(page, url) {
     await route(page, url);
@@ -324,18 +324,25 @@ async function lesson(page, url) {
         .getByRole('button', { name: 'Продолжить урок', exact: true })
         .click();
     await page.waitForURL(/\/courses\/[^/]+\/lesson$/);
-    const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
     for (const { title } of PROVEN) {
         await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
-        await chat.locator('section[aria-label="Урок"] button[aria-disabled="false"]').first().waitFor();
-        await chat.getByRole('button', { name: 'Проверить', exact: true }).click();
-        await chat.getByRole('region', { name: 'Вердикт' }).getByText('Вердикт · проверено запуском').waitFor();
-        const closed = page.getByRole('region', { name: 'Урок не открыт' });
-        await closed.waitFor();
-        await closed.getByRole('button', { name: 'Продолжить урок', exact: true }).click();
+        await checkByTasks(page, 'Вердикт · проверено запуском');
+        await page
+            .getByRole('region', { name: 'Урок не открыт' })
+            .getByRole('button', { name: 'Продолжить урок', exact: true })
+            .click();
     }
     await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
     await page.getByRole('region', { name: 'IDE урока' }).waitFor();
+    // The first check, from the tasks: wrong, the first of the task's steps marked done.
+    const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
+    await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
+    await tasks.getByRole('button', { name: 'Проверить', exact: true }).click();
+    await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
+    await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
+    // The question is asked in the chat, the panel's other tab.
+    await page.getByRole('button', { name: /^Чат/ }).click();
+    const chat = page.getByRole('tabpanel', { name: 'Чат с тьютором' });
     await chat.locator('textarea[aria-disabled="false"]').waitFor();
     const field = chat.getByLabel(MESSAGE_FIELD, { exact: true });
     await field.fill(QUESTION);
@@ -621,7 +628,9 @@ export async function outputOf(board, of = BUILD_STEPS) {
 export async function workbench() {
     const markup = await fs.readFile(path.join(BOARDS, 'Lesson.dc.html'), 'utf8');
     const section =
-        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<sc-if value="\{\{ chatOpen \}\}"/.exec(markup);
+        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<sc-if value="\{\{ lessonShown \}\}"/.exec(
+            markup,
+        );
     if (!section) {
         throw new Error('draft/mockup/Lesson.dc.html draws no workbench in the section «IDE урока»');
     }
@@ -643,14 +652,12 @@ body { margin: 0; display: flex; flex-direction: column; background: #0F1114; co
 /**
  * The departures of the lesson's screen in the state `seen`, against a board of the lesson with the
  * IDE (DECISIONS.md, entries 26 and 35), each a style or a step over the mockup: the course's name
- * the subject of the goal; the chat
- * held to the window, its conversation scrolled to its end in a box of its own and the field under
- * it, as the field of the chat's page stays at the bottom of the window — the conversation, in the
- * system's font, is taller than the board's window —, a step; the button that sends muted while the
- * field is empty, as in the chat. The way to the whole conversation, over the chat, which begins at
- * the lesson, is scrolled out of sight in both.
+ * the subject of the goal, a step; and, in the state `chat` where the chat is in sight, the button
+ * that sends muted while the field is empty, as in the chat. The board holds the screen to the
+ * window itself, as the lesson in three areas does: its panel's field and the actions of its tasks
+ * at the window's bottom.
  */
-function lessonDepartures(seen) {
+function lessonDepartures(seen, chat = null) {
     return [
         {
             name: 'the subject of the goal as the course’s name',
@@ -662,45 +669,38 @@ function lessonDepartures(seen) {
             },
             arg: GOAL.subject,
         },
-        {
-            name: 'the chat held to the window, scrolled in its own box to its end, the field under it',
-            seen,
-            // With the chat hidden there is nothing to hold.
-            step: async (page) => {
-                const chat = page.locator('aside[aria-label="Чат с тьютором"]');
-                if ((await chat.count()) === 0) {
-                    return;
-                }
-                await chat.evaluate((chat) => {
-                    const row = chat.parentElement;
-                    row.style.flexWrap = 'nowrap';
-                    row.style.minHeight = '0';
-                    row.parentElement.style.height = '100vh';
-                    const box = document.createElement('div');
-                    box.style.cssText =
-                        'flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px';
-                    const field = chat.lastElementChild;
-                    // The empty block that pushes the field down is the box itself now.
-                    field.previousElementSibling.remove();
-                    box.append(...[...chat.children].filter((child) => child !== field));
-                    chat.prepend(box);
-                    box.scrollTop = box.scrollHeight;
-                });
-            },
-        },
-        sendMuted(seen),
+        ...(chat === null ? [] : [sendMuted(chat)]),
     ];
 }
 
-/** Waits for the lesson: the board's title, or gradus's lesson with `main` drawn and the chat's answer and replies. */
+/**
+ * Hands the solution of the open lesson in with the action of its tasks, the panel's tab the lesson's
+ * screen opens on, and waits for the verdict, in the chat beside them, and the lesson closed.
+ */
+async function checkByTasks(page, verdict) {
+    await page.getByRole('button', { name: 'Задачи', exact: true }).click();
+    const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
+    await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
+    await tasks.getByRole('button', { name: 'Проверить', exact: true }).click();
+    await page.locator('section[aria-label="Вердикт"]', { hasText: verdict }).first().waitFor({ state: 'attached' });
+    await page.getByRole('region', { name: 'Урок не открыт' }).waitFor();
+}
+
+/**
+ * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks, and the
+ * chat's answer and replies, out of sight on the panel's other tab.
+ */
 const lessonReady = (main) => async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
     if (await page.locator('.lesson').count()) {
         await main(page);
-        const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
-        await chat.getByText(ANSWER, { exact: true }).waitFor();
-        await chat.getByRole('button', { name: LESSON_REPLIES[0], exact: true }).waitFor();
-        await chat.locator('textarea[aria-disabled="false"]').waitFor();
+        const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
+        await tasks.locator('button[aria-disabled="false"]').first().waitFor();
+        await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
+        const chat = page.locator('section[aria-label="Чат с тьютором"]');
+        await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
+        await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
+        await chat.locator('textarea[aria-disabled="false"]').waitFor({ state: 'attached' });
     }
 };
 
@@ -720,13 +720,15 @@ const lessonPage = async (browser, url) => {
 /**
  * The lesson's screen with its IDE running, draft/mockup/Lesson.dc.html, against gradus's lesson of
  * the course whose conversation the chat had, its route built, the mockup's lesson opened by the
- * action that continues the lesson and the mockup's question asked in the chat beside it. The IDE
- * in its iframe is the board's drawing of code-server's workbench, which the docker of the
- * comparison gives through gradus's bridge in place of the live IDE (workbench).
+ * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
+ * iframe is the board's drawing of code-server's workbench, which the docker of the comparison
+ * gives through gradus's bridge in place of the live IDE (workbench). Its states are those of the
+ * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the panel
+ * hidden.
  *
  * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
  * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
- * chat is 1039.4375 px wide, as the board's main area is, with no rail beside the lesson: the
+ * panel is 1019.453125 px wide, as the board's main area is, with no rail beside the lesson: the
  * board's workbench is drawn so too, a step.
  */
 export const LESSON = {
@@ -738,7 +740,7 @@ export const LESSON = {
     }),
     prepare: lessonPage,
     departures: [
-        ...lessonDepartures('the lesson'),
+        ...lessonDepartures('the lesson', 'the chat'),
         {
             name: 'the workbench a whole number of pixels wide, as the page of a frame is',
             seen: 'the lesson',
@@ -754,12 +756,28 @@ export const LESSON = {
     states: [
         { name: 'the lesson', act: async () => {} },
         {
-            name: 'the chat hidden',
+            name: 'the chat',
             act: async (page) => {
-                await page.getByRole('button', { name: 'Чат', exact: true }).click();
-                await page.locator('aside[aria-label="Чат с тьютором"]').waitFor({ state: 'hidden' });
+                await page.getByRole('button', { name: /^Чат/ }).click();
+                await page.locator('section[aria-label="Чат с тьютором"]').waitFor();
             },
-            // The switch of the chat draws the mockup's screen anew: the departures' steps are done after it.
+            // The menu draws the mockup's screen anew: the departures' steps are done after it.
+            redraws: true,
+        },
+        {
+            name: 'the lesson’s text',
+            act: async (page) => {
+                await page.getByRole('button', { name: 'Урок', exact: true }).click();
+                await page.locator('section[aria-label="Урок"]').waitFor();
+            },
+            redraws: true,
+        },
+        {
+            name: 'the panel hidden',
+            act: async (page) => {
+                await page.getByRole('button', { name: 'Скрыть панель', exact: true }).click();
+                await page.locator('aside[aria-label="Панель урока"]').waitFor({ state: 'hidden' });
+            },
             redraws: true,
         },
     ],
@@ -951,13 +969,7 @@ export const FALLEN = ideState({
  */
 async function finish(page, url, { confirm = false } = {}) {
     await lesson(page, url);
-    const chat = page.getByRole('complementary', { name: 'Чат с тьютором' });
-    const check = async (verdict) => {
-        await chat.locator('section[aria-label="Урок"] button[aria-disabled="false"]').first().waitFor();
-        await chat.getByRole('button', { name: 'Проверить', exact: true }).click();
-        await chat.getByRole('region', { name: 'Вердикт' }).getByText(verdict).waitFor();
-        await page.getByRole('region', { name: 'Урок не открыт' }).waitFor();
-    };
+    const check = (verdict) => checkByTasks(page, verdict);
     const next = async (title) => {
         await page
             .getByRole('region', { name: 'Урок не открыт' })
@@ -1141,12 +1153,22 @@ const shortLesson = (seen) => ({
                     mark('Урок · пройден'),
                     element('h2', 'margin: 0; font-size: 17px; line-height: 24px; font-weight: 600', title),
                 );
+                // A part of the card: its label over its words, drawn by their Markdown, one paragraph.
                 const text = (label, said) => {
-                    const line = element('div', 'white-space: pre-wrap; overflow-wrap: anywhere');
-                    line.append(element('b', '', label), ` ${said}`);
-                    return line;
+                    const part = element('div', '');
+                    const words = element('div', 'min-width: 0; overflow-wrap: anywhere');
+                    words.append(element('p', 'margin: 0', said));
+                    part.append(
+                        element(
+                            'div',
+                            'margin-bottom: 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: #A3ABB6',
+                            label,
+                        ),
+                        words,
+                    );
+                    return part;
                 };
-                lesson.append(head, text('Теория.', theory), text('Задача.', task));
+                lesson.append(head, text('Теория', theory), text('Задача', task));
                 const turn = element('div', 'display: flex; flex-direction: column; gap: 14px');
                 turn.append(lesson);
                 const learner = [...main.children].find((child) =>

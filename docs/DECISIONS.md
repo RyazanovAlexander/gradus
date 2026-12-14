@@ -693,7 +693,8 @@ snapshots.
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
 choice is between the server and the SPA; until then the chat draws the
-tutor's text as text (entry 29). The layout of the graph. The
+tutor's text as text (entry 29) — decided below, on 2026-12-13, but for the
+highlighting of code, which is not done yet. The layout of the graph. The
 IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
 open", 9. The widgets, open here at first, are decided by entry 29.
 
@@ -704,6 +705,70 @@ the IDE's server are gone; the rejection of an editor in the page stands.
 **Amended by entry 35** (2026-12-09): the lesson's page holds code-server in
 an iframe, served under `/ide/` of gradus's own origin from the course's
 container, through `docker exec`; an editor in the page stays rejected.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat.** The owner's remark: the chat of the lesson showed the tutor's
+`**…**` and ``` blocks as they came, and might a ready chat be found.
+The chat draws the model's Markdown in the SPA with **TanStack Markdown**,
+`@tanstack/markdown` 1.2.2 (MIT, no package of its own, about 6 KB
+gzipped), which parses the text and draws it into elements of React — no
+HTML of a string, no `innerHTML` —; the look is gradus's own,
+`web/src/markdown.css`. What the text may not do, it does not:
+
+- **a picture is not drawn**: the browser would fetch it from the network,
+  and nothing leaves the learner's machine but the call to the model; its
+  words stand in its place;
+- **HTML is shown as text**;
+- **a link to the web**, http or https, opens a new tab, with no address of
+  gradus passed on (`noopener noreferrer`); any other, a footnote's within
+  the page among them, is its words alone;
+- **a heading is a line of bold**, not a heading of the page, and nothing of
+  the text takes an id, which two messages would repeat;
+- **a line break is kept**, as when the text was drawn as text: the
+  messages of the courses begun keep their lines;
+- **the message the model is still writing** is drawn as it stands, its
+  last block cut where it is not whole yet, by the library's own extension
+  for streaming.
+
+No code is highlighted yet. The subset grows as the tutor needs it: the
+pictures of the course's own workspace are a decision for later. The
+version is 1.2.2, though it was published the day it was chosen:
+Dependabot's three days hold its own pull requests, not the owner's
+choice. **The license**: the package declares MIT in its `package.json`
+and ships no text of it, and its repository holds none; `licenses.json`
+keeps the text of MIT, as SPDX gives it, for this name, version and
+license, in `tools/licenses/texts/`, and NOTICE takes it. A later version,
+or one that ships a text of its own, is checked anew, and the kept text no
+package takes fails the check (decided by the owner on 2026-12-14). The
+variants the owner saw: https://claude.ai/artifact/6ayMHDcYLRcE7fqnxHKbsy
+and https://claude.ai/artifact/XiQN3wwDSqcqC1T7utFY3F.
+
+Rejected, the sizes gzipped and React left out, measured on 2026-12-13:
+
+- **gradus's own renderer of a subset**, with no package: the subset is to
+  grow — pictures, tables and more —, each of them code of gradus's to
+  write and to test;
+- **markdown-to-jsx** 9.11.0 (MIT, 27 KB), with **highlight.js** 11.12.0
+  (BSD-3-Clause, 10 KB): four times heavier for the same look;
+  **marked** 18.4.1 with **DOMPurify** 3.5.1 (29 KB): HTML of a string, which
+  takes `innerHTML` and a sanitizer; **react-markdown** 10.1.0: 84 packages,
+  35 KB, with remark-gfm 102 and 49 KB;
+- **markdown-it** 15.0.3: its argparse is PSF-2.0, outside
+  `ALLOWED_LICENSES`;
+- **a ready chat in place of gradus's**, after a search of the reviews of
+  2026: assistant-ui (174 packages, 207 KB, on Tailwind), Streamdown of
+  Vercel's AI Elements (118 packages, 182 KB, on Tailwind), deep-chat (12
+  packages, 120 KB, a web component in a shadow DOM that no board can
+  draw), MUI X Chat (an alpha, on `@mui/material`), shadcn's AI Elements
+  (sources on Tailwind and Radix); and outside `ALLOWED_LICENSES` or naming
+  no license: chatscope's kit (Font Awesome, CC-BY-4.0), NLUX (MPL-2.0),
+  LlamaIndex chat-ui (582 packages, argparse among them), CopilotKit (569)
+  and Ant Design X (157), with packages of no license, Gravity UI AIKit (a
+  package under MPL-2.0). gradus's chat — its stream, its cards, its field —
+  is there already: what it lacked was the drawing of Markdown;
+- **goldmark and chroma on the server**: the SPA draws the stream as it
+  comes, and HTML of a string would take `innerHTML`;
+- **shiki** for code (45 packages, 73 KB): no code is highlighted yet.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -1895,6 +1960,11 @@ to a call: once a course has lessons, its older lessons are shortened as
 entry 33 says, and the journal itself does not change. How a journal longer
 than the model's context is cut is decided there.
 
+**Amended by entry 24**, on 2026-12-13. The chat draws the tutor's text by
+its Markdown (entry 24, "Decided since by the owner, on 2026-12-13"); the
+learner's stays text, its line breaks kept. The card of a lesson labels its
+theory and its task, «Теория» and «Задача», over their text.
+
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
 Decided by the owner on 2026-12-08, when the first course was built: what
@@ -2959,6 +3029,34 @@ pointer** — the route's shape is not seen at rest; **one column with the
 links as arcs on the left** — the arcs of a long route stack into a wide
 fan; **a light finish** — the block the remark was on, tidied; **a finish
 folded into one line** — what the course is for hides behind a click.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat: the steps of a task.** The owner's words: «сами выполненные задачи
+должны помечаться как сделанные».
+
+- `start_lesson` takes `steps` too, **optional**: the steps of the task in
+  their order, each a thing the learner does, 1 to 12 texts of 2000
+  characters at most, drawn by their Markdown.
+- `give_verdict` takes `steps` too, **optional**: for a lesson opened with
+  steps, a boolean a step, in their order, whether the solution shows it
+  done. gradus checks the number alone: a verdict that marks steps of a
+  lesson opened with none, or another number of them, is refused, and the
+  model may give it again. What a step is and whether it is done is the
+  model's.
+- The marks of a lesson are those of the **last verdict on it that gave
+  them**. `/api/courses/{id}/route` gives the open lesson's `steps` and its
+  marks, `done`.
+- Both fields are optional, so that the journals of the courses begun read
+  as before: a lesson of no steps is drawn as it was. Entry 33 shortens the
+  steps of an older lesson, one mark for them all, as its theory and task.
+- The card of a lesson in the course's chat draws the steps as a numbered
+  list under its task; the lesson's screen draws them marked, in its tasks
+  (entry 35, "Decided since by the owner, on 2026-12-13").
+
+Rejected: **the learner's own ticks**, and **a learner's and a tutor's mark
+on each step**: a step done is a step the tutor's check confirms;
+**`steps` required**: the journals of the courses begun would lose their
+lessons.
 
 ## 33. The context of a long course and the date of a node — Accepted
 
@@ -4070,7 +4168,8 @@ chose"); the states of the image's build it draws are what
   not built, the container starting or fallen —, and the chat and the
   lesson's card stay beside it.
 - **The IDE takes the whole main area** of the lesson's page, beside the
-  course's chat, which «Чат» hides and shows. Nothing stands beside it: not
+  course's chat, which «Чат» hides and shows (since 2026-12-13 the lesson's
+  panel, below, "Decided since by the owner, on 2026-12-13"). Nothing stands beside it: not
   the lesson's folder with its path and files, nor the runs of the last
   check, which entry 32 had in its place (entry 32, "Decided since … by the
   frame of the lesson"). The model's runs are in the verdict's card in the
@@ -4351,6 +4450,44 @@ stream gives the same state (above, "when the container was built");
 **the board's workbench drawn in gradus's page by the comparison** in place
 of its iframe: the iframe, its address and gradus's bridge would go
 uncompared.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat: the lesson in three areas.** The owner's words: «нужно отделить сам
+чат от контента самого урока с задачами … Если перемешать контент урока с
+чатом, то кнопка Проверить, например, останется вверху чата и придётся
+скролить, чтобы добраться до неё, если я много чатился во время урока».
+The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
+
+- **The menu**: the top line's switch of the chat gives way to a menu of
+  icons, with no words, each named for the reader of the screen and the
+  pointer's hint. «Урок» and «IDE» choose the main area; «Задачи» and «Чат»
+  open the panel on the right on their tab; a switch of its own hides and
+  shows the panel.
+- **The main area** is the lesson — its node, its theory drawn by its
+  Markdown in a column of 720 px for reading, and the tutor's words of the
+  turn that opened it — or the IDE, which stays loaded while the lesson is
+  shown.
+- **The panel** has two tabs. The tasks: the lesson's node, its task, its
+  steps marked as the tutor's verdict says (entry 32, "Decided since … the
+  steps of a task"), the first not done the current one, and under them,
+  always in sight however long the conversation, «Проверить», «Пропустить»
+  and «N из M шагов». The chat: the course's chat from the lesson on, with
+  no card of the open lesson, whose tasks are the other tab; its icon counts
+  the tutor's turns that came while it was out of sight.
+- **«Проверить» is in the tasks alone**: with the panel hidden, the learner
+  opens it by «Задачи».
+- The page opens on the IDE and the tasks; what is chosen is not kept. The
+  separator sets the panel's width, as it set the chat's, 420 px at rest.
+- With no lesson open, the main area says so as before, «Урок» and «IDE»
+  are muted, and the tasks say «Урок не открыт.».
+
+Rejected, from https://claude.ai/artifact/XiQN3wwDSqcqC1T7utFY3F: **the
+lesson over the chat in one column**, each scrolling: both cramped; **three
+columns**, the lesson, the IDE and the chat: the IDE too narrow; **the task
+as a drawer over the IDE**: the code hidden while the task is read; and
+**«Проверить» in the top line too**: words in a menu of icons; **the card
+of the lesson in the chat as before**: its actions went up the chat as the
+learner talked.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 

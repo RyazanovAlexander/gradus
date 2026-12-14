@@ -92,6 +92,50 @@ describe('notice', () => {
         });
     });
 
+    it('takes the text licenses.json keeps for a package of that version and license that ships none', () => {
+        writeLock({ 'node_modules/bare': { version: '1.0.0', license: 'MIT' } });
+        write('node_modules/bare/index.js', '');
+        write('texts/bare.txt', 'MIT License\n\nCopyright the authors of bare\n');
+        const text = {
+            name: 'bare',
+            version: '1.0.0',
+            license: 'MIT',
+            file: 'texts/bare.txt',
+            reason: 'it ships none',
+        };
+        write('licenses.json', JSON.stringify({ exceptions: [], texts: [text] }));
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const notice = readFileSync(join(root, 'NOTICE'), 'utf8');
+        expect(notice).toContain('bare 1.0.0 — MIT');
+        expect(notice).toContain('Copyright the authors of bare');
+
+        // Another version or license of the package is not the one the text was kept for.
+        for (const other of [{ version: '1.0.1' }, { license: 'ISC' }]) {
+            write('licenses.json', JSON.stringify({ exceptions: [], texts: [{ ...text, ...other }] }));
+            expect(run(['notice', go()], root)).toEqual({
+                code: 1,
+                messages: ['node_modules/bare has no license file, and NOTICE needs its text'],
+            });
+        }
+
+        write('licenses.json', JSON.stringify({ exceptions: [], texts: [{ ...text, file: 'texts/gone.txt' }] }));
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: ['licenses.json: the text of bare 1.0.0, texts/gone.txt, cannot be read'],
+        });
+    });
+
+    it('fails on a kept text that no package without a license file takes', () => {
+        const text = { name: 'react', version: '19.0.0', license: 'MIT', file: 'texts/react.txt', reason: 'r' };
+        write('licenses.json', JSON.stringify({ exceptions: [], texts: [text] }));
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: no package that ships without a license file takes the text of react 19.0.0 (MIT): remove it, or name the version and license the lock has',
+            ],
+        });
+    });
+
     it('fails when a package that ships has no license file, a folder named LICENSE not being one', () => {
         writeLock({ 'node_modules/bare': { version: '1.0.0', license: 'MIT' } });
         write('node_modules/bare/index.js', '');

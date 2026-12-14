@@ -1,5 +1,6 @@
-// The separator between the lesson's main area and the chat beside it, which sets the chat's width,
-// by the owner's wish of 2026-12-10: dragged by the pointer, moved by the arrows, Home and End to
+// The separator between the lesson's main area and the panel beside it — the tasks and the chat —,
+// which sets the panel's width, by the owner's wish of 2026-12-10 for the chat, which the panel
+// took over on 2026-12-13: dragged by the pointer, moved by the arrows, Home and End to
 // its bounds, and a double click back to the width of the mockup, the chat's own. The width chosen
 // is kept in the browser's storage; with none, the page has the mockup's. While the separator is
 // dragged, the frame of the IDE takes no pointer, which would otherwise take the drag from it.
@@ -70,7 +71,7 @@ export function ChatSeparator({
         // biome-ignore lint/a11y/useSemanticElements: a separator that is dragged and focused is no <hr>
         <div
             role="separator"
-            aria-label="Ширина чата"
+            aria-label="Ширина панели"
             aria-orientation="vertical"
             aria-valuenow={now}
             aria-valuemin={min}

@@ -207,19 +207,22 @@ describe('Chat in the browser', () => {
         ]);
         expect(bubble.getBoundingClientRect().right).toBeCloseTo(main.getBoundingClientRect().right - 24, 0);
         expect(tutor.getBoundingClientRect().left).toBeCloseTo(main.getBoundingClientRect().left + 24, 0);
-        expect(getComputedStyle(tutor).whiteSpace).toBe('pre-wrap');
+        expect(tutor.closest('.chat-tutor')?.className).toBe('md chat-tutor');
         expect(bubble.compareDocumentPosition(tutor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(s.watch).toHaveBeenCalledWith(course.id, expect.any(Function));
     });
 
-    it('keeps the line breaks of the tutor’s text, and draws no markup of it', async () => {
+    it('draws the tutor’s text by its Markdown, its HTML as text, and the learner’s as text', async () => {
         const s = await opened();
-        const text = 'Первая строка\n<b>вторая</b> строка';
+        const text = 'Начните с **list**: `go tool pprof`.\n\n- один\n- два\n\n<b>вторая</b> строка';
         await s.entries(answered[0], answered[1], entry(3, 'call.message', { call: 2, text }, 'model'));
-        const tutor = screen.getByText(/Первая строка/);
-        expect(tutor.textContent).toBe(text);
+        const tutor = screen.getByText(/Начните с/).closest('.chat-tutor') as HTMLElement;
+        expect(tutor.querySelector('strong')?.textContent).toBe('list');
+        expect(tutor.querySelector('code')?.textContent).toBe('go tool pprof');
+        expect([...tutor.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['один', 'два']);
         expect(tutor.querySelector('b')).toBeNull();
-        expect(tutor.getBoundingClientRect().height).toBe(44);
+        expect(tutor.textContent).toContain('<b>вторая</b> строка');
+        expect(screen.getByText(request).querySelector('strong, code')).toBeNull();
     });
 
     it('shows the message the model writes as it is written, and the message once written', async () => {
@@ -720,10 +723,15 @@ describe('Chat and the lessons', () => {
         expect(getComputedStyle(mark).color).toBe('rgb(242, 184, 102)');
         expect(getComputedStyle(mark).fontSize).toBe('13px');
         expect(within(card).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' })).not.toBeNull();
-        expect(card.textContent).toContain(`Теория. ${lesson.theory}`);
-        expect(card.textContent).toContain(`Задача. ${lesson.task}`);
+        expect(card.textContent).toContain(`Теория${lesson.theory}`);
+        expect(card.textContent).toContain(`Задача${lesson.task}`);
+        const label = within(card).getByText('Теория');
+        expect([getComputedStyle(label).fontSize, getComputedStyle(label).color]).toEqual([
+            '13px',
+            'rgb(163, 171, 182)',
+        ]);
         const theory = within(card).getByText(/^Гонка данных/);
-        expect(getComputedStyle(theory).whiteSpace).toBe('pre-wrap');
+        expect(theory.closest('.md')).not.toBeNull();
         const look = getComputedStyle(card);
         expect([look.paddingTop, look.rowGap, look.borderTopLeftRadius, look.backgroundColor]).toEqual([
             '16px',

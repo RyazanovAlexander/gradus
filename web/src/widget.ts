@@ -14,7 +14,7 @@ export type ChoiceInput = { title: string; options: string[]; multiple: boolean 
 export type TextInput = { title: string };
 export type RepliesInput = { replies: string[] };
 export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
-export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string };
+export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string; steps?: string[] };
 export type FinishInput = { summary: string };
 
 /** A widget: the name of its tool and its input. */
@@ -110,12 +110,13 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                   }
                 : null;
         case 'start_lesson':
-            return keys(input, ['node', 'title', 'dir', 'theory', 'task']) &&
+            return keys(input, ['node', 'title', 'dir', 'theory', 'task'], ['steps']) &&
                 isText(input.node, 40) &&
                 isText(input.title, 120) &&
                 isText(input.dir, 200) &&
                 isText(input.theory, 16384) &&
-                isText(input.task, 16384)
+                isText(input.task, 16384) &&
+                (input.steps === undefined || isEach(input.steps, 12, 2000, 1))
                 ? {
                       name,
                       input: {
@@ -124,6 +125,7 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                           dir: input.dir,
                           theory: input.theory,
                           task: input.task,
+                          ...(input.steps === undefined ? {} : { steps: input.steps }),
                       },
                   }
                 : null;
@@ -185,12 +187,19 @@ export function isAnswered(
 /** The input of a run of the check, `run`, as internal/workspace/run.json shapes it: the command's arguments and its folder. */
 export type RunInput = { command: string[]; dir: string };
 
-/** The input of a verdict, `give_verdict`, as internal/lesson/give_verdict.json shapes it. */
-export type VerdictInput = { passed: boolean; runs: string[] };
+/**
+ * The input of a verdict, `give_verdict`, as internal/lesson/give_verdict.json shapes it: with the
+ * marks of the steps of the lesson's task, one each, when it gives them.
+ */
+export type VerdictInput = { passed: boolean; runs: string[]; steps?: boolean[] };
 
 /** Not blank, and not longer than max code points, with no bound on whether two are the same. */
 const isEach = (value: unknown, most: number, max: number, min = 0): value is string[] =>
     Array.isArray(value) && value.length >= min && value.length <= most && value.every((item) => isText(item, max));
+
+/** The marks of the steps of a lesson's task, one to twelve. */
+const isMarks = (value: unknown): value is boolean[] =>
+    Array.isArray(value) && value.length >= 1 && value.length <= 12 && value.every((mark) => typeof mark === 'boolean');
 
 /** The input of a call of run, or null for one not of its shape, which gradus refuses and does not run. */
 export function runOf(input: unknown): RunInput | null {
@@ -205,9 +214,10 @@ export function runOf(input: unknown): RunInput | null {
 /** The input of a call of give_verdict, or null for one not of its shape, which gradus refuses. */
 export function verdictOf(input: unknown): VerdictInput | null {
     return isObject(input) &&
-        keys(input, ['passed', 'runs']) &&
+        keys(input, ['passed', 'runs'], ['steps']) &&
         typeof input.passed === 'boolean' &&
-        isEach(input.runs, 20, 40)
-        ? { passed: input.passed, runs: input.runs }
+        isEach(input.runs, 20, 40) &&
+        (input.steps === undefined || isMarks(input.steps))
+        ? { passed: input.passed, runs: input.runs, ...(input.steps === undefined ? {} : { steps: input.steps }) }
         : null;
 }

@@ -74,7 +74,7 @@ describe('App in the browser', () => {
         expect(screen.getByRole('link', { name: 'К странице курса' }).getAttribute('href')).toBe(
             `/courses/${course.id}`,
         );
-        expect(screen.getByRole('complementary', { name: 'Чат с тьютором' })).not.toBeNull();
+        expect(screen.getByRole('complementary', { name: 'Панель урока' })).not.toBeNull();
         expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
         expect(screen.getByRole('main').getBoundingClientRect().left).toBe(0);
     });

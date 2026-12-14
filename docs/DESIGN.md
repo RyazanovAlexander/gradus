@@ -190,7 +190,9 @@ The agent loop is the only place where the model runs.
   chat that it fills in: a scale, a choice, a free text, ready replies above
   the field, and «Цель курса», the draft of the goal the learner confirms. A
   course whose goal is not confirmed opens its chat (entry 28). A course
-  created, a message and a widget sent call the LLM.
+  created, a message and a widget sent call the LLM. The tutor's words are
+  drawn by their Markdown, with TanStack Markdown, with no picture and with
+  HTML as text (entry 24); the learner's are text.
 - **The course's page** (entry 32 of the decision log): a course with a
   route opens it. It shows the goal, the lesson to continue with
   «Продолжить урок», and the route: the whole graph to the finish, the far
@@ -205,12 +207,14 @@ The agent loop is the only place where the model runs.
   draws its lines; it is as wide as the page's column and follows the
   window's width, with no scroll to the side.
 - **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
-  with the IDE, code-server of the course's container, in an iframe of
-  `/ide/{id}/` that takes the whole main area, edge to edge, beside the
-  course's one chat from the lesson on, where the card of the lesson holds
-  its theory, its task and the buttons «Проверить» and «Пропустить», which
-  call the LLM, and where a question is a message. Nothing stands beside the
-  IDE: its explorer and its terminal show the lesson's files and the
+  in three areas, which a menu of icons in its top line opens: the main area
+  is the lesson — its theory and the tutor's words that opened it — or the
+  IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
+  edge to edge; the panel on the right, which hides, has the tasks — the
+  task, its steps marked as the tutor's verdict says, and under them, always
+  in sight, «Проверить» and «Пропустить», which call the LLM — and the
+  course's one chat from the lesson on, where a question is a message.
+  Nothing stands beside the IDE: its explorer and its terminal show the lesson's files and the
   learner's runs; the verdict is a card of the chat — «Верно» or «Неверно»,
   and whether it was reached by running or by eye, with the runs it rests
   on. «Продолжить урок» of the course's page leads to it, and with no lesson
@@ -498,7 +502,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
-| Model output | **Decided, entries 29, 32 and 34:** the tutor's words as text, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson`, `give_verdict`; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
+| Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |

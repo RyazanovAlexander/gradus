@@ -3,7 +3,6 @@
    course's page, with the nodes not proven by doing. */
 
 .finish-summary {
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 

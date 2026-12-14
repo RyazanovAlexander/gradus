@@ -1,5 +1,6 @@
-// The width of the chat beside the lesson, which the learner sets by the separator between the IDE
-// and the chat, by the owner's wish of 2026-12-10: its bounds, its steps from the keyboard, and the
+// The width of the panel beside the lesson — the tasks and the chat, the chat's width before
+// 2026-12-13 —, which the learner sets by the separator between the main area and the panel, by
+// the owner's wish of 2026-12-10: its bounds, its steps from the keyboard, and the
 // width kept in the browser's storage, a convenience of one browser. This file holds no look.
 
 /** The narrowest the chat goes: its cards, its ready replies and its field still fit. */

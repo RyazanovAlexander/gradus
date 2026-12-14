@@ -48,10 +48,12 @@ type proposal struct {
 	Nodes []routeNode `json:"nodes"`
 }
 
-// openLesson is the open lesson, with the whole path of its folder on the learner's machine.
+// openLesson is the open lesson, with the whole path of its folder on the learner's machine, and
+// the marks of the steps of its task by the last verdict that gave them: none before one did.
 type openLesson struct {
 	lesson.Lesson
 	Path string `json:"path"`
+	Done []bool `json:"done,omitempty"`
 }
 
 // routeNode is a node of the route and what is known of the learner on it, route.Known: «proven»,
@@ -99,7 +101,7 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 	}
 	if open, ok := lessons.Open(); ok {
 		folder := course.WorkspacePath(tu.Store().Folder(id))
-		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir))}
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: lessons.Done(open.Seq)}
 	}
 	if !withFinish {
 		return out, nil

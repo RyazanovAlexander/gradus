@@ -64,17 +64,21 @@ SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
-as the course's stream gives it, with the cards of the tutor's widgets, of
+as the course's stream gives it, the tutor's words drawn by their Markdown
+with TanStack Markdown, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish and its ready
 replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
-finish its card; the lesson, with the IDE of the course's container in an
-iframe in the whole main area, or the card of its state in its place —
-Docker missing or out of reach, the image not built, building or failed, the
-container starting or fallen —, which starts the container and builds the
-image on the learner's action, beside the chat from the lesson on;
+finish its card; the lesson, in three areas a menu of icons opens: the
+lesson's theory, or the IDE of the course's container in an iframe in the
+whole main area, or the card of its state in its place — Docker missing or
+out of reach, the image not built, building or failed, the container
+starting or fallen —, which starts the container and builds the image on
+the learner's action; and a panel that hides, with the lesson's tasks, their
+steps marked as the tutor's verdict says and «Проверить» under them, and the
+chat from the lesson on;
 «Мои курсы», the list of the courses, and with none what a course is; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
 kit, with its environment drawn as a diagram of layers — the frames of the
@@ -82,7 +86,8 @@ machine, Docker and the course's container, the steps of its image on
 their layers — and whether its image is built, and what the tutor may run
 as a synopsis.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
-`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
+`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
+with the license texts kept for packages that ship none;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the

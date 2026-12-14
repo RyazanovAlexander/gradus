@@ -91,8 +91,8 @@
     gap: 14px;
 }
 
+/* A message of the tutor: its Markdown drawn (markdown.css), plain on the left. */
 .chat-tutor {
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
@@ -531,9 +531,27 @@
     color: var(--accent);
 }
 
-.chat-lesson-text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+/* The theory or the task of the card under its label, drawn by its Markdown (markdown.css). */
+.chat-lesson-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+/* The steps of the task: a numbered list, its numbers muted, as a list of the tutor's text. */
+.chat-lesson-steps {
+    margin: 10px 0 0;
+    padding-left: 22px;
+}
+
+.chat-lesson-steps li + li {
+    margin-top: 4px;
+}
+
+.chat-lesson-steps li::marker {
+    color: var(--text-secondary);
 }
 
 .chat-lesson-actions {
@@ -640,16 +658,14 @@
  * the chat's page. The conversation scrolls in its own box, and the field stays under it.
  */
 .chat-side {
-    flex: 1 1 400px;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    padding: 16px;
-    background: #14171b;
-    border-left: 1px solid var(--border);
+    padding: 14px 16px 16px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-messages {
@@ -659,11 +675,11 @@
     margin: 0;
     padding: 0;
     overflow-y: auto;
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-turn {
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-learner {

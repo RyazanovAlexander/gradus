@@ -108,11 +108,57 @@ export function BackLargeIcon() {
     );
 }
 
-/** A bubble: the switch of the chat on the lesson, which hides and shows the chat. */
+/** An open book: the lesson's area of the lesson's screen, its theory. */
+export function LessonIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M10 5.5 C8.3 4.2 5.8 3.8 3 4.2 V15.4 C5.8 15 8.3 15.4 10 16.7 C11.7 15.4 14.2 15 17 15.4 V4.2 C14.2 3.8 11.7 4.2 10 5.5 Z M10 5.5 V16.7" />
+        </svg>
+    );
+}
+
+/** Angle brackets and a slash: the IDE's area of the lesson's screen. */
+export function CodeIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M7 6 L3 10 L7 14 M13 6 L17 10 L13 14 M11.2 4.5 L8.8 15.5" />
+        </svg>
+    );
+}
+
+/** A list with ticks: the tab of the lesson's tasks. */
+export function TasksIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M3.5 5.5 L5 7 L7.5 4.5 M3.5 11.5 L5 13 L7.5 10.5 M10 5.8 H16.5 M10 11.8 H16.5 M10 16 H16.5" />
+        </svg>
+    );
+}
+
+/** A bubble: the tab of the chat on the lesson's screen. */
 export function ChatIcon() {
     return (
-        <svg aria-hidden="true" className="icon" width="16" height="16" viewBox="0 0 16 16">
-            <path d="M2.5 3.5 H13.5 V10.5 H7 L4 13 V10.5 H2.5 Z" />
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M4 4.5 H16 A1.5 1.5 0 0 1 17.5 6 V12.5 A1.5 1.5 0 0 1 16 14 H9 L5.5 16.8 V14 H4 A1.5 1.5 0 0 1 2.5 12.5 V6 A1.5 1.5 0 0 1 4 4.5 Z" />
+        </svg>
+    );
+}
+
+/** A window with a bar on its right: the switch of the lesson's panel, which hides and shows it. */
+export function PanelIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+            <path d="M12.5 3.5 V16.5" />
+        </svg>
+    );
+}
+
+/** A tick on amber: a step of the lesson's task that the tutor's verdict marks done. */
+export function StepDoneIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-step-done" width="12" height="12" viewBox="0 0 12 12">
+            <path d="M2.5 6.2 L5 8.6 L9.5 3.6" />
         </svg>
     );
 }

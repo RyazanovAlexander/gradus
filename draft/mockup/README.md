@@ -74,7 +74,10 @@ of its states, were drawn here too, after the 20th version, by entry 35, and
 `Course.dc.html` — its rail, its top line, its chat and its script — with
 the main area drawn anew: code-server's workbench, or a state of the IDE in
 its place. Their rail was taken off on 2026-12-13, by the owner's remark
-on the lesson. See "The lesson with the IDE".
+on the lesson, and on the same day, by another remark, they were drawn anew
+in three areas: the top line with a menu of icons, the lesson or the IDE in
+the main area, and a panel of the tasks and the chat. See "The lesson with
+the IDE".
 
 The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 `Kits.dc.html`, the published board, redrawn with no button on its tile,
@@ -289,6 +292,14 @@ among them, and the model's turn is what offers them: entry 29 of
 [docs/DECISIONS.md](../../docs/DECISIONS.md). The line «Набор» of «Цель
 курса» is not drawn while there are no kits.
 
+The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
+bold, italics, code on its own ground in JetBrains Mono, blocks of code on
+the dark of the IDE's cards, lists with muted markers, a heading as a line
+of bold, a link to the web in amber; no picture, and HTML as text. A board
+whose words hold markup draws it as gradus's `web/src/markdown.css` does:
+each block a `<p>` or a list, ten pixels apart, `<code>` with its padding,
+radius and ground. The boards of the lesson draw it.
+
 ### The course's page — `CourseHome.dc.html`
 
 - The link «Мои курсы», the course's name and its goal.
@@ -428,20 +439,42 @@ Drawn by entry 35, with what the owner decided on 2026-12-09 for the frame:
    snapshot.
 
 Every board has the top line of `Course.dc.html` — the way back to the
-course's page, the course's name, the lesson's name and «Чат», which hides
-and shows the chat — and its chat, with «Весь разговор» over it, as gradus
-draws it since entry 32: the tutor's words of the route, the card of the
-lesson with «Проверить» and «Пропустить», the learner's question and the
-answer, the ready replies and the field. «Весь разговор» leads to the
-course's chat. The chat is the same on every board: a state of the IDE
-changes the main area alone. The boards are 1440 × 944: «Весь разговор»
-makes the chat taller than the 900 of `Course.dc.html`.
+course's page, the course's name, the lesson's name — and on its right, since
+the owner's remark of 2026-12-13 (entry 35, "Decided since by the owner, on
+2026-12-13"), a **menu of icons** with no words, in place of «Чат»: «Урок»
+and «IDE», a group that chooses the main area; «Задачи» and «Чат», a group
+that opens the panel on its tab; and the switch of the panel, alone. A
+pressed icon is light. The screen is held to the window, 1440 × 944, and is
+in **three areas**:
+
+- **the main area**: the IDE — code-server's workbench, or a state of the
+  IDE in its place —, or the **lesson**: «Урок · текущий узел», the node,
+  the theory in a column of 720 px for reading, 16/26, and under it, on a
+  card, the tutor's words that opened the lesson;
+- **the panel** on the right, 420 px at rest, with two tabs. **«Задачи»**:
+  the node, «Задача» and the task, the three steps of the task — the first
+  done, an amber circle with a tick, its words muted; the second, the first
+  not done, the current one, on a card, its number in an amber ring —, and
+  under them, held to the panel's bottom, «Проверить», «Пропустить» and «1 из
+  3 шагов». **«Чат»**: the course's chat from the lesson on, with «Весь
+  разговор» over it — the tutor's words that opened the lesson, the first
+  check's words and its verdict «Неверно», by reading, the learner's
+  question and the answer, the ready replies and the field —, and
+  no card of the lesson, which is the other tab.
+
+The theory, the task, its steps and the tutor's words hold markup — bold
+and code —, drawn as "The course's chat" says. The first check marked the
+first step done, as the tutor's verdict may (entry 32, the steps of a
+task). The board's script keeps which area, which tab and
+whether the panel is shown, and its icons and tabs switch them. «Весь
+разговор» leads to the course's chat. The panel is the same on every board:
+a state of the IDE changes the main area alone.
 
 No board of the lesson has the rail or the panel, by the owner's remark of
 2026-12-13 (entry 25 of [docs/DECISIONS.md](../../docs/DECISIONS.md)): the
 lesson itself needs no menu on its left. The top line begins at the
 window's left edge with its arrow, the way back to the course's page, and
-the IDE and the chat take the window's whole width. The bar of icons on
+the IDE and the panel take the window's whole width. The bar of icons on
 the workbench's left is code-server's own and stays. `Course.dc.html`,
 the lesson before the IDE, which no comparison draws, keeps its rail.
 
@@ -531,10 +564,9 @@ container starting. The building and the starting lead on by themselves in
 gradus, and on no board: the next is opened from the list of the screens.
 Not drawn: a build cancelled, which is not decided ("What is open", 10).
 
-The chat beside a state is the same as beside the IDE: the card of the
-lesson with «Проверить» and «Пропустить» as they are, since the owner
-decided that the chat and the lesson's card work while the IDE is not
-there. «Проверить» drawn so on a board of a state decides nothing of what it
+The panel beside a state is the same as beside the IDE: the tasks with
+«Проверить» and «Пропустить» as they are, since the owner decided that the
+chat and the lesson's actions work while the IDE is not there. «Проверить» drawn so on a board of a state decides nothing of what it
 does with no container, where the model's commands run: that is open
 ("What is open", 10). No lesson is worked without the IDE, but its page
 opens: the state takes the IDE's place.
@@ -576,7 +608,8 @@ chose"):
   2026-12-10, which no board draws: the border between the IDE and the chat
   is a separator, dragged by the pointer, moved by the arrows, Home and End
   to its bounds — the chat 320 px at least, the IDE 400 px at least —, and
-  back to the board's width by a double click. The width chosen is kept in
+  back to the board's width by a double click. Since 2026-12-13 it sets the
+  width of the panel, the chat's and the tasks', as it set the chat's. The width chosen is kept in
   the browser. At rest the separator draws nothing, so the screen is the
   board's and no departure is needed; a line shows under the pointer, with
   the keyboard's focus and while dragged. The chat stands beside the lesson
@@ -585,13 +618,14 @@ chose"):
 The departures of the comparison, laid over the boards
 ([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
 lesson before — the course's name the subject of the
-goal, the chat held to the window and scrolled to its end, «Отправить»
-muted —; the build of eight steps, as gradus's Dockerfile has, where the
+goal, and, on the chat's tab, «Отправить» muted —; the board holds the
+screen to the window itself since the lesson is in three areas; the build of
+eight steps, as gradus's Dockerfile has, where the
 boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
 three steps of eight and `[k/8]` in the lines of the output; and the board's
 workbench laid out a whole number of pixels wide, as the page of the iframe
-is, beside the chat — its main area is 1039.4375 px wide, the window's
-1440 with no rail but the chat's 400.5625. In the comparison the iframe
+is, beside the panel — its main area is 1019.453125 px wide, the window's
+1440 but the panel's 420.546875. In the comparison the iframe
 shows the board's drawing of the workbench, which gradus's bridge gives
 from a docker of the comparison's own, and the board of the build is
 drawn at its moment, a minute and three seconds after the build began.
@@ -961,6 +995,14 @@ kit's container of the points above, with the core in it, stays rejected.
   chat take the window from its left edge, and the arrow of the top line
   leads back to the course's page. code-server's own bar of icons in the
   IDE stays. `Lesson.dc.html` and the boards of the IDE's states draw it.
+- Decided on 2026-12-13, entries 24, 32 and 35 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a remark on the lesson's
+  chat: the tutor's words are drawn by their Markdown, by TanStack Markdown;
+  the lesson is in three areas — the lesson or the IDE in the main area, the
+  tasks and the chat in a panel that hides —, opened by a menu of icons in
+  the top line; «Проверить» is in the tasks, always in sight; the task has
+  steps, which the tutor's verdict marks. A ready chat in place of gradus's
+  was rejected. The eight boards of the lesson draw it.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

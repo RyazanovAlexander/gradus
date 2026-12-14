@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -60,6 +61,33 @@ func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
 	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusConflict, &failure)
 	if failure.Error != lesson.ErrOpen.Error() {
 		t.Errorf("a lesson with one open: %q", failure.Error)
+	}
+}
+
+func TestTheRouteGivesTheStepsOfTheOpenLessonAndTheirMarks(t *testing.T) {
+	tu := newTutor(t, context.Background(), &fake.Provider{})
+	handler, store := Handler(tu, testEnv(), testIDE()), tu.Store()
+	created, err := store.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := called(t, store, created.ID, widget.Goal, `{"subject":"Go","why":"W","term":"T","finish":["F"]}`, false)
+	if _, err := store.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: draft}); err != nil {
+		t.Fatal(err)
+	}
+	called(t, store, created.ID, route.Name, `{"reason":"r","add":[{"node":"memory","title":"Модель памяти"}]}`, false)
+	called(t, store, created.ID, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З","steps":["один","два"]}`, false)
+	read := func() *openLesson {
+		var got courseRoute
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/route"), http.StatusOK, &got)
+		return got.Lesson
+	}
+	if got := read(); got == nil || !reflect.DeepEqual(got.Steps, []string{"один", "два"}) || got.Done != nil {
+		t.Fatalf("the lesson before a verdict is %+v", got)
+	}
+	called(t, store, created.ID, lesson.VerdictName, `{"passed":false,"runs":[],"steps":[true,false]}`, false)
+	if got := read(); got == nil || !reflect.DeepEqual(got.Done, []bool{true, false}) {
+		t.Errorf("the lesson after a verdict that marks its steps is %+v", got)
 	}
 }
 

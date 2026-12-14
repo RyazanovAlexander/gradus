@@ -516,6 +516,23 @@ export function fromLesson(state: Conversation, open: number | null): number {
 }
 
 /**
+ * The tutor's words in the turn that opened the lesson whose call of start_lesson is numbered open,
+ * in their order: what the lesson's area shows beside its theory. None for a lesson whose turn the
+ * conversation does not hold.
+ */
+export function openingWords(state: Conversation, open: number): string[] {
+    const turn = state.items.find(
+        (item) => item.kind === 'turn' && item.parts.some((part) => part.kind === 'widget' && part.seq === open),
+    );
+    return turn?.kind === 'turn' ? turn.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])) : [];
+}
+
+/** How many turns of the tutor the conversation holds: what the lesson's screen counts as unread while its chat is out of sight. */
+export function turnsOf(state: Conversation): number {
+    return state.items.filter((item) => item.kind === 'turn').length;
+}
+
+/**
  * The course's name that its goal gives (DECISIONS.md, entry 28): the subject of the draft confirmed
  * last or, while none is, of the latest draft; null before the first draft.
  */

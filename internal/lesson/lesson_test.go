@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -219,7 +220,7 @@ func TestReadIsTheProjection(t *testing.T) {
 	)
 	l := project(t, entries)
 	open, ok := l.Open()
-	if !ok || open != (Lesson{Seq: 4, Node: "memory", Title: "тест падает под детектором гонок", Dir: "a", Theory: "Гонка данных — …", Task: "Исправьте counter.go."}) {
+	if !ok || !reflect.DeepEqual(open, Lesson{Seq: 4, Node: "memory", Title: "тест падает под детектором гонок", Dir: "a", Theory: "Гонка данных — …", Task: "Исправьте counter.go."}) {
 		t.Fatalf("the open lesson is %+v, %v", open, ok)
 	}
 	if got := l.Say(); !strings.HasSuffix(got, `{"lesson":"t4","node":"memory","title":"тест падает под детектором гонок","dir":"a"}`) {

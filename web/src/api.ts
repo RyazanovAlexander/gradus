@@ -235,8 +235,9 @@ export type RouteNode = {
 
 /**
  * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
- * node, the line that names its task, its folder in the workspace, its theory and task, and the
- * whole path of its folder on the learner's machine.
+ * node, the line that names its task, its folder in the workspace, its theory and task, the steps
+ * of its task if it has them, the whole path of its folder on the learner's machine, and the marks
+ * of its steps by the last verdict that gave them, none before one did.
  */
 export type OpenLesson = {
     seq: number;
@@ -245,7 +246,9 @@ export type OpenLesson = {
     dir: string;
     theory: string;
     task: string;
+    steps?: string[];
     path: string;
+    done?: boolean[];
 };
 
 /**
@@ -331,8 +334,13 @@ function isLesson(value: unknown): value is OpenLesson {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { seq, node, title, dir, theory, task, path } = value as Record<string, unknown>;
-    return typeof seq === 'number' && [node, title, dir, theory, task, path].every((text) => typeof text === 'string');
+    const { seq, node, title, dir, theory, task, path, steps, done } = value as Record<string, unknown>;
+    return (
+        typeof seq === 'number' &&
+        [node, title, dir, theory, task, path].every((text) => typeof text === 'string') &&
+        (steps === undefined || (Array.isArray(steps) && steps.every((step) => typeof step === 'string'))) &&
+        (done === undefined || (Array.isArray(done) && done.every((mark) => typeof mark === 'boolean')))
+    );
 }
 
 /**

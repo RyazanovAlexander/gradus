@@ -27,6 +27,7 @@ import { exitOf, type Run, type Shown, type Verdict } from './conversation';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
 import { CheckIcon } from './icons';
+import { Markdown } from './Markdown';
 import {
     type Answer,
     type ChoiceAnswer,
@@ -487,21 +488,24 @@ export type End = 'passed' | 'skipped' | 'closed';
 
 const ends: Record<End, string> = { passed: 'Урок · пройден', skipped: 'Урок · пропущен', closed: 'Урок · закрыт' };
 
+/** What the learner may do with the open lesson: check its solution or skip it, as LessonActs gives them. */
+export type LessonActs = {
+    /** Checks or skips: each calls the tutor, and is passed over while it is unavailable. */
+    act: (what: 'check' | 'skip') => Promise<void>;
+    /** What is on its way, and the seq of its entry, 0 until the server has answered. */
+    pending: { what: 'check' | 'skip'; seq: number } | null;
+    failure: string | null;
+    /** Closed while a call runs, a check is under way or a press is on its way. */
+    unavailable: boolean;
+};
+
 /**
- * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
- * that it is the lesson of the current node and the title of the lesson's node, its theory and its
- * task, drawn as the tutor's text is, and a button that checks, which hands the solution in, and
- * one that skips, which closes the lesson; each calls the tutor, and both are closed while a call
- * runs. From the check until its call ends the card says that the tutor checks the solution. A
- * lesson no longer open says how it ended, by the owner's decisions: passed after a verdict that
- * the solution is right, skipped after the skip, else closed — replaced by another, or closed by a
- * change of the route —, with no buttons.
+ * The check and the skip of the open lesson, which the card of a lesson in the chat and the tasks of
+ * the lesson's screen (Tasks.tsx) both give: each waits for the stream to go past its entry, as the
+ * card of the course's goal does; a refusal reads the route again, and a press whose answer was lost
+ * is taken as sent once the stream gives a later check or skip of the lesson.
  */
-export function LessonCard({
-    lesson,
-    title,
-    open,
-    end,
+export function useLessonActs({
     last,
     closed,
     checking,
@@ -510,10 +514,6 @@ export function LessonCard({
     skip,
     stale,
 }: {
-    lesson: LessonInput;
-    title: string;
-    open: boolean;
-    end: End;
     last: number;
     closed: boolean;
     checking: boolean;
@@ -522,7 +522,7 @@ export function LessonCard({
     check: () => Promise<Entry>;
     skip: () => Promise<Entry>;
     stale: () => void;
-}) {
+}): LessonActs {
     // What is on its way, and the seq of its entry, 0 until the server has answered: the card waits
     // for the stream to go past it, as the card of the course's goal does.
     const [pending, setPending] = useState<{ what: 'check' | 'skip'; seq: number } | null>(null);
@@ -574,6 +574,57 @@ export function LessonCard({
         }
     };
 
+    return { act, pending, failure, unavailable };
+}
+
+/**
+ * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
+ * that it is the lesson of the current node and the title of the lesson's node, its theory and its
+ * task under their labels, drawn by their Markdown as the tutor's text is, the steps of the task as a
+ * numbered list when it has them — their marks are the lesson's screen's (Tasks.tsx) —, and a
+ * button that checks, which hands the solution in, and
+ * one that skips, which closes the lesson; each calls the tutor, and both are closed while a call
+ * runs. From the check until its call ends the card says that the tutor checks the solution. A
+ * lesson no longer open says how it ended, by the owner's decisions: passed after a verdict that
+ * the solution is right, skipped after the skip, else closed — replaced by another, or closed by a
+ * change of the route —, with no buttons.
+ */
+export function LessonCard({
+    lesson,
+    title,
+    open,
+    end,
+    last,
+    closed,
+    checking,
+    handed,
+    check,
+    skip,
+    stale,
+}: {
+    lesson: LessonInput;
+    title: string;
+    open: boolean;
+    end: End;
+    last: number;
+    closed: boolean;
+    checking: boolean;
+    /** The seq of the learner's last check or skip of the lesson the stream gave, 0 for none. */
+    handed: number;
+    check: () => Promise<Entry>;
+    skip: () => Promise<Entry>;
+    stale: () => void;
+}) {
+    const { act, pending, failure, unavailable } = useLessonActs({
+        last,
+        closed,
+        checking,
+        handed,
+        check,
+        skip,
+        stale,
+    });
+
     return (
         <section className="chat-card chat-lesson" aria-label="Урок">
             <div className="chat-lesson-head">
@@ -582,13 +633,24 @@ export function LessonCard({
                 </div>
                 <h2 className="chat-card-title">{title}</h2>
             </div>
-            <div className="chat-lesson-text">
-                <b>Теория.</b>
-                {` ${lesson.theory}`}
+            <div className="chat-lesson-part">
+                <div className="chat-lesson-label">Теория</div>
+                <Markdown text={lesson.theory} />
             </div>
-            <div className="chat-lesson-text">
-                <b>Задача.</b>
-                {` ${lesson.task}`}
+            <div className="chat-lesson-part">
+                <div className="chat-lesson-label">Задача</div>
+                <Markdown text={lesson.task} />
+                {lesson.steps !== undefined && (
+                    <ol className="chat-lesson-steps" aria-label="Шаги задачи">
+                        {lesson.steps.map((step, i) => (
+                            // The steps of one lesson never change: their place is their key.
+                            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                            <li key={i}>
+                                <Markdown text={step} />
+                            </li>
+                        ))}
+                    </ol>
+                )}
             </div>
             {open && (
                 <div className="chat-lesson-actions">
@@ -821,7 +883,7 @@ export function FinishCard({
                     {finishMarks[mark]}
                 </span>
             </div>
-            <div className="finish-summary">{proposal.summary}</div>
+            <Markdown className="finish-summary" text={proposal.summary} />
             {nodes !== null && <FinishFacts nodes={nodes} />}
             {mark === 'proposed' && (
                 <>

@@ -1,8 +1,9 @@
-// The lesson's screen in Chromium, in the frame of the screens: the top line and the switch of the
-// chat, the IDE in the main area with the lesson open, what it says while the tutor prepares a
-// lesson and when none is open, and the chat beside it from the lesson on, with the look of
-// draft/mockup/Lesson.dc.html. The cards of the IDE's states are IDE.browser.test.tsx's. The stream
-// and the server are the test's own.
+// The lesson's screen in Chromium, in the frame of the screens: the top line and its menu of icons,
+// the IDE or the lesson in the main area with the lesson open, what it says while the tutor
+// prepares a lesson and when none is open, and the panel beside it — the tasks, and the chat from
+// the lesson on —, with the look of draft/mockup/Lesson.dc.html. The cards of the IDE's states are
+// IDE.browser.test.tsx's, the tasks' own Tasks.browser.test.tsx's. The stream and the server are
+// the test's own.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -108,6 +109,7 @@ const renderLesson = ({
     finish = vi.fn<Confirm>(),
     start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } })),
     store = memory(),
+    send = vi.fn(),
 }: {
     read?: (id: string) => Promise<Course>;
     watch?: ReturnType<typeof stream>['watch'];
@@ -117,6 +119,7 @@ const renderLesson = ({
     finish?: Confirm;
     start?: (id: string) => Promise<Started>;
     store?: Store;
+    send?: (id: string, text: string) => Promise<Entry>;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'lesson', id: course.id }}>
@@ -131,7 +134,7 @@ const renderLesson = ({
                 store={store}
                 build={vi.fn()}
                 finish={finish}
-                send={vi.fn()}
+                send={send}
             />
         </Frame>,
     );
@@ -147,6 +150,8 @@ async function opened(options: Parameters<typeof renderLesson>[0] = {}) {
 }
 
 const ide = () => screen.getByRole('region', { name: 'IDE урока' });
+/** The panel's width at rest: 420 px and its share of what the row of 1440 leaves, as the mockup's. */
+const PANEL = 420.546875;
 
 /** A storage of the test's own, empty unless given what it holds. */
 function memory(items = new Map<string, string>()): Store & { items: Map<string, string> } {
@@ -157,10 +162,20 @@ function memory(items = new Map<string, string>()): Store & { items: Map<string,
         removeItem: (key) => void items.delete(key),
     };
 }
-const chat = () => screen.queryByRole('complementary', { name: 'Чат с тьютором' });
+/** The chat, while its tab of the panel is in sight; null else. */
+const chat = () => screen.queryByRole('tabpanel', { name: 'Чат с тьютором' });
+/** The panel of the lesson, while it is shown; null else. */
+const panel = () => screen.queryByRole('complementary', { name: 'Панель урока' });
+const menu = (name: string | RegExp) => screen.getByRole('button', { name });
+/** Opens the panel on the chat by the menu's icon. */
+async function showChat() {
+    (await screen.findByRole('button', { name: /^Чат/ })).click();
+    await vi.waitFor(() => expect(chat()).not.toBeNull());
+    return chat() as HTMLElement;
+}
 
 describe('Lesson in the browser', () => {
-    it('draws the top line as the mockup does: the way back, the course’s name, the node and «Чат»', async () => {
+    it('draws the top line as the mockup does: the way back, the course’s name, the node and the menu of icons', async () => {
         await opened();
         const title = await screen.findByRole('heading', { level: 1, name: 'Модель памяти и гонки данных' });
         expect(getComputedStyle(title).fontSize).toBe('17px');
@@ -169,11 +184,37 @@ describe('Lesson in the browser', () => {
         const back = screen.getByRole('link', { name: 'К странице курса' });
         expect(back.getAttribute('href')).toBe(`/courses/${course.id}`);
         expect([back.getBoundingClientRect().width, back.getBoundingClientRect().height]).toEqual([44, 44]);
-        const toggle = screen.getByRole('button', { name: 'Чат' });
-        expect(toggle.getAttribute('aria-pressed')).toBe('true');
-        expect(getComputedStyle(toggle).backgroundColor).toBe('rgb(236, 238, 241)');
-        expect(toggle.getBoundingClientRect().height).toBe(44);
-        expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(65);
+        // The menu: icons with no words, each named for the reader of the screen and the pointer.
+        const nav = screen.getByRole('navigation', { name: 'Области урока' });
+        const buttons = within(nav).getAllByRole('button');
+        expect(buttons.map((button) => [button.getAttribute('aria-label'), button.title, button.textContent])).toEqual([
+            ['Урок', 'Урок', ''],
+            ['IDE', 'IDE', ''],
+            ['Задачи', 'Задачи', ''],
+            ['Чат', 'Чат', ''],
+            ['Скрыть панель', 'Скрыть панель', ''],
+        ]);
+        expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+            'false',
+            'true',
+            'true',
+            'false',
+            'true',
+        ]);
+        for (const button of buttons) {
+            expect([button.getBoundingClientRect().width, button.getBoundingClientRect().height]).toEqual([44, 44]);
+            expect(button.querySelector('svg')).not.toBeNull();
+        }
+        expect(getComputedStyle(menu('IDE')).backgroundColor).toBe('rgb(236, 238, 241)');
+        expect(getComputedStyle(menu('Урок')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(getComputedStyle(menu('Скрыть панель')).borderTopColor).toBe('rgb(74, 82, 94)');
+        const group = menu('Урок').parentElement as HTMLElement;
+        expect([getComputedStyle(group).borderTopColor, getComputedStyle(group).borderTopLeftRadius]).toEqual([
+            'rgb(47, 53, 62)',
+            '24px',
+        ]);
+        expect(screen.getByRole('banner').getBoundingClientRect().height).toBe(71);
+        expect(nav.getBoundingClientRect().right).toBe(1440 - 16);
         // No rail on the lesson: the top line begins at the window's left edge, and its arrow is the way back.
         expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
         expect(screen.queryByRole('link', { name: 'Мои курсы' })).toBeNull();
@@ -181,7 +222,7 @@ describe('Lesson in the browser', () => {
         expect(back.getBoundingClientRect().left).toBe(16);
     });
 
-    it('puts the IDE in the whole main area, and nothing of the lesson’s folder beside it', async () => {
+    it('puts the IDE in the whole main area, and the whole window with the panel hidden', async () => {
         const s = await opened();
         // Nothing is known of the IDE yet: its place is empty.
         expect(ide().childElementCount).toBe(0);
@@ -189,23 +230,80 @@ describe('Lesson in the browser', () => {
         const frame = within(ide()).getByTitle('IDE урока') as HTMLIFrameElement;
         expect(frame.tagName).toBe('IFRAME');
         expect(frame.getAttribute('src')).toBe(`/ide/${course.id}/`);
-        // Edge to edge: the main area beside the chat, under the top line, with no border of its own.
+        // Edge to edge: the main area beside the panel, under the top line, with no border of its own.
         const main = screen.getByRole('main');
         const box = frame.getBoundingClientRect();
         expect([box.left, box.top, box.width, box.height]).toEqual([
             main.getBoundingClientRect().left,
-            65,
+            71,
             main.getBoundingClientRect().width,
-            900 - 65,
+            900 - 71,
         ]);
         expect(getComputedStyle(frame).borderTopWidth).toBe('0px');
         expect(screen.queryByText('Папка урока')).toBeNull();
         expect(screen.queryByText('Скопировать путь')).toBeNull();
-        expect(screen.queryByText('Терминал')).toBeNull();
-        // The chat hidden, the IDE takes the window's whole width.
-        screen.getByRole('button', { name: 'Чат' }).click();
-        await vi.waitFor(() => expect(chat()).toBeNull());
+        // The panel hidden by its switch, the IDE takes the window's whole width.
+        menu('Скрыть панель').click();
+        await vi.waitFor(() => expect(panel()).toBeNull());
         expect(frame.getBoundingClientRect().right).toBe(1440);
+        expect(menu('Показать панель').getAttribute('aria-pressed')).toBe('false');
+        expect(menu('Задачи').getAttribute('aria-pressed')).toBe('false');
+        menu('Показать панель').click();
+        await vi.waitFor(() => expect(panel()).not.toBeNull());
+    });
+
+    it('shows the lesson in the main area, its theory by its Markdown and the tutor’s words that opened it, the IDE kept', async () => {
+        const s = await opened();
+        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        const frame = within(ide()).getByTitle('IDE урока');
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        expect(menu('Урок').getAttribute('aria-pressed')).toBe('true');
+        expect(menu('IDE').getAttribute('aria-pressed')).toBe('false');
+        expect(within(area).getByText('Урок · текущий узел')).not.toBeNull();
+        const heading = within(area).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' });
+        expect([getComputedStyle(heading).fontSize, getComputedStyle(heading).lineHeight]).toEqual(['24px', '32px']);
+        const theory = within(area).getByText(/^Гонка данных/);
+        expect(theory.closest('.md')).not.toBeNull();
+        expect(getComputedStyle(theory).fontSize).toBe('16px');
+        expect(within(area).getByText('Тьютор, при открытии урока')).not.toBeNull();
+        expect(within(area).getByText('Добавил в маршрут узел «sync.Cond».')).not.toBeNull();
+        const column = theory.closest('.lesson-column') as HTMLElement;
+        expect(column.getBoundingClientRect().width).toBe(720);
+        // The IDE is hidden, not taken away: back to it, it is the same frame, not loaded again.
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        menu('IDE').click();
+        await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Урок' })).toBeNull());
+        expect(within(ide()).getByTitle('IDE урока')).toBe(frame);
+    });
+
+    it('opens the panel on the tasks, with the actions under them, and on the chat by the menu or the tabs', async () => {
+        await opened();
+        const side = panel() as HTMLElement;
+        const look = getComputedStyle(side);
+        expect([look.backgroundColor, look.borderLeftColor]).toEqual(['rgb(20, 23, 27)', 'rgb(47, 53, 62)']);
+        const tabs = within(side).getAllByRole('tab');
+        expect(tabs.map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
+            ['Задачи', 'true'],
+            ['Чат', 'false'],
+        ]);
+        expect(getComputedStyle(tabs[0] as HTMLElement).backgroundColor).toBe('rgb(236, 238, 241)');
+        const tasks = within(side).getByRole('tabpanel', { name: 'Задачи' });
+        expect(within(tasks).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' })).not.toBeNull();
+        expect(within(tasks).getByText('Исправьте counter.go.')).not.toBeNull();
+        const check = within(tasks).getByRole('button', { name: 'Проверить' });
+        expect(Math.round(check.getBoundingClientRect().bottom)).toBe(900 - 16);
+        expect(chat()).toBeNull();
+        await userEvent.click(tabs[1] as HTMLElement);
+        await vi.waitFor(() => expect(chat()).not.toBeNull());
+        expect(menu('Чат').getAttribute('aria-pressed')).toBe('true');
+        menu('Задачи').click();
+        await vi.waitFor(() => expect(chat()).toBeNull());
+        // Hidden, the panel opens again on the tab its icon names.
+        menu('Скрыть панель').click();
+        await vi.waitFor(() => expect(panel()).toBeNull());
+        await showChat();
+        expect(panel()).not.toBeNull();
     });
 
     it('starts the IDE once the stream says the image is built, and once again only after another state', async () => {
@@ -233,26 +331,21 @@ describe('Lesson in the browser', () => {
         expect(start).not.toHaveBeenCalled();
     });
 
-    it('draws the chat beside the lesson from the lesson on, with the way to the whole conversation', async () => {
+    it('draws the chat in the panel from the lesson on, with the way to the whole conversation and no card of the lesson', async () => {
         await opened();
-        const aside = chat() as HTMLElement;
-        const card = await within(aside).findByRole('region', { name: 'Урок' });
-        expect(within(card).getByText('Урок · текущий узел')).not.toBeNull();
+        const aside = await showChat();
         expect(within(aside).getByText('Добавил в маршрут узел «sync.Cond».')).not.toBeNull();
+        // The open lesson is the panel's other tab, not a card here.
+        expect(within(aside).queryByRole('region', { name: 'Урок' })).toBeNull();
         // What came before the lesson is in the course's chat, not here.
         expect(within(aside).queryByText('Чтобы не тратить время на знакомое…')).toBeNull();
         expect(within(aside).queryByText('Конкурентность в Go')).toBeNull();
         const whole = within(aside).getByRole('link', { name: 'Весь разговор' });
         expect(whole.getAttribute('href')).toBe(`/courses/${course.id}/chat`);
         expect(whole.getBoundingClientRect().height).toBe(44);
-        const look = getComputedStyle(aside);
-        expect([look.backgroundColor, look.paddingTop, look.borderLeftColor]).toEqual([
-            'rgb(20, 23, 27)',
-            '16px',
-            'rgb(47, 53, 62)',
-        ]);
-        // 400 px and its share of what the row leaves, as the mockup's.
-        expect(aside.getBoundingClientRect().width).toBe(400.5625);
+        expect(getComputedStyle(aside).paddingTop).toBe('14px');
+        // 420 px and its share of what the row leaves, as the mockup's.
+        expect((panel() as HTMLElement).getBoundingClientRect().width).toBe(PANEL);
         const field = within(aside).getByRole('textbox', { name: 'Сообщение тьютору' });
         expect(field.getBoundingClientRect().height).toBe(44);
         const send = within(aside).getByRole('button', { name: 'Отправить' });
@@ -263,15 +356,70 @@ describe('Lesson in the browser', () => {
         ).toBe(900 - 16);
     });
 
-    it('hides the chat with «Чат», and shows it again', async () => {
-        await opened();
-        const toggle = await screen.findByRole('button', { name: 'Чат' });
-        toggle.click();
-        await vi.waitFor(() => expect(chat()).toBeNull());
-        expect(toggle.getAttribute('aria-pressed')).toBe('false');
-        expect(getComputedStyle(toggle).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-        toggle.click();
-        await vi.waitFor(() => expect(chat()).not.toBeNull());
+    it('counts the tutor’s turns that come while the chat is out of sight, until it is shown', async () => {
+        const s = await opened();
+        expect(menu('Чат').querySelector('.lesson-unread')).toBeNull();
+        await s.entries(
+            entry(11, 'message.sent', { text: 'Почему?' }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.message', { call: 12, text: 'Потому что `-race` видит гонку.' }, 'model'),
+            entry(14, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const button = await screen.findByRole('button', { name: 'Чат, новых ответов: 1' });
+        expect(button.querySelector('.lesson-unread')?.textContent).toBe('1');
+        expect(getComputedStyle(button.querySelector('.lesson-unread') as HTMLElement).backgroundColor).toBe(
+            'rgb(242, 184, 102)',
+        );
+        expect(within(panel() as HTMLElement).getByRole('tab', { name: /Чат/ }).textContent).toBe('Чат1');
+        const aside = await showChat();
+        expect(within(aside).getByText('-race').tagName).toBe('CODE');
+        expect(screen.queryByRole('button', { name: /новых ответов/ })).toBeNull();
+    });
+
+    it('closes the actions of the tasks while a message of the chat is on its way', async () => {
+        const send = vi.fn(() => new Promise<Entry>(() => {}));
+        await opened({ send });
+        const aside = await showChat();
+        const field = within(aside).getByRole('textbox', { name: 'Сообщение тьютору' });
+        await userEvent.fill(field, 'Почему?');
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => expect(send).toHaveBeenCalled());
+        menu('Задачи').click();
+        const tasks = await screen.findByRole('tabpanel', { name: 'Задачи' });
+        expect(within(tasks).getByRole('button', { name: 'Проверить' }).getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('hands the solution in from the tasks, the chat’s field waiting for the call it starts', async () => {
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8 }, 'learner'));
+        const s = await opened({ check });
+        const tasks = screen.getByRole('tabpanel', { name: 'Задачи' });
+        await userEvent.click(within(tasks).getByRole('button', { name: 'Проверить' }));
+        expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8);
+        expect(within(tasks).getByText('Тьютор проверяет решение…')).not.toBeNull();
+        const aside = await showChat();
+        const field = within(aside).getByRole('textbox', { name: 'Сообщение тьютору' });
+        expect(field.getAttribute('aria-disabled')).toBe('true');
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+        );
+        await s.entries(entry(13, 'call.ended', { call: 12, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        await vi.waitFor(() => expect(field.getAttribute('aria-disabled')).toBe('false'));
+    });
+
+    it('draws the steps of the task, marked as the route gives them', async () => {
+        await opened({
+            readRoute: async () => ({
+                ...withLesson,
+                lesson: { ...lesson, steps: ['Запустите `go test -race`.', 'Исправьте гонку.'], done: [true, false] },
+            }),
+        });
+        const tasks = screen.getByRole('tabpanel', { name: 'Задачи' });
+        const steps = await within(tasks).findAllByRole('listitem');
+        expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step']);
+        expect(within(tasks).getByRole('img', { name: 'Сделан' })).not.toBeNull();
+        expect(within(tasks).getByText('1 из 2 шагов')).not.toBeNull();
     });
 
     it('says that the tutor prepares the lesson while the call runs, and fills the screen once it is opened', async () => {
@@ -285,7 +433,7 @@ describe('Lesson in the browser', () => {
         expect((await screen.findByText('Тьютор готовит урок…')).checkVisibility()).toBe(true);
         expect(screen.getByRole('heading', { level: 1, name: course.name })).not.toBeNull();
         // The chat begins after the ask: nothing of it yet but the way to the whole conversation.
-        expect(within(chat() as HTMLElement).getByRole('link', { name: 'Весь разговор' })).not.toBeNull();
+        expect(within(await showChat()).getByRole('link', { name: 'Весь разговор' })).not.toBeNull();
         route = withLesson;
         await s.entries(...opening.slice(2));
         await screen.findByRole('region', { name: 'IDE урока' });
@@ -303,7 +451,9 @@ describe('Lesson in the browser', () => {
         expect(within(closed).getByRole('heading', { level: 2, name: 'Урок не открыт' })).not.toBeNull();
         expect(within(closed).getByText('Тьютор выберет следующий урок по маршруту.')).not.toBeNull();
         // Nothing was left out of the chat: no way to the whole conversation.
-        expect(within(chat() as HTMLElement).queryByRole('link', { name: 'Весь разговор' })).toBeNull();
+        expect(within(await showChat()).queryByRole('link', { name: 'Весь разговор' })).toBeNull();
+        expect(document.querySelector('.lesson-tasks')?.textContent).toBe('Урок не открыт.');
+        expect(menu('Урок').getAttribute('aria-disabled')).toBe('true');
         const button = within(closed).getByRole('button', { name: 'Продолжить урок' });
         expect(getComputedStyle(button).backgroundColor).toBe('rgb(242, 184, 102)');
         expect(button.getBoundingClientRect().height).toBe(48);
@@ -416,29 +566,31 @@ describe('Lesson, after the review', () => {
             ),
             entry(13, 'call.result', { call: 0, tool: 12, text: 'shown', failed: false }),
         );
-        const card = await within(chat() as HTMLElement).findByRole('region', { name: 'Финиш курса' });
+        const card = await within(await showChat()).findByRole('region', { name: 'Финиш курса' });
         await userEvent.click(within(card).getByRole('button', { name: 'Подтвердить финиш' }));
         expect(finish).toHaveBeenCalledWith(course.id, 12);
     });
 
-    it('keeps what is typed in the chat when «Чат» hides it and shows it again', async () => {
+    it('keeps what is typed in the chat when the panel hides it, or the tasks take its place, and shows it again', async () => {
         await opened();
-        const field = (await screen.findByRole('textbox', { name: 'Сообщение тьютору' })) as HTMLInputElement;
-        await userEvent.fill(field, 'Черновик вопроса');
-        const toggle = screen.getByRole('button', { name: 'Чат' });
-        toggle.click();
-        await vi.waitFor(() => expect(chat()).toBeNull());
-        toggle.click();
+        const aside = await showChat();
+        await userEvent.fill(within(aside).getByRole('textbox', { name: 'Сообщение тьютору' }), 'Черновик вопроса');
+        menu('Скрыть панель').click();
+        await vi.waitFor(() => expect(panel()).toBeNull());
+        menu('Показать панель').click();
         await vi.waitFor(() => expect(chat()).not.toBeNull());
+        menu('Задачи').click();
+        await vi.waitFor(() => expect(chat()).toBeNull());
+        await showChat();
         expect((screen.getByRole('textbox', { name: 'Сообщение тьютору' }) as HTMLInputElement).value).toBe(
             'Черновик вопроса',
         );
     });
 });
 
-describe('Lesson, the chat’s width', () => {
-    const separator = () => screen.getByRole('separator', { name: 'Ширина чата' });
-    const width = () => (chat() as HTMLElement).getBoundingClientRect().width;
+describe('Lesson, the panel’s width', () => {
+    const separator = () => screen.getByRole('separator', { name: 'Ширина панели' });
+    const width = () => (panel() as HTMLElement).getBoundingClientRect().width;
     // The row of the lesson, which has no rail: the window's whole width.
     const row = 1440;
     const pointer = (type: string, x: number) =>
@@ -455,13 +607,13 @@ describe('Lesson, the chat’s width', () => {
             );
         });
 
-    it('stands between the IDE and the chat, unseen at rest, the mockup’s width its own', async () => {
+    it('stands between the main area and the panel, unseen at rest, the mockup’s width its own', async () => {
         await opened();
         const line = separator();
         expect(line.getAttribute('aria-orientation')).toBe('vertical');
         expect(line.tabIndex).toBe(0);
-        expect(width()).toBe(400.5625);
-        expect(line.getAttribute('aria-valuenow')).toBe('401');
+        expect(width()).toBe(PANEL);
+        expect(line.getAttribute('aria-valuenow')).toBe('421');
         expect([line.getAttribute('aria-valuemin'), line.getAttribute('aria-valuemax')]).toEqual([
             String(CHAT_MIN),
             String(row - IDE_MIN),
@@ -469,18 +621,18 @@ describe('Lesson, the chat’s width', () => {
         expect(line.getBoundingClientRect().width).toBe(0);
         expect(getComputedStyle(line, '::after').backgroundColor).toBe('rgba(0, 0, 0, 0)');
         expect(getComputedStyle(line, '::before').cursor).toBe('col-resize');
-        // With the chat hidden there is nothing to set.
-        screen.getByRole('button', { name: 'Чат' }).click();
+        // With the panel hidden there is nothing to set.
+        menu('Скрыть панель').click();
         await vi.waitFor(() => expect(screen.queryByRole('separator')).toBeNull());
     });
 
-    it('widens and narrows the chat as it is dragged, within its bounds, the IDE’s frame taking no pointer meanwhile', async () => {
+    it('widens and narrows the panel as it is dragged, within its bounds, the IDE’s frame taking no pointer meanwhile', async () => {
         const store = memory();
         const s = await opened({ store });
         await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
         const frame = screen.getByTitle('IDE урока');
         const right = 1440;
-        await pointer('pointerdown', right - 401);
+        await pointer('pointerdown', right - 421);
         expect(getComputedStyle(frame).pointerEvents).toBe('none');
         expect(getComputedStyle(separator(), '::after').backgroundColor).toBe('rgb(242, 184, 102)');
         await pointer('pointermove', right - 600);
@@ -506,9 +658,9 @@ describe('Lesson, the chat’s width', () => {
         const line = separator();
         line.focus();
         await userEvent.keyboard('{ArrowLeft}');
-        expect(width()).toBe(401 + STEP);
+        expect(width()).toBe(421 + STEP);
         await userEvent.keyboard('{ArrowRight}{ArrowRight}');
-        expect(width()).toBe(401 - STEP);
+        expect(width()).toBe(421 - STEP);
         expect(getComputedStyle(line, '::after').backgroundColor).toBe('rgb(242, 184, 102)');
         await userEvent.keyboard('{End}');
         expect(width()).toBe(row - IDE_MIN);
@@ -519,7 +671,7 @@ describe('Lesson, the chat’s width', () => {
         act(() => {
             line.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         });
-        expect(width()).toBe(400.5625);
+        expect(width()).toBe(PANEL);
         expect(store.items.has(KEY)).toBe(false);
     });
 
@@ -543,13 +695,13 @@ describe('Lesson, the chat’s width', () => {
             },
         };
         await opened({ store: refusing });
-        expect(width()).toBe(400.5625);
+        expect(width()).toBe(PANEL);
         separator().focus();
         await userEvent.keyboard('{ArrowLeft}');
-        expect(width()).toBe(401 + STEP);
+        expect(width()).toBe(421 + STEP);
         cleanup();
         await opened({ store: null });
-        expect(width()).toBe(400.5625);
+        expect(width()).toBe(PANEL);
     });
 
     it('keeps the width in the browser’s own storage by default', async () => {

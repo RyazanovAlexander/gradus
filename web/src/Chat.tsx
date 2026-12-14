@@ -10,8 +10,8 @@
 // of the model said and showed, its messages and the cards of its widgets and of its lessons in the
 // order of the journal (Widgets.tsx), a verdict after the tutor's words. The field, the cards' sending and the ready replies are closed
 // while a call runs; a call that ended without an answer is followed by a line of what to do about
-// it. The tutor's text is drawn as text, its line breaks kept: how its Markdown is drawn is not
-// decided yet (entry 24).
+// it. The tutor's text is drawn by its Markdown (Markdown.tsx, entry 24); the learner's is text,
+// its line breaks kept.
 //
 // The column of the conversation and its field, ChatColumn, is the chat's on the lesson's screen
 // too, beside the IDE (Lesson.tsx), as draft/mockup/Course.dc.html and Lesson.dc.html draw it.
@@ -68,6 +68,7 @@ import {
 } from './conversation';
 import { GrowingField } from './GrowingField';
 import { SendIcon, SendSmallIcon } from './icons';
+import { Markdown } from './Markdown';
 import { coursePath, type Open, openPage } from './paths';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
@@ -272,7 +273,12 @@ export function Chat({
  * `side`, beside the lesson, it scrolls in a box of its own, drawn as draft/mockup/Course.dc.html
  * draws the chat there. `from` is the first item drawn — the lesson's screen begins at the lesson —,
  * and `children` stand over the items. `stale` is called when the server refused what the screen
- * asked of a lesson, so that the route is read again.
+ * asked of a lesson, so that the route is read again. `leaves` is the seq of the call of a lesson
+ * whose card is drawn elsewhere — the lesson's screen shows its open lesson apart —, and `waitsFor`
+ * an entry of the learner's written beside the column — a solution handed in from there —, 0 while
+ * it is on its way, which keeps the field closed as the column's own do. `onWaiting` is told whether
+ * a turn of the learner's is on its way, so that what stands beside the column closes as its own
+ * cards do.
  */
 export function ChatColumn({
     id,
@@ -289,6 +295,9 @@ export function ChatColumn({
     stale,
     from = 0,
     side = false,
+    leaves = null,
+    waitsFor = null,
+    onWaiting,
     children,
 }: {
     id: string;
@@ -305,6 +314,9 @@ export function ChatColumn({
     stale: () => void;
     from?: number;
     side?: boolean;
+    leaves?: number | null;
+    waitsFor?: number | null;
+    onWaiting?: (waiting: boolean) => void;
     children?: ReactNode;
 }) {
     const [message, setMessage] = useState('');
@@ -328,8 +340,13 @@ export function ChatColumn({
     // was pressed: each moves the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
-    const waiting = sending !== null && (sending === 0 || conversation.last < sending);
+    const waiting =
+        (sending !== null && (sending === 0 || conversation.last < sending)) ||
+        (waitsFor !== null && (waitsFor === 0 || conversation.last < waitsFor));
     const closed = conversation.call !== 0 || waiting || lost;
+    useEffect(() => {
+        onWaiting?.(waiting);
+    }, [onWaiting, waiting]);
     const unavailable = closed || blank(message);
 
     // The newest message is brought into sight, the field over it, and the one being written is
@@ -484,10 +501,16 @@ export function ChatColumn({
         const parts = arranged(conversation, item.parts, growing).flatMap((part) => {
             if (part.kind === 'text') {
                 return [
-                    <div key={part.seq === 0 ? 'writing' : part.seq} className="chat-tutor">
-                        {part.text}
-                    </div>,
+                    <Markdown
+                        key={part.seq === 0 ? 'writing' : part.seq}
+                        className="chat-tutor"
+                        text={part.text}
+                        writing={part.seq === 0}
+                    />,
                 ];
+            }
+            if (part.seq === leaves) {
+                return [];
             }
             const card = drawCard(conversation, part.seq, {
                 last: conversation.last,
@@ -538,7 +561,7 @@ export function ChatColumn({
             })}
             {writing !== null && writingAlone ? (
                 <div className="chat-turn">
-                    <div className="chat-tutor">{writing.text}</div>
+                    <Markdown className="chat-tutor" text={writing.text} writing />
                 </div>
             ) : (
                 writing === null &&
