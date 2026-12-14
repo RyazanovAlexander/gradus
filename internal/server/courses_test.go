@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -407,5 +409,26 @@ func TestTheCoursesCannotBeListedWhereTheirFolderIsAFile(t *testing.T) {
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses"), http.StatusInternalServerError, &got)
 	if got["error"] == "" {
 		t.Errorf("the answer is %v, want what failed", got)
+	}
+}
+
+// A fault the server writes to the log is one line, whatever the error says: an error may carry
+// what a request sent, and a line break in it would forge a line of the log.
+func TestAFaultIsLoggedOnOneLine(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+
+	w := httptest.NewRecorder()
+	fail(w, errors.New("read the course x\r\ngradus: a forged line"))
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("the status is %d, not 500", w.Code)
+	}
+	if lines := strings.Count(strings.TrimSuffix(logged.String(), "\n"), "\n"); lines != 0 || strings.Contains(logged.String(), "\r") {
+		t.Fatalf("the fault is not logged on one line: %q", logged.String())
+	}
+	if !strings.Contains(logged.String(), "read the course x gradus: a forged line") {
+		t.Fatalf("the log does not say the fault: %q", logged.String())
 	}
 }

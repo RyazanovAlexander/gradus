@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
@@ -314,9 +315,15 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, tutor.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	default:
-		log.Printf("gradus: %v", err)
+		log.Printf("gradus: %s", oneLine(err.Error()))
 		writeError(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// oneLine is the text on one line, for the log: an error may carry what a request sent — a
+// course's id in a path, say —, and a line break in it would forge a line of the log.
+func oneLine(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", " ")
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {
