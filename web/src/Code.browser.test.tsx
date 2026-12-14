@@ -49,6 +49,18 @@ describe('a block of code', () => {
         expect(colour(md.querySelector('.tok-property'))).toBe('rgb(204, 204, 204)');
     });
 
+    it('draws Go in the colours of «Default Light Modern» in the light theme, as the IDE is then', () => {
+        document.documentElement.dataset.theme = 'light';
+        const md = drawn('```go\nfunc (c *Counter) Inc() string { return "x" } // one\n```');
+        expect(colour(md.querySelector('pre code'))).toBe('rgb(59, 59, 59)');
+        expect(getComputedStyle(md.querySelector('pre') as Element).backgroundColor).toBe('rgb(255, 255, 255)');
+        expect(colour(md.querySelector('.tok-keyword'))).toBe('rgb(0, 0, 255)');
+        expect(colour(md.querySelector('.tok-function'))).toBe('rgb(121, 94, 38)');
+        expect(colour(md.querySelector('.tok-type'))).toBe('rgb(38, 127, 153)');
+        expect(colour(md.querySelector('.tok-string'))).toBe('rgb(163, 21, 21)');
+        expect(colour(md.querySelector('.tok-comment'))).toBe('rgb(0, 128, 0)');
+    });
+
     it('draws the strings and the types of Go in their colours, and HTML in code as text', () => {
         const md = drawn('```golang\nvar s string = "<b>x</b>"\n```');
         expect(md.querySelector('b')).toBeNull();

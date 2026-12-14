@@ -52,12 +52,12 @@
     min-height: 44px;
     margin: -10px 0;
     font-size: 14px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
 .chat-route:hover {
-    color: #ffd08a;
+    color: var(--accent-text-hover);
 }
 
 .chat-messages {
@@ -202,7 +202,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     cursor: pointer;
 }
 
@@ -275,7 +275,7 @@
 
 .chat-scale-step {
     font-size: 13px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-scale-input {
@@ -355,7 +355,7 @@
 .icon-check {
     flex-shrink: 0;
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -389,7 +389,7 @@
     border: 0;
     border-radius: 22px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -422,7 +422,7 @@
 }
 
 .chat-goal-confirmed {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-goal {
@@ -528,7 +528,7 @@
 }
 
 .chat-lesson-open {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 /* The theory or the task of the card under its label, drawn by its Markdown (markdown.css). */
@@ -572,7 +572,7 @@
     padding: 0 20px;
     border: 0;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font-weight: 600;
 }
 
@@ -617,11 +617,11 @@
 }
 
 .chat-verdict-right {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-verdict-wrong {
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 .chat-verdict-runs {
@@ -644,7 +644,7 @@
 .chat-verdict-command {
     min-width: 0;
     overflow-wrap: anywhere;
-    color: #d5dae3;
+    color: var(--console-text);
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 
@@ -719,12 +719,12 @@
     align-items: center;
     min-height: 44px;
     font-size: 14px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
 .chat-whole:hover {
-    color: #ffd08a;
+    color: var(--accent-text-hover);
 }
 
 /* The switch of the chat hides the chat beside the lesson, and keeps it: what is typed in its field stays. */

@@ -14,6 +14,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import './theme.css';
 import './start.css';
 import { createCourse, ServerError } from './api';
 import { GrowingField } from './GrowingField';

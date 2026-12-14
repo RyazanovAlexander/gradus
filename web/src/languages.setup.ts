@@ -2,7 +2,8 @@
 // most of them say their words in: the page is given in it, as gradus gives it with Russian in the
 // settings. A test in English gives the page its own language, inEnglish, and the page is Russian
 // again after each test; noRussianWords then says that the screen shows none of the Russian words
-// of the interface, so that none was left untranslated.
+// of the interface, so that none was left untranslated. The page is dark, the theme with none
+// chosen, and dark again after a test that turned it light.
 import { afterEach, beforeEach, expect } from 'vitest';
 
 import { texts } from './i18n';
@@ -16,6 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
     document.documentElement.lang = 'ru';
+    delete document.documentElement.dataset.theme;
 });
 
 /** Gives the page the language English, for the screens drawn after it. */

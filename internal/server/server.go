@@ -97,7 +97,7 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handl
 // replace the one code-server gives a file of workspace/.
 func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	mux := http.NewServeMux()
-	page := pageOf(files, set.Language)
+	page := pageOf(files, set.Language, set.Theme)
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
@@ -116,7 +116,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	routeCourses(mux, page, tu, ide, set.Language)
 	routeEnvironment(mux, env, set.Language)
 	routeKits(mux, page, set.Language)
-	routeSettings(mux, page, set)
+	routeSettings(mux, page, set, ide)
 	routeIDE(mux, tu, ide, set.Language)
 	routeRun(mux, tu, ide)
 	routeShow(mux, tu, ide, set.Language)
@@ -260,22 +260,23 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler, wai
 // draws.
 type page func(w http.ResponseWriter, r *http.Request)
 
-// htmlLang opens index.html of the build, in English, the language of the interface with none
-// chosen (DECISIONS.md, entry 24).
-const htmlLang = `<html lang="en">`
+// htmlLang opens index.html of the build, in English and dark, the language and the theme of the
+// interface with none chosen (DECISIONS.md, entry 24).
+const htmlLang = `<html lang="en" data-theme="dark">`
 
-// pageOf is the page of the build of files in the language of the settings, which the interface
-// reads from <html lang> at its start, before it draws a word: lang gives "en" or "ru", which the
-// settings alone hold, so nothing but those two is written into the page. A build that does not
-// open as htmlLang is answered as it is, in English.
-func pageOf(files fs.FS, lang func() string) page {
+// pageOf is the page of the build of files in the language and the theme of the settings, which the
+// interface reads from <html lang> and <html data-theme> at its start, before it draws a word or a
+// colour: lang gives "en" or "ru", and theme "dark" or "light", which the settings alone hold, so
+// nothing but those is written into the page. A build that does not open as htmlLang is answered as
+// it is, in English and dark.
+func pageOf(files fs.FS, lang, theme func() string) page {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := fs.ReadFile(files, "index.html")
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
-		body = bytes.Replace(body, []byte(htmlLang), []byte(`<html lang="`+lang()+`">`), 1)
+		body = bytes.Replace(body, []byte(htmlLang), []byte(`<html lang="`+lang()+`" data-theme="`+theme()+`">`), 1)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(body)
 	}

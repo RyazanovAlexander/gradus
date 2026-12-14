@@ -6,6 +6,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
+	"github.com/RyazanovAlexander/gradus/internal/theme"
 )
 
 // Settings is the learner's settings of gradus as the server reads and changes them: a
@@ -21,12 +22,23 @@ type Settings interface {
 	// SetLanguage makes the language of the interface the settings', or refuses one the
 	// interface is not in, wrapping language.ErrUnknown.
 	SetLanguage(chosen string) error
+	// Theme is the theme of the interface in use, "dark" or "light".
+	Theme() string
+	// SetTheme makes the theme of the interface the settings', or refuses one the interface does
+	// not have, wrapping theme.ErrUnknown.
+	SetTheme(chosen string) error
+}
+
+// Painter writes the theme of the interface into the IDE of every course whose container runs, in
+// the background: *container.Manager is it.
+type Painter interface {
+	Repaint()
 }
 
 // errLongSettings is a body of settings larger than any the page sends.
 var errLongSettings = errors.New("the settings are too long")
 
-// modelChoice is the body of a choice of the model: the language is chosen apart.
+// modelChoice is the body of a choice of the model: the language and the theme are chosen apart.
 type modelChoice struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
@@ -37,7 +49,7 @@ type modelChoice struct {
 // entries 24 and 27): GET /api/settings gives them, with whether the environment gives an API a
 // key, never the key —
 //
-//	{"provider": "claude-code", "model": "", "baseURL": "", "key": false, "language": "en"}
+//	{"provider": "claude-code", "model": "", "baseURL": "", "key": false, "language": "en", "theme": "dark"}
 //
 // —; PUT /api/settings changes the choice of the model — the provider, the model and the base URL
 // — and gives the settings back as GET does; a choice that cannot be called is refused, 400, with
@@ -46,8 +58,11 @@ type modelChoice struct {
 //	{"error": "Codex needs a model: its name at OpenAI.", "field": "model"}
 //
 // PUT /api/settings/language changes the language of the interface, {"language": "ru"}, and gives
-// the settings back as GET does; one the interface is not in is refused, 400.
-func routeSettings(mux *http.ServeMux, page page, s Settings) {
+// the settings back as GET does; one the interface is not in is refused, 400. PUT
+// /api/settings/theme changes the theme of the interface, {"theme": "light"}, writes it into
+// the IDE of every course whose container runs, and gives the settings back as GET does; one the
+// interface does not have is refused, 400.
+func routeSettings(mux *http.ServeMux, page page, s Settings, ide Painter) {
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
 	})
@@ -91,6 +106,25 @@ func routeSettings(mux *http.ServeMux, page page, s Settings) {
 			fail(w, err)
 			return
 		}
+		writeJSON(w, http.StatusOK, s.Get())
+	})
+	mux.HandleFunc("PUT /api/settings/theme", func(w http.ResponseWriter, r *http.Request) {
+		const shape = `{"theme": "dark" or "light"}`
+		var body struct {
+			Theme string `json:"theme"`
+		}
+		if !readJSON(w, r, &body, shape, errLongSettings) {
+			return
+		}
+		if err := s.SetTheme(body.Theme); err != nil {
+			if errors.Is(err, theme.ErrUnknown) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			fail(w, err)
+			return
+		}
+		ide.Repaint()
 		writeJSON(w, http.StatusOK, s.Get())
 	})
 }

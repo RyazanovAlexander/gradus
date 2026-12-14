@@ -27,6 +27,7 @@ import {
     type StreamEvent,
     saveLanguage,
     saveSettings,
+    saveTheme,
     sendMessage,
     showPath,
     skipLesson,
@@ -653,8 +654,15 @@ describe('getPaths and showPath', () => {
     });
 });
 
-describe('getSettings, saveSettings and saveLanguage', () => {
-    const settings = { provider: 'codex', model: 'gpt-6.2-sol', baseURL: '', key: false, language: 'en' };
+describe('getSettings, saveSettings, saveLanguage and saveTheme', () => {
+    const settings = {
+        provider: 'codex',
+        model: 'gpt-6.2-sol',
+        baseURL: '',
+        key: false,
+        language: 'en',
+        theme: 'dark',
+    };
 
     it('reads the settings', async () => {
         const fetch = answer(200, settings);
@@ -684,6 +692,18 @@ describe('getSettings, saveSettings and saveLanguage', () => {
         await expect(saveLanguage('ru')).rejects.toMatchObject({ status: 400 });
     });
 
+    it('puts the theme as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, { ...settings, theme: 'light' });
+        await expect(saveTheme('light')).resolves.toEqual({ ...settings, theme: 'light' });
+        expect(fetch).toHaveBeenCalledWith('/api/settings/theme', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"theme":"light"}',
+        });
+        answer(400, { error: 'the interface is dark or light, not "sepia"' });
+        await expect(saveTheme('light')).rejects.toMatchObject({ status: 400 });
+    });
+
     it('fails on a choice refused with the field to blame', async () => {
         answer(400, { error: '-provider codex needs -model NAME', field: 'model' });
         const failure = saveSettings({ provider: 'codex', model: '', baseURL: '' });
@@ -700,6 +720,8 @@ describe('getSettings, saveSettings and saveLanguage', () => {
         await expect(getSettings()).rejects.toMatchObject({ status: 200 });
         answer(200, { ...settings, language: 'de' });
         await expect(getSettings()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        answer(200, { ...settings, theme: 'sepia' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
         answer(200, null);
         await expect(getSettings()).rejects.toMatchObject({ status: 200 });
     });

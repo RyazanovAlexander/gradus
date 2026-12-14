@@ -11,6 +11,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/theme"
 )
 
 func TestAFolderWithNoFileHasNoSettings(t *testing.T) {
@@ -129,7 +130,7 @@ func keeperOf(t *testing.T, current, kept Settings) (k *Keeper, dir string, used
 
 func TestTheKeeperGivesTheSettingsItStartedWith(t *testing.T) {
 	k, dir, used := keeper(t)
-	if got := k.Get(); got != (View{Provider: "claude-code", Key: true, Language: "en"}) {
+	if got := k.Get(); got != (View{Provider: "claude-code", Key: true, Language: "en", Theme: "dark"}) {
 		t.Errorf("Get is %+v", got)
 	}
 	// Nothing is written, and nothing given to the tutor, until the learner chooses.
@@ -147,7 +148,7 @@ func TestAChoiceIsWrittenAndUsed(t *testing.T) {
 	if err := k.Set(chosen); err != nil {
 		t.Fatal(err)
 	}
-	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Key: false, Language: "en"}) {
+	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Key: false, Language: "en", Theme: "dark"}) {
 		t.Errorf("Get is %+v", got)
 	}
 	if *used == nil || (*used).Name() != "codex" {
@@ -221,7 +222,7 @@ func TestALanguageIsWrittenWithTheModelOfTheFile(t *testing.T) {
 	if err := k.SetLanguage(language.Russian); err != nil {
 		t.Fatal(err)
 	}
-	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Language: "ru"}) || k.Language() != language.Russian {
+	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Language: "ru", Theme: "dark"}) || k.Language() != language.Russian {
 		t.Errorf("Get is %+v, Language %q", got, k.Language())
 	}
 	if *used != nil {
@@ -285,6 +286,86 @@ func TestAFileInALanguageTheInterfaceIsNotInIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(dir); !errors.Is(err, language.ErrUnknown) || !strings.Contains(err.Error(), "is not the settings of gradus") {
+		t.Errorf("Load says %v", err)
+	}
+}
+
+func TestTheInterfaceIsDarkWithNoThemeChosen(t *testing.T) {
+	for _, c := range []struct {
+		chosen string
+		want   string
+	}{{"", theme.Dark}, {theme.Dark, theme.Dark}, {theme.Light, theme.Light}} {
+		if got := ThemeOf(Settings{Theme: c.chosen}); got != c.want {
+			t.Errorf("ThemeOf %q is %q, want %q", c.chosen, got, c.want)
+		}
+	}
+}
+
+func TestAThemeIsWrittenWithTheModelAndTheLanguageOfTheFile(t *testing.T) {
+	// gradus started by the flags with Codex, its file holding an API in Russian: the theme chosen
+	// keeps the file's model and language, and the model in use.
+	kept := Settings{Provider: "openai", Model: "qwen3", Language: "ru"}
+	k, dir, used := keeperOf(t, Settings{Provider: "codex", Model: "gpt-6.2-sol", Language: "ru"}, kept)
+	if err := k.SetTheme(theme.Light); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Get(); got != (View{Provider: "codex", Model: "gpt-6.2-sol", Language: "ru", Theme: "light"}) || k.Theme() != theme.Light {
+		t.Errorf("Get is %+v, Theme %q", got, k.Theme())
+	}
+	if *used != nil {
+		t.Errorf("the tutor was given %v", *used)
+	}
+	want := Settings{Provider: "openai", Model: "qwen3", Language: "ru", Theme: "light"}
+	if saved, found, err := Load(dir); err != nil || !found || saved != want {
+		t.Errorf("the file holds %+v, %v, %v", saved, found, err)
+	}
+	// A model and a language chosen then keep the theme.
+	if err := k.Set(Settings{Provider: "claude-code", Theme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetLanguage(language.English); err != nil {
+		t.Fatal(err)
+	}
+	if saved, _, err := Load(dir); err != nil || saved != (Settings{Provider: "claude-code", Language: "en", Theme: "light"}) {
+		t.Errorf("the file holds %+v, %v", saved, err)
+	}
+	if k.Theme() != theme.Light {
+		t.Errorf("the theme is %q", k.Theme())
+	}
+}
+
+func TestAThemeTheInterfaceDoesNotHaveChangesNothing(t *testing.T) {
+	k, dir, _ := keeper(t)
+	if err := k.SetTheme("sepia"); !errors.Is(err, theme.ErrUnknown) || !strings.Contains(err.Error(), `"sepia"`) {
+		t.Errorf("SetTheme says %v", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder of courses is made: %v", err)
+	}
+	if k.Theme() != theme.Dark {
+		t.Errorf("the theme is %q", k.Theme())
+	}
+}
+
+func TestAThemeThatCannotBeWrittenChangesNothing(t *testing.T) {
+	k, dir, _ := keeper(t)
+	if err := os.MkdirAll(filepath.Join(dir, FileName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetTheme(theme.Light); err == nil {
+		t.Error("a theme was kept that was not written")
+	}
+	if k.Theme() != theme.Dark {
+		t.Errorf("the theme is %q", k.Theme())
+	}
+}
+
+func TestAFileInAThemeTheInterfaceDoesNotHaveIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(`{"provider": "codex", "model": "m", "theme": "sepia"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(dir); !errors.Is(err, theme.ErrUnknown) || !strings.Contains(err.Error(), "is not the settings of gradus") {
 		t.Errorf("Load says %v", err)
 	}
 }

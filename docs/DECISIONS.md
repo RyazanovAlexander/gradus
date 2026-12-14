@@ -793,7 +793,9 @@ in its tasks — is highlighted, and copied by an action of its own:
   shell would draw as commands.
 - **The colours are those of the lesson's IDE**, code-server's «Default
   Dark Modern» (entry 35), on its editor's ground, `#1f1f1f`: the learner
-  sees the code of the theory as the editor beside it shows it. The library
+  sees the code of the theory as the editor beside it shows it. In the light
+  theme of the interface, since the same day (below), those of «Default
+  Light Modern», on its editor's white, as the IDE is then. The library
   gives all keywords one class, so `return` and `for` take the blue of
   `func`, where VS Code makes them purple; a variable of the shell takes
   the IDE's light blue, a field of Go the colour of the text.
@@ -886,6 +888,52 @@ Rejected:
   and so its tag;
 - **a glossary agreed before the code**: the owner reads the English in the
   review.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the theme of the interface.** The interface has two themes: dark, the one
+with none chosen and the one the mockup is drawn in, and light. The learner
+chooses on the page of the settings (entry 25), and the choice is kept in
+`settings.json` of the folder of courses, with the model and the language
+(entry 27). The owner's remark: a choice of the theme, dark as now and
+light, which changes the ground of the IDE too where it can.
+
+- **The palette** of the light theme, chosen of three: a ground almost
+  white, `#F7F8FA`, white cards and panels with borders `#DADEE4`, text
+  `#1C2024` and secondary `#5C6570`, cool greys; the amber `#F2B866` keeps
+  filling what it filled, with dark text on it, and turns darker,
+  `#A5620C`, where it is text or a line on the light ground, where the
+  light amber could not be read; light blue becomes `#2F6FD6`, the red
+  `#C8382A`. The colours of both themes are variables of
+  `web/src/theme.css`, the dark ones the mockup's, value for value.
+- **What it changes**: every screen; the code of the tutor's text, whose
+  colours are the IDE's (above); and the IDE of the course's container,
+  «Default Dark Modern» or «Default Light Modern» (entry 35, "The theme of
+  the IDE"). The board's small screens of each theme on the page of the
+  settings keep their own colours.
+- **How the interface knows it**: as the language — the server writes the
+  theme of the settings into `<html data-theme>` of every page it gives,
+  `dark` or `light`, and the first paint is in it, with no flash of the
+  other. The page of the settings sends a choice by `PUT
+  /api/settings/theme`, and once the server has kept it every screen turns
+  to it in place; one the server did not keep leaves the interface as it
+  was. A page the browser brings back from its cache, and the page of the
+  settings when it opens, read the theme of the settings again.
+- **The boards stay dark**: the mockup draws no light screen, and the
+  comparison of the screens runs in the dark theme, a gradus with none
+  chosen. The tests of the interface check the light colours.
+- The variants the owner saw: https://claude.ai/artifact/CwKNifQbcmuSGjeN2h6u1f,
+  variant A; the card of the theme, two small screens with their names, is
+  variant A of https://claude.ai/artifact/NMYmwwtfutdAmM1ceCmPKB.
+
+Rejected:
+
+- **a warm light theme**, a paper ground with warm greys, and **a grey
+  ground with white cards**: the owner chose the neutral one, the nearest
+  to the IDE's light theme;
+- **the theme of the system**, `prefers-color-scheme`: the owner's remark
+  names two themes, dark as now and light;
+- **the theme in the browser's storage**, apart from the other settings:
+  one file holds the settings of gradus (entry 27).
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -991,7 +1039,12 @@ boards with the rail draw the item. The language of the interface came to
 the page the same day (entry 24): a card under the model's, of the same
 look, with English and Russian, each named in its own words, as two
 segments, the one in use filled with the accent, a choice kept as soon as it
-is made; `Settings.dc.html` draws it, Russian chosen.
+is made; `Settings.dc.html` draws it, Russian chosen. The theme came to it
+the same day too (entry 24): a card under the language's, two small screens
+of each theme's own colours with their names, «Тёмная» and «Светлая», the
+one in use edged with the accent, a choice kept as soon as it is made, and a
+line that the IDE of the lesson and the code in the chat take it too;
+`Settings.dc.html` draws it, the dark chosen.
 
 **Rejected.**
 
@@ -1771,16 +1824,17 @@ needed nothing kept.
   courses, which the list of the courses does not take for one; gradus alone
   writes it, whole, into a file beside it first and then in its place. It
   holds the language of the interface as well, since the same day (entry
-  24), and will hold its theme; a field it does not know, or a language the
-  interface is not in, is refused, and a file with no provider leaves it
+  24), and its theme, since the same day too; a field it does not know, or a
+  language or a theme the interface does not have, is refused, and a file with no provider leaves it
   Claude Code.
 - **The flags of the model** — `-provider`, `-model`, `-base-url` — choose
   for that run alone and write nothing. Without them, gradus starts with the
   file's choice; with neither, Claude Code with its own model. The file is
-  read at every start, flags or not, for the language, which no flag
-  chooses: a file that cannot be read stops the start, and one whose choice
+  read at every start, flags or not, for the language and the theme,
+  which no flag chooses: a file that cannot be read stops the start, and one whose choice
   cannot be called stops a start without the flags, each saying so. A
-  language chosen on the page keeps the file's model, not the flags'.
+  language or a theme chosen on the page keeps the file's model, not the
+  flags'.
 - **The page wins over the flags**: a choice made on it is checked as the
   flags are, written, and used from the next call of the model on, for the
   rest of the run and the next ones; a call under way ends with the provider
@@ -3855,7 +3909,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   draws it, «Default Dark Modern» whatever the browser prefers and no
   secondary side bar (`workbench.colorTheme`,
   `workbench.secondarySideBar.defaultVisibility`: `hidden`), added on
-  2026-12-10 with the lesson's screen; for the Go extension,
+  2026-12-10 with the lesson's screen — the dark one the image's, the light
+  one gradus's since 2026-12-14, "The theme of the IDE" below —; for the Go extension,
   `go.alternateTools.gopls` at the image's gopls, its checks and updates of
   tools off, its survey and its welcome page (`go.showWelcome`) off, and no
   key of gopls's vulncheck, whose default is off. code-server reads a
@@ -4640,7 +4695,9 @@ leave to work alone; each to be reread and overturned:
   Chrome Headless Shell; the board, which the owner agreed, draws neither.
   Decided by the orchestrator of the work, on the owner's leave, after the
   review of the screen: no learner has an image yet, so a new tag costs
-  nothing.
+  nothing. The light theme of the interface turns it to «Default Light
+  Modern» since 2026-12-14, without a new tag: "the theme of the IDE",
+  below.
 
 - **The chat's width beside the lesson is the learner's**, by the owner's
   wish of 2026-12-10: a separator on the border between the IDE and the
@@ -4780,6 +4837,42 @@ Explorer: a new part of the image, its hash and its build again on each
 machine, for a folder the Explorer shows anyway once a file of it is shown;
 **routes that name the IDE**, `…/ide/open`: another IDE or tool would take
 new ones, and a change of the page.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the theme of the IDE.** The interface has a light theme since the same day
+(entry 24), and the owner's remark asked that it change the ground of the
+IDE too, where it can. The IDE is no longer always «Default Dark Modern».
+
+- **Its theme is the interface's**: «Default Dark Modern» for the dark,
+  «Default Light Modern», VS Code's own pair to it, for the light.
+- **The image is not changed**: its settings, copied into the user's data
+  at each start, keep the dark one, and its tag stays as it is, so no
+  learner builds the image again. For the light theme gradus writes
+  code-server's settings with the light workbench over the copy, by `docker
+  exec` as the learner's uid — through a file beside it, then in its place —,
+  once code-server answers and before the page is told the container runs,
+  so that the workbench opens light; nothing else of the settings changes.
+  A container of the dark theme is written nothing.
+- **A theme chosen is applied at once**, by the owner's choice: gradus writes
+  it into every container that runs, in the background, and one that is
+  starting takes it as it comes to run. A window of the IDE takes it when it
+  loads: the lesson's page, which the learner left for the page of the
+  settings, loads the IDE again when they come back to it, in the new theme.
+  A window left open in another tab keeps its theme until it loads again,
+  as the rest of that tab does: code-server, tried on 2026-12-14, does not
+  turn an open window when its user's settings change — written in place or
+  by a rename, with the themes' old ids or their new ones, `Light Modern`
+  and `Dark Modern`, to which it rewrites the old as a window loads. A write that fails leaves the IDE in
+  the theme it had, until the next choice or start: the theme is no reason
+  to stop a lesson.
+
+Rejected: **the theme at the start of the container alone**, which would
+leave a running IDE in the other theme than the lesson's page around it;
+**the theme in the image's start script**, by a variable of `docker run`,
+which changes the image's files and so every learner's tag; **the
+workbench following the browser's colour scheme**,
+`window.autoDetectColorScheme`, which an iframe takes from its page only in
+some browsers.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 

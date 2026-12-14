@@ -26,6 +26,7 @@ import {
     useState,
 } from 'react';
 
+import './theme.css';
 import './frame.css';
 import { useText } from './i18n';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon, SettingsIcon } from './icons';

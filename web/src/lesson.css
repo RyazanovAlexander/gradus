@@ -116,7 +116,7 @@
     padding: 0 4px;
     border-radius: 8px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font-size: 11px;
     line-height: 16px;
     font-weight: 600;
@@ -182,7 +182,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-size: 16px;
     font-weight: 600;
@@ -191,7 +191,7 @@
 
 .lesson-failure {
     margin: 0;
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 /*
@@ -290,7 +290,7 @@
 .lesson-text-mark {
     font-size: 13px;
     line-height: 22px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .lesson-text-title {
@@ -333,7 +333,7 @@
     min-height: 0;
     box-sizing: border-box;
     border-left: 1px solid var(--border);
-    background: #14171b;
+    background: var(--deep);
     display: flex;
     flex-direction: column;
 }
@@ -388,7 +388,7 @@
     padding: 0 6px;
     border-radius: 10px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font-size: 12px;
     line-height: 20px;
     text-align: center;
@@ -423,7 +423,7 @@
 
 .tasks-mark {
     font-size: 13px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .tasks-title {
@@ -487,13 +487,13 @@
 }
 
 .tasks-step-done .icon-step-done {
-    stroke: var(--page);
+    stroke: var(--on-accent);
     stroke-width: 2.2;
 }
 
 .tasks-step-current .tasks-dot {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--accent-text);
+    color: var(--accent-text);
 }
 
 .tasks-step-text {
@@ -526,7 +526,7 @@
     border: 0;
     border-radius: 22px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -571,7 +571,7 @@
 }
 
 .tasks-error {
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 /*
@@ -594,13 +594,13 @@
 }
 
 .lesson ::-webkit-scrollbar-thumb {
-    background: rgba(121, 121, 121, 0.4);
+    background: var(--scroll-thumb);
 }
 
 .lesson ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 100, 100, 0.7);
+    background: var(--scroll-thumb-hover);
 }
 
 .lesson ::-webkit-scrollbar-thumb:active {
-    background: rgba(191, 191, 191, 0.4);
+    background: var(--scroll-thumb-active);
 }

@@ -58,21 +58,21 @@
 }
 
 .finish-swatch-said {
-    border: 2px dashed var(--accent);
+    border: 2px dashed var(--accent-text);
 }
 
 .finish-swatch-ahead {
     background: var(--surface);
-    border: 1px solid #6b7480;
+    border: 1px solid var(--muted);
 }
 
 .finish-swatch-added {
-    background: #17202e;
-    border: 1px solid #8db8ff;
+    background: var(--added-ground);
+    border: 1px solid var(--added);
 }
 
 .finish-swatch-area {
-    border: 1px dashed #8f98a4;
+    border: 1px dashed var(--quiet);
 }
 
 /* The card of the finish under the graph of the course's page. */
@@ -98,7 +98,7 @@
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .finish-title {

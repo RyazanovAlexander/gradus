@@ -85,7 +85,8 @@ started again with its Docker in that state, the board's chip drawn in the
 words the mockup's README gives it. «Настройки», against `Settings.dc.html`
 at 1440 × 900: the page, the tooltip of «Настройки» and the panel open, its
 gradus given Claude Code on the page first. Each screen is drawn by a gradus of its own, in
-Russian, the language of the mockup, by the `settings.json` of its folder of courses, started
+Russian, the language of the mockup, by the `settings.json` of its folder of courses, and dark,
+the theme of the mockup, which that file leaves unchosen, started
 with `-provider openai` against `tools/screens/tutor.mjs`, an
 OpenAI-compatible API on 127.0.0.1 with no package that answers in the
 mockup's words, builds the mockup's route, opens the mockup's lesson and

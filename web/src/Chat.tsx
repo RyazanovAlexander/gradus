@@ -28,6 +28,7 @@
 // may be sent: it says that the learner is not ready.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 
+import './theme.css';
 import './chat.css';
 import {
     answerWidget,

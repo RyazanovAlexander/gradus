@@ -5,6 +5,7 @@
 // model chooses.
 import { useEffect, useState } from 'react';
 
+import './theme.css';
 import './kits.css';
 import { type KitTile, kitPicture, listKits } from './api';
 import { useText } from './i18n';

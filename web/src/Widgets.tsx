@@ -21,6 +21,7 @@
 // draft/mockup/FinishChat.dc.html draws it (FinishCard).
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import './theme.css';
 import './finish.css';
 import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } from './api';
 import { exitOf, type Run, type Shown, type Verdict } from './conversation';

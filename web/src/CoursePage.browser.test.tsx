@@ -257,7 +257,7 @@ describe('CoursePage in the browser', () => {
         ]);
         // Each state with the station the graph draws it with, with no halo.
         const drawn = (i: number) => legend.children[i]?.firstElementChild as SVGSVGElement;
-        expect(drawn(0).querySelector('circle')?.getAttribute('fill')).toBe('#f2b866');
+        expect(getComputedStyle(drawn(0).querySelector('circle') as Element).fill).toBe('rgb(242, 184, 102)');
         expect(drawn(1).querySelector('path')?.getAttribute('d')).toBe('M -5 0 Q 0 -4.5 5 0 Q 0 4.5 -5 0 Z');
         expect(drawn(2).querySelector('circle')?.getAttribute('stroke-dasharray')).toBe('3.2 2.6');
         expect(drawn(3).querySelectorAll('circle')).toHaveLength(2);

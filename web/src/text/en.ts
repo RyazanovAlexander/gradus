@@ -409,6 +409,11 @@ export const en = {
         language: 'Language',
         languageLegend: 'The language of the interface',
         languageFailed: 'Could not save the language. Try again.',
+        theme: 'Theme',
+        themeLegend: 'The theme of the interface',
+        themes: { dark: 'Dark', light: 'Light' },
+        themeHint: 'The lesson’s IDE and the code in the chat take it too.',
+        themeFailed: 'Could not save the theme. Try again.',
     },
 };
 

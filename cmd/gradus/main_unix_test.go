@@ -399,9 +399,9 @@ func TestAChoiceOnThePageIsKeptAndSaid(t *testing.T) {
 	}
 }
 
-func TestTheLanguageIsTheFilesWithTheFlagsToo(t *testing.T) {
+func TestTheLanguageAndTheThemeAreTheFilesWithTheFlagsToo(t *testing.T) {
 	courses := t.TempDir()
-	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "language": "ru"}`)
+	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "language": "ru", "theme": "light"}`)
 	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
 	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
 	s.line(t)
@@ -413,7 +413,7 @@ func TestTheLanguageIsTheFilesWithTheFlagsToo(t *testing.T) {
 	}
 	body, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if want := `{"provider":"claude-code","model":"","baseURL":"","key":false,"language":"ru"}` + "\n"; string(body) != want {
+	if want := `{"provider":"claude-code","model":"","baseURL":"","key":false,"language":"ru","theme":"light"}` + "\n"; string(body) != want {
 		t.Errorf("the settings are %s, want %s", body, want)
 	}
 	// English chosen keeps the model of the file, not the flags'.
@@ -431,7 +431,25 @@ func TestTheLanguageIsTheFilesWithTheFlagsToo(t *testing.T) {
 		t.Fatalf("PUT /api/settings/language is %d", response.StatusCode)
 	}
 	kept, err := os.ReadFile(filepath.Join(courses, "settings.json"))
-	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\"\n}\n"; err != nil || string(kept) != want {
+	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\",\n  \"theme\": \"light\"\n}\n"; err != nil || string(kept) != want {
+		t.Errorf("the settings are %q, %v", kept, err)
+	}
+	// The dark theme chosen keeps the model of the file too.
+	request, err = http.NewRequest(http.MethodPut, url+"api/settings/theme", strings.NewReader(`{"theme": "dark"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/settings/theme is %d", response.StatusCode)
+	}
+	kept, err = os.ReadFile(filepath.Join(courses, "settings.json"))
+	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\",\n  \"theme\": \"dark\"\n}\n"; err != nil || string(kept) != want {
 		t.Errorf("the settings are %q, %v", kept, err)
 	}
 

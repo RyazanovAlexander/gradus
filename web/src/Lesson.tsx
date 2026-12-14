@@ -19,6 +19,7 @@
 // beside it (ChatSeparator.tsx), by the owner's wish of 2026-12-10.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
+import './theme.css';
 import './lesson.css';
 import {
     answerWidget,

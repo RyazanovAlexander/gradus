@@ -42,6 +42,8 @@ type IDE interface {
 	Wait(ctx context.Context) error
 	// Shower shows a path of the course's workspace in the course's environment, the IDE (show.go).
 	Shower
+	// Painter writes the theme of the interface into the IDE of every course whose container runs.
+	Painter
 }
 
 // idePrefix is the path of the bridge: /ide/{id}/ is code-server in the container of the course.

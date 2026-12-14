@@ -189,7 +189,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The container of a course runs from that image, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
-	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env})
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme})
 	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
 	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
 	// listens on 127.0.0.1 alone.
@@ -221,7 +221,8 @@ const (
 // there is none —, and whether the flags made the choice of the model: the flags of the model
 // choose for this run alone and write nothing; without them, the settings the learner chose on the
 // page, kept in the folder of courses (DECISIONS.md, entry 27); with neither, the learner's own
-// Claude Code with its own model. The language of the interface is the file's, flags or not. Its
+// Claude Code with its own model. The language and the theme of the interface are the file's, flags
+// or not. Its
 // error is a file of the settings that cannot be read.
 func startSettings(flags *flag.FlagSet, dir string) (settings.Settings, settings.Settings, bool, error) {
 	kept, _, err := settings.Load(dir)
@@ -239,6 +240,7 @@ func startSettings(flags *flag.FlagSet, dir string) (settings.Settings, settings
 			Model:    value(modelFlag),
 			BaseURL:  value(baseURLFlag),
 			Language: kept.Language,
+			Theme:    kept.Theme,
 		}, kept, true, nil
 	}
 	s := kept

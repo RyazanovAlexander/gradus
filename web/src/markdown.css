@@ -83,51 +83,51 @@
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #1f1f1f;
+    background: var(--code-ground);
     tab-size: 4;
 }
 
 .md pre code {
     padding: 0;
     background: none;
-    color: #cccccc;
+    color: var(--code-text);
     white-space: pre;
     overflow-wrap: normal;
 }
 
 .md .tok-keyword,
 .md .tok-literal {
-    color: #569cd6;
+    color: var(--code-keyword);
 }
 
 .md .tok-command,
 .md .tok-function {
-    color: #dcdcaa;
+    color: var(--code-function);
 }
 
 .md .tok-type {
-    color: #4ec9b0;
+    color: var(--code-type);
 }
 
 .md .tok-string {
-    color: #ce9178;
+    color: var(--code-string);
 }
 
 .md .tok-number {
-    color: #b5cea8;
+    color: var(--code-number);
 }
 
 .md .tok-comment {
-    color: #6a9955;
+    color: var(--code-comment);
 }
 
 .md .tok-operator {
-    color: #d4d4d4;
+    color: var(--code-operator);
 }
 
 /* A variable of the shell, $HOME or a name given a value; a field of Go stays the text's colour. */
 .md .tok-variable {
-    color: #9cdcfe;
+    color: var(--code-variable);
 }
 
 /*
@@ -163,11 +163,11 @@
 }
 
 .md-code-copied {
-    --copy-colour: #7fd18f;
+    --copy-colour: var(--copied);
 }
 
 .md-code-selected {
-    --copy-colour: #f08c7a;
+    --copy-colour: var(--refused);
 }
 
 .md-copy:hover,
@@ -177,7 +177,7 @@
 }
 
 .md-copy:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 1px;
 }
 
@@ -223,7 +223,7 @@
 }
 
 .md a {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .md blockquote {
@@ -276,12 +276,12 @@
 
 .md .md-path:hover code,
 .md .md-path:focus-visible code {
-    color: var(--accent);
-    text-decoration: underline solid var(--accent);
+    color: var(--accent-text);
+    text-decoration: underline solid var(--accent-text);
 }
 
 .md .md-path:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 1px;
     border-radius: 6px;
 }

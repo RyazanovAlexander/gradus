@@ -9,6 +9,7 @@
 // means — are the board's.
 import { type ReactNode, useEffect, useState } from 'react';
 
+import './theme.css';
 import './kits.css';
 import { getEnvironment, getKit, type IDEState, type Kit, type KitCommand, type KitLayer, KitNotFound } from './api';
 import { type Text, useText } from './i18n';

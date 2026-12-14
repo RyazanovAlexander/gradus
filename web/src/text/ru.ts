@@ -419,5 +419,10 @@ export const ru: Text = {
         language: 'Язык',
         languageLegend: 'Язык интерфейса',
         languageFailed: 'Не удалось сохранить язык. Попробуйте ещё раз.',
+        theme: 'Тема',
+        themeLegend: 'Тема интерфейса',
+        themes: { dark: 'Тёмная', light: 'Светлая' },
+        themeHint: 'В ней же IDE урока и код в чате.',
+        themeFailed: 'Не удалось сохранить тему. Попробуйте ещё раз.',
     },
 };

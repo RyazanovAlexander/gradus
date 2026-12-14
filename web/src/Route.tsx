@@ -173,19 +173,18 @@ function Finish({ goal, reached, margin }: { goal: GoalInput | null; reached: bo
 }
 
 /**
- * The station of a node of each kind, centred on the point (0, 0): the current one with a halo,
- * which pulses, but in the legend.
+ * The station of a node of each kind, centred on the point (0, 0), in the colours of theme.css: the
+ * current one with a halo, which pulses, but in the legend.
  */
 function Station({ kind, halo = false }: { kind: Kind; halo?: boolean }): ReactNode {
     switch (kind) {
         case 'proven':
             return (
                 <>
-                    <circle r="9" fill="#f2b866" />
+                    <circle r="9" style={{ fill: 'var(--accent)' }} />
                     <path
                         d="M -4 0 L -1 3 L 4.5 -3"
-                        fill="none"
-                        stroke="#0f1114"
+                        style={{ fill: 'none', stroke: 'var(--on-accent)' }}
                         strokeWidth="2.2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -195,32 +194,54 @@ function Station({ kind, halo = false }: { kind: Kind; halo?: boolean }): ReactN
         case 'judged':
             return (
                 <>
-                    <circle r="8.5" fill="#14171b" stroke="#f2b866" strokeWidth="2" />
+                    <circle r="8.5" style={{ fill: 'var(--deep)', stroke: 'var(--accent-text)' }} strokeWidth="2" />
                     <path
                         d="M -5 0 Q 0 -4.5 5 0 Q 0 4.5 -5 0 Z"
-                        fill="none"
-                        stroke="#f2b866"
+                        style={{ fill: 'none', stroke: 'var(--accent-text)' }}
                         strokeWidth="1.4"
                         strokeLinejoin="round"
                     />
-                    <circle r="1.5" fill="#f2b866" />
+                    <circle r="1.5" style={{ fill: 'var(--accent-text)' }} />
                 </>
             );
         case 'said':
-            return <circle r="8" fill="#14171b" stroke="#f2b866" strokeWidth="2.5" strokeDasharray="3.2 2.6" />;
+            return (
+                <circle
+                    r="8"
+                    style={{ fill: 'var(--deep)', stroke: 'var(--accent-text)' }}
+                    strokeWidth="2.5"
+                    strokeDasharray="3.2 2.6"
+                />
+            );
         case 'current':
             return (
                 <>
-                    {halo && <circle className="course-station-halo" r="16" fill="#f2b866" opacity="0.3" />}
-                    <circle r="10.5" fill="#2e2616" stroke="#f2b866" strokeWidth="3" />
-                    <circle r="3.5" fill="#f2b866" />
+                    {halo && (
+                        <circle
+                            className="course-station-halo"
+                            r="16"
+                            style={{ fill: 'var(--accent)' }}
+                            opacity="0.3"
+                        />
+                    )}
+                    <circle
+                        r="10.5"
+                        style={{ fill: 'var(--accent-ground)', stroke: 'var(--accent-text)' }}
+                        strokeWidth="3"
+                    />
+                    <circle r="3.5" style={{ fill: 'var(--accent-text)' }} />
                 </>
             );
         case 'added':
             return (
                 <>
-                    <circle r="8.5" fill="#17202e" stroke="#8db8ff" strokeWidth="2" />
-                    <path d="M -3.5 0 H 3.5 M 0 -3.5 V 3.5" stroke="#8db8ff" strokeWidth="1.8" strokeLinecap="round" />
+                    <circle r="8.5" style={{ fill: 'var(--added-ground)', stroke: 'var(--added)' }} strokeWidth="2" />
+                    <path
+                        d="M -3.5 0 H 3.5 M 0 -3.5 V 3.5"
+                        style={{ stroke: 'var(--added)' }}
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                    />
                 </>
             );
         case 'area':
@@ -231,13 +252,12 @@ function Station({ kind, halo = false }: { kind: Kind; halo?: boolean }): ReactN
                     width="18"
                     height="18"
                     rx="5"
-                    fill="#14171b"
-                    stroke="#8f98a4"
+                    style={{ fill: 'var(--deep)', stroke: 'var(--quiet)' }}
                     strokeWidth="2"
                     strokeDasharray="3.5 2.5"
                 />
             );
         default:
-            return <circle r="7.5" fill="#181b20" stroke="#8f98a4" strokeWidth="2.5" />;
+            return <circle r="7.5" style={{ fill: 'var(--surface)', stroke: 'var(--quiet)' }} strokeWidth="2.5" />;
     }
 }

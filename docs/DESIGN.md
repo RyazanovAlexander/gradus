@@ -252,8 +252,9 @@ The agent loop is the only place where the model runs.
   no button, and used from the next call of the model; whether the API kept
   is called with `GRADUS_API_KEY`, which goes to the API gradus started
   with alone, never the key; under it, a card of the language of the
-  interface (entry 24), English or Russian. The theme of the interface comes
-  to it next.
+  interface (entry 24), English or Russian; and under that a card of its
+  theme (entry 24), dark or light, which the IDE of the lesson (entry 35)
+  and the code in the chat take too.
 - **«Наборы»** (entry 36 of the decision log): the kits built into the
   binary at `/kits`, a tile for each — its picture, its name and what it is
   for —, the whole tile a link to the kit's page at `/kits/{id}`: its
@@ -403,8 +404,8 @@ The agent loop is the only place where the model runs.
   commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
-  names, with `settings.json`, the learner's settings — the model and the
-  language of the interface (entries 24 and 27) —, and in it
+  names, with `settings.json`, the learner's settings — the model, the
+  language and the theme of the interface (entries 24 and 27) —, and in it
   one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:

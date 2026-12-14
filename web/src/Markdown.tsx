@@ -14,6 +14,7 @@ import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/stream
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
 
 import { Code, CodeBlock, PathLinksContext } from './Code';
+import './theme.css';
 import './markdown.css';
 
 const WEB = /^https?:\/\//i;

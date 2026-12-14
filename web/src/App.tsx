@@ -3,7 +3,9 @@
 // lesson, which the server gives only for a course that is there, the kits built into gradus and
 // the page of a kit, which the server gives only for a kit that is there, the settings of gradus, and
 // the start screen at any other — in the language of the interface the page was given in, which the
-// page of the settings changes for them all (i18n.tsx).
+// page of the settings changes for them all (i18n.tsx), and in the theme the page was given in,
+// which the page of the settings changes in place (theme.ts).
+import { getSettings } from './api';
 import { Chat } from './Chat';
 import { CoursePage } from './CoursePage';
 import { Courses } from './Courses';
@@ -15,9 +17,14 @@ import { Lesson } from './Lesson';
 import { screenOf } from './paths';
 import { Settings } from './Settings';
 import { Start } from './Start';
+import { type ReadTheme, useRestoredTheme } from './theme';
+
+/** Reads the theme the settings keep, from gradus's server. */
+const readTheme: ReadTheme = async () => (await getSettings()).theme;
 
 export function App({ path, language }: { path: string; language?: Language }) {
     const screen = screenOf(path);
+    useRestoredTheme(readTheme);
     // A screen of another course is another screen, with nothing of the one before.
     return (
         <LanguageProvider initial={language}>

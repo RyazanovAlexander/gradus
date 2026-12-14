@@ -44,6 +44,8 @@ type fakeIDE struct {
 	shown   []string
 	showErr error
 	folders bool
+	// repainted counts the themes the IDEs were turned to.
+	repainted int
 }
 
 func (f *fakeIDE) Shows(dir bool) bool {
@@ -651,4 +653,10 @@ func TestASlowAnswerOfTheIDEOutlivesTheTimeoutsOfTheServer(t *testing.T) {
 	if got := response.Header.Values("X-Frame-Options"); !slices.Equal(got, []string{"DENY"}) {
 		t.Errorf("X-Frame-Options is %q, want code-server's", got)
 	}
+}
+
+func (f *fakeIDE) Repaint() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.repainted++
 }

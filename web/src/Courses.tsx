@@ -17,6 +17,7 @@
 // it can be run (entry 32). Its point on practice is the mockup's, practice in the IDE (entry 35).
 import { type ReactNode, useEffect, useState } from 'react';
 
+import './theme.css';
 import './courses.css';
 import { type ListedCourse, listCourses } from './api';
 import { finishDay } from './finish';

@@ -6,9 +6,12 @@
 // API is never asked for here: the page says only whether the API kept is called with the key of
 // the environment, which gradus gives the API it started with alone. Under it, a card of the language
 // of the interface, English or Russian, each named in its own: a choice is kept by the server, then
-// every screen is in it, as the pages the server gives from then on.
+// every screen is in it, as the pages the server gives from then on. Under that, a card of the theme
+// of the interface, dark or light, each drawn as a small screen of its colours: a choice is kept by
+// the server, then every screen is in it, and the IDE of a lesson and the code in the chat with them.
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
+import './theme.css';
 import './settings.css';
 import {
     type Choice,
@@ -19,8 +22,10 @@ import {
     type Settings as Read,
     saveLanguage,
     saveSettings,
+    saveTheme,
 } from './api';
 import { type Language, languages, useLanguage, useText } from './i18n';
+import { markTheme, pageTheme, type Theme, themes } from './theme';
 
 /** Reads the settings; by default from gradus's server. */
 export type ReadSettings = () => Promise<Read>;
@@ -30,6 +35,9 @@ export type SaveSettings = (choice: Choice) => Promise<Read>;
 
 /** Keeps the language of the interface and gives the settings back; by default on gradus's server. */
 export type SaveLanguage = (language: Language) => Promise<Read>;
+
+/** Keeps the theme of the interface and gives the settings back; by default on gradus's server. */
+export type SaveTheme = (theme: Theme) => Promise<Read>;
 
 /** Each language of the interface, named in its own words. */
 const languageNames: Record<Language, string> = { en: 'English', ru: 'Русский' };
@@ -61,10 +69,12 @@ export function Settings({
     readSettings = getSettings,
     writeSettings = saveSettings,
     writeLanguage = saveLanguage,
+    writeTheme = saveTheme,
 }: {
     readSettings?: ReadSettings;
     writeSettings?: SaveSettings;
     writeLanguage?: SaveLanguage;
+    writeTheme?: SaveTheme;
 }) {
     const t = useText();
     const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
@@ -93,6 +103,7 @@ export function Settings({
                     <>
                         <ModelCard initial={loaded.settings} writeSettings={writeSettings} />
                         <LanguageCard initial={loaded.settings.language} writeLanguage={writeLanguage} />
+                        <ThemeCard initial={loaded.settings.theme} writeTheme={writeTheme} />
                     </>
                 )}
             </div>
@@ -313,32 +324,26 @@ function Saved({ shown }: { shown: boolean }) {
 type Kept = { kind: 'idle' } | { kind: 'saved' } | { kind: 'failed' };
 
 /**
- * The card of the language of the interface: a choice of the two, each named in its own, the one in
- * the settings keep chosen, and every screen turned to it should the page be in another — the
- * settings changed on another page meanwhile. A choice is sent at once and one at a time — one made
- * while another is on its way waits, the last of them —, and every screen turns to it once the
- * server has kept it; one the server did not keep leaves the interface as it was, and the card says
- * so.
+ * A choice of a card that is sent at once and one at a time — one made while another is on its way
+ * waits, the last of them —, from `initial`, the one the settings keep: `write` keeps it on the
+ * server, `keptOf` reads it from the settings the server gives back, and `apply` turns every screen
+ * to it once the server has kept it. One the server did not keep leaves the interface as it was, and
+ * `saving` says so. `chosen` is what the card shows chosen.
  */
-function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLanguage: SaveLanguage }) {
-    const t = useText();
-    const { language, choose } = useLanguage();
-    const [chosen, setChosen] = useState<Language>(initial);
+function useKeptChoice<T extends string>(
+    initial: T,
+    write: (value: T) => Promise<Read>,
+    keptOf: (settings: Read) => T,
+    apply: (value: T) => void,
+): { chosen: T; saving: Kept; pick: (value: T) => void } {
+    const [chosen, setChosen] = useState<T>(initial);
     const [saving, setSaving] = useState<Kept>({ kind: 'idle' });
-    // `kept` is the language the server keeps, from every answer.
-    const kept = useRef<Language>(initial);
+    // `kept` is the value the server keeps, from every answer.
+    const kept = useRef<T>(initial);
     const sending = useRef(false);
-    const waiting = useRef<Language | null>(null);
-    // The page was given in another language than the settings keep now: every screen turns to
-    // theirs, once, as the card comes; a choice made since is the card's own.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card comes
-    useEffect(() => {
-        if (initial !== language) {
-            choose(initial);
-        }
-    }, []);
+    const waiting = useRef<T | null>(null);
 
-    const send = (next: Language) => {
+    const send = (next: T) => {
         sending.current = true;
         setSaving({ kind: 'idle' });
         const done = (shown: Kept) => {
@@ -352,17 +357,17 @@ function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLang
             setChosen(kept.current);
             setSaving(after === null || shown.kind === 'saved' ? shown : { kind: 'idle' });
         };
-        writeLanguage(next).then(
+        write(next).then(
             (settings) => {
-                kept.current = settings.language;
-                choose(settings.language);
+                kept.current = keptOf(settings);
+                apply(kept.current);
                 done({ kind: 'saved' });
             },
             () => done({ kind: 'failed' }),
         );
     };
 
-    const pick = (next: Language) => {
+    const pick = (next: T) => {
         setChosen(next);
         if (sending.current) {
             waiting.current = next;
@@ -372,6 +377,28 @@ function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLang
             send(next);
         }
     };
+
+    return { chosen, saving, pick };
+}
+
+/**
+ * The card of the language of the interface: a choice of the two, each named in its own, the one in
+ * the settings keep chosen, and every screen turned to it should the page be in another — the
+ * settings changed on another page meanwhile. A choice is kept as useKeptChoice says, every screen
+ * turning to it once the server has kept it.
+ */
+function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLanguage: SaveLanguage }) {
+    const t = useText();
+    const { language, choose } = useLanguage();
+    const { chosen, saving, pick } = useKeptChoice(initial, writeLanguage, (settings) => settings.language, choose);
+    // The page was given in another language than the settings keep now: every screen turns to
+    // theirs, once, as the card comes; a choice made since is the card's own.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card comes
+    useEffect(() => {
+        if (initial !== language) {
+            choose(initial);
+        }
+    }, []);
 
     return (
         <section aria-labelledby="settings-language" className="settings-card">
@@ -404,6 +431,66 @@ function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLang
             {saving.kind === 'failed' && (
                 <p role="alert" className="settings-problem">
                     {t.settings.languageFailed}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/**
+ * The card of the theme of the interface: dark or light, each drawn as a small screen of its own
+ * colours with its name under it, the one the settings keep chosen, and every screen turned to it
+ * should the page be in another. A choice is kept as useKeptChoice says, every screen turning to it
+ * once the server has kept it; the server writes it into the IDE of a running lesson too, which takes it as it loads.
+ */
+function ThemeCard({ initial, writeTheme }: { initial: Theme; writeTheme: SaveTheme }) {
+    const t = useText();
+    const { chosen, saving, pick } = useKeptChoice(initial, writeTheme, (settings) => settings.theme, markTheme);
+    // The page was given in another theme than the settings keep now: it turns to theirs, as the
+    // card comes.
+    useEffect(() => {
+        if (initial !== pageTheme()) {
+            markTheme(initial);
+        }
+    }, [initial]);
+
+    return (
+        <section aria-labelledby="settings-theme" className="settings-card">
+            <div className="settings-card-head">
+                <h2 id="settings-theme" className="settings-card-title">
+                    {t.settings.theme}
+                </h2>
+                <Saved shown={saving.kind === 'saved'} />
+            </div>
+            <fieldset className="settings-themes">
+                <legend className="visually-hidden">{t.settings.themeLegend}</legend>
+                {themes.map((each) => (
+                    <label key={each} className={each === chosen ? 'settings-theme chosen' : 'settings-theme'}>
+                        <input
+                            type="radio"
+                            className="settings-theme-radio"
+                            name="theme"
+                            value={each}
+                            checked={each === chosen}
+                            onChange={() => pick(each)}
+                        />
+                        {/* A small screen of the theme's own colours, whatever the page's. */}
+                        <span aria-hidden="true" className={`settings-theme-preview settings-theme-${each}`}>
+                            <span className="settings-theme-rail" />
+                            <span className="settings-theme-main">
+                                <span className="settings-theme-line" />
+                                <span className="settings-theme-card" />
+                                <span className="settings-theme-line settings-theme-short" />
+                            </span>
+                        </span>
+                        <span className="settings-theme-name">{t.settings.themes[each]}</span>
+                    </label>
+                ))}
+            </fieldset>
+            <p className="settings-hint">{t.settings.themeHint}</p>
+            {saving.kind === 'failed' && (
+                <p role="alert" className="settings-problem">
+                    {t.settings.themeFailed}
                 </p>
             )}
         </section>

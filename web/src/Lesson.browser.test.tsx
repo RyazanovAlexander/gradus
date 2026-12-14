@@ -533,10 +533,15 @@ describe('Lesson in the browser', () => {
             '.lesson ::-webkit-scrollbar {\n    width: 14px;',
             '.lesson ::-webkit-scrollbar-button {\n    display: none;',
             '.lesson ::-webkit-scrollbar-track,\n.lesson ::-webkit-scrollbar-corner {\n    background: transparent;',
-            '.lesson ::-webkit-scrollbar-thumb {\n    background: rgba(121, 121, 121, 0.4);',
+            '.lesson ::-webkit-scrollbar-thumb {\n    background: var(--scroll-thumb);',
         ]) {
             expect(css).toContain(rule);
         }
+        // The thumb's grey is the IDE's in each theme: Dark Modern's, and Light Modern's.
+        const thumb = () => getComputedStyle(document.documentElement).getPropertyValue('--scroll-thumb').trim();
+        expect(thumb()).toBe('rgba(121, 121, 121, 0.4)');
+        document.documentElement.dataset.theme = 'light';
+        expect(thumb()).toBe('rgba(100, 100, 100, 0.4)');
     });
 
     it('takes nothing from another address in its styles, and loads no font', () => {

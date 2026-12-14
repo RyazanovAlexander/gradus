@@ -12,6 +12,7 @@
 // action here; a container that fell is started again only by theirs.
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
+import './theme.css';
 import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
 import { type Text, useText } from './i18n';

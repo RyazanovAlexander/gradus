@@ -1,0 +1,111 @@
+/*
+ * The colours of the interface in its two themes (DECISIONS.md, entry 24): the dark, of
+ * draft/mockup/README.md, "The look", value for value, and the light, the palette the owner chose on
+ * 2026-12-14. The server writes the theme of the settings into <html data-theme>, so the first
+ * paint is in it; the page of the settings changes it in place. The code in the chat takes the
+ * colours of the IDE's theme, "Default Dark Modern" or "Default Light Modern" (entry 35). Every
+ * screen imports this file, so a screen drawn alone, as in a test, has its colours too.
+ */
+:root {
+    --page: #0f1114;
+    --surface: #181b20;
+    --hover: #23272e;
+    --field: #1c2026;
+    --border: #2f353e;
+    --outline: #4a525e;
+    --text: #eceef1;
+    --text-secondary: #a3abb6;
+    /* Text quieter than the text, louder than the secondary: what is ahead, a legend. */
+    --text-muted: #c5cbd3;
+    --placeholder: #6b7380;
+    /* The accent fills; the accent as text or a line on the page's ground; text on the accent. */
+    --accent: #f2b866;
+    --accent-hover: #ffd08a;
+    --accent-text: #f2b866;
+    --accent-text-hover: #ffd08a;
+    --on-accent: #0f1114;
+    --accent-ground: #2e2616;
+    /* What the tutor added; what failed or removes. */
+    --added: #8db8ff;
+    --added-ground: #17202e;
+    --danger: #ff9b8f;
+    /* A ground under the page's: the graph, the panel of the lesson. */
+    --deep: #14171b;
+    /* Marks of what is ahead, and of an area. */
+    --muted: #6b7480;
+    --quiet: #8f98a4;
+    /* A command and the output of a build. */
+    --console: #0b0d10;
+    --console-text: #d5dae3;
+    /* The layers of a kit's image and the blocks of their steps. */
+    --layer-ide: #262c37;
+    --layer-tools: #133c48;
+    --layer-toolchain: #0f3440;
+    --layer-system: #2a2740;
+    --layer-block: rgba(255, 255, 255, 0.06);
+    /* The code: the IDE's editor and its tokens, and the action that copies a block. */
+    --code-ground: #1f1f1f;
+    --code-text: #cccccc;
+    --code-keyword: #569cd6;
+    --code-function: #dcdcaa;
+    --code-type: #4ec9b0;
+    --code-string: #ce9178;
+    --code-number: #b5cea8;
+    --code-comment: #6a9955;
+    --code-operator: #d4d4d4;
+    --code-variable: #9cdcfe;
+    --copied: #7fd18f;
+    --refused: #f08c7a;
+    /* The thumbs of the lesson's scroll bars, as the IDE's. */
+    --scroll-thumb: rgba(121, 121, 121, 0.4);
+    --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
+    --scroll-thumb-active: rgba(191, 191, 191, 0.4);
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --page: #f7f8fa;
+    --surface: #ffffff;
+    --hover: #eceef2;
+    --field: #ffffff;
+    --border: #dadee4;
+    --outline: #b4bbc5;
+    --text: #1c2024;
+    --text-secondary: #5c6570;
+    --text-muted: #3d444d;
+    --placeholder: #8a929c;
+    --accent: #f2b866;
+    --accent-hover: #f6c77e;
+    --accent-text: #a5620c;
+    --accent-text-hover: #844c06;
+    --on-accent: #1a1408;
+    --accent-ground: #fbf0dc;
+    --added: #2f6fd6;
+    --added-ground: #e9f0fc;
+    --danger: #c8382a;
+    --deep: #f1f3f6;
+    --muted: #8a929c;
+    --quiet: #9aa2ac;
+    --console: #f1f3f6;
+    --console-text: #2b3138;
+    --layer-ide: #e8ebf0;
+    --layer-tools: #d9eef4;
+    --layer-toolchain: #cfe8ef;
+    --layer-system: #e6e3f3;
+    --layer-block: rgba(255, 255, 255, 0.7);
+    --code-ground: #ffffff;
+    --code-text: #3b3b3b;
+    --code-keyword: #0000ff;
+    --code-function: #795e26;
+    --code-type: #267f99;
+    --code-string: #a31515;
+    --code-number: #098658;
+    --code-comment: #008000;
+    --code-operator: #000000;
+    --code-variable: #001080;
+    --copied: #2e8b3e;
+    --refused: #c8382a;
+    --scroll-thumb: rgba(100, 100, 100, 0.4);
+    --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
+    --scroll-thumb-active: rgba(0, 0, 0, 0.6);
+}

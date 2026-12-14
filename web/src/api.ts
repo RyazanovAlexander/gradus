@@ -9,6 +9,7 @@
 // events.
 
 import { type Language, languages } from './language';
+import { type Theme, themes } from './theme';
 import type { Answer, GoalInput } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
@@ -749,9 +750,9 @@ export type Choice = { provider: ProviderName; model: string; baseURL: string };
 
 /**
  * The settings as the server gives them: the choice, whether the environment gives an API a key, and
- * the language of the interface.
+ * the language and the theme of the interface.
  */
-export type Settings = Choice & { key: boolean; language: Language };
+export type Settings = Choice & { key: boolean; language: Language; theme: Theme };
 
 /** The server refused a choice that cannot be called: what it said, and the field to blame. */
 export class ChoiceRefused extends Error {
@@ -797,6 +798,21 @@ export async function saveLanguage(language: Language): Promise<Settings> {
     );
 }
 
+/**
+ * Makes the theme the one of the interface: the server writes it into the settings, gives the pages
+ * in it from then on and writes it into the IDE of every course whose container runs, and gives the
+ * settings back.
+ */
+export async function saveTheme(theme: Theme): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings/theme', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ theme }),
+        }),
+    );
+}
+
 async function settingsOf(response: Response): Promise<Settings> {
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isSettings(body)) {
@@ -815,12 +831,13 @@ function isSettings(value: unknown): value is Settings {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { provider, model, baseURL, key, language } = value as Record<string, unknown>;
+    const { provider, model, baseURL, key, language, theme } = value as Record<string, unknown>;
     return (
         providers.some((known) => known === provider) &&
         typeof model === 'string' &&
         typeof baseURL === 'string' &&
         typeof key === 'boolean' &&
-        languages.some((known) => known === language)
+        languages.some((known) => known === language) &&
+        themes.some((known) => known === theme)
     );
 }

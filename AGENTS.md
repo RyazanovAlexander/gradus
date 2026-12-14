@@ -16,12 +16,13 @@ lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
 IDE, and reads and changes the learner's settings at `/api/settings`, and
 gives each page and its own words the learner reads in the language of
-them;
+them, and each page in their theme;
 `internal/settings` keeps them, what the model is called through and the
-language of the interface, in
+language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
 from its next call, and `internal/language` the two languages of the
-interface, English and Russian; `internal/course` keeps the courses, one folder each, and `internal/journal`
+interface, English and Russian, and `internal/theme` its two themes, dark and
+light; `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -56,14 +57,15 @@ both languages, and
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
 script embedded in `internal/image/files/`, its tag by the learner's uid and
-the hash of those files, and its build on the learner's action, whose state
+the hash of those files, code-server's settings in the theme of the
+interface, and its build on the learner's action, whose state
 the server gives at `/api/environment`; `internal/container` the container
 of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs and when gradus stops —, the bridge of
-`/ide/{id}/` to code-server in it, the model's commands in it and the show of
-a file of the lesson in its IDE, by the socket of code-server's CLI, all by
+`/ide/{id}/` to code-server in it, the model's commands in it, the theme of its
+IDE and the show of a file of the lesson in its IDE, by the socket of code-server's CLI, all by
 `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
@@ -100,7 +102,8 @@ machine, Docker and the course's container, the steps of its image on
 their layers — and whether its image is built, and what the tutor may run
 as a synopsis; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
-and the card of the language of the interface.
+and the cards of the language and of the theme of the interface, dark or
+light, whose colours are `web/src/theme.css`'s.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
 with the license texts kept for packages that ship none;

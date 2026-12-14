@@ -1,20 +1,8 @@
 /*
  * The look of the frame: draft/mockup/README.md, "The look", and the styles of
- * draft/mockup/Start.dc.html, value for value. The font is the system's: no file of a font is loaded,
- * and the page asks the network for nothing.
+ * draft/mockup/Start.dc.html, value for value, in the colours of theme.css. The font is the
+ * system's: no file of a font is loaded, and the page asks the network for nothing.
  */
-:root {
-    --page: #0f1114;
-    --surface: #181b20;
-    --hover: #23272e;
-    --field: #1c2026;
-    --border: #2f353e;
-    --text: #eceef1;
-    --text-secondary: #a3abb6;
-    --accent: #f2b866;
-    --outline: #4a525e;
-}
-
 body {
     margin: 0;
     background: var(--page);
@@ -69,7 +57,7 @@ body {
 
 .icon-logo {
     flex-shrink: 0;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2.5;
 }
 

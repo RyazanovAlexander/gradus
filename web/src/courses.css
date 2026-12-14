@@ -91,12 +91,12 @@
     justify-content: center;
     border-radius: 10px;
     background: var(--hover);
-    color: #c5cbd3;
+    color: var(--text-muted);
 }
 
 .courses-mark-routed {
-    background: #2e2616;
-    color: var(--accent);
+    background: var(--accent-ground);
+    color: var(--accent-text);
 }
 
 .courses-card-text {

@@ -313,7 +313,8 @@ bold, italics, code on its own ground in JetBrains Mono, blocks of code on
 the ground of the IDE's editor, lists with muted markers, a heading as a line
 of bold, a link to the web in amber; no picture, and HTML as text. Since
 2026-12-14 a block of Go or of the shell is highlighted in the colours of
-the IDE's theme, «Default Dark Modern», and an icon in its top right corner,
+the IDE's theme, «Default Dark Modern» — «Default Light Modern» in the light
+theme of the interface —, and an icon in its top right corner,
 seen while the pointer is over the block, copies it. A board
 whose words hold markup draws it as gradus's `web/src/markdown.css` does:
 each block a `<p>` or a list, ten pixels apart, `<code>` with its padding,
@@ -674,6 +675,9 @@ Where the frame and what is built differ, found when the screen was built:
   colour scheme is light, the live IDE was light, with an empty side bar on
   the right. Taken in the same day: the image's settings set the board's
   theme and hide that side bar, whatever the browser prefers (entry 35).
+  Since 2026-12-14 the light theme of the interface turns the live IDE to
+  «Default Light Modern» (entry 35, "the theme of the IDE"); the boards and
+  the comparison stay dark.
 
 ### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
 
@@ -890,8 +894,8 @@ Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
 the bottom left, the settings of the application — the language, the theme
 and the model. Of three looks drawn in Claude Artifacts, the owner chose the
 cards of a kit's page; of two icons, the gear (DECISIONS.md, entries 25 and
-27). The page holds the model and, since the same day, the language of the
-interface (entry 24); the theme comes to it by a task of its own.
+27). The page holds the model and, since the same day, the language and the
+theme of the interface (entry 24).
 
 - The title «Настройки», and the card «Модель» in the column and the colours
   of a kit's page.
@@ -925,9 +929,18 @@ interface (entry 24); the theme comes to it by a task of its own.
   is kept at once, the head of the card saying «Сохранено», and every screen
   turns to it; one gradus cannot keep: «Не удалось сохранить язык.
   Попробуйте ещё раз.», the language as it was.
+- Under the card of the language, the card «Тема»: two small screens of
+  168 × 96, each in its own theme's colours whatever the page's — a rail, a
+  line, a card and a shorter line —, with its name under it, «Тёмная» and
+  «Светлая», the one in use edged with amber and its name bold; under them
+  «В ней же IDE урока и код в чате.» A choice is kept at once, the head of
+  the card saying «Сохранено», and every screen turns to it, and the IDE of a
+  lesson as it loads; one gradus cannot keep: «Не удалось сохранить
+  тему. Попробуйте ещё раз.», the theme as it was.
 
 The board draws Claude Code chosen with no model, as a gradus started with
-no flag has it, and Russian chosen, the language the boards are drawn in. The comparison of the screens: the page, the tooltip of
+no flag has it, Russian chosen, the language the boards are drawn in, and the dark theme,
+the one they are drawn in. The comparison of the screens: the page, the tooltip of
 «Настройки» and the panel open, with no departure.
 
 ### The look
@@ -938,6 +951,14 @@ no flag has it, and Russian chosen, the language the boards are drawn in. The co
 - One accent, amber `#F2B866`, with dark text on it; light blue `#8DB8FF` for
   what the tutor added; `#FF9B8F` for «Удалить» and a failed test.
 - Inter for the interface, JetBrains Mono for code.
+- A light theme, since 2026-12-14 by the owner's choice (entry 24), which no
+  board draws: the page `#F7F8FA`, the panel and the cards `#FFFFFF`, a
+  hovered or current item `#ECEEF2`, borders `#DADEE4`; text `#1C2024`,
+  secondary text `#5C6570`; amber `#F2B866` still for what it fills, with
+  dark text on it, and `#A5620C` for amber text and lines; `#2F6FD6` for what
+  the tutor added, `#C8382A` for «Удалить» and a failed test. The code of the
+  tutor's text and the IDE are in «Default Light Modern» then. Every colour
+  of both themes is a variable of `web/src/theme.css`.
 - The field of the request and the chat's field, by the owner's decisions of
   2026-12-13, which the boards do not draw:
   - no ring of the focus around their text: inside the rounded field the
@@ -1274,7 +1295,8 @@ entry 7 holds.
       2026-12-14 by the owner's remark, `Settings.dc.html`;
     - a load, an error and a failed call of the model;
     - a width below 1440 px;
-    - a light theme.
+    - a light theme — built since 2026-12-14 by the owner's choice, with no
+      board: "The look".
 
 ## Where the work falls
 

@@ -18,6 +18,7 @@
 // last line says nothing of what the goal was for.
 import { useEffect, useRef, useState } from 'react';
 
+import './theme.css';
 import './course.css';
 import {
     askLesson,

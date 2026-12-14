@@ -118,6 +118,9 @@ type Config struct {
 	// Grace is how long a course's container stays once no page of the course is open; zero is
 	// DefaultGrace.
 	Grace time.Duration
+	// Theme is the theme of the interface in use, which the IDE of a course takes (theme.go); nil
+	// is the dark.
+	Theme func() string
 }
 
 // Manager keeps the containers of the courses: one for each course, started on the word of the
@@ -130,6 +133,8 @@ type Manager struct {
 	pid    int
 	images Images
 	grace  time.Duration
+	// theme is the theme of the interface in use, nil for the dark.
+	theme func() string
 	// ctx is gradus's: once it ends, every container is stopped.
 	ctx context.Context
 	// dial opens a connection to code-server in the container, a relay by docker exec; a variable of
@@ -182,6 +187,10 @@ type box struct {
 	transport *http.Transport
 	// gone is closed once the container is removed.
 	gone chan struct{}
+	// paintMu holds one write of the IDE's theme at a time; painted is the theme last written, "" for
+	// the image's own (theme.go).
+	paintMu sync.Mutex
+	painted string
 }
 
 // NewManager is the manager of the courses' containers for the uid and gid of cfg, which stops them
@@ -200,6 +209,7 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		gid:     cfg.GID,
 		images:  cfg.Images,
 		grace:   grace,
+		theme:   cfg.Theme,
 		ctx:     ctx,
 		cleaned: make(chan struct{}),
 		courses: map[string]*course{},
@@ -502,19 +512,23 @@ func (m *Manager) wait(c *course, b *box) {
 	m.crash(c, b, &code, "code-server ended with "+strconv.Itoa(code))
 }
 
-// ready waits until code-server answers through the bridge, and then the container runs. One that
-// has not answered in readyTimeout has crashed.
+// ready waits until code-server answers through the bridge, and then the container runs, its IDE in
+// the theme of the interface (theme.go): written before the page is told, and again after, should
+// the theme have changed between the write and the change of the state, which Repaint, taking only
+// a container that runs, would miss. One that has not answered in readyTimeout has crashed.
 func (m *Manager) ready(c *course, b *box) {
 	client := &http.Client{Transport: b.transport, Timeout: 5 * time.Second}
 	deadline := time.Now().Add(readyTimeout)
 	for {
 		if answers(b.ctx, client) {
+			m.paint(b)
 			m.mu.Lock()
 			if b.state.State == Starting && !b.ended {
 				b.state.State = Running
 				c.notify()
 			}
 			m.mu.Unlock()
+			m.paint(b)
 			return
 		}
 		if time.Now().After(deadline) {

@@ -12,7 +12,7 @@ import { type Choice, ChoiceRefused, type Settings as Read, ServerError } from '
 import { Frame } from './Frame';
 import { LanguageProvider } from './i18n';
 import { inEnglish, noRussianWords } from './languages.setup';
-import { type ReadSettings, type SaveLanguage, type SaveSettings, Settings } from './Settings';
+import { type ReadSettings, type SaveLanguage, type SaveSettings, type SaveTheme, Settings } from './Settings';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -25,24 +25,29 @@ afterEach(() => {
 const accentColour = 'rgb(242, 184, 102)';
 const surfaceColour = 'rgb(24, 27, 32)';
 
-const claudeCode: Read = { provider: 'claude-code', model: '', baseURL: '', key: false, language: 'ru' };
+const claudeCode: Read = { provider: 'claude-code', model: '', baseURL: '', key: false, language: 'ru', theme: 'dark' };
 
 /** A server that keeps whatever it is given, and the choices it was given. */
 function server(start: Read = claudeCode) {
     let kept = start;
     const read: ReadSettings = async () => kept;
     const save = vi.fn<SaveSettings>(async (choice: Choice) => {
-        kept = { ...choice, key: kept.key, language: kept.language };
+        kept = { ...choice, key: kept.key, language: kept.language, theme: kept.theme };
         return kept;
     });
     return { read, save };
 }
 
-function renderSettings(read: ReadSettings, save: SaveSettings, keep: SaveLanguage = vi.fn()) {
+function renderSettings(
+    read: ReadSettings,
+    save: SaveSettings,
+    keep: SaveLanguage = vi.fn(),
+    paint: SaveTheme = vi.fn(),
+) {
     render(
         <LanguageProvider>
             <Frame screen={{ kind: 'settings' }}>
-                <Settings readSettings={read} writeSettings={save} writeLanguage={keep} />
+                <Settings readSettings={read} writeSettings={save} writeLanguage={keep} writeTheme={paint} />
             </Frame>
         </LanguageProvider>,
     );
@@ -137,6 +142,7 @@ describe('Settings in the browser', () => {
             baseURL: 'http://localhost:11434/v1',
             key: false,
             language: 'ru',
+            theme: 'dark',
         });
         renderSettings(read, save);
         await screen.findByRole('region', { name: 'Модель' });
@@ -187,7 +193,14 @@ describe('Settings in the browser', () => {
         });
         await waitFor(() => expect(card.textContent).toContain('Ключ — из переменной GRADUS_API_KEY'));
         cleanup();
-        const none = server({ provider: 'openai', model: 'qwen3', baseURL: '', key: false, language: 'ru' });
+        const none = server({
+            provider: 'openai',
+            model: 'qwen3',
+            baseURL: '',
+            key: false,
+            language: 'ru',
+            theme: 'dark',
+        });
         renderSettings(none.read, none.save);
         await screen.findByRole('region', { name: 'Модель' });
         expect(baseURL().getAttribute('placeholder')).toBe('https://api.openai.com/v1');
@@ -224,7 +237,7 @@ describe('Settings in the browser', () => {
         const save = vi.fn<SaveSettings>(
             (choice: Choice) =>
                 new Promise<Read>((resolve) => {
-                    answers.push(() => resolve({ ...choice, key: false, language: 'ru' }));
+                    answers.push(() => resolve({ ...choice, key: false, language: 'ru', theme: 'dark' }));
                 }),
         );
         const answer = async () => {
@@ -413,5 +426,98 @@ describe('Settings in the browser', () => {
         await userEvent.click(screen.getByRole('radio', { name: 'English' }));
         await screen.findByRole('heading', { level: 1, name: 'Settings' });
         expect(within(screen.getByRole('region', { name: 'Model' })).queryByRole('alert')).toBeNull();
+    });
+    it('shows the card of the theme under the language, each theme a small screen, the one in use chosen', async () => {
+        renderSettings(async () => claudeCode, vi.fn());
+        const card = await screen.findByRole('region', { name: 'Тема' });
+        const language = screen.getByRole('region', { name: 'Язык' });
+        expect(language.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(getComputedStyle(card).backgroundColor).toBe(surfaceColour);
+        const group = within(card).getByRole('group', { name: 'Тема интерфейса' });
+        const radios = within(group).getAllByRole('radio') as HTMLInputElement[];
+        expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual(['Тёмная', 'Светлая']);
+        expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
+        const previews = [...card.querySelectorAll('.settings-theme-preview')];
+        expect(previews.map((preview) => preview.getBoundingClientRect().width)).toEqual([168, 168]);
+        expect(getComputedStyle(previews[0] as Element).borderColor).toBe(accentColour);
+        expect(within(card).getByText('В ней же IDE урока и код в чате.')).not.toBeNull();
+        expect(within(card).getByRole('status').textContent).toBe('');
+    });
+
+    it('turns every screen to the theme chosen once gradus has kept it, and says so', async () => {
+        const paint = vi.fn<SaveTheme>(async (theme) => ({ ...claudeCode, theme }));
+        renderSettings(async () => claudeCode, vi.fn(), vi.fn(), paint);
+        const card = await screen.findByRole('region', { name: 'Тема' });
+        await userEvent.click(screen.getByRole('radio', { name: 'Светлая' }));
+        await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+        expect(paint.mock.calls).toEqual([['light']]);
+        expect(within(card).getByRole('status').textContent).toBe('Сохранено');
+        // The colours of every screen are the light theme's: the card, its text and the page.
+        expect(getComputedStyle(card).backgroundColor).toBe('rgb(255, 255, 255)');
+        expect(getComputedStyle(card).color).toBe('rgb(28, 32, 36)');
+        expect(getComputedStyle(document.body).backgroundColor).toBe('rgb(247, 248, 250)');
+        // The theme in use chosen again is not sent.
+        await userEvent.click(screen.getByRole('radio', { name: 'Светлая' }));
+        expect(paint).toHaveBeenCalledTimes(1);
+        await userEvent.click(screen.getByRole('radio', { name: 'Тёмная' }));
+        await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+        expect(getComputedStyle(card).backgroundColor).toBe(surfaceColour);
+    });
+
+    it('leaves the theme as it was when gradus could not keep it, and says so', async () => {
+        const paint = vi.fn<SaveTheme>(async () => {
+            throw new ServerError(500, 'permission denied');
+        });
+        renderSettings(async () => claudeCode, vi.fn(), vi.fn(), paint);
+        await userEvent.click(await screen.findByRole('radio', { name: 'Светлая' }));
+        const card = screen.getByRole('region', { name: 'Тема' });
+        expect((await within(card).findByRole('alert')).textContent).toBe(
+            'Не удалось сохранить тему. Попробуйте ещё раз.',
+        );
+        expect((screen.getByRole('radio', { name: 'Тёмная' }) as HTMLInputElement).checked).toBe(true);
+        expect(document.documentElement.dataset.theme).toBeUndefined();
+    });
+
+    it('sends one theme at a time, the last chosen while another was on its way after it', async () => {
+        const answers: (() => void)[] = [];
+        const paint = vi.fn<SaveTheme>(
+            (theme) =>
+                new Promise((resolve) => {
+                    answers.push(() => resolve({ ...claudeCode, theme }));
+                }),
+        );
+        renderSettings(async () => claudeCode, vi.fn(), vi.fn(), paint);
+        await userEvent.click(await screen.findByRole('radio', { name: 'Светлая' }));
+        await userEvent.click(screen.getByRole('radio', { name: 'Тёмная' }));
+        expect(paint).toHaveBeenCalledTimes(1);
+        answers.shift()?.();
+        // Light kept, dark chosen since: dark is sent after it.
+        await waitFor(() => expect(paint).toHaveBeenCalledTimes(2));
+        expect(paint.mock.calls).toEqual([['light'], ['dark']]);
+        expect(document.documentElement.dataset.theme).toBe('light');
+        answers.shift()?.();
+        await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+        expect((screen.getByRole('radio', { name: 'Тёмная' }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('turns the page to the theme the settings keep, should it be given in another', async () => {
+        renderSettings(async () => ({ ...claudeCode, theme: 'light' }), vi.fn());
+        await screen.findByRole('region', { name: 'Тема' });
+        expect((screen.getByRole('radio', { name: 'Светлая' }) as HTMLInputElement).checked).toBe(true);
+        await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+    });
+
+    it('draws the card of the theme in English on a page given in English', async () => {
+        inEnglish();
+        renderSettings(async () => ({ ...claudeCode, language: 'en' }), vi.fn());
+        const card = await screen.findByRole('region', { name: 'Theme' });
+        const group = within(card).getByRole('group', { name: 'The theme of the interface' });
+        expect(
+            within(group)
+                .getAllByRole('radio')
+                .map((radio) => radio.closest('label')?.textContent),
+        ).toEqual(['Dark', 'Light']);
+        expect(card.textContent).toContain('The lesson’s IDE and the code in the chat take it too.');
+        noRussianWords();
     });
 });

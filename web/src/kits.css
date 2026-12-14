@@ -189,7 +189,7 @@
 .kit-chip svg {
     flex-shrink: 0;
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -273,7 +273,7 @@
 }
 
 .icon.kit-accent {
-    stroke: var(--accent);
+    stroke: var(--accent-text);
 }
 
 .icon.kit-blue {
@@ -304,19 +304,19 @@
 }
 
 .kit-layer-ide {
-    background: #262c37;
+    background: var(--layer-ide);
 }
 
 .kit-layer-tools {
-    background: #133c48;
+    background: var(--layer-tools);
 }
 
 .kit-layer-toolchain {
-    background: #0f3440;
+    background: var(--layer-toolchain);
 }
 
 .kit-layer-system {
-    background: #2a2740;
+    background: var(--layer-system);
 }
 
 .kit-layer-name {
@@ -337,7 +337,7 @@
     gap: 8px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--layer-block);
     font-size: 14px;
     line-height: 20px;
 }
@@ -392,7 +392,7 @@
 }
 
 .kit-terminal-args {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .kit-terminal-part {
