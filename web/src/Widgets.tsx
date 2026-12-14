@@ -26,6 +26,7 @@ import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } fr
 import { exitOf, type Run, type Shown, type Verdict } from './conversation';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
+import { type Text, useText } from './i18n';
 import { CheckIcon } from './icons';
 import { Markdown } from './Markdown';
 import {
@@ -59,6 +60,7 @@ export function AnswerCard({
     closed: boolean;
     send: AnswerTo;
 }) {
+    const t = useText();
     const widget = shown.widget;
     switch (widget?.name) {
         case 'ask_scale':
@@ -79,7 +81,7 @@ export function AnswerCard({
             return (
                 <Answering<ChoiceAnswer>
                     title={widget.input.title}
-                    hint={widget.input.multiple ? 'Можно выбрать несколько' : undefined}
+                    hint={widget.input.multiple ? t.widgets.several : undefined}
                     journal={shown.answer as ChoiceAnswer | null}
                     answered={shown.answered}
                     last={last}
@@ -152,6 +154,7 @@ function Answering<A extends Answer>({
     send: AnswerTo;
     fields: (value: A, change: (value: A) => void, title: string) => ReactNode;
 }) {
+    const t = useText();
     const [draft, setDraft] = useState<A | null>(null);
     // The seq of the answer on its way, 0 until the server has answered: the card says it was sent
     // once the stream has gone past it.
@@ -206,10 +209,10 @@ function Answering<A extends Answer>({
             }
             setFailure(
                 error instanceof TutorBusy
-                    ? 'Тьютор ещё отвечает: отправьте, когда он закончит.'
+                    ? t.widgets.busy
                     : error instanceof ServerError && error.status === 413
-                      ? 'Ответ слишком длинный: сократите его.'
-                      : 'Не удалось отправить ответы. Попробуйте ещё раз.',
+                      ? t.widgets.tooLong
+                      : t.widgets.sendFailed,
             );
         } finally {
             busy.current = false;
@@ -227,20 +230,20 @@ function Answering<A extends Answer>({
                 <div className="chat-card-foot chat-card-sent">
                     <div className="chat-card-done">
                         <CheckIcon />
-                        <span>Ответы отправлены</span>
+                        <span>{t.widgets.sent}</span>
                     </div>
                     <button type="button" className="chat-card-button" onClick={() => setDraft(journal)}>
-                        Изменить ответы
+                        {t.widgets.change}
                     </button>
                 </div>
             ) : (
                 <div className="chat-card-foot">
                     <button type="button" className="chat-card-send" aria-disabled={unavailable} onClick={submit}>
-                        Отправить ответы
+                        {t.widgets.submit}
                     </button>
                     {journal !== null && pending === null && (
                         <button type="button" className="chat-card-button" onClick={() => setDraft(null)}>
-                            Отмена
+                            {t.widgets.cancel}
                         </button>
                     )}
                 </div>
@@ -351,11 +354,12 @@ function TextField({
     change: (value: TextAnswer) => void;
     title: string;
 }) {
+    const t = useText();
     return (
         <textarea
             className="chat-text"
             aria-labelledby={title}
-            placeholder="Ваш ответ"
+            placeholder={t.widgets.answer}
             rows={3}
             value={value.text}
             onChange={(event) => change({ text: event.target.value })}
@@ -365,8 +369,6 @@ function TextField({
 
 /** What a draft of the goal is now: conversation.ts, markOf. */
 export type Mark = 'draft' | 'confirmed' | 'replaced';
-
-const marks: Record<Mark, string> = { draft: 'черновик', confirmed: 'подтверждена', replaced: 'заменена' };
 
 /** The course's goal: a draft of the goal, as the mark says it is now. */
 export function GoalCard({
@@ -384,6 +386,7 @@ export function GoalCard({
     confirm: () => Promise<Entry>;
     amend: () => void;
 }) {
+    const t = useText();
     // The seq of the confirmation on its way, 0 until the server has answered: the card is drawn
     // anew once the stream has gone past it.
     const [pending, setPending] = useState<number | null>(null);
@@ -409,11 +412,7 @@ export function GoalCard({
             setPending((await confirm()).seq);
         } catch (error) {
             setPending(null);
-            setFailure(
-                error instanceof TutorBusy
-                    ? 'Цель сейчас не подтвердить: тьютор ещё отвечает или уже предложил другую.'
-                    : 'Не удалось подтвердить цель. Попробуйте ещё раз.',
-            );
+            setFailure(error instanceof TutorBusy ? t.widgets.goalBusy : t.widgets.goalFailed);
         } finally {
             busy.current = false;
         }
@@ -423,27 +422,27 @@ export function GoalCard({
         <section className="chat-card" aria-labelledby={heading}>
             <div className="chat-goal-head">
                 <h2 id={heading} className="chat-card-title">
-                    Цель курса
+                    {t.widgets.goalTitle}
                 </h2>
-                <span className={`chat-goal-mark chat-goal-${mark}`}>{marks[mark]}</span>
+                <span className={`chat-goal-mark chat-goal-${mark}`}>{t.widgets.goalMarks[mark]}</span>
             </div>
             <div className="chat-card-grid chat-goal">
                 <dl className="chat-goal-fields">
                     <div className="chat-goal-field">
-                        <dt className="chat-goal-label">Предмет</dt>
+                        <dt className="chat-goal-label">{t.widgets.subject}</dt>
                         <dd className="chat-goal-value">{goal.subject}</dd>
                     </div>
                     <div className="chat-goal-field">
-                        <dt className="chat-goal-label">Зачем</dt>
+                        <dt className="chat-goal-label">{t.widgets.why}</dt>
                         <dd className="chat-goal-value">{goal.why}</dd>
                     </div>
                     <div className="chat-goal-field">
-                        <dt className="chat-goal-label">Срок и время</dt>
+                        <dt className="chat-goal-label">{t.widgets.term}</dt>
                         <dd className="chat-goal-value">{goal.term}</dd>
                     </div>
                 </dl>
                 <div className="chat-goal-finish">
-                    <div className="chat-goal-label">Финиш: что вы будете уметь</div>
+                    <div className="chat-goal-label">{t.widgets.goalFinish}</div>
                     <ul className="chat-goal-list">
                         {goal.finish.map((ability) => (
                             <li key={ability}>{ability}</li>
@@ -460,7 +459,7 @@ export function GoalCard({
                             aria-disabled={unavailable}
                             onClick={submit}
                         >
-                            Подтвердить и построить маршрут
+                            {t.widgets.confirmGoal}
                         </button>
                         <button
                             type="button"
@@ -468,10 +467,10 @@ export function GoalCard({
                             aria-disabled={closed}
                             onClick={() => !closed && amend()}
                         >
-                            Изменить
+                            {t.widgets.amend}
                         </button>
                     </div>
-                    <p className="chat-goal-note">Цель можно менять по ходу курса так же, как маршрут.</p>
+                    <p className="chat-goal-note">{t.widgets.goalNote}</p>
                 </>
             )}
             {failure !== null && (
@@ -485,8 +484,6 @@ export function GoalCard({
 
 /** How a lesson no longer open ended: conversation.ts, endOf. */
 export type End = 'passed' | 'skipped' | 'closed';
-
-const ends: Record<End, string> = { passed: 'Урок · пройден', skipped: 'Урок · пропущен', closed: 'Урок · закрыт' };
 
 /** What the learner may do with the open lesson: check its solution or skip it, as LessonActs gives them. */
 export type LessonActs = {
@@ -523,6 +520,7 @@ export function useLessonActs({
     skip: () => Promise<Entry>;
     stale: () => void;
 }): LessonActs {
+    const t = useText();
     // What is on its way, and the seq of its entry, 0 until the server has answered: the card waits
     // for the stream to go past it, as the card of the course's goal does.
     const [pending, setPending] = useState<{ what: 'check' | 'skip'; seq: number } | null>(null);
@@ -568,7 +566,7 @@ export function useLessonActs({
             if (!refused(error)) {
                 setUnsure(handed);
             }
-            setFailure(failed(what, error));
+            setFailure(failed(what, error, t));
         } finally {
             busy.current = false;
         }
@@ -615,6 +613,7 @@ export function LessonCard({
     skip: () => Promise<Entry>;
     stale: () => void;
 }) {
+    const t = useText();
     const { act, pending, failure, unavailable } = useLessonActs({
         last,
         closed,
@@ -626,22 +625,22 @@ export function LessonCard({
     });
 
     return (
-        <section className="chat-card chat-lesson" aria-label="Урок">
+        <section className="chat-card chat-lesson" aria-label={t.widgets.lesson}>
             <div className="chat-lesson-head">
                 <div className={open ? 'chat-lesson-mark chat-lesson-open' : 'chat-lesson-mark'}>
-                    {open ? 'Урок · текущий узел' : ends[end]}
+                    {open ? t.widgets.openMark : t.widgets.ends[end]}
                 </div>
                 <h2 className="chat-card-title">{title}</h2>
             </div>
             <div className="chat-lesson-part">
-                <div className="chat-lesson-label">Теория</div>
+                <div className="chat-lesson-label">{t.widgets.theory}</div>
                 <Markdown text={lesson.theory} />
             </div>
             <div className="chat-lesson-part">
-                <div className="chat-lesson-label">Задача</div>
+                <div className="chat-lesson-label">{t.widgets.task}</div>
                 <Markdown text={lesson.task} />
                 {lesson.steps !== undefined && (
-                    <ol className="chat-lesson-steps" aria-label="Шаги задачи">
+                    <ol className="chat-lesson-steps" aria-label={t.widgets.steps}>
                         {lesson.steps.map((step, i) => (
                             // The steps of one lesson never change: their place is their key.
                             // biome-ignore lint/suspicious/noArrayIndexKey: see above
@@ -660,7 +659,7 @@ export function LessonCard({
                         aria-disabled={unavailable}
                         onClick={() => void act('check')}
                     >
-                        Проверить
+                        {t.widgets.check}
                     </button>
                     <button
                         type="button"
@@ -668,13 +667,13 @@ export function LessonCard({
                         aria-disabled={unavailable}
                         onClick={() => void act('skip')}
                     >
-                        Пропустить
+                        {t.widgets.skip}
                     </button>
                 </div>
             )}
             {open && (checking || pending?.what === 'check') && (
                 <p className="chat-lesson-checking" aria-live="polite">
-                    Тьютор проверяет решение…
+                    {t.widgets.checking}
                 </p>
             )}
             {failure !== null && (
@@ -687,15 +686,11 @@ export function LessonCard({
 }
 
 /** What the card says when the check or the skip failed. */
-function failed(what: 'check' | 'skip', error: unknown): string {
+function failed(what: 'check' | 'skip', error: unknown, t: Text): string {
     if (what === 'check') {
-        return error instanceof TutorBusy
-            ? 'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.'
-            : 'Не удалось сдать решение. Попробуйте ещё раз.';
+        return error instanceof TutorBusy ? t.widgets.checkBusy : t.widgets.checkFailed;
     }
-    return error instanceof TutorBusy
-        ? 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'
-        : 'Не удалось пропустить урок. Попробуйте ещё раз.';
+    return error instanceof TutorBusy ? t.widgets.skipBusy : t.widgets.skipFailed;
 }
 
 /**
@@ -706,21 +701,22 @@ function failed(what: 'check' | 'skip', error: unknown): string {
  * each its command and how it ended.
  */
 export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }) {
+    const t = useText();
     const executed = verdict.runs.length > 0;
     return (
-        <section className="chat-card chat-verdict" aria-label="Вердикт">
-            <div className="chat-lesson-mark">{executed ? 'Вердикт · проверено запуском' : 'Вердикт · на глаз'}</div>
+        <section className="chat-card chat-verdict" aria-label={t.widgets.verdict}>
+            <div className="chat-lesson-mark">{executed ? t.widgets.byRun : t.widgets.byEye}</div>
             <div
                 className={
                     verdict.passed ? 'chat-verdict-word chat-verdict-right' : 'chat-verdict-word chat-verdict-wrong'
                 }
             >
-                {verdict.passed ? 'Верно' : 'Неверно'}
+                {verdict.passed ? t.widgets.right : t.widgets.wrong}
             </div>
             {runs.length > 0 && (
-                <ul aria-label="Запуски" className="chat-verdict-runs">
+                <ul aria-label={t.widgets.runs} className="chat-verdict-runs">
                     {runs.map((run) => {
-                        const exit = run.ran === null ? null : exitOf(run.ran);
+                        const exit = run.ran === null ? null : exitOf(run.ran, t.conversation);
                         return (
                             <li key={run.ran?.id ?? run.command.join(' ')} className="chat-verdict-run">
                                 <code className="chat-verdict-command">{run.command.join(' ')}</code>
@@ -739,25 +735,23 @@ export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }
  * server by what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already,
  * a later goal —, or the tutor still answering, or a failure.
  */
-function finishFailure(error: unknown): string {
+function finishFailure(error: unknown, t: Text): string {
     if (!(error instanceof TutorBusy)) {
-        return 'Не удалось подтвердить финиш. Попробуйте ещё раз.';
+        return t.widgets.finishFailed;
     }
     switch (error.why) {
         case 'replaced':
-            return 'Это предложение уже заменено: тьютор предложил финиш позже.';
+            return t.widgets.finishReplaced;
         case 'confirmed':
-            return 'Финиш уже подтверждён.';
+            return t.widgets.finishConfirmed;
         case 'before-goal':
-            return 'Это предложение было о прежней цели: после него подтверждена новая.';
+            return t.widgets.finishBeforeGoal;
     }
-    return 'Финиш сейчас не подтвердить: тьютор ещё отвечает.';
+    return t.widgets.finishBusy;
 }
 
 /** What a proposal of the finish is now: conversation.ts, finishMarkOf. */
 export type FinishMark = 'proposed' | 'reached' | 'replaced';
-
-const finishMarks: Record<FinishMark, string> = { proposed: 'предложение', reached: 'достигнут', replaced: 'заменено' };
 
 /**
  * The counts of the nodes and those not proven by doing, as the cards of the finish draw them
@@ -766,9 +760,10 @@ const finishMarks: Record<FinishMark, string> = { proposed: 'предложен�
  * after a dash; nothing of them when every node is proven.
  */
 export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
+    const t = useText();
     return (
         <div className="finish-facts">
-            <div className="finish-counts">{counts(nodes)}</div>
+            <div className="finish-counts">{counts(nodes, t.graph.counts)}</div>
             <Unproven nodes={nodes} />
         </div>
     );
@@ -776,14 +771,15 @@ export function FinishFacts({ nodes }: { nodes: RouteNode[] }) {
 
 /** The heading of the nodes not proven by doing and the nodes, or nothing when every node is proven. */
 export function Unproven({ nodes }: { nodes: RouteNode[] }) {
-    const left = unproven(nodes);
+    const t = useText();
+    const left = unproven(nodes, t.finish.states);
     if (left.length === 0) {
         return null;
     }
     return (
         <>
-            <div className="finish-label">Не подтверждено делом</div>
-            <ul aria-label="Не подтверждено делом" className="finish-list">
+            <div className="finish-label">{t.widgets.unproven}</div>
+            <ul aria-label={t.widgets.unproven} className="finish-list">
                 {left.map(({ node, kind, state }) => (
                     <li key={node.node} className="finish-item">
                         <span className={`finish-swatch finish-swatch-${kind}`} />
@@ -828,6 +824,7 @@ export function FinishCard({
     notReady: () => void;
     stale: () => void;
 }) {
+    const t = useText();
     // The seq of the confirmation on its way, 0 until the server has answered: the card waits for
     // the stream to go past it, as the card of the course's goal does.
     const [pending, setPending] = useState<number | null>(null);
@@ -867,7 +864,7 @@ export function FinishCard({
                 // A later proposal, a finish or a goal may have come since the route was read.
                 stale();
             }
-            setFailure(finishFailure(error));
+            setFailure(finishFailure(error, t));
         } finally {
             busy.current = false;
         }
@@ -877,10 +874,10 @@ export function FinishCard({
         <section className="chat-card" aria-labelledby={heading}>
             <div className="chat-goal-head">
                 <h2 id={heading} className="chat-card-title">
-                    Финиш курса
+                    {t.widgets.finishTitle}
                 </h2>
                 <span className={mark === 'reached' ? 'chat-goal-mark chat-goal-confirmed' : 'chat-goal-mark'}>
-                    {finishMarks[mark]}
+                    {t.widgets.finishMarks[mark]}
                 </span>
             </div>
             <Markdown className="finish-summary" text={proposal.summary} />
@@ -894,7 +891,7 @@ export function FinishCard({
                             aria-disabled={unavailable}
                             onClick={submit}
                         >
-                            Подтвердить финиш
+                            {t.widgets.confirmFinish}
                         </button>
                         <button
                             type="button"
@@ -902,18 +899,16 @@ export function FinishCard({
                             aria-disabled={closed}
                             onClick={() => !closed && notReady()}
                         >
-                            Ещё не готов
+                            {t.widgets.notReady}
                         </button>
                     </div>
-                    <p className="chat-goal-note">
-                        После финиша курс остаётся открытым: можно повторять, спрашивать и поставить новую цель.
-                    </p>
+                    <p className="chat-goal-note">{t.widgets.finishNote}</p>
                 </>
             )}
             {mark === 'reached' && at !== null && (
                 <div className="chat-card-done">
                     <CheckIcon />
-                    <span>{`Финиш достигнут ${finishTime(at)}`}</span>
+                    <span>{t.widgets.reached(finishTime(at, t.finish.locale))}</span>
                 </div>
             )}
             {failure !== null && (

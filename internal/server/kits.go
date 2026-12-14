@@ -1,7 +1,6 @@
 package server
 
 import (
-	"io/fs"
 	"log"
 	"math"
 	"net/http"
@@ -58,24 +57,25 @@ type kitCommand struct {
 var layeredSteps = image.LayeredSteps
 
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
-// of: their tiles, a kit by its id and the picture of its tile, an SVG file of the kit's own, 404
-// for a kit that is not there; and the pages of the interface that show them, the page of the kits
-// at /kits and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course.
-func routeKits(mux *http.ServeMux, files fs.FS) {
+// of: their tiles, a kit by its id — their words in the language of the interface, lang — and the
+// picture of its tile, an SVG file of the kit's own, 404 for a kit that is not there; and the
+// pages of the interface that show them, the page of the kits at /kits and the page of a kit at
+// /kits/{id}, 404 for a kit that is not there, as for a course.
+func routeKits(mux *http.ServeMux, page page, lang func() string) {
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if _, found := kitOf(r.PathValue("id")); !found {
 			http.NotFound(w, r)
 			return
 		}
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
 		tiles := make([]kitTile, 0, len(teacher.Kits))
 		for _, kit := range teacher.Kits {
-			tiles = append(tiles, tileOf(kit))
+			tiles = append(tiles, tileOf(kit, lang()))
 		}
 		writeJSON(w, http.StatusOK, tiles)
 	})
@@ -86,7 +86,7 @@ func routeKits(mux *http.ServeMux, files fs.FS) {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
 		}
-		serveKit(w, kit)
+		serveKit(w, kit, lang())
 	})
 	mux.HandleFunc("GET /api/kits/{id}/picture", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
@@ -110,8 +110,9 @@ func kitOf(id string) (teacher.Kit, bool) {
 	return teacher.Kit{}, false
 }
 
-// serveKit writes the page of the kit, or 500 if the Dockerfile in the binary names no steps.
-func serveKit(w http.ResponseWriter, kit teacher.Kit) {
+// serveKit writes the page of the kit in the language of the interface, or 500 if the Dockerfile in
+// the binary names no steps.
+func serveKit(w http.ResponseWriter, kit teacher.Kit, lang string) {
 	layered, err := layeredSteps()
 	if err != nil {
 		log.Printf("gradus: the steps of the image: %v", err)
@@ -120,7 +121,7 @@ func serveKit(w http.ResponseWriter, kit teacher.Kit) {
 	}
 	steps := make([]kitStep, len(layered))
 	for i, step := range layered {
-		steps[i] = kitStep{Name: step.Name, Layer: step.Layer}
+		steps[i] = kitStep{Name: image.StepIn(step.Name, lang), Layer: step.Layer}
 	}
 	commands := make([]kitCommand, 0, len(teacher.Commands.Commands))
 	for _, command := range teacher.Commands.Commands {
@@ -131,8 +132,8 @@ func serveKit(w http.ResponseWriter, kit teacher.Kit) {
 		commands = append(commands, kitCommand{Run: command.Run, Flags: flags, Paths: command.Paths})
 	}
 	writeJSON(w, http.StatusOK, kitPage{
-		kitTile:      tileOf(kit),
-		Description:  kit.Description,
+		kitTile:      tileOf(kit, lang),
+		Description:  kit.Description.In(lang),
 		Steps:        steps,
 		Commands:     commands,
 		LimitSeconds: wholeSeconds(teacher.Commands.Limit),
@@ -145,6 +146,7 @@ func wholeSeconds(d time.Duration) int {
 	return int(math.Ceil(d.Seconds()))
 }
 
-func tileOf(kit teacher.Kit) kitTile {
-	return kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose}
+// tileOf is the tile of the kit in the language of the interface.
+func tileOf(kit teacher.Kit, lang string) kitTile {
+	return kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)}
 }

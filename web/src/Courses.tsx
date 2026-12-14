@@ -20,6 +20,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import './courses.css';
 import { type ListedCourse, listCourses } from './api';
 import { finishDay } from './finish';
+import { type Text, useText } from './i18n';
 import {
     ChatCourseIcon,
     CheckPointIcon,
@@ -37,15 +38,16 @@ export type ReadCourses = () => Promise<ListedCourse[]>;
 
 type State = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
 
-/** The points of the list with no course: what a course is. */
-const points: [ReactNode, string][] = [
-    [<RoutePointIcon key="route" />, 'Маршрут под вашу цель: тьютор перестраивает его по вашим результатам и вопросам'],
-    [<CodePointIcon key="code" />, 'Короткая теория и сразу практика в IDE'],
-    [<CheckPointIcon key="check" />, 'Решения проверяются запуском, где это возможно'],
-    [<MachinePointIcon key="machine" />, 'Курс и среда работают на вашей машине'],
+/** The points of the list with no course, what a course is, in the language of the interface. */
+const pointsOf = (t: Text): [ReactNode, string][] => [
+    [<RoutePointIcon key="route" />, t.courses.points.route],
+    [<CodePointIcon key="code" />, t.courses.points.code],
+    [<CheckPointIcon key="check" />, t.courses.points.check],
+    [<MachinePointIcon key="machine" />, t.courses.points.machine],
 ];
 
 export function Courses({ readCourses = listCourses }: { readCourses?: ReadCourses }) {
+    const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
 
     useEffect(() => {
@@ -66,20 +68,20 @@ export function Courses({ readCourses = listCourses }: { readCourses?: ReadCours
         <main className="courses">
             <div className="courses-column">
                 <div className="courses-head">
-                    <h1 className="courses-title">Мои курсы</h1>
+                    <h1 className="courses-title">{t.courses.title}</h1>
                     {state.kind === 'ready' && (
                         <a className="courses-new" href="/">
-                            Новый курс
+                            {t.courses.newCourse}
                         </a>
                     )}
                 </div>
                 {state.kind === 'failed' && (
                     <p role="alert" className="courses-note">
-                        Не удалось загрузить курсы. Обновите страницу.
+                        {t.courses.failed}
                     </p>
                 )}
                 {state.kind === 'ready' && (
-                    <ul aria-label="Курсы" className="courses-grid">
+                    <ul aria-label={t.courses.list} className="courses-grid">
                         {state.courses.map((course) => (
                             <li key={course.id}>
                                 <Card course={course} />
@@ -94,17 +96,18 @@ export function Courses({ readCourses = listCourses }: { readCourses?: ReadCours
 
 /** A course's card: its icon, its name and where it is, leading where the course opens. */
 function Card({ course }: { course: ListedCourse }) {
+    const t = useText();
     const line = course.broken
-        ? 'Не удалось прочитать курс'
+        ? t.courses.broken
         : course.current
-          ? `Вы здесь: «${course.current}»`
+          ? t.courses.here(course.current)
           : course.finished
-            ? `Финиш достигнут · ${finishDay(course.finished)}`
+            ? t.courses.finished(finishDay(course.finished, t.finish.locale))
             : course.routed && course.begun
-              ? 'Следующий урок — по маршруту'
+              ? t.courses.nextLesson
               : course.routed
-                ? 'Вы ещё не начинали'
-                : 'Цель уточняется в чате';
+                ? t.courses.notBegun
+                : t.courses.goalInChat;
     return (
         <a className="courses-card" href={openingPath(course)}>
             <span className={course.routed ? 'courses-mark courses-mark-routed' : 'courses-mark'}>
@@ -120,23 +123,21 @@ function Card({ course }: { course: ListedCourse }) {
 
 /** The list of the courses with no course: what a course is, and the button of a new course. */
 function NoCourse() {
+    const t = useText();
     return (
         <main className="courses">
             <div className="courses-column courses-column-empty">
-                <h1 className="courses-title">Мои курсы</h1>
+                <h1 className="courses-title">{t.courses.title}</h1>
                 <div className="courses-empty">
                     <div className="courses-empty-mark">
                         <CoursesIcon />
                     </div>
                     <div className="courses-empty-text">
-                        <h2 className="courses-empty-title">Курс — это разговор с тьютором и маршрут к вашей цели</h2>
-                        <div className="courses-empty-line">
-                            Вы говорите, чему и зачем хотите научиться. Тьютор уточняет детали в чате и ведёт вас к цели
-                            маленькими шагами.
-                        </div>
+                        <h2 className="courses-empty-title">{t.courses.emptyTitle}</h2>
+                        <div className="courses-empty-line">{t.courses.emptyLine}</div>
                     </div>
                     <ul className="courses-points">
-                        {points.map(([icon, text]) => (
+                        {pointsOf(t).map(([icon, text]) => (
                             <li key={text} className="courses-point">
                                 {icon}
                                 <span>{text}</span>
@@ -145,7 +146,7 @@ function NoCourse() {
                     </ul>
                     <a className="courses-new-first" href="/">
                         <NewCourseIcon />
-                        <span>Новый курс</span>
+                        <span>{t.courses.newCourse}</span>
                     </a>
                 </div>
             </div>

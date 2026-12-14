@@ -16,6 +16,7 @@ import type { MarkdownComponentProps } from '@tanstack/markdown/react';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { languageOf, tokensOf } from './highlight';
+import { useText } from './i18n';
 import { CopiedIcon, CopyIcon, CopyRefusedIcon } from './icons';
 
 /** How long the action says what it did, in milliseconds. */
@@ -45,6 +46,7 @@ export const PathLinksContext = createContext<PathLinks | null>(null);
  * when it names a path of the lesson, as the action that shows it.
  */
 export function Code({ className, children }: MarkdownComponentProps<'code'>) {
+    const t = useText();
     const links = useContext(PathLinksContext);
     const lang = className?.startsWith(LANGUAGE) ? className.slice(LANGUAGE.length) : undefined;
     const text = textOf(children);
@@ -54,7 +56,7 @@ export function Code({ className, children }: MarkdownComponentProps<'code'>) {
     const path = className === undefined && links !== null ? links.pathOf(text) : null;
     if (path !== null && links !== null) {
         return (
-            <button type="button" className="md-path" title="Показать в IDE" onClick={() => links.show(path)}>
+            <button type="button" className="md-path" title={t.code.showInIDE} onClick={() => links.show(path)}>
                 <code>{children}</code>
             </button>
         );
@@ -86,14 +88,9 @@ export function keysToCopy(agent: string): string {
     return /Macintosh|Mac OS X|iPhone|iPad/.test(agent) ? '⌘C' : 'Ctrl+C';
 }
 
-const WORDS: Record<Said, string> = {
-    none: '',
-    copied: 'Скопировано',
-    selected: `Выделено — ${keysToCopy(navigator.userAgent)}`,
-};
-
 /** A block of code, with the action that copies it. */
 export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
+    const t = useText();
     const block = useRef<HTMLPreElement>(null);
     const timer = useRef<number | undefined>(undefined);
     const present = useRef(true);
@@ -141,11 +138,15 @@ export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
     return (
         <div className={said === 'none' ? 'md-code' : `md-code md-code-${said}`}>
             <pre ref={block} {...props} />
-            <button type="button" className="md-copy" aria-label="Скопировать код" onClick={copy}>
+            <button type="button" className="md-copy" aria-label={t.code.copy} onClick={copy}>
                 {said === 'copied' ? <CopiedIcon /> : said === 'selected' ? <CopyRefusedIcon /> : <CopyIcon />}
             </button>
             <span className="md-copy-said" aria-live="polite">
-                {WORDS[said]}
+                {said === 'copied'
+                    ? t.code.copied
+                    : said === 'selected'
+                      ? t.code.selected(keysToCopy(navigator.userAgent))
+                      : ''}
             </span>
         </div>
     );

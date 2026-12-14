@@ -10,9 +10,14 @@ import { page } from 'vitest/browser';
 
 import { type IDEState, type Kit, KitNotFound, type KitTile } from './api';
 import { Frame } from './Frame';
-import { KitPage, limitWords, type ReadEnvironment, type ReadKit } from './Kit';
+import { texts } from './i18n';
+import { KitPage, type ReadEnvironment, type ReadKit } from './Kit';
 import { Kits, type ReadKits } from './Kits';
 import css from './kits.css?raw';
+import { inEnglish, noRussianWords } from './languages.setup';
+
+const limitWords = texts.ru.kit.limit;
+const englishLimit = texts.en.kit.limit;
 
 beforeEach(async () => {
     await page.viewport(1440, 1240);
@@ -281,6 +286,12 @@ describe('KitPage in the browser', () => {
         expect(limitWords(90)).toBe('не больше 90 секунд');
         expect(limitWords(1)).toBe('не больше 1 секунды');
         expect(limitWords(0)).toBe('не больше 0 секунд');
+        expect([englishLimit(120), englishLimit(60), englishLimit(90), englishLimit(1)]).toEqual([
+            'at most 2 minutes',
+            'at most 1 minute',
+            'at most 90 seconds',
+            'at most 1 second',
+        ]);
     });
 
     it('says when the kit is not there, and when it cannot be read', async () => {
@@ -308,5 +319,30 @@ describe('KitPage in the browser', () => {
     // The stylesheet as text is checked here: the project in Node reads a stylesheet as empty.
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+
+    it('is drawn in English on a page given in English, the kits and a kit', async () => {
+        inEnglish();
+        renderKits(async () => [{ ...tile, purpose: 'Go courses: the tutor checks your solutions by running them.' }]);
+        await screen.findByRole('list', { name: 'Kits' });
+        expect(screen.getByRole('heading', { level: 1, name: 'Kits' })).not.toBeNull();
+        expect(document.querySelector('.kits-line')?.textContent).toBe(
+            'A kit is a ready environment for a subject: its tools, its IDE and the tutor’s settings. The tutor builds a course for your goal on top of a kit.',
+        );
+        noRussianWords();
+        cleanup();
+
+        renderKit({ readEnvironment: async () => ({ state: 'not-built' }) });
+        const run = await screen.findByRole('region', { name: 'What the tutor runs' });
+        expect(run.querySelector('.kit-terminal-comment')?.textContent).toBe(
+            '# each in the course’s container, with no network, at most 2 minutes',
+        );
+        expect(within(run).getAllByText('[paths…]')).toHaveLength(2);
+        const environment = screen.getByRole('region', { name: 'The kit’s environment' });
+        expect(environment.textContent).toContain('The image is not built yet');
+        expect(within(environment).getByRole('list', { name: 'The layers of the image' }).textContent).toContain(
+            'System',
+        );
+        noRussianWords();
     });
 });

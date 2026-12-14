@@ -119,7 +119,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
 		return exitError
 	}
-	chosen, flagged, err := startSettings(flags, dir)
+	chosen, kept, flagged, err := startSettings(flags, dir)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
 		return exitError
@@ -179,7 +179,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	tu := tutor.New(ctx, course.NewStore(dir), model)
 	// What the learner chooses on the page of the settings is written into its file and called from
 	// the next call on, over the flags (entry 27).
-	chooser := settings.NewKeeper(dir, chosen, keyed, build, func(p provider.Provider) {
+	chooser := settings.NewKeeper(dir, chosen, kept, keyed, build, func(p provider.Provider) {
 		tu.Choose(p)
 		_, _ = fmt.Fprintln(stdout, "The settings changed. "+using)
 	})
@@ -217,27 +217,34 @@ const (
 	baseURLFlag  = "base-url"
 )
 
-// startSettings is the choice of the model gradus starts with, and whether the flags made it: the
-// flags of the model choose for this run alone and write nothing; without them, the settings the
-// learner chose on the page, kept in the folder of courses (DECISIONS.md, entry 27); with neither,
-// the learner's own Claude Code with its own model. Its error is a file of the settings that cannot
-// be read.
-func startSettings(flags *flag.FlagSet, dir string) (settings.Settings, bool, error) {
+// startSettings is the settings gradus starts with, those of its file — the zero Settings where
+// there is none —, and whether the flags made the choice of the model: the flags of the model
+// choose for this run alone and write nothing; without them, the settings the learner chose on the
+// page, kept in the folder of courses (DECISIONS.md, entry 27); with neither, the learner's own
+// Claude Code with its own model. The language of the interface is the file's, flags or not. Its
+// error is a file of the settings that cannot be read.
+func startSettings(flags *flag.FlagSet, dir string) (settings.Settings, settings.Settings, bool, error) {
+	kept, _, err := settings.Load(dir)
+	if err != nil {
+		return settings.Settings{}, settings.Settings{}, false, err
+	}
 	flagged := false
 	flags.Visit(func(f *flag.Flag) {
 		flagged = flagged || f.Name == providerFlag || f.Name == modelFlag || f.Name == baseURLFlag
 	})
 	if flagged {
 		value := func(name string) string { return flags.Lookup(name).Value.String() }
-		return settings.Settings{Provider: value(providerFlag), Model: value(modelFlag), BaseURL: value(baseURLFlag)}, true, nil
+		return settings.Settings{
+			Provider: value(providerFlag),
+			Model:    value(modelFlag),
+			BaseURL:  value(baseURLFlag),
+			Language: kept.Language,
+		}, kept, true, nil
 	}
-	s, found, err := settings.Load(dir)
-	if err != nil {
-		return s, false, err
-	}
+	s := kept
 	// A file with no provider, one that holds the other settings alone, leaves it Claude Code.
-	if !found || s.Provider == "" {
+	if s.Provider == "" {
 		s.Provider = claudecode.Name
 	}
-	return s, false, nil
+	return s, kept, false, nil
 }

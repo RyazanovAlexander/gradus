@@ -5,15 +5,10 @@
 // under them, always in sight however long the conversation beside it grows, the actions that hand
 // the solution in and skip the lesson, with how many steps are done.
 import type { Entry, OpenLesson } from './api';
+import { useText } from './i18n';
 import { StepDoneIcon } from './icons';
 import { Markdown } from './Markdown';
 import { useLessonActs } from './Widgets';
-
-/** How many of the task's steps are done, out of how many, the noun in the case its number asks. */
-export function stepsDone(done: number, all: number): string {
-    const one = all % 10 === 1 && all % 100 !== 11;
-    return `${done} из ${all} ${one ? 'шага' : 'шагов'}`;
-}
 
 export function Tasks({
     lesson,
@@ -37,6 +32,7 @@ export function Tasks({
     skip: () => Promise<Entry>;
     stale: () => void;
 }) {
+    const t = useText();
     const { act, pending, failure, unavailable } = useLessonActs({
         last,
         closed,
@@ -54,16 +50,16 @@ export function Tasks({
     return (
         <div className="tasks">
             <div className="tasks-head">
-                <div className="tasks-mark">Урок · текущий узел</div>
+                <div className="tasks-mark">{t.tasks.mark}</div>
                 <h2 className="tasks-title">{title}</h2>
             </div>
             <div className="tasks-scroll">
                 <div>
-                    <div className="tasks-label">Задача</div>
+                    <div className="tasks-label">{t.tasks.task}</div>
                     <Markdown text={lesson.task} />
                 </div>
                 {steps.length > 0 && (
-                    <ol className="tasks-steps" aria-label="Шаги задачи">
+                    <ol className="tasks-steps" aria-label={t.tasks.steps}>
                         {steps.map((step, i) => {
                             const marked = done[i] === true;
                             const state = marked ? ' tasks-step-done' : i === current ? ' tasks-step-current' : '';
@@ -76,7 +72,7 @@ export function Tasks({
                                     aria-current={i === current ? 'step' : undefined}
                                 >
                                     {marked ? (
-                                        <span className="tasks-dot" role="img" aria-label="Сделан">
+                                        <span className="tasks-dot" role="img" aria-label={t.tasks.done}>
                                             <StepDoneIcon />
                                         </span>
                                     ) : (
@@ -99,7 +95,7 @@ export function Tasks({
                         aria-disabled={unavailable}
                         onClick={() => void act('check')}
                     >
-                        Проверить
+                        {t.tasks.check}
                     </button>
                     <button
                         type="button"
@@ -107,17 +103,17 @@ export function Tasks({
                         aria-disabled={unavailable}
                         onClick={() => void act('skip')}
                     >
-                        Пропустить
+                        {t.tasks.skip}
                     </button>
                     {steps.length > 0 && (
                         <span className="tasks-count">
-                            {stepsDone(done.filter((mark) => mark).length, steps.length)}
+                            {t.tasks.stepsDone(done.filter((mark) => mark).length, steps.length)}
                         </span>
                     )}
                 </div>
                 {(checking || pending?.what === 'check') && (
                     <p className="tasks-checking" aria-live="polite">
-                        Тьютор проверяет решение…
+                        {t.tasks.checking}
                     </p>
                 )}
                 {failure !== null && (

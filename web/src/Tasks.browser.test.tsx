@@ -9,8 +9,11 @@ import './frame.css';
 import './lesson.css';
 import './chat.css';
 import { type Entry, type OpenLesson, TutorBusy } from './api';
-import { stepsDone, Tasks } from './Tasks';
+import { texts } from './i18n';
+import { Tasks } from './Tasks';
 import { LessonCard } from './Widgets';
+
+const stepsDone = texts.ru.tasks.stepsDone;
 
 const lesson: OpenLesson = {
     seq: 8,

@@ -832,6 +832,61 @@ Rejected, measured on 2026-12-14, the sizes gzipped with Go and the shell:
   ships no text of its license and has no Go; **shiki** 4.6.1 (45
   packages, 73 KB): twenty times heavier for two languages.
 
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the language of the interface.** The interface is in two languages:
+English, the one with none chosen, and Russian, the language the mockup was
+drawn in. The learner chooses on the page of the settings (entry 25), and
+the choice is kept in `settings.json` of the folder of courses, with the
+model (entry 27). The owner's remark: a choice of the language, English by
+default, Russian, among the settings of the application.
+
+- **What it changes**: the words of the interface, and the words of the
+  server the learner reads — a refusal of a choice of the model on the page
+  of the settings, a kit's purpose and description, `kit.yaml` holding each
+  in `en` and `ru`, and the names of the steps of the image on a kit's page
+  and in the card of a build. It changes nothing of the tutor: the teacher's
+  prompt has it answer in the learner's language, as before. Nor the
+  journal, the lines gradus prints when it starts, or the errors of the API
+  the interface does not show, which stay in English.
+- **How the interface knows it**: the server writes the language of the
+  settings into `<html lang>` of every page it gives, `en` or `ru`, and the
+  interface reads it there before it draws a word: no request first, and no
+  screen in the other language for a moment. The page of the settings sends
+  a choice by `PUT /api/settings/language`, and once the server has kept it
+  every screen turns to it in place, `<html lang>` with them; one the server
+  did not keep leaves the interface as it was. A page the browser brings
+  back from its cache, and the page of the settings when it opens, read the
+  language of the settings again: it may have changed on another page.
+- **How the server knows it**: from its settings, as it knows the model.
+- **The words** are the interface's own, by keys, each in both languages, in
+  `web/src/text/`: the Russian ones have the shape of the English, which the
+  compiler holds them to, and a word that takes a number is a function, with
+  the plural of its language. No library: the interface holds about three
+  hundred lines of words. A date and a time take the locale of the language.
+- **The names of the steps of the image** stay the Dockerfile's, four of
+  them Russian; their English names are a table in Go beside the image,
+  which a test holds to every Russian name. The Dockerfile is not changed
+  for them: its hash names the image's tag, and every learner would build
+  the image again for its words.
+- **The English words have no board**: the mockup stays in Russian, the
+  agent writes the English, and the owner reads it line by line in the
+  review. The comparison of the screens runs in Russian, its gradus started
+  with Russian in its settings; the tests of the interface run on both.
+- The variants the owner saw: https://claude.ai/artifact/NMYmwwtfutdAmM1ceCmPKB,
+  variant A, the card of the language.
+
+Rejected:
+
+- **the settings asked for before the first screen**, which draws nothing
+  until they answer, and **the language sent with every request**, by
+  `Accept-Language`, which the server would believe over its own settings;
+- **a library of translations**, i18next or react-intl: a dependency for
+  three hundred lines;
+- **both names of a step in the Dockerfile**, which changes the image's hash
+  and so its tag;
+- **a glossary agreed before the code**: the owner reads the English in the
+  review.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
@@ -932,7 +987,11 @@ sliders, the owner chose the gear; of three looks of the page — cards, as on
 a kit's page; rows with the name on the left; sections of its own on the left
 —, the cards. A window lower than the rail, 240 px with this item, scrolls the
 rail with the page, as above. `Settings.dc.html` draws the page, and the
-boards with the rail draw the item.
+boards with the rail draw the item. The language of the interface came to
+the page the same day (entry 24): a card under the model's, of the same
+look, with English and Russian, each named in its own words, as two
+segments, the one in use filled with the accent, a choice kept as soon as it
+is made; `Settings.dc.html` draws it, Russian chosen.
 
 **Rejected.**
 
@@ -1711,14 +1770,17 @@ needed nothing kept.
 - **The file** is `settings.json` in the folder of courses, beside the
   courses, which the list of the courses does not take for one; gradus alone
   writes it, whole, into a file beside it first and then in its place. It
-  will hold the language and the theme of the interface as well; a field it
-  does not know is refused, and a file with no provider leaves it Claude
-  Code.
+  holds the language of the interface as well, since the same day (entry
+  24), and will hold its theme; a field it does not know, or a language the
+  interface is not in, is refused, and a file with no provider leaves it
+  Claude Code.
 - **The flags of the model** — `-provider`, `-model`, `-base-url` — choose
   for that run alone and write nothing. Without them, gradus starts with the
-  file's choice; with neither, Claude Code with its own model. A file that
-  cannot be read, or whose choice cannot be called, stops the start and says
-  so.
+  file's choice; with neither, Claude Code with its own model. The file is
+  read at every start, flags or not, for the language, which no flag
+  chooses: a file that cannot be read stops the start, and one whose choice
+  cannot be called stops a start without the flags, each saying so. A
+  language chosen on the page keeps the file's model, not the flags'.
 - **The page wins over the flags**: a choice made on it is checked as the
   flags are, written, and used from the next call of the model on, for the
   rest of the run and the next ones; a call under way ends with the provider

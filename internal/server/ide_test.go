@@ -200,6 +200,43 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-10-120000-zzzz/ide"), http.StatusNotFound, &failure)
 }
 
+func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
+	building := image.State{State: image.Building, Image: testImage, Step: &image.Step{N: 8, Of: 8, Name: "Пользователь ученика"}}
+	for _, c := range []struct {
+		set  *fakeSettings
+		name string
+	}{{testSettings(), "The learner's user"}, {inRussian(), "Пользователь ученика"}} {
+		ide := testIDE()
+		tu := newTutor(t, context.Background(), &fake.Provider{})
+		created, err := tu.Store().Create("Go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler := Handler(tu, testEnv(), ide, c.set)
+		ide.set(created.ID, building, 0)
+		ide.onStart = building
+
+		var got ideState
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/ide"), http.StatusOK, &got)
+		if got.Step == nil || got.Step.Name != c.name {
+			t.Errorf("in %s the state is %+v, want the step %q", c.set.Language(), got, c.name)
+		}
+		answer(t, postTo(t, handler, "/api/courses/"+created.ID+"/ide", `{}`, nil), http.StatusConflict, &got)
+		if got.Step == nil || got.Step.Name != c.name {
+			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
+		}
+		states, stop := watchIDE(context.Background(), ide, created.ID, c.set.Language)
+		if state := <-states; state.Step == nil || state.Step.Name != c.name {
+			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
+		}
+		stop()
+		// The stored state keeps the Dockerfile's name: the language names only what is sent.
+		if ide.State(context.Background(), created.ID).Step.Name != "Пользователь ученика" {
+			t.Error("the state of the IDE was changed")
+		}
+	}
+}
+
 func TestTheIDEIsStartedByTheLessonsPage(t *testing.T) {
 	ide := testIDE()
 	handler, store, id := withCourse(t, ide)

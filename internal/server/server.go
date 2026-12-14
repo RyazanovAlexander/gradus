@@ -5,6 +5,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -96,9 +97,10 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handl
 // replace the one code-server gives a file of workspace/.
 func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	mux := http.NewServeMux()
+	page := pageOf(files, set.Language)
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 	// One segment, so no file outside assets/ is reached: the mux decodes it, and a name with a
 	// slash in it, sent as %2F, is refused here.
@@ -111,13 +113,13 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	routeCourses(mux, files, tu, ide)
-	routeEnvironment(mux, env)
-	routeKits(mux, files)
-	routeSettings(mux, files, set)
-	routeIDE(mux, tu, ide)
+	routeCourses(mux, page, tu, ide, set.Language)
+	routeEnvironment(mux, env, set.Language)
+	routeKits(mux, page, set.Language)
+	routeSettings(mux, page, set)
+	routeIDE(mux, tu, ide, set.Language)
 	routeRun(mux, tu, ide)
-	routeShow(mux, tu, ide)
+	routeShow(mux, tu, ide, set.Language)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
 	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))
@@ -252,4 +254,29 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler, wai
 		return cutOff
 	}
 	return errors.Join(cutOff, wait(stopping))
+}
+
+// page writes the page of the interface, index.html of the build, whatever the path the interface
+// draws.
+type page func(w http.ResponseWriter, r *http.Request)
+
+// htmlLang opens index.html of the build, in English, the language of the interface with none
+// chosen (DECISIONS.md, entry 24).
+const htmlLang = `<html lang="en">`
+
+// pageOf is the page of the build of files in the language of the settings, which the interface
+// reads from <html lang> at its start, before it draws a word: lang gives "en" or "ru", which the
+// settings alone hold, so nothing but those two is written into the page. A build that does not
+// open as htmlLang is answered as it is, in English.
+func pageOf(files fs.FS, lang func() string) page {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := fs.ReadFile(files, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		body = bytes.Replace(body, []byte(htmlLang), []byte(`<html lang="`+lang()+`">`), 1)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}
 }

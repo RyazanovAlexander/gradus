@@ -178,7 +178,11 @@ The agent loop is the only place where the model runs.
   the lesson's page alone has no rail, and its top line leads back to the
   course's page (entry 25 of the decision log). The first page is the start
   screen, whose one field asks what the learner wants
-  to learn and why (entry 25 of the decision log).
+  to learn and why (entry 25 of the decision log). The interface is in
+  English, or in Russian once the learner chooses it on the page of the
+  settings; the server gives each page in the language of the settings, its
+  own words the learner reads with it, and the tutor answers in the
+  learner's language whatever it is (entry 24 of the decision log).
 - **«Мои курсы»** (entries 25 and 26 of the decision log): the list of the
   courses at `/courses`, a card for each, those changed last first; a card
   says where the course is — its goal still settled in the chat, its route
@@ -247,8 +251,9 @@ The agent loop is the only place where the model runs.
   the model and, for an API, its base URL —, kept as soon as chosen, with
   no button, and used from the next call of the model; whether the API kept
   is called with `GRADUS_API_KEY`, which goes to the API gradus started
-  with alone, never the key. The language and the theme of
-  the interface come to it next.
+  with alone, never the key; under it, a card of the language of the
+  interface (entry 24), English or Russian. The theme of the interface comes
+  to it next.
 - **«Наборы»** (entry 36 of the decision log): the kits built into the
   binary at `/kits`, a tile for each — its picture, its name and what it is
   for —, the whole tile a link to the kit's page at `/kits/{id}`: its
@@ -398,7 +403,8 @@ The agent loop is the only place where the model runs.
   commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
 - A folder of courses, `~/gradus/courses` or the one the flag `-courses`
-  names, with `settings.json`, the learner's settings (entry 27), and in it
+  names, with `settings.json`, the learner's settings — the model and the
+  language of the interface (entries 24 and 27) —, and in it
   one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:
@@ -517,7 +523,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 |---|---|---|
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
-| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
+| Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; its words in English and Russian, its own, with no library; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
 | IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |

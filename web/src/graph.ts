@@ -16,6 +16,7 @@
 // of the page, the page measures, and `paths` draws the tracks through them.
 
 import type { RouteNode } from './api';
+import type { Text } from './i18n';
 
 /**
  * How a node is drawn, from what the projection keeps of it: the current node — the open lesson's —
@@ -52,9 +53,9 @@ export type Look = 'done' | 'ahead' | 'added';
 
 /**
  * A link: the row it leaves, the row it reaches or null for the finish, the track it runs down, how
- * it is drawn, and what it says to a screen reader.
+ * it is drawn; what it says to a screen reader is linkLabel's.
  */
-export type Link = { from: number; to: number | null; lane: number; look: Look; label: string };
+export type Link = { from: number; to: number | null; lane: number; look: Look };
 
 /** The graph: its rows from top to bottom, its links in the order of their rows, and how many tracks it has. */
 export type Tracks = { rows: Row[]; links: Link[]; lanes: number };
@@ -191,23 +192,24 @@ export function tracks(nodes: RouteNode[], current: string | null = null, finish
             to: p.to,
             lane: linkLane.get(p) as number,
             look: p.added ? 'added' : travelled ? 'done' : 'ahead',
-            label: labelOf(source.node, target?.node ?? null, p.added),
         };
     });
     const lanes = Math.max(0, ...drawn.map((r) => r.lane + 1), ...links.map((l) => l.lane + 1));
     return { rows: drawn, links, lanes };
 }
 
-/** What a link says to a screen reader: from a node or a large topic, to a node, a topic, a node added from it or the finish. */
-function labelOf(from: RouteNode, to: RouteNode | null, added: boolean): string {
-    const source = `${from.area ? 'темы' : 'узла'} «${from.title}»`;
-    const target =
-        to === null
-            ? 'финишу'
-            : added
-              ? `добавленному узлу «${to.title}»`
-              : `${to.area ? 'теме' : 'узлу'} «${to.title}»`;
-    return `От ${source} к ${target}`;
+/**
+ * What a link says to a screen reader, in the words given: from a node or a large topic, to a node,
+ * a topic, a node added from it or the finish.
+ */
+export function linkLabel(drawn: Tracks, link: Link, say: Text['graph']['link']): string {
+    const from = (drawn.rows[link.from] as Row).node;
+    const to = link.to === null ? null : (drawn.rows[link.to] as Row).node;
+    return say(
+        { title: from.title, area: from.area === true },
+        to === null ? null : { title: to.title, area: to.area === true },
+        link.look === 'added',
+    );
 }
 
 /** Below this width of its frame the graph is drawn narrow. */
@@ -262,37 +264,21 @@ export function paths(drawn: Tracks, m: Measures, tops: number[], finish: number
     });
 }
 
-/** The word for a count, in its form: one, a few, many. */
-export function counted(n: number, one: string, few: string, many: string): string {
-    const tens = n % 100;
-    const units = n % 10;
-    if (tens >= 11 && tens <= 14) {
-        return `${n} ${many}`;
-    }
-    if (units === 1) {
-        return `${n} ${one}`;
-    }
-    return `${n} ${units >= 2 && units <= 4 ? few : many}`;
-}
-
 /**
- * The line of counts over the graph: what the learner proved, what was checked by eye — only when
- * there is any, by the owner's decision —, what they said, and what is ahead, nodes and large topics
- * apart, each node counted as it is drawn; the current node is in none, as the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
+ * The line of counts over the graph, in the words given: what the learner proved, what was checked
+ * by eye — only when there is any, by the owner's decision —, what they said, and what is ahead,
+ * nodes and large topics apart, each node counted as it is drawn; the current node is in none, as
+ * the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
  * (draft/mockup/README.md, "The course's page").
  */
-export function counts(nodes: RouteNode[], current: string | null = null): string {
+export function counts(nodes: RouteNode[], say: Text['graph']['counts'], current: string | null = null): string {
     const kinds = nodes.map((node) => kindOf(node, current));
-    const proven = kinds.filter((kind) => kind === 'proven').length;
-    const judged = kinds.filter((kind) => kind === 'judged').length;
-    const said = kinds.filter((kind) => kind === 'said').length;
-    const ahead = kinds.filter((kind) => kind === 'ahead' || kind === 'added').length;
-    const areas = kinds.filter((kind) => kind === 'area').length;
-    const parts = [
-        ahead > 0 ? counted(ahead, 'узел', 'узла', 'узлов') : '',
-        areas > 0 ? counted(areas, 'крупная тема', 'крупные темы', 'крупных тем') : '',
-    ].filter((part) => part !== '');
-    const eye = judged > 0 ? ` · проверено на глаз: ${judged}` : '';
-    const line = `Подтверждено делом: ${proven}${eye} · со слов: ${said}`;
-    return parts.length === 0 ? line : `${line} · впереди: ${parts.join(' и ')}`;
+    const many = (...of: Kind[]) => kinds.filter((kind) => of.includes(kind)).length;
+    return say({
+        proven: many('proven'),
+        judged: many('judged'),
+        said: many('said'),
+        ahead: many('ahead', 'added'),
+        areas: many('area'),
+    });
 }

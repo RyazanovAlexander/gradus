@@ -125,13 +125,18 @@ func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
 	}
 	env.set(failed)
 	body = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment"), "application/json; charset=utf-8")
-	want := `{"state":"failed","image":"` + testImage + `","step":{"n":3,"of":8,"name":"gcc 14.2.0 и libc6-dev 2.41"},` +
+	want := `{"state":"failed","image":"` + testImage + `","step":{"n":3,"of":8,"name":"gcc 14.2.0 and libc6-dev 2.41"},` +
 		`"startedAt":"2026-12-10T09:00:00Z","output":["#7 ERROR: process did not complete"],"exitCode":1,"error":"ERROR: failed to build"}` + "\n"
 	if string(body) != want {
 		t.Errorf("the state is\n%s\nwant\n%s", body, want)
 	}
-	if _, asked := env.counts(); asked != 2 {
-		t.Errorf("the environment was asked %d times, want 2: once for each read", asked)
+	// In Russian, the step is named as the Dockerfile names it.
+	body = served(t, getFrom(t, Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/environment"), "application/json; charset=utf-8")
+	if !strings.Contains(string(body), `"name":"gcc 14.2.0 и libc6-dev 2.41"`) {
+		t.Errorf("the state in Russian is %s", body)
+	}
+	if _, asked := env.counts(); asked != 3 {
+		t.Errorf("the environment was asked %d times, want 3: once for each read", asked)
 	}
 }
 

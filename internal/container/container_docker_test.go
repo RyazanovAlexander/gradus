@@ -121,7 +121,7 @@ func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.D
 	}
 	g := &gradus{addr: listener.Addr().String(), store: store, manager: manager, stop: cancel, served: make(chan error, 1)}
 	go func() {
-		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, func(settings.Settings) bool { return false }, nil, nil))
+		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
 	}()
 	t.Cleanup(func() {
 		cancel()

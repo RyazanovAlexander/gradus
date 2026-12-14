@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import './kits.css';
 import { type KitTile, kitPicture, listKits } from './api';
+import { useText } from './i18n';
 import { kitPath } from './paths';
 
 /** Reads the kits; by default from gradus's server. */
@@ -15,6 +16,7 @@ export type ReadKits = () => Promise<KitTile[]>;
 type State = { kind: 'loading' } | { kind: 'ready'; kits: KitTile[] } | { kind: 'failed' };
 
 export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
+    const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
 
     useEffect(() => {
@@ -32,19 +34,16 @@ export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
         <main className="kits">
             <div className="kits-column">
                 <div className="kits-head">
-                    <h1 className="kits-title">Наборы</h1>
-                    <div className="kits-line">
-                        Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель
-                        тьютор строит поверх набора.
-                    </div>
+                    <h1 className="kits-title">{t.kits.title}</h1>
+                    <div className="kits-line">{t.kits.line}</div>
                 </div>
                 {state.kind === 'failed' && (
                     <p role="alert" className="kits-note">
-                        Не удалось загрузить наборы. Обновите страницу.
+                        {t.kits.failed}
                     </p>
                 )}
                 {state.kind === 'ready' && (
-                    <ul aria-label="Наборы" className="kits-grid">
+                    <ul aria-label={t.kits.list} className="kits-grid">
                         {state.kits.map((kit) => (
                             <li key={kit.id}>
                                 <a className="kits-tile" href={kitPath(kit.id)}>

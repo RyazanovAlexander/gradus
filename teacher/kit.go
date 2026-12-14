@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 // Kits are the kits built into the binary, as the page of kits shows them (DECISIONS.md, entry
@@ -39,15 +41,15 @@ var rawKit []byte
 var rawPicture []byte
 
 // Kit is a kit's description: the kit in its address, the name of its tile and of its page, what
-// it is for, one line, and its description, a few sentences; and the picture of its tile, an SVG
-// file of its own beside the description. It holds no version and no command: those are the
-// image's and teacher.yaml's.
+// it is for, one line, and its description, a few sentences, these two in each language of the
+// interface; and the picture of its tile, an SVG file of its own beside the description. It holds
+// no version and no command: those are the image's and teacher.yaml's.
 type Kit struct {
-	ID          string `yaml:"id"`
-	Name        string `yaml:"name"`
-	Purpose     string `yaml:"purpose"`
-	Description string `yaml:"description"`
-	Picture     []byte `yaml:"-"`
+	ID          string         `yaml:"id"`
+	Name        string         `yaml:"name"`
+	Purpose     language.Words `yaml:"purpose"`
+	Description language.Words `yaml:"description"`
+	Picture     []byte         `yaml:"-"`
 }
 
 // svgSpace is the namespace of SVG, which every element of a kit's picture is in.
@@ -165,8 +167,9 @@ func outsideURL(value string) bool {
 var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 // ReadKit reads a kit's description, strictly, as ReadList reads the list of commands: a field it
-// does not know, a field missing or empty, an id of other characters, a name or a purpose of more
-// than one line, or a second document after the kit's fails it.
+// does not know, a field missing or empty — the purpose or the description in either language
+// among them —, an id of other characters, a name or a purpose of more than one line, or a second
+// document after the kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -179,7 +182,9 @@ func ReadKit(raw []byte) (Kit, error) {
 		return Kit{}, errors.New("the file holds more than one document")
 	}
 	for _, field := range []struct{ name, value string }{
-		{"id", kit.ID}, {"name", kit.Name}, {"purpose", kit.Purpose}, {"description", kit.Description},
+		{"id", kit.ID}, {"name", kit.Name},
+		{"purpose.en", kit.Purpose.En}, {"purpose.ru", kit.Purpose.Ru},
+		{"description.en", kit.Description.En}, {"description.ru", kit.Description.Ru},
 	} {
 		if strings.TrimSpace(field.value) == "" {
 			return Kit{}, fmt.Errorf("the field %s is missing or empty", field.name)
@@ -191,7 +196,7 @@ func ReadKit(raw []byte) (Kit, error) {
 	if strings.ContainsAny(kit.Name, "\r\n") {
 		return Kit{}, errors.New("the name is more than one line")
 	}
-	if strings.ContainsAny(kit.Purpose, "\r\n") {
+	if strings.ContainsAny(kit.Purpose.En, "\r\n") || strings.ContainsAny(kit.Purpose.Ru, "\r\n") {
 		return Kit{}, errors.New("the purpose is more than one line")
 	}
 	return kit, nil

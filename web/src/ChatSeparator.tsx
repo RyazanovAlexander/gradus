@@ -9,6 +9,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { bounds, browserStore, clamp, keepWidth, keyed, readWidth, type Store } from './chatWidth';
+import { useText } from './i18n';
 
 /**
  * The width of the chat in the row `row` holds, `chat` the chat: what the learner chose, held to
@@ -57,6 +58,7 @@ export function ChatSeparator({
     row: RefObject<HTMLElement | null>;
     state: ReturnType<typeof useChatWidth>;
 }) {
+    const t = useText();
     const { now, row: wide, setDragging, choose } = state;
     const { min, max } = bounds(wide);
     // The width while dragged, kept once the pointer lets go.
@@ -71,7 +73,7 @@ export function ChatSeparator({
         // biome-ignore lint/a11y/useSemanticElements: a separator that is dragged and focused is no <hr>
         <div
             role="separator"
-            aria-label="Ширина панели"
+            aria-label={t.chat.panelWidth}
             aria-orientation="vertical"
             aria-valuenow={now}
             aria-valuemin={min}

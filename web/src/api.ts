@@ -8,6 +8,7 @@
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
+import { type Language, languages } from './language';
 import type { Answer, GoalInput } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
@@ -746,8 +747,11 @@ export type ProviderName = (typeof providers)[number];
 /** What the model is called through: the provider, its model and, for an API, its base URL; "" for none. */
 export type Choice = { provider: ProviderName; model: string; baseURL: string };
 
-/** The settings as the server gives them: the choice, and whether the environment gives an API a key. */
-export type Settings = Choice & { key: boolean };
+/**
+ * The settings as the server gives them: the choice, whether the environment gives an API a key, and
+ * the language of the interface.
+ */
+export type Settings = Choice & { key: boolean; language: Language };
 
 /** The server refused a choice that cannot be called: what it said, and the field to blame. */
 export class ChoiceRefused extends Error {
@@ -779,6 +783,20 @@ export async function saveSettings(choice: Choice): Promise<Settings> {
     );
 }
 
+/**
+ * Makes the language the one of the interface: the server writes it into the settings and gives
+ * the pages and its own words in it from then on, and gives the settings back.
+ */
+export async function saveLanguage(language: Language): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings/language', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language }),
+        }),
+    );
+}
+
 async function settingsOf(response: Response): Promise<Settings> {
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isSettings(body)) {
@@ -797,11 +815,12 @@ function isSettings(value: unknown): value is Settings {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { provider, model, baseURL, key } = value as Record<string, unknown>;
+    const { provider, model, baseURL, key, language } = value as Record<string, unknown>;
     return (
         providers.some((known) => known === provider) &&
         typeof model === 'string' &&
         typeof baseURL === 'string' &&
-        typeof key === 'boolean'
+        typeof key === 'boolean' &&
+        languages.some((known) => known === language)
     );
 }

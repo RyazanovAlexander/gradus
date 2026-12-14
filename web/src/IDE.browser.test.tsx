@@ -10,6 +10,7 @@ import './frame.css';
 import type { IDEState, Started } from './api';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import css from './ide.css?raw';
+import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -347,5 +348,43 @@ describe('IDE, a file waiting to be shown', () => {
         cleanup();
         waitingFor({ state: 'running', address: `/ide/${id}/` }, 'a.go');
         expect(screen.queryByText(/^Откроется/)).toBeNull();
+    });
+});
+
+describe('IDE in English', () => {
+    it('draws each card of its states in English on a page given in English', () => {
+        inEnglish();
+        const states: [IDEState, string][] = [
+            [{ state: 'no-docker' }, 'Docker is needed'],
+            [{ state: 'no-access' }, 'No access to Docker'],
+            [{ state: 'not-built' }, 'Build the course’s environment'],
+            [
+                {
+                    state: 'building',
+                    step: { n: 2, of: 8, name: 'No Copilot, sudo or fixuid' },
+                    startedAt: new Date().toISOString(),
+                    output: ['#5 RUN apt-get'],
+                },
+                'The environment is building',
+            ],
+            [
+                { state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] },
+                'The environment did not build',
+            ],
+            [{ state: 'crashed', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'starting' }, 'The IDE is starting'],
+        ];
+        for (const [state, title] of states) {
+            renderIDE(state);
+            const english = within(screen.getByRole('region', { name: 'The lesson’s IDE' }));
+            expect(english.getByRole('heading', { level: 2 }).textContent).toBe(title);
+            expect(english.getByText('The course’s environment')).not.toBeNull();
+            noRussianWords();
+            cleanup();
+        }
+        renderIDE({ state: 'building', step: { n: 2, of: 8, name: 'gcc' }, output: ['x'] });
+        expect(screen.getByText('Step 2 of 8: gcc')).not.toBeNull();
+        expect(screen.getByRole('progressbar', { name: 'The build of the environment' })).not.toBeNull();
+        expect(screen.getByText('The build’s output')).not.toBeNull();
     });
 });

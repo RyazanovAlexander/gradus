@@ -27,6 +27,7 @@ import {
 } from 'react';
 
 import './frame.css';
+import { useText } from './i18n';
 import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon, SettingsIcon } from './icons';
 import { coursesPath, kitsPath, type Screen, settingsPath } from './paths';
 
@@ -34,6 +35,7 @@ import { coursesPath, kitsPath, type Screen, settingsPath } from './paths';
 type Item = 'panel' | 'courses' | 'kits' | 'settings';
 
 export function Frame({ screen = { kind: 'start' }, children }: { screen?: Screen; children: ReactNode }) {
+    const t = useText();
     const [open, setOpen] = useState(false);
     // The item under the pointer, and the item with a focus the browser draws a ring for: not the
     // focus a click leaves, nor the one the panel moves after a click. Each is lit, and the icon
@@ -128,56 +130,56 @@ export function Frame({ screen = { kind: 'start' }, children }: { screen?: Scree
             {screen.kind === 'lesson' ? null : open ? (
                 <Panel screen={screen} closeButton={closeButton} onClose={toggleOnClick} onKeyDown={foldOnEscape} />
             ) : (
-                <nav aria-label="Разделы" className="rail">
+                <nav aria-label={t.frame.sections} className="rail">
                     <div className="rail-item rail-item-app">
                         <button
                             ref={openButton}
                             type="button"
                             className={lit('panel') ? 'rail-button active' : 'rail-button'}
-                            aria-label="Открыть панель"
+                            aria-label={t.frame.openPanel}
                             aria-expanded="false"
                             onClick={toggleOnClick}
                             {...tracking('panel')}
                         >
                             {lit('panel') ? <OpenPanelIcon /> : <LogoIcon />}
                         </button>
-                        {tip === 'panel' && <Tooltip text="Открыть панель" />}
+                        {tip === 'panel' && <Tooltip text={t.frame.openPanel} />}
                     </div>
                     <div className="rail-item">
                         <a
                             href={coursesPath}
                             className={lit('courses') || inCourses ? 'rail-button active' : 'rail-button'}
-                            aria-label="Мои курсы"
+                            aria-label={t.frame.courses}
                             aria-current={screen.kind === 'courses' ? 'page' : undefined}
                             {...tracking('courses')}
                         >
                             <CoursesIcon />
                         </a>
-                        {tip === 'courses' && <Tooltip text="Мои курсы" />}
+                        {tip === 'courses' && <Tooltip text={t.frame.courses} />}
                     </div>
                     <div className="rail-item">
                         <a
                             href={kitsPath}
                             className={lit('kits') || inKits ? 'rail-button active' : 'rail-button'}
-                            aria-label="Наборы"
+                            aria-label={t.frame.kits}
                             aria-current={screen.kind === 'kits' ? 'page' : undefined}
                             {...tracking('kits')}
                         >
                             <KitsIcon />
                         </a>
-                        {tip === 'kits' && <Tooltip text="Наборы" />}
+                        {tip === 'kits' && <Tooltip text={t.frame.kits} />}
                     </div>
                     <div className="rail-item rail-item-end">
                         <a
                             href={settingsPath}
                             className={lit('settings') || inSettings ? 'rail-button active' : 'rail-button'}
-                            aria-label="Настройки"
+                            aria-label={t.frame.settings}
                             aria-current={inSettings ? 'page' : undefined}
                             {...tracking('settings')}
                         >
                             <SettingsIcon />
                         </a>
-                        {tip === 'settings' && <Tooltip text="Настройки" />}
+                        {tip === 'settings' && <Tooltip text={t.frame.settings} />}
                     </div>
                 </nav>
             )}
@@ -207,11 +209,12 @@ function Panel({
     onClose: (event: MouseEvent) => void;
     onKeyDown: (event: KeyboardEvent) => void;
 }) {
+    const t = useText();
     const onList = screen.kind === 'courses';
     const onKits = screen.kind === 'kits';
     const onSettings = screen.kind === 'settings';
     return (
-        <nav aria-label="Разделы" className="panel" onKeyDown={onKeyDown}>
+        <nav aria-label={t.frame.sections} className="panel" onKeyDown={onKeyDown}>
             <div className="panel-head">
                 <LogoIcon />
                 <div className="panel-name">gradus</div>
@@ -219,7 +222,7 @@ function Panel({
                     ref={closeButton}
                     type="button"
                     className="panel-close"
-                    aria-label="Свернуть панель"
+                    aria-label={t.frame.closePanel}
                     aria-expanded="true"
                     onClick={onClose}
                 >
@@ -233,7 +236,7 @@ function Panel({
                     aria-current={onList ? 'page' : undefined}
                 >
                     <CoursesIcon />
-                    <span>Мои курсы</span>
+                    <span>{t.frame.courses}</span>
                 </a>
                 <a
                     href={kitsPath}
@@ -241,7 +244,7 @@ function Panel({
                     aria-current={onKits ? 'page' : undefined}
                 >
                     <KitsIcon />
-                    <span>Наборы</span>
+                    <span>{t.frame.kits}</span>
                 </a>
             </div>
             <div className="panel-items panel-items-end">
@@ -251,7 +254,7 @@ function Panel({
                     aria-current={onSettings ? 'page' : undefined}
                 >
                     <SettingsIcon />
-                    <span>Настройки</span>
+                    <span>{t.frame.settings}</span>
                 </a>
             </div>
         </nav>

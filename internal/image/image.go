@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 //go:embed files
@@ -275,4 +277,30 @@ func layeredSteps(dockerfile []byte) ([]LayeredStep, error) {
 		return nil, fmt.Errorf("line %d names a step, and no instruction follows", named)
 	}
 	return found, nil
+}
+
+// englishSteps are the names of the steps of the embedded Dockerfile in English, by the names it
+// gives them where those are Russian, the language the screens were drawn in (DECISIONS.md, entry
+// 24): kept here, not beside the names, so that the words of the interface do not change the
+// files of the image, its hash and so its tag, which a learner would build again for them. A name
+// of programs and versions alone, code-server 4.149.1, is the same in either language.
+var englishSteps = map[string]string{
+	"Без Copilot, sudo и fixuid":  "No Copilot, sudo or fixuid",
+	"gcc 14.2.0 и libc6-dev 2.41": "gcc 14.2.0 and libc6-dev 2.41",
+	"Расширение Go 0.58.0":        "Go extension 0.58.0",
+	"Настройки code-server":       "code-server settings",
+	"Пользователь ученика":        "The learner's user",
+}
+
+// StepIn is the name of a step of the embedded Dockerfile, as it names it, in the language of the
+// interface: in Russian as it is, in English by englishSteps, or as it is where it has no English
+// name of its own.
+func StepIn(name, lang string) string {
+	if lang == language.Russian {
+		return name
+	}
+	if english, found := englishSteps[name]; found {
+		return english
+	}
+	return name
 }

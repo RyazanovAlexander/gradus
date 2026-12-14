@@ -14,10 +14,14 @@ finish confirmed, streams what happens in a course over SSE and gives the
 kits built into the binary at `/api/kits` and their pages at `/kits`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
-IDE, and reads and changes the learner's settings at `/api/settings`;
-`internal/settings` keeps them, what the model is called through, in
+IDE, and reads and changes the learner's settings at `/api/settings`, and
+gives each page and its own words the learner reads in the language of
+them;
+`internal/settings` keeps them, what the model is called through and the
+language of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
-from its next call; `internal/course` keeps the courses, one folder each, and `internal/journal`
+from its next call, and `internal/language` the two languages of the
+interface, English and Russian; `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -45,7 +49,8 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы», and
+run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы», in
+both languages, and
 `teacher/kit.svg` is the picture of its tile.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
@@ -68,7 +73,7 @@ system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
 and the subject's `teacher/go.md` once the goal is confirmed, embedded into
 the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
-embeds; for now it
+embeds, its words in English and in Russian in `web/src/text/`; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, the tutor's words drawn by their Markdown
@@ -94,7 +99,8 @@ kit, with its environment drawn as a diagram of layers — the frames of the
 machine, Docker and the course's container, the steps of its image on
 their layers — and whether its image is built, and what the tutor may run
 as a synopsis; and «Настройки», at the bottom of the rail, with the card of
-the model: a tile for each provider, the model and the address of an API.
+the model: a tile for each provider, the model and the address of an API,
+and the card of the language of the interface.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
 with the license texts kept for packages that ship none;
@@ -103,7 +109,7 @@ check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
 the IDE, of the finish, of «Наборы», of the page of a kit, its image
-built and not, and of «Настройки», with the mockup by snapshots, with a tutor of its
+built and not, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen

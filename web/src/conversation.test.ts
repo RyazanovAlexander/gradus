@@ -26,6 +26,9 @@ import {
     runsOf,
     verdictFolder,
 } from './conversation';
+import { texts } from './i18n';
+
+const { ru, en } = { ru: texts.ru.conversation, en: texts.en.conversation };
 
 const at = '2026-12-08T15:30:12.345+03:00';
 const entry = (seq: number, type: string, data: Record<string, unknown>, by: Entry['by'] = 'gradus'): StreamEvent => ({
@@ -368,11 +371,17 @@ describe('advice', () => {
             'stopped',
             'failed',
         ];
-        const said = outcomes.map(advice);
+        const said = outcomes.map((outcome) => advice(outcome, ru));
         expect(new Set(said).size).toBe(outcomes.length);
-        expect(advice('something-new')).toBe(advice('failed'));
-        expect(advice('unauthorized')).toContain('GRADUS_API_KEY');
-        expect(advice('unreachable')).toContain('-base-url');
+        expect(advice('something-new', ru)).toBe(advice('failed', ru));
+        expect(advice('toString', ru)).toBe(advice('failed', ru));
+        expect(advice('unauthorized', ru)).toContain('GRADUS_API_KEY');
+        expect(advice('unreachable', ru)).toContain('-base-url');
+        // In English, as many words, each its own.
+        expect(new Set(outcomes.map((outcome) => advice(outcome, en))).size).toBe(outcomes.length);
+        expect(advice('unauthorized', en)).toBe(
+            'The provider did not accept the key. Set the key in GRADUS_API_KEY or check the one set, and restart gradus.',
+        );
     });
 });
 
@@ -389,6 +398,7 @@ describe('quotaLine', () => {
                     { name: 'seven_day_opus', used: 1 },
                 ],
             },
+            ru,
             now,
         );
         expect(line).toBe(
@@ -397,16 +407,34 @@ describe('quotaLine', () => {
     });
 
     it('says that the subscription refuses calls, and nothing when it has nothing to say', () => {
-        expect(quotaLine({ status: 'rejected', windows: [] }, now)).toBe('Подписка: лимит исчерпан');
-        expect(quotaLine({ status: 'allowed', windows: [] }, now)).toBeNull();
+        expect(quotaLine({ status: 'rejected', windows: [] }, ru, now)).toBe('Подписка: лимит исчерпан');
+        expect(quotaLine({ status: 'allowed', windows: [] }, ru, now)).toBeNull();
         expect(
-            quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: 'никогда' }] }, now),
+            quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: 'никогда' }] }, ru, now),
         ).toBe('Подписка: 5 часов — 50 %');
     });
 
     it('takes the time of now by default', () => {
-        expect(quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] })).toBe(
+        expect(quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] }, ru)).toBe(
             'Подписка: 5 часов — 0 %',
+        );
+    });
+
+    it('says the windows in English', () => {
+        const line = quotaLine(
+            {
+                status: 'rejected',
+                windows: [
+                    { name: 'five_hour', used: 0.424, resetsAt: new Date(2026, 11, 8, 18, 0).toISOString() },
+                    { name: 'seven_day', used: 0.1, resetsAt: new Date(2026, 11, 12, 9, 5).toISOString() },
+                    { name: 'constructor', used: 1 },
+                ],
+            },
+            en,
+            now,
+        );
+        expect(line).toBe(
+            'Subscription: 5 hours — 42 %, resets at 18:00; week — 10 %, resets 12 Dec at 09:05; constructor — 100 %; limit reached',
         );
     });
 });
@@ -619,9 +647,11 @@ describe('a check of a lesson', () => {
             output: 'Run run-ff: go vet exited with code 0',
         });
         expect(readRun(race, 'Run run-ff: go test -race ./... ended')).toMatchObject({ id: '', code: null });
-        expect(exitOf(ok)).toBe('код выхода 0');
-        expect(exitOf(killed)).toBe('остановлен по пределу времени');
-        expect(exitOf(other)).toBeNull();
+        expect(exitOf(ok, ru)).toBe('код выхода 0');
+        expect(exitOf(ok, en)).toBe('exit code 0');
+        expect(exitOf(killed, en)).toBe('stopped at the time limit');
+        expect(exitOf(killed, ru)).toBe('остановлен по пределу времени');
+        expect(exitOf(other, ru)).toBeNull();
     });
 
     it('draws a verdict gradus kept in the turn of its call, on the open lesson, with the runs it names', () => {

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 // arg is the default of an ARG of the embedded Dockerfile.
@@ -374,5 +376,43 @@ func TestOnlyAFileAtTheRootOfTheContextIsRead(t *testing.T) {
 	}
 	if _, err := readFile("Dockerfile"); err != nil {
 		t.Errorf("the Dockerfile was not read: %v", err)
+	}
+}
+
+func TestEachStepHasItsNameInEnglish(t *testing.T) {
+	names, err := StepNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cyrillic := regexp.MustCompile(`\p{Cyrillic}`)
+	var english []string
+	for _, name := range names {
+		got := StepIn(name, language.English)
+		if cyrillic.MatchString(got) {
+			t.Errorf("the step %q has no name in English: a version raised, its name in englishSteps not", name)
+		}
+		if StepIn(name, language.Russian) != name {
+			t.Errorf("the step %q is %q in Russian", name, StepIn(name, language.Russian))
+		}
+		english = append(english, got)
+	}
+	// A name in englishSteps of no step is one the Dockerfile renamed.
+	for name := range englishSteps {
+		if !slices.Contains(names, name) {
+			t.Errorf("englishSteps names %q, which no step of the Dockerfile is", name)
+		}
+	}
+	want := []string{
+		"code-server 4.149.1",
+		"No Copilot, sudo or fixuid",
+		"gcc " + upstream(arg(t, "GCC_VERSION")) + " and libc6-dev " + upstream(arg(t, "LIBC6_DEV_VERSION")),
+		"Go " + arg(t, "GO_VERSION"),
+		"gopls " + arg(t, "GOPLS_VERSION"),
+		"Go extension " + arg(t, "GOLANG_GO_VERSION"),
+		"code-server settings",
+		"The learner's user",
+	}
+	if !slices.Equal(english, want) {
+		t.Errorf("the steps in English are %q, want %q", english, want)
 	}
 }

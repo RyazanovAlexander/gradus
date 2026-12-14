@@ -12,6 +12,7 @@ import { type Course, CourseNotFound, type Entry, type Route, TutorBusy } from '
 import { CoursePage } from './CoursePage';
 import css from './course.css?raw';
 import { Frame } from './Frame';
+import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
     await page.viewport(1440, 1060);
@@ -453,5 +454,41 @@ describe('CoursePage in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+
+    it('is drawn in English on a page given in English, with a lesson open and at the finish', async () => {
+        inEnglish();
+        renderPage({ readRoute: async () => ({ ...route, lesson: open, begun: true }) });
+        await screen.findByRole('region', { name: 'The current lesson' });
+        expect(screen.getByText('Goal: Пройти собеседование на позицию Staff Golang')).not.toBeNull();
+        expect(screen.getByRole('link', { name: 'Chat with the tutor' })).not.toBeNull();
+        expect(screen.getByRole('link', { name: /Continue the lesson/ })).not.toBeNull();
+        expect(screen.getByText('You stopped at the lesson')).not.toBeNull();
+        const graph = screen.getByRole('region', { name: 'The course’s route' });
+        expect(graph.textContent).toContain('proven by doing');
+        expect(graph.textContent).toContain('what you will be able to do');
+        expect(document.querySelector('.course-counts')?.textContent).toBe(
+            'Proven by doing: 0 · by your word: 0 · ahead: 2 nodes and 1 large topic',
+        );
+        expect(
+            screen.getByRole('img', {
+                name: 'From the node “sync: Mutex, WaitGroup” to the node “sync.Cond” added from it',
+            }),
+        ).not.toBeNull();
+        noRussianWords();
+        cleanup();
+
+        renderPage({
+            readRoute: async () => ({
+                ...route,
+                begun: true,
+                finish: { at: '2026-12-09T18:40:00+03:00', nodes: route.nodes },
+            }),
+        });
+        const finish = await screen.findByRole('region', { name: 'The course’s finish' });
+        expect(finish.textContent).toContain('What you can do');
+        expect(finish.textContent).toContain('Not proven by doing');
+        expect(finish.textContent).toContain('by your word');
+        noRussianWords();
     });
 });

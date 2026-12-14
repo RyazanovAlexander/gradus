@@ -57,6 +57,7 @@ import type { AskLesson } from './CoursePage';
 import { browserStore, type Store } from './chatWidth';
 import { fromLesson, nameOf, openingWords, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
+import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PanelIcon, TasksIcon } from './icons';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
@@ -137,6 +138,7 @@ export function Lesson({
     readPaths?: (id: string) => Promise<string[]>;
     showIn?: (id: string, path: string) => Promise<string>;
 }) {
+    const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch);
     // Each refusal of the ask for a lesson, of the check or of the skip reads the route again: a
     // lesson may have been opened or closed since.
@@ -268,11 +270,7 @@ export function Lesson({
         } catch (error) {
             setAsking(null);
             again();
-            setFailure(
-                error instanceof TutorBusy
-                    ? 'Тьютор ещё отвечает: нажмите, когда он закончит.'
-                    : 'Не удалось попросить урок. Попробуйте ещё раз.',
-            );
+            setFailure(error instanceof TutorBusy ? t.lesson.busy : t.lesson.askFailed);
         } finally {
             busy.current = false;
         }
@@ -303,17 +301,17 @@ export function Lesson({
     return (
         <div className="lesson">
             <header className="lesson-head">
-                <a className="lesson-back" href={coursePath(id)} aria-label="К странице курса">
+                <a className="lesson-back" href={coursePath(id)} aria-label={t.lesson.back}>
                     <BackLargeIcon />
                 </a>
                 <div className="lesson-names">
                     {node !== null && <div className="lesson-course">{name}</div>}
                     <h1 className="lesson-title">{node ?? name}</h1>
                 </div>
-                <nav className="lesson-menu" aria-label="Области урока">
+                <nav className="lesson-menu" aria-label={t.lesson.areas}>
                     <div className="lesson-menu-group">
                         <MenuButton
-                            name="Урок"
+                            name={t.lesson.lesson}
                             pressed={lesson !== null && main === 'lesson'}
                             disabled={lesson === null}
                             onClick={() => setMain('lesson')}
@@ -330,11 +328,15 @@ export function Lesson({
                         </MenuButton>
                     </div>
                     <div className="lesson-menu-group">
-                        <MenuButton name="Задачи" pressed={panel && tab === 'tasks'} onClick={() => show('tasks')}>
+                        <MenuButton
+                            name={t.lesson.tasks}
+                            pressed={panel && tab === 'tasks'}
+                            onClick={() => show('tasks')}
+                        >
                             <TasksIcon />
                         </MenuButton>
                         <MenuButton
-                            name={unread > 0 ? `Чат, новых ответов: ${unread}` : 'Чат'}
+                            name={unread > 0 ? t.lesson.unread(unread) : t.lesson.chat}
                             pressed={chatInSight}
                             onClick={() => show('chat')}
                         >
@@ -347,7 +349,7 @@ export function Lesson({
                         </MenuButton>
                     </div>
                     <MenuButton
-                        name={panel ? 'Скрыть панель' : 'Показать панель'}
+                        name={panel ? t.lesson.hidePanel : t.lesson.showPanel}
                         pressed={panel}
                         onClick={() => setPanel((open) => !open)}
                     >
@@ -360,13 +362,13 @@ export function Lesson({
                     <main className="lesson-main">
                         {state.kind === 'missing' && (
                             <div className="lesson-pane">
-                                <p className="lesson-note">Курс не найден.</p>
+                                <p className="lesson-note">{t.lesson.missing}</p>
                             </div>
                         )}
                         {state.kind === 'failed' && (
                             <div className="lesson-pane">
                                 <p role="alert" className="lesson-note">
-                                    Не удалось открыть курс. Обновите страницу.
+                                    {t.lesson.failed}
                                 </p>
                             </div>
                         )}
@@ -383,10 +385,10 @@ export function Lesson({
                                     />
                                 </div>
                                 {main === 'lesson' && (
-                                    <section className="lesson-area lesson-text" aria-label="Урок">
+                                    <section className="lesson-area lesson-text" aria-label={t.lesson.lesson}>
                                         <div className="lesson-column">
                                             <div className="lesson-text-head">
-                                                <div className="lesson-text-mark">Урок · текущий узел</div>
+                                                <div className="lesson-text-mark">{t.lesson.mark}</div>
                                                 <h2 className="lesson-text-title">{node ?? lesson.title}</h2>
                                             </div>
                                             <Markdown className="lesson-theory" text={lesson.theory} />
@@ -394,7 +396,7 @@ export function Lesson({
                                                 // The words of one turn never change: their place is their key.
                                                 // biome-ignore lint/suspicious/noArrayIndexKey: see above
                                                 <div key={i} className="lesson-words">
-                                                    <div className="lesson-words-label">Тьютор, при открытии урока</div>
+                                                    <div className="lesson-words-label">{t.lesson.opening}</div>
                                                     <Markdown text={words} />
                                                 </div>
                                             ))}
@@ -408,18 +410,18 @@ export function Lesson({
                             conversation.live &&
                             (preparing ? (
                                 <div className="lesson-pane">
-                                    <p className="lesson-note">Тьютор готовит урок…</p>
+                                    <p className="lesson-note">{t.lesson.preparing}</p>
                                 </div>
                             ) : (
-                                <section aria-label="Урок не открыт" className="lesson-pane lesson-closed">
-                                    <h2 className="lesson-closed-title">Урок не открыт</h2>
-                                    <p className="lesson-note">Тьютор выберет следующий урок по маршруту.</p>
+                                <section aria-label={t.lesson.notOpen} className="lesson-pane lesson-closed">
+                                    <h2 className="lesson-closed-title">{t.lesson.notOpen}</h2>
+                                    <p className="lesson-note">{t.lesson.tutorChooses}</p>
                                     <button
                                         type="button"
                                         className="lesson-continue"
                                         onClick={() => void continueLesson()}
                                     >
-                                        <span>Продолжить урок</span>
+                                        <span>{t.lesson.continue}</span>
                                         <ForwardIcon />
                                     </button>
                                     {failure !== null && (
@@ -435,12 +437,12 @@ export function Lesson({
                     {/* Hidden, not taken away: what is typed in the chat's field stays. */}
                     <aside
                         ref={side}
-                        aria-label="Панель урока"
+                        aria-label={t.lesson.panel}
                         className="lesson-panel"
                         hidden={!panel}
                         style={panelWidth.width === null ? undefined : { flex: `0 0 ${panelWidth.width}px` }}
                     >
-                        <div className="lesson-tabs" role="tablist" aria-label="Панель урока">
+                        <div className="lesson-tabs" role="tablist" aria-label={t.lesson.panel}>
                             <button
                                 type="button"
                                 role="tab"
@@ -449,7 +451,7 @@ export function Lesson({
                                 onClick={() => setTab('tasks')}
                             >
                                 <TasksIcon />
-                                <span>Задачи</span>
+                                <span>{t.lesson.tasks}</span>
                             </button>
                             <button
                                 type="button"
@@ -459,11 +461,16 @@ export function Lesson({
                                 onClick={() => setTab('chat')}
                             >
                                 <ChatIcon />
-                                <span>Чат</span>
+                                <span>{t.lesson.chat}</span>
                                 {unread > 0 && <span className="lesson-tab-unread">{unread}</span>}
                             </button>
                         </div>
-                        <section role="tabpanel" aria-label="Задачи" className="lesson-tasks" hidden={tab !== 'tasks'}>
+                        <section
+                            role="tabpanel"
+                            aria-label={t.lesson.tasks}
+                            className="lesson-tasks"
+                            hidden={tab !== 'tasks'}
+                        >
                             {lesson !== null ? (
                                 <Tasks
                                     key={lesson.seq}
@@ -478,12 +485,12 @@ export function Lesson({
                                     stale={again}
                                 />
                             ) : (
-                                <p className="lesson-note lesson-tasks-none">Урок не открыт.</p>
+                                <p className="lesson-note lesson-tasks-none">{t.lesson.notOpenShort}</p>
                             )}
                         </section>
                         <section
                             role="tabpanel"
-                            aria-label="Чат с тьютором"
+                            aria-label={t.lesson.chatLabel}
                             className="chat-side"
                             hidden={tab !== 'chat'}
                         >
@@ -508,7 +515,7 @@ export function Lesson({
                             >
                                 {from > 0 && (
                                     <a className="chat-whole" href={chatPath(id)}>
-                                        Весь разговор
+                                        {t.lesson.whole}
                                     </a>
                                 )}
                             </ChatColumn>

@@ -23,6 +23,7 @@ import type { Confirm, LessonAct } from './Chat';
 import { CHAT_MIN, IDE_MIN, KEY, STEP, type Store } from './chatWidth';
 import { Frame } from './Frame';
 import { Lesson } from './Lesson';
+import { inEnglish, noRussianWords } from './languages.setup';
 import css from './lesson.css?raw';
 
 beforeEach(async () => {
@@ -945,5 +946,38 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
         expect(within(talk).queryByRole('button', { name: 'counter.go' })).toBeNull();
         await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
         expect(showIn).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Lesson in English', () => {
+    it('is drawn in English on a page given in English: the menu, the lesson, its tasks and its chat', async () => {
+        inEnglish();
+        await opened();
+        const areas = await screen.findByRole('navigation', { name: 'The lesson’s areas' });
+        expect(within(areas).getByRole('button', { name: 'Lesson' })).not.toBeNull();
+        expect(within(areas).getByRole('button', { name: 'Tasks' })).not.toBeNull();
+        expect(within(areas).getByRole('button', { name: 'Hide the panel' })).not.toBeNull();
+        expect(screen.getByRole('link', { name: 'To the course’s page' })).not.toBeNull();
+        const tasks = screen.getByRole('tabpanel', { name: 'Tasks' });
+        expect(within(tasks).getByRole('button', { name: 'Check' })).not.toBeNull();
+        expect(within(tasks).getByRole('button', { name: 'Skip' })).not.toBeNull();
+        expect(tasks.textContent).toContain('Lesson · current node');
+        within(areas).getByRole('button', { name: 'Lesson' }).click();
+        const text = await screen.findByRole('region', { name: 'Lesson' });
+        expect(text.textContent).toContain('The tutor, on opening the lesson');
+        noRussianWords();
+        (await screen.findByRole('button', { name: /^Chat/ })).click();
+        await screen.findByRole('tabpanel', { name: 'Chat with the tutor' });
+        noRussianWords();
+        cleanup();
+
+        const s = stream();
+        renderLesson({ watch: s.watch, readRoute: async () => withNone });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...before);
+        await s.give({ kind: 'call', call: 0 });
+        await screen.findByRole('region', { name: 'The lesson is not open' });
+        expect(screen.getByRole('button', { name: 'Continue the lesson' })).not.toBeNull();
+        noRussianWords();
     });
 });

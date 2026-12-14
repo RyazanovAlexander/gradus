@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"io/fs"
 	"log"
 	"mime"
 	"net/http"
@@ -23,10 +22,10 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
 // one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
-// the next lesson and to watch what happens in it, the state of its IDE among it; the page of the
+// the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
-func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor, ide IDE) {
+func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang func() string) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
 		if err != nil {
@@ -36,7 +35,7 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor, ide IDE) {
 		writeJSON(w, http.StatusOK, got)
 	})
 	mux.HandleFunc("GET /courses", func(w http.ResponseWriter, r *http.Request) {
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 	mux.HandleFunc("POST /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		createCourse(w, r, tu)
@@ -71,9 +70,9 @@ func routeCourses(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor, ide IDE) {
 		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu, ide)
+		streamEvents(w, r, tu, ide, lang)
 	})
-	routeCourse(mux, files, tu)
+	routeCourse(mux, page, tu)
 }
 
 // createCourse takes {"request": "…"}, creates the course, which calls the model on it, and

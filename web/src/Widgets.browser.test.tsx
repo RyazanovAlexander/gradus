@@ -7,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { type Course, type Entry, ServerError, type StreamEvent, TutorBusy } from './api';
-import { AMEND, type AnswerWidget, Chat, type Confirm, type Send } from './Chat';
+import { type AnswerWidget, Chat, type Confirm, type Send } from './Chat';
 import { Frame } from './Frame';
+import { texts } from './i18n';
+
+const AMEND = texts.ru.chat.amend;
 
 beforeEach(async () => {
     await page.viewport(1440, 900);

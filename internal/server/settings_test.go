@@ -10,27 +10,47 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
 // fakeSettings keeps the settings in memory: a choice with the provider "nope" is refused by the
-// field of the provider, and a choice with the model "disk" fails as a disk would.
+// field of the provider, and a choice with the model "disk" fails as a disk would, as does any
+// language chosen while broken.
 type fakeSettings struct {
 	mu      sync.Mutex
 	current settings.Settings
 	key     bool
+	broken  bool
 }
 
 func testSettings() *fakeSettings {
 	return &fakeSettings{current: settings.Settings{Provider: "claude-code"}}
 }
 
+// inRussian is the settings with the interface in Russian.
+func inRussian() *fakeSettings {
+	return &fakeSettings{current: settings.Settings{Provider: "claude-code", Language: language.Russian}}
+}
+
 func (f *fakeSettings) Get() settings.View {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return settings.View{Provider: f.current.Provider, Model: f.current.Model, BaseURL: f.current.BaseURL, Key: f.key}
+	return settings.View{
+		Provider: f.current.Provider,
+		Model:    f.current.Model,
+		BaseURL:  f.current.BaseURL,
+		Key:      f.key,
+		Language: settings.LanguageOf(f.current),
+	}
+}
+
+func (f *fakeSettings) Language() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return settings.LanguageOf(f.current)
 }
 
 func (f *fakeSettings) Set(s settings.Settings) error {
@@ -38,11 +58,31 @@ func (f *fakeSettings) Set(s settings.Settings) error {
 	defer f.mu.Unlock()
 	switch {
 	case s.Provider == "nope":
-		return &settings.ChoiceError{Field: settings.FieldProvider, Err: errors.New(`-provider is claude-code, codex, openai or anthropic, not "nope"`)}
+		return &settings.ChoiceError{
+			Field: settings.FieldProvider,
+			Err:   errors.New(`-provider is claude-code, codex, openai or anthropic, not "nope"`),
+			Said:  language.Words{En: "gradus knows no such provider.", Ru: "Такого провайдера gradus не знает."},
+		}
+	case s.Provider == "unsaid":
+		return &settings.ChoiceError{Field: settings.FieldProvider, Err: errors.New(`-provider is not "unsaid"`)}
 	case s.Model == "disk":
 		return fs.ErrPermission
 	}
+	s.Language = f.current.Language
 	f.current = s
+	return nil
+}
+
+func (f *fakeSettings) SetLanguage(chosen string) error {
+	if err := language.Check(chosen); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.broken {
+		return fs.ErrPermission
+	}
+	f.current.Language = chosen
 	return nil
 }
 
@@ -79,7 +119,7 @@ func TestTheSettingsSayWhetherThereIsAKeyAndNotWhatItIs(t *testing.T) {
 	set.current = settings.Settings{Provider: "openai", Model: "qwen3", BaseURL: "http://localhost:11434/v1"}
 	set.key = true
 	body := served(t, getFrom(t, settingsHandler(t, set), http.MethodGet, "127.0.0.1:8158", "/api/settings"), jsonType)
-	if want := `{"provider":"openai","model":"qwen3","baseURL":"http://localhost:11434/v1","key":true}` + "\n"; string(body) != want {
+	if want := `{"provider":"openai","model":"qwen3","baseURL":"http://localhost:11434/v1","key":true,"language":"en"}` + "\n"; string(body) != want {
 		t.Errorf("the settings are %s, want %s", body, want)
 	}
 }
@@ -89,20 +129,30 @@ func TestAChoiceIsKeptAndGivenBack(t *testing.T) {
 	handler := settingsHandler(t, set)
 	var got settings.View
 	answer(t, put(t, handler, `{"provider":"codex","model":"gpt-6.2-sol"}`), http.StatusOK, &got)
-	if want := (settings.View{Provider: "codex", Model: "gpt-6.2-sol"}); got != want || set.Get() != want {
+	if want := (settings.View{Provider: "codex", Model: "gpt-6.2-sol", Language: "en"}); got != want || set.Get() != want {
 		t.Errorf("the answer is %+v, the settings %+v, want %+v", got, set.Get(), want)
 	}
 }
 
 func TestAChoiceThatCannotBeCalledNamesItsField(t *testing.T) {
-	set := testSettings()
-	var refused struct{ Error, Field string }
-	answer(t, put(t, settingsHandler(t, set), `{"provider":"nope"}`), http.StatusBadRequest, &refused)
-	if refused.Field != "provider" || !strings.Contains(refused.Error, `not "nope"`) {
-		t.Errorf("the refusal is %+v", refused)
+	for _, c := range []struct {
+		set  *fakeSettings
+		says string
+	}{{testSettings(), "gradus knows no such provider."}, {inRussian(), "Такого провайдера gradus не знает."}} {
+		var refused struct{ Error, Field string }
+		answer(t, put(t, settingsHandler(t, c.set), `{"provider":"nope"}`), http.StatusBadRequest, &refused)
+		if refused.Field != "provider" || refused.Error != c.says {
+			t.Errorf("the refusal in %s is %+v, want %q", c.set.Language(), refused, c.says)
+		}
+		if c.set.Get().Provider != "claude-code" {
+			t.Errorf("the settings are %+v", c.set.Get())
+		}
 	}
-	if set.Get().Provider != "claude-code" {
-		t.Errorf("the settings are %+v", set.Get())
+	// A refusal with no words of the page's is said as the flags say it.
+	var refused struct{ Error, Field string }
+	answer(t, put(t, settingsHandler(t, testSettings()), `{"provider":"unsaid"}`), http.StatusBadRequest, &refused)
+	if refused.Field != "provider" || refused.Error != `-provider is not "unsaid"` {
+		t.Errorf("the refusal is %+v", refused)
 	}
 }
 
@@ -116,7 +166,7 @@ func TestSettingsThatCannotBeWrittenAreAFault(t *testing.T) {
 
 func TestABodyThatIsNotTheSettingsIsRefused(t *testing.T) {
 	handler := settingsHandler(t, testSettings())
-	for _, body := range []string{`{"provider":"codex","key":"sk-test"}`, `"codex"`, `{"provider":"codex"} {}`} {
+	for _, body := range []string{`{"provider":"codex","key":"sk-test"}`, `{"provider":"codex","language":"ru"}`, `"codex"`, `{"provider":"codex"} {}`} {
 		var refused struct{ Error string }
 		answer(t, put(t, handler, body), http.StatusBadRequest, &refused)
 		if !strings.Contains(refused.Error, `{"provider": "…", "model": "…", "baseURL": "…"}`) {
@@ -135,5 +185,81 @@ func TestAnotherSiteCannotChangeTheSettings(t *testing.T) {
 	settingsHandler(t, set).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusForbidden || set.Get().Provider != "claude-code" {
 		t.Errorf("the answer is %d, the settings %+v", recorder.Code, set.Get())
+	}
+}
+
+// putLanguage sends the body to /api/settings/language as the page of gradus does.
+func putLanguage(t *testing.T, handler http.Handler, body string) *http.Response {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPut, "/api/settings/language", strings.NewReader(body))
+	request.Host = "127.0.0.1:8158"
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder.Result()
+}
+
+func TestALanguageIsKeptAndGivenBack(t *testing.T) {
+	set := testSettings()
+	handler := settingsHandler(t, set)
+	var got settings.View
+	answer(t, putLanguage(t, handler, `{"language":"ru"}`), http.StatusOK, &got)
+	if want := (settings.View{Provider: "claude-code", Language: "ru"}); got != want || set.Get() != want {
+		t.Errorf("the answer is %+v, the settings %+v, want %+v", got, set.Get(), want)
+	}
+	// The page is in the language chosen from its next load on.
+	body := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/settings"), "text/html; charset=utf-8")
+	if !strings.Contains(string(body), `<html lang="ru">`) {
+		t.Errorf("the page is %s", body)
+	}
+}
+
+func TestALanguageTheInterfaceIsNotInIsRefused(t *testing.T) {
+	set := testSettings()
+	handler := settingsHandler(t, set)
+	for _, body := range []string{`{"language":"de"}`, `{"language":""}`, `{}`} {
+		var refused struct{ Error string }
+		answer(t, putLanguage(t, handler, body), http.StatusBadRequest, &refused)
+		if !strings.Contains(refused.Error, "the interface is in en or ru") {
+			t.Errorf("%s: the refusal is %q", body, refused.Error)
+		}
+	}
+	for _, body := range []string{`{"language":"ru","provider":"codex"}`, `"ru"`} {
+		var refused struct{ Error string }
+		answer(t, putLanguage(t, handler, body), http.StatusBadRequest, &refused)
+		if !strings.Contains(refused.Error, `{"language": "en" or "ru"}`) {
+			t.Errorf("%s: the refusal is %q", body, refused.Error)
+		}
+	}
+	if set.Language() != "en" {
+		t.Errorf("the language is %q", set.Language())
+	}
+}
+
+func TestALanguageThatCannotBeWrittenIsAFault(t *testing.T) {
+	set := testSettings()
+	set.broken = true
+	var failed struct{ Error string }
+	answer(t, putLanguage(t, settingsHandler(t, set), `{"language":"ru"}`), http.StatusInternalServerError, &failed)
+	if failed.Error == "" || set.Language() != "en" {
+		t.Errorf("the fault says %q; the language is %q", failed.Error, set.Language())
+	}
+}
+
+func TestThePageIsInTheLanguageOfTheSettings(t *testing.T) {
+	build, err := fs.ReadFile(web.Dist(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(build), htmlLang) {
+		t.Fatalf("the build does not open as %s: %s", htmlLang, build)
+	}
+	russian := settingsHandler(t, inRussian())
+	for _, path := range []string{"/", "/courses", "/kits", "/kits/go", "/settings"} {
+		body := served(t, getFrom(t, russian, http.MethodGet, "127.0.0.1:8158", path), "text/html; charset=utf-8")
+		if want := strings.Replace(string(build), htmlLang, `<html lang="ru">`, 1); string(body) != want {
+			t.Errorf("%s is %s", path, body)
+		}
 	}
 }

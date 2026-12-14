@@ -399,6 +399,63 @@ func TestAChoiceOnThePageIsKeptAndSaid(t *testing.T) {
 	}
 }
 
+func TestTheLanguageIsTheFilesWithTheFlagsToo(t *testing.T) {
+	courses := t.TempDir()
+	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "language": "ru"}`)
+	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
+	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	s.line(t)
+	s.line(t)
+
+	response, err := http.Get(url + "api/settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if want := `{"provider":"claude-code","model":"","baseURL":"","key":false,"language":"ru"}` + "\n"; string(body) != want {
+		t.Errorf("the settings are %s, want %s", body, want)
+	}
+	// English chosen keeps the model of the file, not the flags'.
+	request, err := http.NewRequest(http.MethodPut, url+"api/settings/language", strings.NewReader(`{"language": "en"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/settings/language is %d", response.StatusCode)
+	}
+	kept, err := os.ReadFile(filepath.Join(courses, "settings.json"))
+	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\"\n}\n"; err != nil || string(kept) != want {
+		t.Errorf("the settings are %q, %v", kept, err)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr := s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+}
+
+func TestSettingsThatCannotBeReadStopTheStartWithTheFlagsToo(t *testing.T) {
+	courses := t.TempDir()
+	settingsIn(t, courses, `{"language": "de"}`)
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-port", "0", "-courses", courses, "-provider", "claude-code"}, &stdout, &stderr); code != exitError {
+		t.Errorf("the exit code is %d, want %d", code, exitError)
+	}
+	if !strings.Contains(stderr.String(), "settings.json is not the settings of gradus: the interface is in en or ru") || stdout.Len() != 0 {
+		t.Errorf("stderr is %q, stdout %q", stderr.String(), stdout.String())
+	}
+}
+
 func TestAFileWithNoProviderLeavesItClaudeCode(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	courses := t.TempDir()

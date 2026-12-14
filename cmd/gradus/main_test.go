@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
 )
 
@@ -94,6 +96,37 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 		}
 		if strings.Contains(stderr.String(), "sk-test") || strings.Contains(stderr.String(), "hunter2") {
 			t.Errorf("%q: stderr holds a secret: %q", c.args, stderr.String())
+		}
+	}
+}
+
+func TestAChoiceRefusedIsSaidOnThePageInEachLanguage(t *testing.T) {
+	cases := []struct {
+		choice
+		field, en, ru string
+	}{
+		{choice{name: "gemini"}, settings.FieldProvider, "gradus knows no such provider", "Такого провайдера gradus не знает"},
+		{choice{name: "codex"}, settings.FieldModel, "Codex needs a model", "Codex нужна модель"},
+		{choice{name: "codex", model: "m", baseURL: "https://x.example"}, settings.FieldBaseURL, "An address is given to an API alone", "Адрес задаётся только для API"},
+		{choice{name: "claude-code", baseURL: "https://x.example"}, settings.FieldBaseURL, "An address is given to an API alone", "Адрес задаётся только для API"},
+		{choice{name: "claude-code", model: "gpt 6"}, settings.FieldModel, "Latin letters, digits", "латинские буквы, цифры"},
+		{choice{name: "openai", model: "a\nb"}, settings.FieldModel, "no control characters", "управляющих символов"},
+		{choice{name: "openai"}, settings.FieldModel, "An API needs a model", "API нужна модель"},
+		{choice{name: "openai", model: "m", baseURL: "localhost:1"}, settings.FieldBaseURL, "http:// or https:// and a host", "http:// или https:// и хост"},
+		{choice{name: "openai", model: "m", baseURL: "https://me:pw@x.example"}, settings.FieldBaseURL, "a name or a password", "имя или пароль"},
+		{choice{name: "openai", model: "m", baseURL: "https://x.example/v1?a=1"}, settings.FieldBaseURL, "a query or a fragment", "запрос или фрагмент"},
+		{choice{name: "openai", model: "m", baseURL: "http://192.168.1.5/v1", key: "sk-test"}, settings.FieldBaseURL, "use https", "нужен https"},
+		{choice{name: "anthropic", model: "m", baseURL: "http://localhost:11434/v1"}, settings.FieldBaseURL, "without /v1: http://localhost:11434", "без /v1: http://localhost:11434"},
+	}
+	for _, c := range cases {
+		_, _, err := chooseProvider(c.choice)
+		var refused *settings.ChoiceError
+		if !errors.As(err, &refused) || refused.Field != c.field {
+			t.Errorf("%+v: the refusal is %v", c.choice, err)
+			continue
+		}
+		if en, ru := refused.Said.In(language.English), refused.Said.In(language.Russian); !strings.Contains(en, c.en) || !strings.Contains(ru, c.ru) {
+			t.Errorf("%+v: the page says %q and %q", c.choice, en, ru)
 		}
 	}
 }

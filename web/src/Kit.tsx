@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import './kits.css';
 import { getEnvironment, getKit, type IDEState, type Kit, type KitCommand, type KitLayer, KitNotFound } from './api';
+import { type Text, useText } from './i18n';
 import {
     BackIcon,
     CheckIcon,
@@ -41,17 +42,6 @@ type State = { kind: 'loading' } | { kind: 'ready'; kit: Kit } | { kind: 'missin
 /** The state of the image as the page shows it: built, not built, or not known, while it is read or when it cannot be. */
 type Image = 'built' | 'not-built' | null;
 
-/**
- * The limit of time of a command, in words: whole minutes as minutes, else seconds, each in the
- * form that follows the words that say "at most".
- */
-export function limitWords(seconds: number): string {
-    const [count, one, many] =
-        seconds > 0 && seconds % 60 === 0 ? [seconds / 60, 'минуты', 'минут'] : [seconds, 'секунды', 'секунд'];
-    const form = count % 10 === 1 && count % 100 !== 11 ? one : many;
-    return `не больше ${count} ${form}`;
-}
-
 export function KitPage({
     id,
     readKit = getKit,
@@ -61,6 +51,7 @@ export function KitPage({
     readKit?: ReadKit;
     readEnvironment?: ReadEnvironment;
 }) {
+    const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
     const [image, setImage] = useState<Image>(null);
 
@@ -86,7 +77,7 @@ export function KitPage({
                 <div className="kit-head">
                     <a className="kit-back" href={kitsPath}>
                         <BackIcon />
-                        <span>Наборы</span>
+                        <span>{t.kit.back}</span>
                     </a>
                     {state.kind === 'ready' && (
                         <>
@@ -94,10 +85,10 @@ export function KitPage({
                             <div className="kit-purpose">{state.kit.purpose}</div>
                         </>
                     )}
-                    {state.kind === 'missing' && <p className="kit-note">Набор не найден.</p>}
+                    {state.kind === 'missing' && <p className="kit-note">{t.kit.missing}</p>}
                     {state.kind === 'failed' && (
                         <p role="alert" className="kit-note">
-                            Не удалось открыть набор. Обновите страницу.
+                            {t.kit.failed}
                         </p>
                     )}
                 </div>
@@ -108,44 +99,44 @@ export function KitPage({
 }
 
 /**
- * The layers of the diagram from the top, each with its icon and its name: the toolchain's is the
- * kit's own name.
+ * The layers of the diagram from the top, each with its icon and its name, in the words given: the
+ * toolchain's is the kit's own name.
  */
-const layers: { layer: KitLayer; icon: ReactNode; name: (kit: Kit) => string }[] = [
+const layersOf = (t: Text): { layer: KitLayer; icon: ReactNode; name: (kit: Kit) => string }[] => [
     { layer: 'ide', icon: <KitIDEIcon />, name: () => 'IDE' },
-    { layer: 'tools', icon: <KitToolsIcon />, name: () => 'Инструменты' },
+    { layer: 'tools', icon: <KitToolsIcon />, name: () => t.kit.tools },
     { layer: 'toolchain', icon: <KitToolchainIcon />, name: (kit) => kit.name },
-    { layer: 'system', icon: <KitSystemIcon />, name: () => 'Система' },
+    { layer: 'system', icon: <KitSystemIcon />, name: () => t.kit.system },
 ];
 
 function KitBody({ kit, image }: { kit: Kit; image: Image }) {
+    const t = useText();
     return (
         <>
             <p className="kit-description">{kit.description}</p>
-            <section aria-label="Среда набора" className="kit-card">
-                <h2 className="kit-card-title">Среда</h2>
-                <p>
-                    Образ контейнера курса gradus собирает на этой машине — один раз для всех курсов набора, на странице
-                    урока, по вашему действию.
-                </p>
+            <section aria-label={t.kit.environmentLabel} className="kit-card">
+                <h2 className="kit-card-title">{t.kit.environment}</h2>
+                <p>{t.kit.environmentLine}</p>
                 <Diagram kit={kit} image={image} />
             </section>
-            <section aria-label="Что запускает тьютор" className="kit-card">
-                <h2 className="kit-card-title">Что запускает тьютор</h2>
-                <p>
-                    Тьютор запускает в контейнере курса только эти команды, с этими флагами. Другую команду или другой
-                    флаг gradus не запустит.
-                </p>
+            <section aria-label={t.kit.runsLabel} className="kit-card">
+                <h2 className="kit-card-title">{t.kit.runs}</h2>
+                <p>{t.kit.runsLine}</p>
                 <Synopsis kit={kit} />
+                {/* The words after each code one text, as the board writes them: two are shaped apart. */}
                 <div className="kit-legend">
                     <span>
-                        <code>[ ]</code> — можно не писать
+                        <code>[ ]</code>
+                        {` — ${t.kit.optional}`}
                     </span>
                     <span>
-                        <code>=…</code> — со значением: <code>-count=1</code>
+                        <code>=…</code>
+                        {` — ${t.kit.withValue} `}
+                        <code>-count=1</code>
                     </span>
                     <span>
-                        <code>пути</code> — папки, файлы и пакеты внутри папки, где запущена команда
+                        <code>{t.kit.paths}</code>
+                        {` — ${t.kit.pathsMean}`}
                     </span>
                 </div>
             </section>
@@ -160,12 +151,13 @@ function KitBody({ kit, image }: { kit: Kit; image: Image }) {
  * gradus and the course's folder under Docker.
  */
 function Diagram({ kit, image }: { kit: Kit; image: Image }) {
+    const t = useText();
     return (
         <div className="kit-diagram">
             <div className="kit-browser">
                 <span className="kit-actor">
                     <KitBrowserIcon />
-                    Браузер, страница урока
+                    {t.kit.browser}
                 </span>
                 <KitArrowDownIcon />
             </div>
@@ -173,7 +165,7 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
                 <div className="kit-frame-head">
                     <span className="kit-frame-name">
                         <KitMachineIcon />
-                        Эта машина
+                        {t.kit.machine}
                     </span>
                 </div>
                 <div className="kit-frame kit-docker">
@@ -185,12 +177,12 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
                         {image === 'built' && (
                             <span className="kit-chip">
                                 <CheckIcon />
-                                <span>Образ собран на этой машине</span>
+                                <span>{t.kit.built}</span>
                             </span>
                         )}
                         {image === 'not-built' && (
                             <span className="kit-chip">
-                                <span>Образ ещё не собран</span>
+                                <span>{t.kit.notBuilt}</span>
                             </span>
                         )}
                     </div>
@@ -198,23 +190,23 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
                         <div className="kit-frame-head">
                             <span className="kit-frame-name">
                                 <KitContainerIcon />
-                                Контейнер курса
+                                {t.kit.container}
                             </span>
                             <span className="kit-guard">
                                 <KitNoNetworkIcon />
-                                без сети
+                                {t.kit.noNetwork}
                             </span>
                             <span className="kit-guard">
                                 <KitLockIcon />
-                                только чтение
+                                {t.kit.readOnly}
                             </span>
                             <span className="kit-guard">
                                 <KitShieldIcon />
-                                без прав root
+                                {t.kit.noRoot}
                             </span>
                         </div>
-                        <ul aria-label="Слои образа" className="kit-layers">
-                            {layers.map(({ layer, icon, name }) => {
+                        <ul aria-label={t.kit.layers} className="kit-layers">
+                            {layersOf(t).map(({ layer, icon, name }) => {
                                 const steps = kit.steps.filter((step) => step.layer === layer);
                                 return (
                                     steps.length > 0 && (
@@ -239,11 +231,11 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
                         <div className="kit-frame-foot">
                             <span className="kit-block kit-dim">
                                 <KitFolderIcon />
-                                /workspace ← workspace/ курса
+                                {t.kit.workspaceMount}
                             </span>
                             <span className="kit-block kit-dim">
                                 <KitCacheIcon />
-                                /cache ← кэш {kit.name}
+                                {t.kit.cacheMount(kit.name)}
                             </span>
                         </div>
                     </div>
@@ -255,7 +247,7 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
                     </span>
                     <span className="kit-block">
                         <KitFolderIcon />
-                        workspace/ курса
+                        {t.kit.workspace}
                     </span>
                 </div>
             </div>
@@ -267,7 +259,7 @@ function Diagram({ kit, image }: { kit: Kit; image: Image }) {
  * The arguments of a command as its synopsis gives them: each flag in brackets, one that takes a
  * value with an ellipsis for it, and the paths last, if they may follow.
  */
-function synopsis(command: KitCommand): ReactNode[] {
+function synopsis(command: KitCommand, t: Text): ReactNode[] {
     // Each part is kept whole on its line: a long line breaks between the parts, not in a flag.
     const parts: ReactNode[] = command.flags.map((flag, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the flags are in teacher.yaml's order, and may repeat
@@ -286,7 +278,7 @@ function synopsis(command: KitCommand): ReactNode[] {
     if (command.paths) {
         parts.push(
             <span key="paths" className="kit-terminal-part kit-terminal-value">
-                [пути…]
+                {t.kit.pathsArgument}
             </span>,
         );
     }
@@ -295,6 +287,7 @@ function synopsis(command: KitCommand): ReactNode[] {
 
 /** What the tutor may run, as a terminal prints it: a line for each command, and its limit under them. */
 function Synopsis({ kit }: { kit: Kit }) {
+    const t = useText();
     return (
         <div className="kit-terminal">
             <div className="kit-terminal-lines">
@@ -303,12 +296,10 @@ function Synopsis({ kit }: { kit: Kit }) {
                     <div key={i} className="kit-terminal-line">
                         <span className="kit-terminal-prompt">$</span>
                         <span className="kit-terminal-command">{command.run.join(' ')}</span>
-                        <span className="kit-terminal-args">{synopsis(command)}</span>
+                        <span className="kit-terminal-args">{synopsis(command, t)}</span>
                     </div>
                 ))}
-                <div className="kit-terminal-comment">
-                    # каждая — в контейнере курса, без сети, {limitWords(kit.limitSeconds)}
-                </div>
+                <div className="kit-terminal-comment">{t.kit.eachRuns(t.kit.limit(kit.limitSeconds))}</div>
             </div>
         </div>
     );

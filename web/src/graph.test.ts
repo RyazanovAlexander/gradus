@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RouteNode } from './api';
-import { counts, kindOf, laneX, measures, NARROW, paths, textLeft, tracks } from './graph';
+import { counts, kindOf, laneX, linkLabel, measures, NARROW, paths, textLeft, tracks } from './graph';
+import { texts } from './i18n';
+
+const say = texts.ru.graph.counts;
 
 /** The route of the mockup, as the tutor of tools/screens builds it. */
 const MOCKUP: RouteNode[] = [
@@ -82,7 +85,8 @@ describe('tracks', () => {
             'patterns>design@1 ahead',
             'design>finish@0 ahead',
         ]);
-        expect(tracks(PROVEN, 'memory').links.map((link) => link.label)).toEqual([
+        const drawn = tracks(PROVEN, 'memory');
+        expect(drawn.links.map((link) => linkLabel(drawn, link, texts.ru.graph.link))).toEqual([
             'От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»',
             'От узла «Каналы и select» к узлу «context и отмена»',
             'От узла «sync: Mutex, WaitGroup» к узлу «Модель памяти и гонки данных»',
@@ -320,10 +324,14 @@ describe('kindOf', () => {
 
 describe('counts', () => {
     it('counts the mockup’s route as the page says it', () => {
-        expect(counts(MOCKUP)).toBe('Подтверждено делом: 0 · со слов: 1 · впереди: 6 узлов и 2 крупные темы');
+        expect(counts(MOCKUP, say)).toBe('Подтверждено делом: 0 · со слов: 1 · впереди: 6 узлов и 2 крупные темы');
         // The current node is counted in none of them, as the mockup counts it.
-        expect(counts(MOCKUP, 'memory')).toBe('Подтверждено делом: 0 · со слов: 1 · впереди: 5 узлов и 2 крупные темы');
-        expect(counts(MOCKUP, 'sync')).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 6 узлов и 2 крупные темы');
+        expect(counts(MOCKUP, say, 'memory')).toBe(
+            'Подтверждено делом: 0 · со слов: 1 · впереди: 5 узлов и 2 крупные темы',
+        );
+        expect(counts(MOCKUP, say, 'sync')).toBe(
+            'Подтверждено делом: 0 · со слов: 0 · впереди: 6 узлов и 2 крупные темы',
+        );
     });
 
     it('counts the nodes proven and those checked by eye, which it names only when there are any', () => {
@@ -332,9 +340,11 @@ describe('counts', () => {
                 ['goroutines', 'channels', 'context'].includes(node.node) ? { ...node, known: 'proven' } : node,
         );
         // The mockup's line.
-        expect(counts(known, 'memory')).toBe('Подтверждено делом: 3 · со слов: 1 · впереди: 2 узла и 2 крупные темы');
+        expect(counts(known, say, 'memory')).toBe(
+            'Подтверждено делом: 3 · со слов: 1 · впереди: 2 узла и 2 крупные темы',
+        );
         const judged = known.map((node): RouteNode => (node.node === 'leaks' ? { ...node, known: 'judged' } : node));
-        expect(counts(judged, 'memory')).toBe(
+        expect(counts(judged, say, 'memory')).toBe(
             'Подтверждено делом: 3 · проверено на глаз: 1 · со слов: 1 · впереди: 1 узел и 2 крупные темы',
         );
     });
@@ -342,18 +352,44 @@ describe('counts', () => {
     it('says each count in its form, and leaves out what is not ahead', () => {
         const nodes = (n: number, area = false): RouteNode[] =>
             Array.from({ length: n }, (_, i) => ({ node: `${area}${i}`, title: 'T', area }));
-        expect(counts(nodes(1))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 1 узел');
-        expect(counts(nodes(3))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 3 узла');
-        expect(counts(nodes(12))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 12 узлов');
-        expect(counts(nodes(21))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 21 узел');
-        expect(counts(nodes(1, true))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 1 крупная тема');
-        expect(counts(nodes(5, true))).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 5 крупных тем');
-        expect(counts([{ node: 'a', title: 'A', said: true, known: 'said', area: true }])).toBe(
+        expect(counts(nodes(1), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 1 узел');
+        expect(counts(nodes(3), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 3 узла');
+        expect(counts(nodes(12), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 12 узлов');
+        expect(counts(nodes(21), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 21 узел');
+        expect(counts(nodes(1, true), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 1 крупная тема');
+        expect(counts(nodes(5, true), say)).toBe('Подтверждено делом: 0 · со слов: 0 · впереди: 5 крупных тем');
+        expect(counts([{ node: 'a', title: 'A', said: true, known: 'said', area: true }], say)).toBe(
             'Подтверждено делом: 0 · со слов: 1',
         );
         // Each node is counted as it is drawn: one added from another, a large topic or not, as a node.
-        expect(counts([{ node: 'a', title: 'A', from: 'b', area: true }])).toBe(
+        expect(counts([{ node: 'a', title: 'A', from: 'b', area: true }], say)).toBe(
             'Подтверждено делом: 0 · со слов: 0 · впереди: 1 узел',
         );
+    });
+
+    it('says the counts and the links in English', () => {
+        const english = texts.en.graph.counts;
+        expect(counts(MOCKUP, english)).toBe(
+            'Proven by doing: 0 · by your word: 1 · ahead: 6 nodes and 2 large topics',
+        );
+        const one = (area: boolean): RouteNode[] => [{ node: 'a', title: 'A', area }];
+        expect(counts(one(false), english)).toBe('Proven by doing: 0 · by your word: 0 · ahead: 1 node');
+        expect(counts(one(true), english)).toBe('Proven by doing: 0 · by your word: 0 · ahead: 1 large topic');
+        const judged = MOCKUP.map((node): RouteNode => (node.node === 'leaks' ? { ...node, known: 'judged' } : node));
+        expect(counts(judged, english, 'memory')).toBe(
+            'Proven by doing: 0 · judged by eye: 1 · by your word: 1 · ahead: 4 nodes and 2 large topics',
+        );
+        const drawn = tracks(PROVEN, 'memory');
+        expect(drawn.links.map((link) => linkLabel(drawn, link, texts.en.graph.link))).toEqual([
+            'From the node “Горутины и планировщик” to the node “sync: Mutex, WaitGroup”',
+            'From the node “Каналы и select” to the node “context и отмена”',
+            'From the node “sync: Mutex, WaitGroup” to the node “Модель памяти и гонки данных”',
+            'From the node “sync: Mutex, WaitGroup” to the node “sync.Cond” added from it',
+            'From the node “context и отмена” to the node “Утечки горутин”',
+            'From the node “Модель памяти и гонки данных” to the topic “Проектирование под ограничения”',
+            'From the node “Утечки горутин” to the topic “Паттерны конкурентности”',
+            'From the topic “Паттерны конкурентности” to the topic “Проектирование под ограничения”',
+            'From the topic “Проектирование под ограничения” to the finish',
+        ]);
     });
 });

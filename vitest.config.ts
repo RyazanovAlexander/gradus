@@ -28,6 +28,7 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: 'chromium',
+                    setupFiles: ['web/src/languages.setup.ts'],
                     include: [browserTests],
                     browser: {
                         enabled: true,
@@ -41,7 +42,7 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             include: ['web/src/**/*.{ts,tsx}', 'tools/licenses/**/*.ts'],
-            exclude: ['**/*.test.{ts,tsx}'],
+            exclude: ['**/*.test.{ts,tsx}', 'web/src/languages.setup.ts'],
             reporter: ['lcovonly', 'text-summary'],
             reportsDirectory: 'coverage',
             clean: false,

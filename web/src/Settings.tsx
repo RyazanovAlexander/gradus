@@ -1,10 +1,12 @@
-// The settings of gradus, as the owner chose them on 2026-12-14 (DECISIONS.md, entry 27;
+// The settings of gradus, as the owner chose them on 2026-12-14 (DECISIONS.md, entries 24 and 27;
 // draft/mockup/Settings.dc.html): the title, and a card of the model — a tile for each provider the
 // model may be called through, the model and, for an API, its base URL. A choice is kept as soon as
 // it is made, with no button: a tile when it is chosen, a field when it is left or by Enter; the
 // card says it is kept. A provider that needs a model is kept only once it has one. The key of an
 // API is never asked for here: the page says only whether the API kept is called with the key of
-// the environment, which gradus gives the API it started with alone.
+// the environment, which gradus gives the API it started with alone. Under it, a card of the language
+// of the interface, English or Russian, each named in its own: a choice is kept by the server, then
+// every screen is in it, as the pages the server gives from then on.
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import './settings.css';
@@ -15,8 +17,10 @@ import {
     type ProviderName,
     providers,
     type Settings as Read,
+    saveLanguage,
     saveSettings,
 } from './api';
+import { type Language, languages, useLanguage, useText } from './i18n';
 
 /** Reads the settings; by default from gradus's server. */
 export type ReadSettings = () => Promise<Read>;
@@ -24,21 +28,11 @@ export type ReadSettings = () => Promise<Read>;
 /** Keeps a choice and gives the settings back; by default on gradus's server. */
 export type SaveSettings = (choice: Choice) => Promise<Read>;
 
-/** A tile of a provider: its name and what it is. */
-const tiles: Record<ProviderName, { name: string; about: string }> = {
-    'claude-code': { name: 'Claude Code', about: 'Ваш Claude Code, по вашей подписке' },
-    codex: { name: 'Codex', about: 'Ваш Codex, по вашей подписке' },
-    openai: { name: 'API OpenAI', about: 'OpenAI, OpenRouter, Ollama, llama.cpp' },
-    anthropic: { name: 'API Anthropic', about: 'Anthropic или Ollama' },
-};
+/** Keeps the language of the interface and gives the settings back; by default on gradus's server. */
+export type SaveLanguage = (language: Language) => Promise<Read>;
 
-/** What the field of the model says while it is empty: the model the provider takes without one, or what to give. */
-const modelPlaceholders: Record<ProviderName, string> = {
-    'claude-code': 'модель Claude Code по умолчанию',
-    codex: 'название модели у OpenAI',
-    openai: 'название модели у провайдера',
-    anthropic: 'название модели у провайдера',
-};
+/** Each language of the interface, named in its own words. */
+const languageNames: Record<Language, string> = { en: 'English', ru: 'Русский' };
 
 /** The address an API is called at with no base URL given: gradus's own, cmd/gradus. */
 const defaultBaseURLs: Partial<Record<ProviderName, string>> = {
@@ -66,10 +60,13 @@ type Saving =
 export function Settings({
     readSettings = getSettings,
     writeSettings = saveSettings,
+    writeLanguage = saveLanguage,
 }: {
     readSettings?: ReadSettings;
     writeSettings?: SaveSettings;
+    writeLanguage?: SaveLanguage;
 }) {
+    const t = useText();
     const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
 
     useEffect(() => {
@@ -86,19 +83,26 @@ export function Settings({
     return (
         <main className="settings">
             <div className="settings-column">
-                <h1 className="settings-title">Настройки</h1>
+                <h1 className="settings-title">{t.settings.title}</h1>
                 {loaded.kind === 'failed' && (
                     <p role="alert" className="settings-note">
-                        Не удалось загрузить настройки. Обновите страницу.
+                        {t.settings.failed}
                     </p>
                 )}
-                {loaded.kind === 'ready' && <ModelCard initial={loaded.settings} writeSettings={writeSettings} />}
+                {loaded.kind === 'ready' && (
+                    <>
+                        <ModelCard initial={loaded.settings} writeSettings={writeSettings} />
+                        <LanguageCard initial={loaded.settings.language} writeLanguage={writeLanguage} />
+                    </>
+                )}
             </div>
         </main>
     );
 }
 
 function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: SaveSettings }) {
+    const t = useText();
+    const tiles = t.settings.tiles;
     const [saved, setSaved] = useState<Read>(initial);
     const [provider, setProvider] = useState<ProviderName>(initial.provider);
     // What the learner typed for each provider, so that another tile and back keeps it.
@@ -110,6 +114,13 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
         >;
     });
     const [saving, setSaving] = useState<Saving>({ kind: 'idle' });
+    // What gradus said of a choice is in the language it was said in: another language chosen since
+    // leaves it unsaid rather than half in each.
+    const { language } = useLanguage();
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the language changed is what clears it
+    useEffect(() => {
+        setSaving((shown) => (shown.kind === 'refused' || shown.kind === 'failed' ? { kind: 'idle' } : shown));
+    }, [language]);
     // One choice is sent at a time, so that the server keeps them in the order the learner made them:
     // a choice made while another is on its way waits, and only the last of those is sent. `kept` is
     // what the server keeps, from every answer; `edited` says the fields changed since the last
@@ -192,21 +203,12 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
         <section aria-labelledby="settings-model" className="settings-card">
             <div className="settings-card-head">
                 <h2 id="settings-model" className="settings-card-title">
-                    Модель
+                    {t.settings.model}
                 </h2>
-                <span role="status" className="settings-saved">
-                    {saving.kind === 'saved' && (
-                        <>
-                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20">
-                                <path d="M4 10.5 L8 14.5 L16 6" />
-                            </svg>
-                            Сохранено
-                        </>
-                    )}
-                </span>
+                <Saved shown={saving.kind === 'saved'} />
             </div>
             <fieldset className="settings-tiles">
-                <legend className="visually-hidden">Через что тьютор зовёт модель</legend>
+                <legend className="visually-hidden">{t.settings.through}</legend>
                 {providers.map((name) => (
                     // The provider's name names its radio; what it is describes it.
                     <label key={name} className={name === provider ? 'settings-tile chosen' : 'settings-tile'}>
@@ -230,12 +232,12 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
             </fieldset>
             <div className="settings-fields">
                 <div className="settings-field">
-                    <label htmlFor="settings-model-name">Модель</label>
+                    <label htmlFor="settings-model-name">{t.settings.modelField}</label>
                     <input
                         id="settings-model-name"
                         className="settings-input"
                         value={drafts[provider].model}
-                        placeholder={modelPlaceholders[provider]}
+                        placeholder={t.settings.placeholders[provider]}
                         spellCheck={false}
                         autoComplete="off"
                         aria-invalid={saving.kind === 'no-model' || undefined}
@@ -245,12 +247,12 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
                     />
                 </div>
                 <div className="settings-field">
-                    <label htmlFor="settings-base-url">Адрес API</label>
+                    <label htmlFor="settings-base-url">{t.settings.baseURL}</label>
                     <input
                         id="settings-base-url"
                         className="settings-input"
                         value={api ? drafts[provider].baseURL : ''}
-                        placeholder={defaultBaseURLs[provider] ?? 'только для API'}
+                        placeholder={defaultBaseURLs[provider] ?? t.settings.apiOnly}
                         disabled={!api}
                         spellCheck={false}
                         autoComplete="off"
@@ -262,23 +264,21 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
             </div>
             {saving.kind === 'no-model' && (
                 <p role="alert" className="settings-problem">
-                    Укажите модель: без неё {tiles[provider].name} не позвать, и выбор не сохранён.
+                    {t.settings.noModel(tiles[provider].name)}
                 </p>
             )}
             {saving.kind === 'refused' && (
                 <p role="alert" className="settings-problem">
-                    Не сохранено: {saving.message}
+                    {t.settings.refused(saving.message)}
                 </p>
             )}
             {saving.kind === 'failed' && (
                 <p role="alert" className="settings-problem">
-                    Не удалось сохранить. Попробуйте ещё раз.
+                    {t.settings.saveFailed}
                 </p>
             )}
             {/* One text, as the board draws it: two would be shaped apart. */}
-            <p className="settings-hint">
-                {`${provider === 'claude-code' ? 'Пусто — модель Claude Code по умолчанию. ' : ''}Новый выбор — со следующего ответа тьютора.`}
-            </p>
+            <p className="settings-hint">{t.settings.hint(provider === 'claude-code')}</p>
             {/* Whether the API kept is called with the key: gradus gives it to the API it started with alone. */}
             {api && provider === saved.provider && (
                 <span className="settings-chip">
@@ -286,10 +286,125 @@ function ModelCard({ initial, writeSettings }: { initial: Read; writeSettings: S
                         <circle cx="7" cy="13" r="3.5" />
                         <path d="M9.5 10.5 L16 4 M13.5 6.5 L15.5 8.5" />
                     </svg>
-                    {saved.key
-                        ? 'Ключ — из переменной GRADUS_API_KEY'
-                        : 'Запросы — без ключа: GRADUS_API_KEY не задана или оставлена API, с которым запущен gradus'}
+                    {saved.key ? t.settings.key : t.settings.noKey}
                 </span>
+            )}
+        </section>
+    );
+}
+
+/** That a card's choice is kept, in the card's head; a region that says it when it comes. */
+function Saved({ shown }: { shown: boolean }) {
+    const t = useText();
+    return (
+        <span role="status" className="settings-saved">
+            {shown && (
+                <>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20">
+                        <path d="M4 10.5 L8 14.5 L16 6" />
+                    </svg>
+                    {t.settings.saved}
+                </>
+            )}
+        </span>
+    );
+}
+
+type Kept = { kind: 'idle' } | { kind: 'saved' } | { kind: 'failed' };
+
+/**
+ * The card of the language of the interface: a choice of the two, each named in its own, the one in
+ * the settings keep chosen, and every screen turned to it should the page be in another — the
+ * settings changed on another page meanwhile. A choice is sent at once and one at a time — one made
+ * while another is on its way waits, the last of them —, and every screen turns to it once the
+ * server has kept it; one the server did not keep leaves the interface as it was, and the card says
+ * so.
+ */
+function LanguageCard({ initial, writeLanguage }: { initial: Language; writeLanguage: SaveLanguage }) {
+    const t = useText();
+    const { language, choose } = useLanguage();
+    const [chosen, setChosen] = useState<Language>(initial);
+    const [saving, setSaving] = useState<Kept>({ kind: 'idle' });
+    // `kept` is the language the server keeps, from every answer.
+    const kept = useRef<Language>(initial);
+    const sending = useRef(false);
+    const waiting = useRef<Language | null>(null);
+    // The page was given in another language than the settings keep now: every screen turns to
+    // theirs, once, as the card comes; a choice made since is the card's own.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card comes
+    useEffect(() => {
+        if (initial !== language) {
+            choose(initial);
+        }
+    }, []);
+
+    const send = (next: Language) => {
+        sending.current = true;
+        setSaving({ kind: 'idle' });
+        const done = (shown: Kept) => {
+            sending.current = false;
+            const after = waiting.current;
+            waiting.current = null;
+            if (after !== null && after !== kept.current) {
+                send(after);
+                return;
+            }
+            setChosen(kept.current);
+            setSaving(after === null || shown.kind === 'saved' ? shown : { kind: 'idle' });
+        };
+        writeLanguage(next).then(
+            (settings) => {
+                kept.current = settings.language;
+                choose(settings.language);
+                done({ kind: 'saved' });
+            },
+            () => done({ kind: 'failed' }),
+        );
+    };
+
+    const pick = (next: Language) => {
+        setChosen(next);
+        if (sending.current) {
+            waiting.current = next;
+            return;
+        }
+        if (next !== kept.current) {
+            send(next);
+        }
+    };
+
+    return (
+        <section aria-labelledby="settings-language" className="settings-card">
+            <div className="settings-card-head">
+                <h2 id="settings-language" className="settings-card-title">
+                    {t.settings.language}
+                </h2>
+                <Saved shown={saving.kind === 'saved'} />
+            </div>
+            <fieldset className="settings-languages">
+                <legend className="visually-hidden">{t.settings.languageLegend}</legend>
+                {languages.map((each) => (
+                    <label
+                        key={each}
+                        lang={each}
+                        className={each === chosen ? 'settings-language chosen' : 'settings-language'}
+                    >
+                        <input
+                            type="radio"
+                            className="settings-language-radio"
+                            name="language"
+                            value={each}
+                            checked={each === chosen}
+                            onChange={() => pick(each)}
+                        />
+                        {languageNames[each]}
+                    </label>
+                ))}
+            </fieldset>
+            {saving.kind === 'failed' && (
+                <p role="alert" className="settings-problem">
+                    {t.settings.languageFailed}
+                </p>
             )}
         </section>
     );

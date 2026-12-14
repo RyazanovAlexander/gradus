@@ -4,9 +4,17 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { examples, Start } from './Start';
+import { LanguageProvider, texts } from './i18n';
+import { Start } from './Start';
 
-const markup = () => renderToStaticMarkup(<Start />);
+const examples = texts.ru.start.examples;
+
+const markup = (language: 'en' | 'ru' = 'ru') =>
+    renderToStaticMarkup(
+        <LanguageProvider initial={language}>
+            <Start />
+        </LanguageProvider>,
+    );
 
 describe('Start', () => {
     it('is a main landmark with the title «Чему хотите научиться?»', () => {
@@ -55,6 +63,16 @@ describe('Start', () => {
         const html = markup();
         expect(html.match(/<button type="button" class="start-example">/g)).toHaveLength(3);
         for (const { label } of examples) {
+            expect(html).toContain(`<span>${label}</span></button>`);
+        }
+    });
+
+    it('is in English, with the examples in English', () => {
+        const html = markup('en');
+        expect(html).toContain('<h1 class="start-title">What do you want to learn?</h1>');
+        expect(html).toContain('placeholder="Describe what you want to learn and why"');
+        expect(html).toContain('aria-label="Start the course"');
+        for (const { label } of texts.en.start.examples) {
             expect(html).toContain(`<span>${label}</span></button>`);
         }
     });

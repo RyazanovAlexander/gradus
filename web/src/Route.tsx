@@ -11,31 +11,13 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Route } from './api';
-import { counts, type Kind, type Look, laneX, measures, paths, STATION, textLeft, tracks } from './graph';
+import { counts, type Kind, type Look, laneX, linkLabel, measures, paths, STATION, textLeft, tracks } from './graph';
+import { useText } from './i18n';
 import { AbilityIcon, CheckIcon, FlagIcon } from './icons';
 import type { GoalInput } from './widget';
 
-/** The words of a node of each kind under its title; a node not begun has none. */
-const said: Record<Kind, string> = {
-    current: 'вы здесь',
-    proven: 'подтверждено делом',
-    judged: 'проверено на глаз',
-    said: 'со слов, не проверено',
-    added: 'добавлен',
-    area: 'крупная тема',
-    ahead: '',
-};
-
 /** The legend of the states, each with its station, checked by reading after proven by a run. */
-const legend = [
-    ['proven', 'подтверждено делом'],
-    ['judged', 'проверено на глаз'],
-    ['said', 'со слов, не проверено'],
-    ['current', 'текущий'],
-    ['ahead', 'не начат'],
-    ['added', 'добавлен по вопросу или пробелу'],
-    ['area', 'крупная тема'],
-] as const;
+const legend = ['proven', 'judged', 'said', 'current', 'ahead', 'added', 'area'] as const;
 
 /** The order the tracks are drawn in: those ahead under the others, the travelled ones on top. */
 const layer: Record<Look, number> = { ahead: 0, added: 1, done: 2 };
@@ -52,6 +34,7 @@ const same = (a: Measured | null, b: Measured) =>
     a.tops.every((top, i) => top === b.tops[i]);
 
 export function RouteSection({ route }: { route: Route }) {
+    const t = useText();
     // At the finish no node is current (DECISIONS.md, entry 34).
     const finished = route.finish !== null;
     const current = finished ? null : (route.lesson?.node ?? null);
@@ -95,18 +78,18 @@ export function RouteSection({ route }: { route: Route }) {
         .sort((a, b) => layer[drawn.links[a]?.look ?? 'ahead'] - layer[drawn.links[b]?.look ?? 'ahead']);
 
     return (
-        <section aria-label="Маршрут курса" className="course-route">
+        <section aria-label={t.route.label} className="course-route">
             <div className="course-route-head">
-                <h2 className="course-route-title">Маршрут</h2>
-                <div className="course-counts">{counts(route.nodes, current)}</div>
+                <h2 className="course-route-title">{t.route.title}</h2>
+                <div className="course-counts">{counts(route.nodes, t.graph.counts, current)}</div>
             </div>
             <div className="course-legend">
-                {legend.map(([kind, text]) => (
+                {legend.map((kind) => (
                     <div key={kind} className="course-legend-item">
                         <svg aria-hidden="true" width="24" height="24" viewBox="-12 -12 24 24">
                             <Station kind={kind} />
                         </svg>
-                        <span>{text}</span>
+                        <span>{t.route.legend[kind]}</span>
                     </div>
                 ))}
             </div>
@@ -119,7 +102,7 @@ export function RouteSection({ route }: { route: Route }) {
                                 <svg
                                     key={`${link.from}-${link.to}`}
                                     role="img"
-                                    aria-label={link.label}
+                                    aria-label={linkLabel(drawn, link, t.graph.link)}
                                     className="course-tracks"
                                     width={left}
                                     height={measured.height}
@@ -145,7 +128,9 @@ export function RouteSection({ route }: { route: Route }) {
                     {drawn.rows.map(({ node, kind }) => (
                         <li key={node.node} className={`course-row course-row-${kind}`}>
                             <span className="course-row-title">{node.title}</span>
-                            {said[kind] !== '' && <span className="course-row-state">{said[kind]}</span>}
+                            {t.route.said[kind] !== '' && (
+                                <span className="course-row-state">{t.route.said[kind]}</span>
+                            )}
                         </li>
                     ))}
                 </ol>
@@ -160,6 +145,7 @@ export function RouteSection({ route }: { route: Route }) {
  * goal, what the learner will be able to do — its abilities, in columns as wide as they fit.
  */
 function Finish({ goal, reached, margin }: { goal: GoalInput | null; reached: boolean; margin: string }) {
+    const t = useText();
     return (
         <div className="course-finish" style={{ margin }}>
             <div className="course-finish-head">
@@ -167,8 +153,8 @@ function Finish({ goal, reached, margin }: { goal: GoalInput | null; reached: bo
                     {reached ? <CheckIcon /> : <FlagIcon />}
                 </span>
                 <span className="course-finish-name">
-                    <h3 className="course-finish-title">Финиш</h3>
-                    {goal !== null && <span className="course-finish-what">что вы будете уметь</span>}
+                    <h3 className="course-finish-title">{t.route.finish}</h3>
+                    {goal !== null && <span className="course-finish-what">{t.route.finishWhat}</span>}
                 </span>
             </div>
             {goal !== null && goal.finish.length > 0 && (

@@ -54,14 +54,15 @@ const frameAncestors = "frame-ancestors 'self'"
 // ideState is the state of the course's IDE as the screen takes it: that of its container —
 // starting, running, crashed —, with the address of the iframe; or, with no container, the
 // image's, as GET /api/environment gives it — Docker missing or refusing, the image not built,
-// building with its step and its output, failed, or built, when a start would start the container.
+// building with its step and its output, failed, or built, when a start would start the container;
+// the name of its step in the language of the interface.
 type ideState struct {
 	image.State
 	Address string `json:"address,omitempty"`
 }
 
-func stateOfIDE(id string, state image.State) ideState {
-	s := ideState{State: state}
+func stateOfIDE(id string, state image.State, lang string) ideState {
+	s := ideState{State: stateIn(state, lang)}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
 		s.Address = idePrefix + id + "/"
@@ -69,18 +70,19 @@ func stateOfIDE(id string, state image.State) ideState {
 	return s
 }
 
-// routeIDE adds what the screen asks of a course's IDE: its state, and its start.
-func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE) {
+// routeIDE adds what the screen asks of a course's IDE: its state, and its start, in the language of
+// the interface, lang.
+func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) {
 	mux.HandleFunc("GET /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if !tu.Store().Has(id) {
 			fail(w, course.ErrNotFound)
 			return
 		}
-		writeJSON(w, http.StatusOK, stateOfIDE(id, ide.State(r.Context(), id)))
+		writeJSON(w, http.StatusOK, stateOfIDE(id, ide.State(r.Context(), id), lang()))
 	})
 	mux.HandleFunc("POST /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
-		startIDE(w, r, tu, ide)
+		startIDE(w, r, tu, ide, lang())
 	})
 }
 
@@ -91,7 +93,7 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE) {
 // —, and the page asks again once it is built; 503 once gradus stops. The body is JSON though it
 // says nothing, as for the request of the next lesson (askLesson): a page of another site cannot
 // send JSON without a preflight.
-func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
+func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, lang string) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
 		return
@@ -117,7 +119,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) 
 	case container.Running:
 		status = http.StatusOK
 	}
-	writeJSON(w, status, stateOfIDE(id, state))
+	writeJSON(w, status, stateOfIDE(id, state, lang))
 }
 
 // watchIDE gives the states of the course's IDE for its stream: the state when the stream comes,
@@ -125,8 +127,8 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) 
 // state not twice, and the latest only, if the stream has not taken the one before. The state is
 // asked outside the stream's own loop: with no container, it asks Docker, which may take its time,
 // and the entries of the journal do not wait for it. It ends with ctx, or by stop, which waits for
-// it.
-func watchIDE(ctx context.Context, ide IDE, id string) (states <-chan ideState, stop func()) {
+// it. The name of a step is in the language lang gives as each state is asked.
+func watchIDE(ctx context.Context, ide IDE, id string, lang func() string) (states <-chan ideState, stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	out := make(chan ideState, 1)
 	changed, unwatch := ide.Watch(id)
@@ -136,7 +138,7 @@ func watchIDE(ctx context.Context, ide IDE, id string) (states <-chan ideState, 
 		defer unwatch()
 		var last []byte
 		for {
-			state := stateOfIDE(id, ide.State(ctx, id))
+			state := stateOfIDE(id, ide.State(ctx, id), lang())
 			if ctx.Err() != nil {
 				return
 			}

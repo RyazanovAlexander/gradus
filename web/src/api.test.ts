@@ -25,6 +25,7 @@ import {
     NotShown,
     ServerError,
     type StreamEvent,
+    saveLanguage,
     saveSettings,
     sendMessage,
     showPath,
@@ -652,8 +653,8 @@ describe('getPaths and showPath', () => {
     });
 });
 
-describe('getSettings and saveSettings', () => {
-    const settings = { provider: 'codex', model: 'gpt-6.2-sol', baseURL: '', key: false };
+describe('getSettings, saveSettings and saveLanguage', () => {
+    const settings = { provider: 'codex', model: 'gpt-6.2-sol', baseURL: '', key: false, language: 'en' };
 
     it('reads the settings', async () => {
         const fetch = answer(200, settings);
@@ -671,6 +672,18 @@ describe('getSettings and saveSettings', () => {
         });
     });
 
+    it('puts the language as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, { ...settings, language: 'ru' });
+        await expect(saveLanguage('ru')).resolves.toEqual({ ...settings, language: 'ru' });
+        expect(fetch).toHaveBeenCalledWith('/api/settings/language', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"language":"ru"}',
+        });
+        answer(400, { error: 'the interface is in en or ru, not "de"' });
+        await expect(saveLanguage('ru')).rejects.toMatchObject({ status: 400 });
+    });
+
     it('fails on a choice refused with the field to blame', async () => {
         answer(400, { error: '-provider codex needs -model NAME', field: 'model' });
         const failure = saveSettings({ provider: 'codex', model: '', baseURL: '' });
@@ -684,6 +697,8 @@ describe('getSettings and saveSettings', () => {
         answer(400, { error: 'the body is not …' });
         await expect(getSettings()).rejects.toBeInstanceOf(ServerError);
         answer(200, { ...settings, provider: 'gemini' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
+        answer(200, { ...settings, language: 'de' });
         await expect(getSettings()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
         answer(200, null);
         await expect(getSettings()).rejects.toMatchObject({ status: 200 });

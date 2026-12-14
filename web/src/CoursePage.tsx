@@ -32,6 +32,7 @@ import {
 } from './api';
 import { finishDate } from './finish';
 import { counts } from './graph';
+import { useText } from './i18n';
 import { BackIcon, CheckIcon, ForwardIcon } from './icons';
 import { chatPath, coursesPath, lessonPath, type Open, openPage } from './paths';
 import { RouteSection } from './Route';
@@ -68,6 +69,7 @@ export function CoursePage({
     ask?: AskLesson;
     go?: Open;
 }) {
+    const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
 
     useEffect(() => {
@@ -98,23 +100,23 @@ export function CoursePage({
                 <div className="course-head">
                     <a className="course-back" href={coursesPath}>
                         <BackIcon />
-                        <span>Мои курсы</span>
+                        <span>{t.course.back}</span>
                     </a>
                     {state.kind === 'ready' && (
                         <>
                             <h1 className="course-title">{state.course.name}</h1>
                             {state.route.goal !== null && (
-                                <div className="course-goal">{`Цель: ${state.route.goal.why}`}</div>
+                                <div className="course-goal">{t.course.goal(state.route.goal.why)}</div>
                             )}
                             <a className="course-chat" href={chatPath(id)}>
-                                Чат с тьютором
+                                {t.course.chat}
                             </a>
                         </>
                     )}
-                    {state.kind === 'missing' && <p className="course-note">Курс не найден.</p>}
+                    {state.kind === 'missing' && <p className="course-note">{t.course.missing}</p>}
                     {state.kind === 'failed' && (
                         <p role="alert" className="course-note">
-                            Не удалось открыть курс. Обновите страницу.
+                            {t.course.failed}
                         </p>
                     )}
                 </div>
@@ -138,19 +140,20 @@ export function CoursePage({
  * goal, and that the course stays open.
  */
 function FinishSection({ finish, goal }: { finish: Reached; goal: GoalInput }) {
+    const t = useText();
     return (
-        <section aria-label="Финиш курса" className="finish-card">
+        <section aria-label={t.course.finishLabel} className="finish-card">
             <div className="finish-head">
                 <div className="finish-reached">
                     <CheckIcon />
-                    <span>{`Финиш достигнут · ${finishDate(finish.at)}`}</span>
+                    <span>{t.course.reached(finishDate(finish.at, t.finish.locale))}</span>
                 </div>
                 <h2 className="finish-title">{goal.why}</h2>
-                <div className="finish-counts">{counts(finish.nodes)}</div>
+                <div className="finish-counts">{counts(finish.nodes, t.graph.counts)}</div>
             </div>
             <div className="finish-columns">
                 <div className="finish-column">
-                    <div className="finish-label">Что вы умеете</div>
+                    <div className="finish-label">{t.course.able}</div>
                     <ul className="finish-abilities">
                         {goal.finish.map((ability, i) => (
                             // biome-ignore lint/suspicious/noArrayIndexKey: the abilities are drawn anew with the goal, and two may be the same
@@ -162,9 +165,7 @@ function FinishSection({ finish, goal }: { finish: Reached; goal: GoalInput }) {
                     <Unproven nodes={finish.nodes} />
                 </div>
             </div>
-            <div className="finish-open">
-                Курс открыт: можно повторять темы или поставить новую цель в чате с тьютором.
-            </div>
+            <div className="finish-open">{t.course.open}</div>
         </section>
     );
 }
@@ -190,6 +191,7 @@ function LessonBlock({
     readRoute: ReadRoute;
     go: Open;
 }) {
+    const t = useText();
     const [failure, setFailure] = useState<string | null>(null);
     // A second press while the ask is on its way asks nothing.
     const busy = useRef(false);
@@ -210,11 +212,7 @@ function LessonBlock({
                 go(lessonPath(id));
                 return;
             }
-            setFailure(
-                error instanceof TutorBusy
-                    ? 'Тьютор ещё отвечает в чате: нажмите, когда он закончит.'
-                    : 'Не удалось попросить урок. Попробуйте ещё раз.',
-            );
+            setFailure(error instanceof TutorBusy ? t.course.busy : t.course.askFailed);
         } finally {
             busy.current = false;
         }
@@ -223,15 +221,15 @@ function LessonBlock({
     const [mark, title, task] =
         lesson !== null
             ? [
-                  'Вы остановились на уроке',
+                  t.course.stoppedAt,
                   route.nodes.find((node) => node.node === lesson.node)?.title ?? lesson.title,
-                  `Задача в работе: ${lesson.title}`,
+                  t.course.inWork(lesson.title),
               ]
             : route.begun
-              ? ['Урок закрыт', 'Следующий урок', 'Тьютор выберет его по маршруту']
-              : ['Вы ещё не начинали', 'Первый урок', 'Тьютор выберет его по маршруту'];
+              ? [t.course.closed, t.course.next, t.course.tutorChooses]
+              : [t.course.notBegun, t.course.first, t.course.tutorChooses];
     return (
-        <section aria-label="Текущий урок" className="course-lesson">
+        <section aria-label={t.course.lessonLabel} className="course-lesson">
             <div className="course-lesson-text">
                 <div className="course-lesson-mark">{mark}</div>
                 <h2 className="course-lesson-title">{title}</h2>
@@ -244,12 +242,12 @@ function LessonBlock({
             </div>
             {lesson !== null ? (
                 <a className="course-continue" href={lessonPath(id)}>
-                    <span>Продолжить урок</span>
+                    <span>{t.course.continue}</span>
                     <ForwardIcon />
                 </a>
             ) : (
                 <button type="button" className="course-continue" onClick={() => void continueLesson()}>
-                    <span>Продолжить урок</span>
+                    <span>{t.course.continue}</span>
                     <ForwardIcon />
                 </button>
             )}

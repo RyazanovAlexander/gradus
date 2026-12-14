@@ -11,6 +11,7 @@ import type { ListedCourse } from './api';
 import { Courses, type ReadCourses } from './Courses';
 import css from './courses.css?raw';
 import { Frame } from './Frame';
+import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -174,5 +175,35 @@ describe('Courses in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+
+    it('is drawn in English on a page given in English, with courses and with none', async () => {
+        inEnglish();
+        const routed = listed[0] as ListedCourse;
+        renderList(async () => [
+            ...listed,
+            { ...routed, id: 'a', current: 'Модель памяти и гонки данных', begun: true },
+            { ...routed, id: 'd', begun: true, finished: new Date(2026, 11, 9, 18, 40).toISOString() },
+        ]);
+        expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).not.toBeNull();
+        const cards = within(await screen.findByRole('list', { name: 'Courses' })).getAllByRole('link');
+        expect(cards.map((card) => card.querySelector('.courses-card-line')?.textContent)).toEqual([
+            'You have not started yet',
+            'The goal is being settled in the chat',
+            'Could not read the course',
+            'You are here: “Модель памяти и гонки данных”',
+            'Finish reached · 9 December',
+        ]);
+        expect(screen.getByRole('link', { name: 'New course' })).not.toBeNull();
+        noRussianWords();
+        cleanup();
+
+        renderList(async () => []);
+        await screen.findByRole('heading', {
+            level: 2,
+            name: 'A course is a conversation with the tutor and a route to your goal',
+        });
+        expect(screen.getByText('The course and its environment run on your machine')).not.toBeNull();
+        noRussianWords();
     });
 });

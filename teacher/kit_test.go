@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 func TestTheKitIsRead(t *testing.T) {
@@ -12,7 +14,7 @@ func TestTheKitIsRead(t *testing.T) {
 		t.Fatalf("the kits: %+v", Kits)
 	}
 	kit := Kits[0]
-	if kit.ID != "go" || kit.Name != "Go" || kit.Purpose == "" || !strings.Contains(kit.Description, ". ") {
+	if kit.ID != "go" || kit.Name != "Go" || kit.Purpose.En == "" || !strings.Contains(kit.Description.En, ". ") || !strings.Contains(kit.Description.Ru, ". ") {
 		t.Errorf("the kit: %+v", kit)
 	}
 	if !bytes.Equal(kit.Picture, rawPicture) || !bytes.Contains(kit.Picture, []byte(">Go</text>")) {
@@ -70,28 +72,42 @@ func TestReadPicture(t *testing.T) {
 }
 
 func TestReadKit(t *testing.T) {
-	good := "id: go-2\nname: Go\npurpose: Язык Go.\ndescription: >-\n  Одно предложение.\n  И второе.\n"
+	const p, d = "purpose:\n  en: p\n  ru: п\n", "description:\n  en: d\n  ru: о\n"
+	good := "id: go-2\nname: Go\npurpose:\n  en: The Go language.\n  ru: Язык Go.\n" +
+		"description:\n  en: >-\n    One sentence.\n    And a second.\n  ru: >-\n    Одно предложение.\n    И второе.\n"
 	kit, err := ReadKit([]byte(good))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Kit{ID: "go-2", Name: "Go", Purpose: "Язык Go.", Description: "Одно предложение. И второе."}); !reflect.DeepEqual(kit, want) {
+	want := Kit{
+		ID:          "go-2",
+		Name:        "Go",
+		Purpose:     language.Words{En: "The Go language.", Ru: "Язык Go."},
+		Description: language.Words{En: "One sentence. And a second.", Ru: "Одно предложение. И второе."},
+	}
+	if !reflect.DeepEqual(kit, want) {
 		t.Errorf("the kit is %+v, want %+v", kit, want)
 	}
 	for name, test := range map[string]struct{ raw, why string }{
-		"unknown field":          {good + "version: 1.27\n", "field version not found"},
-		"no id":                  {"name: Go\npurpose: p\ndescription: d\n", "id is missing or empty"},
-		"empty name":             {"id: go\nname: ''\npurpose: p\ndescription: d\n", "name is missing or empty"},
-		"blank purpose":          {"id: go\nname: Go\npurpose: '  '\ndescription: d\n", "purpose is missing or empty"},
-		"no description":         {"id: go\nname: Go\npurpose: p\n", "description is missing or empty"},
-		"id with a capital":      {"id: Go\nname: Go\npurpose: p\ndescription: d\n", "lowercase Latin letters"},
-		"id with a digit first":  {"id: 1go\nname: Go\npurpose: p\ndescription: d\n", "a letter first"},
-		"id with a hyphen first": {"id: -go\nname: Go\npurpose: p\ndescription: d\n", "a letter first"},
-		"id of Cyrillic":         {"id: го\nname: Go\npurpose: p\ndescription: d\n", "lowercase Latin letters"},
-		"id with a slash":        {"id: go/x\nname: Go\npurpose: p\ndescription: d\n", "lowercase Latin letters"},
-		"name of two lines":      {"id: go\nname: \"Go\\nGo\"\npurpose: p\ndescription: d\n", "name is more than one line"},
-		"purpose of two lines":   {"id: go\nname: Go\npurpose: |\n  p\n  q\ndescription: d\n", "purpose is more than one line"},
-		"a list for a name":      {"id: go\nname: [Go]\npurpose: p\ndescription: d\n", "cannot unmarshal"},
+		"unknown field":            {good + "version: 1.27\n", "field version not found"},
+		"no id":                    {"name: Go\n" + p + d, "id is missing or empty"},
+		"empty name":               {"id: go\nname: ''\n" + p + d, "name is missing or empty"},
+		"blank purpose in English": {"id: go\nname: Go\npurpose:\n  en: '  '\n  ru: п\n" + d, "purpose.en is missing or empty"},
+		"no purpose in Russian":    {"id: go\nname: Go\npurpose:\n  en: p\n" + d, "purpose.ru is missing or empty"},
+		"a purpose of one string":  {"id: go\nname: Go\npurpose: p\n" + d, "cannot unmarshal"},
+		"a purpose in German":      {"id: go\nname: Go\npurpose:\n  en: p\n  ru: п\n  de: p\n" + d, "field de not found"},
+		"no description":           {"id: go\nname: Go\n" + p, "description.en is missing or empty"},
+		"no description in Russian": {
+			"id: go\nname: Go\n" + p + "description:\n  en: d\n", "description.ru is missing or empty",
+		},
+		"id with a capital":      {"id: Go\nname: Go\n" + p + d, "lowercase Latin letters"},
+		"id with a digit first":  {"id: 1go\nname: Go\n" + p + d, "a letter first"},
+		"id with a hyphen first": {"id: -go\nname: Go\n" + p + d, "a letter first"},
+		"id of Cyrillic":         {"id: го\nname: Go\n" + p + d, "lowercase Latin letters"},
+		"id with a slash":        {"id: go/x\nname: Go\n" + p + d, "lowercase Latin letters"},
+		"name of two lines":      {"id: go\nname: \"Go\\nGo\"\n" + p + d, "name is more than one line"},
+		"purpose of two lines":   {"id: go\nname: Go\npurpose:\n  en: p\n  ru: |\n    п\n    р\n" + d, "purpose is more than one line"},
+		"a list for a name":      {"id: go\nname: [Go]\n" + p + d, "cannot unmarshal"},
 		"not yaml":               {"id: [\n", "yaml"},
 		"nothing":                {"", "EOF"},
 		"two documents":          {good + "---\nid: rust\n", "more than one document"},

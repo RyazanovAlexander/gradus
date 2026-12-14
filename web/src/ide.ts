@@ -5,6 +5,7 @@
 // which states the screen takes from an answer of the server, not only from the course's stream.
 // This file holds no look.
 import type { IDEState } from './api';
+import type { Text } from './i18n';
 
 /**
  * What stands in the IDE's place: Docker missing or not answering, the learner's user not in its
@@ -51,9 +52,9 @@ export function comesAlone(state: IDEState): boolean {
     return ['no-docker', 'no-access', 'not-built', 'built', 'failed'].includes(state.state);
 }
 
-/** The step a build is at, as the screen says it: its number, of how many, and its name if it has one. */
-export function stepOf(step: NonNullable<IDEState['step']>): string {
-    const said = `Шаг ${step.n} из ${step.of}`;
+/** The step a build is at, in the words given: its number, of how many, and its name if it has one. */
+export function stepOf(step: NonNullable<IDEState['step']>, say: Text['ide']): string {
+    const said = say.step(step.n, step.of);
     return step.name === '' ? said : `${said}: ${step.name}`;
 }
 
@@ -82,29 +83,28 @@ export function tailOf(output: string[] | undefined): string[] {
 }
 
 /**
- * What a failed build says over what it shows: the step it stopped at and its last lines; or, with
- * no step, that it failed, with its last lines, or with its error alone, or with nothing.
+ * What a failed build says over what it shows, in the words given: the step it stopped at and its
+ * last lines; or, with no step, that it failed, with its last lines, or with its error alone, or with
+ * nothing.
  */
-export function failedOf(state: IDEState): { said: string; lines: string[] } {
+export function failedOf(state: IDEState, say: Text['ide']): { said: string; lines: string[] } {
     const lines = tailOf(state.output);
     if (lines.length === 0) {
         return state.error
-            ? { said: 'Сборка не удалась:', lines: [state.error] }
-            : { said: 'Сборка не удалась.', lines: [] };
+            ? { said: say.buildFailedAt, lines: [state.error] }
+            : { said: say.buildFailedPlain, lines: [] };
     }
-    const where = state.step
-        ? `Сборка остановилась на шаге ${state.step.n} из ${state.step.of}.`
-        : 'Сборка не удалась.';
-    return { said: `${where} Последние строки её вывода:`, lines };
+    const where = state.step ? say.stoppedAt(state.step.n, state.step.of) : say.buildFailedPlain;
+    return { said: `${where} ${say.lastLines}`, lines };
 }
 
 /**
- * What a fallen container says: that it ended, with its exit code; or, with none — it did not start,
- * or code-server never answered —, that it did not start, and what failed.
+ * What a fallen container says, in the words given: that it ended, with its exit code; or, with none —
+ * it did not start, or code-server never answered —, that it did not start, and what failed.
  */
-export function crashedOf(state: IDEState): { said: string; error: string | null } {
+export function crashedOf(state: IDEState, say: Text['ide']): { said: string; error: string | null } {
     if (state.exitCode !== undefined) {
-        return { said: `Контейнер курса неожиданно завершился, код выхода ${state.exitCode}.`, error: null };
+        return { said: say.exited(state.exitCode), error: null };
     }
-    return { said: 'Контейнер курса не запустился.', error: state.error ?? null };
+    return { said: say.notStarted, error: state.error ?? null };
 }

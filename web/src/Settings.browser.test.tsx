@@ -10,7 +10,9 @@ import { page, userEvent } from 'vitest/browser';
 
 import { type Choice, ChoiceRefused, type Settings as Read, ServerError } from './api';
 import { Frame } from './Frame';
-import { type ReadSettings, type SaveSettings, Settings } from './Settings';
+import { LanguageProvider } from './i18n';
+import { inEnglish, noRussianWords } from './languages.setup';
+import { type ReadSettings, type SaveLanguage, type SaveSettings, Settings } from './Settings';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -23,31 +25,33 @@ afterEach(() => {
 const accentColour = 'rgb(242, 184, 102)';
 const surfaceColour = 'rgb(24, 27, 32)';
 
-const claudeCode: Read = { provider: 'claude-code', model: '', baseURL: '', key: false };
+const claudeCode: Read = { provider: 'claude-code', model: '', baseURL: '', key: false, language: 'ru' };
 
 /** A server that keeps whatever it is given, and the choices it was given. */
 function server(start: Read = claudeCode) {
     let kept = start;
     const read: ReadSettings = async () => kept;
     const save = vi.fn<SaveSettings>(async (choice: Choice) => {
-        kept = { ...choice, key: kept.key };
+        kept = { ...choice, key: kept.key, language: kept.language };
         return kept;
     });
     return { read, save };
 }
 
-function renderSettings(read: ReadSettings, save: SaveSettings) {
+function renderSettings(read: ReadSettings, save: SaveSettings, keep: SaveLanguage = vi.fn()) {
     render(
-        <Frame screen={{ kind: 'settings' }}>
-            <Settings readSettings={read} writeSettings={save} />
-        </Frame>,
+        <LanguageProvider>
+            <Frame screen={{ kind: 'settings' }}>
+                <Settings readSettings={read} writeSettings={save} writeLanguage={keep} />
+            </Frame>
+        </LanguageProvider>,
     );
 }
 
 const tile = (name: string) => screen.getByRole('radio', { name });
 const model = () => screen.getByRole('textbox', { name: 'Модель' });
 const baseURL = () => screen.getByRole('textbox', { name: 'Адрес API' });
-const saved = () => screen.getByRole('status');
+const saved = () => within(screen.getByRole('region', { name: 'Модель' })).getByRole('status');
 
 describe('Settings in the browser', () => {
     it('shows the title and the card of the model, a tile for each provider, the one in use chosen', async () => {
@@ -132,6 +136,7 @@ describe('Settings in the browser', () => {
             model: 'qwen3',
             baseURL: 'http://localhost:11434/v1',
             key: false,
+            language: 'ru',
         });
         renderSettings(read, save);
         await screen.findByRole('region', { name: 'Модель' });
@@ -182,7 +187,7 @@ describe('Settings in the browser', () => {
         });
         await waitFor(() => expect(card.textContent).toContain('Ключ — из переменной GRADUS_API_KEY'));
         cleanup();
-        const none = server({ provider: 'openai', model: 'qwen3', baseURL: '', key: false });
+        const none = server({ provider: 'openai', model: 'qwen3', baseURL: '', key: false, language: 'ru' });
         renderSettings(none.read, none.save);
         await screen.findByRole('region', { name: 'Модель' });
         expect(baseURL().getAttribute('placeholder')).toBe('https://api.openai.com/v1');
@@ -219,7 +224,7 @@ describe('Settings in the browser', () => {
         const save = vi.fn<SaveSettings>(
             (choice: Choice) =>
                 new Promise<Read>((resolve) => {
-                    answers.push(() => resolve({ ...choice, key: false }));
+                    answers.push(() => resolve({ ...choice, key: false, language: 'ru' }));
                 }),
         );
         const answer = async () => {
@@ -282,5 +287,131 @@ describe('Settings in the browser', () => {
             'Не удалось загрузить настройки. Обновите страницу.',
         );
         expect(screen.queryByRole('region', { name: 'Модель' })).toBeNull();
+    });
+
+    it('shows the card of the language under the model, the language of the page chosen', async () => {
+        renderSettings(async () => claudeCode, vi.fn());
+        const card = await screen.findByRole('region', { name: 'Язык' });
+        const model = screen.getByRole('region', { name: 'Модель' });
+        expect(model.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(getComputedStyle(card).backgroundColor).toBe(surfaceColour);
+        const group = within(card).getByRole('group', { name: 'Язык интерфейса' });
+        const radios = within(group).getAllByRole('radio') as HTMLInputElement[];
+        expect(radios.map((radio) => [radio.closest('label')?.textContent, radio.closest('label')?.lang])).toEqual([
+            ['English', 'en'],
+            ['Русский', 'ru'],
+        ]);
+        expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
+        const chosen = radios[1]?.closest('label') as HTMLElement;
+        expect(getComputedStyle(chosen).backgroundColor).toBe(accentColour);
+        expect(chosen.getBoundingClientRect().height).toBe(36);
+        expect(within(card).getByRole('status').textContent).toBe('');
+    });
+
+    it('turns every screen to the language chosen once gradus has kept it, and says so', async () => {
+        const keep = vi.fn<SaveLanguage>(async (language) => ({ ...claudeCode, language }));
+        renderSettings(async () => claudeCode, vi.fn(), keep);
+        await userEvent.click(await screen.findByRole('radio', { name: 'English' }));
+        await screen.findByRole('heading', { level: 1, name: 'Settings' });
+        expect(keep.mock.calls).toEqual([['en']]);
+        expect(document.documentElement.lang).toBe('en');
+        const card = screen.getByRole('region', { name: 'Language' });
+        expect(within(card).getByRole('status').textContent).toBe('Saved');
+        expect((screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked).toBe(true);
+        // The rail and the card of the model are in it too, and no Russian word of the interface is left.
+        expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+        const model = screen.getByRole('region', { name: 'Model' });
+        expect(within(model).getByRole('textbox', { name: 'Model' }).getAttribute('placeholder')).toBe(
+            'Claude Code’s default model',
+        );
+        noRussianWords();
+        // The language in use chosen again is not sent.
+        await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+        expect(keep).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the language as it was when gradus could not keep it, and says so', async () => {
+        const keep = vi.fn<SaveLanguage>(async () => {
+            throw new ServerError(500, 'permission denied');
+        });
+        renderSettings(async () => claudeCode, vi.fn(), keep);
+        await userEvent.click(await screen.findByRole('radio', { name: 'English' }));
+        const card = screen.getByRole('region', { name: 'Язык' });
+        expect((await within(card).findByRole('alert')).textContent).toBe(
+            'Не удалось сохранить язык. Попробуйте ещё раз.',
+        );
+        expect((screen.getByRole('radio', { name: 'Русский' }) as HTMLInputElement).checked).toBe(true);
+        expect(document.documentElement.lang).toBe('ru');
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Настройки');
+    });
+
+    it('sends one language at a time, the last chosen while another was on its way after it', async () => {
+        const answers: (() => void)[] = [];
+        const keep = vi.fn<SaveLanguage>(
+            (language) =>
+                new Promise((resolve) => {
+                    answers.push(() => resolve({ ...claudeCode, language }));
+                }),
+        );
+        renderSettings(async () => claudeCode, vi.fn(), keep);
+        await userEvent.click(await screen.findByRole('radio', { name: 'English' }));
+        await userEvent.click(screen.getByRole('radio', { name: 'Русский' }));
+        await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+        expect(keep).toHaveBeenCalledTimes(1);
+        answers.shift()?.();
+        // English kept, and English the last chosen: nothing more is sent.
+        await screen.findByRole('heading', { level: 1, name: 'Settings' });
+        expect(keep).toHaveBeenCalledTimes(1);
+        await userEvent.click(screen.getByRole('radio', { name: 'Русский' }));
+        await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+        await userEvent.click(screen.getByRole('radio', { name: 'Русский' }));
+        answers.shift()?.();
+        await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+        expect(keep.mock.calls).toEqual([['en'], ['ru']]);
+        answers.shift()?.();
+        await screen.findByRole('heading', { level: 1, name: 'Настройки' });
+        expect((screen.getByRole('radio', { name: 'Русский' }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('is drawn in English on a page given in English', async () => {
+        inEnglish();
+        renderSettings(async () => ({ ...claudeCode, provider: 'openai', model: 'qwen3', language: 'en' }), vi.fn());
+        const card = await screen.findByRole('region', { name: 'Model' });
+        expect(within(card).getByRole('group', { name: 'What the tutor calls the model through' })).not.toBeNull();
+        expect(card.textContent).toContain('OpenAI API');
+        expect(card.textContent).toContain('A new choice applies from the tutor’s next answer.');
+        expect(card.textContent).toContain(
+            'Requests go without a key: GRADUS_API_KEY is not set, or is kept for the API gradus started with',
+        );
+        expect((screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked).toBe(true);
+        noRussianWords();
+    });
+
+    it('turns every screen to the language the settings keep, should the page be given in another', async () => {
+        const keep = vi.fn<SaveLanguage>(() => new Promise(() => {}));
+        renderSettings(async () => ({ ...claudeCode, language: 'en' }), vi.fn(), keep);
+        await screen.findByRole('heading', { level: 1, name: 'Settings' });
+        expect((screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked).toBe(true);
+        expect(document.documentElement.lang).toBe('en');
+        // Russian, chosen then, is sent: it is not the language kept.
+        await userEvent.click(screen.getByRole('radio', { name: 'Русский' }));
+        expect(keep.mock.calls).toEqual([['ru']]);
+    });
+
+    it('leaves unsaid what gradus refused once another language is chosen', async () => {
+        const refuse = vi.fn<SaveSettings>(async () => {
+            throw new ChoiceRefused('Codex нужна модель: её название у OpenAI.', 'model');
+        });
+        const keep = vi.fn<SaveLanguage>(async (language) => ({ ...claudeCode, language }));
+        renderSettings(async () => claudeCode, refuse, keep);
+        await userEvent.fill(await screen.findByRole('textbox', { name: 'Модель' }), 'x');
+        await userEvent.tab();
+        const model = screen.getByRole('region', { name: 'Модель' });
+        expect((await within(model).findByRole('alert')).textContent).toBe(
+            'Не сохранено: Codex нужна модель: её название у OpenAI.',
+        );
+        await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+        await screen.findByRole('heading', { level: 1, name: 'Settings' });
+        expect(within(screen.getByRole('region', { name: 'Model' })).queryByRole('alert')).toBeNull();
     });
 });

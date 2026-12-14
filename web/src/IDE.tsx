@@ -14,6 +14,7 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 
 import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
+import { type Text, useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
 import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, tailOf, viewOf } from './ide';
 
@@ -23,17 +24,17 @@ export type StartIDE = (id: string) => Promise<Started>;
 /** Builds the image of the courses' containers; by default on gradus's server. */
 export type BuildEnvironment = () => Promise<Started>;
 
-/** The hosts the build of the image downloads from, by what each gives (DECISIONS.md, entry 35). */
-const HOSTS: [string, string][] = [
+/**
+ * The hosts the build of the image downloads from, by what each gives (DECISIONS.md, entry 35), what
+ * each gives in the words given.
+ */
+const hostsOf = (t: Text): [string, string][] => [
     ['code-server', 'registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com'],
     ['Go', 'go.dev, dl.google.com'],
     ['gopls', 'proxy.golang.org, storage.googleapis.com, sum.golang.org'],
-    ['Расширение Go', 'open-vsx.org, openvsx.eclipsecontent.org'],
+    [t.ide.goExtension, 'open-vsx.org, openvsx.eclipsecontent.org'],
     ['gcc', 'snapshot.debian.org'],
 ];
-
-const START_FAILED = 'Не удалось запустить IDE. Попробуйте ещё раз.';
-const BUILD_FAILED = 'Не удалось начать сборку. Попробуйте ещё раз.';
 
 /** The path a show waits to open once the IDE runs, which a card of its state names. */
 const Waiting = createContext<string | null>(null);
@@ -71,6 +72,7 @@ function Area({
     start?: StartIDE;
     build?: BuildEnvironment;
 }) {
+    const t = useText();
     // The state shown: the stream's, or an answer's that came after it.
     const [shown, setShown] = useState<IDEState | null>(state);
     useEffect(() => {
@@ -109,8 +111,8 @@ function Area({
             pressed.current = false;
         }
     };
-    const startContainer = press(() => start(id), START_FAILED);
-    const buildImage = press(build, BUILD_FAILED);
+    const startContainer = press(() => start(id), t.ide.startFailed);
+    const buildImage = press(build, t.ide.buildFailed);
 
     // Once each time the image is built — the screen came with it so, or a build ended —, whatever
     // the learner pressed meanwhile.
@@ -122,17 +124,17 @@ function Area({
         }
         if (!asked.current) {
             asked.current = true;
-            void act(() => start(id), START_FAILED, 'starting');
+            void act(() => start(id), t.ide.startFailed, 'starting');
         }
-    }, [shown, act, start, id]);
+    }, [shown, act, start, id, t]);
 
     if (view === 'unknown' || shown === null) {
-        return <section aria-label="IDE урока" className="ide" />;
+        return <section aria-label={t.ide.label} className="ide" />;
     }
     if (view === 'running' && shown.address) {
         return (
-            <section aria-label="IDE урока" className="ide ide-running">
-                <iframe key={shown.address} className="ide-frame" title="IDE урока" src={shown.address} />
+            <section aria-label={t.ide.label} className="ide ide-running">
+                <iframe key={shown.address} className="ide-frame" title={t.ide.label} src={shown.address} />
             </section>
         );
     }
@@ -149,64 +151,47 @@ function Area({
     switch (view) {
         case 'no-docker':
             return (
-                <Card icon={<EnvironmentWarningIcon />} title="Нужен Docker">
-                    <p className="ide-text">
-                        IDE урока и проверки тьютора работают в контейнере курса, а контейнер запускает Docker. gradus
-                        не нашёл Docker на этой машине, или его служба не отвечает.
-                    </p>
-                    <p className="ide-text">
-                        Установите Docker и запустите его службу. Работает ли он, покажет команда в терминале:
-                    </p>
+                <Card icon={<EnvironmentWarningIcon />} title={t.ide.noDocker}>
+                    <p className="ide-text">{t.ide.noDockerText}</p>
+                    <p className="ide-text">{t.ide.noDockerDo}</p>
                     <code className="ide-command">docker info</code>
-                    {action('Проверить снова', () => void startContainer())}
+                    {action(t.ide.checkAgain, () => void startContainer())}
                     {failed}
-                    <p className="ide-note">Чат с тьютором работает и без IDE.</p>
+                    <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
         case 'no-access':
             return (
-                <Card icon={<EnvironmentWarningIcon />} title="Нет доступа к Docker">
+                <Card icon={<EnvironmentWarningIcon />} title={t.ide.noAccess}>
                     <p className="ide-text">
-                        Docker на этой машине есть, но gradus не может к нему обратиться: ваш пользователь не в группе{' '}
-                        <span className="ide-word">docker</span>.
+                        {t.ide.noAccessText} <span className="ide-word">docker</span>.
                     </p>
-                    <p className="ide-text">
-                        Добавьте себя в группу, войдите в систему заново и снова запустите gradus:
-                    </p>
+                    <p className="ide-text">{t.ide.noAccessDo}</p>
                     <code className="ide-command">sudo usermod -aG docker $USER</code>
-                    <p className="ide-note">
-                        Группа docker даёт права администратора на этой машине — так у любого пользователя Docker.
-                    </p>
-                    {action('Проверить снова', () => void startContainer())}
+                    <p className="ide-note">{t.ide.noAccessNote}</p>
+                    {action(t.ide.checkAgain, () => void startContainer())}
                     {failed}
-                    <p className="ide-note">Чат с тьютором работает и без IDE.</p>
+                    <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
         case 'not-built':
             return (
-                <Card icon={<EnvironmentImageIcon />} title="Соберите среду курса">
-                    <p className="ide-text">
-                        Среда курса — контейнер с IDE и инструментами Go: code-server, Go, gopls и gcc для детектора
-                        гонок. В нём вы пишете код урока, и в нём тьютор запускает проверки. Пока идёт курс, у
-                        контейнера нет сети, а из ваших файлов он видит только папку с кодом курса.
-                    </p>
+                <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
+                    <p className="ide-text">{t.ide.notBuiltText}</p>
                     <dl className="ide-facts">
-                        <dt>Сборка</dt>
-                        <dd>
-                            один раз на этой машине, для всех курсов; заново — когда новая версия gradus меняет состав
-                            среды
-                        </dd>
-                        <dt>Время</dt>
-                        <dd>1–2 минуты при быстрой сети</dd>
-                        <dt>Загрузка</dt>
-                        <dd>около 600 МБ</dd>
-                        <dt>На диске</dt>
-                        <dd>около 2,3 ГБ</dd>
+                        <dt>{t.ide.facts.build}</dt>
+                        <dd>{t.ide.facts.buildValue}</dd>
+                        <dt>{t.ide.facts.time}</dt>
+                        <dd>{t.ide.facts.timeValue}</dd>
+                        <dt>{t.ide.facts.download}</dt>
+                        <dd>{t.ide.facts.downloadValue}</dd>
+                        <dt>{t.ide.facts.disk}</dt>
+                        <dd>{t.ide.facts.diskValue}</dd>
                     </dl>
                     <div className="ide-hosts">
-                        <div className="ide-hosts-title">Откуда скачивается</div>
+                        <div className="ide-hosts-title">{t.ide.hosts}</div>
                         <dl className="ide-hosts-list">
-                            {HOSTS.map(([what, hosts]) => (
+                            {hostsOf(t).map(([what, hosts]) => (
                                 <Fragment key={what}>
                                     <dt>{what}</dt>
                                     <dd>{hosts}</dd>
@@ -214,55 +199,43 @@ function Area({
                             ))}
                         </dl>
                     </div>
-                    <p className="ide-note">
-                        Всё — точных версий и проверяется по контрольным суммам и подписям. Скачиваются только
-                        программы, ваши данные никуда не уходят.
-                    </p>
-                    {action('Собрать среду', () => void buildImage())}
+                    <p className="ide-note">{t.ide.hostsNote}</p>
+                    {action(t.ide.build, () => void buildImage())}
                     {failed}
-                    <p className="ide-note">Пока среда собирается, чат и карточка урока работают.</p>
+                    <p className="ide-note">{t.ide.buildingNote}</p>
                 </Card>
             );
         case 'building':
             return (
-                <Card icon={<EnvironmentImageIcon />} title="Среда собирается">
+                <Card icon={<EnvironmentImageIcon />} title={t.ide.building}>
                     <Progress state={shown} />
                     <Output lines={tailOf(shown.output)} />
-                    <p className="ide-note">
-                        Сборка идёт один раз. Пока она идёт, можно читать урок и спрашивать тьютора в чате; IDE
-                        откроется сама, когда среда будет готова.
-                    </p>
+                    <p className="ide-note">{t.ide.buildingText}</p>
                 </Card>
             );
         case 'failed': {
-            const { said, lines } = failedOf(shown);
+            const { said, lines } = failedOf(shown, t.ide);
             return (
-                <Card icon={<EnvironmentWarningIcon />} title="Среда не собралась" fault>
+                <Card icon={<EnvironmentWarningIcon />} title={t.ide.failed} fault>
                     <p className="ide-text">{said}</p>
                     <Output lines={lines} />
-                    <p className="ide-text">
-                        Чаще всего причина в сети: один из адресов не ответил. Шаги, которые уже прошли, Docker
-                        сохранил, и новая сборка начнётся с того, на котором эта остановилась.
-                    </p>
-                    {action('Собрать снова', () => void buildImage())}
+                    <p className="ide-text">{t.ide.failedText}</p>
+                    {action(t.ide.buildAgain, () => void buildImage())}
                     {failed}
-                    <p className="ide-note">Чат с тьютором работает и без IDE.</p>
+                    <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
         }
         case 'crashed': {
-            const { said, error } = crashedOf(shown);
+            const { said, error } = crashedOf(shown, t.ide);
             return (
-                <Card icon={<EnvironmentWarningIcon />} title="IDE остановилась" fault>
+                <Card icon={<EnvironmentWarningIcon />} title={t.ide.fallen} fault>
                     <p className="ide-text">{said}</p>
                     {error !== null && <Output lines={[error]} label={null} />}
-                    <p className="ide-text">
-                        Код урока цел: сохранённые файлы лежат в папке курса. Правки, не сохранённые в открытых
-                        вкладках, могли пропасть.
-                    </p>
-                    {action('Перезапустить', () => void startContainer())}
+                    <p className="ide-text">{t.ide.fallenText}</p>
+                    {action(t.ide.restart, () => void startContainer())}
                     {failed}
-                    <p className="ide-note">Чат с тьютором работает и без IDE.</p>
+                    <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
         }
@@ -271,18 +244,16 @@ function Area({
             // start that failed — gradus stopping, the server not reached — is asked for again by the
             // learner: no state will come that asks for it.
             return (
-                <Card icon={<EnvironmentStartingIcon />} title="IDE запускается">
-                    <p className="ide-text">
-                        Запускаем контейнер курса и code-server в нём. Обычно это несколько секунд.
-                    </p>
+                <Card icon={<EnvironmentStartingIcon />} title={t.ide.starting}>
+                    <p className="ide-text">{t.ide.startingText}</p>
                     {failed}
-                    {failed && action('Попробовать снова', () => void startContainer())}
+                    {failed && action(t.ide.tryAgain, () => void startContainer())}
                 </Card>
             );
     }
 }
 
-/** A card of a state in the IDE's place: its mark, «Среда курса» over its heading, and what it says. */
+/** A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what it says. */
 function Card({
     icon,
     title,
@@ -294,13 +265,14 @@ function Card({
     fault?: boolean;
     children: ReactNode;
 }) {
+    const t = useText();
     return (
-        <section aria-label="IDE урока" className="ide">
+        <section aria-label={t.ide.label} className="ide">
             <div className={fault ? 'ide-card ide-card-fault' : 'ide-card'}>
                 <div className="ide-head">
                     {icon}
                     <div className="ide-names">
-                        <div className="ide-label">Среда курса</div>
+                        <div className="ide-label">{t.ide.environment}</div>
                         <h2 className="ide-title">{title}</h2>
                     </div>
                 </div>
@@ -313,31 +285,33 @@ function Card({
 
 /** That the file the learner asked to show opens once the IDE runs: its name, the last of its path. */
 function WaitingLine() {
+    const t = useText();
     const waiting = useContext(Waiting);
     if (waiting === null) {
         return null;
     }
     return (
         <p className="ide-note ide-waiting">
-            Откроется <code className="ide-word">{waiting.slice(waiting.lastIndexOf('/') + 1)}</code>
+            {t.ide.opens} <code className="ide-word">{waiting.slice(waiting.lastIndexOf('/') + 1)}</code>
         </p>
     );
 }
 
 /** The step a build is at, how long it has run, and a bar of the steps it has done. */
 function Progress({ state }: { state: IDEState }) {
+    const t = useText();
     const now = useNow();
     const done = doneOf(state.step);
     const began = state.startedAt === undefined ? Number.NaN : Date.parse(state.startedAt);
     return (
         <div className="ide-progress">
             <div className="ide-step">
-                <span className="ide-step-name">{state.step ? stepOf(state.step) : 'Сборка началась'}</span>
+                <span className="ide-step-name">{state.step ? stepOf(state.step, t.ide) : t.ide.began}</span>
                 {!Number.isNaN(began) && <span className="ide-elapsed">{elapsedOf(now - began)}</span>}
             </div>
             <div
                 role="progressbar"
-                aria-label="Сборка среды"
+                aria-label={t.ide.progress}
                 aria-valuemin={0}
                 aria-valuemax={done?.of ?? 1}
                 aria-valuenow={done?.done ?? 0}
@@ -360,7 +334,8 @@ function useNow(): number {
 }
 
 /** Lines of a build's output, or what failed, in monospace, wrapped; under a label, unless it is null. */
-function Output({ lines, label = 'Вывод сборки' }: { lines: string[]; label?: string | null }) {
+function Output({ lines, label }: { lines: string[]; label?: string | null }) {
+    const t = useText();
     if (lines.length === 0) {
         return null;
     }
@@ -379,7 +354,7 @@ function Output({ lines, label = 'Вывод сборки' }: { lines: string[];
     }
     return (
         <div className="ide-output-block">
-            <div className="ide-output-label">{label}</div>
+            <div className="ide-output-label">{label ?? t.ide.output}</div>
             {box}
         </div>
     );

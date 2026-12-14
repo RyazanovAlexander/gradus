@@ -1745,14 +1745,16 @@ export async function fakeDocker() {
 /**
  * gradus as the comparison runs it: its model the tutor of tutor.mjs, its Docker the fake one of
  * FAKE_DOCKER, first on its PATH, and its courses in a folder of its own, which is removed when it
- * is stopped, so that no course of the learner's is touched. `restart` stops it and starts it again
- * on the same port and courses, its Docker in the mode given: what it kept in memory of the courses'
- * containers and of the build is gone.
+ * is stopped, so that no course of the learner's is touched; the interface in Russian, the language
+ * the mockup was drawn in, by the settings of that folder (DECISIONS.md, entry 24). `restart` stops
+ * it and starts it again on the same port and courses, its Docker in the mode given: what it kept in
+ * memory of the courses' containers and of the build is gone.
  */
 export async function serveGradus(binary) {
     const tutor = await serveTutor();
     const docker = await fakeDocker();
     const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+    await fs.writeFile(path.join(courses, 'settings.json'), `${JSON.stringify({ language: 'ru' })}\n`, { mode: 0o600 });
     const stop = async () => {
         await tutor.close();
         await docker.close();

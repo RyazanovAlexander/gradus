@@ -6,13 +6,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { Frame } from './Frame';
+import { type Language, LanguageProvider } from './i18n';
 import type { Screen } from './paths';
 
-const markup = (screen: Screen = { kind: 'start' }) =>
+const markup = (screen: Screen = { kind: 'start' }, language: Language = 'ru') =>
     renderToStaticMarkup(
-        <Frame screen={screen}>
-            <main>экран</main>
-        </Frame>,
+        <LanguageProvider initial={language}>
+            <Frame screen={screen}>
+                <main>экран</main>
+            </Frame>
+        </LanguageProvider>,
     );
 
 /** The opening tag of the element with this name. */
@@ -86,6 +89,15 @@ describe('Frame', () => {
         expect(on).toContain('rail-button active');
         expect(named(markup({ kind: 'settings' }), 'a', 'Наборы')).not.toContain('rail-button active');
         expect(named(markup({ kind: 'kits' }), 'a', 'Настройки')).not.toContain('rail-button active');
+    });
+
+    it('names the rail in English', () => {
+        const html = markup({ kind: 'kits' }, 'en');
+        expect(named(html, 'nav', 'Sections')).toContain('class="rail"');
+        expect(named(html, 'button', 'Open the panel')).toContain('aria-expanded="false"');
+        expect(named(html, 'a', 'My courses')).toContain('href="/courses"');
+        expect(named(html, 'a', 'Kits')).toContain('aria-current="page"');
+        expect(named(html, 'a', 'Settings')).toContain('href="/settings"');
     });
 
     it('hides every icon from a screen reader', () => {

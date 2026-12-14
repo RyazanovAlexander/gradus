@@ -30,7 +30,11 @@ pedagogy").
 The sources of the claude.ai Design canvas
 [gradus — макет интерфейса](https://claude.ai/artifact/3k4sTe8Tnks9zBW3FxWhCy),
 its 20th version, `1796595870-0886`, as published on 2026-12-06. The canvas is
-private to the owner. The interface text is in Russian. The data is synthetic:
+private to the owner. The interface text is in Russian: gradus is in English
+with no language chosen and in Russian once the learner chooses it
+(DECISIONS.md, entry 24), and the boards draw it in Russian, the comparison of
+the screens running its gradus in Russian; the English words have no board,
+the owner reads them in the review. The data is synthetic:
 the courses, the learner's answers, the lesson and its code are made up.
 
 | File | Its board on the canvas | What it draws |
@@ -50,7 +54,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
-| `Settings.dc.html` | Настройки: модель | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL |
+| `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
 | `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
@@ -886,8 +890,8 @@ Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
 the bottom left, the settings of the application — the language, the theme
 and the model. Of three looks drawn in Claude Artifacts, the owner chose the
 cards of a kit's page; of two icons, the gear (DECISIONS.md, entries 25 and
-27). The page holds the model; the language and the theme come to it by
-tasks of their own.
+27). The page holds the model and, since the same day, the language of the
+interface (entry 24); the theme comes to it by a task of its own.
 
 - The title «Настройки», and the card «Модель» in the column and the colours
   of a kit's page.
@@ -915,9 +919,15 @@ tasks of their own.
   and what gradus said; one it cannot keep: «Не удалось сохранить.
   Попробуйте ещё раз.»; settings that cannot be read: «Не удалось загрузить
   настройки. Обновите страницу.» No board draws these.
+- Under the card of the model, the card «Язык», of its look: «English» and
+  «Русский», each in its own words, two segments in a frame of the page's
+  colour, the one in use filled with amber, its words dark and bold. A choice
+  is kept at once, the head of the card saying «Сохранено», and every screen
+  turns to it; one gradus cannot keep: «Не удалось сохранить язык.
+  Попробуйте ещё раз.», the language as it was.
 
 The board draws Claude Code chosen with no model, as a gradus started with
-no flag has it. The comparison of the screens: the page, the tooltip of
+no flag has it, and Russian chosen, the language the boards are drawn in. The comparison of the screens: the page, the tooltip of
 «Настройки» and the panel open, with no departure.
 
 ### The look

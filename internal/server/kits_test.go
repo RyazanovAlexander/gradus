@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/teacher"
 	"github.com/RyazanovAlexander/gradus/web"
 )
@@ -21,9 +22,38 @@ const jsonType = "application/json; charset=utf-8"
 
 func TestTheKitsAreTheirTiles(t *testing.T) {
 	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
-	want := `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose + `"}]` + "\n"
+	want := `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.En + `"}]` + "\n"
 	if string(body) != want {
 		t.Errorf("the tiles are %s, want %s", body, want)
+	}
+	body = served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
+	want = `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.Ru + `"}]` + "\n"
+	if string(body) != want {
+		t.Errorf("the tiles in Russian are %s, want %s", body, want)
+	}
+}
+
+func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
+	body := served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
+	var page struct {
+		Purpose, Description string
+		Steps                []struct{ Name string }
+	}
+	if err := json.Unmarshal(body, &page); err != nil {
+		t.Fatal(err)
+	}
+	kit := teacher.Kits[0]
+	if page.Purpose != kit.Purpose.Ru || page.Description != kit.Description.Ru {
+		t.Errorf("the kit is %+v, want %+v and %+v", page, kit.Purpose, kit.Description)
+	}
+	steps, err := image.LayeredSteps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, step := range steps {
+		if page.Steps[i].Name != step.Name {
+			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i].Name, step.Name)
+		}
 	}
 }
 
@@ -42,11 +72,11 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	kit := teacher.Kits[0]
-	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose || page.Description != kit.Description {
+	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
 	}
-	// The steps, the versions among them, and their layers are the Dockerfile's, read from it: no
-	// second list.
+	// The steps, the versions among them, and their layers are the Dockerfile's, read from it, the
+	// names in English: no second list.
 	steps, err := image.LayeredSteps()
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +85,7 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 		t.Fatalf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
 	}
 	for i, step := range steps {
-		if page.Steps[i].Name != step.Name || page.Steps[i].Layer != step.Layer {
+		if page.Steps[i].Name != image.StepIn(step.Name, language.English) || page.Steps[i].Layer != step.Layer {
 			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i], step)
 		}
 	}
