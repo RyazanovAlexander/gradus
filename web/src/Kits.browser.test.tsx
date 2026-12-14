@@ -77,11 +77,12 @@ describe('Kits in the browser', () => {
         const other: KitTile = { id: 'rust-1', name: 'Rust', purpose: 'Курсы по Rust.' };
         renderKits(async () => [tile, other]);
         expect(screen.getByRole('heading', { level: 1, name: 'Наборы' }).checkVisibility()).toBe(true);
-        expect(
-            screen.getByText(
-                'Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.',
-            ),
-        ).toBeTruthy();
+        const line = screen.getByText(
+            'Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.',
+        );
+        // One line, the column's whole width: neither cut nor wrapped.
+        expect(line.getBoundingClientRect().height).toBe(Number.parseFloat(getComputedStyle(line).lineHeight));
+        expect(line.scrollWidth).toBe(line.clientWidth);
         const list = await screen.findByRole('list', { name: 'Наборы' });
         const tiles = within(list).getAllByRole('link');
         expect(tiles.map((each) => each.getAttribute('href'))).toEqual(['/kits/go', '/kits/rust-1']);

@@ -51,8 +51,19 @@
     font-weight: 500;
 }
 
+/*
+ * What a kit is: one line, neither cut nor wrapped, by the owner's remark of 2026-12-14. It is wider
+ * than the column of the tiles, so it may reach past the column's right edge to the page's: as wide
+ * as its words, at most from the column's left edge to the right of the page's padding. Only a
+ * window narrower than that wraps it.
+ */
+.kits {
+    container-type: inline-size;
+}
+
 .kits-line {
-    max-width: 640px;
+    width: max-content;
+    max-width: min(100cqw, calc(50cqw + 520px));
     color: var(--text-secondary);
 }
 

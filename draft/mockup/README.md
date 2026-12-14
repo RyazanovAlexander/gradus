@@ -761,7 +761,10 @@ launches nothing. Neither board has a button.
 **«Наборы»**, `Kits.dc.html`, at `/kits`. «Наборы» is lit on the rail and in
 the panel, as «Мои курсы» is on the list of courses. The title, a line that
 says what a kit is — «Набор — готовая среда для предмета: инструменты, IDE и
-настройки тьютора. Курс под вашу цель тьютор строит поверх набора» — and the
+настройки тьютора. Курс под вашу цель тьютор строит поверх набора», on one
+line, neither cut nor wrapped, by the owner's remark of 2026-12-14: wider than
+the column of the tiles, it reaches past its right edge as far as the page's,
+and only a window narrower than that wraps it —, and the
 kits as tiles. There is one, «Go»: its picture over it — the word «Go»,
 bold, in the blue of the language, `#00ADD8`, which the owner chose on
 2026-12-13 in place of the id, `go`, large, drawn first (entry 36) —, its
