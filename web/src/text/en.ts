@@ -25,8 +25,7 @@ export const en = {
         examples: [
             {
                 label: 'Concurrency in Go',
-                request:
-                    'Make me a course on concurrency in Go, from the basics to an advanced level. I need it for an interview for a Staff Golang position.',
+                request: 'Make me a course on concurrency in Go, from the basics to an advanced level.',
             },
             {
                 label: 'Go from scratch: write your own HTTP service',

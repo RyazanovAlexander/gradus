@@ -56,8 +56,7 @@ course's finish, written down, what the learner will be able to do (entry
 29). The goal is what the route leads to.
 
 The first subject is concurrency in Go, and the first goal the owner's: from
-the basics to an advanced level, to pass an interview for Staff Golang. The
-owner is the first learner. The design must not be specific to Go or to
+the basics to an advanced level. The owner is the first learner. The design must not be specific to Go or to
 code: the same engine should later teach other subjects.
 
 ## Principles

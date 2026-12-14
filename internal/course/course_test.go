@@ -29,11 +29,11 @@ func TestARequestCreatesACourseWithItsJournal(t *testing.T) {
 	s.now = func() time.Time { return time.Date(2026, 12, 8, 15, 30, 12, 0, time.Local) }
 	s.tail = func() string { return "k7f2" }
 
-	course, err := s.Create("  Конкурентность в Go к собеседованию  \n")
+	course, err := s.Create("  Конкурентность в Go с нуля  \n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if course.ID != "2026-12-08-153012-k7f2" || course.Name != "Конкурентность в Go к собеседованию" || course.Created.IsZero() {
+	if course.ID != "2026-12-08-153012-k7f2" || course.Name != "Конкурентность в Go с нуля" || course.Created.IsZero() {
 		t.Fatalf("Create returned %+v", course)
 	}
 

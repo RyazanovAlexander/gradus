@@ -42,7 +42,7 @@ const several = { title: 'Что вы уже применяли?', options: ['Mu
 const free = { title: 'Расскажите о последней гонке, которую вы нашли' };
 const goal = (subject: string) => ({
     subject,
-    why: 'Пройти собеседование на позицию Staff Golang',
+    why: 'Уверенно писать конкурентный код на Go',
     term: 'Месяц',
     finish: ['Нахожу гонку, дедлок и утечку горутин в чужом коде'],
 });

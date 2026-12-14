@@ -103,7 +103,7 @@ func (c *longCourse) run(name string, output string) string {
 }
 
 func (c *longCourse) draft(subject string) int64 {
-	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Собеседование Staff", "term": "Три месяца",
+	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Писать конкурентный код", "term": "Три месяца",
 		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}}, "The draft is shown.")
 }
 

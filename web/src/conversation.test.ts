@@ -200,7 +200,12 @@ describe('reduce', () => {
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы', 'context'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond', 'errgroup'], multiple: true };
-const goal = (subject: string) => ({ subject, why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] });
+const goal = (subject: string) => ({
+    subject,
+    why: 'Писать конкурентный код',
+    term: 'Месяц',
+    finish: ['Нахожу гонку'],
+});
 
 /** A call of a tool numbered seq in the call, and its result: the model's entry and gradus's. */
 const tool = (seq: number, call: number, name: string, input: unknown, failed = false): StreamEvent[] => [
@@ -867,7 +872,7 @@ describe('a check of a lesson', () => {
 });
 
 describe('the finish', () => {
-    const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+    const goal = { subject: 'Go', why: 'Писать конкурентный код', term: 'Месяц', finish: ['Нахожу гонку'] };
     const tool = (seq: number, call: number, name: string, input: unknown): StreamEvent[] => [
         entry(seq, 'call.tool', { call, name, input }, 'model'),
         entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),

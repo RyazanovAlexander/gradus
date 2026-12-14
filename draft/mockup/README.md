@@ -246,9 +246,7 @@ The rail, and in the centre of the page:
   (entry 28 of [docs/DECISIONS.md](../../docs/DECISIONS.md));
 - three examples: «Конкурентность в Go», «Go с нуля: написать свой
   HTTP-сервис», «Профилирование и ускорение кода на Go». A click puts the
-  full text of the request in the field. The first was «Конкурентность в Go
-  для собеседования на Staff» until the owner shortened it on 2026-12-14;
-  its request still names the interview.
+  full text of the request in the field.
 
 ### «Мои курсы», with no course — `Courses.dc.html`
 
@@ -332,7 +330,7 @@ in the stream of the chat:
   goal can change during the course, as the route does.
 
 Over the field are two ready replies: «Хватит вопросов, давайте задачу» and
-«Указать срок собеседования».
+«Указать срок».
 
 In gradus the widgets are primitives the model fills in, the ready replies
 among them, and the model's turn is what offers them: entry 29 of
@@ -758,12 +756,12 @@ track to it from «Проектирование под ограничения»,
 amber. Under the graph, the card of the finish:
 
 - a check and «Финиш достигнут · 9 декабря 2026», in amber;
-- the heading, the finish of the goal: «Готов к собеседованию на Staff»;
+- the heading, the finish of the goal: «Пишу конкурентный код на Go уверенно»;
 - the counts, as over the graph;
 - «Что вы умеете», the abilities of «Цель курса»;
 - «Не подтверждено делом», the same nodes as in the chat's card;
-- «Курс открыт: можно повторять темы перед собеседованием или поставить
-  новую цель в чате с тьютором».
+- «Курс открыт: можно повторять темы или поставить новую цель в чате с
+  тьютором».
 
 **«Мои курсы»**, `FinishList.dc.html`: the second line of a course at its
 finish is «Финиш достигнут · 9 декабря». With a lesson open it is «Вы здесь:
@@ -787,7 +785,7 @@ finish's screen was built"), each to be reread and overturned:
   heading — the goal has no line of its own for the finish, and none is added
   to `draft_goal` —, and its last line says nothing of what the goal was for:
   «Курс открыт: можно повторять темы или поставить новую цель в чате с
-  тьютором.»
+  тьютором.» The board says it too since 2026-12-14.
 - The eye of «проверено на глаз» is drawn with the board's line, 1.75 px, on
   the course's page as in the card.
 - Departures of the chat at the finish: the cards of the short lesson, which
@@ -1037,7 +1035,7 @@ as entry 32, and a note that names the entries the rest puts in question.
   holds the route, not the learner; proof instead of a feeling.
 - **A request is a subject and a goal**, and the product has a finish. The
   example, the first one to serve: a course of concurrency in Go from the
-  basics to an advanced level, to pass an interview for Staff Golang.
+  basics to an advanced level.
 - **The finish is written down and confirmed** by the learner: what they will
   be able to do. The mockup shows it as the widget «Цель курса». The earlier
   word for it, «договор», is not used.

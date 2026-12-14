@@ -26,7 +26,7 @@ afterEach(() => {
 
 const course: Course = {
     id: '2026-12-08-153012-k7f2',
-    name: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang. И ещё немного, чтобы строка точно не уместилась в шапке.',
+    name: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Хочу разобраться в каналах, мьютексах и модели памяти. И ещё немного, чтобы строка точно не уместилась в шапке.',
     created: '2026-12-08T15:30:12.345+03:00',
 };
 
@@ -1078,7 +1078,7 @@ describe('Chat in English', () => {
             entry(seq, 'call.tool', { call, name, input }, 'model'),
             entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),
         ];
-        const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+        const goal = { subject: 'Go', why: 'Писать конкурентный код', term: 'Месяц', finish: ['Нахожу гонку'] };
         await s.entries(
             ...answered,
             entry(5, 'message', { text: 'Начнём' }, 'learner'),

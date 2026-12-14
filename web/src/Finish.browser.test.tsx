@@ -40,7 +40,7 @@ const tool = (seq: number, call: number, name: string, input: unknown): Entry[] 
 
 const goal = {
     subject: 'Конкурентность в Go',
-    why: 'Пройти собеседование на позицию Staff Golang',
+    why: 'Уверенно писать конкурентный код на Go',
     term: 'Месяц',
     finish: ['Нахожу гонку в чужом коде', 'Объясняю модель памяти Go'],
 };

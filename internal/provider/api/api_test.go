@@ -225,8 +225,8 @@ func TestTurnsOfOneRoleInARowAreOneMessage(t *testing.T) {
 	turns := []provider.Turn{
 		{By: provider.Learner, At: at(0), Text: "Go"},
 		{By: provider.Tutor, At: at(1), Text: "Зачем?"},
-		{By: provider.Learner, At: at(2), Text: "К собеседованию"},
-		{By: provider.Learner, At: at(3), Text: "Staff"},
+		{By: provider.Learner, At: at(2), Text: "К весне"},
+		{By: provider.Learner, At: at(3), Text: "Срочно"},
 		{By: provider.Learner, At: at(4), Text: "Ау?"},
 		{By: provider.Tutor, At: at(5), Text: "Понял."},
 		{By: provider.Tutor, At: at(5), Text: "Начнём."},
@@ -234,7 +234,7 @@ func TestTurnsOfOneRoleInARowAreOneMessage(t *testing.T) {
 	want := []Message{
 		{Role: User, Text: "2026-12-08 15:00 +03:00\nGo"},
 		{Role: Assistant, Text: "Зачем?"},
-		{Role: User, Text: "2026-12-08 15:02 +03:00\nК собеседованию\n\n2026-12-08 15:03 +03:00\nStaff\n\n2026-12-08 15:04 +03:00\nАу?"},
+		{Role: User, Text: "2026-12-08 15:02 +03:00\nК весне\n\n2026-12-08 15:03 +03:00\nСрочно\n\n2026-12-08 15:04 +03:00\nАу?"},
 		{Role: Assistant, Text: "Понял.\n\nНачнём."},
 	}
 	if got := Conversation(turns); !reflect.DeepEqual(got, want) {

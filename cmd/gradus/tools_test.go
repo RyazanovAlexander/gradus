@@ -42,7 +42,7 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 		return entry.Seq
 	}
 	call := add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: 1, Provider: "fake"})
-	goal := `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Месяц","finish":["Нахожу гонку"]}`
+	goal := `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
 	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: widget.Goal, Input: json.RawMessage(goal)})
 	add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: "shown"})
 	add(journal.Gradus, tutor.TypeCallEnded, tutor.CallEnded{Call: call, Outcome: tutor.OutcomeAnswered})

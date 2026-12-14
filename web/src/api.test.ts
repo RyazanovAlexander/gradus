@@ -82,7 +82,7 @@ describe('createCourse', () => {
 
 describe('getRoute', () => {
     const route = {
-        goal: { subject: 'Go', why: 'Собеседование', term: 'T', finish: ['Нахожу гонку'] },
+        goal: { subject: 'Go', why: 'Писать конкурентный код', term: 'T', finish: ['Нахожу гонку'] },
         nodes: [
             { node: 'a', title: 'Горутины', said: true, known: 'said' },
             { node: 'b', title: 'Паттерны', area: true, after: ['a'], known: 'proven' },

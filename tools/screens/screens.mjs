@@ -172,11 +172,7 @@ export const START = {
                 await page.mouse.move(away(viewport).x, away(viewport).y);
             },
         },
-        example(
-            'Конкурентность в Go',
-            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
-            true,
-        ),
+        example('Конкурентность в Go', 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня.', true),
         example('Профилирование и ускорение кода на Go', 'Научи меня профилировать и ускорять код на Go.'),
     ],
 };
@@ -216,8 +212,7 @@ async function converse(page, url) {
  * out: a step adds it to the mockup, since no style adds a text. The line of the kit on the card of
  * the course's goal is not drawn while there are no kits (entry 29). The course's name is the
  * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
- * conversation is taller than the mockup's window, and gradus follows it to its end, the newest
- * message in sight and the field under it: a step scrolls the mockup there too. The button that
+ * conversation fits the mockup's window, as gradus draws it. The button that
  * sends is muted while the field is empty, as the one that starts the course is. The menu of the
  * course's actions ends the header (entry 37): a step.
  */
@@ -279,18 +274,6 @@ export const CHAT = {
             arg: GOAL.subject,
         },
         {
-            name: 'the field at the bottom of the window, over the conversation',
-            seen: 'the conversation',
-            css: 'main + div { position: sticky; bottom: 0; background: #0f1114; }',
-        },
-        {
-            name: 'the conversation followed to its end',
-            seen: 'the conversation',
-            step: async (page) => {
-                await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
-            },
-        },
-        {
             name: '«Отправить» muted, not amber, while the field is empty',
             seen: 'the conversation',
             css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
@@ -318,7 +301,7 @@ export const CHAT = {
         {
             name: 'a message typed',
             act: async (page) => {
-                await page.getByLabel(MESSAGE_FIELD, { exact: true }).fill('Когда собеседование?');
+                await page.getByLabel(MESSAGE_FIELD, { exact: true }).fill('Когда начнём?');
             },
         },
     ],
@@ -1264,7 +1247,7 @@ const shortLesson = (seen) => ({
     },
 });
 
-/** The field of the chat at the bottom of the window, and the conversation followed to its end, as in CHAT. */
+/** The field of the chat at the bottom of the window, and the conversation followed to its end: the chat at the finish is taller than its window. */
 const followed = (seen) => [
     {
         name: 'the field at the bottom of the window, over the conversation',
@@ -1384,8 +1367,8 @@ FINISHED_CHAT.departures.push(
  *
  * Its departures (DECISIONS.md, entries 26 and 34), each a step over the mockup: those of the
  * course's page — the course's name the subject of the goal, the goal its why as it is —; and of the
- * card of the finish: its heading the goal's why as it is, the date of the comparison's run, and its
- * last line with nothing of what the goal was for.
+ * card of the finish: its heading the goal's why as it is, and the date of the comparison's run. Its
+ * last line, with nothing of what the goal was for, the board says as gradus does since 2026-12-14.
  */
 export const FINISH_PAGE = {
     name: 'the course’s page at its finish',
@@ -1420,14 +1403,6 @@ FINISH_PAGE.departures = [
         'Финиш достигнут · 9 декабря 2026',
         (when) => `Финиш достигнут · ${when.date}`,
     ),
-    {
-        name: 'the last line of the card of the finish, with nothing of what the goal was for',
-        seen: 'the page at its finish',
-        step: say(
-            'section[aria-label="Финиш курса"] > div:last-child',
-            'Курс открыт: можно повторять темы или поставить новую цель в чате с тьютором.',
-        ),
-    },
 ];
 
 /**

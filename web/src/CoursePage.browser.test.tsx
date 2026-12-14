@@ -32,7 +32,7 @@ const course: Course = {
 const route: Route = {
     goal: {
         subject: course.name,
-        why: 'Пройти собеседование на позицию Staff Golang',
+        why: 'Уверенно писать конкурентный код на Go',
         term: 'Не указаны',
         finish: ['Нахожу гонку', 'Объясняю модель памяти', 'Проектирую под ограничения'],
     },
@@ -41,7 +41,7 @@ const route: Route = {
         { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true, known: 'said' },
         {
             node: 'design',
-            title: 'Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании',
+            title: 'Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах',
             area: true,
             after: ['sync'],
         },
@@ -129,7 +129,7 @@ describe('CoursePage in the browser', () => {
         renderPage();
         const title = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(screen.getByRole('main').contains(title)).toBe(true);
-        expect(screen.getByText('Цель: Пройти собеседование на позицию Staff Golang').checkVisibility()).toBe(true);
+        expect(screen.getByText('Цель: Уверенно писать конкурентный код на Go').checkVisibility()).toBe(true);
         const back = within(screen.getByRole('main')).getByRole('link', { name: 'Мои курсы' });
         expect(back.getAttribute('href')).toBe('/courses');
         expect(back.getBoundingClientRect().height).toBe(44);
@@ -387,8 +387,8 @@ describe('CoursePage in the browser', () => {
         // Those ahead first, the added one over them.
         expect(screen.getAllByRole('img').map((track) => track.getAttribute('aria-label'))).toEqual([
             'От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»',
-            'От узла «sync: Mutex, WaitGroup» к теме «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании»',
-            'От темы «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании» к финишу',
+            'От узла «sync: Mutex, WaitGroup» к теме «Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах»',
+            'От темы «Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах» к финишу',
             'От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»',
         ]);
         const added = screen.getByRole('img', { name: /к добавленному узлу/ }).querySelector('path') as SVGPathElement;
@@ -512,7 +512,7 @@ describe('CoursePage in the browser', () => {
         inEnglish();
         renderPage({ readRoute: async () => ({ ...route, lesson: open, begun: true }) });
         await screen.findByRole('region', { name: 'The current lesson' });
-        expect(screen.getByText('Goal: Пройти собеседование на позицию Staff Golang')).not.toBeNull();
+        expect(screen.getByText('Goal: Уверенно писать конкурентный код на Go')).not.toBeNull();
         expect(screen.getByRole('link', { name: 'Chat with the tutor' })).not.toBeNull();
         expect(screen.getByRole('link', { name: /Continue the lesson/ })).not.toBeNull();
         expect(screen.getByText('You stopped at the lesson')).not.toBeNull();

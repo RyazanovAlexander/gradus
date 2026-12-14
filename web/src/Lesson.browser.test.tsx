@@ -38,7 +38,7 @@ afterEach(() => {
 
 const course: Course = {
     id: '2026-12-08-153012-k7f2',
-    name: 'Конкурентность в Go',
+    name: 'Конкурентность в Go с нуля',
     created: '2026-12-08T15:30:12.345+03:00',
 };
 
@@ -88,7 +88,7 @@ const withNone: Route = { goal: null, nodes, lesson: null, begun: false, finish:
 
 /** The course before the lesson: its request and the tutor's answer. */
 const before: Entry[] = [
-    entry(1, 'course.created', { request: 'Конкурентность в Go' }, 'learner'),
+    entry(1, 'course.created', { request: 'Конкурентность в Go с нуля' }, 'learner'),
     entry(2, 'call.started', { cause: 1, provider: 'openai' }),
     entry(3, 'call.message', { call: 2, text: 'Чтобы не тратить время на знакомое…' }, 'model'),
     entry(4, 'call.ended', { call: 2, outcome: 'answered' }),
@@ -362,7 +362,7 @@ describe('Lesson in the browser', () => {
         expect(within(aside).queryByRole('region', { name: 'Урок' })).toBeNull();
         // What came before the lesson is in the course's chat, not here.
         expect(within(aside).queryByText('Чтобы не тратить время на знакомое…')).toBeNull();
-        expect(within(aside).queryByText('Конкурентность в Go')).toBeNull();
+        expect(within(aside).queryByText('Конкурентность в Go с нуля')).toBeNull();
         const whole = within(aside).getByRole('link', { name: 'Весь разговор' });
         expect(whole.getAttribute('href')).toBe(`/courses/${course.id}/chat`);
         expect(whole.getBoundingClientRect().height).toBe(44);

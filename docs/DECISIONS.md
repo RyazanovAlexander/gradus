@@ -532,7 +532,7 @@ nodes «со слов»: [draft/mockup/README.md](../draft/mockup/README.md), "W
 is open".
 
 **Suggested, not confirmed.** Proof first, with a skip replaced by a short
-check: for an interview a false "I know" costs more than ten minutes.
+check: for a goal with a date a false "I know" costs more than ten minutes.
 
 **Kept deferred by entry 32**, on 2026-12-08, when the route and the lesson
 were decided: no task of that work builds the finish. The projection keeps
@@ -958,7 +958,7 @@ first screen was chosen when its building was planned.
 - **A request is a subject and a goal**: what the learner wants to learn and
   why. The field asks for both, «Опишите, что и зачем хотите изучить». The
   example the owner gave: a course of concurrency in Go from the basics to an
-  advanced level, to pass an interview for Staff Golang.
+  advanced level.
 
 **Why.**
 
@@ -1185,7 +1185,8 @@ were drawn:**
   the bottom of the window, over the conversation, and the conversation
   followed to its end: the conversation is taller than the mockup's window,
   and gradus keeps its newest message and the field in sight, a style and a
-  step; «Отправить» muted while the field is empty. The widgets and the ready
+  step — gone on 2026-12-14, when the example's request was shortened and the
+  conversation came to fit the window —; «Отправить» muted while the field is empty. The widgets and the ready
   replies are no longer departures.
 
 **Decided since by the owner, on 2026-12-08, when the course's page was
@@ -3614,7 +3615,7 @@ learner sees, and what becomes of the course after. It decides entry 22 and
 what entries 29 and 32 left open of the finish.
 
 The example the options were weighed on: the owner's course, concurrency in
-Go for an interview for Staff, a route of twelve nodes. Near its end eight
+Go, a route of twelve nodes. Near its end eight
 are «подтверждено делом»; «Проектирование под ограничения» is «проверено на
 глаз», a task of design with nothing to run; «Каналы и select» and
 «sync.Cond» are «со слов», the learner said "I know this"; one large topic
@@ -3702,8 +3703,8 @@ was never split.
     where the learner is now matters more than what was reached.
 - **After the finish the course stays open.** The finish is a fact of the
   journal, not a lock: the chat, the lessons, «Проверить» and the changes of
-  the route go on as before, and what comes next — revising before the
-  interview, going deeper — is the model's with the learner. A new goal is
+  the route go on as before, and what comes next — revising, going
+  deeper — is the model's with the learner. A new goal is
   a `draft_goal` confirmed, which calls the model to change the route for
   it (entry 32) — extend it, or build its new part anew, as the model
   judges —: no key is given again and the verdicts stand. The course's
@@ -3719,7 +3720,7 @@ was never split.
   (entry 3, `AGENTS.md`). Proof first in code would never let the example
   finish — the task of design has nothing to run, the large topic is never
   proven — nor any subject where nothing runs. The model reads the goal:
-  for an interview a false "I know" costs more than ten minutes, for a
+  for a goal with a date a false "I know" costs more than ten minutes, for a
   learner short of time the order may be the other.
 - The states shown at the finish: the product's value is proof instead of a
   feeling (`draft/mockup/README.md`, "What the owner decided"). A finish
@@ -3739,7 +3740,7 @@ was never split.
   type of the model's (entry 32).
 - No call on the confirmation: the same reason as entry 29 gave for the goal
   confirmed while there was no route.
-- The course open after: an interview is prepared up to its day, and a
+- The course open after: a goal with a date is worked on up to its day, and a
   course with its history, its verdicts and its folders is worth more to a
   next goal than a new course from nothing. Entry 32 already lets a later
   goal be confirmed and the route be changed for it.
@@ -3841,7 +3842,7 @@ epic; each may be overturned:
   ready; «Изменить в цели: » alone still may not. «Отправить» is amber then,
   as the board draws it.
 - **The heading of the page's card of the finish** is the goal's «зачем» as
-  it is: the board's «Готов к собеседованию на Staff» has no field of the
+  it is: the board's «Пишу конкурентный код на Go уверенно» has no field of the
   goal behind it. Rejected: a field of the finish in `draft_goal` — a change
   of the model's contract for one line —, and a heading of gradus's own.
 - **The last line of that card** says nothing of what the goal was for:

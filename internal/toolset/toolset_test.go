@@ -27,7 +27,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
-const goal = `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Месяц","finish":["Нахожу гонку"]}`
+const goal = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
 
 // newCourse is a course whose journal holds a draft of the goal, shown, and, if confirmed, the
 // draft confirmed and the start of the call that builds the route.

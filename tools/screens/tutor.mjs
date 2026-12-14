@@ -37,7 +37,7 @@ export const CHOSEN = [3, 3, 3, 2, 1, 1];
 /** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
-    why: 'Пройти собеседование на позицию Staff Golang',
+    why: 'Уверенно писать конкурентный код на Go',
     term: 'Не указаны. Это необязательно: со сроком тьютор расставит приоритеты.',
     finish: [
         'Проектирую конкурентный компонент под ограничения и объясняю компромиссы',
@@ -47,7 +47,7 @@ export const GOAL = {
 };
 
 /** The ready replies over the field of the mockup. */
-export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок собеседования'];
+export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок'];
 
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
@@ -57,7 +57,7 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
  * (PROVEN), and the lesson's node is where the learner is.
  */
 export const ROUTE = {
-    reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
+    reason: 'Маршрут к цели: от основ к проектированию под ограничения',
     add: [
         { node: 'goroutines', title: 'Горутины и планировщик' },
         { node: 'channels', title: 'Каналы и select' },

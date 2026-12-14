@@ -7,7 +7,7 @@ import { answerOf, isAnswered, runOf, verdictOf, type Widget, widgetOf } from '.
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
-const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+const goal = { subject: 'Go', why: 'Писать конкурентный код', term: 'Месяц', finish: ['Нахожу гонку'] };
 const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Т', task: 'З' };
 
 describe('widgetOf', () => {
