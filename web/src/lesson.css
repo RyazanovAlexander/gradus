@@ -259,12 +259,17 @@
     display: none;
 }
 
-/* The lesson's area: its theory as a column for reading, in the middle of the area. */
+/*
+ * The lesson's area: its theory as a column for reading, in the middle of the area. The column is
+ * as tall as its words, not the area, so that the area's padding is scrolled to under the last line:
+ * a line and more of the ground under it, by the owner's remark of 2026-12-14.
+ */
 .lesson-text {
     box-sizing: border-box;
-    padding: 28px 32px;
+    padding: 28px 32px 48px;
     overflow-y: auto;
     flex-direction: row;
+    align-items: flex-start;
     justify-content: center;
 }
 
@@ -567,4 +572,35 @@
 
 .tasks-error {
     color: #ff9b8f;
+}
+
+/*
+ * The scroll bars of the lesson's areas, as VS Code draws them, by the owner's remark of 2026-12-14:
+ * no arrows and no track, a thumb of 14 px, grey and half seen, lighter under the pointer and while
+ * dragged — in place of the browser's light bar on the dark of the screen.
+ */
+.lesson ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+}
+
+.lesson ::-webkit-scrollbar-track,
+.lesson ::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.lesson ::-webkit-scrollbar-button {
+    display: none;
+}
+
+.lesson ::-webkit-scrollbar-thumb {
+    background: rgba(121, 121, 121, 0.4);
+}
+
+.lesson ::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 100, 100, 0.7);
+}
+
+.lesson ::-webkit-scrollbar-thumb:active {
+    background: rgba(191, 191, 191, 0.4);
 }

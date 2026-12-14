@@ -277,6 +277,17 @@ describe('Lesson in the browser', () => {
         expect(within(ide()).getByTitle('IDE урока')).toBe(frame);
     });
 
+    it('scrolls a long lesson to under its last line, the area’s padding below it', async () => {
+        const theory = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1} теории.`).join('\n\n');
+        await opened({ readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory } }) });
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+        area.scrollTop = area.scrollHeight;
+        const last = within(area).getByText('Тьютор, при открытии урока').closest('.lesson-words') as HTMLElement;
+        expect(area.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(48);
+    });
+
     it('opens the panel on the tasks, with the actions under them, and on the chat by the menu or the tabs', async () => {
         await opened();
         const side = panel() as HTMLElement;
@@ -506,6 +517,18 @@ describe('Lesson in the browser', () => {
             },
         });
         expect((await screen.findByRole('alert')).textContent).toBe('Не удалось открыть курс. Обновите страницу.');
+    });
+
+    it('draws the scroll bars of its areas as VS Code does: no arrows, no track, a grey thumb half seen', () => {
+        // The browser of the tests hides its scroll bars: the rules are what is checked.
+        for (const rule of [
+            '.lesson ::-webkit-scrollbar {\n    width: 14px;',
+            '.lesson ::-webkit-scrollbar-button {\n    display: none;',
+            '.lesson ::-webkit-scrollbar-track,\n.lesson ::-webkit-scrollbar-corner {\n    background: transparent;',
+            '.lesson ::-webkit-scrollbar-thumb {\n    background: rgba(121, 121, 121, 0.4);',
+        ]) {
+            expect(css).toContain(rule);
+        }
     });
 
     it('takes nothing from another address in its styles, and loads no font', () => {

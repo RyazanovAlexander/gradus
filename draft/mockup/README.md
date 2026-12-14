@@ -451,6 +451,9 @@ in **three areas**:
   IDE in its place —, or the **lesson**: «Урок · текущий узел», the node,
   the theory in a column of 720 px for reading, 16/26, and under it, on a
   card, the tutor's words that opened the lesson;
+- the scroll bars of its areas as VS Code draws them, by the owner's remark
+  of 2026-12-14: no arrows and no track, a grey thumb of 14 px, half seen —
+  a rule of the helmet's `<style>` of each board of the lesson;
 - **the panel** on the right, 420 px at rest, with two tabs. **«Задачи»**:
   the node, «Задача» and the task, the three steps of the task — the first
   done, an amber circle with a tick, its words muted; the second, the first

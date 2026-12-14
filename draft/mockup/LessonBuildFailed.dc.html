@@ -13,6 +13,7 @@
 body{margin:0}
 a{color:#F2B866}a:hover{color:#FFD08A}
 input::placeholder{color:#A3ABB6;opacity:1}
+::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-thumb{background:rgba(121,121,121,0.4)}::-webkit-scrollbar-thumb:hover{background:rgba(100,100,100,0.7)}::-webkit-scrollbar-thumb:active{background:rgba(191,191,191,0.4)}
 </style>
 </helmet>
 <div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
@@ -59,7 +60,7 @@ input::placeholder{color:#A3ABB6;opacity:1}
 </section>
 </div>
 <sc-if value="{{ lessonShown }}">
-<section aria-label="Урок" style="flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding: 28px 32px; overflow-y: auto; display: flex; flex-direction: row; justify-content: center">
+<section aria-label="Урок" style="flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding: 28px 32px 48px; overflow-y: auto; display: flex; flex-direction: row; align-items: flex-start; justify-content: center">
 <div style="width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; flex-direction: column; gap: 2px">
 <div style="font-size: 13px; line-height: 22px; color: #F2B866">Урок · текущий узел</div>
