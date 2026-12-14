@@ -3,6 +3,7 @@ package teacher_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -18,16 +19,22 @@ import (
 
 // The teacher's part for the route and the lesson names the tool that opens a lesson, the one that
 // writes its files, the one that runs a check, the one that gives the verdict and the one that
-// shows the lesson's page, by their names, and says to run rather than judge where the answer can
-// be run (DECISIONS.md, entries 6, 24 and 32).
+// shows the lesson's page, by their names, and says what a reading of code misses that a run finds,
+// as a fact, not a rule (DECISIONS.md, entries 6, 24, 32 and 38).
 func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 	for _, name := range []string{lesson.Name, workspace.WriteName, workspace.RunName, lesson.VerdictName, pages.Name} {
 		if !strings.Contains(teacher.Route, "`"+name+"`") {
 			t.Errorf("the teacher's part for the route does not name %s", name)
 		}
 	}
-	if !strings.Contains(teacher.Route, "run it rather than judge the text") {
-		t.Error("the teacher's part for the route does not say to run rather than judge")
+	route := strings.Join(strings.Fields(teacher.Route), " ")
+	for _, want := range []string{
+		"A reading of code misses what shows only while it runs",
+		"misses what a run that would show it wrong finds",
+	} {
+		if !strings.Contains(route, want) {
+			t.Errorf("the teacher's part for the route does not say %q", want)
+		}
 	}
 	// The steps of a task, which start_lesson takes and give_verdict marks, by the name of their field.
 	if strings.Count(teacher.Route, "`steps`") < 2 {
@@ -59,6 +66,38 @@ func TestTheRoutesPartSaysTheFinish(t *testing.T) {
 	} {
 		if !strings.Contains(route, want) {
 			t.Errorf("the teacher's part for the route does not say %q", want)
+		}
+	}
+}
+
+// The teacher's part for the route says what the tutor's writes in the lesson's folder are, as
+// facts (DECISIONS.md, entry 38): the files the learner hands in hold them, gradus does not tell
+// who wrote a file, write_file replaces what the file holds when it writes, the IDE saves the
+// learner's edits where read_file reads them, and a path in the tutor's words shows the file in
+// the IDE (entry 35).
+func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
+	route := strings.Join(strings.Fields(teacher.Route), " ")
+	for _, want := range []string{
+		"whatever you wrote in it among them; gradus does not tell who wrote a file",
+		"replaces what the file holds when it writes: edits the learner saved after you read it among them",
+		"The IDE saves the learner's edits about a second after they type them",
+		"where `read_file` reads them",
+		"is a link that shows that file in the IDE",
+	} {
+		if !strings.Contains(route, want) {
+			t.Errorf("the teacher's part for the route does not say %q", want)
+		}
+	}
+}
+
+// The teacher's prompt states facts, not prohibitions (DECISIONS.md, entry 38): a prohibition makes
+// the model work worse, and what must not happen is held by code — the boundary of entry 35, the
+// limits of a call of entry 27 —, not by a line of the prompt.
+func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
+	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
+	for name, text := range map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "go.md": teacher.Go} {
+		for _, found := range prohibition.FindAllString(strings.Join(strings.Fields(text), " "), -1) {
+			t.Errorf("%s says %q, a prohibition", name, found)
 		}
 	}
 }

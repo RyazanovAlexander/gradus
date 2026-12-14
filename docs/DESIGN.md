@@ -63,12 +63,15 @@ code: the same engine should later teach other subjects.
 
 1. **Nothing is written in advance.** Theory, tasks and checks are generated on
    the fly for the specific learner. There is no static lesson plan.
-2. **The learner does the work by hand.** The LLM is a mentor, not an executor.
+2. **The learner learns by doing.** The LLM is a mentor: what it does in the
+   lesson's files for the learner, and what the learner writes by hand, is the
+   model's judgment and the learner's wish (entry 38).
 3. **The LLM builds the course.** The LLM builds the skill graph from the
    learner's goal and restructures it as it learns what the learner can do;
    no base graph is written as data (entry 32). Code does not impose
    pedagogical rules on the model (no fixed repetition schedule, no fixed task
-   format).
+   format), and neither does the teacher's prompt, which states facts and no
+   prohibitions (entry 38).
 4. **Bet on models improving.** LLM mistakes are tolerated today. The harness
    stays thin so that a better model gives a better tutor without a rewrite.
 5. **Local and single-user.** Everything runs on the learner's machine. The only
@@ -93,7 +96,8 @@ has a route.
    `workspace/`.
 2. The learner solves the task in code-server, the IDE in the browser on the
    lesson's page (entry 35 of the decision log). The LLM is not called while
-   they work.
+   they work but by their message in the chat; what they ask of it there it
+   may do in the lesson's files, which the IDE shows (entry 38).
 3. The learner presses «Проверить». gradus records the files of the lesson's
    folder, and the LLM decides how to verify the solution, based on the
    teacher prompt or on what the learner asked for — running it where it
@@ -500,8 +504,9 @@ The LLM decides how to verify. Three things make that work:
 
 1. An execution tool, so the model can run `go test -race`, an SQL query or a
    script itself.
-2. A line in the teacher prompt: if the answer can be checked by execution,
-   execute it instead of judging the text (entries 6 and 32).
+2. A fact in the teacher prompt: a reading of code misses what shows only
+   while it runs, and a run of what shows a solution works misses what a run
+   that would show it wrong finds (entries 6, 32 and 38).
 3. The `executed` / `judged` mark on each verdict, set by gradus: the verdict,
    `give_verdict {passed, runs}`, names the ids of the runs it rests on, and
    is `executed` when they are runs of the same call that ran within the

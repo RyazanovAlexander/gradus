@@ -132,7 +132,7 @@ func tool[In any](name, description string, s compiled, refused string, do func(
 	}
 }
 
-const writeDescription = "Write a file of the open lesson's task: its path in the course's workspace, counted from " +
+const writeDescription = "Write a file in the open lesson's folder: its path in the course's workspace, counted from " +
 	"the workspace, inside the lesson's folder, and its whole content, which replaces what the file held: " +
 	"64 KiB at most, as read_file reads. Folders on the way are made. With no lesson open nothing is written; " +
 	"nor is a setting of the learner's IDE, under .vscode/ or a .code-workspace."

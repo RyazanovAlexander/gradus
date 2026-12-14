@@ -37,7 +37,9 @@ Entry 36, accepted on 2026-12-13, takes in entry 8 for the catalogue of
 kits: «Наборы» as a page that only shows the kits built into the binary,
 with no button of a kit. Entry 37, accepted on 2026-12-14, decides what
 deleting a course does to its folder and its journal, and drops the
-archive. Still in question: entry 8, for the clone of a repository.
+archive. Entry 38, accepted on 2026-12-14, takes the prohibitions out of
+the teacher's prompt, which states facts, and lets the tutor write in the
+lesson's files. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -79,6 +81,11 @@ model can do.
 **Consequence.** Code is responsible for state, safety and execution. The model
 is responsible for pedagogy.
 
+**Amended by entry 38** (2026-12-14): the teacher's prompt imposes no rules
+either. It states facts — the tools, what gradus does with them, what the
+learner sees, what the code holds —, with no prohibition and no rule of
+pedagogy.
+
 ## 4. LLM mistakes are tolerated — Accepted
 
 **Decision.** The LLM will make mistakes and that is acceptable. They will
@@ -112,7 +119,11 @@ in the results of `run`. The mark is gradus's: `executed` when the verdict
 names runs of the same call that ran in the sandbox in the lesson's folder,
 `judged` when it names none. Only a verdict «верно» reached by running makes
 a node «подтверждено делом».
-a node «подтверждено делом».
+
+**Amended by entry 38** (2026-12-14): the prompt line is a fact with its
+reason, not a rule: a reading of code misses what shows only while it runs,
+and a run of what shows a solution works misses what a run that would show
+it wrong finds.
 
 ## 7. LLM is called only on explicit triggers — Accepted
 
@@ -189,6 +200,9 @@ holds the tutor's prompt, is not built.
   where the learner stands, and what to ask, is the model's (entries 3 and
   29). A test holds that every tool the prompt names is one the model is
   given.
+  **Amended by entry 38**: the one way to answer a turn is said as the
+  fact that a card, a message or a ready reply sent starts the next call
+  at once, and nothing can be sent while it runs.
 - Rejected: **a folder on the learner's disk**, written from the binary on
   the first start and chosen by a flag `-teacher` — more code, and one
   learner has no need to edit it; **the prompt in `internal/tutor`**, as
@@ -3354,6 +3368,16 @@ and the lesson was written:**
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
   alone. The line under a card stays: the debt of the plan.
 
+**Amended by entry 38** (2026-12-14): the lines of the prompt above are
+facts now, no rule among them. The one way to answer a turn is the fact
+that a card, a message or a ready reply sent starts the next call at once,
+and nothing can be sent while it runs; the whole route in one change, the
+fact that the chat opens the course's page when the call that gave the
+route its first nodes ends; running what would show the solution wrong, the
+fact of what a run of what shows it works misses. «Nothing written over the
+learner's files» is gone: the tutor writes in the lesson's folder whatever
+it judges, and «Проверить» hands in the folder with it.
+
 **Amended by entry 34**, on 2026-12-09. Once a goal is confirmed the model
 has `propose_finish` too, besides the tools of the route and the lesson;
 gradus's turn after the journal says the finish confirmed, or that the goal
@@ -5538,3 +5562,116 @@ It decides what entry 28 left open and closes
 - **A stream held by the course's page**, so that it left at once on a
   deletion elsewhere: the stream holds the course's container, which the
   page of a course does not need.
+
+## 38. The teacher's prompt states facts, and the tutor works in the lesson's files as the learner asks — Accepted
+
+Decided by the owner on 2026-12-14, by a remark on the stand: in the chat
+of a lesson the owner asked the tutor to write a function of the task for
+them, and waited for it in the file, in the IDE. The tutor refused — it
+writes nothing in the learner's folder — and gave the code in the chat,
+twice: `teacher/route.md` said «Write nothing over the learner's files».
+The owner decided that the prohibition goes, and not for a rule «only when
+the learner asks»: a prompt should restrict the model as little as it can,
+since prohibitions make it work worse. So the whole prompt of the teacher
+was gone through, and every prohibition and rule of pedagogy in it taken
+out or written as a fact. It extends entry 3 from code to the prompt, and
+amends principle 2 of [DESIGN.md](DESIGN.md).
+
+**Decision.**
+
+- **The prompt states facts**: what tools the tutor has and what gradus
+  does with them, what the learner sees and does, what the code holds.
+  What to teach, how to verify, what to do on the learner's request is the
+  model's, as entries 3 and 5 hold for code. `teacher/prompt.md`,
+  `route.md` and `go.md` hold no «do not», «don't», «never», «must not»,
+  «should not», «avoid» or «write nothing»; a test holds it. A behaviour
+  of the model to change is changed by a fact it lacks, not by a
+  prohibition.
+- **What the code holds stays in the code, not in the prompt**: the
+  boundary of the writes and of the commands (entry 35) — `write_file` in
+  the open lesson's folder alone, no setting of the IDE, the allowlist,
+  the container with no network —, the limits of a call (entry 27), the
+  bounds of the tools' inputs. The prompt says them as facts, as it did.
+- **The tutor writes in the lesson's folder whatever it judges**, the
+  learner's files among them: `write_file` writes a file of the open
+  lesson's folder whole, whoever wrote it before. Its description says «a
+  file in the open lesson's folder», not «a file of the task».
+- **The facts added**, each found on the stand:
+  - every text the tutor writes in a call reaches the learner, not only
+    the last, so words written again after a call of a tool are read twice
+    (with the line «repeat nothing you said» gone, the tutor wrote its
+    whole turn again after `offer_replies` in each of three calls; with
+    the fact, not once in the next probe);
+  - a card, a message or a ready reply sent starts the next call at once,
+    and nothing can be sent while a call runs (with «one way to answer at
+    most» gone, the tutor showed two cards in a turn: the second was
+    refused, 409, while the call on the first ran; with the fact, one card
+    a turn again);
+  - the IDE saves the learner's edits about a second after they type
+    them, where `read_file` reads them, and shows a file it has open anew
+    as it is written, once the learner's edits in it are saved: code-server,
+    as VS Code for the Web, has `files.autoSave` at `afterDelay` by
+    default, and on the stand an open file the tutor wrote was shown anew
+    with no action of the learner's; a file with edits not saved yet, in
+    that second, keeps them, as VS Code keeps an editor's edits over a
+    change on the disk;
+  - `write_file` replaces what the file holds when it writes, edits the
+    learner saved after the tutor read it among them;
+  - a block of code with no language is guessed — Go, the shell, or none
+    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain;
+  - code in a line of the tutor's words whose whole text is a path of the
+    lesson's folder is a link on the lesson's screen that shows the file
+    in the IDE (entry 35);
+  - «Проверить» hands in the folder with whatever the tutor wrote in it,
+    and gradus does not tell who wrote a file.
+- **The mark of the node does not change**: a verdict that the solution is
+  right, reached by running, makes it «подтверждено делом» (entry 32),
+  whoever wrote the files. Whether to give one on a solution the tutor
+  wrote is the model's: it sees its own calls of `write_file`. On the stand
+  it gave none, said that the code was its own, and offered «Пропустить» or
+  a question in the chat.
+- **The line of entry 6** — run rather than judge the text, and run what
+  would show the solution wrong — is a fact with its reason: a reading of
+  code misses what shows only while it runs — a race, a deadlock, a leak
+  —, and a run of what shows a solution works misses what a run that would
+  show it wrong finds. The mark `executed` or `judged` stays gradus's.
+- **A file written is not shown in the IDE by itself**: an open file is
+  shown anew, and the path in the tutor's words is the link that shows
+  another (entry 35).
+- **`write_file` stays whole**: a lesson's files are small, at most 64
+  KiB; the tutor reads the file and writes it whole, and on the stand kept
+  the learner's line it had not been asked about. Edits the learner saves
+  between the tutor's `read_file` and its `write_file` are lost: the
+  prompt says so as a fact, and run/DEBT.md keeps it, with a write that
+  refuses a file changed since it was read as the way back.
+
+**Why.**
+
+- The owner's remark: a learner who asks the tutor to do a part of the
+  work for them, to see it done or to go on, gets it done where they work.
+- Prohibitions in a prompt make the model work worse, the owner's
+  experience; the line «Write nothing over the learner's files» is what
+  made the tutor refuse.
+- Safety is the code's (entry 35), so nothing of it rested on the lines
+  taken out.
+
+**Rejected.**
+
+- **A rule «the tutor writes in the learner's files when they ask»** in
+  place of the prohibition: a rule of pedagogy in the prompt, the owner's
+  decision.
+- **The prohibition kept**, «Write nothing over the learner's files»: it
+  is what made the tutor refuse.
+- **Principle 2 as it was**, «The learner does the work by hand. The LLM
+  is a mentor, not an executor»: what the tutor does for the learner is
+  the model's judgment and the learner's wish.
+- **A mark of gradus's for a lesson the tutor wrote in**, on the node or
+  the verdict: pedagogy in code, and gradus cannot tell how much of a file
+  is whose.
+- **The file the tutor writes shown in the IDE at once**: it would turn
+  the lesson's area without the learner's action, and an open file is
+  shown anew anyway.
+- **A tool that changes a piece of a file**: a new tool for files of a few
+  kilobytes; it comes back if the tutor is seen losing the learner's code.
+- **`files.autoSave` set in the image**: code-server's default saves
+  already, and a change of the image builds it again on every machine.
