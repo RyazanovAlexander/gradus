@@ -13,11 +13,22 @@
 // is code.
 
 import type { MarkdownComponentProps } from '@tanstack/markdown/react';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    createContext,
+    isValidElement,
+    type ReactElement,
+    type ReactNode,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 
 import { languageOf, tokensOf } from './highlight';
 import { useText } from './i18n';
 import { CopiedIcon, CopyIcon, CopyRefusedIcon } from './icons';
+import { PictureBlock } from './Picture';
 
 /** How long the action says what it did, in milliseconds. */
 export const SAID_FOR = 2000;
@@ -88,8 +99,28 @@ export function keysToCopy(agent: string): string {
     return /Macintosh|Mac OS X|iPhone|iPad/.test(agent) ? '⌘C' : 'Ctrl+C';
 }
 
-/** A block of code, with the action that copies it. */
+/** A block of code, with the action that copies it; a block in the language svg is the picture it holds (Picture.tsx). */
 export function CodeBlock(props: MarkdownComponentProps<'pre'>) {
+    const lang = (props as { 'data-lang'?: unknown })['data-lang'];
+    const block = <Block {...props} />;
+    if (typeof lang === 'string' && lang.toLowerCase() === 'svg') {
+        return (
+            <PictureBlock
+                text={textOf(isValidElement(props.children) ? childrenOf(props.children) : null)}
+                block={block}
+            />
+        );
+    }
+    return block;
+}
+
+/** The children of an element of React: the code of a block holds its text. */
+function childrenOf(element: ReactElement): ReactNode {
+    return (element.props as { children?: ReactNode }).children;
+}
+
+/** A block of code, with the action that copies it. */
+function Block(props: MarkdownComponentProps<'pre'>) {
     const t = useText();
     const block = useRef<HTMLPreElement>(null);
     const timer = useRef<number | undefined>(undefined);

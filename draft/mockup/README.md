@@ -340,7 +340,9 @@ among them, and the model's turn is what offers them: entry 29 of
 The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
 bold, italics, code on its own ground in JetBrains Mono, blocks of code on
 the ground of the IDE's editor, lists with muted markers, a heading as a line
-of bold, a link to the web in amber; no picture, and HTML as text. Since
+of bold, a link to the web in amber; no picture by its address, and HTML as
+text; since 2026-12-14 a block of SVG is the picture it holds, an image that
+loads nothing, in its own colours — no board draws one. Since
 2026-12-14 a block of Go or of the shell is highlighted in the colours of
 the IDE's theme, «Default Dark Modern» — «Default Light Modern» in the light
 theme of the interface —, and an icon in its top right corner,

@@ -114,6 +114,17 @@ func TestThePageOfTheBuildIsServedAtTheRoot(t *testing.T) {
 	}
 }
 
+// The policy of the page: everything from this server alone, and an image also of an address
+// data:, which holds what it draws and loads nothing — the picture of a block of SVG of the tutor's
+// text.
+func TestThePolicyLoadsFromThisServerAndPicturesOfTheText(t *testing.T) {
+	response := get(t, http.MethodGet, "127.0.0.1:8158", "/")
+	want := "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+	if got := response.Header.Get("Content-Security-Policy"); got != want {
+		t.Errorf("Content-Security-Policy is %q, want %q", got, want)
+	}
+}
+
 // The addresses the page of the build loads, as Vite writes them: src="/assets/…" or
 // href="/assets/…".
 var assetLink = regexp.MustCompile(`(?:src|href)="(/assets/[^"]+)"`)

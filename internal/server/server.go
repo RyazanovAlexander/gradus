@@ -53,10 +53,12 @@ var contentTypes = map[string]string{
 }
 
 // The headers of every answer. The policy lets the page load only from this server, so a page
-// that asks the network for anything is refused by the browser, not only left unwritten.
+// that asks the network for anything is refused by the browser, not only left unwritten. An image
+// may also be a data: — a picture of SVG the tutor's text holds, which the page makes of the text
+// itself and the browser draws loading nothing (DECISIONS.md, entry 24).
 var headers = map[string]string{
 	"Cache-Control":           "no-cache",
-	"Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+	"Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
 	"X-Content-Type-Options":  "nosniff",
 }
 

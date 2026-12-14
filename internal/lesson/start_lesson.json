@@ -6,7 +6,7 @@
     "node": { "type": "string", "maxLength": 40, "pattern": "\\S" },
     "title": { "type": "string", "maxLength": 120, "pattern": "\\S" },
     "dir": { "type": "string", "maxLength": 200, "pattern": "\\S" },
-    "theory": { "type": "string", "maxLength": 16384, "pattern": "\\S" },
+    "theory": { "type": "string", "maxLength": 32768, "pattern": "\\S" },
     "task": { "type": "string", "maxLength": 16384, "pattern": "\\S" },
     "steps": {
       "type": "array",

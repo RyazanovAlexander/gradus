@@ -123,6 +123,24 @@ func TestStartRefuses(t *testing.T) {
 	}
 }
 
+// A theory of 32768 characters, room for pictures of SVG beside its words, opens a lesson; one
+// longer is refused.
+func TestTheTheoryHoldsPictures(t *testing.T) {
+	ws := filepath.Join(t.TempDir(), "workspace")
+	l := &Lessons{graph: graph(t)}
+	with := func(theory, dir string) json.RawMessage {
+		raw, _ := json.Marshal(map[string]string{"node": "memory", "title": "t", "dir": dir, "theory": theory, "task": "З"})
+		return raw
+	}
+	if text, failed := l.Tool(ws).Run(context.Background(), with(strings.Repeat("я", 32768), "a")); failed {
+		t.Errorf("a theory of 32768 characters is refused: %s", text)
+	}
+	if text, failed := l.Tool(ws).Run(context.Background(), with(strings.Repeat("я", 32769), "b")); !failed ||
+		!strings.HasPrefix(text, "No lesson is opened: ") {
+		t.Errorf("a theory of 32769 characters = %q, %v; want it refused", text, failed)
+	}
+}
+
 func TestRemovingTheNodeClosesTheLesson(t *testing.T) {
 	g := graph(t)
 	l := &Lessons{graph: g}

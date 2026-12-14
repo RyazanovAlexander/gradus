@@ -119,6 +119,10 @@ export const en = {
         copied: 'Copied',
         selected: (keys: string) => `Selected — ${keys}`,
     },
+    picture: {
+        drawing: 'Drawing the diagram…',
+        name: 'Diagram',
+    },
     chat: {
         amend: 'Change in the goal: ',
         notReady: 'Not ready for the finish yet: ',

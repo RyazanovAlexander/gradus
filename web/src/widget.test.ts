@@ -22,6 +22,9 @@ describe('widgetOf', () => {
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
         expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
+        // A theory of 32768 characters, room for pictures of SVG beside its words.
+        const long = { ...lesson, theory: 'x'.repeat(32768) };
+        expect(widgetOf('start_lesson', long)).toEqual({ name: 'start_lesson', input: long });
         expect(widgetOf('propose_finish', { summary: 'Готово.' })).toEqual({
             name: 'propose_finish',
             input: { summary: 'Готово.' },
@@ -48,7 +51,7 @@ describe('widgetOf', () => {
             ['start_lesson', { ...lesson, node: 'x'.repeat(41) }],
             ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
             ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],
-            ['start_lesson', { ...lesson, theory: 'x'.repeat(16385) }],
+            ['start_lesson', { ...lesson, theory: 'x'.repeat(32769) }],
             ['start_lesson', { ...lesson, task: ' ' }],
             ['start_lesson', { ...lesson, extra: 1 }],
             ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],

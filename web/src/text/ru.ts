@@ -130,6 +130,10 @@ export const ru: Text = {
         copied: 'Скопировано',
         selected: (keys) => `Выделено — ${keys}`,
     },
+    picture: {
+        drawing: 'Схема рисуется…',
+        name: 'Схема',
+    },
     chat: {
         amend: 'Изменить в цели: ',
         notReady: 'Ещё не готов к финишу: ',

@@ -2,7 +2,9 @@
 // Markdown parses it and draws it into elements of React, no HTML of a string, and the look is
 // gradus's own, markdown.css. What the text may not do, it does not: a picture is not drawn, for
 // the browser would fetch it from the network and nothing leaves the learner's machine but the call
-// to the model — its words stand in its place —; HTML is shown as text; a link opens a new tab,
+// to the model — its words stand in its place —, but a block of code in the language svg is the
+// picture it holds, drawn by the browser as an image that loads nothing (Picture.tsx, decided on
+// 2026-12-14); HTML is shown as text; a link opens a new tab,
 // with no address of gradus passed on, and only one to the web: any other, a footnote's among them,
 // is its words alone. A heading is a line of bold, not a heading of the page, and nothing of the
 // text takes an id, which two messages would repeat. A line break is kept, as when the text was
@@ -14,6 +16,7 @@ import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/stream
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
 
 import { Code, CodeBlock, PathLinksContext } from './Code';
+import { WritingContext } from './Picture';
 import './theme.css';
 import './markdown.css';
 
@@ -80,14 +83,16 @@ export function Markdown({
 }) {
     return (
         <div className={className === undefined ? 'md' : `md ${className}`}>
-            <Render
-                urlTransform={addressOf}
-                components={components}
-                headingIds={false}
-                extensions={writing ? streaming : whole}
-            >
-                {text}
-            </Render>
+            <WritingContext.Provider value={writing}>
+                <Render
+                    urlTransform={addressOf}
+                    components={components}
+                    headingIds={false}
+                    extensions={writing ? streaming : whole}
+                >
+                    {text}
+                </Render>
+            </WritingContext.Provider>
         </div>
     );
 }

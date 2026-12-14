@@ -197,10 +197,11 @@ The agent loop is the only place where the model runs.
   the field, and «Цель курса», the draft of the goal the learner confirms. A
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM. The tutor's words are
-  drawn by their Markdown, with TanStack Markdown, with no picture and with
-  HTML as text, their blocks of Go and of the shell highlighted in the
-  colours of the lesson's IDE and each with an action that copies it
-  (entry 24); the learner's are text.
+  drawn by their Markdown, with TanStack Markdown, with no picture by its
+  address and with HTML as text, their blocks of Go and of the shell
+  highlighted in the colours of the lesson's IDE and each with an action
+  that copies it, and a block of SVG drawn as the picture it holds, an
+  image that loads nothing (entry 24); the learner's are text.
 - **The course's page** (entry 32 of the decision log): a course with a
   route opens it. It shows the goal, the lesson to continue with
   «Продолжить урок», and the route: the whole graph to the finish, the far
@@ -657,3 +658,13 @@ off; a done task moves to an archive under `docs/plan/`.
    mockup and agreed by the owner on 2026-12-09, and built the same day,
    with the departures entries 26 and 34 name:
    [draft/mockup/README.md](../draft/mockup/README.md), "The finish".
+8. **A page of the lesson in motion.** The tutor draws a simple picture as
+   SVG within its text (entry 24, decided on 2026-12-14). A mechanism better
+   shown in motion — goroutines moving between the queues of the scheduler,
+   a goroutine parked on a channel — is to be a page of the lesson of its
+   own, written by the model as Claude's artifacts are, the owner's decision
+   of the same day. Open: how the tutor makes it — a tool of its own, a field
+   of `start_lesson` or a file of the lesson's folder —; where the learner
+   sees it — an area of the lesson, a card of the chat —; its sandbox, a
+   frame of an opaque origin that reaches neither the network nor gradus;
+   where it is kept, and its bound.

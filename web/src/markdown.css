@@ -2,7 +2,7 @@
  * The tutor's text drawn by its Markdown (Markdown.tsx): blocks ten pixels apart, code in JetBrains
  * Mono on its own ground, a block of code on the ground of the IDE's editor, highlighted in its
  * theme's colours, with the action that copies it (Code.tsx), lists with muted markers,
- * a heading as a line of bold, as the mockup's boards draw them.
+ * a heading as a line of bold, as the mockup's boards draw them; a block of SVG as its picture.
  */
 .md {
     min-width: 0;
@@ -66,6 +66,25 @@
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 13px;
     line-height: 20px;
+}
+
+/*
+ * A picture of SVG (Picture.tsx): as wide as the text at most, its height by its own proportions;
+ * one that sets no width of its own is as wide as the text. Its colours are its own. While it is
+ * drawn, a line of the text's secondary colour stands in its place.
+ */
+.md-picture img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.md-picture-fill img {
+    width: 100%;
+}
+
+.md-picture-drawing {
+    color: var(--text-secondary);
 }
 
 /*

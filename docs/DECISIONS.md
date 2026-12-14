@@ -935,6 +935,80 @@ Rejected:
 - **the theme in the browser's storage**, apart from the other settings:
   one file holds the settings of gradus (entry 27).
 
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson's
+theory: the tutor's diagrams.** The owner's remark: the tutor promised the
+theory in depth — why the authors of the language made a thing so, how it
+works inside, "in pictures" — and could draw nothing but diagrams of text,
+for a picture of the Markdown was not drawn and HTML was text; might the
+tutor draw as Claude's artifacts do. The tutor draws a simple picture as
+SVG within its text; a mechanism better shown in motion is to be a page of
+the lesson of its own, the owner's decision of the same day, whose shape is
+still to be decided ("Open questions" of DESIGN.md).
+
+- **A block of code in the language `svg`**, of any case, is the picture
+  it holds, drawn in the block's place wherever the tutor's Markdown is:
+  the chat, the cards, the theory and the task of a lesson. The teacher's
+  prompt says so, and how to draw: one whole SVG, a `viewBox`, a `<title>`
+  that names it, shapes, paths, markers and text.
+- **The browser draws it as an image**: an `<img>` of an address `data:`
+  the page makes of the block's text. A browser draws an image of SVG in
+  its secure mode — no script runs and nothing outside the picture is
+  loaded —, so the picture reaches neither the network nor gradus's page.
+  The policy of the page gains `img-src 'self' data:`. A picture by its
+  address, `![…](…)`, is still not drawn, and HTML is still text.
+- **A picture opened on its own**, in a tab of its own — the browser's
+  «Open image in new tab» —, is a document, not an image: what could act
+  there is taken out of the picture before its address is made — the
+  elements `script`, `foreignObject`, `iframe`, `object` and `embed`, every
+  attribute `on…`, an `href` not to an id of its own, and CSS that reaches
+  outside: a `url()` not to an id of its own, an `@import`, an escape. An
+  address `data:` opened so is of an opaque origin, never gradus's, where
+  an address `blob:` would be of gradus's origin, the page's own policy
+  its only guard, and that only in a browser that gives it to the blob.
+- **What is read first**: the block's text is read by the browser's
+  `DOMParser` as SVG; XML with no error whose root is an element `svg` is a
+  picture. An `svg` with no namespace, as HTML writes it inline, is given
+  SVG's on its root, and XLink's if it uses it, with which an image draws
+  it. Anything else is drawn as the block of code it is, so that the
+  model's mistake is seen, and so is a picture the browser cannot draw;
+  but while the message is written and the picture is not whole yet, a
+  line says that it is being drawn, in place of the code that grows. An
+  entity of HTML, `&nbsp;`, is no XML: the prompt asks for the character.
+- **Its size**: as wide as the text at most, its height by its own
+  proportions; one that sets no width in pixels of its own — none, a
+  percentage, `auto` — is as wide as the text. Its box has its
+  proportions, by its `viewBox`, before the image is drawn, so that the
+  text after it, and the end of the chat the learner follows, do not move.
+- **Its name**, for a reader of the screen, is its `<title>`, else a word
+  of the interface, «Схема».
+- **Its colours are the model's own**, the owner's decision: no palette of
+  gradus's is imposed. The prompt tells the model that the page may be dark
+  or light, and that a picture may have a ground of its own.
+- **The theory of a lesson** holds 32 KiB, not 16: a picture is 3 to 8 KiB
+  of text, and two or three with their words did not fit.
+
+Rejected:
+
+- **Claude's own artifacts**: a service of claude.ai — the lesson would
+  leave the learner's machine, gradus would need the learner's sign-in to
+  claude.ai, which it never handles, and Codex, an API and a local model
+  have none; an engine runs with gradus's tools alone (entry 27);
+- **diagrams of text only**, as before: the owner wants pictures;
+- **Mermaid**: a dependency of dozens of packages and hundreds of
+  kilobytes, which puts its SVG in by `innerHTML`, and draws only the kinds
+  of diagram it knows;
+- **SVG drawn as elements of React by gradus's own list** of elements and
+  attributes: a list of everything a picture may hold, to write and to
+  keep, where the browser's mode of an image gives the same with a short
+  list of what is taken out;
+- **an address `blob:`**, the first build: opened in a tab of its own, it
+  is a document of gradus's origin (above);
+- **a file `.svg` in the lesson's folder, shown in the IDE**: the picture
+  away from the theory, in another area of the lesson, and code-server
+  opens an SVG as text;
+- **a palette of gradus's**, the model naming colours the theme fills in:
+  the owner left the colours to the model.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
@@ -2966,7 +3040,8 @@ built:**
   of one name, with no `/` — a rule of naming the model need not keep.
 - **The bounds of `start_lesson`**: `node` of 40 characters at most, as a
   key; `title` of 120; `dir` of 200; `theory` and `task` of 16 KiB each, as
-  a message of the chat. Each is required and not blank.
+  a message of the chat — `theory` of 32 KiB since 2026-12-14, for its
+  pictures of SVG (entry 24). Each is required and not blank.
 - **«Продолжить урок» with no lesson open** is
   `POST /api/courses/{id}/lesson` with the body `{}` — JSON, as every
   request that changes something is, so that a page of another site cannot
@@ -3778,8 +3853,9 @@ comes after:
   `internal/lesson`: the tool needs the route, which `internal/widget` cannot
   import. It holds the tool, the entry `finish.confirmed` and the projection.
 - **The bounds of `propose_finish`**: `summary` alone, required, not blank, of
-  16384 characters at most, as the theory and the task of a lesson and a
-  message of the chat are; an object closed to other properties.
+  16384 characters at most, as the task of a lesson and a message of the
+  chat are, and the theory was until it held pictures (entry 24); an object
+  closed to other properties.
 - **The latest proposal** is the latest shown by the order of the calls of
   the tool, not of their results: a card stands where its call is, and the
   order of the results of one call of the model is the provider's.
