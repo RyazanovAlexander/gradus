@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T73**, raised here by whoever
+was not done. The next free one: of a task — **T74**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -171,6 +171,7 @@ its rules, never such a number. To find a task:
 | Статус | ID | Задача | Кто | План | Зависит от |
 |---|---|---|---|---|---|
 | [x] | T72 | Удаление курса | я + агент | да | — |
+| [x] | T73 | Короче подпись первого примера на стартовом экране | агент | — | — |
 
 **Почему такой порядок.** Задачи идут в том порядке, в каком владелец
 их даёт.

@@ -51,7 +51,7 @@ describe('Start', () => {
 
     it('offers the three examples of the mockup as buttons, each with its full request', () => {
         expect(examples.map((example) => example.label)).toEqual([
-            'Конкурентность в Go для собеседования на Staff',
+            'Конкурентность в Go',
             'Go с нуля: написать свой HTTP-сервис',
             'Профилирование и ускорение кода на Go',
         ]);

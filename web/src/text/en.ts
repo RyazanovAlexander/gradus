@@ -24,7 +24,7 @@ export const en = {
         failed: 'Could not create the course. Try again.',
         examples: [
             {
-                label: 'Concurrency in Go for a Staff interview',
+                label: 'Concurrency in Go',
                 request:
                     'Make me a course on concurrency in Go, from the basics to an advanced level. I need it for an interview for a Staff Golang position.',
             },

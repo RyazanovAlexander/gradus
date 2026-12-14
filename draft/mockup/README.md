@@ -244,9 +244,11 @@ The rail, and in the centre of the page:
   «Начать курс», an arrow. In the mockup it leads to the course's chat,
   `Main.dc.html`; in gradus it creates the course and opens its chat too
   (entry 28 of [docs/DECISIONS.md](../../docs/DECISIONS.md));
-- three examples: «Конкурентность в Go для собеседования на Staff», «Go с
-  нуля: написать свой HTTP-сервис», «Профилирование и ускорение кода на Go».
-  A click puts the full text of the request in the field.
+- three examples: «Конкурентность в Go», «Go с нуля: написать свой
+  HTTP-сервис», «Профилирование и ускорение кода на Go». A click puts the
+  full text of the request in the field. The first was «Конкурентность в Go
+  для собеседования на Staff» until the owner shortened it on 2026-12-14;
+  its request still names the interview.
 
 ### «Мои курсы», with no course — `Courses.dc.html`
 

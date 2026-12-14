@@ -173,7 +173,7 @@ export const START = {
             },
         },
         example(
-            'Конкурентность в Go для собеседования на Staff',
+            'Конкурентность в Go',
             'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
             true,
         ),
@@ -189,7 +189,7 @@ const MESSAGE_FIELD = 'Сообщение тьютору';
  */
 async function converse(page, url) {
     await page.goto(url);
-    await page.getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true }).click();
+    await page.getByRole('button', { name: 'Конкурентность в Go', exact: true }).click();
     await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
     await page.getByText(ANSWERS[0], { exact: true }).waitFor();
     await page.locator('textarea[aria-disabled="false"]').waitFor();
