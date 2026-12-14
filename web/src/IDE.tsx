@@ -32,7 +32,7 @@ export type BuildEnvironment = () => Promise<Started>;
 const hostsOf = (t: Text): [string, string][] => [
     ['code-server', 'registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com'],
     ['Go', 'go.dev, dl.google.com'],
-    ['gopls', 'proxy.golang.org, storage.googleapis.com, sum.golang.org'],
+    ['gopls, Delve', 'proxy.golang.org, storage.googleapis.com, sum.golang.org'],
     [t.ide.goExtension, 'open-vsx.org, openvsx.eclipsecontent.org'],
     ['gcc', 'snapshot.debian.org'],
 ];

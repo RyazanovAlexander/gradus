@@ -272,7 +272,8 @@ The agent loop is the only place where the model runs.
   404, as a course that is not there. Built as the mockup's boards draw it,
   with no departure (entry 26).
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
-  the Go extension `golang.Go` and gopls (entry 35 of the decision log). It
+  the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
+  of debugging given in its settings (entry 35 of the decision log). It
   runs in a container of the course, which holds it and the subject's
   toolchain and nothing of gradus or of an engine, with no network, as the
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
@@ -425,8 +426,9 @@ The agent loop is the only place where the model runs.
   on the learner's explicit action, from a Dockerfile in the binary, for the
   learner's uid: the base `codercom/code-server` by tag and digest, Go's
   archive by version and sha256, `golang.Go` from Open VSX by sha256, gopls
-  at an exact version, and Debian's `gcc` and `libc6-dev`, which `go test
-  -race` needs, from a snapshot of Debian's archive at exact versions. The
+  and Delve at exact versions, and Debian's `gcc` and `libc6-dev`, which
+  `go test -race` needs, from a snapshot of Debian's archive at exact
+  versions. The
   build alone reaches the network, for those programs; no image is pulled
   ready and gradus releases none. Its builds and module cache go to a
   volume of Docker's that gradus names by the learner's uid; the home of
@@ -531,7 +533,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; its words in English and Russian, its own, with no library; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
-| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Delve v1.27.2, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |

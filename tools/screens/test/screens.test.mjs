@@ -315,8 +315,8 @@ test('the board of the lesson gives its workbench, and the boards of the build t
     assert.doesNotMatch(page, /<sc-|\{\{/);
     const building = await outputOf('LessonBuilding.dc.html');
     assert.equal(building.length, 9);
-    assert.equal(building[0], '#5 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
-    assert.ok(building.every((line) => !line.includes('&amp;') && !/\[\d+\/9\]/.test(line)));
+    assert.equal(building[0], '#5 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
+    assert.ok(building.every((line) => !line.includes('&amp;')));
     assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
     // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
     // one the comparison draws on the board.
@@ -415,7 +415,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(LESSON.departures).length, 3);
     assert.equal(steps(NO_IMAGE.departures).length, 1);
     assert.equal(steps(BUILDING.departures).length, 2);
-    assert.equal(steps(BUILD_FAILED.departures).length, 2);
+    assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);

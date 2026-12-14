@@ -870,26 +870,10 @@ export const LESSON = {
 };
 
 /** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
-export const BUILD_STEPS = 8;
+export const BUILD_STEPS = 9;
 
 /** The Go of gradus's Dockerfile, which its step names; the mockup's board names 1.27.4. */
 export const GO_VERSION = '1.27.5';
-
-/** The text `board` of the board said with the steps of gradus's Dockerfile, BUILD_STEPS, not nine. */
-const ofSteps = (board) => async (page) => {
-    await page.getByText(board, { exact: true }).evaluate((element, of) => {
-        element.textContent = element.textContent.replace('из 9', `из ${of}`);
-    }, BUILD_STEPS);
-};
-
-/** The lines of the build's output on the board, a step k of nine said k of BUILD_STEPS. */
-const outputSteps = async (page) => {
-    await page.locator('section[aria-label="IDE урока"]').evaluate((section, of) => {
-        for (const line of section.querySelectorAll('div[style*="pre-wrap"]')) {
-            line.textContent = line.textContent.replace(/\[(\d+)\/9\]/, `[$1/${of}]`);
-        }
-    }, BUILD_STEPS);
-};
 
 /** Asks gradus at `url` for the build of the image and waits until its state satisfies `done`; returns that state. */
 async function built(url, done) {
@@ -973,8 +957,7 @@ export const NO_IMAGE = ideState({
  * as its output and goes on. gradus's page is drawn at the moment the board draws, a minute and three
  * seconds after the build began: its clock is set so.
  *
- * Its departure: the build of BUILD_STEPS steps, as gradus's Dockerfile has, not the board's nine — in the
- * step, the bar of the steps done and the lines of the output.
+ * Its departure: the step names the Go of gradus's Dockerfile, GO_VERSION, not the board's.
  */
 export const BUILDING = ideState({
     name: 'the environment building',
@@ -991,24 +974,17 @@ export const BUILDING = ideState({
     },
     departures: [
         {
-            name: 'the build of the steps of gradus’s Dockerfile, not nine, and its Go',
+            name: 'the Go of gradus’s Dockerfile',
             step: async (page) => {
-                await ofSteps('Шаг 4 из 9: Go 1.27.4')(page);
-                await page
-                    .getByText(`Шаг 4 из ${BUILD_STEPS}: Go 1.27.4`, { exact: true })
-                    .evaluate((element, version) => {
-                        element.textContent = element.textContent.replace('1.27.4', version);
-                    }, GO_VERSION);
-                await page.getByRole('progressbar').evaluate((bar, of) => {
-                    bar.firstElementChild.style.width = `${(3 / of) * 100}%`;
-                }, BUILD_STEPS);
-                await outputSteps(page);
+                await page.getByText('Шаг 4 из 9: Go 1.27.4', { exact: true }).evaluate((element, version) => {
+                    element.textContent = element.textContent.replace('1.27.4', version);
+                }, GO_VERSION);
             },
         },
     ],
 });
 
-/** The lesson with the build of the image failed at its third step: draft/mockup/LessonBuildFailed.dc.html. Its departure is BUILDING's. */
+/** The lesson with the build of the image failed at its third step: draft/mockup/LessonBuildFailed.dc.html, with no departure. */
 export const BUILD_FAILED = ideState({
     name: 'the build failed',
     mockup: 'LessonBuildFailed.dc.html',
@@ -1017,15 +993,6 @@ export const BUILD_FAILED = ideState({
     after: async (_screen, url) => {
         await built(url, (state) => state.state === 'failed');
     },
-    departures: [
-        {
-            name: 'the build of the steps of gradus’s Dockerfile, not nine',
-            step: async (page) => {
-                await ofSteps('Сборка остановилась на шаге 3 из 9. Последние строки её вывода:')(page);
-                await outputSteps(page);
-            },
-        },
-    ],
 });
 
 /** The lesson with the course's container starting, code-server not answering yet: draft/mockup/LessonStarting.dc.html. */

@@ -378,6 +378,26 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		}
 	}
 
+	// The debugger stops at a breakpoint in a lesson's test, with the race detector too, as the
+	// profiles of the IDE ask: Delve traces the test it starts, a child of the learner's uid, with
+	// no capability and no new privileges (DECISIONS.md, entry 35, the IDE ready to debug). The IDE
+	// reaches it as `dlv dap` on the container's loopback, the only network it has.
+	if got := inside(t, name, "timeout -s INT 3 dlv dap --listen 127.0.0.1:0 2>&1 || true"); !strings.Contains(got, "DAP server listening at: 127.0.0.1:") {
+		t.Errorf("dlv dap did not listen on the loopback:\n%s", got)
+	}
+	inside(t, name, "mkdir -p /workspace/debug && cd /workspace/debug && printf 'module debug\\n\\ngo 1.27\\n' > go.mod && "+
+		"printf 'package debug\\n\\nimport \"testing\"\\n\\nfunc TestSum(t *testing.T) {\\n\\ttotal := 0\\n\\tfor _, x := range []int{1, 2, 3} {\\n\\t\\ttotal += x\\n\\t}\\n\\tif total != 6 {\\n\\t\\tt.Fatal(total)\\n\\t}\\n}\\n' > debug_test.go")
+	for _, flags := range []string{"", "--build-flags=-race"} {
+		got := inside(t, name, "cd /workspace/debug && printf 'break debug_test.go:8\\ncontinue\\nprint x\\nexit\\n' | "+
+			"dlv test "+flags+" --allow-non-terminal-interactive=true . 2>&1")
+		if !strings.Contains(got, "[Breakpoint 1] debug.TestSum()") || !strings.Contains(got, "(dlv) 1\n") {
+			t.Errorf("dlv test %s did not stop at the breakpoint with x 1:\n%s", flags, got)
+		}
+	}
+	if got := inside(t, name, "ls -A /workspace/debug"); got != "debug_test.go\ngo.mod" {
+		t.Errorf("the debugger left in the lesson's folder:\n%s", got)
+	}
+
 	// A container that ends by itself has crashed, with its code and its log; it is started again.
 	dockerOut(t, "kill", name)
 	crashed := g.until(t, id, container.Crashed, 30*time.Second)

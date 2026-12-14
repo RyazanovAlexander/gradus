@@ -587,19 +587,22 @@ lines, and the one action. Their words:
   and known") belongs to this state alone.
 - `LessonNoImage.dc.html`, the image not built: «Соберите среду курса»;
   what the environment is — «контейнер с IDE и инструментами Go:
-  code-server, Go, gopls и gcc для детектора гонок», where the learner
+  code-server, Go, gopls, отладчик Delve и gcc для детектора гонок», where the learner
   writes and the tutor checks, with no network while the course runs and,
   of the learner's files, «только папку с кодом курса», its `workspace/` —; «Сборка» once on this
   machine, for every course, and again when a new gradus changes what it is
   built from; «Время» 1–2 minutes on a fast network; «Загрузка» about 600
-  MB; «На диске» about 2.3 GB; «Откуда скачивается», the hosts entry 35
-  names, by what each gives; «Всё — точных версий и проверяется по
+  MB; «На диске» about 2.4 GB; «Откуда скачивается», the hosts entry 35
+  names, by what each gives — gopls and Delve on one line, from the same
+  hosts —; «Всё — точных версий и проверяется по
   контрольным суммам и подписям. Скачиваются только программы, ваши данные
   никуда не уходят.»; «Собрать среду»; «Пока среда собирается, чат и
   карточка урока работают.» The figures are the probe's of entry 35: the
   base's 432 MB, Go's archive, gopls's modules, the extension and Debian's
   57 MB to download; 2.03 GB of the image and 217 MB of `gcc` on disk; a
-  pull of 22 seconds, a build of 36 and `apt-get` of 35.
+  pull of 22 seconds, a build of 36 and `apt-get` of 35. Delve, since
+  2026-12-14, adds about 16 MB to download and 24 MB on disk: 2.37 GB of the
+  image, about 2.4 GB.
 - `LessonBuilding.dc.html`, the image building: «Среда собирается»; the
   step of the build, «Шаг 4 из 9: Go 1.27.4», the time since it began and a
   bar filled by the steps done, three of nine, read from the `[4/9]` of
@@ -687,10 +690,9 @@ The departures of the comparison, laid over the boards
 ([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
 lesson before — the course's name the subject of the
 goal, and, on the chat's tab, «Отправить» muted —; the board holds the
-screen to the window itself since the lesson is in three areas; the build of
-eight steps, as gradus's Dockerfile has, where the
-boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
-three steps of eight and `[k/8]` in the lines of the output; and the board's
+screen to the window itself since the lesson is in three areas; the Go of
+gradus's Dockerfile in the step of the build, 1.27.5 for the board's 1.27.4;
+and the board's
 workbench laid out a whole number of pixels wide, as the page of the iframe
 is, beside the panel — its main area is 1019.453125 px wide, the window's
 1440 but the panel's 420.546875. In the comparison the iframe
@@ -701,9 +703,10 @@ drawn at its moment, a minute and three seconds after the build began.
 Where the frame and what is built differ, found when the screen was built:
 
 - The boards of the build draw nine steps; the Dockerfile of entry 35 as
-  built has eight — the base, Copilot and the ways to root removed, `gcc`,
-  Go, gopls, the extension, code-server's settings, the learner's user —, so
-  gradus says «из 8» (above).
+  built had eight until 2026-12-14, when Delve made it nine — the base,
+  Copilot and the ways to root removed, `gcc`, Go, gopls, Delve, the
+  extension, code-server's settings, the learner's user —, and gradus says
+  «из 9», as the boards do.
 - The board of the build names its step «Go 1.27.4»; gradus names the Go of
   its Dockerfile, raised since — 1.27.5 —, and the comparison draws that. The
   lines of the build's output, which the comparison's docker gives from the
@@ -857,8 +860,8 @@ own there, and no course is open. From the top:
   by its name, each with an icon; in it the layers, each a band of a colour
   of its own, its icon and name on the left and its steps as blocks on the
   right, in the Dockerfile's order: «IDE» — «code-server 4.149.1»,
-  «Настройки code-server»; «Инструменты» — «gopls 0.24.0», «Расширение Go
-  0.58.0»; «Go», the kit's name — «Go 1.27.5», «gcc 14.2.0 и libc6-dev
+  «Настройки code-server»; «Инструменты» — «gopls 0.24.0», «Delve 1.27.2»,
+  «Расширение Go 0.58.0»; «Go», the kit's name — «Go 1.27.5», «gcc 14.2.0 и libc6-dev
   2.41»; «Система» — «Без Copilot, sudo и fixuid», «Пользователь ученика»;
   under the layers, in the container, «/workspace ← workspace/ курса» and
   «/cache ← кэш Go»; under Docker, in the machine's frame, «gradus» and
@@ -1195,13 +1198,14 @@ the binary and launches nothing, which entry 8 does not reject, and the row
 with it; the registry of kits, a list in a file, stays open with more than
 one kit ("What is open", 8). On 2026-12-14 entry 37 took the deletion of a
 course — its folder erased whole, its journal with it, and no archive —,
-and the row with it.
+and the row with it; the same day entry 35 put Delve into the image, whose
+Dockerfile has nine steps since, as the boards of the build draw, and the
+row of the eight steps left.
 
 | The mockup and what was decided with it | The documents | Touches |
 |---|---|---|
 | The learner gives context: files, a folder, a repository | Nothing | new |
 | A repository may be cloned | "Nothing leaves it but the call to the model the learner chose" | AGENTS.md, "No server, no multi-user, no accounts"; entry 8; DESIGN, principle 5 |
-| The build of the image in nine steps: «Шаг 4 из 9», «на шаге 3 из 9» (`LessonBuilding.dc.html`, `LessonBuildFailed.dc.html`) | The Dockerfile of entry 35 as built has eight; gradus says «из 8», a departure of the comparison | entry 35; `internal/image/files/Dockerfile`; "The lesson with the IDE" |
 
 A node's «подтверждено делом» and «со слов» are not the verdict's `executed`
 and `judged` of entry 6. The verdict's mark says how one answer was checked.

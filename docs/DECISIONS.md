@@ -1544,6 +1544,13 @@ page of a kit whose image is not built, which no board draws, against
 `Kit.dc.html` with its chip drawn in the words of the mockup's README
 ([draft/mockup/README.md](../draft/mockup/README.md), "«Наборы»").
 
+**Ended since, on 2026-12-14, by Delve in the image (entry 35, "The IDE
+ready to debug")**: gradus's Dockerfile has nine steps, as the boards of
+the build draw, so the departure of the eight steps is gone. The board of
+the build fills its bar by three ninths, not by 33 %, as gradus does; the
+step names the Go of gradus's Dockerfile, 1.27.5, the one departure left of
+the build.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -4080,6 +4087,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
     sha256, installed from the file into a folder of the image that is
     read-only at run time;
   - gopls v0.24.0 by `go install` at that exact version;
+  - Delve v1.27.2, the debugger, by `go install` at that exact version,
+    since 2026-12-14 ("The IDE ready to debug" below);
   - **`gcc` and `libc6-dev` from Debian**, which `go test -race` needs —
     cgo and a C compiler —, by exact versions through
     `snapshot.debian.org` at a fixed time, checked by apt's signatures —
@@ -4114,7 +4123,9 @@ the IDE and its states (below, "What the lesson's screen chose, on
   one gradus's since 2026-12-14, "The theme of the IDE" below —; for the Go extension,
   `go.alternateTools.gopls` at the image's gopls, its checks and updates of
   tools off, its survey and its welcome page (`go.showWelcome`) off, and no
-  key of gopls's vulncheck, whose default is off. code-server reads a
+  key of gopls's vulncheck, whose default is off; since 2026-12-14,
+  `go.alternateTools.dlv` at the image's Delve and the profiles of launch
+  and debug, `launch` ("The IDE ready to debug" below). code-server reads a
   configuration file of the image, read-only, so that it writes none.
 - **The model's commands run in the same container**, and **the container
   is their boundary**: `run`, `go test` among it, through gradus, with the
@@ -4192,14 +4203,14 @@ the IDE and its states (below, "What the lesson's screen chose, on
   `production.cloudfront.docker.com` for the base; `go.dev` and
   `dl.google.com` for Go; `open-vsx.org` and `openvsx.eclipsecontent.org`
   for `golang.Go`; `proxy.golang.org`, `storage.googleapis.com` and
-  `sum.golang.org` for gopls; `snapshot.debian.org` for `gcc` and
+  `sum.golang.org` for gopls and Delve; `snapshot.debian.org` for `gcc` and
   `libc6-dev`. While a course works its container has no network.
 - **The dependencies are accepted**: the image `codercom/code-server`
   4.149.1 (MIT), Go's archive, `golang.Go` 0.58.0 (MIT), gopls v0.24.0
-  (BSD-3-Clause), Debian's `gcc` (GPL-3.0-or-later, with the GCC Runtime
-  Library Exception) and `libc6-dev` (LGPL-2.1-or-later), which stay in the
-  image and are linked into nothing of gradus's, and Docker on the
-  learner's machine.
+  (BSD-3-Clause), Delve v1.27.2 (MIT), Debian's `gcc` (GPL-3.0-or-later,
+  with the GCC Runtime Library Exception) and `libc6-dev`
+  (LGPL-2.1-or-later), which stay in the image and are linked into nothing
+  of gradus's, and Docker on the learner's machine.
 - **The dev container runs Docker in Docker**, a daemon of its own in a
   privileged container, so that the container of a course is built and
   tested where gradus is developed. Entry 31 rejected Docker in Docker for
@@ -4542,9 +4553,9 @@ each `docker exec` — and whose writes give the names of the DNS queries.
   to check it.
 - Access to Docker's socket is root on the machine: gradus asks the learner
   to be in Docker's group, as any user of Docker is.
-- A version of code-server, of Go, of the extension, of gopls or of the
-  snapshot of Debian is raised by hand, with its sums; `libc6-dev` must
-  stay the version of the base's `libc6`.
+- A version of code-server, of Go, of the extension, of gopls, of Delve or
+  of the snapshot of Debian is raised by hand, with its sums; `libc6-dev`
+  must stay the version of the base's `libc6`.
 - **The privileged dev container is root on the host.** Its user has
   `sudo` without a password, and a privileged container gives root all of
   the host: anything that runs in it — an agent, an npm package the checks
@@ -5099,6 +5110,75 @@ The variants the owner saw: https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
 Rejected, from the same variants: **the page in the theory** and **a window
 over the lesson** (entry 24).
 
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson: the
+IDE ready to debug.** The owner's remark: in the lesson's IDE «Run and
+Debug» was empty but for «create a launch.json file», and the Go extension
+said at a debug that «The `dlv` command is not available» and offered to
+install `dlv@latest`. The IDE is to open ready: the debugger in the image,
+its profiles given, what the extension asks for by itself installed. The
+variants the owner saw: https://claude.ai/artifact/VxKnFQAX3NdFGdDmQWsLQ8.
+
+- **Delve v1.27.2 in the image**, a step of its own on the layer of the
+  tools after gopls, built as gopls is: `go install` at the exact version,
+  which the Go checksum database vouches for, with the image's Go and
+  `GOTOOLCHAIN=local`, its caches removed in the same step. The extension
+  finds it by `go.alternateTools.dlv`, as it finds gopls. The dev container
+  has no Delve, so there is no version of its own to match.
+- **No other tool and no other extension.** golang.Go 0.58.0, read in its
+  code, asks by itself only for gopls, at each activation, and for `dlv`,
+  at a debug: `go.lintTool` is unset by default, so staticcheck is not
+  asked for. gotests, impl and gomodifytags serve only their commands of
+  generating code, which gopls's own actions mostly cover; goplay sends the
+  code to play.golang.org, and the container has no network. The adapter of
+  debugging, the lenses «debug test» and the explorer of tests are
+  golang.Go's own.
+- **The profiles live in code-server's user settings**, the key `launch` of
+  the image's `settings.json`, which the start script copies at each start:
+  «Run and Debug» offers them in every course and lesson, and nothing is
+  written into `workspace/`. The theme of the IDE replaces one line of the
+  settings and keeps them. Three profiles, each of the package of the file
+  open in the editor, `${fileDirname}`, named in English as code-server is:
+  «Debug tests», `mode: test`; «Debug tests (-race)», the same with
+  `buildFlags: -race`, since a course on concurrency is the subject; and
+  «Debug program», `mode: debug`, for a lesson with a `main`. Each builds
+  the program into the container's `/tmp`, `output: /tmp/__debug_bin`, not
+  into the lesson's folder, where Delve's default would leave a binary of
+  megabytes behind a session cut short — the container stopped, the page
+  closed —, the probe on the stand saw it so, and «Проверить» would hand
+  it in. With no Go file open the profile says that it finds no package.
+- **The boundary does not change.** Delve traces only the program it
+  starts, a child of the learner's uid, which Linux allows with no
+  capability under Yama's `ptrace_scope` 1. The probe of 2026-12-14, in the
+  dev container (Linux 7.2, Docker 29.10.1), with the course's container's
+  switches — `--cap-drop ALL`, `no-new-privileges`, a read-only root,
+  `--network none`, Docker's default seccomp; `CapEff` 0, `NoNewPrivs` 1 —:
+  `dlv test` stopped at a breakpoint in a goroutine and showed its
+  variables, its stack and the goroutines, with `-race` too; `dlv dap`
+  listened on the container's loopback; in code-server in a browser a
+  profile of the user settings was offered at once, F5 stopped at the
+  breakpoint, and no notification came. `ci-image` holds it: `dlv test`
+  stops at a breakpoint, with and without `-race`, in the container gradus
+  starts.
+- **What it costs.** The build fetches Delve's modules from the hosts it
+  fetches gopls's from, `proxy.golang.org` and `sum.golang.org` by the
+  proxy's log, about 16 MB in 19 modules, about 10 seconds; the image grows
+  by 24 MB on disk, 2.37 GB in all. Its files change, so its tag does, and
+  each learner builds it again (above, the image built on the learner's
+  action).
+
+Rejected: **a `.vscode/launch.json` gradus writes when a lesson opens**,
+which could point at the lesson's folder rather than the open file's, but
+is a file of gradus's in the learner's tree, which the learner may change
+and gradus would write over, and configures the IDE by a file of the
+workspace, which this entry keeps the model out of; **the lenses «debug
+test» alone**, with «Run and Debug» left empty, as the remark found it;
+**gotests, impl and gomodifytags**, three more steps and versions for
+commands a course on concurrency hardly needs; **staticcheck's checks in
+gopls**, `ui.diagnostic.staticcheck`, which is a choice of what the learner
+is shown, not of being ready to debug; **other extensions**, each a
+`.vsix` with its version, its sum, its licence and its hosts, with nothing
+that golang.Go lacks for debugging.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -5145,9 +5225,9 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   interface's, in Russian. It holds no version and no list of programs or
   commands.
 - **The versions have one source, the names of the Dockerfile's steps**,
-  `image.StepNames()`: those of code-server, Go, gopls and the Go extension
-  hold their versions. The card of a build shows the same names, and the
-  tests of `internal/image` hold the version a name gives to the one its
+  `image.StepNames()`: those of code-server, Go, gopls, Delve and the Go
+  extension hold their versions. The card of a build shows the same names,
+  and the tests of `internal/image` hold the version a name gives to the one its
   step installs ([QUALITY.md](QUALITY.md), "Versions"): a version raised
   without its name fails them. The step of `gcc` and `libc6-dev`, which
   `go test -race` needs, names no version yet: when the kit's API is built

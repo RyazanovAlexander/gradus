@@ -104,6 +104,9 @@ func TestTheImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 	if got := inside(t, ctr, "gopls version"); !strings.HasPrefix(got, "golang.org/x/tools/gopls v0.24.0") {
 		t.Errorf("gopls version says %q", got)
 	}
+	if got := inside(t, ctr, "dlv version"); !strings.Contains(got, "\nVersion: 1.27.2") {
+		t.Errorf("dlv version says %q", got)
+	}
 	if got := inside(t, ctr, "go version"); !strings.HasPrefix(got, "go version go1.27.5 linux/") {
 		t.Errorf("go version says %q", got)
 	}

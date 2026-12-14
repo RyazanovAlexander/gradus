@@ -325,7 +325,7 @@ export const en = {
             'The group docker gives administrator’s rights on this machine, as it does to any user of Docker.',
         notBuilt: 'Build the course’s environment',
         notBuiltText:
-            'The course’s environment is a container with an IDE and the tools of Go: code-server, Go, gopls and gcc for the race detector. In it you write the lesson’s code, and in it the tutor runs the checks. While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
+            'The course’s environment is a container with an IDE and the tools of Go: code-server, Go, gopls, the Delve debugger and gcc for the race detector. In it you write the lesson’s code, and in it the tutor runs the checks. While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
         facts: {
             build: 'Build',
             buildValue:
@@ -335,7 +335,7 @@ export const en = {
             download: 'Download',
             downloadValue: 'about 600 MB',
             disk: 'On disk',
-            diskValue: 'about 2.3 GB',
+            diskValue: 'about 2.4 GB',
         },
         hosts: 'Where it is downloaded from',
         goExtension: 'Go extension',
