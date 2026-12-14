@@ -51,7 +51,7 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
 
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
- * two chains of topics, the far ones large, and «sync.Cond» beside the node it was added from. What
+ * two chains of topics, the far ones large, and «sync.Cond» added from «sync: Mutex, WaitGroup». What
  * the learner said of «sync: Mutex, WaitGroup» marks it as known from the learner's words; the
  * nodes the mockup draws as proven by a run are so once their lessons are checked by a run
  * (PROVEN), and the lesson's node is where the learner is.
@@ -82,16 +82,22 @@ export const ROUTE_BUILT = 'Построил маршрут к цели. Он и
 export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажите коротко, где вы сейчас пишете конкурентный код на Go.';
 
 /**
- * The lesson of draft/mockup/Course.dc.html, as the tutor opens it when the learner asks for one
- * with the action that continues the lesson: on the memory model and data races, its theory and
- * task the mockup's, in a folder of its own.
+ * The lesson of draft/mockup/Lesson.dc.html, as the tutor opens it when the learner asks for one
+ * with the action that continues the lesson: on the memory model and data races, its theory, task
+ * and three steps the board's, their Markdown drawn there — the theory with a block of Go that names
+ * its language and one of the shell that names none —, in a folder of its own.
  */
 export const LESSON = {
     node: 'memory',
     title: 'тест падает под детектором гонок',
     dir: 'memory-race',
-    theory: 'Гонка данных — это два обращения к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись. Защищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.',
-    task: 'Тест TestCounterConcurrent падает под детектором гонок. Найдите причину в counter.go и исправьте её. В task.md объясните, почему без флага -race тест проходит.',
+    theory: 'Гонка данных — это **два обращения** к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.\n\nЗащищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.\n\n```go\nfunc (c *Counter) Inc() {\n\tc.mu.Lock()\n\tc.n++\n\tc.mu.Unlock()\n}\n```\n\nНайти гонку помогает детектор:\n\n```\ngo test -race ./...\n```',
+    task: 'Тест `TestCounterConcurrent` падает под детектором гонок.',
+    steps: [
+        'Запустите `go test -race` и найдите гонку в `counter.go`.',
+        'Исправьте её.',
+        'В `task.md` объясните, почему без флага `-race` тест проходит.',
+    ],
 };
 
 /**
@@ -226,7 +232,14 @@ function short(node, title, dir) {
 
 /** The tutor's words when it opens the lesson, the mockup's. */
 export const LESSON_OPENED =
-    'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через time.Sleep.';
+    'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через `time.Sleep`.';
+
+/**
+ * The tutor's words on the first check of the mockup's lesson, by reading: the solution wrong, and of
+ * the task's three steps the first done (DECISIONS.md, entry 32, the steps of a task).
+ */
+export const STEP_VERDICT = 'Гонку вы нашли, но она ещё не исправлена: тест под детектором по-прежнему падает.';
+export const STEPS_MARKED = [true, false, false];
 
 /** The learner's question in the lesson, and the tutor's answer and ready replies, the mockup's. */
 export const QUESTION = 'Почему без -race тест проходит?';
@@ -314,6 +327,11 @@ export const TURNS = [
                 input: { path: `${LESSON.dir}/${name}`, content },
             })),
         ],
+    },
+    // The first check of the mockup's lesson: wrong, its first step done.
+    {
+        text: STEP_VERDICT,
+        calls: [{ name: 'give_verdict', input: { passed: false, runs: [], steps: STEPS_MARKED } }],
     },
     { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
     // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.

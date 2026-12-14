@@ -1,7 +1,10 @@
 // What the lesson's screen makes of the state of the course's IDE, in Node.
 import { describe, expect, it } from 'vitest';
 
+import { texts } from './i18n';
 import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, TAIL, tailOf, viewOf } from './ide';
+
+const { ru, en } = { ru: texts.ru.ide, en: texts.en.ide };
 
 describe('viewOf', () => {
     it('gives each state its card, the image built the container about to start, and nothing to one not known', () => {
@@ -26,8 +29,8 @@ describe('comesAlone', () => {
 
 describe('the build', () => {
     it('says its step, with its name if it has one, and how many it has done', () => {
-        expect(stepOf({ n: 4, of: 8, name: 'Go 1.27.4' })).toBe('Шаг 4 из 8: Go 1.27.4');
-        expect(stepOf({ n: 4, of: 9, name: '' })).toBe('Шаг 4 из 9');
+        expect(stepOf({ n: 4, of: 8, name: 'Go 1.27.4' }, ru)).toBe('Шаг 4 из 8: Go 1.27.4');
+        expect(stepOf({ n: 4, of: 9, name: '' }, ru)).toBe('Шаг 4 из 9');
         expect(doneOf({ n: 4, of: 8, name: '' })).toEqual({ done: 3, of: 8 });
         expect(doneOf({ n: 0, of: 8, name: '' })).toEqual({ done: 0, of: 8 });
         expect(doneOf({ n: 12, of: 8, name: '' })).toEqual({ done: 8, of: 8 });
@@ -50,32 +53,47 @@ describe('the build', () => {
     });
 
     it('says where a failed build stopped, and shows its last lines, or its error alone', () => {
-        expect(failedOf({ state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] })).toEqual({
+        expect(failedOf({ state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] }, ru)).toEqual({
             said: 'Сборка остановилась на шаге 3 из 8. Последние строки её вывода:',
             lines: ['#7 ERROR'],
         });
-        expect(failedOf({ state: 'failed', output: ['unknown flag'] })).toEqual({
+        expect(failedOf({ state: 'failed', output: ['unknown flag'] }, ru)).toEqual({
             said: 'Сборка не удалась. Последние строки её вывода:',
             lines: ['unknown flag'],
         });
-        expect(failedOf({ state: 'failed', error: 'gradus builds no image for root' })).toEqual({
+        expect(failedOf({ state: 'failed', error: 'gradus builds no image for root' }, ru)).toEqual({
             said: 'Сборка не удалась:',
             lines: ['gradus builds no image for root'],
         });
-        expect(failedOf({ state: 'failed' })).toEqual({ said: 'Сборка не удалась.', lines: [] });
+        expect(failedOf({ state: 'failed' }, ru)).toEqual({ said: 'Сборка не удалась.', lines: [] });
     });
 });
 
 describe('crashedOf', () => {
     it('says the code a fallen container exited with, or that it did not start, and why', () => {
-        expect(crashedOf({ state: 'crashed', exitCode: 137, error: 'code-server ended with 137' })).toEqual({
+        expect(crashedOf({ state: 'crashed', exitCode: 137, error: 'code-server ended with 137' }, ru)).toEqual({
             said: 'Контейнер курса неожиданно завершился, код выхода 137.',
             error: null,
         });
-        expect(crashedOf({ state: 'crashed', error: 'the container did not start' })).toEqual({
+        expect(crashedOf({ state: 'crashed', error: 'the container did not start' }, ru)).toEqual({
             said: 'Контейнер курса не запустился.',
             error: 'the container did not start',
         });
-        expect(crashedOf({ state: 'crashed' })).toEqual({ said: 'Контейнер курса не запустился.', error: null });
+        expect(crashedOf({ state: 'crashed' }, ru)).toEqual({ said: 'Контейнер курса не запустился.', error: null });
+    });
+});
+
+describe('in English', () => {
+    it('says the step, the failed build and the fallen container', () => {
+        expect(stepOf({ n: 4, of: 8, name: 'Go 1.27.4' }, en)).toBe('Step 4 of 8: Go 1.27.4');
+        expect(failedOf({ state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] }, en)).toEqual({
+            said: 'The build stopped at step 3 of 8. The last lines of its output:',
+            lines: ['#7 ERROR'],
+        });
+        expect(failedOf({ state: 'failed', error: 'x' }, en)).toEqual({ said: 'The build failed:', lines: ['x'] });
+        expect(crashedOf({ state: 'crashed', exitCode: 137 }, en).said).toBe(
+            'The course’s container ended unexpectedly, with exit code 137.',
+        );
+        expect(crashedOf({ state: 'crashed' }, en).said).toBe('The course’s container did not start.');
     });
 });

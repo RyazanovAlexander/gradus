@@ -128,6 +128,14 @@ func (t *Tutor) Execute(ex toolset.Execution) {
 	t.execution = ex
 }
 
+// Choose makes p the provider of the calls that start from now on, as the learner chose on the page
+// of the settings (DECISIONS.md, entry 27); a call under way ends with the one it started with.
+func (t *Tutor) Choose(p provider.Provider) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.provider = p
+}
+
 // Store is the store of the courses.
 func (t *Tutor) Store() *course.Store {
 	return t.store
@@ -420,22 +428,25 @@ func (t *Tutor) start(id string, r *room, cause int64) error {
 		return ErrStopping
 	}
 	t.calls.Add(1)
+	// The call keeps the provider it starts with, the one its start names, whatever is chosen
+	// while it runs.
+	p := t.provider
 	t.mu.Unlock()
-	entry, err := t.append(id, r, journal.Gradus, TypeCallStarted, CallStarted{Cause: cause, Provider: t.provider.Name()})
+	entry, err := t.append(id, r, journal.Gradus, TypeCallStarted, CallStarted{Cause: cause, Provider: p.Name()})
 	if err != nil {
 		t.calls.Done()
 		return err
 	}
 	r.call = entry.Seq
 	r.partial.Reset()
-	go t.run(id, r, entry.Seq)
+	go t.run(id, r, entry.Seq, p)
 	return nil
 }
 
 // run is the call of the course numbered call, from the context to its end written.
-func (t *Tutor) run(id string, r *room, call int64) {
+func (t *Tutor) run(id string, r *room, call int64, p provider.Provider) {
 	defer t.calls.Done()
-	c := &running{tutor: t, id: id, room: r, call: call}
+	c := &running{tutor: t, provider: p, id: id, room: r, call: call}
 	err := c.do()
 	if err == nil {
 		err = c.lost
@@ -450,11 +461,12 @@ func (t *Tutor) run(id string, r *room, call int64) {
 
 // running is a call under way.
 type running struct {
-	tutor   *Tutor
-	id      string
-	room    *room
-	call    int64
-	started provider.Started
+	tutor    *Tutor
+	provider provider.Provider
+	id       string
+	room     *room
+	call     int64
+	started  provider.Started
 	// lost is the first failure to write what the model said or did into the journal, or a result
 	// of a tool the provider gave for no call of it: the call ends with it, since the journal no
 	// longer holds all of the call.
@@ -478,7 +490,7 @@ func (c *running) do() error {
 	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
 	// to this call's start (entry 32).
 	req.Server = toolset.ServerArgs(folder, c.call, t.execution.Gradus)
-	return t.provider.Call(t.ctx, req, c.take)
+	return c.provider.Call(t.ctx, req, c.take)
 }
 
 // take is what the provider says during the call.

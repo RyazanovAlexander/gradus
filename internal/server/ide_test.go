@@ -39,6 +39,29 @@ type fakeIDE struct {
 	ran     []string
 	result  container.Result
 	execErr error
+	// shown are the paths shown, "id path", which give the area ide, or showErr; folders shows
+	// folders too.
+	shown   []string
+	showErr error
+	folders bool
+	// repainted counts the themes the IDEs were turned to.
+	repainted int
+}
+
+func (f *fakeIDE) Shows(dir bool) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !dir || f.folders
+}
+
+func (f *fakeIDE) Show(_ context.Context, id, path string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shown = append(f.shown, id+" "+path)
+	if f.showErr != nil {
+		return "", f.showErr
+	}
+	return container.AreaIDE, nil
 }
 
 func testIDE() *fakeIDE {
@@ -138,7 +161,7 @@ func withCourse(t *testing.T, ide IDE) (http.Handler, *course.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Handler(tu, testEnv(), ide), tu.Store(), created.ID
+	return Handler(tu, testEnv(), ide, testSettings()), tu.Store(), created.ID
 }
 
 func ideStateOf(t *testing.T, data string) ideState {
@@ -177,6 +200,43 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 
 	var failure map[string]string
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-10-120000-zzzz/ide"), http.StatusNotFound, &failure)
+}
+
+func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
+	building := image.State{State: image.Building, Image: testImage, Step: &image.Step{N: 8, Of: 8, Name: "Пользователь ученика"}}
+	for _, c := range []struct {
+		set  *fakeSettings
+		name string
+	}{{testSettings(), "The learner's user"}, {inRussian(), "Пользователь ученика"}} {
+		ide := testIDE()
+		tu := newTutor(t, context.Background(), &fake.Provider{})
+		created, err := tu.Store().Create("Go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler := Handler(tu, testEnv(), ide, c.set)
+		ide.set(created.ID, building, 0)
+		ide.onStart = building
+
+		var got ideState
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/ide"), http.StatusOK, &got)
+		if got.Step == nil || got.Step.Name != c.name {
+			t.Errorf("in %s the state is %+v, want the step %q", c.set.Language(), got, c.name)
+		}
+		answer(t, postTo(t, handler, "/api/courses/"+created.ID+"/ide", `{}`, nil), http.StatusConflict, &got)
+		if got.Step == nil || got.Step.Name != c.name {
+			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
+		}
+		states, stop := watchIDE(context.Background(), ide, created.ID, c.set.Language)
+		if state := <-states; state.Step == nil || state.Step.Name != c.name {
+			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
+		}
+		stop()
+		// The stored state keeps the Dockerfile's name: the language names only what is sent.
+		if ide.State(context.Background(), created.ID).Step.Name != "Пользователь ученика" {
+			t.Error("the state of the IDE was changed")
+		}
+	}
 }
 
 func TestTheIDEIsStartedByTheLessonsPage(t *testing.T) {
@@ -340,7 +400,9 @@ func TestAStopWaitsForTheContainers(t *testing.T) {
 	ide := testIDE()
 	ide.waitErr = errors.New("the containers of the courses did not stop")
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide) }()
+	go func() {
+		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide, testSettings())
+	}()
 	cancel()
 	select {
 	case err := <-served:
@@ -591,4 +653,10 @@ func TestASlowAnswerOfTheIDEOutlivesTheTimeoutsOfTheServer(t *testing.T) {
 	if got := response.Header.Values("X-Frame-Options"); !slices.Equal(got, []string{"DENY"}) {
 		t.Errorf("X-Frame-Options is %q, want code-server's", got)
 	}
+}
+
+func (f *fakeIDE) Repaint() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.repainted++
 }

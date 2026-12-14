@@ -10,6 +10,7 @@ import './frame.css';
 import type { IDEState, Started } from './api';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import css from './ide.css?raw';
+import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -310,5 +311,80 @@ describe('IDE, its actions', () => {
         await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
         await vi.waitFor(() => expect(card().queryByRole('alert')).toBeNull());
         expect(card().queryByRole('button')).toBeNull();
+    });
+});
+
+describe('IDE, a file waiting to be shown', () => {
+    const waitingFor = (state: IDEState, waiting: string | null) =>
+        render(
+            <div className="frame">
+                <IDE
+                    id={id}
+                    state={state}
+                    start={vi.fn<StartIDE>(async () => ({ status: 202, state }))}
+                    waiting={waiting}
+                />
+            </div>,
+        );
+
+    it('says on the card of each state which file opens once the IDE runs, by its name', () => {
+        for (const state of [
+            { state: 'starting' },
+            { state: 'not-built' },
+            { state: 'no-docker' },
+            { state: 'crashed', exitCode: 137 },
+        ]) {
+            waitingFor(state, '01-pprof-cpu/NOTES.md');
+            const line = card().getByText(/^Откроется/);
+            expect(line.textContent).toBe('Откроется NOTES.md');
+            expect(within(line).getByText('NOTES.md').tagName).toBe('CODE');
+            cleanup();
+        }
+    });
+
+    it('says nothing of a file when none waits, nor over the running IDE', () => {
+        waitingFor({ state: 'starting' }, null);
+        expect(screen.queryByText(/^Откроется/)).toBeNull();
+        cleanup();
+        waitingFor({ state: 'running', address: `/ide/${id}/` }, 'a.go');
+        expect(screen.queryByText(/^Откроется/)).toBeNull();
+    });
+});
+
+describe('IDE in English', () => {
+    it('draws each card of its states in English on a page given in English', () => {
+        inEnglish();
+        const states: [IDEState, string][] = [
+            [{ state: 'no-docker' }, 'Docker is needed'],
+            [{ state: 'no-access' }, 'No access to Docker'],
+            [{ state: 'not-built' }, 'Build the course’s environment'],
+            [
+                {
+                    state: 'building',
+                    step: { n: 2, of: 8, name: 'No Copilot, sudo or fixuid' },
+                    startedAt: new Date().toISOString(),
+                    output: ['#5 RUN apt-get'],
+                },
+                'The environment is building',
+            ],
+            [
+                { state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] },
+                'The environment did not build',
+            ],
+            [{ state: 'crashed', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'starting' }, 'The IDE is starting'],
+        ];
+        for (const [state, title] of states) {
+            renderIDE(state);
+            const english = within(screen.getByRole('region', { name: 'The lesson’s IDE' }));
+            expect(english.getByRole('heading', { level: 2 }).textContent).toBe(title);
+            expect(english.getByText('The course’s environment')).not.toBeNull();
+            noRussianWords();
+            cleanup();
+        }
+        renderIDE({ state: 'building', step: { n: 2, of: 8, name: 'gcc' }, output: ['x'] });
+        expect(screen.getByText('Step 2 of 8: gcc')).not.toBeNull();
+        expect(screen.getByRole('progressbar', { name: 'The build of the environment' })).not.toBeNull();
+        expect(screen.getByText('The build’s output')).not.toBeNull();
     });
 });

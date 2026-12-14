@@ -5,6 +5,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -71,13 +72,14 @@ func Listen(port int) (net.Listener, error) {
 // Handler answers the requests from the build of the interface embedded in the binary — its page
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, at its lesson, /courses/{id}/lesson, at the page of the kits, /kits, and at
-// the page of each kit, /kits/{id}, the files the page loads at
-// /assets/ — and those of the interface on the courses, at /api/courses, on the course's
-// environment, at /api/environment, and on the kits built into the binary, at /api/kits; the IDE
+// the page of each kit, /kits/{id}, at the page of the settings, /settings, the files the page loads
+// at /assets/ — and those of the interface on the courses, at /api/courses, on the course's
+// environment, at /api/environment, on the kits built into the binary, at /api/kits, and on the
+// learner's settings, at /api/settings; the IDE
 // of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
-func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
-	return handler(web.Dist(), tu, env, ide)
+func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
+	return handler(web.Dist(), tu, env, ide, set)
 }
 
 // handler answers from the files of a build, index.html and assets/, from the courses and from the
@@ -93,11 +95,12 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
 // its WebSockets besides (bridge); but its answers are code-server's, with their headers as they
 // are, not gradus's: the policy of gradus's own pages would refuse the workbench its frame and
 // replace the one code-server gives a file of workspace/.
-func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handler {
+func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	mux := http.NewServeMux()
+	page := pageOf(files, set.Language, set.Theme)
 	// GET takes HEAD too; another method is answered 405 by the mux.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 	// One segment, so no file outside assets/ is reached: the mux decodes it, and a name with a
 	// slash in it, sent as %2F, is refused here.
@@ -110,11 +113,13 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE) http.Handle
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	routeCourses(mux, files, tu, ide)
-	routeEnvironment(mux, env)
-	routeKits(mux, files)
-	routeIDE(mux, tu, ide)
+	routeCourses(mux, page, tu, ide, set.Language)
+	routeEnvironment(mux, env, set.Language)
+	routeKits(mux, page, set.Language)
+	routeSettings(mux, page, set, ide)
+	routeIDE(mux, tu, ide, set.Language)
 	routeRun(mux, tu, ide)
+	routeShow(mux, tu, ide, set.Language)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
 	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))
@@ -216,8 +221,8 @@ func newServer(handler http.Handler) *http.Server {
 // manager's, with gradus. Requests that have not finished are cut off, and Serve says so, as it says
 // of calls, of a build and of containers that have not ended. A WebSocket of the bridge, which a
 // stop does not wait for, ends with its container. A failure to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE) error {
-	return serve(ctx, listener, Handler(tu, env, ide), func(ctx context.Context) error {
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE, set Settings) error {
+	return serve(ctx, listener, Handler(tu, env, ide, set), func(ctx context.Context) error {
 		return errors.Join(tu.Wait(ctx), env.Wait(ctx), ide.Wait(ctx))
 	})
 }
@@ -249,4 +254,30 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler, wai
 		return cutOff
 	}
 	return errors.Join(cutOff, wait(stopping))
+}
+
+// page writes the page of the interface, index.html of the build, whatever the path the interface
+// draws.
+type page func(w http.ResponseWriter, r *http.Request)
+
+// htmlLang opens index.html of the build, in English and dark, the language and the theme of the
+// interface with none chosen (DECISIONS.md, entry 24).
+const htmlLang = `<html lang="en" data-theme="dark">`
+
+// pageOf is the page of the build of files in the language and the theme of the settings, which the
+// interface reads from <html lang> and <html data-theme> at its start, before it draws a word or a
+// colour: lang gives "en" or "ru", and theme "dark" or "light", which the settings alone hold, so
+// nothing but those is written into the page. A build that does not open as htmlLang is answered as
+// it is, in English and dark.
+func pageOf(files fs.FS, lang, theme func() string) page {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := fs.ReadFile(files, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		body = bytes.Replace(body, []byte(htmlLang), []byte(`<html lang="`+lang()+`" data-theme="`+theme()+`">`), 1)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(body)
+	}
 }

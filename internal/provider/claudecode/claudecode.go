@@ -60,6 +60,9 @@ type Config struct {
 	// DefaultMaxTurns.
 	Timeout  time.Duration
 	MaxTurns int
+	// Model is the model asked of Claude Code, by its name or an alias of it, such as sonnet: "" for
+	// the one Claude Code chooses itself.
+	Model string
 	// Server is the command of gradus's MCP server, its program and its arguments, which Claude
 	// Code starts over stdio to reach gradus's tools: a call with tools needs it. The server serves
 	// tools of its own, with their own Run; the check of init holds them to be exactly the
@@ -74,13 +77,14 @@ type Engine struct {
 	timeout  time.Duration
 	maxTurns int
 	server   []string
+	model    string
 }
 
 var _ provider.Provider = (*Engine)(nil)
 
 // New is the engine as config starts it.
 func New(config Config) *Engine {
-	e := &Engine{binary: config.Binary, environ: config.Environ, timeout: config.Timeout, maxTurns: config.MaxTurns, server: config.Server}
+	e := &Engine{binary: config.Binary, environ: config.Environ, timeout: config.Timeout, maxTurns: config.MaxTurns, server: config.Server, model: config.Model}
 	if e.binary == "" {
 		e.binary = "claude"
 	}
@@ -203,13 +207,16 @@ var errEnded = errors.New("the call has its result")
 // server but gradus's, from the configuration at config, with its tools allowed, and none at all
 // for a call with no tools; no settings of the user or the project, no skills, gradus's system
 // prompt from its file, no session kept, the limit of turns and no prompts for permission (entry
-// 27).
+// 27); and the model the learner chose, if they chose one.
 func (e *Engine) args(system, config string, tools []string) []string {
 	args := []string{
 		"-p",
 		"--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--tools", "",
 		"--strict-mcp-config",
+	}
+	if e.model != "" {
+		args = append(args, "--model", e.model)
 	}
 	if len(tools) > 0 {
 		allowed := make([]string, len(tools))

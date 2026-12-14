@@ -6,6 +6,7 @@ import {
     answerWidget,
     askLesson,
     buildEnvironment,
+    ChoiceRefused,
     CourseNotFound,
     checkLesson,
     confirmFinish,
@@ -14,13 +15,21 @@ import {
     getCourse,
     getEnvironment,
     getKit,
+    getPaths,
     getRoute,
+    getSettings,
     KitNotFound,
+    kitPicture,
     listCourses,
     listKits,
+    NotShown,
     ServerError,
     type StreamEvent,
+    saveLanguage,
+    saveSettings,
+    saveTheme,
     sendMessage,
+    showPath,
     skipLesson,
     startIDE,
     TutorBusy,
@@ -530,13 +539,21 @@ describe('getKit', () => {
         name: 'Go',
         purpose: 'Курсы по Go',
         description: 'Набор для курсов по Go.',
-        steps: ['Go 1.27.5'],
+        steps: [
+            { name: 'Go 1.27.5', layer: 'toolchain' },
+            { name: 'gopls 0.24.0', layer: 'tools' },
+        ],
         commands: [
             { run: ['go', 'test'], flags: ['-race'], paths: true },
             { run: ['go', 'vet'], flags: [], paths: true },
         ],
         limitSeconds: 120,
     };
+
+    it('gives the address of the picture of a kit, its id escaped into one segment', () => {
+        expect(kitPicture('go')).toBe('/api/kits/go/picture');
+        expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+    });
 
     it('reads the kit by its id', async () => {
         const fetch = answer(200, kit);
@@ -564,6 +581,11 @@ describe('getKit', () => {
             { ...kit, name: 1 },
             { ...kit, description: null },
             { ...kit, steps: [1] },
+            { ...kit, steps: ['Go 1.27.5'] },
+            { ...kit, steps: [null] },
+            { ...kit, steps: [{ name: 1, layer: 'ide' }] },
+            { ...kit, steps: [{ name: 'Go 1.27.5', layer: 'kernel' }] },
+            { ...kit, steps: [{ name: 'Go 1.27.5' }] },
             { ...kit, commands: {} },
             { ...kit, commands: [null] },
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },
@@ -589,5 +611,118 @@ describe('getEnvironment', () => {
         await expect(getEnvironment()).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
         await expect(getEnvironment()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+    });
+});
+
+describe('getPaths and showPath', () => {
+    it('read the paths the environment shows, and ask to show one as JSON', async () => {
+        const fetch = answer(200, { paths: ['01-pprof-cpu/NOTES.md', '01-pprof-cpu/wordfreq.go'] });
+        await expect(getPaths('../x')).resolves.toEqual(['01-pprof-cpu/NOTES.md', '01-pprof-cpu/wordfreq.go']);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/paths');
+
+        const shown = answer(200, { area: 'ide' });
+        await expect(showPath('../x', '01-pprof-cpu/NOTES.md')).resolves.toBe('ide');
+        expect(shown).toHaveBeenCalledWith('/api/courses/..%2Fx/show', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"path":"01-pprof-cpu/NOTES.md"}',
+        });
+    });
+
+    it('say that the environment does not run, with its state, apart from other failures', async () => {
+        answer(409, { state: 'starting', address: '/ide/x/' });
+        const refused = showPath('x', 'a.go');
+        await expect(refused).rejects.toBeInstanceOf(NotShown);
+        await expect(refused).rejects.toMatchObject({ state: { state: 'starting', address: '/ide/x/' } });
+        answer(504, { error: 'no window of the course’s IDE took the file' });
+        await expect(showPath('x', 'a.go')).rejects.toMatchObject({ status: 504 });
+        answer(409, { error: 'not a state' });
+        await expect(showPath('x', 'a.go')).rejects.toBeInstanceOf(ServerError);
+        answer(200, { area: 1 });
+        await expect(showPath('x', 'a.go')).rejects.toBeInstanceOf(ServerError);
+    });
+
+    it('take no list of another shape, and say that a course is not there', async () => {
+        for (const body of [null, {}, { paths: [1] }, { paths: 'a' }]) {
+            answer(200, body);
+            await expect(getPaths('x')).rejects.toBeInstanceOf(ServerError);
+        }
+        answer(404, { error: 'there is no course x' });
+        await expect(getPaths('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(500, 'oops');
+        await expect(getPaths('x')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+    });
+});
+
+describe('getSettings, saveSettings, saveLanguage and saveTheme', () => {
+    const settings = {
+        provider: 'codex',
+        model: 'gpt-6.2-sol',
+        baseURL: '',
+        key: false,
+        language: 'en',
+        theme: 'dark',
+    };
+
+    it('reads the settings', async () => {
+        const fetch = answer(200, settings);
+        await expect(getSettings()).resolves.toEqual(settings);
+        expect(fetch).toHaveBeenCalledWith('/api/settings');
+    });
+
+    it('puts the choice as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, settings);
+        await expect(saveSettings({ provider: 'codex', model: 'gpt-6.2-sol', baseURL: '' })).resolves.toEqual(settings);
+        expect(fetch).toHaveBeenCalledWith('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"provider":"codex","model":"gpt-6.2-sol","baseURL":""}',
+        });
+    });
+
+    it('puts the language as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, { ...settings, language: 'ru' });
+        await expect(saveLanguage('ru')).resolves.toEqual({ ...settings, language: 'ru' });
+        expect(fetch).toHaveBeenCalledWith('/api/settings/language', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"language":"ru"}',
+        });
+        answer(400, { error: 'the interface is in en or ru, not "de"' });
+        await expect(saveLanguage('ru')).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('puts the theme as JSON and returns the settings given back', async () => {
+        const fetch = answer(200, { ...settings, theme: 'light' });
+        await expect(saveTheme('light')).resolves.toEqual({ ...settings, theme: 'light' });
+        expect(fetch).toHaveBeenCalledWith('/api/settings/theme', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"theme":"light"}',
+        });
+        answer(400, { error: 'the interface is dark or light, not "sepia"' });
+        await expect(saveTheme('light')).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('fails on a choice refused with the field to blame', async () => {
+        answer(400, { error: '-provider codex needs -model NAME', field: 'model' });
+        const failure = saveSettings({ provider: 'codex', model: '', baseURL: '' });
+        await expect(failure).rejects.toBeInstanceOf(ChoiceRefused);
+        await expect(failure).rejects.toMatchObject({ field: 'model', message: '-provider codex needs -model NAME' });
+    });
+
+    it('fails with what the server said on a fault, and on an answer that is not the settings', async () => {
+        answer(500, { error: 'permission denied' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 500, message: 'permission denied' });
+        answer(400, { error: 'the body is not …' });
+        await expect(getSettings()).rejects.toBeInstanceOf(ServerError);
+        answer(200, { ...settings, provider: 'gemini' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
+        answer(200, { ...settings, language: 'de' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        answer(200, { ...settings, theme: 'sepia' });
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
+        answer(200, null);
+        await expect(getSettings()).rejects.toMatchObject({ status: 200 });
     });
 });

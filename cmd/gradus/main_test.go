@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/language"
+	"github.com/RyazanovAlexander/gradus/internal/settings"
 )
 
 func TestATakenPortIsNamed(t *testing.T) {
@@ -62,8 +65,10 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 		{[]string{"-provider", "gemini"}, "", `-provider is claude-code, codex, openai or anthropic, not "gemini"`},
 		{[]string{"-provider", "codex"}, "", "-provider codex needs -model NAME"},
 		{[]string{"-provider", "codex", "-model", "gpt-6.2-sol", "-base-url", "https://api.openai.com/v1"}, "", "-base-url is for a provider of an API, not codex"},
-		{[]string{"-model", "opus"}, "", "-base-url and -model are not taken by claude-code"},
-		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "not taken by claude-code"},
+		{[]string{"-base-url", "http://localhost:11434/v1"}, "", "-base-url is for a provider of an API, not claude-code"},
+		{[]string{"-model", "--dangerously-skip-permissions"}, "", `-model "--dangerously-skip-permissions" is not the name of a model`},
+		{[]string{"-provider", "codex", "-model", "gpt 6"}, "", `-model "gpt 6" is not the name of a model`},
+		{[]string{"-provider", "openai", "-model", "qwen3\nx"}, "", `-model "qwen3\nx" is not the name of a model: it holds a character of control`},
 		{[]string{"-provider", "openai"}, "", "-provider openai needs -model NAME"},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "localhost:11434"}, "", `-base-url takes http:// or https:// and a host, not "localhost:11434"`},
 		{[]string{"-provider", "openai", "-model", "m", "-base-url", "ftp://host/v1"}, "", "-base-url takes"},
@@ -95,12 +100,45 @@ func TestFlagsThatDoNotGoTogetherAreRefused(t *testing.T) {
 	}
 }
 
+func TestAChoiceRefusedIsSaidOnThePageInEachLanguage(t *testing.T) {
+	cases := []struct {
+		choice
+		field, en, ru string
+	}{
+		{choice{name: "gemini"}, settings.FieldProvider, "gradus knows no such provider", "Такого провайдера gradus не знает"},
+		{choice{name: "codex"}, settings.FieldModel, "Codex needs a model", "Codex нужна модель"},
+		{choice{name: "codex", model: "m", baseURL: "https://x.example"}, settings.FieldBaseURL, "An address is given to an API alone", "Адрес задаётся только для API"},
+		{choice{name: "claude-code", baseURL: "https://x.example"}, settings.FieldBaseURL, "An address is given to an API alone", "Адрес задаётся только для API"},
+		{choice{name: "claude-code", model: "gpt 6"}, settings.FieldModel, "Latin letters, digits", "латинские буквы, цифры"},
+		{choice{name: "openai", model: "a\nb"}, settings.FieldModel, "no control characters", "управляющих символов"},
+		{choice{name: "openai"}, settings.FieldModel, "An API needs a model", "API нужна модель"},
+		{choice{name: "openai", model: "m", baseURL: "localhost:1"}, settings.FieldBaseURL, "http:// or https:// and a host", "http:// или https:// и хост"},
+		{choice{name: "openai", model: "m", baseURL: "https://me:pw@x.example"}, settings.FieldBaseURL, "a name or a password", "имя или пароль"},
+		{choice{name: "openai", model: "m", baseURL: "https://x.example/v1?a=1"}, settings.FieldBaseURL, "a query or a fragment", "запрос или фрагмент"},
+		{choice{name: "openai", model: "m", baseURL: "http://192.168.1.5/v1", key: "sk-test"}, settings.FieldBaseURL, "use https", "нужен https"},
+		{choice{name: "anthropic", model: "m", baseURL: "http://localhost:11434/v1"}, settings.FieldBaseURL, "without /v1: http://localhost:11434", "без /v1: http://localhost:11434"},
+	}
+	for _, c := range cases {
+		_, _, err := chooseProvider(c.choice)
+		var refused *settings.ChoiceError
+		if !errors.As(err, &refused) || refused.Field != c.field {
+			t.Errorf("%+v: the refusal is %v", c.choice, err)
+			continue
+		}
+		if en, ru := refused.Said.In(language.English), refused.Said.In(language.Russian); !strings.Contains(en, c.en) || !strings.Contains(ru, c.ru) {
+			t.Errorf("%+v: the page says %q and %q", c.choice, en, ru)
+		}
+	}
+}
+
 func TestTheProviderChosen(t *testing.T) {
 	cases := []struct {
 		choice
 		name, line string
 	}{
-		{choice{name: "claude-code", key: "sk-test"}, "claude-code", "The model is called through Claude Code, the learner's own."},
+		{choice{name: "claude-code", key: "sk-test"}, "claude-code", "The model is called through Claude Code, the learner's own, with its own model."},
+		{choice{name: "claude-code", model: "claude-opus-5-5[1m]"}, "claude-code", "The model is called through Claude Code, the learner's own: claude-opus-5-5[1m]."},
+		{choice{name: "openai", model: "openrouter/qwen3-coder:30b+x.1_a", baseURL: "http://localhost:11434/v1"}, "openai", "The model is called through openai: openrouter/qwen3-coder:30b+x.1_a at http://localhost:11434/v1, with no key: GRADUS_API_KEY is not set."},
 		{choice{name: "codex", model: "gpt-6.2-sol", key: "sk-test"}, "codex", "The model is called through Codex, the learner's own: gpt-6.2-sol."},
 		{choice{name: "openai", model: "gpt-5.1", key: "sk-test"}, "openai", "The model is called through openai: gpt-5.1 at https://api.openai.com/v1, with the key of GRADUS_API_KEY."},
 		{choice{name: "openai", model: "qwen3", baseURL: "http://localhost:11434/v1", key: "sk-test"}, "openai", "The model is called through openai: qwen3 at http://localhost:11434/v1, with the key of GRADUS_API_KEY."},
@@ -109,6 +147,8 @@ func TestTheProviderChosen(t *testing.T) {
 		{choice{name: "anthropic", model: "claude-opus-5-5", key: "sk-test"}, "anthropic", "The model is called through anthropic: claude-opus-5-5 at https://api.anthropic.com, with the key of GRADUS_API_KEY."},
 		{choice{name: "anthropic", model: "qwen3", baseURL: "http://localhost:11434"}, "anthropic", "The model is called through anthropic: qwen3 at http://localhost:11434, with no key: GRADUS_API_KEY is not set."},
 		{choice{name: "anthropic", model: "m", baseURL: "https://llm.example/v1beta/"}, "anthropic", "The model is called through anthropic: m at https://llm.example/v1beta/, with no key: GRADUS_API_KEY is not set."},
+		{choice{name: "openai", model: "~anthropic/claude sonnet", baseURL: "http://localhost:11434/v1"}, "openai", "The model is called through openai: ~anthropic/claude sonnet at http://localhost:11434/v1, with no key: GRADUS_API_KEY is not set."},
+		{choice{name: "openai", model: "qwen3", withheld: true}, "openai", "The model is called through openai: qwen3 at https://api.openai.com/v1, with no key: the key of GRADUS_API_KEY is kept for the API gradus started with."},
 	}
 	for _, c := range cases {
 		p, line, err := chooseProvider(c.choice)
@@ -122,5 +162,24 @@ func TestABuildIsKilledBeforeAFailedServerStopsWaiting(t *testing.T) {
 	// A gradus whose server failed waits callsTimeout for a build; docker's group is killed before.
 	if docker.StopDelay >= callsTimeout {
 		t.Errorf("docker is killed %v after a cancel, and gradus waits %v", docker.StopDelay, callsTimeout)
+	}
+}
+
+func TestTheKeyGoesToTheAPIGradusStartedWith(t *testing.T) {
+	started := settings.Settings{Provider: "openai", Model: "qwen3"}
+	cases := []struct {
+		s    settings.Settings
+		same bool
+	}{
+		{settings.Settings{Provider: "openai", Model: "gpt-5.1"}, true},
+		{settings.Settings{Provider: "openai", Model: "qwen3", BaseURL: "https://api.openai.com/v1"}, true},
+		{settings.Settings{Provider: "openai", Model: "qwen3", BaseURL: "https://openrouter.ai/api/v1"}, false},
+		{settings.Settings{Provider: "anthropic", Model: "qwen3"}, false},
+		{settings.Settings{Provider: "codex", Model: "qwen3"}, false},
+	}
+	for _, c := range cases {
+		if got := sameAPI(c.s, started); got != c.same {
+			t.Errorf("%+v: sameAPI is %v", c.s, got)
+		}
 	}
 }

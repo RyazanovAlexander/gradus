@@ -1,14 +1,21 @@
 // The frame of every screen, as the interface mockup draws it (draft/mockup/README.md, "The rail and
 // the panel"; DECISIONS.md, entry 25): a rail of icons on the left, each with its name as a tooltip
-// on hover and on focus, which the icon of gradus opens into a panel with the same items in words
-// and the recent courses, those changed last first. The screen's own content, its <main>, comes as
-// the children, and `screen` says which screen it is.
+// on hover and on focus, which the icon of gradus opens into a panel with the same items in words.
+// The panel opened stays open on the page its item loads, until it is folded (panel.ts).
+// The panel holds no list of the courses: the owner dropped it, as the list of the courses holds
+// them already (DECISIONS.md, entry 25). The screen's own content, its <main>, comes as the
+// children, and `screen` says which screen it is. The rail and the panel stay where they are while
+// the window scrolls the page beside them (frame.css). A lesson has neither the rail nor the panel: its
+// top line and its IDE take the window from its left edge, and the arrow of that line leads back to
+// the course's page (DECISIONS.md, entry 25, the owner's remark of 2026-12-13).
 //
-// The item of the courses leads to the list of the courses. It is lit on the rail on the list, on a
-// course's page and on its lesson, and in the panel on the list, as the mockup draws it. The item
+// The item of the courses leads to the list of the courses. It is lit on the rail on the list and on
+// a course's page, and in the panel on the list, as the mockup draws it. The item
 // of the kits leads to the kits built into gradus (DECISIONS.md, entry 36): it is lit on the rail
 // on the kits and on a kit's page, and in the panel on the kits, as draft/mockup/Kits.dc.html and
-// Kit.dc.html draw it.
+// Kit.dc.html draw it. The item of the settings stands apart, at the bottom of the rail and of the
+// panel, by the owner's remark of 2026-12-14 (DECISIONS.md, entry 25): it leads to the settings of
+// gradus and is lit on them.
 import {
     type FocusEvent,
     type KeyboardEvent,
@@ -16,32 +23,34 @@ import {
     type ReactNode,
     type RefObject,
     useEffect,
-    useId,
     useRef,
     useState,
 } from 'react';
 
+import './theme.css';
 import './frame.css';
-import { type ListedCourse, listCourses } from './api';
-import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon } from './icons';
-import { coursesPath, kitsPath, openingPath, type Screen } from './paths';
+import { useText } from './i18n';
+import { ClosePanelIcon, CoursesIcon, KitsIcon, LogoIcon, OpenPanelIcon, SettingsIcon } from './icons';
+import { keepOpen, readOpen } from './panel';
+import { coursesPath, kitsPath, type Screen, settingsPath } from './paths';
+import { browserStore, type Store } from './store';
 
 /** The items of the rail. */
-type Item = 'panel' | 'courses' | 'kits';
-
-/** Reads the courses for the recent ones of the panel; by default from gradus's server. */
-export type ReadCourses = () => Promise<ListedCourse[]>;
+type Item = 'panel' | 'courses' | 'kits' | 'settings';
 
 export function Frame({
     screen = { kind: 'start' },
-    readCourses = listCourses,
+    store = browserStore(),
     children,
 }: {
     screen?: Screen;
-    readCourses?: ReadCourses;
+    /** The storage that keeps whether the panel is open from one page to the next (panel.ts): the browser's by default. */
+    store?: Store;
     children: ReactNode;
 }) {
-    const [open, setOpen] = useState(false);
+    const t = useText();
+    // The panel is as the page before left it: each item loads a page of its own.
+    const [open, setOpen] = useState(() => readOpen(store));
     // The item under the pointer, and the item with a focus the browser draws a ring for: not the
     // focus a click leaves, nor the one the panel moves after a click. Each is lit, and the icon
     // of gradus under either becomes the icon of the panel.
@@ -63,12 +72,12 @@ export function Frame({
     // One tooltip at a time: the pointer's, or else the focus's.
     const tip = dismissed ? null : (hovered ?? focused);
     const lit = (item: Item) => hovered === item || focused === item;
-    // The item of the courses on the rail is lit on the list of the courses, on a course's page and
-    // on its lesson, as the mockup draws them; the chat of a course and the start screen leave it
-    // unlit.
-    const inCourses = screen.kind === 'courses' || screen.kind === 'course' || screen.kind === 'lesson';
+    // The item of the courses on the rail is lit on the list of the courses and on a course's page,
+    // as the mockup draws them; the chat of a course and the start screen leave it unlit.
+    const inCourses = screen.kind === 'courses' || screen.kind === 'course';
     // The item of the kits on the rail is lit on the kits and on a kit's page, as the mockup draws them.
     const inKits = screen.kind === 'kits' || screen.kind === 'kit';
+    const inSettings = screen.kind === 'settings';
 
     useEffect(() => {
         if (focusRing.current !== null) {
@@ -92,9 +101,25 @@ export function Frame({
         return () => document.removeEventListener('keydown', hide);
     }, [tip]);
 
+    // A page the browser brings back from its cache, by Back or Forward, would show the panel as it
+    // was when the page was left: it reads the panel again, as the pages after it left it. The focus
+    // stays where it is.
+    useEffect(() => {
+        const restored = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                focusRing.current = null;
+                setOpen(readOpen(store));
+            }
+        };
+        window.addEventListener('pageshow', restored);
+        return () => window.removeEventListener('pageshow', restored);
+    }, [store]);
+
     const toggle = (byKeyboard: boolean) => {
+        const next = !open;
         focusRing.current = byKeyboard;
-        setOpen((wasOpen) => !wasOpen);
+        setOpen(next);
+        keepOpen(store, next);
         // The items leave the page with the rail or the panel, and no event says that the pointer or
         // the focus has left them.
         setHovered(null);
@@ -132,53 +157,59 @@ export function Frame({
 
     return (
         <div className="frame">
-            {open ? (
-                <Panel
-                    screen={screen}
-                    readCourses={readCourses}
-                    closeButton={closeButton}
-                    onClose={toggleOnClick}
-                    onKeyDown={foldOnEscape}
-                />
+            {screen.kind === 'lesson' ? null : open ? (
+                <Panel screen={screen} closeButton={closeButton} onClose={toggleOnClick} onKeyDown={foldOnEscape} />
             ) : (
-                <nav aria-label="Разделы" className="rail">
+                <nav aria-label={t.frame.sections} className="rail">
                     <div className="rail-item rail-item-app">
                         <button
                             ref={openButton}
                             type="button"
                             className={lit('panel') ? 'rail-button active' : 'rail-button'}
-                            aria-label="Открыть панель"
+                            aria-label={t.frame.openPanel}
                             aria-expanded="false"
                             onClick={toggleOnClick}
                             {...tracking('panel')}
                         >
                             {lit('panel') ? <OpenPanelIcon /> : <LogoIcon />}
                         </button>
-                        {tip === 'panel' && <Tooltip text="Открыть панель" />}
+                        {tip === 'panel' && <Tooltip text={t.frame.openPanel} />}
                     </div>
                     <div className="rail-item">
                         <a
                             href={coursesPath}
                             className={lit('courses') || inCourses ? 'rail-button active' : 'rail-button'}
-                            aria-label="Мои курсы"
+                            aria-label={t.frame.courses}
                             aria-current={screen.kind === 'courses' ? 'page' : undefined}
                             {...tracking('courses')}
                         >
                             <CoursesIcon />
                         </a>
-                        {tip === 'courses' && <Tooltip text="Мои курсы" />}
+                        {tip === 'courses' && <Tooltip text={t.frame.courses} />}
                     </div>
                     <div className="rail-item">
                         <a
                             href={kitsPath}
                             className={lit('kits') || inKits ? 'rail-button active' : 'rail-button'}
-                            aria-label="Наборы"
+                            aria-label={t.frame.kits}
                             aria-current={screen.kind === 'kits' ? 'page' : undefined}
                             {...tracking('kits')}
                         >
                             <KitsIcon />
                         </a>
-                        {tip === 'kits' && <Tooltip text="Наборы" />}
+                        {tip === 'kits' && <Tooltip text={t.frame.kits} />}
+                    </div>
+                    <div className="rail-item rail-item-end">
+                        <a
+                            href={settingsPath}
+                            className={lit('settings') || inSettings ? 'rail-button active' : 'rail-button'}
+                            aria-label={t.frame.settings}
+                            aria-current={inSettings ? 'page' : undefined}
+                            {...tracking('settings')}
+                        >
+                            <SettingsIcon />
+                        </a>
+                        {tip === 'settings' && <Tooltip text={t.frame.settings} />}
                     </div>
                 </nav>
             )}
@@ -199,21 +230,21 @@ function Tooltip({ text }: { text: string }) {
 
 function Panel({
     screen,
-    readCourses,
     closeButton,
     onClose,
     onKeyDown,
 }: {
     screen: Screen;
-    readCourses: ReadCourses;
     closeButton: RefObject<HTMLButtonElement | null>;
     onClose: (event: MouseEvent) => void;
     onKeyDown: (event: KeyboardEvent) => void;
 }) {
+    const t = useText();
     const onList = screen.kind === 'courses';
     const onKits = screen.kind === 'kits';
+    const onSettings = screen.kind === 'settings';
     return (
-        <nav aria-label="Разделы" className="panel" onKeyDown={onKeyDown}>
+        <nav aria-label={t.frame.sections} className="panel" onKeyDown={onKeyDown}>
             <div className="panel-head">
                 <LogoIcon />
                 <div className="panel-name">gradus</div>
@@ -221,7 +252,7 @@ function Panel({
                     ref={closeButton}
                     type="button"
                     className="panel-close"
-                    aria-label="Свернуть панель"
+                    aria-label={t.frame.closePanel}
                     aria-expanded="true"
                     onClick={onClose}
                 >
@@ -235,7 +266,7 @@ function Panel({
                     aria-current={onList ? 'page' : undefined}
                 >
                     <CoursesIcon />
-                    <span>Мои курсы</span>
+                    <span>{t.frame.courses}</span>
                 </a>
                 <a
                     href={kitsPath}
@@ -243,57 +274,19 @@ function Panel({
                     aria-current={onKits ? 'page' : undefined}
                 >
                     <KitsIcon />
-                    <span>Наборы</span>
+                    <span>{t.frame.kits}</span>
                 </a>
             </div>
-            <Recent screen={screen} readCourses={readCourses} />
-        </nav>
-    );
-}
-
-type Courses = { kind: 'loading' } | { kind: 'ready'; courses: ListedCourse[] } | { kind: 'failed' };
-
-/**
- * The recent courses: every course, as the list of the courses orders them, each leading where it
- * opens; the course whose page or chat is open is the current one. The courses are read when the
- * panel opens.
- */
-function Recent({ screen, readCourses }: { screen: Screen; readCourses: ReadCourses }) {
-    const title = useId();
-    const [courses, setCourses] = useState<Courses>({ kind: 'loading' });
-
-    useEffect(() => {
-        let current = true;
-        readCourses().then(
-            (read) => current && setCourses({ kind: 'ready', courses: read }),
-            () => current && setCourses({ kind: 'failed' }),
-        );
-        return () => {
-            current = false;
-        };
-    }, [readCourses]);
-
-    const open = screen.kind === 'course' || screen.kind === 'chat' || screen.kind === 'lesson' ? screen.id : null;
-    const listed = courses.kind === 'ready' && courses.courses.length > 0 ? courses.courses : null;
-    return (
-        <section className={listed ? 'recent recent-listed' : 'recent'} aria-labelledby={title}>
-            <h2 id={title} className="recent-title">
-                Недавние
-            </h2>
-            {listed?.map((course) => (
+            <div className="panel-items panel-items-end">
                 <a
-                    key={course.id}
-                    href={openingPath(course)}
-                    className={course.id === open ? 'recent-course current' : 'recent-course'}
-                    aria-current={course.id === open ? 'page' : undefined}
+                    href={settingsPath}
+                    className={onSettings ? 'panel-item current' : 'panel-item'}
+                    aria-current={onSettings ? 'page' : undefined}
                 >
-                    {course.name}
+                    <SettingsIcon />
+                    <span>{t.frame.settings}</span>
                 </a>
-            ))}
-            {courses.kind === 'ready' && listed === null && (
-                <p className="recent-empty">Курсы появятся здесь, когда вы создадите первый.</p>
-            )}
-            {courses.kind === 'failed' && <p className="recent-empty">Не удалось загрузить курсы.</p>}
-        </section>
+            </div>
+        </nav>
     );
 }

@@ -69,12 +69,17 @@
     display: grid;
 }
 
+/*
+ * The mockup's card has no edge, and in the dark none is seen: the edge is the card's own colour,
+ * inside its padding of 14 px and 20 px. In the light theme it is the line of the other cards.
+ */
 .courses-card {
     display: flex;
     align-items: center;
     gap: 16px;
     min-height: 52px;
-    padding: 14px 20px;
+    padding: 13px 19px;
+    border: 1px solid var(--card-edge);
     border-radius: 16px;
     background: var(--surface);
     color: var(--text);
@@ -91,12 +96,12 @@
     justify-content: center;
     border-radius: 10px;
     background: var(--hover);
-    color: #c5cbd3;
+    color: var(--text-muted);
 }
 
 .courses-mark-routed {
-    background: #2e2616;
-    color: var(--accent);
+    background: var(--accent-ground);
+    color: var(--accent-text);
 }
 
 .courses-card-text {

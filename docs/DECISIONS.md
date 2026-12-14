@@ -693,7 +693,8 @@ snapshots.
 chat renders the model's Markdown and highlights code: the stack named
 goldmark and chroma for pages the server renders, and with them gone the
 choice is between the server and the SPA; until then the chat draws the
-tutor's text as text (entry 29). The layout of the graph. The
+tutor's text as text (entry 29) — decided below, on 2026-12-13, and the
+highlighting of code on 2026-12-14. The layout of the graph. The
 IDE's server: [draft/mockup/README.md](../draft/mockup/README.md), "What is
 open", 9. The widgets, open here at first, are decided by entry 29.
 
@@ -704,6 +705,235 @@ the IDE's server are gone; the rejection of an editor in the page stands.
 **Amended by entry 35** (2026-12-09): the lesson's page holds code-server in
 an iframe, served under `/ide/` of gradus's own origin from the course's
 container, through `docker exec`; an editor in the page stays rejected.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat.** The owner's remark: the chat of the lesson showed the tutor's
+`**…**` and ``` blocks as they came, and might a ready chat be found.
+The chat draws the model's Markdown in the SPA with **TanStack Markdown**,
+`@tanstack/markdown` 1.2.2 (MIT, no package of its own, about 6 KB
+gzipped), which parses the text and draws it into elements of React — no
+HTML of a string, no `innerHTML` —; the look is gradus's own,
+`web/src/markdown.css`. What the text may not do, it does not:
+
+- **a picture is not drawn**: the browser would fetch it from the network,
+  and nothing leaves the learner's machine but the call to the model; its
+  words stand in its place;
+- **HTML is shown as text**;
+- **a link to the web**, http or https, opens a new tab, with no address of
+  gradus passed on (`noopener noreferrer`); any other, a footnote's within
+  the page among them, is its words alone;
+- **a heading is a line of bold**, not a heading of the page, and nothing of
+  the text takes an id, which two messages would repeat;
+- **a line break is kept**, as when the text was drawn as text: the
+  messages of the courses begun keep their lines;
+- **the message the model is still writing** is drawn as it stands, its
+  last block cut where it is not whole yet, by the library's own extension
+  for streaming.
+
+Code is highlighted since 2026-12-14, below. The subset grows as the tutor needs it: the
+pictures of the course's own workspace are a decision for later. The
+version is 1.2.2, though it was published the day it was chosen:
+Dependabot's three days hold its own pull requests, not the owner's
+choice. **The license**: the package declares MIT in its `package.json`
+and ships no text of it, and its repository holds none; `licenses.json`
+keeps the text of MIT, as SPDX gives it, for this name, version and
+license, in `tools/licenses/texts/`, and NOTICE takes it. A later version,
+or one that ships a text of its own, is checked anew, and the kept text no
+package takes fails the check (decided by the owner on 2026-12-14). The
+variants the owner saw: https://claude.ai/artifact/6ayMHDcYLRcE7fqnxHKbsy
+and https://claude.ai/artifact/XiQN3wwDSqcqC1T7utFY3F.
+
+Rejected, the sizes gzipped and React left out, measured on 2026-12-13:
+
+- **gradus's own renderer of a subset**, with no package: the subset is to
+  grow — pictures, tables and more —, each of them code of gradus's to
+  write and to test;
+- **markdown-to-jsx** 9.11.0 (MIT, 27 KB), with **highlight.js** 11.12.0
+  (BSD-3-Clause, 10 KB): four times heavier for the same look;
+  **marked** 18.4.1 with **DOMPurify** 3.5.1 (29 KB): HTML of a string, which
+  takes `innerHTML` and a sanitizer; **react-markdown** 10.1.0: 84 packages,
+  35 KB, with remark-gfm 102 and 49 KB;
+- **markdown-it** 15.0.3: its argparse is PSF-2.0, outside
+  `ALLOWED_LICENSES`;
+- **a ready chat in place of gradus's**, after a search of the reviews of
+  2026: assistant-ui (174 packages, 207 KB, on Tailwind), Streamdown of
+  Vercel's AI Elements (118 packages, 182 KB, on Tailwind), deep-chat (12
+  packages, 120 KB, a web component in a shadow DOM that no board can
+  draw), MUI X Chat (an alpha, on `@mui/material`), shadcn's AI Elements
+  (sources on Tailwind and Radix); and outside `ALLOWED_LICENSES` or naming
+  no license: chatscope's kit (Font Awesome, CC-BY-4.0), NLUX (MPL-2.0),
+  LlamaIndex chat-ui (582 packages, argparse among them), CopilotKit (569)
+  and Ant Design X (157), with packages of no license, Gravity UI AIKit (a
+  package under MPL-2.0). gradus's chat — its stream, its cards, its field —
+  is there already: what it lacked was the drawing of Markdown;
+- **goldmark and chroma on the server**: the SPA draws the stream as it
+  comes, and HTML of a string would take `innerHTML`;
+- **shiki** for code (45 packages, 73 KB): no code was highlighted yet;
+  measured again on 2026-12-14, below.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson.**
+The owner's remark: the blocks of code in the tutor's Markdown had no
+highlighting of their syntax and no action to copy them. A block of code
+of the tutor's text — in the chat, in the cards, in the lesson's area and
+in its tasks — is highlighted, and copied by an action of its own:
+
+- **TanStack Highlight**, `@tanstack/highlight` 1.2.12 (MIT, no package of
+  its own, about 3.3 KB gzipped with its core, Go and the shell), splits
+  the code into tokens, and gradus draws them into elements of React, a
+  `<span>` of the token's class each. The library's own way into TanStack
+  Markdown, its option `highlighter`, is not taken: it hands Markdown HTML
+  of a string, which Markdown puts in by `dangerouslySetInnerHTML`.
+- **Two languages, Go and the shell**; a block in any other is drawn as it
+  is. **The language** is the block's own, ` ```go ` or ` ```sh `, which the
+  teacher's prompt asks the model to write; a block with none, as every
+  block of the courses begun, is guessed by gradus: Go by a declaration at
+  the head of a line or a `:=`, else the shell by a known command at the
+  head of its first line, else none — the output of a command is not
+  highlighted, nor a transcript of a console, whose output the tokens of the
+  shell would draw as commands.
+- **The colours are those of the lesson's IDE**, code-server's «Default
+  Dark Modern» (entry 35), on its editor's ground, `#1f1f1f`: the learner
+  sees the code of the theory as the editor beside it shows it. In the light
+  theme of the interface, since the same day (below), those of «Default
+  Light Modern», on its editor's white, as the IDE is then. The library
+  gives all keywords one class, so `return` and `for` take the blue of
+  `func`, where VS Code makes them purple; a variable of the shell takes
+  the IDE's light blue, a field of Go the colour of the text.
+- **The action that copies a block** is an icon in its top right corner,
+  seen while the pointer is over the block or the action has the focus;
+  it copies the block's text by `navigator.clipboard`, which works on
+  `127.0.0.1`, a secure context, and shows a tick and the word that says it
+  is copied for two seconds. When the clipboard refuses, it selects the
+  block's text and says to copy it by the keys, ⌘C on a Mac, Ctrl+C
+  elsewhere.
+- **The license**: the package ships its text of MIT, and NOTICE takes it;
+  `licenses.json` keeps no text for it. Its `NOTICE.md` gives the BSD-3-Clause
+  of highlight.js for the vocabularies of forty languages it adapted; Go and
+  the shell are not among them, and the build of gradus takes none of those
+  languages.
+
+The variants the owner saw: https://claude.ai/artifact/734ZpmP8RnBuwaZzqChXiw.
+
+Code within a line that names a path of the lesson is a link on the
+lesson's page, which shows it in the course's environment: entry 35, "the
+paths of the lesson's files", decided the same day.
+
+Rejected, measured on 2026-12-14, the sizes gzipped with Go and the shell:
+
+- **gradus's own colours** for the tokens, keywords in its amber: the amber
+  is the accent of gradus, and the code of the theory would differ from the
+  IDE's;
+- **the icon always seen**, which hides the end of a long first line, and
+  **a head over each block** with its language and the word of the action,
+  thirty pixels more on each block;
+- **only the prompt**, which leaves the blocks the model wrote without a
+  language unhighlighted, and **only the guess**, which tells the model
+  nothing;
+- **Prism** 1.30.0 (MIT, 7 KB) and **highlight.js** 11.12.0 (BSD-3-Clause,
+  10.5 KB): heavier, and each gives HTML of a string; **sugar-high** 2.8.0
+  ships no text of its license and has no Go; **shiki** 4.6.1 (45
+  packages, 73 KB): twenty times heavier for two languages.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the language of the interface.** The interface is in two languages:
+English, the one with none chosen, and Russian, the language the mockup was
+drawn in. The learner chooses on the page of the settings (entry 25), and
+the choice is kept in `settings.json` of the folder of courses, with the
+model (entry 27). The owner's remark: a choice of the language, English by
+default, Russian, among the settings of the application.
+
+- **What it changes**: the words of the interface, and the words of the
+  server the learner reads — a refusal of a choice of the model on the page
+  of the settings, a kit's purpose and description, `kit.yaml` holding each
+  in `en` and `ru`, and the names of the steps of the image on a kit's page
+  and in the card of a build. It changes nothing of the tutor: the teacher's
+  prompt has it answer in the learner's language, as before. Nor the
+  journal, the lines gradus prints when it starts, or the errors of the API
+  the interface does not show, which stay in English.
+- **How the interface knows it**: the server writes the language of the
+  settings into `<html lang>` of every page it gives, `en` or `ru`, and the
+  interface reads it there before it draws a word: no request first, and no
+  screen in the other language for a moment. The page of the settings sends
+  a choice by `PUT /api/settings/language`, and once the server has kept it
+  every screen turns to it in place, `<html lang>` with them; one the server
+  did not keep leaves the interface as it was. A page the browser brings
+  back from its cache, and the page of the settings when it opens, read the
+  language of the settings again: it may have changed on another page.
+- **How the server knows it**: from its settings, as it knows the model.
+- **The words** are the interface's own, by keys, each in both languages, in
+  `web/src/text/`: the Russian ones have the shape of the English, which the
+  compiler holds them to, and a word that takes a number is a function, with
+  the plural of its language. No library: the interface holds about three
+  hundred lines of words. A date and a time take the locale of the language.
+- **The names of the steps of the image** stay the Dockerfile's, four of
+  them Russian; their English names are a table in Go beside the image,
+  which a test holds to every Russian name. The Dockerfile is not changed
+  for them: its hash names the image's tag, and every learner would build
+  the image again for its words.
+- **The English words have no board**: the mockup stays in Russian, the
+  agent writes the English, and the owner reads it line by line in the
+  review. The comparison of the screens runs in Russian, its gradus started
+  with Russian in its settings; the tests of the interface run on both.
+- The variants the owner saw: https://claude.ai/artifact/NMYmwwtfutdAmM1ceCmPKB,
+  variant A, the card of the language.
+
+Rejected:
+
+- **the settings asked for before the first screen**, which draws nothing
+  until they answer, and **the language sent with every request**, by
+  `Accept-Language`, which the server would believe over its own settings;
+- **a library of translations**, i18next or react-intl: a dependency for
+  three hundred lines;
+- **both names of a step in the Dockerfile**, which changes the image's hash
+  and so its tag;
+- **a glossary agreed before the code**: the owner reads the English in the
+  review.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the theme of the interface.** The interface has two themes: dark, the one
+with none chosen and the one the mockup is drawn in, and light. The learner
+chooses on the page of the settings (entry 25), and the choice is kept in
+`settings.json` of the folder of courses, with the model and the language
+(entry 27). The owner's remark: a choice of the theme, dark as now and
+light, which changes the ground of the IDE too where it can.
+
+- **The palette** of the light theme, chosen of three: a ground almost
+  white, `#F7F8FA`, white cards and panels with borders `#DADEE4`, text
+  `#1C2024` and secondary `#5C6570`, cool greys; the amber `#F2B866` keeps
+  filling what it filled, with dark text on it, and turns darker,
+  `#A5620C`, where it is text or a line on the light ground, where the
+  light amber could not be read; light blue becomes `#2F6FD6`, the red
+  `#C8382A`. The colours of both themes are variables of
+  `web/src/theme.css`, the dark ones the mockup's, value for value.
+- **What it changes**: every screen; the code of the tutor's text, whose
+  colours are the IDE's (above); and the IDE of the course's container,
+  «Default Dark Modern» or «Default Light Modern» (entry 35, "The theme of
+  the IDE"). The board's small screens of each theme on the page of the
+  settings keep their own colours.
+- **How the interface knows it**: as the language — the server writes the
+  theme of the settings into `<html data-theme>` of every page it gives,
+  `dark` or `light`, and the first paint is in it, with no flash of the
+  other. The page of the settings sends a choice by `PUT
+  /api/settings/theme`, and once the server has kept it every screen turns
+  to it in place; one the server did not keep leaves the interface as it
+  was. A page the browser brings back from its cache, and the page of the
+  settings when it opens, read the theme of the settings again.
+- **The boards stay dark**: the mockup draws no light screen, and the
+  comparison of the screens runs in the dark theme, a gradus with none
+  chosen. The tests of the interface check the light colours.
+- The variants the owner saw: https://claude.ai/artifact/CwKNifQbcmuSGjeN2h6u1f,
+  variant A; the card of the theme, two small screens with their names, is
+  variant A of https://claude.ai/artifact/NMYmwwtfutdAmM1ceCmPKB.
+
+Rejected:
+
+- **a warm light theme**, a paper ground with warm greys, and **a grey
+  ground with white cards**: the owner chose the neutral one, the nearest
+  to the IDE's light theme;
+- **the theme of the system**, `prefers-color-scheme`: the owner's remark
+  names two themes, dark as now and light;
+- **the theme in the browser's storage**, apart from the other settings:
+  one file holds the settings of gradus (entry 27).
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -717,9 +947,12 @@ first screen was chosen when its building was planned.
 - **The frame.** The interface is pages in the browser. On the left of every
   page is a rail of icons, each with its name as a tooltip on hover and on
   focus. The application's icon opens a panel with the same items in words
-  and a list of recent courses. The rail has no item to create a course, no
-  search, no settings and no profile. What its items lead to is not decided
-  here.
+  and a list of recent courses, which the owner removed on 2026-12-13
+  (below). The rail has no item to create a course, no search, no settings
+  — until the owner's remark of 2026-12-14 (below) — and no profile. What
+  its items lead to is not decided here. Every page but a lesson's: the
+  owner took the rail off the lesson on 2026-12-13 (below, "Decided since by
+  the owner, on 2026-12-13, by a remark on the lesson").
 - **The first screen** is the start screen: the title «Чему хотите
   научиться?», one field for the request and examples of requests.
 - **A request is a subject and a goal**: what the learner wants to learn and
@@ -753,7 +986,80 @@ kits, without the button.
 `/courses`; it is lit where the mockup lights it, on the list and on a
 course's page. «Недавние» of the panel holds every course, as the list
 orders them, each leading where the course opens, the one open lit. What
-the list shows and where it departs from the mockup is in entry 26.
+the list shows and where it departs from the mockup is in entry 26. The
+sentences on «Недавние» are history: the decision of 2026-12-13 below
+undid them.
+
+**Decided since by the owner, on 2026-12-13.** The panel holds no
+«Недавние»: the name «gradus», «Свернуть панель», «Мои курсы» and
+«Наборы», and nothing else. The list of the recent courses held the same
+courses as «Мои курсы», in the same order, and with no course a line that
+said so: it repeated the page and added nothing. The courses are listed at
+`/courses` alone, and the boards of the mockup draw the panel without the
+list.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson.**
+The lesson's page, `/courses/{id}/lesson`, has no rail, and so no panel:
+its top line, its IDE and the chat beside it take the window from its
+left edge. The way back is the arrow of the lesson's top line, to the
+course's page, and from there the rail leads on. Every other page keeps
+the rail. The owner's remark: the lesson itself needs no menu on its
+left. It is gradus's rail that goes; the bar of icons on the IDE's own
+left, code-server's — the Explorer, the search, Source Control and the
+rest —, is the IDE's and stays as it is. The boards of the lesson,
+`Lesson.dc.html` and those of the states of the IDE, draw it so.
+
+**Decided since by the owner, on 2026-12-14, by a remark on a scrolled
+page.** The rail, and the panel when it is open, stay where they are while
+the page scrolls beside them: at the top of the window and as tall as it.
+The owner's remark, on the course's page scrolled to its route: the menu
+stayed at the top of the page and could not be reached until the page was
+scrolled back; it is to be a panel of its own that does not scroll. Of three
+looks drawn for it, the owner chose the rail as it was, on the colour of the
+page with no edge: only its behaviour changes. The window keeps the scroll,
+as before. Where the window is so narrow that the page goes under the rail
+or the panel, they scroll with the page, or they would cover it. In a window
+lower than the rail itself, one zoomed far in, the rail scrolls with the
+page too, or its last items could not be reached; the panel stays and
+scrolls its own items. The boards of the mockup hold them so at their width.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the rail.** The
+rail gains a fourth item, «Настройки», a gear, at its bottom, apart from
+«Мои курсы» and «Наборы»; the panel has it at its bottom too, in words. It
+leads to the settings of gradus, at `/settings`, and is lit on them. The
+owner's remark: one more item of the menu, at the bottom left, the settings
+of the application — for now the language of the interface, the theme, and
+the model. The page holds the model since then (entry 27); the language and
+the theme come to it by tasks of their own. Of two icons drawn, a gear and
+sliders, the owner chose the gear; of three looks of the page — cards, as on
+a kit's page; rows with the name on the left; sections of its own on the left
+—, the cards. A window lower than the rail, 240 px with this item, scrolls the
+rail with the page, as above. `Settings.dc.html` draws the page, and the
+boards with the rail draw the item. The language of the interface came to
+the page the same day (entry 24): a card under the model's, of the same
+look, with English and Russian, each named in its own words, as two
+segments, the one in use filled with the accent, a choice kept as soon as it
+is made; `Settings.dc.html` draws it, Russian chosen. The theme came to it
+the same day too (entry 24): a card under the language's, two small screens
+of each theme's own colours with their names, «Тёмная» and «Светлая», the
+one in use edged with the accent, a choice kept as soon as it is made, and a
+line that the IDE of the lesson and the code in the chat take it too;
+`Settings.dc.html` draws it, the dark chosen.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the open
+panel.** The panel opened stays open on the page its item leads to, and
+folded stays folded, until the learner folds or opens it again. The
+owner's remark: moving between the items of the open menu closed it. Each
+item loads a page of its own, and the panel was folded on each. Whether it
+is open is kept in the browser's `localStorage`, as the width of the panel
+beside the lesson (entry 35): a convenience of one browser, not a setting
+of gradus. With nothing kept, or no storage to reach, the panel is folded,
+as the boards draw every screen; the lesson's page has none, kept open or
+not. A page opened with the panel takes no focus by itself, and a page the
+browser brings back from its cache, by Back or Forward, reads the panel
+again. In a window so narrow that the panel goes above the page, it stays
+open there too until folded, and folded it stays folded: one action, as in
+a wide window.
 
 **Rejected.**
 
@@ -762,6 +1068,30 @@ the list shows and where it departs from the mockup is in entry 26.
 - Dropping the start screen and opening on «Мои курсы»: the recommendation
   of the mockup's README, "What is open", 1. The owner kept the start screen.
 - A request of a subject alone, as `docs/DESIGN.md` had it: see "Why".
+- «Недавние» in the panel with every course, as built on 2026-12-08: it
+  repeated «Мои курсы», the same courses in the same order, and added
+  nothing (the owner, 2026-12-13).
+- The rail on the lesson's page, as built on 2026-12-10: the lesson itself
+  needs no menu on its left, and its top line leads back to the course's
+  page (the owner, 2026-12-13).
+- The rail scrolling away with the page, as built until 2026-12-14: on a
+  long page its items could not be reached (the owner, 2026-12-14).
+- The page scrolling in a box of its own beside the rail, in place of the
+  window: the course's chat follows the scroll of the window and holds its
+  field to it, and the rail held to the window does the same with no change
+  to them.
+- The rail set apart from the page by an edge or by the panel's colour, the
+  two other looks drawn for it on 2026-12-14: the owner kept the rail as it
+  was.
+- The panel folded on every page, as built until 2026-12-14: moving between
+  its items closed it (the owner, 2026-12-14).
+- Moving between the pages without loading them, by a router of the
+  interface, to keep the panel: a change of every screen and of how each
+  reads its data, for one state of the frame.
+- The panel kept in `sessionStorage`, for one tab alone, or in
+  `settings.json`: a new tab would open it folded, and a state of the frame
+  is no setting of gradus, as the width of the panel beside the lesson is
+  none.
 
 ## 26. gradus's screens are compared with the mockup by snapshots, in `check` and in CI — Accepted
 
@@ -916,8 +1246,8 @@ built:**
   above; with courses, no search and no sorting, one grid of cards with no
   sections, no pinning and no menu, the two courses the comparison makes and
   not the mockup's three, their names the subject of the goal and the
-  request (entry 28), «Вы ещё не начинали», and «Недавние» with every
-  course. Each is left out in turn as before.
+  request (entry 28) and «Вы ещё не начинали». Each is left out in turn as
+  before.
 
 **Decided since by the owner, on 2026-12-08, when the lesson's screen was
 built:**
@@ -1076,7 +1406,8 @@ quoted, the candidates and the probe this entry rests on.
 - **The learner chooses by flags**: the provider, the base URL, the model;
   with no flag, Claude Code. A key comes from an environment variable gradus
   names and is passed to its adapter explicitly. There is no file of
-  settings.
+  settings — until 2026-12-14, below, when the page of the settings brought
+  one.
 - **The adapters are written on `net/http`**, both formats with their
   streams: no module is added, and nothing reads a key or a base URL from the
   environment behind gradus. **gradus's tools reach an engine through an MCP
@@ -1182,6 +1513,7 @@ ports save little over it.
 - Claude Code's `--bare`: it never reads the sign-in of a subscription.
 - Gemini CLI with a Google sign-in: Google's terms.
 - A file of settings for the choice: flags need no parser and keep nothing.
+  It came back on 2026-12-14 with the page of the settings, below.
 - Claude Code as the default only after its traffic is measured: the
   switches are documented, and the check by hand comes before the tutor is
   relied on.
@@ -1227,9 +1559,10 @@ API was built:**
 - **The flags**: `-provider claude-code|openai`, `claude-code` by default;
   `-base-url`, by default `https://api.openai.com/v1`; `-model`, which an
   API needs, since a model's name in the code ages. `-base-url` and `-model`
-  with Claude Code are refused. The adapter of Anthropic's messages adds
-  `anthropic`, a task of its own. gradus prints, when it starts, what the
-  model is called through: the provider, the model, the base URL, and
+  with Claude Code are refused — `-model` taken since 2026-12-14, below.
+  The adapter of Anthropic's messages adds `anthropic`, a task of its own.
+  gradus prints, when it starts, what the model is called through: the
+  provider, the model, the base URL, and
   whether a key is given — never the key.
 - **The key** comes from `GRADUS_API_KEY`, one variable for whichever API a
   run calls, so that a key goes only to the base URL of that run. With none,
@@ -1492,6 +1825,57 @@ learner's data —, from `registry-1.docker.io`, `auth.docker.io`,
 `open-vsx.org`, `openvsx.eclipsecontent.org`, `proxy.golang.org`,
 `storage.googleapis.com`, `sum.golang.org` and `snapshot.debian.org`. While
 a course works its container has no network.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings.**
+The learner chooses the model on the page of the settings too, and the
+choice is kept: the file of settings, rejected above, comes back. What
+changed: the choice moved into the interface, which the owner asked for with
+the settings of the application, and a choice made on a page is lost on the
+next start unless it is written down; the flags kept nothing because a start
+needed nothing kept.
+
+- **What is chosen**: the provider — Claude Code, Codex, the
+  OpenAI-compatible API, Anthropic's messages —, the model and, for an API,
+  its base URL. **Claude Code takes a model too**, by `--model`; with none it
+  asks Claude Code for its own, as before. The key of an API still comes from
+  `GRADUS_API_KEY` alone, and still goes only to the API of the run's start —
+  its provider at its base URL, the format's own where none is given —: a
+  choice of the page for another API or another address is called with no
+  key until gradus is started with it, so that a key set for one vendor
+  never reaches another. The page says only whether the API kept is called
+  with the key, never what it is, and no key is written anywhere.
+- **The file** is `settings.json` in the folder of courses, beside the
+  courses, which the list of the courses does not take for one; gradus alone
+  writes it, whole, into a file beside it first and then in its place. It
+  holds the language of the interface as well, since the same day (entry
+  24), and its theme, since the same day too; a field it does not know, or a
+  language or a theme the interface does not have, is refused, and a file with no provider leaves it
+  Claude Code.
+- **The flags of the model** — `-provider`, `-model`, `-base-url` — choose
+  for that run alone and write nothing. Without them, gradus starts with the
+  file's choice; with neither, Claude Code with its own model. The file is
+  read at every start, flags or not, for the language and the theme,
+  which no flag chooses: a file that cannot be read stops the start, and one whose choice
+  cannot be called stops a start without the flags, each saying so. A
+  language or a theme chosen on the page keeps the file's model, not the
+  flags'.
+- **The page wins over the flags**: a choice made on it is checked as the
+  flags are, written, and used from the next call of the model on, for the
+  rest of the run and the next ones; a call under way ends with the provider
+  it began with, which its start in the journal names. gradus prints the new
+  line of what the model is called through. A choice that cannot be called
+  is refused with the field to blame and changes nothing.
+- **The name of a model** given to an engine, an argument of its program, is
+  letters, digits and `. _ : / @ + [ ] -`, a letter or a digit first, from
+  the flags and from the page alike: an engine is never given a flag of its
+  own in its place. An API takes the name in JSON, and refuses only one with
+  a character of control.
+- The page: entry 25, "Decided since … by a remark on the rail".
+- Rejected: a choice of the model only within the provider the flags chose,
+  which would leave the provider to the start; a choice that lives until the
+  next start, which would keep no file but lose the page's choice; the
+  language and the theme in the browser's storage, apart from the model: one
+  file holds the settings of gradus.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
@@ -1864,6 +2248,11 @@ draft, as any: confirmed, it gives the course a new goal with no finish.
 to a call: once a course has lessons, its older lessons are shortened as
 entry 33 says, and the journal itself does not change. How a journal longer
 than the model's context is cut is decided there.
+
+**Amended by entry 24**, on 2026-12-13. The chat draws the tutor's text by
+its Markdown (entry 24, "Decided since by the owner, on 2026-12-13"); the
+learner's stays text, its line breaks kept. The card of a lesson labels its
+theory and its task, «Теория» and «Задача», over their text.
 
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
@@ -2526,10 +2915,11 @@ built:**
   the learner first, then «добавлен», then a large topic. A node with `from`
   is «добавлен», not «добавлен: найден пробел» as the mockup has it: gradus
   does not know whether a gap or a question added it.
-- **The layout of the graph**, from top to bottom, in the mockup's grid: a
-  node stands in the column of the first node of its `after`, a row below
-  it; another it builds on, in the same row and the column beside, gives an
-  arrow from the side; one lower or farther puts the node a row below all it
+- **The layout of the graph** (superseded on 2026-12-13 by a remark of the
+  owner: below, after the frame of the lesson), from top to bottom, in the
+  mockup's grid: a node stands in the column of the first node of its
+  `after`, a row below it; another it builds on, in the same row and the
+  column beside, gives an arrow from the side; one lower or farther puts the node a row below all it
   builds on; a cell taken sends it to the next free column on the right. A
   node with `from`, which builds on nothing but it, stands beside it on the
   left, in a narrower column, the arrow dashed and blue. A long arrow goes
@@ -2537,9 +2927,9 @@ built:**
   mockup's graph the rule gives the mockup to the pixel. Rejected: rows by
   the longest path — «Проектирование под ограничения» would leave the row of
   «Паттерны конкурентности», where the mockup draws it.
-- **The finish** is a light card under the last row, across the main
-  columns: «Финиш: что вы будете уметь» and the abilities of the goal, one a
-  line. An arrow leads to it from each node no other builds on, but a node
+- **The finish** (superseded on 2026-12-13 by the same remark: below) is a
+  light card under the last row, across the main columns: «Финиш: что вы
+  будете уметь» and the abilities of the goal, one a line. An arrow leads to it from each node no other builds on, but a node
   added beside another. Rejected: an arrow from every such node — a long one
   from the node beside, past its column; no arrow to the finish at all — the
   mockup draws the chains ending in it. The mockup's arrow from a node
@@ -2871,6 +3261,91 @@ the IDE** — the IDE's explorer and terminal show the files and the
 learner's runs, the model's runs are in the verdict's card, and with no
 editor of the learner's own there is no path to copy: kept, they would
 repeat the IDE in a narrower main area.
+
+**Decided since by the owner, on 2026-12-13, by a remark** on the page of a
+course of twelve nodes: the graph in the mockup's grid ran 1384 px wide in a
+column of 1040 at most, so the frame scrolled to the side; a node was a box
+of 64 px with its title cut; and the finish was a light block of lines. The
+learner changes the size of the window, and the graph must fit it with no
+scroll to the side. The owner chose from drawings at the page's real size
+and in its colours, the course's own route on them, with a control of the
+column's width: a first round of four graphs and three finishes, and the
+graph by lines on the whole page halfway through a course.
+
+- **The graph by lines.** The nodes are rows of a list, from top to
+  bottom, each title whole and wrapped where it is long, under it what is
+  known of the node — none for a node not begun. On the left of the rows,
+  tracks join them as a graph of commits draws its lines: each node is a
+  station on its track. A row comes after all a node builds on: the rows go
+  by the longest way to them from a node that builds on nothing, and those
+  of one step by the mean place of what they build on, else in the order
+  the nodes were added. A node stands on the track of the leftmost link
+  that reaches it, or on the first free one; its links leave on its own
+  track first, then on the first free ones. The graph is as wide as the
+  page's column, and its rows are measured once drawn and again whenever
+  its frame changes its size, so the tracks follow the text; on a frame
+  narrower than 480 px the padding and the space between the tracks
+  narrow. Since the rows no longer stand in a grid, «rows by the longest
+  path», rejected above for the mockup's grid, is the rule.
+- **The stations** keep the states and their colours: «подтверждено делом»
+  filled amber with a check; «проверено на глаз» an amber ring with an eye;
+  «со слов» a dashed amber ring; the current node a larger amber ring with a
+  halo that pulses, where motion is not reduced, its row on `#2E2616` and
+  «вы здесь»; a node not begun a grey ring, its title quieter; «добавлен» a
+  blue ring with a plus, its link from the node it was added from a dashed
+  blue track; a large topic a dashed square. The legend draws each state by
+  its station. A track between two nodes known, or to the current node, is
+  travelled, in amber; the rest are grey.
+- **The finish** is the last station: a dark card under the rows, a flag in
+  a circle, «Финиш», «что вы будете уметь» and the abilities of the goal, a
+  hollow check before each, in columns as wide as they fit. A track leads
+  to it from each node no other builds on, a node added beside it not
+  counted, but from such a node, added from another and building on
+  nothing else, as before. A link that would run up is not drawn: gradus
+  refuses a cycle of `after`s, not one through `from`, so a node may come
+  to build on the one added from it, and then its `from` is left out. With no goal it says «Финиш»
+  alone. Once the finish is confirmed (entry 34) the flag becomes a check
+  on amber, and the track to it from a node known is travelled.
+- **A screen reader** reads the rows as an ordered list and each link by
+  its words, as before: «От узла «…» к узлу «…»», «… к финишу».
+
+Rejected: **the mockup's grid, scrolled to the side** — the remark itself;
+**the grid scaled to the column** — the text shrinks with it, to nothing on
+a narrow window; **rows of nodes in columns, the links in channels
+between them** — a narrow window needs another drawing all the same, and
+the channels cross; **steps with no lines, the links lit under the
+pointer** — the route's shape is not seen at rest; **one column with the
+links as arcs on the left** — the arcs of a long route stack into a wide
+fan; **a light finish** — the block the remark was on, tidied; **a finish
+folded into one line** — what the course is for hides behind a click.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat: the steps of a task.** The owner's words: «сами выполненные задачи
+должны помечаться как сделанные».
+
+- `start_lesson` takes `steps` too, **optional**: the steps of the task in
+  their order, each a thing the learner does, 1 to 12 texts of 2000
+  characters at most, drawn by their Markdown.
+- `give_verdict` takes `steps` too, **optional**: for a lesson opened with
+  steps, a boolean a step, in their order, whether the solution shows it
+  done. gradus checks the number alone: a verdict that marks steps of a
+  lesson opened with none, or another number of them, is refused, and the
+  model may give it again. What a step is and whether it is done is the
+  model's.
+- The marks of a lesson are those of the **last verdict on it that gave
+  them**. `/api/courses/{id}/route` gives the open lesson's `steps` and its
+  marks, `done`.
+- Both fields are optional, so that the journals of the courses begun read
+  as before: a lesson of no steps is drawn as it was. Entry 33 shortens the
+  steps of an older lesson, one mark for them all, as its theory and task.
+- The card of a lesson in the course's chat draws the steps as a numbered
+  list under its task; the lesson's screen draws them marked, in its tasks
+  (entry 35, "Decided since by the owner, on 2026-12-13").
+
+Rejected: **the learner's own ticks**, and **a learner's and a tutor's mark
+on each step**: a step done is a step the tutor's check confirms;
+**`steps` required**: the journals of the courses begun would lose their
+lessons.
 
 ## 33. The context of a long course and the date of a node — Accepted
 
@@ -3218,7 +3693,8 @@ was never split.
     what is known of it, as any other;
   - on the course's page, the card of the finish under the graph says it
     is reached and when, with the abilities of the goal, the same counts
-    and the same nodes; the graph keeps its states;
+    and the same nodes; the graph keeps its states, and its finish has a
+    check (since 2026-12-13, on amber in place of the flag: entry 32);
   - in «Мои курсы», a card's second line says the finish is reached, but
     with a lesson open, when it says «Вы здесь: «…»» as before (entry 32):
     where the learner is now matters more than what was reached.
@@ -3457,7 +3933,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   draws it, «Default Dark Modern» whatever the browser prefers and no
   secondary side bar (`workbench.colorTheme`,
   `workbench.secondarySideBar.defaultVisibility`: `hidden`), added on
-  2026-12-10 with the lesson's screen; for the Go extension,
+  2026-12-10 with the lesson's screen — the dark one the image's, the light
+  one gradus's since 2026-12-14, "The theme of the IDE" below —; for the Go extension,
   `go.alternateTools.gopls` at the image's gopls, its checks and updates of
   tools off, its survey and its welcome page (`go.showWelcome`) off, and no
   key of gopls's vulncheck, whose default is off. code-server reads a
@@ -3981,11 +4458,16 @@ chose"); the states of the image's build it draws are what
   not built, the container starting or fallen —, and the chat and the
   lesson's card stay beside it.
 - **The IDE takes the whole main area** of the lesson's page, beside the
-  course's chat, which «Чат» hides and shows. Nothing stands beside it: not
+  course's chat, which «Чат» hides and shows (since 2026-12-13 the lesson's
+  panel, below, "Decided since by the owner, on 2026-12-13"). Nothing stands beside it: not
   the lesson's folder with its path and files, nor the runs of the last
   check, which entry 32 had in its place (entry 32, "Decided since … by the
   frame of the lesson"). The model's runs are in the verdict's card in the
-  chat.
+  chat. Since the owner's remark of 2026-12-13 the page has no rail of
+  gradus on its left either, and the IDE beside the chat takes the window's
+  width; the arrow of the lesson's top line leads back to the course's
+  page (entry 25, "Decided since by the owner, on 2026-12-13, by a remark
+  on the lesson").
 - **The states of the IDE are drawn in its place**, one board each, the
   chat beside them as it is: Docker missing or its daemon not answering,
   which gradus says to install; Docker there but the learner not in its
@@ -4237,7 +4719,9 @@ leave to work alone; each to be reread and overturned:
   Chrome Headless Shell; the board, which the owner agreed, draws neither.
   Decided by the orchestrator of the work, on the owner's leave, after the
   review of the screen: no learner has an image yet, so a new tag costs
-  nothing.
+  nothing. The light theme of the interface turns it to «Default Light
+  Modern» since 2026-12-14, without a new tag: "the theme of the IDE",
+  below.
 
 - **The chat's width beside the lesson is the learner's**, by the owner's
   wish of 2026-12-10: a separator on the border between the IDE and the
@@ -4258,6 +4742,161 @@ stream gives the same state (above, "when the container was built");
 **the board's workbench drawn in gradus's page by the comparison** in place
 of its iframe: the iframe, its address and gradus's bridge would go
 uncompared.
+
+**Decided since by the owner, on 2026-12-13, by a remark on the lesson's
+chat: the lesson in three areas.** The owner's words: «нужно отделить сам
+чат от контента самого урока с задачами … Если перемешать контент урока с
+чатом, то кнопка Проверить, например, останется вверху чата и придётся
+скролить, чтобы добраться до неё, если я много чатился во время урока».
+The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
+
+- **The menu**: the top line's switch of the chat gives way to a menu of
+  icons, with no words, each named for the reader of the screen and the
+  pointer's hint. «Урок» and «IDE» choose the main area; «Задачи» and «Чат»
+  open the panel on the right on their tab; a switch of its own hides and
+  shows the panel.
+- **The main area** is the lesson — its node, its theory drawn by its
+  Markdown in a column of 720 px for reading, and the tutor's words of the
+  turn that opened it — or the IDE, which stays loaded while the lesson is
+  shown.
+- **The panel** has two tabs. The tasks: the lesson's node, its task, its
+  steps marked as the tutor's verdict says (entry 32, "Decided since … the
+  steps of a task"), the first not done the current one, and under them,
+  always in sight however long the conversation, «Проверить», «Пропустить»
+  and «N из M шагов». The chat: the course's chat from the lesson on, with
+  no card of the open lesson, whose tasks are the other tab; its icon counts
+  the tutor's turns that came while it was out of sight.
+- **«Проверить» is in the tasks alone**: with the panel hidden, the learner
+  opens it by «Задачи».
+- The page opens on the IDE and the tasks; what is chosen is not kept. The
+  separator sets the panel's width, as it set the chat's, 420 px at rest.
+- With no lesson open, the main area says so as before, «Урок» and «IDE»
+  are muted, and the tasks say «Урок не открыт.».
+
+Rejected, from https://claude.ai/artifact/XiQN3wwDSqcqC1T7utFY3F: **the
+lesson over the chat in one column**, each scrolling: both cramped; **three
+columns**, the lesson, the IDE and the chat: the IDE too narrow; **the task
+as a drawer over the IDE**: the code hidden while the task is read; and
+**«Проверить» in the top line too**: words in a menu of icons; **the card
+of the lesson in the chat as before**: its actions went up the chat as the
+learner talked.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson: the
+paths of the lesson's files.** The owner's question: might code such as
+`01-pprof-cpu`, the name of a folder in the IDE, be clicked to show that
+folder in the IDE. During the planning the owner added that the IDE may be
+another one, and that other tools of visualisation may come. The variants
+the owner saw: https://claude.ai/artifact/LdKizCSR4hdi6gGapLoPu6.
+
+- **What is a link**: code within a line of the tutor's text — the theory,
+  the tutor's words, the task, its steps, the chat — whose whole text, a
+  slash at its end let go, is a path the course's environment shows: of the
+  open lesson's folder first, then of the course's `workspace/`. gradus reads
+  the paths from the workspace itself, not from how the text looks: a link of
+  the file system is never one, nor what lies past it; `wordfreq`, a package,
+  is no file; a command that names one, `go tool pprof cpu.out`, is no path;
+  and `cpu.out` becomes a link once the benchmark has written it. The page
+  reads the paths while a lesson is open, again a quarter of a second after
+  the last of a burst of entries of the journal and when its window takes the
+  focus back from the IDE, whose terminal writes files of its own; the paths
+  are the open lesson's, and another lesson, or none, has none of them. A
+  block of code, code within a link of the text and the learner's own words
+  have no links.
+- **Its look**: the code as it is, with a thin dotted line under it at rest,
+  in the colour of secondary text; under the pointer and in focus its text
+  and its line are amber, the line solid. The boards of the lesson draw the
+  line under `counter.go` and `task.md` of the task's steps.
+- **A click on the lesson's page** turns the main area to the IDE and shows
+  the file there: code-server opens it in its editor, and its Explorer
+  reveals its folder. The panel stays as it was.
+- **Elsewhere** — the course's chat, the cards of the course's page — the
+  code is not a link: the IDE lives on the lesson's page alone, and an older
+  message there may speak of the folder of an earlier lesson.
+- **With the IDE not running** — no image, the container starting or fallen
+  — the click still turns the main area to it, whose card of the state says
+  «Откроется <the file's name>»; the file is shown once the IDE runs, the
+  last one asked, whatever order the answers come in, and only while its
+  lesson is open. gradus starts nothing for it: the build and the restart
+  stay the learner's actions. A show that fails otherwise is let go.
+- **A layer that shows a path, not a link to code-server**: the page asks
+  gradus for the paths the course's environment shows, `GET
+  /api/courses/{id}/paths`, and to show one, `POST /api/courses/{id}/show`
+  with `{"path": …}`, JSON as the other actions; gradus answers with the area
+  of the page that shows it, `{"area": "ide"}`, and the page turns to it.
+  Neither the routes nor the page name the IDE: behind them is the
+  environment's own way, in Go, today code-server of the course's container,
+  and another IDE, or a tool that shows a profile, takes its place there.
+  gradus checks the path as the model's tools check theirs — inside the
+  workspace, through no link — and that it is there; 409 with the state of
+  the IDE while it does not run, 504 when no window of it took the file.
+- **How code-server shows a file**: as its own terminal does, by the socket
+  of its CLI, which each extension host of a window opens as
+  `/tmp/vscode-ipc-*.sock`, and `code-server -r`. gradus runs a script of a
+  few lines by `docker exec` as the learner's uid, as the bridge and the
+  model's commands do, with its limit inside: for each socket it runs
+  `VSCODE_IPC_HOOK_CLI=<socket> code-server -r <file>`, all at once and each
+  for three seconds at most — the window of a page gone keeps its socket
+  while its grace lasts, and may never answer —, so that every window of the
+  course shows it; it refuses anything but a file that is not a link,
+  since the CLI opens a path that is not there as a new file; with no socket
+  yet, gradus looks again for 15 seconds while the window connects. The
+  image does not change.
+- **A folder is not shown, and is not a link**, until the environment can
+  show one: the socket of the CLI takes only `open`, `openExternal`,
+  `status` and `extensionManagement` (VS Code's `extHostCLIServer.ts`), no
+  command such as `revealInExplorer`, and an open of a folder makes it the
+  window's workspace, the IDE loaded again — the probe of 2026-12-14 saw it
+  so. The Explorer reveals a file's folder when the file is shown. A row of
+  `run/DEBT.md` holds the way to a folder.
+
+Rejected: **the code a link only under the pointer**, unseen until the
+pointer finds it; **amber code at rest**, the accent spent on every name of
+a file; **an icon of a file or a folder before the name**; **the file opened
+in the IDE behind the lesson's text**, with a word to go to it, one click
+more; **a link outside the lesson's page** that leads to the lesson and
+opens the file there: an older message may name another lesson's file;
+**no links while the IDE does not run**, which come and go with its state;
+**an extension of gradus in the image** that reveals a folder in the
+Explorer: a new part of the image, its hash and its build again on each
+machine, for a folder the Explorer shows anyway once a file of it is shown;
+**routes that name the IDE**, `…/ide/open`: another IDE or tool would take
+new ones, and a change of the page.
+
+**Decided since by the owner, on 2026-12-14, by a remark on the settings:
+the theme of the IDE.** The interface has a light theme since the same day
+(entry 24), and the owner's remark asked that it change the ground of the
+IDE too, where it can. The IDE is no longer always «Default Dark Modern».
+
+- **Its theme is the interface's**: «Default Dark Modern» for the dark,
+  «Default Light Modern», VS Code's own pair to it, for the light.
+- **The image is not changed**: its settings, copied into the user's data
+  at each start, keep the dark one, and its tag stays as it is, so no
+  learner builds the image again. For the light theme gradus writes
+  code-server's settings with the light workbench over the copy, by `docker
+  exec` as the learner's uid — through a file beside it, then in its place —,
+  once code-server answers and before the page is told the container runs,
+  so that the workbench opens light; nothing else of the settings changes.
+  A container of the dark theme is written nothing.
+- **A theme chosen is applied at once**, by the owner's choice: gradus writes
+  it into every container that runs, in the background, and one that is
+  starting takes it as it comes to run. A window of the IDE takes it when it
+  loads: the lesson's page, which the learner left for the page of the
+  settings, loads the IDE again when they come back to it, in the new theme.
+  A window left open in another tab keeps its theme until it loads again,
+  as the rest of that tab does: code-server, tried on 2026-12-14, does not
+  turn an open window when its user's settings change — written in place or
+  by a rename, with the themes' old ids or their new ones, `Light Modern`
+  and `Dark Modern`, to which it rewrites the old as a window loads. A write that fails leaves the IDE in
+  the theme it had, until the next choice or start: the theme is no reason
+  to stop a lesson.
+
+Rejected: **the theme at the start of the container alone**, which would
+leave a running IDE in the other theme than the lesson's page around it;
+**the theme in the image's start script**, by a variable of `docker run`,
+which changes the image's files and so every learner's tag; **the
+workbench following the browser's colour scheme**,
+`window.autoDetectColorScheme`, which an iframe takes from its page only in
+some browsers.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
@@ -4327,7 +4966,10 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
     of every lesson (entry 35); their versions are those of the steps;
   - **what the tutor may run**: the commands of `teacher.Commands`, each
     with the flags it takes and whether paths may follow them, and their
-    limit of time, the `limit` of `teacher.yaml`;
+    limit of time, the `limit` of `teacher.yaml` — the environment and
+    the IDE drawn since as one diagram of layers, and the commands as a
+    synopsis (below, "Decided since by the owner, on 2026-12-13, by a
+    second remark");
   - **the state of the image**: built on this machine or not, by `GET
     /api/environment` when the page opens — built is the state `built`, any
     other, Docker missing or refusing and a build under way among them, is
@@ -4338,7 +4980,8 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   A kit that is not there is not found: its page and `GET /api/kits/{id}`
   answer 404, as the page of a course that is not there does.
 - **The server** gives the tiles at `GET /api/kits` and a kit at `GET
-  /api/kits/{id}`, in JSON, from the kit's file, `image.StepNames()` and
+  /api/kits/{id}`, in JSON, from the kit's file, `image.StepNames()` —
+  since, `image.LayeredSteps()`, each step with its layer — and
   `teacher.Commands`; the pages `/kits` and `/kits/{id}` give the
   interface's `index.html`, as `/courses` does.
 - **The boards come first**: «Наборы» without the button and the page of an
@@ -4372,8 +5015,116 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   lesson's page alone, where the learner sees what the build costs —
   its time, its download, its place on disk, its hosts.
 
+**Decided since by the owner, on 2026-12-13.** The tile of a kit shows a
+picture of the kit over its name, not its id in large letters as the board
+drew it and as it was built: the id said nothing a picture does not say
+better. The owner chose the picture of «Go» from three rounds of drawings,
+each on the tile at its real size and in its colours: the word «Go», bold,
+in the blue of the language, `#00ADD8`, in the system's font, as the rest
+of the interface is.
+
+- **The picture is a file of the kit, `teacher/kit.svg`**, beside
+  `kit.yaml`, embedded into the binary, and required. `kit.yaml` keeps its
+  four fields and no other.
+- **It is read strictly**, as the description is: one element `svg` at its
+  root; every element in SVG's namespace and one of shapes, text, groups and
+  paint — no `script`, `style`, `foreignObject`, `image`, `a`, `use`,
+  animation or filter —; no attribute `on…` and no `style`; no reference
+  outside the picture, an `href` or a `url()` not to an id of its own, nor
+  an `xml:base` or an escape of CSS that could hide one; no declaration of
+  a document type, no instruction but XML's declaration at its start, no
+  text outside the root and no second root. A picture that fails is a fault of gradus,
+  found by its first test.
+- **The server gives it at `GET /api/kits/{id}/picture`**, `image/svg+xml`,
+  with the headers of every answer, its policy among them unchanged; 404 for
+  a kit that is not there. The tile shows it as an image, `<img>`, from that
+  address, in the middle of its field, at its own size and never larger than
+  the field.
+- **Only on the tile**: the page of a kit, `/kits/{id}`, shows none.
+- **The picture is drawn for gradus**: nobody else's image, so `NOTICE`
+  and the check of licences do not change.
+- **The board draws the same file**, in its own markup, since the mockup's
+  server gives boards alone; the comparison of the screens holds the two
+  the same.
+
+**Decided since by the owner, on 2026-12-13, by a second remark.** The
+page of a kit draws its environment as a diagram of layers, not as two
+cards of text and a numbered list, and what the tutor may run as a
+terminal prints a command's synopsis, not as a table. The owner chose both
+from drawings on the page at its real size and in its colours: a first
+round of six diagrams, mostly words, rejected as text; a second of five
+diagrams of layers, of which the stack in frames; and four ways to draw
+the commands, of which the synopsis.
+
+- **The diagram, «Среда»**: a frame of this machine, dashed, holds a frame
+  of Docker, with the state of the image in its chip, which holds the
+  course's container, framed in the accent, with three marks of its
+  boundary — «без сети», «только чтение», «без прав root». Inside the
+  container, the image's layers from the top: «IDE», «Инструменты», the
+  toolchain, named by the kit's name — «Go» —, and «Система», each in a
+  colour of its own, and on each layer the names of the steps that are
+  its, in the Dockerfile's order, as blocks. Under the layers, what is
+  mounted — `/workspace` the course's `workspace/`, `/cache` the cache
+  of the toolchain —; under Docker, in the machine's frame, gradus and the
+  course's `workspace/`; over the frames, the browser, the lesson's page,
+  with an arrow into them. A layer with no step is not drawn. Under the
+  heading, one sentence: «Образ контейнера курса gradus собирает на этой
+  машине — один раз для всех курсов набора, на странице урока, по вашему
+  действию.» The card «IDE» and its sentences go: the IDE is the top layer.
+- **The layer of a step is a mark of the Dockerfile**, `# layer: <id>`,
+  the line right under its `# step: <name>`, and one of four ids —
+  `system`, `toolchain`, `tools`, `ide` —, common to any kit; package
+  image reads both, and a step with no layer, with two, with one under no
+  name or of another id is an error, found by its first test. The
+  versions keep their one source, the names of the steps: the layers only
+  sort them. The server gives a step as its name and its layer. The words
+  of the layers and of the frames are the interface's, the toolchain's
+  name the kit's.
+- **Only the steps are drawn on the layers**: no word the Dockerfile's
+  steps do not hold — not the base's system, Debian, which no step names
+  and which would go stale unseen.
+- **What the tutor may run** is a block drawn as a terminal: a line for
+  each command of `teacher.yaml`, in its order, its words, then each flag
+  in brackets in the list's order — a flag that takes a value as
+  `[-flag=…]` —, then `[пути…]` if paths may follow; a line of comment
+  under them, «# каждая — в контейнере курса, без сети, не больше 2
+  минут», the limit of `teacher.yaml` in words; and under the block what
+  the brackets, `=…` and the paths mean. The table, «Время» over it, and
+  the note under it go. The line over the block stays.
+- **The colours of the layers are the interface's**, the same for any
+  kit: the IDE's grey-blue, the blues of the tools and of the toolchain —
+  their icons in the blue `#00ADD8` —, the system's muted violet. A kit's
+  own colours, if a second kit needs them, are not decided here.
+- **The diagram and the block are HTML and CSS in the interface**, with
+  its own icons inline, no library: on a narrow screen a layer's blocks go
+  under its name and the frames stay; the block of commands scrolls
+  sideways within itself.
+- **The mark in the Dockerfile changes the hash of its files**, and so the
+  image's tag: a learner's image is not built again until the next build,
+  which takes its layers from BuildKit's cache.
+
 **Rejected.**
 
+- **The first round, diagrams mostly of words**: a stack of the steps
+  beside the cards' sentences, a nesting of machine, Docker and container
+  with lists in it, the paths of the browser and of the tutor to the
+  container, the build's steps as stairs with the hosts each reaches, the
+  build and the work as two tiers, and the list of steps with a small
+  diagram: the owner wanted a picture of the architecture, not text.
+- **The second round's other diagrams**: isometric plates, the stack with
+  the browser, the tutor and the disk wired to it, a pyramid, frames of
+  icons as a cloud's diagram draws its services.
+- **The layers as a field of `kit.yaml`**: the names of the steps would
+  stand in two files, and the kit's file holds four fields. **A choice of
+  the layers in code**, by the step's place: the kit's words in code, wrong
+  at the first step added.
+- **The diagram without the steps**, the steps a list under it: the versions
+  are what the layers hold.
+- **«Debian» on the system's layer**, a word of the interface: see above.
+- **The commands as a card each, as their way through gradus's check into
+  the container, or as examples of what runs and what does not**: the
+  owner chose the synopsis; examples would be words to keep in step with
+  the list by hand.
 - **«Новый курс на этом наборе»**, the button of the mockup's tile: the
   model chooses the kit, and a button would choose it for the model. It was
   drawn before the dialog «Новый курс», when a course began from the start
@@ -4391,6 +5142,19 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
 - **The catalogue of entry 8, with a launcher and a reverse proxy**, stays
   rejected, with multiple users and sessions in the cloud: nothing here
   launches or proxies.
+- **The id in large letters**, as drawn and built first: see above.
+- **The Go logo**, go.dev's file: a trademark of Google, used only by the
+  rules of the Go brand — not recoloured, not changed, with no suggestion
+  that the Go project endorses gradus —, which is no open licence.
+- **The gopher**: under CC BY 4.0, with its author and licence named
+  wherever it is shown, and in a style apart from gradus's flat icons.
+- **A picture of the kit's layers** — Docker, the course's container, Go,
+  its tools, the IDE —: the owner chose a picture of Go alone.
+- **The picture as fields of `kit.yaml`**, a mark and a colour the tile
+  draws as text: a second kit could not bring a picture of its own.
+- **The SVG's markup in the JSON of `/api/kits`, put into the page**:
+  markup from outside the build inside the page; an image runs no script.
+- **The picture on the kit's page too**: the remark was on the tile.
 
 **Not decided here.** A second kit, and how two kits lie in the binary; the
 registry of kits and how the model chooses one

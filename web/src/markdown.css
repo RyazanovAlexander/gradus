@@ -1,0 +1,295 @@
+/*
+ * The tutor's text drawn by its Markdown (Markdown.tsx): blocks ten pixels apart, code in JetBrains
+ * Mono on its own ground, a block of code on the ground of the IDE's editor, highlighted in its
+ * theme's colours, with the action that copies it (Code.tsx), lists with muted markers,
+ * a heading as a line of bold, as the mockup's boards draw them.
+ */
+.md {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.md > * {
+    margin: 0;
+}
+
+.md > * + * {
+    margin-top: 10px;
+}
+
+.md strong {
+    font-weight: 600;
+}
+
+/* A heading of the text: a line of bold (Markdown.tsx). */
+.md-heading {
+    font-weight: 600;
+}
+
+/* A line break of the text is kept, as when the text was drawn as text. */
+.md p,
+.md li,
+.md td,
+.md th {
+    white-space: pre-line;
+}
+
+.md ul,
+.md ol {
+    padding-left: 22px;
+}
+
+.md li + li,
+.md li > ul,
+.md li > ol {
+    margin-top: 4px;
+}
+
+.md li > ul,
+.md li > ol,
+.md li > p {
+    margin-bottom: 0;
+}
+
+.md li > p {
+    margin-top: 0;
+}
+
+.md li::marker {
+    color: var(--text-secondary);
+}
+
+.md code {
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: var(--hover);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+/*
+ * A block of code (Code.tsx): on the ground of the IDE's editor, its tokens in the colours of the
+ * IDE's theme, «Default Dark Modern» (DECISIONS.md, entry 24, decided on 2026-12-14), a tab four
+ * columns wide as there.
+ */
+.md-code {
+    position: relative;
+}
+
+.md pre {
+    margin: 0;
+    overflow-x: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--code-ground);
+    tab-size: 4;
+}
+
+.md pre code {
+    padding: 0;
+    background: none;
+    color: var(--code-text);
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+.md .tok-keyword,
+.md .tok-literal {
+    color: var(--code-keyword);
+}
+
+.md .tok-command,
+.md .tok-function {
+    color: var(--code-function);
+}
+
+.md .tok-type {
+    color: var(--code-type);
+}
+
+.md .tok-string {
+    color: var(--code-string);
+}
+
+.md .tok-number {
+    color: var(--code-number);
+}
+
+.md .tok-comment {
+    color: var(--code-comment);
+}
+
+.md .tok-operator {
+    color: var(--code-operator);
+}
+
+/* A variable of the shell, $HOME or a name given a value; a field of Go stays the text's colour. */
+.md .tok-variable {
+    color: var(--code-variable);
+}
+
+/*
+ * The action that copies a block: an icon in its top right corner, seen while the pointer is over
+ * the block or the action has the focus, and while it says what it did — a tick, or a mark when the
+ * clipboard refused and the text was selected —, with its words beside it. With no pointer that
+ * hovers, it is always seen.
+ */
+.md-copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--copy-colour, var(--text-secondary));
+    cursor: pointer;
+    opacity: var(--copy-seen, 0);
+}
+
+/* The block says, by its own state, whether its action is seen and in what colour. */
+.md-code:where(:has(.md-copy:focus-visible)),
+.md-code-copied,
+.md-code-selected,
+.md-code:hover {
+    --copy-seen: 1;
+}
+
+.md-code-copied {
+    --copy-colour: var(--copied);
+}
+
+.md-code-selected {
+    --copy-colour: var(--refused);
+}
+
+.md-copy:hover,
+.md-copy:focus-visible {
+    background: var(--hover);
+    color: var(--copy-colour, var(--text));
+}
+
+.md-copy:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+}
+
+@media (hover: none) {
+    .md-code {
+        --copy-seen: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .md-copy {
+        transition:
+            opacity 0.12s,
+            background-color 0.12s,
+            color 0.12s;
+    }
+}
+
+.md-copy-said {
+    position: absolute;
+    pointer-events: none;
+    top: 10px;
+    right: 40px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--hover);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+/* Unseen while it says nothing, but there: a screen reader hears a region that was. */
+.md-copy-said:empty {
+    padding: 0;
+    opacity: 0;
+}
+
+/* A block of code within an item or a quote stands apart from the words around it, as at the top. */
+.md li > .md-code,
+.md blockquote > .md-code {
+    margin: 8px 0;
+}
+
+.md a {
+    color: var(--accent-text);
+}
+
+.md blockquote {
+    padding-left: 12px;
+    border-left: 2px solid var(--outline);
+    color: var(--text-secondary);
+}
+
+.md hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+/* A table scrolls sideways in its own box: the column is narrow. */
+.md table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+
+.md th,
+.md td {
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    text-align: left;
+}
+
+/*
+ * Code within a line that names a path of the lesson, on the lesson's page (Code.tsx, DECISIONS.md,
+ * entry 35, decided on 2026-12-14): the action that shows it, drawn as the code it is, with a thin
+ * dotted line under it at rest; under the pointer and in focus its text and its line are amber, the
+ * line solid.
+ */
+.md .md-path {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.md .md-path code {
+    text-decoration: underline dotted var(--text-secondary);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.md .md-path:hover code,
+.md .md-path:focus-visible code {
+    color: var(--accent-text);
+    text-decoration: underline solid var(--accent-text);
+}
+
+.md .md-path:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .md .md-path code {
+        transition:
+            color 0.12s,
+            text-decoration-color 0.12s;
+    }
+}

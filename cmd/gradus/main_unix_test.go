@@ -89,7 +89,7 @@ func TestASignalStopsTheServer(t *testing.T) {
 			if second := s.line(t); second != "The courses are kept in "+courses+"." {
 				t.Fatalf("the second line is %q, want the folder of courses", second)
 			}
-			if third := s.line(t); third != "The model is called through Claude Code, the learner's own." {
+			if third := s.line(t); third != "The model is called through Claude Code, the learner's own, with its own model." {
 				t.Fatalf("the third line is %q, want the provider", third)
 			}
 			response, err := http.Get(url)
@@ -153,7 +153,12 @@ func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
 // gradus said on stderr.
 func aCourse(t *testing.T, args ...string) (lines []string, journal, stderr string) {
 	t.Helper()
-	courses := t.TempDir()
+	return aCourseIn(t, t.TempDir(), args...)
+}
+
+// aCourseIn is aCourse in the folder of courses.
+func aCourseIn(t *testing.T, courses string, args ...string) (lines []string, journal, stderr string) {
+	t.Helper()
 	s := start(t, append([]string{"-port", "0", "-courses", courses}, args...)...)
 	lines = []string{s.line(t), s.line(t), s.line(t)}
 	url := strings.Fields(strings.TrimPrefix(lines[0], "gradus is at "))[0]
@@ -293,5 +298,254 @@ func TestACourseCallsTheModelThroughAnAPIOfAnthropicsMessages(t *testing.T) {
 	}
 	if strings.Contains(journal, "sk-ant-test") {
 		t.Errorf("the journal holds the key:\n%s", journal)
+	}
+}
+
+// settingsIn writes the file of the settings into the folder of courses.
+func settingsIn(t *testing.T, courses, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(courses, "settings.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheSettingsChooseTheModelWithoutFlags(t *testing.T) {
+	server, _ := openAI(t)
+	t.Setenv("GRADUS_API_KEY", "")
+	courses := t.TempDir()
+	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "baseURL": "`+server.URL+`/v1"}`)
+	lines, journal, _ := aCourseIn(t, courses)
+	if want := "The model is called through openai: qwen3 at " + server.URL + "/v1, with no key: GRADUS_API_KEY is not set."; lines[2] != want {
+		t.Errorf("the third line is %q, want %q", lines[2], want)
+	}
+	if !strings.Contains(journal, `"provider":"openai"`) || !strings.Contains(journal, `"outcome":"answered"`) {
+		t.Errorf("the journal is\n%s", journal)
+	}
+}
+
+func TestTheFlagsChooseOverTheSettingsAndWriteNothing(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	courses := t.TempDir()
+	const kept = `{"provider": "openai", "model": "qwen3"}`
+	settingsIn(t, courses, kept)
+	lines, journal, _ := aCourseIn(t, courses, "-provider", "claude-code", "-model", "sonnet")
+	if lines[2] != "The model is called through Claude Code, the learner's own: sonnet." {
+		t.Errorf("the third line is %q", lines[2])
+	}
+	if !strings.Contains(journal, `"provider":"claude-code"`) {
+		t.Errorf("the journal is\n%s", journal)
+	}
+	if body, err := os.ReadFile(filepath.Join(courses, "settings.json")); err != nil || string(body) != kept {
+		t.Errorf("the settings are %q, %v", body, err)
+	}
+}
+
+func TestSettingsThatCannotBeReadStopTheStart(t *testing.T) {
+	cases := []struct {
+		body string
+		code int
+		says string
+	}{
+		{"provider: codex", exitError, "settings.json is not the settings of gradus"},
+		{`{"provider": "codex"}`, exitUsage, "settings.json choose what cannot be called: -provider codex needs -model NAME"},
+	}
+	for _, c := range cases {
+		courses := t.TempDir()
+		settingsIn(t, courses, c.body)
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), []string{"-port", "0", "-courses", courses}, &stdout, &stderr); code != c.code {
+			t.Errorf("%s: the exit code is %d, want %d", c.body, code, c.code)
+		}
+		if !strings.Contains(stderr.String(), c.says) || stdout.Len() != 0 {
+			t.Errorf("%s: stderr is %q, stdout %q", c.body, stderr.String(), stdout.String())
+		}
+	}
+}
+
+func TestAChoiceOnThePageIsKeptAndSaid(t *testing.T) {
+	courses := t.TempDir()
+	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
+	first := s.line(t)
+	url := strings.Fields(strings.TrimPrefix(first, "gradus is at "))[0]
+	s.line(t)
+	s.line(t)
+
+	request, err := http.NewRequest(http.MethodPut, url+"api/settings", strings.NewReader(`{"provider": "codex", "model": "gpt-6.2-sol"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/settings is %d", response.StatusCode)
+	}
+	if line := s.line(t); line != "The settings changed. The model is called through Codex, the learner's own: gpt-6.2-sol." {
+		t.Errorf("the line is %q", line)
+	}
+	if body, err := os.ReadFile(filepath.Join(courses, "settings.json")); err != nil || !strings.Contains(string(body), `"provider": "codex"`) {
+		t.Errorf("the settings are %q, %v", body, err)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr := s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+}
+
+func TestTheLanguageAndTheThemeAreTheFilesWithTheFlagsToo(t *testing.T) {
+	courses := t.TempDir()
+	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "language": "ru", "theme": "light"}`)
+	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
+	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	s.line(t)
+	s.line(t)
+
+	response, err := http.Get(url + "api/settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if want := `{"provider":"claude-code","model":"","baseURL":"","key":false,"language":"ru","theme":"light"}` + "\n"; string(body) != want {
+		t.Errorf("the settings are %s, want %s", body, want)
+	}
+	// English chosen keeps the model of the file, not the flags'.
+	request, err := http.NewRequest(http.MethodPut, url+"api/settings/language", strings.NewReader(`{"language": "en"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/settings/language is %d", response.StatusCode)
+	}
+	kept, err := os.ReadFile(filepath.Join(courses, "settings.json"))
+	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\",\n  \"theme\": \"light\"\n}\n"; err != nil || string(kept) != want {
+		t.Errorf("the settings are %q, %v", kept, err)
+	}
+	// The dark theme chosen keeps the model of the file too.
+	request, err = http.NewRequest(http.MethodPut, url+"api/settings/theme", strings.NewReader(`{"theme": "dark"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/settings/theme is %d", response.StatusCode)
+	}
+	kept, err = os.ReadFile(filepath.Join(courses, "settings.json"))
+	if want := "{\n  \"provider\": \"openai\",\n  \"model\": \"qwen3\",\n  \"language\": \"en\",\n  \"theme\": \"dark\"\n}\n"; err != nil || string(kept) != want {
+		t.Errorf("the settings are %q, %v", kept, err)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr := s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+}
+
+func TestSettingsThatCannotBeReadStopTheStartWithTheFlagsToo(t *testing.T) {
+	courses := t.TempDir()
+	settingsIn(t, courses, `{"language": "de"}`)
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-port", "0", "-courses", courses, "-provider", "claude-code"}, &stdout, &stderr); code != exitError {
+		t.Errorf("the exit code is %d, want %d", code, exitError)
+	}
+	if !strings.Contains(stderr.String(), "settings.json is not the settings of gradus: the interface is in en or ru") || stdout.Len() != 0 {
+		t.Errorf("stderr is %q, stdout %q", stderr.String(), stdout.String())
+	}
+}
+
+func TestAFileWithNoProviderLeavesItClaudeCode(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	courses := t.TempDir()
+	settingsIn(t, courses, `{}`)
+	lines, journal, _ := aCourseIn(t, courses)
+	if lines[2] != "The model is called through Claude Code, the learner's own, with its own model." || !strings.Contains(journal, `"provider":"claude-code"`) {
+		t.Errorf("the third line is %q; the journal is\n%s", lines[2], journal)
+	}
+}
+
+func TestTheKeyIsNotGivenToAnAPIChosenOnThePage(t *testing.T) {
+	server, auth := openAI(t)
+	t.Setenv("GRADUS_API_KEY", "sk-test")
+	s := start(t, "-port", "0", "-courses", t.TempDir(), "-provider", "openai", "-model", "qwen3", "-base-url", server.URL+"/v1")
+	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	s.line(t)
+	s.line(t)
+	put := func(body string) {
+		t.Helper()
+		request, err := http.NewRequest(http.MethodPut, url+"api/settings", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct{ Key bool }
+		err = json.NewDecoder(response.Body).Decode(&got)
+		_ = response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK {
+			t.Fatalf("PUT %s is %d, %v", body, response.StatusCode, err)
+		}
+		if want := strings.Contains(body, "/v1\""); got.Key != want {
+			t.Errorf("PUT %s: the page is told the key is %v", body, got.Key)
+		}
+	}
+
+	// The same API at another address, on this machine: no key.
+	put(`{"provider": "openai", "model": "qwen3", "baseURL": "` + strings.Replace(server.URL, "127.0.0.1", "localhost", 1) + `/v1/"}`)
+	if line := s.line(t); !strings.HasSuffix(line, "with no key: the key of GRADUS_API_KEY is kept for the API gradus started with.") {
+		t.Errorf("the line is %q", line)
+	}
+	request, err := http.NewRequest(http.MethodPost, url+"api/courses", strings.NewReader(`{"request": "Go"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for auth.Load() == nil && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := auth.Load(); got != "" {
+		t.Errorf("the API chosen on the page got Authorization %q", got)
+	}
+	// Back to the API gradus started with: the key again.
+	put(`{"provider": "openai", "model": "qwen3", "baseURL": "` + server.URL + `/v1"}`)
+	if line := s.line(t); !strings.HasSuffix(line, "with the key of GRADUS_API_KEY.") {
+		t.Errorf("the line is %q", line)
+	}
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	stderr := s.exit(t)
+	if code := <-s.code; code != exitOK {
+		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
 	}
 }

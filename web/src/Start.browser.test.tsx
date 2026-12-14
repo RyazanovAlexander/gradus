@@ -4,9 +4,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+
 import { Frame } from './Frame';
-import { examples, Start } from './Start';
+import { texts } from './i18n';
+import { Start } from './Start';
 import css from './start.css?raw';
+
+const examples = texts.ru.start.examples;
 
 beforeEach(async () => {
     // The size the mockup is drawn at, its $preview.
@@ -235,6 +239,7 @@ describe('Start in the browser', () => {
             screen.getByRole('button', { name: 'Открыть панель' }),
             screen.getByRole('link', { name: 'Мои курсы' }),
             screen.getByRole('link', { name: 'Наборы' }),
+            screen.getByRole('link', { name: 'Настройки' }),
             field(),
             send(),
             ...examples.map(({ label }) => example(label)),
@@ -326,6 +331,7 @@ describe('Start in the browser', () => {
         expect([...container.querySelectorAll('[href]')].map((each) => each.getAttribute('href'))).toEqual([
             '/courses',
             '/kits',
+            '/settings',
         ]);
     });
 });

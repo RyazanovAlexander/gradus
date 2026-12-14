@@ -36,6 +36,7 @@ import {
     PAGE,
     record,
     SCREENS,
+    SETTINGS,
     START,
     serveGradus,
     serveMockup,
@@ -410,15 +411,15 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
     assert.equal(steps(CHAT.departures).length, 3);
-    assert.equal(steps(PAGE.departures).length, 6);
-    assert.equal(steps(LESSON.departures).length, 3);
-    assert.equal(steps(NO_IMAGE.departures).length, 2);
-    assert.equal(steps(BUILDING.departures).length, 3);
-    assert.equal(steps(BUILD_FAILED.departures).length, 3);
+    assert.equal(steps(PAGE.departures).length, 3);
+    assert.equal(steps(LESSON.departures).length, 2);
+    assert.equal(steps(NO_IMAGE.departures).length, 1);
+    assert.equal(steps(BUILDING.departures).length, 2);
+    assert.equal(steps(BUILD_FAILED.departures).length, 2);
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
-    assert.equal(steps(FINISH_PAGE.departures).length, 6);
+    assert.equal(steps(FINISH_PAGE.departures).length, 5);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -608,10 +609,10 @@ test('the tutor counts the turns of the learner of each course, not the messages
 });
 
 test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
-    // After the mockup's lesson and the question in it, eight turns: its check, the lesson on
+    // After the mockup's lesson, its first check and the question in it, eight turns: its check, the lesson on
     // goroutine leaks, the lesson on design under constraints, the first proposal, the short lesson
     // and its check.
-    const finish = TURNS.slice(12);
+    const finish = TURNS.slice(13);
     assert.equal(finish.length, 8);
     assert.deepEqual(finish[0].calls[0].input.dir, 'memory-race');
     assert.deepEqual(finish[1].calls[0], { name: 'start_lesson', input: LEAKS.lesson });
@@ -663,7 +664,15 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
     // The route is no widget: gradus checks it when it builds the course's page, which fails if it refuses it.
     for (const call of steps.filter((call) => call.name !== 'change_route')) {
         const schema = JSON.parse(await fs.readFile(schemaOf(call.name), 'utf8'));
-        assert.deepEqual(Object.keys(call.input).sort(), [...schema.required].sort(), call.name);
+        // Every key the schema requires, and none it does not describe: an optional one, as the steps of a lesson, may be.
+        assert.ok(
+            schema.required.every((key) => key in call.input),
+            `${call.name} gives every key its schema requires`,
+        );
+        assert.ok(
+            Object.keys(call.input).every((key) => key in schema.properties),
+            `${call.name} gives no key its schema does not describe`,
+        );
         for (const [key, value] of Object.entries(call.input)) {
             const property = schema.properties[key];
             if (property.type === 'boolean') {
@@ -674,7 +683,11 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
                     `${call.name}.${key}`,
                 );
                 assert.ok(
-                    value.every((item) => [...item].length <= property.items.maxLength),
+                    value.every((item) =>
+                        property.items.type === 'boolean'
+                            ? typeof item === 'boolean'
+                            : [...item].length <= property.items.maxLength,
+                    ),
                     `${call.name}.${key}`,
                 );
             } else {
@@ -745,7 +758,7 @@ test('with gradus', withGradus, async (t) => {
     await t.test('a changed look of gradus fails the comparison', async () => {
         assert.ok(await differs(START, START.states[0], { look: '.start-title { letter-spacing: 1px; }' }));
         assert.ok(await differs(CHAT, CHAT.states[0], { look: '.chat-learner { padding-left: 19px; }' }));
-        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-node { padding-left: 17px; }' }));
+        assert.ok(await differs(PAGE, PAGE.states[0], { look: '.course-row { padding-left: 11px; }' }));
         assert.ok(await differs(EMPTY, EMPTY.states[0], { look: '.courses-point { gap: 15px; }' }));
         assert.ok(await differs(COURSES, COURSES.states[0], { look: '.courses-card { padding-left: 21px; }' }));
         assert.ok(await differs(LESSON, LESSON.states[0], { look: '.lesson-head { padding-left: 17px; }' }));
@@ -759,8 +772,9 @@ test('with gradus', withGradus, async (t) => {
             await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
         );
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
-        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-flag { padding-left: 9px; }' }));
+        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-block { padding-left: 13px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
+        assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

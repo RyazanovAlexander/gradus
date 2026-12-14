@@ -1,26 +1,19 @@
 /*
  * The look of the frame: draft/mockup/README.md, "The look", and the styles of
- * draft/mockup/Start.dc.html, value for value. The font is the system's: no file of a font is loaded,
- * and the page asks the network for nothing.
+ * draft/mockup/Start.dc.html, value for value, in the colours of theme.css. The font is the
+ * system's: no file of a font is loaded, and the page asks the network for nothing.
  */
-:root {
-    --page: #0f1114;
-    --surface: #181b20;
-    --hover: #23272e;
-    --field: #1c2026;
-    --border: #2f353e;
-    --text: #eceef1;
-    --text-secondary: #a3abb6;
-    --accent: #f2b866;
-    --outline: #4a525e;
-}
-
 body {
     margin: 0;
     background: var(--page);
 }
 
+/*
+ * The frame is the container of its own width: the rail and the panel ask it, not the window, whether
+ * the screen fits beside them, the very width by which the frame wraps the screen under them.
+ */
 .frame {
+    container: frame / inline-size;
     min-height: 100vh;
     box-sizing: border-box;
     display: flex;
@@ -64,7 +57,7 @@ body {
 
 .icon-logo {
     flex-shrink: 0;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2.5;
 }
 
@@ -86,6 +79,15 @@ body {
 
 .rail-item-app {
     margin-bottom: 8px;
+}
+
+/*
+ * The settings stand apart from the sections, at the bottom of the rail and of the panel, by the
+ * owner's remark of 2026-12-14; where the rail is no taller than its items, right under them.
+ */
+.rail-item-end,
+.panel-items-end {
+    margin-top: auto;
 }
 
 .rail-button {
@@ -120,6 +122,41 @@ body {
     color: var(--page);
     font-size: 14px;
     font-weight: 500;
+}
+
+/*
+ * The rail and the panel stay where they are while the window scrolls the page beside them, by the
+ * owner's remark of 2026-12-14: on a long page the rail went up with it. The window keeps the
+ * scroll: the course's chat follows it, and its field is held to it. Above the page, so that a
+ * tooltip is drawn over it. Where the page no longer fits beside them — the rail's 64 px or the
+ * panel's 280 and the page's 320, the basis each screen gives its own <main> — the frame wraps the
+ * page under them, and they scroll with it, or they would cover it.
+ *
+ * In a window lower than the rail itself, 240 px — one zoomed far in —, the rail scrolls with the
+ * page, or its last items would stay under the window's bottom edge: a scroll of its own would cut
+ * its tooltips off. The panel has no tooltip, and scrolls its own items instead.
+ */
+@container frame (min-width: 384px) {
+    @media (min-height: 240px) {
+        .rail {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            align-self: flex-start;
+            z-index: 1;
+        }
+    }
+}
+
+@container frame (min-width: 600px) {
+    .panel {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+        z-index: 1;
+    }
 }
 
 /* The panel the rail opens into. */
@@ -187,53 +224,6 @@ body {
 
 /* The item of the screen that is open. */
 .panel-item.current {
-    background: var(--hover);
-    font-weight: 600;
-}
-
-.recent {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 12px;
-}
-
-.recent-title {
-    margin: 0;
-    font-size: 13px;
-    line-height: 22px;
-    font-weight: inherit;
-    color: var(--text-secondary);
-}
-
-.recent-empty {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    color: var(--text-secondary);
-}
-
-/* The recent courses, when there are any: each a line of its own, the course open lit. */
-.recent-listed {
-    gap: 4px;
-    padding: 0;
-}
-
-.recent-listed .recent-title {
-    padding: 0 12px 4px;
-}
-
-.recent-course {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: 22px;
-    color: var(--text);
-    text-decoration: none;
-}
-
-.recent-course.current {
     background: var(--hover);
     font-weight: 600;
 }

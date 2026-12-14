@@ -52,12 +52,12 @@
     min-height: 44px;
     margin: -10px 0;
     font-size: 14px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
 .chat-route:hover {
-    color: #ffd08a;
+    color: var(--accent-text-hover);
 }
 
 .chat-messages {
@@ -91,8 +91,8 @@
     gap: 14px;
 }
 
+/* A message of the tutor: its Markdown drawn (markdown.css), plain on the left. */
 .chat-tutor {
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
@@ -202,7 +202,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     cursor: pointer;
 }
 
@@ -275,7 +275,7 @@
 
 .chat-scale-step {
     font-size: 13px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-scale-input {
@@ -355,7 +355,7 @@
 .icon-check {
     flex-shrink: 0;
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -389,7 +389,7 @@
     border: 0;
     border-radius: 22px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -422,7 +422,7 @@
 }
 
 .chat-goal-confirmed {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-goal {
@@ -528,12 +528,30 @@
 }
 
 .chat-lesson-open {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
-.chat-lesson-text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+/* The theory or the task of the card under its label, drawn by its Markdown (markdown.css). */
+.chat-lesson-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+/* The steps of the task: a numbered list, its numbers muted, as a list of the tutor's text. */
+.chat-lesson-steps {
+    margin: 10px 0 0;
+    padding-left: 22px;
+}
+
+.chat-lesson-steps li + li {
+    margin-top: 4px;
+}
+
+.chat-lesson-steps li::marker {
+    color: var(--text-secondary);
 }
 
 .chat-lesson-actions {
@@ -554,7 +572,7 @@
     padding: 0 20px;
     border: 0;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font-weight: 600;
 }
 
@@ -599,11 +617,11 @@
 }
 
 .chat-verdict-right {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .chat-verdict-wrong {
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 .chat-verdict-runs {
@@ -626,7 +644,7 @@
 .chat-verdict-command {
     min-width: 0;
     overflow-wrap: anywhere;
-    color: #d5dae3;
+    color: var(--console-text);
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 
@@ -640,16 +658,14 @@
  * the chat's page. The conversation scrolls in its own box, and the field stays under it.
  */
 .chat-side {
-    flex: 1 1 400px;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    padding: 16px;
-    background: #14171b;
-    border-left: 1px solid var(--border);
+    padding: 14px 16px 16px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-messages {
@@ -659,11 +675,11 @@
     margin: 0;
     padding: 0;
     overflow-y: auto;
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-turn {
-    gap: 18px;
+    gap: 14px;
 }
 
 .chat-side .chat-learner {
@@ -703,12 +719,12 @@
     align-items: center;
     min-height: 44px;
     font-size: 14px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
 .chat-whole:hover {
-    color: #ffd08a;
+    color: var(--accent-text-hover);
 }
 
 /* The switch of the chat hides the chat beside the lesson, and keeps it: what is typed in its field stays. */

@@ -15,5 +15,14 @@
             "license": "LicenseRef-Google-Chrome-Terms",
             "reason": "Not an npm package: the browser the screens are tested in, which .devcontainer/Dockerfile copies from Microsoft's Playwright image, under the terms of Google Chrome, chrome://terms, over the licenses of Chromium. A tool of development: gradus does not distribute it and is built and runs without it (DECISIONS.md, entry 24). No package of package-lock.json has this name, so the check matches this entry with none: it is here so that every license exception stands in one list."
         }
+    ],
+    "texts": [
+        {
+            "name": "@tanstack/markdown",
+            "version": "1.2.2",
+            "license": "MIT",
+            "file": "tools/licenses/texts/tanstack-markdown.txt",
+            "reason": "The package declares MIT in its package.json but ships no license file, and its repository, github.com/TanStack/markdown, holds none at v1.2.2: NOTICE gives the text of MIT as SPDX has it, with the holders named by the project (DECISIONS.md, entry 24; decided by the owner on 2026-12-14). Bound to this version: a later one may ship a text of its own, and is checked anew."
+        }
     ]
 }

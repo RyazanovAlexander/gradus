@@ -8,9 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import type { ListedCourse } from './api';
-import { Courses } from './Courses';
+import { Courses, type ReadCourses } from './Courses';
 import css from './courses.css?raw';
-import { Frame, type ReadCourses } from './Frame';
+import { Frame } from './Frame';
+import { inEnglish, noRussianWords } from './languages.setup';
+import { markTheme } from './theme';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -48,7 +50,7 @@ const listed: ListedCourse[] = [
 
 const renderList = (readCourses: ReadCourses = async () => listed) =>
     render(
-        <Frame screen={{ kind: 'courses' }} readCourses={readCourses}>
+        <Frame screen={{ kind: 'courses' }}>
             <Courses readCourses={readCourses} />
         </Frame>,
     );
@@ -127,6 +129,30 @@ describe('Courses in the browser', () => {
         expect(getComputedStyle(line).color).toBe(secondaryColour);
     });
 
+    it('edges each card in the light theme, and in the dark draws it with no edge seen, its icon where the mockup has it', async () => {
+        renderList();
+        const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');
+        for (const card of cards) {
+            const look = getComputedStyle(card);
+            expect(look.borderTopWidth).toBe('1px');
+            expect(look.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+            expect(look.backgroundColor).toBe('rgb(24, 27, 32)');
+            const box = card.getBoundingClientRect();
+            const mark = (card.querySelector('.courses-mark') as HTMLElement).getBoundingClientRect();
+            expect(mark.left - box.left).toBe(20);
+            expect(look.paddingTop).toBe('13px');
+        }
+        markTheme('light');
+        for (const card of cards) {
+            const look = getComputedStyle(card);
+            expect(look.backgroundColor).toBe('rgb(255, 255, 255)');
+            for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+                expect(look[`border${side}Color`]).toBe('rgb(218, 222, 228)');
+                expect(look[`border${side}Width`]).toBe('1px');
+            }
+        }
+    });
+
     it('leads by «Новый курс» to the start screen, where a request creates a course', async () => {
         renderList();
         await screen.findByRole('list', { name: 'Курсы' });
@@ -174,5 +200,35 @@ describe('Courses in the browser', () => {
 
     it('takes nothing from another address in its styles, and loads no font', () => {
         expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+    });
+
+    it('is drawn in English on a page given in English, with courses and with none', async () => {
+        inEnglish();
+        const routed = listed[0] as ListedCourse;
+        renderList(async () => [
+            ...listed,
+            { ...routed, id: 'a', current: 'Модель памяти и гонки данных', begun: true },
+            { ...routed, id: 'd', begun: true, finished: new Date(2026, 11, 9, 18, 40).toISOString() },
+        ]);
+        expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).not.toBeNull();
+        const cards = within(await screen.findByRole('list', { name: 'Courses' })).getAllByRole('link');
+        expect(cards.map((card) => card.querySelector('.courses-card-line')?.textContent)).toEqual([
+            'You have not started yet',
+            'The goal is being settled in the chat',
+            'Could not read the course',
+            'You are here: “Модель памяти и гонки данных”',
+            'Finish reached · 9 December',
+        ]);
+        expect(screen.getByRole('link', { name: 'New course' })).not.toBeNull();
+        noRussianWords();
+        cleanup();
+
+        renderList(async () => []);
+        await screen.findByRole('heading', {
+            level: 2,
+            name: 'A course is a conversation with the tutor and a route to your goal',
+        });
+        expect(screen.getByText('The course and its environment run on your machine')).not.toBeNull();
+        noRussianWords();
     });
 });

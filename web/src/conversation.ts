@@ -8,6 +8,7 @@
 // subscription, and the last state of the course's IDE (entry 35). The screen draws it; this file
 // holds no look.
 import type { Entry, IDEState, Quota, StreamEvent } from './api';
+import type { Text } from './i18n';
 import {
     type Answer,
     answerOf,
@@ -464,12 +465,12 @@ export function runsOf(state: Conversation, verdict: Verdict): Run[] {
     return [...new Set(verdict.runs)].flatMap((id) => runs.filter((run) => run.ran?.id === id).slice(0, 1));
 }
 
-/** How a run ended, in the screen's words: the code it exited with, or its limit; null when its result did not say. */
-export function exitOf(ran: Ran): string | null {
+/** How a run ended, in the words given: the code it exited with, or its limit; null when its result did not say. */
+export function exitOf(ran: Ran, say: Text['conversation']): string | null {
     if (ran.killed) {
-        return 'остановлен по пределу времени';
+        return say.killed;
     }
-    return ran.code === null ? null : `код выхода ${ran.code}`;
+    return ran.code === null ? null : say.exit(ran.code);
 }
 
 /** How a lesson no longer open ended: passed by a verdict that it is right, skipped, or closed otherwise. */
@@ -513,6 +514,23 @@ export function fromLesson(state: Conversation, open: number | null): number {
     }
     const after = state.items.findIndex((item) => item.seq > asked);
     return after < 0 ? state.items.length : after;
+}
+
+/**
+ * The tutor's words in the turn that opened the lesson whose call of start_lesson is numbered open,
+ * in their order: what the lesson's area shows beside its theory. None for a lesson whose turn the
+ * conversation does not hold.
+ */
+export function openingWords(state: Conversation, open: number): string[] {
+    const turn = state.items.find(
+        (item) => item.kind === 'turn' && item.parts.some((part) => part.kind === 'widget' && part.seq === open),
+    );
+    return turn?.kind === 'turn' ? turn.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])) : [];
+}
+
+/** How many turns of the tutor the conversation holds: what the lesson's screen counts as unread while its chat is out of sight. */
+export function turnsOf(state: Conversation): number {
+    return state.items.filter((item) => item.kind === 'turn').length;
 }
 
 /**
@@ -561,66 +579,38 @@ export function markOf(state: Conversation, seq: number): 'draft' | 'confirmed' 
 
 /**
  * What the learner can do about a call that ended so, in the screen's own words (DECISIONS.md,
- * entry 29): the outcomes of internal/tutor/outcome.go. One the screen does not know is said as a
- * call that failed.
+ * entry 29), those given: the outcomes of internal/tutor/outcome.go. One the screen does not know
+ * is said as a call that failed.
  */
-export function advice(outcome: string): string {
-    switch (outcome) {
-        case 'not-found':
-            return 'Программа провайдера не установлена. Установите её, войдите в неё и напишите тьютору снова.';
-        case 'not-signed-in':
-            return 'Вы не вошли в программу провайдера. Запустите её, войдите её собственным способом и напишите тьютору снова.';
-        case 'too-old':
-            return 'Программа провайдера устарела. Обновите её и напишите тьютору снова.';
-        case 'locked':
-            return 'Вызов остановлен: программа провайдера показала модели больше, чем инструменты gradus. Проверьте её плагины и настройки машины или обновите gradus.';
-        case 'turns':
-            return 'Тьютору не хватило ходов. Напишите снова, короче.';
-        case 'timeout':
-            return 'Тьютор не успел ответить за отведённое время. Напишите снова, короче.';
-        case 'unauthorized':
-            return 'Провайдер не принял ключ. Задайте ключ в GRADUS_API_KEY или проверьте заданный и перезапустите gradus.';
-        case 'rate-limited':
-            return 'Провайдер ограничивает частоту вызовов. Подождите или проверьте квоту аккаунта и напишите тьютору снова.';
-        case 'unreachable':
-            return 'Сервер провайдера недоступен. Запустите его или проверьте -base-url и напишите тьютору снова.';
-        case 'stopped':
-            return 'gradus остановился, пока тьютор отвечал. Запустите gradus и напишите тьютору снова.';
-    }
-    return 'Вызов не удался. Напишите тьютору снова; если не выйдет, причина — ниже.';
+export function advice(outcome: string, say: Text['conversation']): string {
+    return Object.hasOwn(say.advice, outcome) ? (say.advice[outcome] as string) : say.failed;
 }
 
-/** The names of the windows of a subscription that the screen says in words; another keeps its own. */
-const windowNames: Record<string, string> = {
-    five_hour: '5 часов',
-    seven_day: 'неделя',
-};
-
-const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
-
-/** When a window resets: the time today, else the day and the time. */
-function resets(at: Date, now: Date): string {
-    const today = at.toDateString() === now.toDateString();
-    return today ? `сброс в ${time.format(at)}` : `сброс ${day.format(at)} в ${time.format(at)}`;
+/** When a window resets, in the words given: the time today, else the day and the time. */
+function resets(at: Date, now: Date, say: Text['conversation']): string {
+    const time = new Intl.DateTimeFormat(say.locale, { hour: '2-digit', minute: '2-digit' }).format(at);
+    if (at.toDateString() === now.toDateString()) {
+        return say.resetsToday(time);
+    }
+    return say.resetsOn(new Intl.DateTimeFormat(say.locale, { day: 'numeric', month: 'short' }).format(at), time);
 }
 
 /**
- * The line of the share of the subscription's windows that is used (DECISIONS.md, entry 27): each
- * window with its share and when it resets, and whether the subscription refuses calls now. Null
- * when there is nothing to say.
+ * The line of the share of the subscription's windows that is used (DECISIONS.md, entry 27), in the
+ * words given: each window with its share and when it resets, and whether the subscription refuses
+ * calls now. Null when there is nothing to say. A window the screen has no name for keeps its own.
  */
-export function quotaLine(quota: Quota, now: Date = new Date()): string | null {
+export function quotaLine(quota: Quota, say: Text['conversation'], now: Date = new Date()): string | null {
     const windows = quota.windows.map((w) => {
-        const name = windowNames[w.name] ?? w.name;
+        const name = Object.hasOwn(say.windows, w.name) ? say.windows[w.name] : w.name;
         const share = `${name} — ${Math.round(w.used * 100)} %`;
         const at = w.resetsAt === undefined ? null : new Date(w.resetsAt);
-        return at === null || Number.isNaN(at.getTime()) ? share : `${share}, ${resets(at, now)}`;
+        return at === null || Number.isNaN(at.getTime()) ? share : `${share}, ${resets(at, now, say)}`;
     });
     if (quota.status === 'rejected') {
-        windows.push('лимит исчерпан');
+        windows.push(say.exhausted);
     }
-    return windows.length === 0 ? null : `Подписка: ${windows.join('; ')}`;
+    return windows.length === 0 ? null : say.subscription(windows.join('; '));
 }
 
 /** What the result of a verdict kept begins with, before the folder of its lesson as a string of JSON (internal/lesson). */

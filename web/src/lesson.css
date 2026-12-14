@@ -1,10 +1,10 @@
 /*
  * The look of the lesson's screen: the styles of the boards of the lesson with the IDE,
- * draft/mockup/Lesson.dc.html and the boards of its states, for its top line and the switch of the
- * chat, value for value, with the colours of frame.css; the IDE and the cards of its states are
- * ide.css's, the chat beside it chat.css's .chat-side. The screen is the window's height, and its two columns
- * scroll apart: the chat's field stays at its bottom, as on the chat's page, a departure of the
- * owner's.
+ * draft/mockup/Lesson.dc.html and the boards of its states, for its top line and its menu, the
+ * lesson's area, the panel with its tabs and the tasks, value for value, with the colours of
+ * frame.css; the IDE and the cards of its states are ide.css's, the chat in the panel chat.css's
+ * .chat-side. The screen is the window's height, and its areas scroll apart: the chat's field and
+ * the actions of the tasks stay at the panel's bottom, a departure of the owner's.
  */
 
 .lesson {
@@ -56,25 +56,71 @@
     font-weight: 600;
 }
 
-/* The switch of the chat: light while the chat is shown, outlined while it is hidden. */
-.lesson-toggle {
-    display: inline-flex;
+/*
+ * The menu: icons with no words. The main area's two and the panel's two each stand in an outlined
+ * group; the switch of the panel stands alone, outlined. A pressed one is light, as the chat's switch
+ * was.
+ */
+.lesson-menu {
+    display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--outline);
+    gap: 12px;
+}
+
+.lesson-menu-group {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+}
+
+.lesson-menu-button {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
     border-radius: 22px;
     background: transparent;
     color: var(--text);
-    font: inherit;
-    font-weight: 500;
     cursor: pointer;
 }
 
-.lesson-toggle[aria-pressed="true"] {
+.lesson-menu > .lesson-menu-button {
+    border: 1px solid var(--outline);
+}
+
+.lesson-menu-button[aria-pressed="true"] {
     background: var(--text);
     color: var(--page);
+}
+
+.lesson-menu-button[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+/* How many turns of the tutor came while the chat was out of sight. */
+.lesson-unread {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    text-align: center;
 }
 
 /*
@@ -136,7 +182,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-size: 16px;
     font-weight: 600;
@@ -145,7 +191,7 @@
 
 .lesson-failure {
     margin: 0;
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 /*
@@ -199,4 +245,362 @@
 
 .lesson-body-dragging iframe {
     pointer-events: none;
+}
+
+/* An area of the main one: the IDE, kept in its place while hidden, or the lesson. */
+.lesson-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-area[hidden] {
+    display: none;
+}
+
+/*
+ * The lesson's area: its theory as a column for reading, in the middle of the area. The column is
+ * as tall as its words, not the area, so that the area's padding is scrolled to under the last line:
+ * a line and more of the ground under it, by the owner's remark of 2026-12-14.
+ */
+.lesson-text {
+    box-sizing: border-box;
+    padding: 28px 32px 48px;
+    overflow-y: auto;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.lesson-column {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.lesson-text-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lesson-text-mark {
+    font-size: 13px;
+    line-height: 22px;
+    color: var(--accent-text);
+}
+
+.lesson-text-title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+}
+
+.lesson-theory {
+    font-size: 16px;
+    line-height: 26px;
+}
+
+.lesson-theory > * + * {
+    margin-top: 14px;
+}
+
+/* The tutor's words that opened the lesson, on a card under the theory. */
+.lesson-words {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+}
+
+.lesson-words-label,
+.tasks-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+/* The panel: the lesson's tasks and the chat, in tabs, on the right; hidden by the menu's switch. */
+.lesson-panel {
+    flex: 1 1 420px;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    border-left: 1px solid var(--border);
+    background: var(--deep);
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-panel[hidden],
+.lesson-tasks[hidden] {
+    display: none;
+}
+
+.lesson-tabs {
+    flex-shrink: 0;
+    display: flex;
+    gap: 4px;
+    margin: 16px 16px 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--surface);
+}
+
+.lesson-tab {
+    flex: 1 1 0;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.lesson-tab[aria-selected="true"] {
+    background: var(--text);
+    color: var(--page);
+}
+
+.lesson-tab .icon {
+    width: 18px;
+    height: 18px;
+}
+
+.lesson-tab-unread {
+    min-width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.lesson-tasks {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lesson-tasks-none {
+    padding: 16px;
+}
+
+/* The tasks: the head, the task and its steps scrolling under it, and the actions always in sight. */
+.tasks {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tasks-head {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 16px 0;
+}
+
+.tasks-mark {
+    font-size: 13px;
+    color: var(--accent-text);
+}
+
+.tasks-title {
+    margin: 0;
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+}
+
+.tasks-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 16px;
+}
+
+.tasks-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.tasks-step {
+    display: flex;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+}
+
+.tasks-step-current {
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+.tasks-dot {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--outline);
+    border-radius: 11px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 600;
+}
+
+.tasks-step-done .tasks-dot {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.tasks-step-done .icon-step-done {
+    stroke: var(--on-accent);
+    stroke-width: 2.2;
+}
+
+.tasks-step-current .tasks-dot {
+    border-color: var(--accent-text);
+    color: var(--accent-text);
+}
+
+.tasks-step-text {
+    flex: 1 1 auto;
+}
+
+.tasks-step-done .tasks-step-text {
+    color: var(--text-secondary);
+}
+
+.tasks-foot {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--border);
+}
+
+.tasks-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.tasks-check {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tasks-skip {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--outline);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+/* Muted while a call runs, as the card of a lesson's are. */
+.tasks-check[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.tasks-skip[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.tasks-count {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.tasks-checking,
+.tasks-error {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
+.tasks-error {
+    color: var(--danger);
+}
+
+/*
+ * The scroll bars of the lesson's areas, as VS Code draws them, by the owner's remark of 2026-12-14:
+ * no arrows and no track, a thumb of 14 px, grey and half seen, lighter under the pointer and while
+ * dragged — in place of the browser's light bar on the dark of the screen.
+ */
+.lesson ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+}
+
+.lesson ::-webkit-scrollbar-track,
+.lesson ::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.lesson ::-webkit-scrollbar-button {
+    display: none;
+}
+
+.lesson ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+}
+
+.lesson ::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-thumb-hover);
+}
+
+.lesson ::-webkit-scrollbar-thumb:active {
+    background: var(--scroll-thumb-active);
 }

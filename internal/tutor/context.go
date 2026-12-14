@@ -364,7 +364,8 @@ func leftOutText(n int) string {
 }
 
 // shortInput is the input of a call of the tool named name in a shortened lesson: the content of
-// write_file, and the theory and the task of start_lesson, left out, each a mark in its place.
+// write_file, and the theory, the task and the steps of start_lesson, left out, each a mark in its
+// place — the steps one mark, of all of them.
 func shortInput(name string, input json.RawMessage) json.RawMessage {
 	var fields []string
 	mark := leftOut
@@ -385,6 +386,14 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 		if raw, ok := in[field]; ok && json.Unmarshal(raw, &text) == nil {
 			in[field] = json.RawMessage(plain(mark(len(text))))
 		}
+	}
+	var steps []string
+	if raw, ok := in["steps"]; ok && name == lesson.Name && json.Unmarshal(raw, &steps) == nil {
+		n := 0
+		for _, step := range steps {
+			n += len(step)
+		}
+		in["steps"] = json.RawMessage(plain(leftOutText(n)))
 	}
 	return json.RawMessage(plain(in))
 }

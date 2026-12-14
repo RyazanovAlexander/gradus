@@ -6,7 +6,8 @@
 //   node tools/licenses/main.ts notice --go=REPORT                        just notice
 //
 // check fails on a package of package-lock.json whose license the allowed ones do not satisfy and
-// licenses.json does not except, and on a NOTICE that is not what notice would write.
+// licenses.json does not except, and on a NOTICE that is not what notice would write. A package that
+// ships no license file takes the text licenses.json keeps for it, its list "texts".
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,10 +15,12 @@ import { join } from 'node:path';
 import {
     checkLicenses,
     LICENSE_FILE,
+    type LicenseText,
     type Lock,
     type NoticeEntry,
     parseExceptions,
     parseGoReport,
+    parseTexts,
     renderNotice,
     shippedPackages,
 } from './licenses.ts';
@@ -100,9 +103,15 @@ function check(root: string, allowedList: string, goReport: string): Result {
     return { code: 0, messages: ['the licenses of the npm packages are allowed, and NOTICE is up to date'] };
 }
 
-/** NOTICE as the report of the Go libraries, the lock and the installed packages make it. */
+/**
+ * NOTICE as the report of the Go libraries, the lock and the installed packages make it. A package
+ * that ships no license file takes the text licenses.json keeps for its name, version and license;
+ * a kept text that no such package takes fails, so that it does not outlive its reason.
+ */
 function notice(root: string, goReport: string): string {
     const go = goLibraries(goReport);
+    const kept = parseTexts(readJson(root, 'licenses.json'));
+    const used = new Set<LicenseText>();
     const npm = shippedPackages(readJson(root, 'package-lock.json') as Lock).map((pkg): NoticeEntry => {
         let files: string[];
         try {
@@ -114,7 +123,20 @@ function notice(root: string, goReport: string): string {
             throw new Error(`${pkg.path} is not installed, and NOTICE needs its license: run just ci-build first`);
         }
         if (files.length === 0) {
-            throw new Error(`${pkg.path} has no license file, and NOTICE needs its text`);
+            const text = kept.find(
+                (one) => one.name === pkg.name && one.version === pkg.version && one.license === pkg.license,
+            );
+            if (text === undefined) {
+                throw new Error(`${pkg.path} has no license file, and NOTICE needs its text`);
+            }
+            used.add(text);
+            let said: string;
+            try {
+                said = readFileSync(join(root, text.file), 'utf8');
+            } catch {
+                throw new Error(`licenses.json: the text of ${pkg.name} ${pkg.version}, ${text.file}, cannot be read`);
+            }
+            return { name: pkg.name, version: pkg.version, license: pkg.license, texts: [said] };
         }
         // By the code units of the names, as sort() without a function would: the order of NOTICE
         // does not depend on the locale.
@@ -123,6 +145,14 @@ function notice(root: string, goReport: string): string {
             .map((file) => readFileSync(join(root, pkg.path, file), 'utf8'));
         return { name: pkg.name, version: pkg.version, license: pkg.license, texts };
     });
+    const unused = kept.filter((text) => !used.has(text));
+    if (unused.length > 0) {
+        throw new Error(
+            `licenses.json: no package that ships without a license file takes the text of ${unused
+                .map((text) => `${text.name} ${text.version} (${text.license})`)
+                .join(', ')}: remove it, or name the version and license the lock has`,
+        );
+    }
     return renderNotice(go, npm);
 }
 

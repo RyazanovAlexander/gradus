@@ -7,10 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { type Course, type Entry, type Route, type RouteNode, ServerError, type StreamEvent, TutorBusy } from './api';
-import { AMEND, Chat, type Confirm, NOT_READY, type ReadRoute, type Send } from './Chat';
+import { Chat, type Confirm, type ReadRoute, type Send } from './Chat';
 import { CoursePage } from './CoursePage';
 import { Frame } from './Frame';
 import { finishDate, finishTime } from './finish';
+import { texts } from './i18n';
+
+const { amend: AMEND, notReady: NOT_READY } = texts.ru.chat;
+const locale = texts.ru.finish.locale;
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -180,7 +184,7 @@ describe('the card of a proposal of the finish', () => {
         await s.entries(entry(12, 'finish.confirmed', { tool: 9 }, 'learner'));
         const latest = cards()[1] as HTMLElement;
         expect(latest.textContent).toContain('достигнут');
-        expect(latest.textContent).toContain(`Финиш достигнут ${finishTime(at)}`);
+        expect(latest.textContent).toContain(`Финиш достигнут ${finishTime(at, locale)}`);
         expect(within(latest).queryByRole('button')).toBeNull();
         expect(latest.textContent).not.toContain('После финиша');
         // No call follows: the field stays open, and the route is read again.
@@ -316,7 +320,7 @@ describe('the course’s page at the finish', () => {
     it('draws the card of the finish under the graph, with what was known then', async () => {
         render(<CoursePage id={course.id} readCourse={async () => course} readRoute={async () => finished()} />);
         const card = await screen.findByRole('region', { name: 'Финиш курса' });
-        expect(card.textContent).toContain(`Финиш достигнут · ${finishDate(at)}`);
+        expect(card.textContent).toContain(`Финиш достигнут · ${finishDate(at, locale)}`);
         expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe(goal.why);
         // The counts and the nodes as they were at the finish; the graph draws the route as it stands.
         expect(card.textContent).toContain('Подтверждено делом: 1 · проверено на глаз: 1 · со слов: 1');
@@ -327,8 +331,9 @@ describe('the course’s page at the finish', () => {
         );
         const counts = screen.getByRole('region', { name: 'Маршрут курса' });
         expect(counts.textContent).toContain('Подтверждено делом: 2');
-        // The finish of the graph has a check.
-        expect(document.querySelector('.course-finish svg')).not.toBeNull();
+        // The finish of the graph has a check on amber in place of its flag.
+        expect(document.querySelector('.course-finish-reached .icon-check')).not.toBeNull();
+        expect(document.querySelector('.course-finish .icon-flag')).toBeNull();
     });
 
     it('draws no node current at the finish: the open lesson’s is drawn by what is known of it', async () => {
@@ -351,6 +356,7 @@ describe('the course’s page at the finish', () => {
         render(<CoursePage id={course.id} readCourse={async () => course} readRoute={async () => route([])} />);
         await screen.findByRole('region', { name: 'Маршрут курса' });
         expect(screen.queryByRole('region', { name: 'Финиш курса' })).toBeNull();
-        expect(document.querySelector('.course-finish svg')).toBeNull();
+        expect(document.querySelector('.course-finish-reached')).toBeNull();
+        expect(document.querySelector('.course-finish .icon-flag')).not.toBeNull();
     });
 });

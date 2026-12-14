@@ -26,6 +26,20 @@ export interface Exception {
     readonly reason: string;
 }
 
+/**
+ * The text of the license of a package that ships none, kept in gradus's repository, for a reason.
+ * It names the package by its version too: a later version may ship a text of its own.
+ */
+export interface LicenseText {
+    readonly name: string;
+    readonly version: string;
+    /** The license as the lock gives it: once the package's license changes, the text is void. */
+    readonly license: string;
+    /** The file of the text, from the root of the repository. */
+    readonly file: string;
+    readonly reason: string;
+}
+
 /** A license expression of SPDX, parsed: a license, or two expressions joined by AND or OR. */
 export type Expression =
     | { readonly kind: 'license'; readonly id: string }
@@ -156,6 +170,41 @@ export function parseExceptions(json: unknown): Exception[] {
                 : fail(`exception ${index + 1} has no "${key}": each names the package, its license and the reason`);
         };
         return { name: field('name'), license: field('license'), reason: field('reason') };
+    });
+}
+
+/**
+ * The license texts of licenses.json, its list "texts": each names the package, its version, its
+ * license, the file of the text and the reason. A licenses.json with no such list has none.
+ */
+export function parseTexts(json: unknown): LicenseText[] {
+    const fail = (what: string): never => {
+        throw new Error(`licenses.json: ${what}`);
+    };
+    const list = typeof json === 'object' && json !== null ? (json as { texts?: unknown }).texts : undefined;
+    if (list === undefined) {
+        return [];
+    }
+    if (!Array.isArray(list)) {
+        return fail('its "texts" is not a list');
+    }
+    return list.map((entry, index) => {
+        const fields = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
+        const field = (key: string): string => {
+            const value = fields[key];
+            return typeof value === 'string' && value.trim() !== ''
+                ? value
+                : fail(
+                      `text ${index + 1} has no "${key}": each names the package, its version, its license, the file and the reason`,
+                  );
+        };
+        return {
+            name: field('name'),
+            version: field('version'),
+            license: field('license'),
+            file: field('file'),
+            reason: field('reason'),
+        };
     });
 }
 

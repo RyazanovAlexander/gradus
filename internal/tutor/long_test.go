@@ -694,6 +694,13 @@ func TestTheTheoryAndTheTaskLeftOutAreNoFiles(t *testing.T) {
 	if got != want {
 		t.Errorf("shortInput of start_lesson = %s", got)
 	}
+
+	// The steps of the task are left out too, one mark of all of them.
+	got = string(shortInput(lesson.Name, json.RawMessage(`{"node":"L1","title":"T","dir":"d","theory":"Т","task":"З","steps":["Шаг","Ещё"]}`)))
+	want = `{"dir":"d","node":"L1","steps":"[gradus: 12 bytes are left out of this context]","task":"[gradus: 2 bytes are left out of this context]","theory":"[gradus: 2 bytes are left out of this context]","title":"T"}`
+	if got != want {
+		t.Errorf("shortInput of start_lesson with steps = %s", got)
+	}
 }
 
 func TestShortResultKeepsTheRunsHeadWhateverItsCommand(t *testing.T) {

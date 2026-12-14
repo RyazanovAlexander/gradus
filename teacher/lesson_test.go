@@ -27,6 +27,10 @@ func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 	if !strings.Contains(teacher.Route, "run it rather than judge the text") {
 		t.Error("the teacher's part for the route does not say to run rather than judge")
 	}
+	// The steps of a task, which start_lesson takes and give_verdict marks, by the name of their field.
+	if strings.Count(teacher.Route, "`steps`") < 2 {
+		t.Error("the teacher's part for the route does not name the steps of the lesson and of the verdict")
+	}
 }
 
 // The limits of a call the teacher's part tells the model are those of its providers (entry 27):

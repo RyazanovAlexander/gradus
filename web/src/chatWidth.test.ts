@@ -2,7 +2,8 @@
 // in a storage of the test's own, in Node.
 import { describe, expect, it, vi } from 'vitest';
 
-import { bounds, CHAT_MIN, clamp, IDE_MIN, KEY, keepWidth, keyed, readWidth, STEP, type Store } from './chatWidth';
+import { bounds, CHAT_MIN, clamp, IDE_MIN, KEY, keepWidth, keyed, readWidth, STEP } from './chatWidth';
+import type { Store } from './store';
 
 /** A storage of the test's own. */
 function memory(): Store & { items: Map<string, string> } {

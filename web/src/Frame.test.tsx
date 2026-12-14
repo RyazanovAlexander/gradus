@@ -6,13 +6,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { Frame } from './Frame';
+import { type Language, LanguageProvider } from './i18n';
 import type { Screen } from './paths';
 
-const markup = (screen: Screen = { kind: 'start' }) =>
+const markup = (screen: Screen = { kind: 'start' }, language: Language = 'ru') =>
     renderToStaticMarkup(
-        <Frame screen={screen}>
-            <main>экран</main>
-        </Frame>,
+        <LanguageProvider initial={language}>
+            <Frame screen={screen}>
+                <main>экран</main>
+            </Frame>
+        </LanguageProvider>,
     );
 
 /** The opening tag of the element with this name. */
@@ -76,10 +79,31 @@ describe('Frame', () => {
         expect(named(markup({ kind: 'kits' }), 'a', 'Мои курсы')).not.toContain('rail-button active');
     });
 
+    it('leads by «Настройки» to the settings, lit and the current page on them alone', () => {
+        const settings = named(markup(), 'a', 'Настройки');
+        expect(settings).toContain('href="/settings"');
+        expect(settings).not.toContain('aria-current');
+        expect(settings).not.toContain('rail-button active');
+        const on = named(markup({ kind: 'settings' }), 'a', 'Настройки');
+        expect(on).toContain('aria-current="page"');
+        expect(on).toContain('rail-button active');
+        expect(named(markup({ kind: 'settings' }), 'a', 'Наборы')).not.toContain('rail-button active');
+        expect(named(markup({ kind: 'kits' }), 'a', 'Настройки')).not.toContain('rail-button active');
+    });
+
+    it('names the rail in English', () => {
+        const html = markup({ kind: 'kits' }, 'en');
+        expect(named(html, 'nav', 'Sections')).toContain('class="rail"');
+        expect(named(html, 'button', 'Open the panel')).toContain('aria-expanded="false"');
+        expect(named(html, 'a', 'My courses')).toContain('href="/courses"');
+        expect(named(html, 'a', 'Kits')).toContain('aria-current="page"');
+        expect(named(html, 'a', 'Settings')).toContain('href="/settings"');
+    });
+
     it('hides every icon from a screen reader', () => {
         const html = markup();
         const icons = html.match(/<svg[^>]*>/g) ?? [];
-        expect(icons).toHaveLength(3);
+        expect(icons).toHaveLength(4);
         for (const icon of icons) {
             expect(icon).toContain('aria-hidden="true"');
         }
@@ -88,6 +112,6 @@ describe('Frame', () => {
     it('takes nothing from another address in its markup, and links only to gradus’s own pages', () => {
         const html = markup();
         expect(html).not.toMatch(/(?:https?:)?\/\/|\ssrc=/);
-        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"', 'href="/kits"']);
+        expect(html.match(/href="[^"]*"/g)).toEqual(['href="/courses"', 'href="/kits"', 'href="/settings"']);
     });
 });

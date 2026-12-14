@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/teacher"
 	"github.com/RyazanovAlexander/gradus/web"
 )
@@ -21,9 +22,38 @@ const jsonType = "application/json; charset=utf-8"
 
 func TestTheKitsAreTheirTiles(t *testing.T) {
 	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
-	want := `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose + `"}]` + "\n"
+	want := `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.En + `"}]` + "\n"
 	if string(body) != want {
 		t.Errorf("the tiles are %s, want %s", body, want)
+	}
+	body = served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
+	want = `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.Ru + `"}]` + "\n"
+	if string(body) != want {
+		t.Errorf("the tiles in Russian are %s, want %s", body, want)
+	}
+}
+
+func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
+	body := served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
+	var page struct {
+		Purpose, Description string
+		Steps                []struct{ Name string }
+	}
+	if err := json.Unmarshal(body, &page); err != nil {
+		t.Fatal(err)
+	}
+	kit := teacher.Kits[0]
+	if page.Purpose != kit.Purpose.Ru || page.Description != kit.Description.Ru {
+		t.Errorf("the kit is %+v, want %+v and %+v", page, kit.Purpose, kit.Description)
+	}
+	steps, err := image.LayeredSteps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, step := range steps {
+		if page.Steps[i].Name != step.Name {
+			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i].Name, step.Name)
+		}
 	}
 }
 
@@ -31,7 +61,7 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
 	var page struct {
 		ID, Name, Purpose, Description string
-		Steps                          []string
+		Steps                          []struct{ Name, Layer string }
 		Commands                       []struct {
 			Run, Flags []string
 			Paths      bool
@@ -42,16 +72,25 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	kit := teacher.Kits[0]
-	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose || page.Description != kit.Description {
+	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
 	}
-	// The steps, the versions among them, are the Dockerfile's, read from it: no second list.
-	steps, err := image.StepNames()
+	// The steps, the versions among them, and their layers are the Dockerfile's, read from it, the
+	// names in English: no second list.
+	steps, err := image.LayeredSteps()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(page.Steps, steps) {
-		t.Errorf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
+	if len(page.Steps) != len(steps) {
+		t.Fatalf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
+	}
+	for i, step := range steps {
+		if page.Steps[i].Name != image.StepIn(step.Name, language.English) || page.Steps[i].Layer != step.Layer {
+			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i], step)
+		}
+	}
+	if !strings.Contains(string(body), `"steps":[{"name":"code-server 4.149.1","layer":"ide"},`) {
+		t.Errorf("a step is not given as its name and its layer: %s", body)
 	}
 	if page.LimitSeconds != int(teacher.Commands.Limit.Seconds()) || page.LimitSeconds != 120 {
 		t.Errorf("the limit is %d seconds, want teacher.yaml's", page.LimitSeconds)
@@ -84,8 +123,18 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	}
 }
 
+func TestTheKitsPictureIsItsFile(t *testing.T) {
+	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go/picture"), "image/svg+xml")
+	if !bytes.Equal(body, teacher.Kits[0].Picture) || !bytes.HasPrefix(body, []byte("<svg ")) {
+		t.Errorf("the picture is %s, want the kit's", body)
+	}
+	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/api/kits/go/picture"); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST the picture: %d, want 405", response.StatusCode)
+	}
+}
+
 func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
-	for _, path := range []string{"/api/kits/nope", "/api/kits/Go", "/api/kits/go%2Fx"} {
+	for _, path := range []string{"/api/kits/nope", "/api/kits/Go", "/api/kits/go%2Fx", "/api/kits/nope/picture", "/api/kits/go%2Fx/picture"} {
 		response := get(t, http.MethodGet, "127.0.0.1:8158", path)
 		body, _ := io.ReadAll(response.Body)
 		if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), `"error":"there is no kit `) {
@@ -98,9 +147,9 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 }
 
 func TestAKitWithNoStepsIsAFaultOfGradus(t *testing.T) {
-	saved := stepNames
-	t.Cleanup(func() { stepNames = saved })
-	stepNames = func() ([]string, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
+	saved := layeredSteps
+	t.Cleanup(func() { layeredSteps = saved })
+	layeredSteps = func() ([]image.LayeredStep, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
 	response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go")
 	body, _ := io.ReadAll(response.Body)
 	if response.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), "the steps of the image: line 1") {

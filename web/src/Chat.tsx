@@ -10,8 +10,8 @@
 // of the model said and showed, its messages and the cards of its widgets and of its lessons in the
 // order of the journal (Widgets.tsx), a verdict after the tutor's words. The field, the cards' sending and the ready replies are closed
 // while a call runs; a call that ended without an answer is followed by a line of what to do about
-// it. The tutor's text is drawn as text, its line breaks kept: how its Markdown is drawn is not
-// decided yet (entry 24).
+// it. The tutor's text is drawn by its Markdown (Markdown.tsx, entry 24); the learner's is text,
+// its line breaks kept.
 //
 // The column of the conversation and its field, ChatColumn, is the chat's on the lesson's screen
 // too, beside the IDE (Lesson.tsx), as draft/mockup/Course.dc.html and Lesson.dc.html draw it.
@@ -28,6 +28,7 @@
 // may be sent: it says that the learner is not ready.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 
+import './theme.css';
 import './chat.css';
 import {
     answerWidget,
@@ -67,7 +68,9 @@ import {
     runsOf,
 } from './conversation';
 import { GrowingField } from './GrowingField';
+import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
+import { Markdown } from './Markdown';
 import { coursePath, type Open, openPage } from './paths';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
@@ -100,18 +103,13 @@ export type ReadRoute = (id: string) => Promise<Route>;
  */
 export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
 
-/** What the button that changes the card of the course's goal opens the field with. */
-export const AMEND = 'Изменить в цели: ';
-
 /**
- * What the button of a proposal of the finish for a learner not ready yet opens the field with:
- * sent alone, it says that the learner is not ready (the owner's decision when the finish's screen
- * was built).
+ * A text with nothing to send: blank, or only what the change of the goal opened the field with,
+ * `amend`. That and what the button of a proposal of the finish for a learner not ready yet opens
+ * the field with — sent alone, it says that the learner is not ready, by the owner's decision when
+ * the finish's screen was built — are the words of the interface, text/.
  */
-export const NOT_READY = 'Ещё не готов к финишу: ';
-
-/** A text with nothing to send: blank, or only what the change of the goal opened the field with. */
-const blank = (text: string) => text.trim() === '' || text.trim() === AMEND.trim();
+const blank = (text: string, amend: string) => text.trim() === '' || text.trim() === amend.trim();
 
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is
@@ -207,6 +205,7 @@ export function Chat({
     check?: LessonAct;
     skip?: LessonAct;
 }) {
+    const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch);
     // Each refusal of the check or the skip of a lesson reads the route again: the lesson may have
     // been replaced or closed since.
@@ -238,7 +237,7 @@ export function Chat({
                 <h1 className="chat-title">{title}</h1>
                 {routed && (
                     <a className="chat-route" href={coursePath(id)}>
-                        Маршрут
+                        {t.chat.route}
                     </a>
                 )}
             </header>
@@ -256,10 +255,10 @@ export function Chat({
                 skip={skip}
                 stale={() => setStale((n) => n + 1)}
             >
-                {state.kind === 'missing' && <p className="chat-note">Курс не найден.</p>}
+                {state.kind === 'missing' && <p className="chat-note">{t.chat.missing}</p>}
                 {state.kind === 'failed' && (
                     <p role="alert" className="chat-note">
-                        Не удалось открыть курс. Обновите страницу.
+                        {t.chat.failed}
                     </p>
                 )}
             </ChatColumn>
@@ -272,7 +271,12 @@ export function Chat({
  * `side`, beside the lesson, it scrolls in a box of its own, drawn as draft/mockup/Course.dc.html
  * draws the chat there. `from` is the first item drawn — the lesson's screen begins at the lesson —,
  * and `children` stand over the items. `stale` is called when the server refused what the screen
- * asked of a lesson, so that the route is read again.
+ * asked of a lesson, so that the route is read again. `leaves` is the seq of the call of a lesson
+ * whose card is drawn elsewhere — the lesson's screen shows its open lesson apart —, and `waitsFor`
+ * an entry of the learner's written beside the column — a solution handed in from there —, 0 while
+ * it is on its way, which keeps the field closed as the column's own do. `onWaiting` is told whether
+ * a turn of the learner's is on its way, so that what stands beside the column closes as its own
+ * cards do.
  */
 export function ChatColumn({
     id,
@@ -289,6 +293,9 @@ export function ChatColumn({
     stale,
     from = 0,
     side = false,
+    leaves = null,
+    waitsFor = null,
+    onWaiting,
     children,
 }: {
     id: string;
@@ -305,8 +312,12 @@ export function ChatColumn({
     stale: () => void;
     from?: number;
     side?: boolean;
+    leaves?: number | null;
+    waitsFor?: number | null;
+    onWaiting?: (waiting: boolean) => void;
     children?: ReactNode;
 }) {
+    const t = useText();
     const [message, setMessage] = useState('');
     // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
     // server has answered: the field stays closed until the stream has given it; then the
@@ -328,9 +339,14 @@ export function ChatColumn({
     // was pressed: each moves the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
-    const waiting = sending !== null && (sending === 0 || conversation.last < sending);
+    const waiting =
+        (sending !== null && (sending === 0 || conversation.last < sending)) ||
+        (waitsFor !== null && (waitsFor === 0 || conversation.last < waitsFor));
     const closed = conversation.call !== 0 || waiting || lost;
-    const unavailable = closed || blank(message);
+    useEffect(() => {
+        onWaiting?.(waiting);
+    }, [onWaiting, waiting]);
+    const unavailable = closed || blank(message, t.chat.amend);
 
     // The newest message is brought into sight, the field over it, and the one being written is
     // followed as it grows, as is the field growing with the learner's message: while the learner
@@ -394,7 +410,7 @@ export function ChatColumn({
 
     /** Sends the text as the learner's message: the field's, or a ready reply's. */
     const post = async (text: string, fromField: boolean) => {
-        if (closed || blank(text) || busy.current) {
+        if (closed || blank(text, t.chat.amend) || busy.current) {
             return;
         }
         busy.current = true;
@@ -417,10 +433,10 @@ export function ChatColumn({
             }
             setFailure(
                 error instanceof TutorBusy
-                    ? 'Тьютор ещё отвечает: напишите, когда он закончит.'
+                    ? t.chat.busy
                     : error instanceof ServerError && error.status === 413
-                      ? 'Сообщение слишком длинное: сократите его.'
-                      : 'Не удалось отправить сообщение. Попробуйте ещё раз.',
+                      ? t.chat.tooLong
+                      : t.chat.sendFailed,
             );
         } finally {
             busy.current = false;
@@ -465,13 +481,13 @@ export function ChatColumn({
             if (text.startsWith(beginning)) {
                 return text;
             }
-            const other = [AMEND, NOT_READY].find((each) => text.startsWith(each));
+            const other = [t.chat.amend, t.chat.notReady].find((each) => text.startsWith(each));
             return beginning + (other === undefined ? text : text.slice(other.length));
         });
         setAmended((n) => n + 1);
     };
 
-    const quota = conversation.quota === null ? null : quotaLine(conversation.quota);
+    const quota = conversation.quota === null ? null : quotaLine(conversation.quota, t.conversation);
     const replies = conversation.replies?.texts ?? [];
     const writing = conversation.writing !== null && conversation.writing.text !== '' ? conversation.writing : null;
     const last = conversation.items.at(-1);
@@ -484,10 +500,16 @@ export function ChatColumn({
         const parts = arranged(conversation, item.parts, growing).flatMap((part) => {
             if (part.kind === 'text') {
                 return [
-                    <div key={part.seq === 0 ? 'writing' : part.seq} className="chat-tutor">
-                        {part.text}
-                    </div>,
+                    <Markdown
+                        key={part.seq === 0 ? 'writing' : part.seq}
+                        className="chat-tutor"
+                        text={part.text}
+                        writing={part.seq === 0}
+                    />,
                 ];
+            }
+            if (part.seq === leaves) {
+                return [];
             }
             const card = drawCard(conversation, part.seq, {
                 last: conversation.last,
@@ -497,8 +519,8 @@ export function ChatColumn({
                 confirm: () => calling(() => confirm(id, part.seq)),
                 // A finish confirmed calls no model: the field does not wait for a call.
                 finish: () => finish(id, part.seq),
-                amend: begin(AMEND),
-                notReady: begin(NOT_READY),
+                amend: begin(t.chat.amend),
+                notReady: begin(t.chat.notReady),
                 check: () => calling(() => check(id, part.seq)),
                 skip: () => calling(() => skip(id, part.seq)),
                 stale,
@@ -529,7 +551,7 @@ export function ChatColumn({
                     case 'outcome':
                         return (
                             <div key={item.seq} className="chat-outcome">
-                                <p className="chat-advice">{advice(item.outcome)}</p>
+                                <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
                                 {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
                             </div>
                         );
@@ -538,16 +560,16 @@ export function ChatColumn({
             })}
             {writing !== null && writingAlone ? (
                 <div className="chat-turn">
-                    <div className="chat-tutor">{writing.text}</div>
+                    <Markdown className="chat-tutor" text={writing.text} writing />
                 </div>
             ) : (
                 writing === null &&
                 conversation.call !== null &&
-                conversation.call !== 0 && <p className="chat-note">Тьютор пишет…</p>
+                conversation.call !== 0 && <p className="chat-note">{t.chat.writing}</p>
             )}
             {lost && (
                 <p role="alert" className="chat-note">
-                    Связь с gradus потеряна. Обновите страницу.
+                    {t.chat.lost}
                 </p>
             )}
         </>
@@ -582,20 +604,25 @@ export function ChatColumn({
                     {quota !== null && <p className="chat-quota">{quota}</p>}
                     <form className="chat-field" onSubmit={submit}>
                         <label htmlFor={field} className="visually-hidden">
-                            Сообщение тьютору
+                            {t.chat.fieldLabel}
                         </label>
                         <GrowingField
                             ref={input}
                             id={field}
                             className="chat-input"
                             onResized={followEnd}
-                            placeholder="Напишите тьютору"
+                            placeholder={t.chat.placeholder}
                             value={message}
                             readOnly={closed}
                             aria-disabled={closed}
                             onChange={(event) => setMessage(event.target.value)}
                         />
-                        <button type="submit" className="chat-send" aria-label="Отправить" aria-disabled={unavailable}>
+                        <button
+                            type="submit"
+                            className="chat-send"
+                            aria-label={t.chat.send}
+                            aria-disabled={unavailable}
+                        >
                             {side ? <SendSmallIcon /> : <SendIcon />}
                         </button>
                     </form>

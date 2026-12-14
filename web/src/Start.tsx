@@ -14,34 +14,20 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import './theme.css';
 import './start.css';
 import { createCourse, ServerError } from './api';
 import { GrowingField } from './GrowingField';
+import { useText } from './i18n';
 import { ExampleIcon, SendIcon } from './icons';
 import { chatPath, type Open, openPage } from './paths';
 
-/**
- * The examples of the mockup, pick1–pick3 of its script: what a button says, and the request it
- * puts into the field. They show what a request is, a subject and a goal; they are no part of a
- * course.
- */
-export const examples = [
-    {
-        label: 'Конкурентность в Go для собеседования на Staff',
-        request:
-            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
-    },
-    {
-        label: 'Go с нуля: написать свой HTTP-сервис',
-        request: 'Хочу выучить Go с нуля и написать свой HTTP-сервис.',
-    },
-    {
-        label: 'Профилирование и ускорение кода на Go',
-        request: 'Научи меня профилировать и ускорять код на Go.',
-    },
-] as const;
-
+// The examples are the mockup's, pick1–pick3 of its script, in the language of the interface
+// (text/): what a button says, and the request it puts into the field. They show what a request
+// is, a subject and a goal; they are no part of a course.
 export function Start({ open = openPage }: { open?: Open }) {
+    const t = useText();
+    const examples = t.start.examples;
     const [request, setRequest] = useState('');
     const [sending, setSending] = useState(false);
     // What went wrong with the last request, or null.
@@ -86,29 +72,25 @@ export function Start({ open = openPage }: { open?: Open }) {
         } catch (error) {
             busy.current = false;
             setSending(false);
-            setFailure(
-                error instanceof ServerError && error.status === 413
-                    ? 'Запрос слишком длинный: сократите его.'
-                    : 'Не удалось создать курс. Попробуйте ещё раз.',
-            );
+            setFailure(error instanceof ServerError && error.status === 413 ? t.start.tooLong : t.start.failed);
         }
     };
     return (
         <main className="start">
-            <h1 className="start-title">Чему хотите научиться?</h1>
+            <h1 className="start-title">{t.start.title}</h1>
             <form className="start-field" onSubmit={send}>
                 <label htmlFor={field} className="visually-hidden">
-                    Что и зачем вы хотите изучить
+                    {t.start.fieldLabel}
                 </label>
                 <GrowingField
                     ref={input}
                     id={field}
                     className="start-input"
-                    placeholder="Опишите, что и зачем хотите изучить"
+                    placeholder={t.start.placeholder}
                     value={request}
                     onChange={(event) => setRequest(event.target.value)}
                 />
-                <button type="submit" className="start-send" aria-label="Начать курс" aria-disabled={unavailable}>
+                <button type="submit" className="start-send" aria-label={t.start.send} aria-disabled={unavailable}>
                     <SendIcon />
                 </button>
             </form>

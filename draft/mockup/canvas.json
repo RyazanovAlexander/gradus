@@ -164,6 +164,15 @@
       "x": 0,
       "y": 0
     },
+    "Settings.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Настройки: модель и язык",
+      "w": 1440,
+      "x": -1520,
+      "y": 3360
+    },
     "Start.dc.html": {
       "expand": "fill",
       "h": 900,
@@ -206,6 +215,7 @@
     "Start.dc.html",
     "Kits.dc.html",
     "Kit.dc.html",
+    "Settings.dc.html",
     "Courses.dc.html",
     "CourseList.dc.html",
     "CourseHome.dc.html",

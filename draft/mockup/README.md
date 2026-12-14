@@ -30,7 +30,11 @@ pedagogy").
 The sources of the claude.ai Design canvas
 [gradus — макет интерфейса](https://claude.ai/artifact/3k4sTe8Tnks9zBW3FxWhCy),
 its 20th version, `1796595870-0886`, as published on 2026-12-06. The canvas is
-private to the owner. The interface text is in Russian. The data is synthetic:
+private to the owner. The interface text is in Russian: gradus is in English
+with no language chosen and in Russian once the learner chooses it
+(DECISIONS.md, entry 24), and the boards draw it in Russian, the comparison of
+the screens running its gradus in Russian; the English words have no board,
+the owner reads them in the review. The data is synthetic:
 the courses, the learner's answers, the lesson and its code are made up.
 
 | File | Its board on the canvas | What it draws |
@@ -49,7 +53,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
-| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment and the steps of its image, its IDE, what the tutor may run |
+| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
+| `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
 | `FinishHome.dc.html` | 7 · Страница курса на финише | the page of a course whose finish is confirmed: the route in its states and the card of the finish under the graph |
@@ -73,7 +78,11 @@ of its states, were drawn here too, after the 20th version, by entry 35, and
 `canvas.json` took their boards, in two rows under «Мои курсы». Each is
 `Course.dc.html` — its rail, its top line, its chat and its script — with
 the main area drawn anew: code-server's workbench, or a state of the IDE in
-its place. See "The lesson with the IDE".
+its place. Their rail was taken off on 2026-12-13, by the owner's remark
+on the lesson, and on the same day, by another remark, they were drawn anew
+in three areas: the top line with a menu of icons, the lesson or the IDE in
+the main area, and a panel of the tasks and the chat. See "The lesson with
+the IDE".
 
 The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 `Kits.dc.html`, the published board, redrawn with no button on its tile,
@@ -81,6 +90,12 @@ and `Kit.dc.html`, the page of an open kit, a board of its own, which
 `canvas.json` took under «Каталог наборов». The new board is made of the
 published screens' markup — the rail, the panel, the way back of the
 course's page, the cards, the chips. See "«Наборы»".
+
+The graph of the course's page, in `CourseHome.dc.html` and
+`FinishHome.dc.html`, was drawn anew on 2026-12-13, by entry 32: a node a
+row with the tracks between them on the left, the legend by the stations
+and the finish as a dark card, in the markup the published page gives, its
+tracks placed by the page's own rule. See "The course's page".
 
 The published files stay as published, but where a section above says they
 were redrawn. Three things in them are left over from earlier drafts and
@@ -177,28 +192,47 @@ A card of «Мои курсы» opens the course's page; the card of a course wh
 goal is not confirmed yet opens its chat (entry 28), though the mockup has it
 lead to the page. While there is no dialog, «Новый курс» of «Мои курсы»
 leads to the start screen, whose request creates a course: decided on
-2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached from every screen by
-the rail.
+2026-12-08, entry 26 of [docs/DECISIONS.md](../../docs/DECISIONS.md). «Мои курсы» and «Наборы» are reached by
+the rail from every screen but the lesson, whose arrow leads back to the
+course's page.
 
 ## The screens
 
 ### The rail and the panel
 
-On the left of every screen is a rail 64 px wide, with icons and no text:
+On the left of every screen but the lesson's is a rail 64 px wide, with
+icons and no text (the lesson's page has none since the owner's remark of
+2026-12-13: "The lesson with the IDE"):
 
 - the application's icon, three amber steps. Under the pointer or the
   keyboard focus it becomes the icon of a panel, with the tooltip «Открыть
   панель», and a click opens the panel;
 - «Мои курсы»;
-- «Наборы».
+- «Наборы»;
+- «Настройки», a gear, apart at the bottom of the rail, by the owner's remark
+  of 2026-12-14.
 
 Each icon shows its name as a tooltip on hover and on focus. The open panel
-holds the name «gradus», the button «Свернуть панель», the same two items with
-their text, and the list «Недавние» of courses.
+holds the name «gradus», the button «Свернуть панель» and the same three
+items with their text, «Настройки» at its bottom. The owner removed the list «Недавние» of courses, which it
+held, on 2026-12-13: it repeated «Мои курсы». The panel opened stays open
+on the page its item leads to, and folded stays folded, kept in the
+browser, by the owner's remark of 2026-12-14: moving between its items
+closed it. The boards, separate pages, open folded, and gradus does too
+with nothing kept.
 
-The rail has no item to create a course, no search, no settings and no
-profile. The owner removed «Новый курс» from it as redundant; the rest was
-never agreed, and gradus has no accounts.
+The rail, and the panel when it is open, stay where they are while the page
+scrolls beside them — at the top of the window and as tall as it —, by the
+owner's remark of 2026-12-14: on a long page the rail went up with it. The
+look of the rail is as it was. Where the window is so narrow that the page
+goes under them, they scroll with it; in a window lower than the rail, the
+rail does, and the panel scrolls its own items. The boards hold them so at
+their width, and draw no other change.
+
+The rail has no item to create a course, no search and no profile. The
+owner removed «Новый курс» from it as redundant; the rest was never agreed,
+and gradus has no accounts. The settings, never agreed before, the owner
+asked for on 2026-12-14: «Настройки», below.
 
 ### The start screen — `Start.dc.html`
 
@@ -278,53 +312,84 @@ among them, and the model's turn is what offers them: entry 29 of
 [docs/DECISIONS.md](../../docs/DECISIONS.md). The line «Набор» of «Цель
 курса» is not drawn while there are no kits.
 
+The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
+bold, italics, code on its own ground in JetBrains Mono, blocks of code on
+the ground of the IDE's editor, lists with muted markers, a heading as a line
+of bold, a link to the web in amber; no picture, and HTML as text. Since
+2026-12-14 a block of Go or of the shell is highlighted in the colours of
+the IDE's theme, «Default Dark Modern» — «Default Light Modern» in the light
+theme of the interface —, and an icon in its top right corner,
+seen while the pointer is over the block, copies it. A board
+whose words hold markup draws it as gradus's `web/src/markdown.css` does:
+each block a `<p>` or a list, ten pixels apart, `<code>` with its padding,
+radius and ground, a block of code with a `<span>` of each token's colour
+and no icon, which a block at rest does not show. The boards of the lesson draw
+it: their theory holds a block of Go and a block of the shell.
+
 ### The course's page — `CourseHome.dc.html`
 
 - The link «Мои курсы», the course's name and its goal.
 - The block «Вы остановились на уроке»: the lesson's name, the task in work
   and the button «Продолжить урок».
 - «Маршрут»: a line of counts, «Подтверждено делом: 3 · со слов: 1 · впереди:
-  2 узла и 2 крупные темы», a legend of the states and the graph.
+  2 узла и 2 крупные темы», a legend of the states, each by its station, and
+  the graph.
 
-The graph runs from top to bottom. Two chains of topics end in one finish:
+The graph runs from top to bottom, a node a row, as wide as the column; on
+the left of the rows, tracks join the nodes as a graph of commits draws its
+lines, each node a station on its track. Two chains of topics end in one
+finish:
 
 - «Горутины и планировщик» → «sync: Mutex, WaitGroup» → «Модель памяти и
   гонки данных» → «Проектирование под ограничения»;
 - «Каналы и select» → «context и отмена» → «Утечки горутин» → «Паттерны
   конкурентности»;
 - «Паттерны конкурентности» → «Проектирование под ограничения»;
-- both last topics → «Финиш: готов к собеседованию на Staff»;
-- «sync.Cond» stands beside «sync: Mutex, WaitGroup», which it was added
-  from.
+- «Проектирование под ограничения» → the finish;
+- «sync.Cond» was added from «sync: Mutex, WaitGroup»: a dashed blue track
+  leads to it, and none from it to the finish.
+
+A row comes after all its node builds on, by the longest way to it, and the
+rows of one step by the mean place of what they build on: «Горутины», «Каналы»,
+«sync», «context», «Модель памяти», «sync.Cond», «Утечки», «Паттерны»,
+«Проектирование», on three tracks. Each title is whole, and wraps on a
+narrow window; under it, what is known of the node, none for a node not
+begun. The tracks between nodes known, and to the current one, are amber;
+the rest grey. Under the rows, the finish: a dark card, a flag in a circle,
+«Финиш», «что вы будете уметь» and the three abilities of «Цель курса»,
+side by side. The page follows the window's width with no scroll to the
+side; the boards are drawn at 1440 px wide, the page whole, 1240 px high.
 
 The progress is counts, not a percentage: the far topics are not split into
 nodes yet, so a percentage would claim a precision the route does not have.
 
 ### The states of a node
 
-| On the node | In the legend | Look | What it says |
+| Under the title | In the legend | Station | What it says |
 |---|---|---|---|
-| подтверждено делом | подтверждено делом | filled amber `#F2B866`, a check | the learner did it, and it was checked |
-| со слов, не проверено | со слов, не проверено | a dashed amber border | the learner said so; nothing checked it |
-| вы здесь | текущий | an amber border of 3 px on `#2E2616` | the current node |
-| не начат | не начат | `#181B20` with a border `#6B7480` | a node ahead |
-| добавлен: найден пробел | добавлен по вопросу или пробелу | `#17202E` with a border `#8DB8FF`, a plus | the tutor added it after a question or a gap |
-| крупная тема | крупная тема | a dashed border `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
+| подтверждено делом | подтверждено делом | filled amber `#F2B866`, a dark check | the learner did it, and it was checked |
+| проверено на глаз | проверено на глаз | an amber ring, an eye | the tutor checked it by reading |
+| со слов, не проверено | со слов, не проверено | a dashed amber ring | the learner said so; nothing checked it |
+| вы здесь | текущий | a larger amber ring of 3 px on `#2E2616`, a halo that pulses; the row on `#2E2616` | the current node |
+| — | не начат | a grey ring `#8F98A4`; the title quieter, `#C5CBD3` | a node ahead |
+| добавлен | добавлен по вопросу или пробелу | a blue ring `#8DB8FF`, a plus; a dashed blue track from the node it was added from | the tutor added it after a question or a gap |
+| крупная тема | крупная тема | a dashed square `#8F98A4` | a far topic, to be split into nodes when the learner comes near |
 
-The finish is a light card, `#ECEEF1`, with the abilities of «Цель курса».
-Once the finish is confirmed it has a check, and no node is current: the
-node of an open lesson is drawn by what is known of it (entry 34,
-`FinishHome.dc.html`).
+The finish is a dark card, `#181B20`, a flag in a circle `#2E2616`, with
+the abilities of «Цель курса». Once the finish is confirmed the flag
+becomes a check on amber, and no node is current: the node of an open
+lesson is drawn by what is known of it (entry 34, `FinishHome.dc.html`).
+Until 2026-12-13 a node was a box of 64 px in a grid, its title cut, and
+the finish a light card: entry 32, "Decided since … by a remark".
 
 Entry 32 of [docs/DECISIONS.md](../../docs/DECISIONS.md) adds a state the
 mockup does not draw, «проверено на глаз»: a verdict «верно» reached by
 judging, not by running. How it is drawn is a departure agreed with the
 owner when the course's page is built: decided on 2026-12-08, entry 32 —
 with the verdict, which gives it; until then the legend is the mockup's.
-Drawn since, with the check's screen: the background of «не начат», a solid
-amber border `#F2B866` of 2 px — «со слов» has a dashed one, «подтверждено
-делом» a fill — and an eye; in the legend after «подтверждено делом», and in
-the counts «проверено на глаз: N» after «Подтверждено делом» while N is more
+Drawn since, with the check's screen, and by its station since 2026-12-13,
+in the table above; in the legend after «подтверждено делом», and in the
+counts «проверено на глаз: N» after «Подтверждено делом» while N is more
 than 0.
 
 ### A lesson — `Course.dc.html`
@@ -400,14 +465,51 @@ Drawn by entry 35, with what the owner decided on 2026-12-09 for the frame:
    snapshot.
 
 Every board has the top line of `Course.dc.html` — the way back to the
-course's page, the course's name, the lesson's name and «Чат», which hides
-and shows the chat — and its chat, with «Весь разговор» over it, as gradus
-draws it since entry 32: the tutor's words of the route, the card of the
-lesson with «Проверить» and «Пропустить», the learner's question and the
-answer, the ready replies and the field. «Весь разговор» leads to the
-course's chat. The chat is the same on every board: a state of the IDE
-changes the main area alone. The boards are 1440 × 944: «Весь разговор»
-makes the chat taller than the 900 of `Course.dc.html`.
+course's page, the course's name, the lesson's name — and on its right, since
+the owner's remark of 2026-12-13 (entry 35, "Decided since by the owner, on
+2026-12-13"), a **menu of icons** with no words, in place of «Чат»: «Урок»
+and «IDE», a group that chooses the main area; «Задачи» and «Чат», a group
+that opens the panel on its tab; and the switch of the panel, alone. A
+pressed icon is light. The screen is held to the window, 1440 × 944, and is
+in **three areas**:
+
+- **the main area**: the IDE — code-server's workbench, or a state of the
+  IDE in its place —, or the **lesson**: «Урок · текущий узел», the node,
+  the theory in a column of 720 px for reading, 16/26, and under it, on a
+  card, the tutor's words that opened the lesson;
+- the scroll bars of its areas as VS Code draws them, by the owner's remark
+  of 2026-12-14: no arrows and no track, a grey thumb of 14 px, half seen —
+  a rule of the helmet's `<style>` of each board of the lesson;
+- **the panel** on the right, 420 px at rest, with two tabs. **«Задачи»**:
+  the node, «Задача» and the task, the three steps of the task — the first
+  done, an amber circle with a tick, its words muted; the second, the first
+  not done, the current one, on a card, its number in an amber ring —, and
+  under them, held to the panel's bottom, «Проверить», «Пропустить» and «1 из
+  3 шагов». **«Чат»**: the course's chat from the lesson on, with «Весь
+  разговор» over it — the tutor's words that opened the lesson, the first
+  check's words and its verdict «Неверно», by reading, the learner's
+  question and the answer, the ready replies and the field —, and
+  no card of the lesson, which is the other tab.
+
+The theory, the task, its steps and the tutor's words hold markup — bold
+and code —, drawn as "The course's chat" says. The first check marked the
+first step done, as the tutor's verdict may (entry 32, the steps of a
+task). The codes of the steps that name the lesson's files, `counter.go`
+and `task.md`, carry a thin dotted line under them, in the colour of
+secondary text: links that show the file in the IDE (entry 35, "the paths
+of the lesson's files", decided on 2026-12-14). The board's script keeps
+which area, which tab and
+whether the panel is shown, and its icons and tabs switch them. «Весь
+разговор» leads to the course's chat. The panel is the same on every board:
+a state of the IDE changes the main area alone.
+
+No board of the lesson has the rail or the panel, by the owner's remark of
+2026-12-13 (entry 25 of [docs/DECISIONS.md](../../docs/DECISIONS.md)): the
+lesson itself needs no menu on its left. The top line begins at the
+window's left edge with its arrow, the way back to the course's page, and
+the IDE and the panel take the window's whole width. The bar of icons on
+the workbench's left is code-server's own and stays. `Course.dc.html`,
+the lesson before the IDE, which no comparison draws, keeps its rail.
 
 **The lesson**, `Lesson.dc.html`. The main area is the iframe of
 `/ide/`, edge to edge, with no border of its own: what marks it is
@@ -495,10 +597,9 @@ container starting. The building and the starting lead on by themselves in
 gradus, and on no board: the next is opened from the list of the screens.
 Not drawn: a build cancelled, which is not decided ("What is open", 10).
 
-The chat beside a state is the same as beside the IDE: the card of the
-lesson with «Проверить» and «Пропустить» as they are, since the owner
-decided that the chat and the lesson's card work while the IDE is not
-there. «Проверить» drawn so on a board of a state decides nothing of what it
+The panel beside a state is the same as beside the IDE: the tasks with
+«Проверить» and «Пропустить» as they are, since the owner decided that the
+chat and the lesson's actions work while the IDE is not there. «Проверить» drawn so on a board of a state decides nothing of what it
 does with no container, where the model's commands run: that is open
 ("What is open", 10). No lesson is worked without the IDE, but its page
 opens: the state takes the IDE's place.
@@ -540,7 +641,8 @@ chose"):
   2026-12-10, which no board draws: the border between the IDE and the chat
   is a separator, dragged by the pointer, moved by the arrows, Home and End
   to its bounds — the chat 320 px at least, the IDE 400 px at least —, and
-  back to the board's width by a double click. The width chosen is kept in
+  back to the board's width by a double click. Since 2026-12-13 it sets the
+  width of the panel, the chat's and the tasks', as it set the chat's. The width chosen is kept in
   the browser. At rest the separator draws nothing, so the screen is the
   board's and no departure is needed; a line shows under the pointer, with
   the keyboard's focus and while dragged. The chat stands beside the lesson
@@ -549,15 +651,17 @@ chose"):
 The departures of the comparison, laid over the boards
 ([tools/screens/screens.mjs](../../tools/screens/screens.mjs)): those of the
 lesson before — the course's name the subject of the
-goal, the chat held to the window and scrolled to its end, «Отправить»
-muted —; the build of eight steps, as gradus's Dockerfile has, where the
+goal, and, on the chat's tab, «Отправить» muted —; the board holds the
+screen to the window itself since the lesson is in three areas; the build of
+eight steps, as gradus's Dockerfile has, where the
 boards of the build draw nine: «Шаг 4 из 8», «на шаге 3 из 8», the bar of
 three steps of eight and `[k/8]` in the lines of the output; and the board's
 workbench laid out a whole number of pixels wide, as the page of the iframe
-is, beside the chat. In the comparison the iframe shows the board's drawing
-of the workbench, which gradus's bridge gives from a docker of the
-comparison's own, and the board of the build is drawn at its moment, a
-minute and three seconds after the build began.
+is, beside the panel — its main area is 1019.453125 px wide, the window's
+1440 but the panel's 420.546875. In the comparison the iframe
+shows the board's drawing of the workbench, which gradus's bridge gives
+from a docker of the comparison's own, and the board of the build is
+drawn at its moment, a minute and three seconds after the build began.
 
 Where the frame and what is built differ, found when the screen was built:
 
@@ -575,6 +679,9 @@ Where the frame and what is built differ, found when the screen was built:
   colour scheme is light, the live IDE was light, with an empty side bar on
   the right. Taken in the same day: the image's settings set the board's
   theme and hide that side bar, whatever the browser prefers (entry 35).
+  Since 2026-12-14 the light theme of the interface turns the live IDE to
+  «Default Light Modern» (entry 35, "the theme of the IDE"); the boards and
+  the comparison stay dark.
 
 ### The finish — `FinishChat.dc.html`, `FinishHome.dc.html`, `FinishList.dc.html`
 
@@ -619,8 +726,9 @@ proposal again. No ready replies are drawn: the model offers them.
 lesson between lessons, «Урок закрыт», «Следующий урок», «Тьютор выберет его
 по маршруту» and «Продолжить урок» — the course stays open —; «Маршрут» with
 its counts, the legend with «проверено на глаз» and the graph in its states.
-No node is current. The node of the finish has a check. Under the graph, the
-card of the finish:
+No node is current. The finish of the graph has a check on amber, and the
+track to it from «Проектирование под ограничения», checked by eye, is
+amber. Under the graph, the card of the finish:
 
 - a check and «Финиш достигнут · 9 декабря 2026», in amber;
 - the heading, the finish of the goal: «Готов к собеседованию на Staff»;
@@ -663,10 +771,9 @@ finish's screen was built"), each to be reread and overturned:
   end, as in the chat; «Отправить» muted while the field is empty; with the
   finish confirmed, the date and the time of the comparison's run.
 - Departures of the page at the finish: those of the course's page — the
-  course's name, the goal's «зачем», a title cut at its end,
-  no arrow from «Паттерны конкурентности» to the finish, the finish with the
-  abilities one a line, its check kept —; the card's heading, its date and its
-  last line, as above. Of «Мои курсы» at the finish: those of «Мои курсы» with
+  course's name, the goal's «зачем» —; the card's heading, its date and its
+  last line, as above. The graph the board draws as gradus does, since
+  2026-12-13. Of «Мои курсы» at the finish: those of «Мои курсы» with
   courses, and the date.
 
 ### «Наборы» — `Kits.dc.html` and `Kit.dc.html`
@@ -678,10 +785,16 @@ launches nothing. Neither board has a button.
 **«Наборы»**, `Kits.dc.html`, at `/kits`. «Наборы» is lit on the rail and in
 the panel, as «Мои курсы» is on the list of courses. The title, a line that
 says what a kit is — «Набор — готовая среда для предмета: инструменты, IDE и
-настройки тьютора. Курс под вашу цель тьютор строит поверх набора» — and the
-kits as tiles. There is one, «Go»: its id, `go`, large over it, its name and
-what it is for, «Курсы по Go: решения тьютор проверяет запуском, а не на
-глаз.» The whole tile is a link to the kit's page, `Kit.dc.html`. The
+настройки тьютора. Курс под вашу цель тьютор строит поверх набора», on one
+line, neither cut nor wrapped, by the owner's remark of 2026-12-14: wider than
+the column of the tiles, it reaches past its right edge as far as the page's,
+and only a window narrower than that wraps it —, and the
+kits as tiles. There is one, «Go»: its picture over it — the word «Go»,
+bold, in the blue of the language, `#00ADD8`, which the owner chose on
+2026-12-13 in place of the id, `go`, large, drawn first (entry 36) —, its
+name and what it is for, «Курсы по Go: решения тьютор проверяет
+запуском, а не на глаз.» The whole tile is a link to the kit's page,
+`Kit.dc.html`. The
 button «Новый курс на этом наборе» and the chips of what the kit held, «go
 test с детектором гонок», «go vet» and «IDE в браузере», are gone: the
 model chooses the kit, and what the kit holds is its page's.
@@ -696,30 +809,37 @@ own there, and no course is open. From the top:
   конкурентности и модели памяти. Код уроков вы пишете в IDE в браузере, а
   тьютор проверяет решения запуском: тестами, детектором гонок, go vet. И
   IDE, и проверки работают в контейнере курса на этой машине, без сети.»;
-- «Среда», a card: the state of the image in a chip by the heading, drawn
-  built — «Образ собран на этой машине», with the mark of a check —; «Образ
-  контейнера курса. gradus собирает его на этой машине из Dockerfile,
-  встроенного в программу, — один раз для всех курсов набора. Собирается
-  образ на странице урока, по вашему действию.»; and «Из чего собран», the
-  names of the Dockerfile's steps, numbered, in order: «code-server
-  4.149.1», «Без Copilot, sudo и fixuid», «gcc 14.2.0 и libc6-dev 2.41», «Go
-  1.27.5», «gopls 0.24.0», «Расширение Go 0.58.0», «Настройки code-server»,
-  «Пользователь ученика». The step of `gcc` is named with the versions entry
-  36 gives it;
-- «IDE», a card beside it: «code-server в браузере, с расширением Go, — IDE
-  каждого урока. Она открывается на странице урока, рядом с чатом.» and «Их
-  версии — в шагах среды.» The versions are not drawn a second time: neither
-  the kit's file nor the names of the steps say which steps are the IDE's,
-  and a choice of them in code would be the kit's words in code;
+- «Среда», a card with a diagram of the environment's layers, which the
+  owner chose on 2026-12-13 from drawings at the page's size, in place of
+  the cards «Среда» and «IDE» first drawn (entry 36). Under the heading,
+  «Образ контейнера курса gradus собирает на этой машине — один раз для
+  всех курсов набора, на странице урока, по вашему действию.» Then, from the
+  top: «Браузер, страница урока», with an arrow down into the frames; «Эта
+  машина», a dashed frame; in it «Docker», a frame of the cards' fill, with
+  the state of the image in a chip by its name, drawn built — «Образ собран
+  на этой машине», with the mark of a check —; in it «Контейнер курса», a
+  frame in the accent, with «без сети», «только чтение» and «без прав root»
+  by its name, each with an icon; in it the layers, each a band of a colour
+  of its own, its icon and name on the left and its steps as blocks on the
+  right, in the Dockerfile's order: «IDE» — «code-server 4.149.1»,
+  «Настройки code-server»; «Инструменты» — «gopls 0.24.0», «Расширение Go
+  0.58.0»; «Go», the kit's name — «Go 1.27.5», «gcc 14.2.0 и libc6-dev
+  2.41»; «Система» — «Без Copilot, sudo и fixuid», «Пользователь ученика»;
+  under the layers, in the container, «/workspace ← workspace/ курса» and
+  «/cache ← кэш Go»; under Docker, in the machine's frame, «gradus» and
+  «workspace/ курса». Every block on a layer is a step's name: the versions
+  are drawn once, and the layer of a step is the Dockerfile's `# layer:`
+  under its `# step:`;
 - «Что запускает тьютор», a card: «Тьютор запускает в контейнере курса
   только эти команды, с этими флагами. Другую команду или другой флаг gradus
-  не запустит.»; «Время» — «не больше 2 минут на команду», the `limit` of
-  `teacher/teacher.yaml`; a table of its commands, «Команда», «Флаги» and
-  «Пути»: `go test` with its fourteen flags, `go vet` with none, «нет»,
-  `go build` and `go run` with `-race`, `gofmt -l` with none, and «можно»
-  for the paths of each; under it, «Флаг, который кончается на «=», берёт
-  значение: -count=1. Пути — папки, файлы и пакеты внутри папки, где
-  запущена команда.»
+  не запустит.»; a block drawn as a terminal, a line for each command of
+  `teacher/teacher.yaml` — `$`, its words, its flags in brackets in the
+  list's order, a flag that takes a value as `[-run=…]`, and `[пути…]` —:
+  `go test` with its fourteen flags, `go vet`, `go build [-race]`, `go run
+  [-race]`, `gofmt -l`; under them «# каждая — в контейнере курса, без
+  сети, не больше 2 минут», the `limit` of `teacher.yaml`; and under the
+  block «[ ] — можно не писать», «=… — со значением: -count=1», «пути —
+  папки, файлы и пакеты внутри папки, где запущена команда».
 
 The versions, the steps and the commands are those of the binary as the
 boards were drawn: the page is to take them from the Dockerfile's steps and
@@ -729,7 +849,7 @@ words of the tile's line and of the description are the kit's own,
 
 The board draws the image built. Not built — any other state of
 `/api/environment`, a build under way among them — the chip reads «Образ
-ещё не собран», with no mark, and the card is otherwise the same: the
+ещё не собран», with no mark, and the diagram is otherwise the same: the
 sentence on where the image is built already says how. No board draws it:
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
@@ -741,19 +861,25 @@ overturned:
   not there is not found, 404, as the page of a course that is not there: the
   server answers so before the interface is loaded.
 - The tiles are a list, each a link to its kit's page, drawn as the board's
-  tile. The name, what the kit is for and its description are its file's,
-  `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
+  tile. The picture is the kit's file `teacher/kit.svg`, which gradus gives at
+  `/api/kits/{id}/picture` and the board holds in its markup. The name, what
+  the kit is for and its description are its file's, `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
   limit, `teacher/teacher.yaml`'s. The other words — the line under the title
-  of «Наборы», the cards «Среда» and «IDE», the line over the commands and
-  the note under them — are the interface's, as the boards write them.
+  of «Наборы», the sentence under «Среда», the frames and the layers of its
+  diagram, the line over the commands and the note under them — are the
+  interface's, as the boards write them; but the name of the toolchain's
+  layer, and of its cache, «кэш Go», is the kit's name.
+- A layer of the diagram with no step of the Dockerfile on it is not drawn.
+  The layer of a step is the line `# layer: <id>` right under its `# step:`,
+  one of `system`, `toolchain`, `tools` and `ide`.
 - While the state of the image is read, and when `/api/environment` cannot be
   read, the chip is not there: neither built nor not built is known.
 - The limit is said in minutes when it is whole minutes, else in seconds, in
-  the form that follows «не больше»: «не больше 2 минут на команду», «не
-  больше 1 минуты», «не больше 90 секунд».
-- A command after which no path may follow says «нет» under «Пути», as a
-  command with no flag does under «Флаги»; no command of `teacher.yaml` is
-  such today.
+  the form that follows «не больше»: «не больше 2 минут», «не больше 1
+  минуты», «не больше 90 секунд».
+- A command after which no path may follow has no `[пути…]` in its line, as
+  a command with no flag has no brackets of flags; no command of
+  `teacher.yaml` takes no path today.
 - A list of kits that cannot be read says «Не удалось загрузить наборы.
   Обновите страницу.», and a kit, «Не удалось открыть набор. Обновите
   страницу.», as «Мои курсы» and a course's page do. No board draws them.
@@ -766,6 +892,61 @@ has a departure. The departures of the other screens that drew «Наборы» 
 the rail and in the panel in the secondary colour, and with no highlight
 under the pointer, while it had no screen, are gone with them.
 
+### «Настройки» — `Settings.dc.html`
+
+Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
+the bottom left, the settings of the application — the language, the theme
+and the model. Of three looks drawn in Claude Artifacts, the owner chose the
+cards of a kit's page; of two icons, the gear (DECISIONS.md, entries 25 and
+27). The page holds the model and, since the same day, the language and the
+theme of the interface (entry 24).
+
+- The title «Настройки», and the card «Модель» in the column and the colours
+  of a kit's page.
+- A tile for each provider, four in a row, a ring on its right filled with
+  amber once chosen, the chosen tile edged in amber: «Claude Code» — «Ваш
+  Claude Code, по вашей подписке»; «Codex» — «Ваш Codex, по вашей
+  подписке»; «API OpenAI» — «OpenAI, OpenRouter, Ollama, llama.cpp»; «API
+  Anthropic» — «Anthropic или Ollama».
+- Under them, two fields, «Модель» and «Адрес API», in the font of code.
+  Empty, the model says what the provider takes without one — «модель Claude
+  Code по умолчанию», «название модели у OpenAI», «название модели у
+  провайдера» —, and the address says the API's own, or «только для API»,
+  dimmed, for an engine.
+- A line under them: «Пусто — модель Claude Code по умолчанию.» for Claude
+  Code, then for every provider «Новый выбор — со следующего ответа
+  тьютора.» For the API kept, a chip: «Ключ — из переменной GRADUS_API_KEY»,
+  or «Запросы — без ключа: GRADUS_API_KEY не задана или оставлена API, с
+  которым запущен gradus».
+- One choice is sent at a time: one made while another is on its way waits,
+  and only the last of those is sent after it.
+- No button: a tile is kept when it is chosen, a field when it is left or by
+  Enter, and the head of the card says «Сохранено» with an amber check. A
+  provider that needs a model waits for it: «Укажите модель: без неё Codex
+  не позвать, и выбор не сохранён.» A choice gradus refuses: «Не сохранено:»
+  and what gradus said; one it cannot keep: «Не удалось сохранить.
+  Попробуйте ещё раз.»; settings that cannot be read: «Не удалось загрузить
+  настройки. Обновите страницу.» No board draws these.
+- Under the card of the model, the card «Язык», of its look: «English» and
+  «Русский», each in its own words, two segments in a frame of the page's
+  colour, the one in use filled with amber, its words dark and bold. A choice
+  is kept at once, the head of the card saying «Сохранено», and every screen
+  turns to it; one gradus cannot keep: «Не удалось сохранить язык.
+  Попробуйте ещё раз.», the language as it was.
+- Under the card of the language, the card «Тема»: two small screens of
+  168 × 96, each in its own theme's colours whatever the page's — a rail, a
+  line, a card and a shorter line —, with its name under it, «Тёмная» and
+  «Светлая», the one in use edged with amber and its name bold; under them
+  «В ней же IDE урока и код в чате.» A choice is kept at once, the head of
+  the card saying «Сохранено», and every screen turns to it, and the IDE of a
+  lesson as it loads; one gradus cannot keep: «Не удалось сохранить
+  тему. Попробуйте ещё раз.», the theme as it was.
+
+The board draws Claude Code chosen with no model, as a gradus started with
+no flag has it, Russian chosen, the language the boards are drawn in, and the dark theme,
+the one they are drawn in. The comparison of the screens: the page, the tooltip of
+«Настройки» and the panel open, with no departure.
+
 ### The look
 
 - A dark theme: the page `#0F1114`, the panel and the cards `#181B20`, a
@@ -774,6 +955,17 @@ under the pointer, while it had no screen, are gone with them.
 - One accent, amber `#F2B866`, with dark text on it; light blue `#8DB8FF` for
   what the tutor added; `#FF9B8F` for «Удалить» and a failed test.
 - Inter for the interface, JetBrains Mono for code.
+- A light theme, since 2026-12-14 by the owner's choice (entry 24), which no
+  board draws: the page `#F7F8FA`, the panel and the cards `#FFFFFF`, a
+  hovered or current item `#ECEEF2`, borders `#DADEE4`; text `#1C2024`,
+  secondary text `#5C6570`; amber `#F2B866` still for what it fills, with
+  dark text on it, and `#A5620C` for amber text and lines; `#2F6FD6` for what
+  the tutor added, `#C8382A` for «Удалить» and a failed test. The card of a
+  course on «Мои курсы», which the boards draw with no edge, has the edge of
+  the other cards there, `#DADEE4`, by the owner's remark of 2026-12-14: white
+  on the light ground it all but vanished. The code of the
+  tutor's text and the IDE are in «Default Light Modern» then. Every colour
+  of both themes is a variable of `web/src/theme.css`.
 - The field of the request and the chat's field, by the owner's decisions of
   2026-12-13, which the boards do not draw:
   - no ring of the focus around their text: inside the rounded field the
@@ -789,7 +981,8 @@ under the pointer, while it had no screen, are gone with them.
 - Every target is at least 44 × 44 px, and every control is a real `button`,
   `a`, `input` or `textarea` with its label.
 - The screens are fluid, drawn at 1440 px wide. No narrower width was looked
-  at.
+  at, but for the graph of the course's page, chosen at every width of its
+  column (entry 32, 2026-12-13).
 
 The arrangement of the parts follows interfaces the owner showed as samples;
 the colours, the icon and the words are gradus's own.
@@ -875,6 +1068,46 @@ kit's container of the points above, with the core in it, stays rejected.
   brings the IDE back: code-server in an iframe, beside the chat, in the
   whole main area (`Lesson.dc.html`).
 - The catalogue of kits is named «Наборы».
+- Decided on 2026-12-13, entry 25 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): the panel holds no
+  «Недавние», as the list repeated «Мои курсы»; every board draws the panel
+  without it.
+- Decided on 2026-12-13, entry 36 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): a kit's tile shows the
+  kit's picture, not its id; the picture of «Go» is the word «Go», bold,
+  in the blue of the language, chosen from drawings on the tile itself.
+  `Kits.dc.html` draws it; the kit's page shows none.
+- Decided on 2026-12-13, entry 32 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): the graph of the course's
+  page by lines — a node a row, its title whole, the tracks between the
+  nodes on the left, a station a node, the travelled ones amber —, as wide
+  as the column at any width of the window, with no scroll to the side; the
+  finish a dark card with a flag and the abilities in columns. Chosen from
+  drawings at the page's size, a control of its width on them.
+  `CourseHome.dc.html` and `FinishHome.dc.html` draw them.
+- Decided on 2026-12-13, entry 36 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a second remark: the
+  kit's page draws its environment as a diagram of layers — the frames of
+  the machine, Docker and the course's container, and in it the layers
+  «IDE», «Инструменты», «Go» and «Система», each in a colour of its own,
+  with the Dockerfile's steps on them —, in place of the cards «Среда» and
+  «IDE»; and what the tutor may run as a terminal's synopsis, in place of
+  the table. Both chosen from drawings at the page's size. `Kit.dc.html`
+  draws them.
+- Decided on 2026-12-13, entry 25 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a remark on the lesson:
+  the lesson's page has no rail and no panel; its top line, the IDE and the
+  chat take the window from its left edge, and the arrow of the top line
+  leads back to the course's page. code-server's own bar of icons in the
+  IDE stays. `Lesson.dc.html` and the boards of the IDE's states draw it.
+- Decided on 2026-12-13, entries 24, 32 and 35 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a remark on the lesson's
+  chat: the tutor's words are drawn by their Markdown, by TanStack Markdown;
+  the lesson is in three areas — the lesson or the IDE in the main area, the
+  tasks and the chat in a panel that hides —, opened by a menu of icons in
+  the top line; «Проверить» is in the tasks, always in sight; the task has
+  steps, which the tutor's verdict marks. A ready chat in place of gradus's
+  was rejected. The eight boards of the lesson draw it.
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry
@@ -1065,10 +1298,12 @@ entry 7 holds.
       on 2026-12-09, entry 34, drawn and agreed by the owner the same day:
       "The finish";
     - the dialog with context added;
-    - «Настройки», the archive, the search and the sorting;
+    - the archive, the search and the sorting; «Настройки» is drawn since
+      2026-12-14 by the owner's remark, `Settings.dc.html`;
     - a load, an error and a failed call of the model;
     - a width below 1440 px;
-    - a light theme.
+    - a light theme — built since 2026-12-14 by the owner's choice, with no
+      board: "The look".
 
 ## Where the work falls
 

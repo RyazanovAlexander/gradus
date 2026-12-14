@@ -2,7 +2,7 @@
  * The look of the course's page: the styles of draft/mockup/CourseHome.dc.html, value for value, with
  * the colours of frame.css. Where gradus departs from it by the owner's decision: the link to the
  * chat with the tutor under the goal, which the mockup does not draw; the action that continues the
- * lesson muted while there is no lesson; the finish as high as its abilities, one a line.
+ * lesson muted while there is no lesson.
  */
 
 .course {
@@ -58,12 +58,12 @@
     align-items: center;
     min-height: 44px;
     font-size: 14px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
 .course-chat:hover {
-    color: #ffd08a;
+    color: var(--accent-text-hover);
 }
 
 .course-note {
@@ -95,7 +95,7 @@
 
 .course-lesson-mark {
     font-size: 13px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .course-lesson-title {
@@ -111,7 +111,7 @@
 
 .course-lesson-failure {
     margin: 4px 0 0;
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 /* The mockup draws it amber, #F2B866, with dark text; unavailable, it is muted. */
@@ -124,7 +124,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-size: 16px;
     font-weight: 600;
@@ -173,13 +173,14 @@
     color: var(--text-secondary);
 }
 
+/* Each state with its station, as the graph draws it. */
 .course-legend {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 18px;
     font-size: 13px;
     line-height: 18px;
-    color: #c5cbd3;
+    color: var(--text-muted);
 }
 
 .course-legend-item {
@@ -188,220 +189,206 @@
     gap: 8px;
 }
 
-.course-swatch {
-    width: 22px;
-    height: 14px;
-    box-sizing: border-box;
-    border-radius: 4px;
+.course-legend-item svg {
+    flex-shrink: 0;
+    overflow: visible;
 }
 
-.course-swatch-proven {
-    background: var(--accent);
-}
-
-.course-swatch-judged {
-    background: var(--surface);
-    border: 2px solid var(--accent);
-}
-
-.course-swatch-said {
-    border: 2px dashed var(--accent);
-}
-
-.course-swatch-current {
-    background: #2e2616;
-    border: 3px solid var(--accent);
-}
-
-.course-swatch-ahead {
-    background: var(--surface);
-    border: 1px solid #6b7480;
-}
-
-.course-swatch-added {
-    background: #17202e;
-    border: 1px solid #8db8ff;
-}
-
-.course-swatch-area {
-    border: 1px dashed #8f98a4;
-}
-
-.course-graph-frame {
-    overflow-x: auto;
-    background: #14171b;
+/*
+ * The graph, as wide as the column and as long as its rows: the tracks are drawn over the left of
+ * it, where Route.tsx measures the rows to be.
+ */
+.course-graph {
+    position: relative;
+    background: var(--deep);
     border: 1px solid var(--border);
     border-radius: 16px;
 }
 
-/* The nodes and the arrows stand where graph.ts puts them; the finish follows in the flow, under them. */
-.course-graph {
-    position: relative;
-    box-sizing: border-box;
-    margin: 0 auto;
-    padding-bottom: 24px;
-    font-size: 14px;
-    line-height: 18px;
+.course-tracks {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: visible;
+    pointer-events: none;
 }
 
-.course-arrow {
-    position: absolute;
-    overflow: visible;
+.course-track {
     fill: none;
-    stroke: #8f98a4;
-    stroke-width: 2;
+    stroke: var(--outline);
+    stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
-.course-arrow-added {
-    stroke: #8db8ff;
+.course-track-done {
+    stroke: var(--accent-text);
+}
+
+.course-track-added {
+    stroke: var(--added);
+    stroke-width: 2.5;
     stroke-dasharray: 6 6;
 }
 
-.course-arrow-head {
-    stroke: none;
-    fill: #8f98a4;
+@media (prefers-reduced-motion: no-preference) {
+    .course-station-halo {
+        animation: course-halo 2.4s ease-in-out infinite;
+    }
 }
 
-.course-arrow-added .course-arrow-head {
-    fill: #8db8ff;
+@keyframes course-halo {
+    0%,
+    100% {
+        opacity: 0.35;
+    }
+
+    50% {
+        opacity: 0.12;
+    }
 }
 
-.course-node {
-    position: absolute;
-    height: 64px;
-    box-sizing: border-box;
-    padding: 6px 16px;
+.course-rows {
+    margin: 0;
+    list-style: none;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 12px;
-    color: var(--text);
-    border-radius: 12px;
 }
 
-/* A title too long for its node is cut at its end; the node's title gives it whole. */
-.course-node-text {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+/* A row: the title whole, wrapped where it is long, and under it what is known of the node. */
+.course-row {
+    min-height: 32px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 19px;
 }
 
-.course-node-state {
-    font-size: 13px;
+.course-row-title {
+    display: block;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.course-row-state {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--text-secondary);
 }
 
-.icon-node {
-    flex-shrink: 0;
+/* What is ahead is quieter than what is behind. */
+.course-row-ahead .course-row-title,
+.course-row-area .course-row-title {
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+/* The current node, the open lesson's: where the learner is. */
+.course-row-current {
+    background: var(--accent-ground);
+}
+
+.course-row-current .course-row-state {
+    font-weight: 600;
+    color: var(--accent-text);
+}
+
+.course-row-added .course-row-state {
+    color: var(--added);
+}
+
+/* The finish under the rows: a flag in a circle, and the abilities of the goal in columns. */
+.course-finish {
+    box-sizing: border-box;
+    padding: 18px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.course-finish-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.course-finish-badge {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    background: var(--accent-ground);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-flag {
     fill: none;
+    stroke: var(--accent-text);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
-.course-node-ahead {
-    background: var(--surface);
-    border: 1px solid #6b7480;
-}
-
-/* Proven by a run: filled amber, as the mockup draws it. */
-.course-node-proven {
+/* The finish reached (DECISIONS.md, entry 34): a check on amber, as a station proven by a run. */
+.course-finish-reached {
     background: var(--accent);
-    color: #0f1114;
 }
 
-.course-node-proven .course-node-state {
-    color: #0f1114;
+.course-finish-reached .icon-check {
+    stroke: var(--on-accent);
 }
 
-.course-node-proven .icon-node {
-    stroke: #0f1114;
-}
-
-/* Checked by reading, which the mockup does not draw: the background of a node ahead and a solid
-   amber border, where known from the learner's words has a dashed one (the owner's decision of
-   2026-12-08). */
-.course-node-judged {
-    background: var(--surface);
-    border: 2px solid var(--accent);
-}
-
-.course-node-judged .course-node-state {
-    color: var(--accent);
-}
-
-.course-node-judged .icon-node {
-    stroke: var(--accent);
-    /* The eye's line, as draft/mockup/FinishHome.dc.html draws it. */
-    stroke-width: 1.75;
-}
-
-.course-node-said {
-    border: 2px dashed var(--accent);
-}
-
-.course-node-said .course-node-state {
-    color: var(--accent);
-}
-
-.course-node-said .icon-node {
-    stroke: var(--accent);
-}
-
-.course-node-added {
-    background: #17202e;
-    border: 1px solid #8db8ff;
-}
-
-.course-node-added .course-node-state {
-    color: #8db8ff;
-}
-
-.course-node-added .icon-node {
-    stroke: #8db8ff;
-}
-
-.course-node-area {
-    border: 1px dashed #8f98a4;
-}
-
-/* The current node, the open lesson's: where the learner is. */
-.course-node-current {
-    background: #2e2616;
-    border: 3px solid var(--accent);
-}
-
-.course-node-current .course-node-state {
-    color: var(--accent);
-}
-
-.course-node-current .icon-node {
-    stroke: var(--accent);
-}
-
-.course-finish {
-    box-sizing: border-box;
-    min-height: 72px;
-    padding: 8px 20px;
+.course-finish-name {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--text);
-    color: var(--page);
-    border-radius: 12px;
-}
-
-/* The check of the finish reached (DECISIONS.md, entry 34). */
-.course-finish .icon-node {
-    stroke: var(--page);
+    flex-direction: column;
 }
 
 .course-finish-title {
+    margin: 0;
     font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
 }
 
-.course-finish-ability {
+.course-finish-what {
     font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+.course-finish-abilities {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+    gap: 10px 28px;
+}
+
+.course-finish-abilities li {
+    min-width: 0;
+    display: flex;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-muted);
+}
+
+.icon-ability {
+    flex: 0 0 18px;
+    margin-top: 1px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }

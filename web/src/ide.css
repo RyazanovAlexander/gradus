@@ -50,7 +50,7 @@
 .ide-mark {
     flex-shrink: 0;
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -93,11 +93,11 @@
 
 /* A state that stops the IDE through a fault — a build failed, a container fallen — has its mark and its label in red. */
 .ide-card-fault .ide-mark {
-    stroke: #ff9b8f;
+    stroke: var(--danger);
 }
 
 .ide-card-fault .ide-label {
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 .ide-text {
@@ -120,9 +120,9 @@
     align-self: flex-start;
     padding: 6px 12px;
     border-radius: 8px;
-    background: #0b0d10;
+    background: var(--console);
     border: 1px solid var(--border);
-    color: #d5dae3;
+    color: var(--console-text);
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 13px;
     line-height: 20px;
@@ -137,19 +137,19 @@
     border: 0;
     border-radius: 22px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
 }
 
 .ide-action:hover {
-    background: #ffd08a;
+    background: var(--accent-hover);
 }
 
 .ide-failure {
     margin: 0;
-    color: #ff9b8f;
+    color: var(--danger);
 }
 
 /* What the environment is: its figures, and the hosts it is downloaded from. */
@@ -190,7 +190,7 @@
 }
 
 .ide-hosts-list dd {
-    color: #d5dae3;
+    color: var(--console-text);
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 12px;
 }
@@ -246,9 +246,9 @@
     overflow-x: auto;
     padding: 10px 14px;
     border-radius: 12px;
-    background: #0b0d10;
+    background: var(--console);
     border: 1px solid var(--border);
-    color: #d5dae3;
+    color: var(--console-text);
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 12px;
     line-height: 18px;

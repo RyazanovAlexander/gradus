@@ -7,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { type Course, type Entry, ServerError, type StreamEvent, TutorBusy } from './api';
-import { AMEND, type AnswerWidget, Chat, type Confirm, type Send } from './Chat';
+import { type AnswerWidget, Chat, type Confirm, type Send } from './Chat';
 import { Frame } from './Frame';
+import { texts } from './i18n';
+
+const AMEND = texts.ru.chat.amend;
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -109,14 +112,15 @@ describe('the cards of the widgets', () => {
             ...tool(6, 2, 'ask_scale', scale),
             entry(8, 'call.message', { call: 2, text: 'Ответьте, когда будете готовы.' }, 'model'),
         ]);
-        const before = screen.getByText('Сначала два вопроса.');
-        const turn = before.parentElement as HTMLElement;
+        const words = (text: string) => screen.getByText(text).closest('.chat-tutor');
+        const before = words('Сначала два вопроса.');
+        const turn = before?.parentElement as HTMLElement;
         expect(turn.className).toBe('chat-turn');
         expect([...turn.children]).toEqual([
             before,
             card(one.title),
             card(scale.title),
-            screen.getByText('Ответьте, когда будете готовы.'),
+            words('Ответьте, когда будете готовы.'),
         ]);
         const look = getComputedStyle(card(scale.title));
         expect([look.padding, look.borderRadius, look.backgroundColor, look.borderTopColor]).toEqual([
@@ -145,7 +149,7 @@ describe('the cards of the widgets', () => {
             ...tool(3, 2, 'ask_text', free),
         );
         await s.give({ kind: 'call', call: 2 }, { kind: 'delta', call: 2, text: 'И ещё' });
-        const writing = screen.getByText('И ещё');
+        const writing = screen.getByText('И ещё').closest('.chat-tutor') as HTMLElement;
         expect(writing.parentElement).toBe(card(free.title).parentElement);
         expect(card(free.title).compareDocumentPosition(writing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });

@@ -107,8 +107,10 @@ func SaySkipped(s Skipped) string {
 const verdictDescription = "Give the verdict on the solution of the open lesson: passed, whether it is right, and " +
 	"runs, the ids of the runs of this call of yours it rests on, as the results of run say them, each run in the " +
 	"lesson's folder or below it. gradus marks the verdict: executed when it names runs, judged when it names " +
-	"none. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open. What you " +
-	"say of it is your words. With no lesson open, or an id that is no run of this call or ran elsewhere, it is " +
+	"none. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open. steps, for a " +
+	"lesson opened with steps, says of each step of its task, in their order, whether the solution shows it done: " +
+	"the learner sees the steps marked so. What you say of it is your words. With no lesson open, an id that is no " +
+	"run of this call or ran elsewhere, or steps that are not one for each step of the lesson's task, it is " +
 	"refused, and you may give it again. The result says the verdict kept, the folder of the lesson it is on and its " +
 	"mark, or why it was refused."
 
@@ -138,6 +140,7 @@ var compactVerdictSchema = func() json.RawMessage {
 type verdictInput struct {
 	Passed bool     `json:"passed"`
 	Runs   []string `json:"runs"`
+	Steps  []bool   `json:"steps"`
 }
 
 // readVerdict checks the input against the schema and reads it.
@@ -214,6 +217,12 @@ func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bo
 	open, ok := l.openLocked()
 	if !ok {
 		return route.Verdict{}, "", errors.New("no lesson is open, and a verdict is on the open lesson's solution")
+	}
+	switch {
+	case len(in.Steps) > 0 && len(open.Steps) == 0:
+		return route.Verdict{}, "", errors.New("the open lesson was opened with no steps, so a verdict marks none")
+	case len(in.Steps) > 0 && len(in.Steps) != len(open.Steps):
+		return route.Verdict{}, "", fmt.Errorf("the open lesson's task has %d steps, and steps marks %d: one mark each, in their order", len(open.Steps), len(in.Steps))
 	}
 	for _, id := range in.Runs {
 		var run workspace.Run

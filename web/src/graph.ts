@@ -1,26 +1,22 @@
-// The course's route as the course's page draws it (DECISIONS.md, entry 32;
-// draft/mockup/CourseHome.dc.html): where each node stands, the arrows between them, how each node
-// is drawn, and the line of counts over the graph. Plain functions of the route's nodes, so that
-// the rule is tested apart from the page.
+// The course's route as the course's page draws it (DECISIONS.md, entry 32, as the owner decided it
+// on 2026-12-13; draft/mockup/CourseHome.dc.html): the nodes one a row, from top to bottom, and on
+// their left the tracks between them, as a graph of commits draws its lines; how each node is
+// drawn; and the line of counts over the graph. Plain functions of the route's nodes, so that the
+// rule is tested apart from the page.
 //
-// The graph runs from top to bottom, in a grid of the mockup's measures: a node is in the column of
-// the first node it builds on, a row below it; a node it builds on in the same row, in the column
-// beside, gives an arrow from the side; one lower or farther puts the node a row below all it builds
-// on. A node added from another, which builds on nothing else, stands beside it on the left, in a
-// narrower column. On the graph of the mockup the rule gives the mockup to the pixel. The finish is
-// the confirmed goal, not a node: under the last row, across the main columns, with an arrow from
-// each node of a main column that no node builds on — a node added beside another gives none, by
-// the owner's decision. What the nodes are is the model's; the rule only places them.
+// A row comes after every node it builds on: the rows are taken by the longest way to them from a
+// node that builds on nothing, and those of one step by the mean place of what they build on, else
+// in the order they were added. A node stands on the track of the leftmost link that reaches it, or
+// on the first free one; its links leave on its own track first, then on the first free ones. The
+// finish is the confirmed goal, not a node: it stands under the last row, and a link leads to it
+// from each node no other builds on, a node added beside it not counted — but such a node, added
+// from another and building on nothing else, by the owner's decision. A link that would run up — a
+// node building on the one added from it, which gradus allows — is not drawn. What the nodes are is
+// the model's; the rule only places them. Where the rows are, which their text decides at the width
+// of the page, the page measures, and `paths` draws the tracks through them.
 
 import type { RouteNode } from './api';
-
-/** The measures of the mockup's grid, in pixels. */
-const PAD = 24;
-const MAIN = 280;
-const SIDE = 220;
-const GAP = 72;
-const ROW = 112;
-const HEIGHT = 64;
+import type { Text } from './i18n';
 
 /**
  * How a node is drawn, from what the projection keeps of it: the current node — the open lesson's —
@@ -43,45 +39,29 @@ export function kindOf(node: RouteNode, current: string | null = null): Kind {
     return node.area ? 'area' : 'ahead';
 }
 
-/** A node in its place: its left and top edges and its width; every node is HEIGHT high. */
-export type Box = { node: RouteNode; kind: Kind; left: number; top: number; width: number };
+/** What is known of the learner on a node: a track between two such nodes is travelled. */
+const known = new Set<Kind>(['proven', 'judged', 'said']);
+
+/** A row of the graph: the node, how it is drawn, and the track it stands on, from 0 on the left. */
+export type Row = { node: RouteNode; kind: Kind; lane: number };
 
 /**
- * An arrow: what it says to a screen reader, whether it is the dashed blue one of a node added from
- * another, its box in the graph, and its path inside the box.
+ * How a link is drawn: travelled, in amber; ahead, in grey; or the dashed blue one of a node added
+ * from another.
  */
-export type Arrow = {
-    label: string;
-    added: boolean;
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-    d: string;
-};
+export type Look = 'done' | 'ahead' | 'added';
 
-/** The graph drawn: its width, the nodes, the arrows, and where the finish begins and how wide it is. */
-export type Layout = {
-    width: number;
-    boxes: Box[];
-    arrows: Arrow[];
-    finish: { left: number; top: number; width: number };
-};
+/**
+ * A link: the row it leaves, the row it reaches or null for the finish, the track it runs down, how
+ * it is drawn; what it says to a screen reader is linkLabel's.
+ */
+export type Link = { from: number; to: number | null; lane: number; look: Look };
 
-/** A point of the graph, x and y. */
-type Point = [number, number];
-
-/** A place in the grid: a main column, or the narrow column on the left of one, and a row. */
-type Place = { col: number; side: boolean; row: number };
-
-const cellOf = (p: Place) => `${p.side ? 's' : 'm'}${p.col}:${p.row}`;
-
-/** The place of a column in the order they are drawn, the narrow one of a main column before it. */
-const indexOf = (p: Place) => 2 * p.col + (p.side ? 0 : 1);
+/** The graph: its rows from top to bottom, its links in the order of their rows, and how many tracks it has. */
+export type Tracks = { rows: Row[]; links: Link[]; lanes: number };
 
 /** The nodes in an order where each comes after those it builds on, and else in the order they were added. */
-function ordered(nodes: RouteNode[]): RouteNode[] {
-    const keys = new Set(nodes.map((n) => n.node));
+function ordered(nodes: RouteNode[], before: Map<string, string[]>): RouteNode[] {
     const done = new Set<string>();
     const out: RouteNode[] = [];
     const left = [...nodes];
@@ -90,7 +70,7 @@ function ordered(nodes: RouteNode[]): RouteNode[] {
         // the same, the rest is taken in order rather than lost.
         const i = Math.max(
             0,
-            left.findIndex((n) => (n.after ?? []).every((key) => done.has(key) || !keys.has(key))),
+            left.findIndex((n) => (before.get(n.node) ?? []).every((key) => done.has(key))),
         );
         const next = left.splice(i, 1)[0] as RouteNode;
         done.add(next.node);
@@ -99,259 +79,206 @@ function ordered(nodes: RouteNode[]): RouteNode[] {
     return out;
 }
 
-export function layout(nodes: RouteNode[], current: string | null = null): Layout {
-    const place = new Map<string, Place>();
-    const taken = new Set<string>();
-    // The narrow cells an arrow from the side crosses, which no node takes after it.
-    const crossed = new Set<string>();
-    let mains = 0;
-
-    const put = (key: string, p: Place) => {
-        place.set(key, p);
-        taken.add(cellOf(p));
-        if (!p.side && p.col === mains) {
-            mains++;
-        }
-    };
-    const free = (p: Place) => !taken.has(cellOf(p)) && !crossed.has(cellOf(p));
-    // The cell, if it is free; else the first free main cell of the row to its right, or a new column.
-    const firstFree = (p: Place): Place => {
-        if (free(p)) {
-            return p;
-        }
-        for (let col = p.side ? p.col : p.col + 1; col < mains; col++) {
-            const main = { col, side: false, row: p.row };
-            if (free(main)) {
-                return main;
-            }
-        }
-        return { col: mains, side: false, row: p.row };
-    };
-    // Two places of a row with no column between them, or only a narrow one that holds nothing there.
-    const beside = (a: Place, b: Place) => {
-        const gap = Math.abs(indexOf(a) - indexOf(b));
-        if (gap === 1) {
-            return true;
-        }
-        const between = { col: Math.max(a.col, b.col), side: true, row: a.row };
-        return gap === 2 && !a.side && !b.side && !taken.has(cellOf(between));
-    };
-
-    const order = ordered(nodes);
-    for (const n of order) {
-        const after = [...new Set(n.after ?? [])].filter((key) => place.has(key));
-        const from = n.from ? place.get(n.from) : undefined;
-        if (from !== undefined && !from.side && after.every((key) => key === n.from)) {
-            const side = { col: from.col, side: true, row: from.row };
-            if (free(side)) {
-                put(n.node, side);
-                continue;
-            }
-        }
-        if (after.length === 0) {
-            put(n.node, firstFree({ col: mains, side: false, row: 0 }));
-            continue;
-        }
-        const parents = after.map((key) => place.get(key) as Place);
-        const first = parents[0] as Place;
-        let row = first.row + 1;
-        let p: Place;
-        for (;;) {
-            // Only a node added beside another stands in a narrow column: what builds on it goes in
-            // the main column beside it.
-            p = firstFree({ col: first.col, side: false, row });
-            const at = p;
-            if (parents.every((q) => q.row < at.row || (q.row === at.row && beside(q, at)))) {
-                break;
-            }
-            row = Math.max(...parents.map((q) => q.row)) + 1;
-        }
-        for (const q of parents) {
-            if (q.row === p.row && !q.side && !p.side) {
-                crossed.add(cellOf({ col: Math.max(q.col, p.col), side: true, row: p.row }));
-            }
-        }
-        put(n.node, p);
-    }
-
-    // The columns from left to right, each narrow one only where a node stands in it.
-    const sideX = new Map<number, number>();
-    const mainX = new Map<number, number>();
-    let x = PAD;
-    for (let col = 0; col < mains; col++) {
-        if ([...place.values()].some((p) => p.side && p.col === col)) {
-            sideX.set(col, x);
-            x += SIDE + GAP;
-        }
-        mainX.set(col, x);
-        x += MAIN + GAP;
-    }
-    const width = x - GAP + PAD;
-    const rows = Math.max(0, ...[...place.values()].map((p) => p.row + 1));
-
-    const boxOf = new Map<string, Box>();
-    const boxes = nodes.map((node) => {
-        const p = place.get(node.node) as Place;
-        const box: Box = {
-            node,
-            kind: kindOf(node, current),
-            left: (p.side ? sideX.get(p.col) : mainX.get(p.col)) as number,
-            top: PAD + p.row * ROW,
-            width: p.side ? SIDE : MAIN,
-        };
-        boxOf.set(node.node, box);
-        return box;
-    });
-    const first = mainX.get(0) ?? PAD;
-    const finish = {
-        left: first,
-        top: PAD + rows * ROW,
-        width: (mainX.get(mains - 1) ?? PAD) + MAIN - first,
-    };
-
-    // Whether a node stands in the column of the box, in a row after `from` and before `to`.
-    const between = (box: Box, from: number, to: number) =>
-        boxes.some((b) => b.left === box.left && b.top > from && b.top < to);
-    const pathOf = (p: Box, c: Box | null): Point[] => {
-        const px = p.left + p.width / 2;
-        const bottom = p.top + HEIGHT;
-        if (c !== null && c.top === p.top) {
-            const y = p.top + HEIGHT / 2;
-            return c.left > p.left
-                ? [
-                      [p.left + p.width, y],
-                      [c.left, y],
-                  ]
-                : [
-                      [p.left, y],
-                      [c.left + c.width, y],
-                  ];
-        }
-        const target = c ?? { left: p.left, top: finish.top, width: p.width };
-        const cx = target.left + target.width / 2;
-        if (cx === px && !between(p, p.top, target.top)) {
-            return [
-                [px, bottom],
-                [px, target.top],
-            ];
-        }
-        const below = bottom + (ROW - HEIGHT) / 2;
-        const above = target.top - (ROW - HEIGHT) / 2;
-        if (below === above) {
-            return [
-                [px, bottom],
-                [px, below],
-                [cx, below],
-                [cx, target.top],
-            ];
-        }
-        // Down the gap between the columns, beside the column the arrow goes to.
-        const gx =
-            px <= cx && cx !== px
-                ? target.left - (target.left === PAD ? PAD : GAP) / 2
-                : target.left + target.width + (target.left + target.width === width - PAD ? PAD : GAP) / 2;
-        return [
-            [px, bottom],
-            [px, below],
-            [gx, below],
-            [gx, above],
-            [cx, above],
-            [cx, target.top],
-        ];
-    };
-
-    const arrows: Arrow[] = [];
-    const arrow = (p: Box, c: Box | null, added: boolean) => {
-        const source = `${p.node.area ? 'темы' : 'узла'} «${p.node.title}»`;
-        const target =
-            c === null
-                ? 'финишу'
-                : added
-                  ? `добавленному узлу «${c.node.title}»`
-                  : `${c.node.area ? 'теме' : 'узлу'} «${c.node.title}»`;
-        arrows.push({ label: `От ${source} к ${target}`, added, ...drawn(pathOf(p, c)) });
-    };
-    const builtOn = new Set(nodes.flatMap((n) => n.after ?? []));
-    for (const n of nodes) {
-        const box = boxOf.get(n.node) as Box;
-        const after = [...new Set(n.after ?? [])];
-        for (const key of after) {
-            arrow(boxOf.get(key) as Box, box, key === n.from);
-        }
-        const from = n.from ? boxOf.get(n.from) : undefined;
-        if (from !== undefined && !after.includes(from.node.node)) {
-            arrow(from, box, true);
-        }
-    }
-    for (const n of nodes) {
-        if (!builtOn.has(n.node) && !(place.get(n.node) as Place).side) {
-            arrow(boxOf.get(n.node) as Box, null, false);
-        }
-    }
-    return { width, boxes, arrows, finish };
-}
-
 /**
- * The box and the path of an arrow through the points, the last of which it points at. Its head
- * stands a little short of the point, as the mockup's do; the box has room for the line and the
- * head on every side but the one it starts from.
+ * The rows, the links and the tracks of the route; `current` is the node of the open lesson, and
+ * `finished` says that the finish is confirmed, so that a link to it from a node known is travelled.
  */
-function drawn(path: Point[]): Omit<Arrow, 'label' | 'added'> {
-    const points = [...path];
-    const end = points.length - 1;
-    const [x0, y0] = points[end - 1] as Point;
-    const [x1, y1] = points[end] as Point;
-    points[end] = [x1 - 5 * Math.sign(x1 - x0), y1 - 5 * Math.sign(y1 - y0)];
-    const xs = points.map(([x]) => x);
-    const ys = points.map(([, y]) => y);
-    let left = Math.min(...xs) - 4;
-    let right = Math.max(...xs) + 4;
-    let top = Math.min(...ys) - 4;
-    const bottom = Math.max(...ys) + 4;
-    const [sx, sy] = points[0] as Point;
-    const [nx, ny] = points[1] as Point;
-    if (ny > sy) {
-        top = sy;
-    } else if (nx < sx) {
-        right = sx;
-    } else {
-        left = sx;
+export function tracks(nodes: RouteNode[], current: string | null = null, finished = false): Tracks {
+    const keys = new Set(nodes.map((n) => n.node));
+    const afterOf = new Map(
+        nodes.map((n) => [n.node, [...new Set((n.after ?? []).filter((key) => key !== n.node && keys.has(key)))]]),
+    );
+    // What each node builds on: its `after`, and the node it was added from, each once, each there,
+    // each before it in the order of the `after`s. gradus refuses a cycle of `after`s, not one through
+    // `from` — a node may come to build on the one added from it —, and a link against the order is
+    // not drawn: every link runs down.
+    const first = new Map(ordered(nodes, afterOf).map((n, i) => [n.node, i]));
+    const earlier = (key: string, n: RouteNode) => (first.get(key) as number) < (first.get(n.node) as number);
+    const before = new Map<string, string[]>();
+    for (const n of nodes) {
+        const after = (afterOf.get(n.node) ?? []).filter((key) => earlier(key, n));
+        const from = n.from !== undefined && keys.has(n.from) && earlier(n.from, n) ? [n.from] : [];
+        before.set(n.node, [...new Set([...after, ...from])]);
     }
-    const d = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x - left} ${y - top}`).join(' ');
-    return { left, top, width: right - left, height: bottom - top, d };
-}
+    // A node added from another, which builds on nothing else, stands beside it: it leads nowhere.
+    const beside = (n: RouteNode) => {
+        const of = before.get(n.node) ?? [];
+        return n.from !== undefined && of.length === 1 && of[0] === n.from;
+    };
 
-/** The word for a count, in its form: one, a few, many. */
-export function counted(n: number, one: string, few: string, many: string): string {
-    const tens = n % 100;
-    const units = n % 10;
-    if (tens >= 11 && tens <= 14) {
-        return `${n} ${many}`;
+    // The step of each node: the longest way to it.
+    const step = new Map<string, number>();
+    for (const n of ordered(nodes, before)) {
+        const steps = (before.get(n.node) ?? []).map((key) => step.get(key)).filter((s) => s !== undefined);
+        step.set(n.node, steps.length === 0 ? 0 : Math.max(...steps) + 1);
     }
-    if (units === 1) {
-        return `${n} ${one}`;
+    const steps: RouteNode[][] = [];
+    for (const n of nodes) {
+        const s = step.get(n.node) as number;
+        steps[s] = [...(steps[s] ?? []), n];
     }
-    return `${n} ${units >= 2 && units <= 4 ? few : many}`;
+    // The place of a node in its step, from 0 to 1; a step of one node puts it in the middle.
+    const place = new Map<string, number>();
+    const rows: RouteNode[] = [];
+    for (const nodesOfStep of steps) {
+        const mean = (n: RouteNode) => {
+            const of = (before.get(n.node) ?? []).map((key) => place.get(key) as number);
+            return of.length === 0 ? 0 : of.reduce((sum, p) => sum + p, 0) / of.length;
+        };
+        // Sorting is stable: nodes of one mean keep the order they were added in.
+        const sorted = [...(nodesOfStep ?? [])].sort((a, b) => mean(a) - mean(b));
+        sorted.forEach((n, i) => {
+            place.set(n.node, sorted.length === 1 ? 0.5 : i / (sorted.length - 1));
+        });
+        rows.push(...sorted);
+    }
+    const index = new Map(rows.map((n, i) => [n.node, i]));
+
+    // The links: to each node from what it builds on, and to the finish from each node nothing builds
+    // on but a node beside it.
+    type Pending = { from: number; to: number | null; added: boolean };
+    const pending: Pending[] = [];
+    const builtOn = new Set<string>();
+    for (const n of rows) {
+        for (const key of before.get(n.node) ?? []) {
+            if (!beside(n)) {
+                builtOn.add(key);
+            }
+            pending.push({ from: index.get(key) as number, to: index.get(n.node) as number, added: key === n.from });
+        }
+    }
+    for (const n of rows) {
+        if (!builtOn.has(n.node) && !beside(n)) {
+            pending.push({ from: index.get(n.node) as number, to: null, added: false });
+        }
+    }
+    const end = rows.length;
+    const at = (p: Pending) => p.to ?? end;
+    pending.sort((a, b) => a.from - b.from || at(a) - at(b));
+
+    // The tracks, row by row.
+    const busy: boolean[] = [];
+    const free = () => {
+        let lane = 0;
+        while (busy[lane]) {
+            lane++;
+        }
+        return lane;
+    };
+    const laneOf: number[] = [];
+    const linkLane = new Map<Pending, number>();
+    rows.forEach((_, i) => {
+        const coming = pending.filter((p) => p.to === i);
+        laneOf[i] = coming.length > 0 ? Math.min(...coming.map((p) => linkLane.get(p) as number)) : free();
+        for (const p of coming) {
+            busy[linkLane.get(p) as number] = false;
+        }
+        for (const p of pending.filter((each) => each.from === i)) {
+            const lane = busy[laneOf[i] as number] ? free() : (laneOf[i] as number);
+            busy[lane] = true;
+            linkLane.set(p, lane);
+        }
+    });
+
+    const drawn: Row[] = rows.map((node, i) => ({ node, kind: kindOf(node, current), lane: laneOf[i] as number }));
+    const links: Link[] = pending.map((p) => {
+        const source = drawn[p.from] as Row;
+        const target = p.to === null ? null : (drawn[p.to] as Row);
+        const travelled =
+            known.has(source.kind) &&
+            (target === null ? finished : known.has(target.kind) || target.kind === 'current');
+        return {
+            from: p.from,
+            to: p.to,
+            lane: linkLane.get(p) as number,
+            look: p.added ? 'added' : travelled ? 'done' : 'ahead',
+        };
+    });
+    const lanes = Math.max(0, ...drawn.map((r) => r.lane + 1), ...links.map((l) => l.lane + 1));
+    return { rows: drawn, links, lanes };
 }
 
 /**
- * The line of counts over the graph: what the learner proved, what was checked by eye — only when
- * there is any, by the owner's decision —, what they said, and what is ahead, nodes and large topics
- * apart, each node counted as it is drawn; the current node is in none, as the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
+ * What a link says to a screen reader, in the words given: from a node or a large topic, to a node,
+ * a topic, a node added from it or the finish.
+ */
+export function linkLabel(drawn: Tracks, link: Link, say: Text['graph']['link']): string {
+    const from = (drawn.rows[link.from] as Row).node;
+    const to = link.to === null ? null : (drawn.rows[link.to] as Row).node;
+    return say(
+        { title: from.title, area: from.area === true },
+        to === null ? null : { title: to.title, area: to.area === true },
+        link.look === 'added',
+    );
+}
+
+/** Below this width of its frame the graph is drawn narrow. */
+export const NARROW = 480;
+
+/**
+ * The measures of the graph at a width of its frame: the padding round the rows and the space
+ * between two tracks, narrower on a narrow frame, so that the text keeps room.
+ */
+export type Measures = { pad: number; step: number };
+
+export function measures(width: number): Measures {
+    return width < NARROW ? { pad: 16, step: 16 } : { pad: 24, step: 22 };
+}
+
+/** How far a station stands below the top of its row: the middle of the first line of the title. */
+export const STATION = 16;
+
+/** The middle of a track, from the left of the frame. */
+export function laneX(lane: number, m: Measures): number {
+    return m.pad + 12 + lane * m.step;
+}
+
+/** Where the text of the rows begins, from the left of the frame: past the last track and its station. */
+export function textLeft(lanes: number, m: Measures): number {
+    return laneX(Math.max(lanes, 1) - 1, m) + 30;
+}
+
+/**
+ * The path of each link, in the order of the links, through the tops of the rows and of the finish
+ * in the frame: down its track from its station, curving out of the track of the node it leaves and
+ * into that of the node it reaches.
+ */
+export function paths(drawn: Tracks, m: Measures, tops: number[], finish: number): string[] {
+    return drawn.links.map((link) => {
+        const source = drawn.rows[link.from] as Row;
+        const x1 = laneX(source.lane, m);
+        const y1 = (tops[link.from] ?? 0) + STATION;
+        const xe = laneX(link.lane, m);
+        const target = link.to === null ? null : (drawn.rows[link.to] as Row);
+        const x2 = target === null ? xe : laneX(target.lane, m);
+        const y2 = link.to === null ? finish : (tops[link.to] ?? 0) + STATION;
+        let d = `M ${x1} ${y1}`;
+        if (xe !== x1) {
+            d += ` C ${x1} ${y1 + 13} ${xe} ${y1 + 11} ${xe} ${y1 + 26}`;
+        }
+        d += ` L ${xe} ${xe === x2 ? y2 : y2 - 26}`;
+        if (xe !== x2) {
+            d += ` C ${xe} ${y2 - 11} ${x2} ${y2 - 13} ${x2} ${y2}`;
+        }
+        return d;
+    });
+}
+
+/**
+ * The line of counts over the graph, in the words given: what the learner proved, what was checked
+ * by eye — only when there is any, by the owner's decision —, what they said, and what is ahead,
+ * nodes and large topics apart, each node counted as it is drawn; the current node is in none, as
+ * the mockup counts it. Counts, not a percentage: the far topics are not split into nodes yet
  * (draft/mockup/README.md, "The course's page").
  */
-export function counts(nodes: RouteNode[], current: string | null = null): string {
+export function counts(nodes: RouteNode[], say: Text['graph']['counts'], current: string | null = null): string {
     const kinds = nodes.map((node) => kindOf(node, current));
-    const proven = kinds.filter((kind) => kind === 'proven').length;
-    const judged = kinds.filter((kind) => kind === 'judged').length;
-    const said = kinds.filter((kind) => kind === 'said').length;
-    const ahead = kinds.filter((kind) => kind === 'ahead' || kind === 'added').length;
-    const areas = kinds.filter((kind) => kind === 'area').length;
-    const parts = [
-        ahead > 0 ? counted(ahead, 'узел', 'узла', 'узлов') : '',
-        areas > 0 ? counted(areas, 'крупная тема', 'крупные темы', 'крупных тем') : '',
-    ].filter((part) => part !== '');
-    const eye = judged > 0 ? ` · проверено на глаз: ${judged}` : '';
-    const line = `Подтверждено делом: ${proven}${eye} · со слов: ${said}`;
-    return parts.length === 0 ? line : `${line} · впереди: ${parts.join(' и ')}`;
+    const many = (...of: Kind[]) => kinds.filter((kind) => of.includes(kind)).length;
+    return say({
+        proven: many('proven'),
+        judged: many('judged'),
+        said: many('said'),
+        ahead: many('ahead', 'added'),
+        areas: many('area'),
+    });
 }

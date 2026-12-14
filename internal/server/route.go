@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -48,10 +47,12 @@ type proposal struct {
 	Nodes []routeNode `json:"nodes"`
 }
 
-// openLesson is the open lesson, with the whole path of its folder on the learner's machine.
+// openLesson is the open lesson, with the whole path of its folder on the learner's machine, and
+// the marks of the steps of its task by the last verdict that gave them: none before one did.
 type openLesson struct {
 	lesson.Lesson
 	Path string `json:"path"`
+	Done []bool `json:"done,omitempty"`
 }
 
 // routeNode is a node of the route and what is known of the learner on it, route.Known: «proven»,
@@ -99,7 +100,7 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 	}
 	if open, ok := lessons.Open(); ok {
 		folder := course.WorkspacePath(tu.Store().Folder(id))
-		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir))}
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: lessons.Done(open.Seq)}
 	}
 	if !withFinish {
 		return out, nil
@@ -142,7 +143,7 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 // and its chat at /courses/{id}/chat. Each is the page of the build, as at /, which shows the one
 // its path names. A course with no node in its route has no page and no lesson yet: it opens its
 // chat (entry 32), wherever it is opened from; so does one whose route cannot be read.
-func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
+func routeCourse(mux *http.ServeMux, page page, tu *tutor.Tutor) {
 	mux.HandleFunc("GET /api/courses/{id}/route", func(w http.ResponseWriter, r *http.Request) {
 		got, err := routeOf(tu, r.PathValue("id"), true)
 		if err != nil {
@@ -164,7 +165,7 @@ func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 			http.Redirect(w, r, chatPath(id), http.StatusSeeOther)
 			return
 		}
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	}
 	mux.HandleFunc("GET /courses/{id}", routed)
 	mux.HandleFunc("GET /courses/{id}/lesson", routed)
@@ -173,7 +174,7 @@ func routeCourse(mux *http.ServeMux, files fs.FS, tu *tutor.Tutor) {
 			http.NotFound(w, r)
 			return
 		}
-		serveFile(w, r, files, "index.html", "text/html; charset=utf-8")
+		page(w, r)
 	})
 }
 

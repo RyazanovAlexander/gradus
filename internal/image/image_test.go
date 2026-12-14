@@ -13,6 +13,8 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 // arg is the default of an ARG of the embedded Dockerfile.
@@ -182,21 +184,46 @@ func TestEachStepOfTheDockerfileHasItsName(t *testing.T) {
 	}
 }
 
-func TestStepNamesAreReadFromTheComments(t *testing.T) {
-	good := "# about\nARG A=1\n# step: base\nFROM x\n\nUSER root\n# a comment\n# step: two\nRUN a \\\n    && b \\\n    # step: not this\n    && c\n# step: three\ncopy a b\nENV X=1\n"
-	names, err := stepNames([]byte(good))
-	if err != nil || !slices.Equal(names, []string{"base", "two", "three"}) {
-		t.Errorf("the names are %q, %v", names, err)
+func TestEachStepOfTheDockerfileLiesOnItsLayer(t *testing.T) {
+	steps, err := LayeredSteps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := make([]string, len(steps))
+	for i, step := range steps {
+		layers[i] = step.Layer
+	}
+	want := []string{"ide", "system", "toolchain", "toolchain", "tools", "tools", "ide", "system"}
+	if !slices.Equal(layers, want) {
+		t.Errorf("the layers are %q, want %q", layers, want)
+	}
+}
+
+func TestStepsAreReadFromTheComments(t *testing.T) {
+	good := "# about\nARG A=1\n# step: base\n# layer: system\nFROM x\n\nUSER root\n# a comment\n# step: two\n# layer:  ide \nRUN a \\\n    && b \\\n    # step: not this\n    # layer: nor this\n\n    copy c\n# step: three\n# layer: tools\ncopy a b\nENV X=1\n"
+	steps, err := layeredSteps([]byte(good))
+	want := []LayeredStep{{"base", "system"}, {"two", "ide"}, {"three", "tools"}}
+	if err != nil || !slices.Equal(steps, want) {
+		t.Errorf("the steps are %q, %v", steps, err)
 	}
 	for _, bad := range []string{
 		"FROM x\n",
-		"# step: a\n# step: b\nFROM x\n",
-		"# step: a\nFROM x\n# step: b\n",
-		"# step:\nFROM x\n",
-		"# step: a\nFROM x\nWORKDIR /w\n",
+		"# step: a\n# layer: ide\n# step: b\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\n# step: b\n# layer: ide\n",
+		"# step:\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\nWORKDIR /w\n",
+		// A name with no layer right under it, of another id, or two; a layer under no name.
+		"# step: a\nFROM x\n",
+		"# step: a\n\n# layer: ide\nFROM x\n",
+		"# step: a\n# layer: kernel\nFROM x\n",
+		"# step: a\n# layer:\nFROM x\n",
+		"# step: a\n# layer: ide\n# layer: tools\nFROM x\n",
+		"# layer: ide\n# step: a\nFROM x\n",
+		"# step: a\n# layer: ide\nFROM x\n# layer: tools\nRUN b\n",
+		"# step: a\n",
 	} {
-		if names, err := stepNames([]byte(bad)); err == nil {
-			t.Errorf("%q gives %q", bad, names)
+		if steps, err := layeredSteps([]byte(bad)); err == nil {
+			t.Errorf("%q gives %q", bad, steps)
 		}
 	}
 }
@@ -349,5 +376,43 @@ func TestOnlyAFileAtTheRootOfTheContextIsRead(t *testing.T) {
 	}
 	if _, err := readFile("Dockerfile"); err != nil {
 		t.Errorf("the Dockerfile was not read: %v", err)
+	}
+}
+
+func TestEachStepHasItsNameInEnglish(t *testing.T) {
+	names, err := StepNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cyrillic := regexp.MustCompile(`\p{Cyrillic}`)
+	var english []string
+	for _, name := range names {
+		got := StepIn(name, language.English)
+		if cyrillic.MatchString(got) {
+			t.Errorf("the step %q has no name in English: a version raised, its name in englishSteps not", name)
+		}
+		if StepIn(name, language.Russian) != name {
+			t.Errorf("the step %q is %q in Russian", name, StepIn(name, language.Russian))
+		}
+		english = append(english, got)
+	}
+	// A name in englishSteps of no step is one the Dockerfile renamed.
+	for name := range englishSteps {
+		if !slices.Contains(names, name) {
+			t.Errorf("englishSteps names %q, which no step of the Dockerfile is", name)
+		}
+	}
+	want := []string{
+		"code-server 4.149.1",
+		"No Copilot, sudo or fixuid",
+		"gcc " + upstream(arg(t, "GCC_VERSION")) + " and libc6-dev " + upstream(arg(t, "LIBC6_DEV_VERSION")),
+		"Go " + arg(t, "GO_VERSION"),
+		"gopls " + arg(t, "GOPLS_VERSION"),
+		"Go extension " + arg(t, "GOLANG_GO_VERSION"),
+		"code-server settings",
+		"The learner's user",
+	}
+	if !slices.Equal(english, want) {
+		t.Errorf("the steps in English are %q, want %q", english, want)
 	}
 }

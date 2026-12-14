@@ -9,6 +9,7 @@ import {
     parseExceptions,
     parseExpression,
     parseGoReport,
+    parseTexts,
     renderNotice,
     satisfies,
     shippedPackages,
@@ -117,6 +118,27 @@ describe('parseExceptions', () => {
 
     it('rejects an exception that is not an object', () => {
         expect(() => parseExceptions({ exceptions: ['a'] })).toThrow('exception 1 has no "name"');
+    });
+});
+
+describe('parseTexts', () => {
+    const text = { name: 'a', version: '1.0.0', license: 'MIT', file: 'texts/a.txt', reason: 'it ships none' };
+
+    it('reads the texts, each with a name, a version, a license, a file and a reason', () => {
+        expect(parseTexts({ exceptions: [], texts: [text] })).toEqual([text]);
+        expect(parseTexts({ exceptions: [] })).toEqual([]);
+        expect(parseTexts(null)).toEqual([]);
+    });
+
+    it('rejects a list "texts" that is not a list', () => {
+        expect(() => parseTexts({ texts: {} })).toThrow('licenses.json: its "texts" is not a list');
+    });
+
+    it.each(['name', 'version', 'license', 'file', 'reason'])('rejects a text with no %s', (field) => {
+        expect(() => parseTexts({ texts: [text, { ...text, [field]: ' ' }] })).toThrow(
+            `licenses.json: text 2 has no "${field}"`,
+        );
+        expect(() => parseTexts({ texts: ['a'] })).toThrow('text 1 has no "name"');
     });
 });
 

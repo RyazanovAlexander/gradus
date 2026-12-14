@@ -82,7 +82,7 @@
     border: 0;
     border-radius: 24px;
     background: var(--accent);
-    color: var(--page);
+    color: var(--on-accent);
     cursor: pointer;
 }
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -26,6 +27,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
@@ -118,7 +120,9 @@ func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.D
 		t.Fatal(err)
 	}
 	g := &gradus{addr: listener.Addr().String(), store: store, manager: manager, stop: cancel, served: make(chan error, 1)}
-	go func() { g.served <- server.Serve(ctx, listener, tu, images, manager) }()
+	go func() {
+		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
+	}()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-g.served; err != nil {
@@ -528,5 +532,86 @@ func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
 	}
 	if exists(t, name) {
 		t.Error("the container is there after its grace with no page open and no command running")
+	}
+}
+
+// windowScript is a window of the IDE as the CLI of code-server sees it: a socket in /tmp, of the
+// name an extension host gives its own, that takes what the CLI sends and writes it down.
+const windowScript = `const fs = require("fs");
+require("http").createServer((q, s) => {
+	let body = "";
+	q.on("data", (d) => (body += d));
+	q.on("end", () => {
+		fs.writeFileSync("/tmp/shown.json", body);
+		s.writeHead(200, { "Content-Type": "application/json" });
+		s.end("null");
+	});
+}).listen("/tmp/vscode-ipc-test.sock");`
+
+// TestAFileIsShownThroughTheCLIOfCodeServer: gradus shows a file of the lesson through the CLI of
+// code-server in the course's container, as the learner's own terminal would open it — no browser
+// loads the IDE here, so a window of the test's own takes what the CLI sends: an open of the file in
+// /workspace, in the window that is there. A folder, which the CLI would open as the window's
+// workspace, is refused by gradus, and by the script in the container too.
+func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
+	uid, gid := os.Getuid(), os.Getgid()
+	images := builtImage(t, context.Background(), uid, gid)
+	g := startGradus(t, images, uid, gid, 2*time.Second)
+	created, err := g.store.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.ID
+	name := container.Name(uid, id)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
+	work := course.WorkspacePath(g.store.Folder(id))
+	if err := os.MkdirAll(filepath.Join(work, "lesson"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "lesson", "NOTES.md"), []byte("# Notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defer g.page(t, id)()
+	if response := g.request(t, http.MethodPost, "/api/courses/"+id+"/show", `{"path":"lesson/NOTES.md"}`, nil); response.StatusCode != http.StatusConflict {
+		t.Errorf("a show with no container is %d, want 409", response.StatusCode)
+	}
+	if response := g.request(t, http.MethodPost, "/api/courses/"+id+"/ide", `{}`, nil); response.StatusCode != http.StatusAccepted {
+		t.Fatalf("the start is %d", response.StatusCode)
+	}
+	g.until(t, id, container.Running, 2*time.Minute)
+
+	cmd, err := cli.Command(context.Background(), nil, "exec", "--detach", "--user", strconv.Itoa(uid)+":"+strconv.Itoa(gid), name,
+		"/usr/lib/code-server/lib/node", "-e", windowScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the window: %v\n%s", err, out)
+	}
+	inside(t, name, "for i in $(seq 50); do [ -S /tmp/vscode-ipc-test.sock ] && exit 0; sleep 0.1; done; exit 1")
+
+	if response := g.request(t, http.MethodPost, "/api/courses/"+id+"/show", `{"path":"lesson"}`, nil); response.StatusCode != http.StatusBadRequest {
+		t.Errorf("a show of a folder is %d, want 400", response.StatusCode)
+	}
+	if _, err := g.manager.Show(context.Background(), id, "lesson"); !errors.Is(err, container.ErrNotFile) {
+		t.Errorf("a folder past gradus's check: %v", err)
+	}
+	response := g.request(t, http.MethodPost, "/api/courses/"+id+"/show", `{"path":"lesson/NOTES.md"}`, nil)
+	var shown map[string]string
+	if err := json.NewDecoder(response.Body).Decode(&shown); err != nil || response.StatusCode != http.StatusOK || shown["area"] != container.AreaIDE {
+		t.Fatalf("the show is %d, %v, %v", response.StatusCode, shown, err)
+	}
+	var sent struct {
+		Type             string   `json:"type"`
+		FileURIs         []string `json:"fileURIs"`
+		FolderURIs       []string `json:"folderURIs"`
+		ForceReuseWindow bool     `json:"forceReuseWindow"`
+	}
+	if err := json.Unmarshal([]byte(inside(t, name, "cat /tmp/shown.json")), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Type != "open" || len(sent.FileURIs) != 1 || !strings.HasSuffix(sent.FileURIs[0], "/workspace/lesson/NOTES.md") ||
+		len(sent.FolderURIs) != 0 || !sent.ForceReuseWindow {
+		t.Errorf("the CLI sent %+v", sent)
 	}
 }

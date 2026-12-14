@@ -66,7 +66,8 @@ func SayAsked() string {
 // description is what the tool is for, as the model is given it: what a lesson is and what gradus
 // does with it, nothing of what to teach.
 const description = "Open a lesson on a node of the course's route. The learner sees its card in the chat: title " +
-	"names the task in a line, theory and task are text, drawn as your words are. The node becomes the current " +
+	"names the task in a line, theory and task are text, drawn as your words are. steps, if you give them, are the " +
+	"task's steps in their order, each a thing the learner does, drawn as a list the verdict marks. The node becomes the current " +
 	"one. dir is the lesson's folder, counted from the course's workspace, named by you: gradus makes it, new, and " +
 	"the learner works in it in the IDE beside the chat; write the files of the task into it with write_file, one call " +
 	"each. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
@@ -97,23 +98,26 @@ var compactSchema = func() json.RawMessage {
 
 // Lesson is a lesson opened: the seq of the call of the tool that opened it — 0 for one the call
 // under way opened, whose entry is not read —, the node it is on, the line that names its task, its
-// folder, relative to the workspace, with slashes, and its theory and task.
+// folder, relative to the workspace, with slashes, its theory and task, and the steps of its task,
+// none when the model gave none.
 type Lesson struct {
-	Seq    int64  `json:"seq"`
-	Node   string `json:"node"`
-	Title  string `json:"title"`
-	Dir    string `json:"dir"`
-	Theory string `json:"theory"`
-	Task   string `json:"task"`
+	Seq    int64    `json:"seq"`
+	Node   string   `json:"node"`
+	Title  string   `json:"title"`
+	Dir    string   `json:"dir"`
+	Theory string   `json:"theory"`
+	Task   string   `json:"task"`
+	Steps  []string `json:"steps,omitempty"`
 }
 
 // input is the input of the tool.
 type input struct {
-	Node   string `json:"node"`
-	Title  string `json:"title"`
-	Dir    string `json:"dir"`
-	Theory string `json:"theory"`
-	Task   string `json:"task"`
+	Node   string   `json:"node"`
+	Title  string   `json:"title"`
+	Dir    string   `json:"dir"`
+	Theory string   `json:"theory"`
+	Task   string   `json:"task"`
+	Steps  []string `json:"steps"`
 }
 
 // read checks the input against the schema and reads it.
@@ -137,13 +141,15 @@ const (
 )
 
 // Opened is a lesson of the journal with its history: the verdicts on it, in order, each with the
-// time of its result's entry, and how it was closed — empty while it is open. removed says that a
+// time of its result's entry, the marks of the steps of its task by the last verdict that gave them
+// — none before one did —, and how it was closed — empty while it is open. removed says that a
 // change of the route removed its node while nothing else had closed it: the lesson is closed so
 // once nothing else closes it before the next lesson is opened, or the journal ends, as the
 // projection, which knows the route as the journal leaves it alone, keeps it.
 type Opened struct {
 	Lesson
 	Verdicts []route.Verdict
+	Done     []bool
 	Closed   string
 	removed  bool
 }
@@ -182,7 +188,7 @@ type Lessons struct {
 // that removes a lesson's node, closes the lesson in its history, whichever of the two results comes
 // first.
 func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
-	l := &reading{Lessons: &Lessons{graph: graph}, removed: map[string]bool{}, pending: map[string][]route.Verdict{}}
+	l := &reading{Lessons: &Lessons{graph: graph}, removed: map[string]bool{}, pending: map[string][]given{}}
 	calls := map[int64]widget.ToolCall{}
 	for _, entry := range entries {
 		switch entry.Type {
@@ -229,7 +235,7 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 type reading struct {
 	*Lessons
 	removed map[string]bool
-	pending map[string][]route.Verdict
+	pending map[string][]given
 }
 
 // replay applies the call of a tool numbered seq, whose result, text, did not fail and was written
@@ -242,7 +248,7 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 		if err != nil {
 			return
 		}
-		lesson := Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task}
+		lesson := Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task, Steps: in.Steps}
 		opened := Opened{Lesson: lesson, removed: l.removed[in.Node]}
 		i := len(l.history)
 		if l.last == nil || seq > l.last.Seq {
@@ -260,8 +266,8 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 			i, _ = slices.BinarySearchFunc(l.history, seq, func(o Opened, seq int64) int { return cmp.Compare(o.Seq, seq) })
 			l.history = slices.Insert(l.history, i, opened)
 		}
-		for _, v := range l.pending[lesson.Dir] {
-			l.verdict(i, v)
+		for _, g := range l.pending[lesson.Dir] {
+			l.verdict(i, g)
 		}
 		delete(l.pending, lesson.Dir)
 	case VerdictName:
@@ -269,17 +275,17 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 		if err != nil {
 			return
 		}
-		v := markOf(in)
-		v.At = at
+		g := given{Verdict: markOf(in), steps: in.Steps}
+		g.At = at
 		dir, named := VerdictFolder(text)
 		switch {
 		case !named && l.last != nil && !l.closed:
-			l.verdict(len(l.history)-1, v)
+			l.verdict(len(l.history)-1, g)
 		case named:
 			if i := l.lessonIn(dir); i >= 0 {
-				l.verdict(i, v)
+				l.verdict(i, g)
 			} else {
-				l.pending[dir] = append(l.pending[dir], v)
+				l.pending[dir] = append(l.pending[dir], g)
 			}
 		}
 	case route.Name:
@@ -307,12 +313,25 @@ func (l *reading) lessonIn(dir string) int {
 	return -1
 }
 
-// verdict keeps the verdict in the history of the lesson numbered i. A verdict that the solution is
-// right closed the lesson when it was given, before the next lesson was opened or a change of the
-// route closed it, whichever result the journal holds first.
-func (l *reading) verdict(i int, v route.Verdict) {
+// given is a verdict as its call gave it: the verdict, and the marks of the steps of the lesson's
+// task, none when the call gave none.
+type given struct {
+	route.Verdict
+	steps []bool
+}
+
+// verdict keeps the verdict in the history of the lesson numbered i, and its marks of the steps
+// when there is one for each step of the lesson's task: the tool refuses others, so a call that
+// gives another number is not of this gradus. A verdict that the solution is right closed the
+// lesson when it was given, before the next lesson was opened or a change of the route closed it,
+// whichever result the journal holds first.
+func (l *reading) verdict(i int, g given) {
 	h := &l.history[i]
+	v := g.Verdict
 	h.Verdicts = append(h.Verdicts, v)
+	if len(g.steps) > 0 && len(g.steps) == len(h.Steps) {
+		h.Done = g.steps
+	}
 	if !v.Passed {
 		return
 	}
@@ -350,6 +369,8 @@ func (l *Lessons) All() []Opened {
 	out := make([]Opened, len(l.history))
 	for i, h := range l.history {
 		h.Verdicts = slices.Clone(h.Verdicts)
+		h.Steps = slices.Clone(h.Steps)
+		h.Done = slices.Clone(h.Done)
 		if h.Closed == "" && h.removed {
 			h.Closed = ClosedRoute
 		}
@@ -357,6 +378,20 @@ func (l *Lessons) All() []Opened {
 	}
 	slices.SortStableFunc(out, func(a, b Opened) int { return cmp.Compare(a.Seq, b.Seq) })
 	return out
+}
+
+// Done are the marks of the steps of the task of the lesson opened by the call of the tool numbered
+// seq, one each, by the last verdict on it that gave them: none before one did, or for a lesson of
+// no steps, or one the journal Read read does not hold.
+func (l *Lessons) Done(seq int64) []bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, h := range l.history {
+		if h.Seq == seq {
+			return slices.Clone(h.Done)
+		}
+	}
+	return nil
 }
 
 func decode(entry journal.Entry, data any) error {
@@ -480,7 +515,7 @@ func (l *Lessons) start(workspaceDir string, raw json.RawMessage) (Lesson, error
 		if err != nil {
 			return err
 		}
-		lesson = Lesson{Node: in.Node, Title: in.Title, Dir: made, Theory: in.Theory, Task: in.Task}
+		lesson = Lesson{Node: in.Node, Title: in.Title, Dir: made, Theory: in.Theory, Task: in.Task, Steps: in.Steps}
 		l.open(lesson)
 		return nil
 	})

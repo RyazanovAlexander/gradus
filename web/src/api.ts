@@ -3,10 +3,13 @@
 // the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
 // finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
 // and build the image of its container (entry 35), and to watch what happens in one; and to read
-// the kits built into gradus and the state of the image of the courses' containers (entry 36). The server
+// the kits built into gradus and the state of the image of the courses' containers (entry 36); and to
+// read and change the learner's settings, what the model is called through (entry 27). The server
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
+import { type Language, languages } from './language';
+import { type Theme, themes } from './theme';
 import type { Answer, GoalInput } from './widget';
 
 /** A course as the server gives it: its id, the name of its folder, its name, and when it was created. */
@@ -118,18 +121,32 @@ export type KitTile = { id: string; name: string; purpose: string };
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
 
 /**
- * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the names of the
- * steps of its image in order, the commands the tutor may run and their limit of time, in seconds.
+ * The layers of the diagram of a kit's environment a step of its image lies on (DECISIONS.md, entry
+ * 36), from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+ */
+export const kitLayers = ['system', 'toolchain', 'tools', 'ide'] as const;
+
+export type KitLayer = (typeof kitLayers)[number];
+
+/** A step of a kit's image: its name, the version among it, and the layer it lies on. */
+export type KitStep = { name: string; layer: KitLayer };
+
+/**
+ * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the steps of its
+ * image in order, the commands the tutor may run and their limit of time, in seconds.
  */
 export type Kit = KitTile & {
     description: string;
-    steps: string[];
+    steps: KitStep[];
     commands: KitCommand[];
     limitSeconds: number;
 };
 
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
+
+/** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
+export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
 
 /** Reads the kits built into gradus, in the order the server gives them. */
 export async function listKits(): Promise<KitTile[]> {
@@ -171,11 +188,20 @@ function isKit(value: unknown): value is Kit {
     const { description, steps, commands, limitSeconds } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
-        isStrings(steps) &&
+        Array.isArray(steps) &&
+        steps.every(isKitStep) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
         typeof limitSeconds === 'number'
     );
+}
+
+function isKitStep(value: unknown): value is KitStep {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { name, layer } = value as Record<string, unknown>;
+    return typeof name === 'string' && kitLayers.some((known) => known === layer);
 }
 
 function isKitCommand(value: unknown): value is KitCommand {
@@ -212,8 +238,9 @@ export type RouteNode = {
 
 /**
  * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
- * node, the line that names its task, its folder in the workspace, its theory and task, and the
- * whole path of its folder on the learner's machine.
+ * node, the line that names its task, its folder in the workspace, its theory and task, the steps
+ * of its task if it has them, the whole path of its folder on the learner's machine, and the marks
+ * of its steps by the last verdict that gave them, none before one did.
  */
 export type OpenLesson = {
     seq: number;
@@ -222,7 +249,9 @@ export type OpenLesson = {
     dir: string;
     theory: string;
     task: string;
+    steps?: string[];
     path: string;
+    done?: boolean[];
 };
 
 /**
@@ -308,8 +337,13 @@ function isLesson(value: unknown): value is OpenLesson {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { seq, node, title, dir, theory, task, path } = value as Record<string, unknown>;
-    return typeof seq === 'number' && [node, title, dir, theory, task, path].every((text) => typeof text === 'string');
+    const { seq, node, title, dir, theory, task, path, steps, done } = value as Record<string, unknown>;
+    return (
+        typeof seq === 'number' &&
+        [node, title, dir, theory, task, path].every((text) => typeof text === 'string') &&
+        (steps === undefined || (Array.isArray(steps) && steps.every((step) => typeof step === 'string'))) &&
+        (done === undefined || (Array.isArray(done) && done.every((mark) => typeof mark === 'boolean')))
+    );
 }
 
 /**
@@ -391,6 +425,53 @@ export async function getEnvironment(): Promise<IDEState> {
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isIDEState(body)) {
         return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+/**
+ * Reads the paths of the course's workspace that its environment shows (DECISIONS.md, entry 35, the
+ * paths of the lesson's files): counted from the workspace, with slashes — the files, while the
+ * environment shows no folder.
+ */
+export async function getPaths(id: string): Promise<string[]> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/paths`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && typeof body === 'object' && body !== null && 'paths' in body && isStrings(body.paths)) {
+        return body.paths;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new CourseNotFound(said || 'there is no such course');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+/** A path not shown since the course's environment does not run: its state, which the page shows. */
+export class NotShown extends Error {
+    constructor(readonly state: IDEState) {
+        super(`the course's environment is ${state.state}`);
+    }
+}
+
+/**
+ * Shows the path of the course's workspace in the course's environment, and gives the area of the
+ * lesson's page that shows it — the IDE. While the environment does not run it throws NotShown with
+ * its state, and the page asks again once it runs.
+ */
+export async function showPath(id: string, path: string): Promise<string> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/show`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path }),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && typeof body === 'object' && body !== null && 'area' in body && typeof body.area === 'string') {
+        return body.area;
+    }
+    if (response.status === 409 && isIDEState(body)) {
+        throw new NotShown(body);
     }
     const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
     throw new ServerError(response.status, said || `the server answered ${response.status}`);
@@ -655,5 +736,108 @@ function isQuota(value: Record<string, unknown>): value is Quota {
                 (resetsAt === undefined || typeof resetsAt === 'string')
             );
         })
+    );
+}
+
+/** The providers the model may be called through (DECISIONS.md, entry 27), by gradus's names of them. */
+export const providers = ['claude-code', 'codex', 'openai', 'anthropic'] as const;
+
+/** A provider the model may be called through. */
+export type ProviderName = (typeof providers)[number];
+
+/** What the model is called through: the provider, its model and, for an API, its base URL; "" for none. */
+export type Choice = { provider: ProviderName; model: string; baseURL: string };
+
+/**
+ * The settings as the server gives them: the choice, whether the environment gives an API a key, and
+ * the language and the theme of the interface.
+ */
+export type Settings = Choice & { key: boolean; language: Language; theme: Theme };
+
+/** The server refused a choice that cannot be called: what it said, and the field to blame. */
+export class ChoiceRefused extends Error {
+    constructor(
+        message: string,
+        readonly field: string,
+    ) {
+        super(message);
+    }
+}
+
+/** Reads the learner's settings. */
+export async function getSettings(): Promise<Settings> {
+    return settingsOf(await fetch('/api/settings'));
+}
+
+/**
+ * Makes the choice the learner's settings: the server writes it and calls the model through it from
+ * the next call on, and gives the settings back. A choice that cannot be called is refused with
+ * ChoiceRefused.
+ */
+export async function saveSettings(choice: Choice): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(choice),
+        }),
+    );
+}
+
+/**
+ * Makes the language the one of the interface: the server writes it into the settings and gives
+ * the pages and its own words in it from then on, and gives the settings back.
+ */
+export async function saveLanguage(language: Language): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings/language', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language }),
+        }),
+    );
+}
+
+/**
+ * Makes the theme the one of the interface: the server writes it into the settings, gives the pages
+ * in it from then on and writes it into the IDE of every course whose container runs, and gives the
+ * settings back.
+ */
+export async function saveTheme(theme: Theme): Promise<Settings> {
+    return settingsOf(
+        await fetch('/api/settings/theme', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ theme }),
+        }),
+    );
+}
+
+async function settingsOf(response: Response): Promise<Settings> {
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isSettings(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    const field = typeof body === 'object' && body !== null && 'field' in body ? String(body.field) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 400 && field !== '') {
+        throw new ChoiceRefused(message, field);
+    }
+    throw new ServerError(response.status, message);
+}
+
+function isSettings(value: unknown): value is Settings {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { provider, model, baseURL, key, language, theme } = value as Record<string, unknown>;
+    return (
+        providers.some((known) => known === provider) &&
+        typeof model === 'string' &&
+        typeof baseURL === 'string' &&
+        typeof key === 'boolean' &&
+        languages.some((known) => known === language) &&
+        themes.some((known) => known === theme)
     );
 }

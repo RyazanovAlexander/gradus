@@ -59,7 +59,7 @@ type (
 // Each stream is a page of the course that is open, which keeps the course's container: once none
 // has been for its grace, the container stops (container.Manager.Hold). The stream outlives the
 // write timeout of the server: each write sets its own deadline.
-func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
+func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, lang func() string) {
 	var after int64
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		var err error
@@ -84,7 +84,7 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	}
 	id := r.PathValue("id")
 	defer ide.Hold(id)()
-	ideStates, stopIDE := watchIDE(r.Context(), ide, id)
+	ideStates, stopIDE := watchIDE(r.Context(), ide, id, lang)
 	defer stopIDE()
 	for _, event := range watch.Backlog {
 		if stream.event(event) != nil {

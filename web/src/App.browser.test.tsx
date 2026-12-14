@@ -49,7 +49,7 @@ describe('App in the browser', () => {
         expect(screen.getByRole('textbox', { name: 'Сообщение тьютору' }).checkVisibility()).toBe(true);
     });
 
-    it('opens the lesson of the course at its path, beside the rail', async () => {
+    it('opens the lesson of the course at its path, with no rail beside it', async () => {
         const course = { id: '2026-12-08-153012-k7f2', name: 'Go с нуля', created: '2026-12-08T15:30:12+03:00' };
         vi.stubGlobal(
             'fetch',
@@ -74,7 +74,9 @@ describe('App in the browser', () => {
         expect(screen.getByRole('link', { name: 'К странице курса' }).getAttribute('href')).toBe(
             `/courses/${course.id}`,
         );
-        expect(screen.getByRole('complementary', { name: 'Чат с тьютором' })).not.toBeNull();
+        expect(screen.getByRole('complementary', { name: 'Панель урока' })).not.toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Разделы' })).toBeNull();
+        expect(screen.getByRole('main').getBoundingClientRect().left).toBe(0);
     });
 
     it('makes the chat of another course anew, with nothing of the one before', async () => {

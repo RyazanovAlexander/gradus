@@ -28,16 +28,17 @@ type Environment interface {
 var minInterval = 250 * time.Millisecond
 
 // routeEnvironment adds what the interface asks of the course's environment, which is one for the
-// machine, not one for each course: its state, its build, and the stream of its state.
-func routeEnvironment(mux *http.ServeMux, env Environment) {
+// machine, not one for each course: its state, its build, and the stream of its state, the name of
+// its step in the language of the interface, lang.
+func routeEnvironment(mux *http.ServeMux, env Environment, lang func() string) {
 	mux.HandleFunc("GET /api/environment", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, env.State(r.Context()))
+		writeJSON(w, http.StatusOK, stateIn(env.State(r.Context()), lang()))
 	})
 	mux.HandleFunc("POST /api/environment/build", func(w http.ResponseWriter, r *http.Request) {
-		buildEnvironment(w, r, env)
+		buildEnvironment(w, r, env, lang())
 	})
 	mux.HandleFunc("GET /api/environment/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEnvironment(w, r, env)
+		streamEnvironment(w, r, env, lang)
 	})
 }
 
@@ -47,12 +48,12 @@ func routeEnvironment(mux *http.ServeMux, env Environment) {
 // missing or refusing, or with no build on this system. The body is JSON though it says nothing, as
 // for the request of the next lesson (askLesson): a page of another site cannot send JSON without a
 // preflight. The build goes on whatever happens to the page; it ends when gradus stops.
-func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment) {
+func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, lang string) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
 		return
 	}
-	state := env.Build(r.Context())
+	state := stateIn(env.Build(r.Context()), lang)
 	switch state.State {
 	case image.Building:
 		writeJSON(w, http.StatusAccepted, state)
@@ -68,7 +69,7 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment) {
 // comes, then again each time the build changes it — its step, a line of its output, its end —, at
 // most once in minInterval, the last state always sent. A comment every heartbeat keeps the
 // connection open, as the stream of a course's events does.
-func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment) {
+func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, lang func() string) {
 	changed, stop := env.Watch()
 	defer stop()
 	stream := &eventStream{w: w, rc: http.NewResponseController(w)}
@@ -78,7 +79,7 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment) 
 		return
 	}
 	send := func() error {
-		if err := stream.send("state", "", env.State(r.Context())); err != nil {
+		if err := stream.send("state", "", stateIn(env.State(r.Context()), lang())); err != nil {
 			return err
 		}
 		return stream.flush()
@@ -119,4 +120,14 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment) 
 			return
 		}
 	}
+}
+
+// stateIn is the state with the name of its step in the language of the interface.
+func stateIn(state image.State, lang string) image.State {
+	if state.Step != nil {
+		step := *state.Step
+		step.Name = image.StepIn(step.Name, lang)
+		state.Step = &step
+	}
+	return state
 }

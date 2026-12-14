@@ -12,6 +12,8 @@ import { Chat, type LessonAct, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
 import { Frame } from './Frame';
+import { texts } from './i18n';
+import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -207,19 +209,22 @@ describe('Chat in the browser', () => {
         ]);
         expect(bubble.getBoundingClientRect().right).toBeCloseTo(main.getBoundingClientRect().right - 24, 0);
         expect(tutor.getBoundingClientRect().left).toBeCloseTo(main.getBoundingClientRect().left + 24, 0);
-        expect(getComputedStyle(tutor).whiteSpace).toBe('pre-wrap');
+        expect(tutor.closest('.chat-tutor')?.className).toBe('md chat-tutor');
         expect(bubble.compareDocumentPosition(tutor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(s.watch).toHaveBeenCalledWith(course.id, expect.any(Function));
     });
 
-    it('keeps the line breaks of the tutor’s text, and draws no markup of it', async () => {
+    it('draws the tutor’s text by its Markdown, its HTML as text, and the learner’s as text', async () => {
         const s = await opened();
-        const text = 'Первая строка\n<b>вторая</b> строка';
+        const text = 'Начните с **list**: `go tool pprof`.\n\n- один\n- два\n\n<b>вторая</b> строка';
         await s.entries(answered[0], answered[1], entry(3, 'call.message', { call: 2, text }, 'model'));
-        const tutor = screen.getByText(/Первая строка/);
-        expect(tutor.textContent).toBe(text);
+        const tutor = screen.getByText(/Начните с/).closest('.chat-tutor') as HTMLElement;
+        expect(tutor.querySelector('strong')?.textContent).toBe('list');
+        expect(tutor.querySelector('code')?.textContent).toBe('go tool pprof');
+        expect([...tutor.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['один', 'два']);
         expect(tutor.querySelector('b')).toBeNull();
-        expect(tutor.getBoundingClientRect().height).toBe(44);
+        expect(tutor.textContent).toContain('<b>вторая</b> строка');
+        expect(screen.getByText(request).querySelector('strong, code')).toBeNull();
     });
 
     it('shows the message the model writes as it is written, and the message once written', async () => {
@@ -322,7 +327,7 @@ describe('Chat in the browser', () => {
                 answered[1],
                 entry(3, 'call.ended', { call: 2, outcome, detail: 'what the provider said' }),
             );
-            const line = screen.getByText(advice(outcome));
+            const line = screen.getByText(advice(outcome, texts.ru.conversation));
             expect(line.checkVisibility()).toBe(true);
             expect(getComputedStyle(line).color).toBe('rgb(163, 171, 182)');
             const detail = screen.getByText('what the provider said');
@@ -336,7 +341,7 @@ describe('Chat in the browser', () => {
     it('draws no detail where the provider said nothing', async () => {
         const s = await opened();
         await s.entries(answered[0], answered[1], entry(3, 'call.ended', { call: 2, outcome: 'timeout' }));
-        const line = screen.getByText(advice('timeout'));
+        const line = screen.getByText(advice('timeout', texts.ru.conversation));
         expect(line.parentElement?.childElementCount).toBe(1);
     });
 
@@ -720,10 +725,15 @@ describe('Chat and the lessons', () => {
         expect(getComputedStyle(mark).color).toBe('rgb(242, 184, 102)');
         expect(getComputedStyle(mark).fontSize).toBe('13px');
         expect(within(card).getByRole('heading', { level: 2, name: 'Модель памяти и гонки данных' })).not.toBeNull();
-        expect(card.textContent).toContain(`Теория. ${lesson.theory}`);
-        expect(card.textContent).toContain(`Задача. ${lesson.task}`);
+        expect(card.textContent).toContain(`Теория${lesson.theory}`);
+        expect(card.textContent).toContain(`Задача${lesson.task}`);
+        const label = within(card).getByText('Теория');
+        expect([getComputedStyle(label).fontSize, getComputedStyle(label).color]).toEqual([
+            '13px',
+            'rgb(163, 171, 182)',
+        ]);
         const theory = within(card).getByText(/^Гонка данных/);
-        expect(getComputedStyle(theory).whiteSpace).toBe('pre-wrap');
+        expect(theory.closest('.md')).not.toBeNull();
         const look = getComputedStyle(card);
         expect([look.paddingTop, look.rowGap, look.borderTopLeftRadius, look.backgroundColor]).toEqual([
             '16px',
@@ -1041,5 +1051,73 @@ describe('Chat, the route and a lesson in one call', () => {
         expect(screen.queryByRole('link', { name: 'Маршрут' })).toBeNull();
         await s.entries(entry(9, 'call.ended', { call: 6, outcome: 'answered' }));
         await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}`));
+    });
+});
+
+describe('Chat in English', () => {
+    it('is drawn in English on a page given in English: the field, the cards of the tutor and its advice', async () => {
+        inEnglish();
+        const s = stream();
+        const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Т.', task: 'З.' };
+        const route: Route = {
+            ...noRoute,
+            nodes: [{ node: 'memory', title: 'Модель памяти' }],
+            lesson: { seq: 13, ...lesson, path: '/home/l/workspace/lessons/01' },
+            begun: true,
+            proposals: [{ tool: 21, nodes: [{ node: 'memory', title: 'Модель памяти', known: 'said' }] }],
+        };
+        renderChat({ watch: s.watch, readRoute: async () => route });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        const tool = (seq: number, call: number, name: string, input: unknown): Entry[] => [
+            entry(seq, 'call.tool', { call, name, input }, 'model'),
+            entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),
+        ];
+        const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+        await s.entries(
+            ...answered,
+            entry(5, 'message', { text: 'Начнём' }, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            ...tool(7, 6, 'ask_scale', { title: 'Шкала', steps: ['мало', 'много'], topics: ['Каналы'] }),
+            ...tool(9, 6, 'ask_choice', { title: 'Выбор', options: ['А', 'Б'], multiple: true }),
+            ...tool(11, 6, 'draft_goal', goal),
+            ...tool(13, 6, 'start_lesson', lesson),
+            entry(
+                15,
+                'call.tool',
+                { call: 6, name: 'run', input: { command: ['go', 'vet'], dir: 'lessons/01' } },
+                'model',
+            ),
+            entry(16, 'call.result', {
+                call: 6,
+                tool: 15,
+                text: 'Run run-0a: go vet exited with code 1, with no output.',
+                failed: false,
+            }),
+            entry(
+                17,
+                'call.tool',
+                { call: 6, name: 'give_verdict', input: { passed: false, runs: ['run-0a'] } },
+                'model',
+            ),
+            entry(18, 'call.result', { call: 6, tool: 17, text: 'The verdict is kept', failed: false }),
+            entry(19, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(20, 'call.started', { cause: 19, provider: 'openai' }),
+            ...tool(21, 20, 'propose_finish', { summary: 'Готово.' }),
+            entry(23, 'call.ended', { call: 20, outcome: 'timeout' }),
+        );
+        await s.give({ kind: 'call', call: 0 });
+        expect(await screen.findByRole('region', { name: 'The course’s goal' })).not.toBeNull();
+        const verdict = screen.getByRole('region', { name: 'Verdict' });
+        expect(verdict.textContent).toContain('Verdict · checked by a run');
+        expect(verdict.textContent).toContain('Wrong');
+        expect(within(verdict).getByRole('list', { name: 'Runs' }).textContent).toBe('go vetexit code 1');
+        expect(await screen.findByText('You may choose several')).not.toBeNull();
+        expect(screen.getByRole('region', { name: 'Lesson' }).textContent).toContain('Lesson · current node');
+        expect(screen.getByText(texts.en.conversation.advice.timeout as string)).not.toBeNull();
+        expect(await screen.findByRole('button', { name: 'Confirm the finish' })).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: 'A message to the tutor' }).getAttribute('placeholder')).toBe(
+            'Write to the tutor',
+        );
+        noRussianWords();
     });
 });

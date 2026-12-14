@@ -11,8 +11,18 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 from the binary (`just run`), lists, creates and reads the courses, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits built into the binary at `/api/kits` and their pages at `/kits`;
-`internal/course` keeps the courses, one folder each, and `internal/journal`
+kits built into the binary at `/api/kits` and their pages at `/kits`, and
+lists the paths of a course's workspace its environment shows and shows one
+there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
+IDE, and reads and changes the learner's settings at `/api/settings`, and
+gives each page and its own words the learner reads in the language of
+them, and each page in their theme;
+`internal/settings` keeps them, what the model is called through and the
+language and the theme of the interface, in
+`settings.json` of the folder of courses, and gives a choice to the tutor
+from its next call, and `internal/language` the two languages of the
+interface, English and Russian, and `internal/theme` its two themes, dark and
+light; `internal/course` keeps the courses, one folder each, and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -21,7 +31,8 @@ own interface to the model, with a fake provider for the tests in
 `internal/provider/engine`, and an OpenAI-compatible API in
 `internal/provider/openai` and Anthropic's messages in
 `internal/provider/anthropic`, on what the adapters of an API share in
-`internal/provider/api`: `cmd/gradus` takes the one its flags choose.
+`internal/provider/api`: `cmd/gradus` takes the one the settings choose,
+or for one run its flags.
 `internal/widget` holds the tools of the chat, `internal/route` the
 course's route — `change_route` and the graph as a projection of the
 journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
@@ -39,18 +50,22 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы».
+run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы», in
+both languages, and
+`teacher/kit.svg` is the picture of its tile.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
 script embedded in `internal/image/files/`, its tag by the learner's uid and
-the hash of those files, and its build on the learner's action, whose state
+the hash of those files, code-server's settings in the theme of the
+interface, and its build on the learner's action, whose state
 the server gives at `/api/environment`; `internal/container` the container
 of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs and when gradus stops —, the bridge of
-`/ide/{id}/` to code-server in it and the model's commands in it, both by
+`/ide/{id}/` to code-server in it, the model's commands in it, the theme of its
+IDE and the show of a file of the lesson in its IDE, by the socket of code-server's CLI, all by
 `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
@@ -60,32 +75,44 @@ system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
 and the subject's `teacher/go.md` once the goal is confirmed, embedded into
 the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
-embeds; for now it
+embeds, its words in English and in Russian in `web/src/text/`; for now it
 holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
-as the course's stream gives it, with the cards of the tutor's widgets, of
+as the course's stream gives it, the tutor's words drawn by their Markdown
+with TanStack Markdown, their blocks of code highlighted by TanStack
+Highlight and copied by an action of each, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish and its ready
 replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
-finish its card; the lesson, with the IDE of the course's container in an
-iframe in the whole main area, or the card of its state in its place —
-Docker missing or out of reach, the image not built, building or failed, the
-container starting or fallen —, which starts the container and builds the
-image on the learner's action, beside the chat from the lesson on;
+finish its card; the lesson, in three areas a menu of icons opens: the
+lesson's theory, or the IDE of the course's container in an iframe in the
+whole main area, or the card of its state in its place — Docker missing or
+out of reach, the image not built, building or failed, the container
+starting or fallen —, which starts the container and builds the image on
+the learner's action; and a panel that hides, with the lesson's tasks, their
+steps marked as the tutor's verdict says and «Проверить» under them, and the
+chat from the lesson on; in all of it the tutor's code that names a file of
+the lesson is a link that shows the file in the IDE;
 «Мои курсы», the list of the courses, and with none what a course is; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
-kit, with its environment and whether its image is built, its IDE and what
-the tutor may run.
+kit, with its environment drawn as a diagram of layers — the frames of the
+machine, Docker and the course's container, the steps of its image on
+their layers — and whether its image is built, and what the tutor may run
+as a synopsis; and «Настройки», at the bottom of the rail, with the card of
+the model: a tile for each provider, the model and the address of an API,
+and the cards of the language and of the theme of the interface, dark or
+light, whose colours are `web/src/theme.css`'s.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests;
-`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`;
+`tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
+with the license texts kept for packages that ship none;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
-the IDE, of the finish, of «Наборы» and of the page of a kit, its image
-built and not, with the mockup by snapshots, with a tutor of its
+the IDE, of the finish, of «Наборы», of the page of a kit, its image
+built and not, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen

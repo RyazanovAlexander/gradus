@@ -1,9 +1,10 @@
 // Command gradus is the local tutor: it serves its interface to a browser on 127.0.0.1 until it
 // is stopped by Ctrl+C or SIGTERM, keeps the learner's courses in a folder of courses,
-// ~/gradus/courses or the one -courses names, and calls the model in them through the provider
-// -provider names: the learner's own Claude Code by default, or their own Codex, asking for
-// -model; or an API — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for
-// -model, with the key of GRADUS_API_KEY if the API needs one.
+// ~/gradus/courses or the one -courses names, and calls the model in them through the provider the
+// learner chose on the page of the settings, kept in the folder of courses, or for one run by
+// -provider: the learner's own Claude Code by default, with -model or its own model, or their own
+// Codex, asking for -model; or an API — OpenAI-compatible or of Anthropic's messages — at
+// -base-url, asking for -model, with the key of GRADUS_API_KEY if the API needs one.
 //
 // `gradus mcp -course DIR -call N -gradus URL` is gradus's MCP server of the tools of a call of the
 // model, over stdio, which an engine — Claude Code or Codex — starts by itself with the course, the
@@ -30,12 +31,14 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 	"github.com/RyazanovAlexander/gradus/internal/server"
+	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
@@ -87,9 +90,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
 	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default ~/"+defaultCourses+")")
-	providerFlag := flags.String("provider", claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+codex.Name+", the learner's own Codex, with -model; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
-	baseURLFlag := flags.String("base-url", "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
-	modelFlag := flags.String("model", "", "the model asked of Codex or of the API, by the provider's name of it")
+	flags.String(providerFlag, claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+codex.Name+", the learner's own Codex, with -model; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
+	flags.String(baseURLFlag, "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
+	flags.String(modelFlag, "", "the model asked of the provider, by the provider's name of it; Claude Code's own without it")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -111,23 +114,44 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "gradus: its own program, which serves the model's tools, is not found: %v\n", err)
 		return exitError
 	}
-	// The key is read here, by the name gradus gives it, and passed to the adapter: nothing else
-	// reads the environment for it (entry 27).
-	model, using, err := chooseProvider(choice{
-		name:    *providerFlag,
-		baseURL: *baseURLFlag,
-		model:   *modelFlag,
-		key:     strings.TrimSpace(os.Getenv(api.KeyEnv)),
-		self:    self,
-	})
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
-		return exitUsage
-	}
 	dir, err := coursesDir(*coursesFlag)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
 		return exitError
+	}
+	chosen, kept, flagged, err := startSettings(flags, dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
+		return exitError
+	}
+	// The key is read here, by the name gradus gives it, and passed to the adapter: nothing else
+	// reads the environment for it (entry 27). It goes to the API gradus starts with alone, as when
+	// the flags alone chose: a choice of the page for another API or address is called with none.
+	// The page tells whether its choice has the key, never what it is.
+	key := strings.TrimSpace(os.Getenv(api.KeyEnv))
+	keyed := func(s settings.Settings) bool { return key != "" && sameAPI(s, chosen) }
+	// using is the line that tells the learner what the model is called through, of the choice
+	// built last; the keeper of the settings builds and uses a choice under its own lock.
+	var using string
+	build := func(s settings.Settings) (provider.Provider, error) {
+		c := choice{name: s.Provider, baseURL: s.BaseURL, model: s.Model, self: self}
+		if keyed(s) {
+			c.key = key
+		} else {
+			c.withheld = key != ""
+		}
+		p, line, err := chooseProvider(c)
+		using = line
+		return p, err
+	}
+	model, err := build(chosen)
+	if err != nil {
+		if flagged {
+			_, _ = fmt.Fprintf(stderr, "gradus: %v\n", err)
+		} else {
+			_, _ = fmt.Fprintf(stderr, "gradus: the settings in %s choose what cannot be called: %v; choose by the flags, then again on the page of the settings\n", filepath.Join(dir, settings.FileName), err)
+		}
+		return exitUsage
 	}
 
 	// The signals are caught before the port is open: once the address is printed, Ctrl+C stops
@@ -153,19 +177,25 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
 	tu := tutor.New(ctx, course.NewStore(dir), model)
+	// What the learner chooses on the page of the settings is written into its file and called from
+	// the next call on, over the flags (entry 27).
+	chooser := settings.NewKeeper(dir, chosen, kept, keyed, build, func(p provider.Provider) {
+		tu.Choose(p)
+		_, _ = fmt.Fprintln(stdout, "The settings changed. "+using)
+	})
 	// The image of a course's container is built by the learner's own Docker, for their uid, on
 	// their action alone (DECISIONS.md, entry 35); a build ends when gradus stops.
 	env := image.NewBuilder(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()})
 	// The container of a course runs from that image, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
-	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env})
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme})
 	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
 	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
 	// listens on 127.0.0.1 alone.
 	own := url.URL{Scheme: "http", Host: listener.Addr().String()}
 	tu.Execute(toolset.Execution{Containers: ides, Gradus: own.String()})
-	err = server.Serve(ctx, listener, tu, env, ides)
+	err = server.Serve(ctx, listener, tu, env, ides, chooser)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
 		// the process exits, which would leave an engine running in a group of its own. ctx is
@@ -178,4 +208,45 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintln(stdout, "gradus stopped.")
 	return exitOK
+}
+
+// The flags of the model's choice.
+const (
+	providerFlag = "provider"
+	modelFlag    = "model"
+	baseURLFlag  = "base-url"
+)
+
+// startSettings is the settings gradus starts with, those of its file — the zero Settings where
+// there is none —, and whether the flags made the choice of the model: the flags of the model
+// choose for this run alone and write nothing; without them, the settings the learner chose on the
+// page, kept in the folder of courses (DECISIONS.md, entry 27); with neither, the learner's own
+// Claude Code with its own model. The language and the theme of the interface are the file's, flags
+// or not. Its
+// error is a file of the settings that cannot be read.
+func startSettings(flags *flag.FlagSet, dir string) (settings.Settings, settings.Settings, bool, error) {
+	kept, _, err := settings.Load(dir)
+	if err != nil {
+		return settings.Settings{}, settings.Settings{}, false, err
+	}
+	flagged := false
+	flags.Visit(func(f *flag.Flag) {
+		flagged = flagged || f.Name == providerFlag || f.Name == modelFlag || f.Name == baseURLFlag
+	})
+	if flagged {
+		value := func(name string) string { return flags.Lookup(name).Value.String() }
+		return settings.Settings{
+			Provider: value(providerFlag),
+			Model:    value(modelFlag),
+			BaseURL:  value(baseURLFlag),
+			Language: kept.Language,
+			Theme:    kept.Theme,
+		}, kept, true, nil
+	}
+	s := kept
+	// A file with no provider, one that holds the other settings alone, leaves it Claude Code.
+	if s.Provider == "" {
+		s.Provider = claudecode.Name
+	}
+	return s, kept, false, nil
 }
