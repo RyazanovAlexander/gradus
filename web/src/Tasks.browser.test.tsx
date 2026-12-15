@@ -121,7 +121,10 @@ describe('Tasks', () => {
         const { check } = renderTasks(lesson);
         await userEvent.click(screen.getByRole('button', { name: 'Проверить' }));
         expect(check).toHaveBeenCalledTimes(1);
-        expect(screen.getByText('Тьютор проверяет решение…')).not.toBeNull();
+        // A ring turns in the button and a bar runs under the actions, the words a screen reader's (entry 39).
+        expect(screen.getByRole('status').textContent).toBe('Тьютор проверяет решение…');
+        expect(screen.getByRole('status').querySelector('.waiting-bar-track')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Проверить' }).querySelector('.waiting-ring')).not.toBeNull();
         expect(screen.getByRole('button', { name: 'Пропустить' }).getAttribute('aria-disabled')).toBe('true');
     });
 

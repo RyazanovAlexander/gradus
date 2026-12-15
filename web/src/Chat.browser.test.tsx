@@ -237,7 +237,11 @@ describe('Chat in the browser', () => {
         const s = await opened();
         await s.entries(answered[0], answered[1]);
         await s.give({ kind: 'call', call: 2 });
-        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        // The tutor writing is three dots, its words a screen reader's and not drawn (entry 39).
+        const writing = screen.getByRole('status');
+        expect(writing.textContent).toBe('Тьютор пишет…');
+        expect(writing.querySelectorAll('.waiting-dots-marks > span')).toHaveLength(3);
+        expect(screen.getByText('Тьютор пишет…').classList).toContain('visually-hidden');
         await s.give({ kind: 'delta', call: 2, text: 'Чтобы не ' }, { kind: 'delta', call: 2, text: 'тратить' });
         expect(screen.getByText('Чтобы не тратить').checkVisibility()).toBe(true);
         expect(screen.queryByText('Тьютор пишет…')).toBeNull();
@@ -245,7 +249,7 @@ describe('Chat in the browser', () => {
         expect(screen.getByText('Чтобы не тратить время').checkVisibility()).toBe(true);
         await s.entries(answered[2]);
         expect(screen.getAllByText(first)).toHaveLength(1);
-        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        expect(screen.getByRole('status').textContent).toBe('Тьютор пишет…');
         await s.entries(answered[3]);
         expect(screen.queryByText('Тьютор пишет…')).toBeNull();
     });
@@ -887,6 +891,9 @@ describe('Chat and the lessons', () => {
         button.click();
         await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
         expect(await within(card).findByText('Тьютор проверяет решение…')).not.toBeNull();
+        // The check is a ring in the button and a bar under it, the words a screen reader's (entry 39).
+        expect(within(card).getByRole('status').querySelector('.waiting-bar-track')).not.toBeNull();
+        expect(button.querySelector('.waiting-ring')).not.toBeNull();
         expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(isOpen()).toBe(false);
         await s.entries(

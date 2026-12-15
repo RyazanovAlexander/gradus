@@ -78,6 +78,7 @@ import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
 import { Markdown } from './Markdown';
 import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import { WaitingDots } from './Waiting';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
@@ -600,7 +601,7 @@ export function ChatColumn({
             ) : (
                 writing === null &&
                 conversation.call !== null &&
-                conversation.call !== 0 && <p className="chat-note">{t.chat.writing}</p>
+                conversation.call !== 0 && <WaitingDots label={t.chat.writing} />
             )}
             {lost && (
                 <p role="alert" className="chat-note">

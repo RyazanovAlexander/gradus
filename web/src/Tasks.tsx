@@ -8,6 +8,7 @@ import type { Entry, OpenLesson } from './api';
 import { useText } from './i18n';
 import { StepDoneIcon } from './icons';
 import { Markdown } from './Markdown';
+import { WaitingBar, WaitingRing } from './Waiting';
 import { useLessonActs } from './Widgets';
 
 export function Tasks({
@@ -46,6 +47,7 @@ export function Tasks({
     // Marks for another number of steps are none: the server gives only those of this lesson.
     const done = lesson.done?.length === steps.length ? lesson.done : [];
     const current = steps.findIndex((_, i) => done[i] !== true);
+    const handing = checking || pending?.what === 'check';
 
     return (
         <div className="tasks">
@@ -95,6 +97,7 @@ export function Tasks({
                         aria-disabled={unavailable}
                         onClick={() => void act('check')}
                     >
+                        {handing && <WaitingRing />}
                         {t.tasks.check}
                     </button>
                     <button
@@ -111,11 +114,7 @@ export function Tasks({
                         </span>
                     )}
                 </div>
-                {(checking || pending?.what === 'check') && (
-                    <p className="tasks-checking" aria-live="polite">
-                        {t.tasks.checking}
-                    </p>
-                )}
+                {handing && <WaitingBar className="tasks-checking" label={t.tasks.checking} />}
                 {failure !== null && (
                     <p role="alert" className="tasks-error">
                         {failure}

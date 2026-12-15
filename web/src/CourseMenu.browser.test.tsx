@@ -139,11 +139,16 @@ describe('The dialog that deletes a course', () => {
         const remove = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
         const { deleted } = renderMenu(remove);
         const dialog = await openDialog();
+        expect(within(dialog).getByRole('status').textContent).toBe('');
         await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
         expect(remove).toHaveBeenCalledWith(id);
         // While it runs, nothing closes the dialog or deletes it twice.
         const deleting = within(dialog).getByRole('button', { name: 'Удаляется…' }) as HTMLButtonElement;
         expect(deleting.disabled).toBe(true);
+        // A ring turns where the word stood, the button as wide as before (entry 39).
+        expect(deleting.querySelector('.waiting-ring')).not.toBeNull();
+        // The button loses the focus, so a status of the dialog, there from the start, says it.
+        expect(within(dialog).getByRole('status').textContent).toBe('Удаляется…');
         expect((within(dialog).getByRole('button', { name: 'Отмена' }) as HTMLButtonElement).disabled).toBe(true);
         await userEvent.keyboard('{Escape}');
         expect((dialog as HTMLDialogElement).open).toBe(true);

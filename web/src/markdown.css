@@ -83,10 +83,6 @@
     width: 100%;
 }
 
-.md-picture-drawing {
-    color: var(--text-secondary);
-}
-
 /*
  * A block of code (Code.tsx): on the ground of the IDE's editor, its tokens in the colours of the
  * IDE's theme, «Default Dark Modern» (DECISIONS.md, entry 24, decided on 2026-12-14), a tab four

@@ -508,7 +508,9 @@ describe('Lesson in the browser', () => {
         await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
         await s.entries(...before, opening[0] as Entry, opening[1] as Entry);
         await s.give({ kind: 'call', call: 6 });
-        expect((await screen.findByText('Тьютор готовит урок…')).checkVisibility()).toBe(true);
+        // The lesson prepared is its skeleton, the words a screen reader's (entry 39).
+        const preparing = (await screen.findByText('Тьютор готовит урок…')).closest('[role="status"]');
+        expect(preparing?.querySelectorAll('.waiting-bone')).toHaveLength(5);
         expect(screen.getByRole('heading', { level: 1, name: course.name })).not.toBeNull();
         // The chat begins after the ask: nothing of it yet but the way to the whole conversation.
         expect(within(await showChat()).getByRole('link', { name: 'Весь разговор' })).not.toBeNull();

@@ -181,6 +181,15 @@
       "w": 1440,
       "x": -1520,
       "y": 0
+    },
+    "Waiting.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Ожидание тьютора",
+      "w": 1440,
+      "x": 0,
+      "y": 2440
     }
   },
   "createdOnFiles": {
@@ -212,6 +221,7 @@
     "LessonBuildFailed.dc.html",
     "LessonStarting.dc.html",
     "LessonFallen.dc.html",
+    "Waiting.dc.html",
     "Start.dc.html",
     "Kits.dc.html",
     "Kit.dc.html",

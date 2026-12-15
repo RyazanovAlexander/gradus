@@ -52,6 +52,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonBuildFailed.dc.html` | 5f · Урок: сборка не удалась | the build failed: the tail of its output and «Собрать снова» |
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
+| `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
@@ -90,6 +91,15 @@ and `Kit.dc.html`, the page of an open kit, a board of its own, which
 `canvas.json` took under «Каталог наборов». The new board is made of the
 published screens' markup — the rail, the panel, the way back of the
 course's page, the cards, the chips. See "«Наборы»".
+
+The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
+by entry 39: not a screen, but the six places where the learner waits for
+the tutor, each a piece of the published screens' markup — the chat, the
+lesson's area, the panel of the tasks, the card of the lesson, a picture of
+the tutor's text, the dialog of the deletion — with its motion in place of
+the line of words. `canvas.json` took it beside «Мои курсы», left of the
+boards of the lesson. Its motion is in the helmet's `<style>`, by classes:
+an animation has no inline style. See "Waiting for the tutor".
 
 The graph of the course's page, in `CourseHome.dc.html` and
 `FinishHome.dc.html`, was drawn anew on 2026-12-13, by entry 32: a node a
@@ -984,6 +994,42 @@ The board draws Claude Code chosen with no model, as a gradus started with
 no flag has it, Russian chosen, the language the boards are drawn in, and the dark theme,
 the one they are drawn in. The comparison of the screens: the page, the tooltip of
 «Настройки» and the panel open, with no departure.
+
+### Waiting for the tutor — `Waiting.dc.html`
+
+Drawn on 2026-12-15 by the owner's remark on the stand: while the tutor
+worked, the screens wrote a line — «Тьютор пишет…», «Тьютор готовит
+урок…», «Тьютор проверяет решение…», «Схема рисуется…», «Удаляется…».
+Of three looks drawn in Claude Artifacts — three dots everywhere, a look of
+its own for each place, a shine over the words — the owner chose a look of
+its own for each place, with no counter of the time (DECISIONS.md, entry
+39).
+
+- **The tutor's answer in the chat**, from a call's start to its first
+  words: three amber dots of 7 px where the words will stand, rising and
+  brightening one after another, 1.2 s a wave.
+- **A lesson being prepared**, in the lesson's area: its skeleton — a bar
+  of a title, three lines, the last shorter, and a block of code —, in the
+  colour of a hovered item, a shine passing over it every 1.6 s.
+- **A check**, in the panel of the tasks and in the card of the lesson in
+  the chat: a quarter of a ring turning inside «Проверить», muted as the
+  button is, and under the actions a bar of 3 px with an amber piece
+  running along it, 1.4 s a run.
+- **A picture being drawn**, a block of SVG the tutor still writes: the
+  frame of a picture, 16 : 7, with a sketch of two boxes and a link drawn in
+  it again and again, the shine passing.
+- **A course being deleted**: the quarter of a ring turning in «Удалить»,
+  which keeps its width, in the button's colour.
+
+Each place is a `status` whose words, the old line, a screen reader reads
+and no one sees, given once the status is in the page; the button of the
+deletion is named «Удаляется…», and a status of the dialog says it too. With
+less motion asked by the system nothing moves: the dots, the bar, the ring
+and the skeleton stand, and the sketch is drawn whole. The board draws the
+dark theme; the light one takes its colours from `web/src/theme.css`, the
+shine there white on the light ground. The comparison of the screens does
+not take the board: it is no screen, and the places are moments between
+two events of a stream (run/DEBT.md).
 
 ### The look
 

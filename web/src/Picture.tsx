@@ -10,11 +10,12 @@
 // Its name, for a reader of the screen, is its <title>, else a word of the interface. A block that
 // is no picture of SVG, or that the browser cannot draw, is drawn as the block of code it is, so
 // that the model's mistake is seen — but while the message is written, when the picture is not
-// whole yet, a line says that it is being drawn.
+// whole yet, the frame of a picture with a sketch drawn in it stands in its place (entry 39).
 
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 
 import { useText } from './i18n';
+import { WaitingPicture } from './Waiting';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const XLINK = 'http://www.w3.org/1999/xlink';
@@ -132,7 +133,7 @@ export function PictureBlock({ text, block }: { text: string; block: ReactNode }
     const [refused, setRefused] = useState<string | null>(null);
 
     if (picture === null || refused === picture.address) {
-        return writing && picture === null ? <p className="md-picture-drawing">{t.picture.drawing}</p> : block;
+        return writing && picture === null ? <WaitingPicture label={t.picture.drawing} /> : block;
     }
     const name = picture.title ?? t.picture.name;
     return (

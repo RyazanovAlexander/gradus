@@ -3198,9 +3198,10 @@ built:**
 - **«Продолжить урок»** on the course's page: with a lesson open, a link to
   its screen; with none, it asks for one, `POST /api/courses/{id}/lesson`,
   and opens the screen, which says «Тьютор готовит урок…» while a call runs
-  and fills in once the tutor's `start_lesson` is shown; a call that ends with
-  no lesson leaves «Урок не открыт» and «Продолжить урок» there. A refusal
-  reads the route again: a lesson opened since is opened.
+  — drawn since entry 39 as the lesson's skeleton, the words a screen
+  reader's — and fills in once the tutor's `start_lesson` is shown; a call
+  that ends with no lesson leaves «Урок не открыт» and «Продолжить урок»
+  there. A refusal reads the route again: a lesson opened since is opened.
 - **The block of the lesson** on the course's page: with a lesson open, the
   mockup's «Вы остановились на уроке», the title of its node and «Задача в
   работе: …», the line of its task; between lessons — the lesson closed by a
@@ -3288,10 +3289,11 @@ screen was built:**
 - **«Проверить» and «Пропустить»** in the card of the open lesson are the
   requests above, with the seq of the lesson; both are closed while a call
   runs. From «Проверить» until the call it started ends, the card says
-  «Тьютор проверяет решение…». Neither is drawn as the learner's message,
-  as «Продолжить урок» is not. A refusal, `409`, says why under the card —
-  the tutor still answers, the lesson is closed or its folder cannot be
-  read — and the route is read again.
+  «Тьютор проверяет решение…» — drawn since entry 39 as a ring in
+  «Проверить» and a bar under it, the words a screen reader's. Neither is
+  drawn as the learner's message, as «Продолжить урок» is not. A refusal,
+  `409`, says why under the card — the tutor still answers, the lesson is
+  closed or its folder cannot be read — and the route is read again.
 - **The verdict** is a card of its own in the chat, after the tutor's words
   of its call, up to the next card: «Вердикт · проверено запуском» or
   «Вердикт · на глаз», «Верно» or «Неверно» large — amber `#F2B866`, the
@@ -5675,3 +5677,80 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
   kilobytes; it comes back if the tutor is seen losing the learner's code.
 - **`files.autoSave` set in the image**: code-server's default saves
   already, and a change of the image builds it again on every machine.
+
+## 39. While the tutor works, the screen shows it by motion, not by a line of words — Accepted
+
+Decided by the owner on 2026-12-15, by a remark on the stand: while the
+tutor worked the interface wrote a line — «Тьютор проверяет решение…»
+under «Проверить» and «Пропустить», «Тьютор готовит урок…», «Тьютор
+пишет…». The owner asked for motion in its place, in every place the
+learner waits. Three looks were drawn in Claude Artifacts, each in the six
+places, in both themes and with less motion: three dots everywhere, a look
+of its own for each place, and a shine over the words. The owner chose a
+look of its own for each place, and no counter of the time. It amends
+entry 32 where it names two of these lines.
+
+**Decision.**
+
+- **The six places**, each with its own look, in the colours of the
+  theme (entry 24):
+  - **the tutor's answer in the chat**, from a call's start until its first
+    words come — three dots in amber, rising one after another, where the
+    tutor's words will stand;
+  - **a lesson being prepared**, after «Продолжить урок» until the tutor's
+    `start_lesson` is shown — the lesson's skeleton: bars of a title, of
+    three lines and of a block of code, a shine passing over them;
+  - **a check**, from «Проверить» until the call it started ends, in the
+    panel of the tasks and in the card of the lesson in the chat — a
+    quarter of a ring turning inside «Проверить», as the mark of the
+    container starting does (entry 35), and under the actions a thin bar
+    with an amber piece running along it;
+  - **a picture being drawn**, a block of SVG the tutor is still writing —
+    a frame of the picture, a sketch of two boxes and a link drawn in it,
+    a shine passing;
+  - **a course being deleted**, after the dialog's «Удалить» until gradus
+    answers (entry 37) — the quarter of a ring turning in that button, in
+    the button's own colour.
+- **The words stay for a screen reader**: each place is a `status`, whose
+  words are the old line, «Тьютор пишет…», «Тьютор готовит урок…»,
+  «Тьютор проверяет решение…», «Схема рисуется…», and are not drawn; a
+  status comes empty and takes its words once it is in the page, since a
+  screen reader may pass over a live region that comes with them. The
+  button of the deletion is named «Удаляется…», and a status of the dialog,
+  there from its opening, says it too: the button closed loses the focus.
+  The motion is hidden from a screen reader.
+- **Less motion**: when the learner's system asks for it
+  (`prefers-reduced-motion`), nothing moves — the dots, the bar, the ring
+  and the skeleton stand, the sketch is drawn whole —, as the mark of the
+  container starting and the halo of the current node stand (entries 32
+  and 35).
+- **A long wait shows nothing more**: a check that runs tests may take a
+  minute, and the motion says the work goes on. No counter of the time, no
+  words that change.
+- **The cards of the IDE's states** — Docker missing, the image building,
+  the container starting — keep their own marks and words (entry 35): they
+  are states of the environment, not the tutor working.
+- **The mockup**: the board `draft/mockup/Waiting.dc.html` draws the six
+  places in their motion, as the published screens' markup draws the
+  places around them.
+
+**Why.**
+
+- The owner's remark: a line of words is read as a message, and says
+  nothing a learner does not know after the action they took; motion says
+  that the work goes on without being read.
+- A look of its own says where the result will come: the tutor's words in
+  the chat, a lesson in the lesson's area, a verdict of the check where
+  «Проверить» was pressed, a picture in its place.
+
+**Rejected.**
+
+- **The line of words**, as it was: the owner's remark.
+- **One look for every place**, three dots: in the lesson's area and in a
+  button it says less of what is coming.
+- **A shine over the words**, the line kept: the line is what the remark
+  was about.
+- **A counter of the time after ten seconds**, «0:42» beside the motion: the
+  owner's choice; the motion is enough.
+- **Words that change on a long wait**, «Тесты идут…»: gradus does not know
+  what the tutor runs before it is written, and it is a line again.

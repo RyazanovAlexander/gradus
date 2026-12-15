@@ -65,6 +65,8 @@
     --scroll-thumb: rgba(121, 121, 121, 0.4);
     --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
     --scroll-thumb-active: rgba(191, 191, 191, 0.4);
+    /* The shine that passes over what is being prepared (waiting.css). */
+    --shine: rgba(255, 255, 255, 0.08);
 }
 
 :root[data-theme="light"] {
@@ -118,4 +120,5 @@
     --scroll-thumb: rgba(100, 100, 100, 0.4);
     --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
     --scroll-thumb-active: rgba(0, 0, 0, 0.6);
+    --shine: rgba(255, 255, 255, 0.8);
 }

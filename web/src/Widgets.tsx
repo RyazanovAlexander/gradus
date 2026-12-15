@@ -30,6 +30,7 @@ import { counts } from './graph';
 import { type Text, useText } from './i18n';
 import { CheckIcon, ForwardIcon } from './icons';
 import { Markdown } from './Markdown';
+import { WaitingBar, WaitingRing } from './Waiting';
 import {
     type Answer,
     type ChoiceAnswer,
@@ -624,6 +625,7 @@ export function LessonCard({
         skip,
         stale,
     });
+    const handing = checking || pending?.what === 'check';
 
     return (
         <section className="chat-card chat-lesson" aria-label={t.widgets.lesson}>
@@ -660,6 +662,7 @@ export function LessonCard({
                         aria-disabled={unavailable}
                         onClick={() => void act('check')}
                     >
+                        {handing && <WaitingRing />}
                         {t.widgets.check}
                     </button>
                     <button
@@ -672,11 +675,7 @@ export function LessonCard({
                     </button>
                 </div>
             )}
-            {open && (checking || pending?.what === 'check') && (
-                <p className="chat-lesson-checking" aria-live="polite">
-                    {t.widgets.checking}
-                </p>
-            )}
+            {open && handing && <WaitingBar className="chat-lesson-checking" label={t.widgets.checking} />}
             {failure !== null && (
                 <p role="alert" className="chat-card-error">
                     {failure}

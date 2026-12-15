@@ -253,6 +253,13 @@ The agent loop is the only place where the model runs.
   departures `draft/mockup/README.md` lists; the words that promise the IDE,
   «практика в IDE» of «Мои курсы» with no course, are the mockup's again
   (entries 26 and 35).
+- **While the tutor works** (entry 39 of the decision log), each place the
+  learner waits shows it by motion, not by a line of words: three dots for
+  the tutor's answer in the chat, the lesson's skeleton for a lesson being
+  prepared, a ring in «Проверить» and a running bar under it for a check, a
+  frame with a sketch for a picture being drawn, a ring in «Удалить» for a
+  course being deleted. The old words stay for a screen reader, and with
+  less motion asked by the system nothing moves.
 - **«Настройки»** (entries 25 and 27 of the decision log): the settings of
   gradus at `/settings`, a card of the model — a tile for each provider,
   Claude Code, Codex, the OpenAI-compatible API and Anthropic's messages,

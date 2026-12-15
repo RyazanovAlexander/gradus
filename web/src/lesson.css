@@ -588,6 +588,9 @@
 }
 
 .tasks-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     min-height: 44px;
     padding: 0 20px;
     border: 0;
@@ -629,15 +632,10 @@
     color: var(--text-secondary);
 }
 
-.tasks-checking,
 .tasks-error {
     margin: 0;
     font-size: 14px;
     line-height: 20px;
-    color: var(--text-secondary);
-}
-
-.tasks-error {
     color: var(--danger);
 }
 

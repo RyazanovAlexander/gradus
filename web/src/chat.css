@@ -567,6 +567,9 @@
 }
 
 .chat-lesson-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 0 20px;
     border: 0;
     background: var(--accent);
@@ -591,11 +594,6 @@
 .chat-lesson-skip[aria-disabled="true"] {
     color: var(--text-secondary);
     cursor: default;
-}
-
-.chat-lesson-checking {
-    margin: 0;
-    color: var(--text-secondary);
 }
 
 /*

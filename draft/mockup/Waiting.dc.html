@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Ожидание тьютора</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+.w-dot{width:7px;height:7px;border-radius:50%;background:#F2B866;opacity:.45}
+.w-bone,.w-frame{position:relative;overflow:hidden}
+.w-bar{position:relative;overflow:hidden;flex:1 1 auto;height:3px;border-radius:2px;background:#23272E}
+.w-bar::before{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;border-radius:2px;background:#F2B866}
+@media (prefers-reduced-motion: no-preference){
+.w-dot{animation:w-dot 1.2s ease-in-out infinite}
+.w-dot:nth-child(2){animation-delay:.16s}
+.w-dot:nth-child(3){animation-delay:.32s}
+.w-bone::after,.w-frame::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.08) 50%,transparent 80%);transform:translateX(-100%);animation:w-shine 1.6s ease-in-out infinite}
+.w-bar::before{animation:w-run 1.4s ease-in-out infinite}
+.w-sketch>*{stroke-dasharray:220;animation:w-draw 2.4s ease-in-out infinite}
+.w-ring{animation:w-turn .9s linear infinite}
+}
+@keyframes w-dot{0%,70%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}
+}
+@keyframes w-shine{to{transform:translateX(100%)}
+}
+@keyframes w-run{from{left:-35%}to{left:100%}
+}
+@keyframes w-draw{from{stroke-dashoffset:220}60%,to{stroke-dashoffset:0}
+}
+@keyframes w-turn{to{transform:rotate(360deg)}
+}
+</style>
+</helmet>
+<main style="min-height: 100vh; box-sizing: border-box; padding: 40px 48px 56px; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 600">Ожидание тьютора</h1>
+<div style="color: #A3ABB6">Шесть мест, где ученик ждёт: у каждого своя анимация. Слова прежней строки читает только экранный диктор.</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+
+<section aria-label="Ответ в чате" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Ответ в чате · до первых слов тьютора</div>
+<div style="flex: 1; min-height: 220px; box-sizing: border-box; padding: 24px; border: 1px solid #2F353E; border-radius: 16px; display: flex; flex-direction: column; gap: 24px">
+<div style="align-self: flex-end; max-width: 85%; padding: 12px 18px; border-radius: 22px; background: #23272E">Где здесь гонка данных?</div>
+<div role="status" style="display: flex; align-items: center; min-height: 22px"><span aria-hidden="true" style="display: inline-flex; align-items: center; gap: 6px; height: 22px"><span class="w-dot"></span><span class="w-dot"></span><span class="w-dot"></span></span></div>
+</div>
+</section>
+
+<section aria-label="Урок готовится" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Урок готовится · после «Продолжить урок»</div>
+<div style="flex: 1; min-height: 220px; box-sizing: border-box; padding: 24px; border: 1px solid #2F353E; border-radius: 16px">
+<div role="status" style="display: flex; flex-direction: column; gap: 12px">
+<span class="w-bone" aria-hidden="true" style="display: block; width: 55%; height: 26px; margin-bottom: 6px; border-radius: 8px; background: #23272E"></span>
+<span class="w-bone" aria-hidden="true" style="display: block; height: 12px; border-radius: 8px; background: #23272E"></span>
+<span class="w-bone" aria-hidden="true" style="display: block; height: 12px; border-radius: 8px; background: #23272E"></span>
+<span class="w-bone" aria-hidden="true" style="display: block; width: 70%; height: 12px; border-radius: 8px; background: #23272E"></span>
+<span class="w-bone" aria-hidden="true" style="display: block; height: 72px; margin-top: 6px; border-radius: 12px; background: #23272E"></span>
+</div>
+</div>
+</section>
+
+<section aria-label="Схема рисуется" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Схема рисуется · блок SVG ещё пишется</div>
+<div style="flex: 1; min-height: 220px; box-sizing: border-box; padding: 24px; border: 1px solid #2F353E; border-radius: 16px; display: flex; flex-direction: column; gap: 14px">
+<div>Две горутины делят <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 6px; background: #23272E">counter</code> без замка:</div>
+<div role="status" class="w-frame" style="display: grid; place-items: center; aspect-ratio: 16 / 7; border-radius: 12px; background: #23272E">
+<svg aria-hidden="true" class="w-sketch" viewBox="0 0 200 80" style="position: relative; z-index: 1; width: 50%; height: auto; fill: none; stroke: #6B7480; stroke-width: 2.5; stroke-linecap: round"><rect x="8" y="22" width="48" height="36" rx="8"></rect><rect x="144" y="22" width="48" height="36" rx="8"></rect><path d="M56 40 H144"></path><circle cx="100" cy="40" r="10"></circle></svg>
+</div>
+</div>
+</section>
+
+<section aria-label="Проверка в задачах" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Проверка в задачах · после «Проверить»</div>
+<div style="flex: 1; box-sizing: border-box; padding: 16px; border: 1px solid #2F353E; border-radius: 16px; background: #14171B; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 12px; padding: 8px 10px; border-radius: 12px; font-size: 14px"><span style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #F2B866"></span><span>ParallelMap: результат по порядку входа</span></div>
+<div style="display: flex; gap: 12px; padding: 8px 10px; border: 1px solid #2F353E; border-radius: 12px; background: #181B20; font-size: 14px"><span style="flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #4A525E; font-size: 12px; line-height: 20px; text-align: center; color: #A3ABB6">2</span><span>Ошибка первой горутины останавливает остальные</span></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<button type="button" aria-disabled="true" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #23272E; color: #A3ABB6; font: inherit; font-weight: 600; cursor: default"><svg aria-hidden="true" class="w-ring" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round"><circle cx="8" cy="8" r="6" style="opacity: 0.3"></circle><path d="M8 2 A6 6 0 0 1 14 8"></path></svg>Проверить</button>
+<button type="button" aria-disabled="true" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #A3ABB6; font: inherit; cursor: default">Пропустить</button>
+<span style="margin-left: auto; font-size: 13px; color: #A3ABB6">1 из 3 шагов</span>
+</div>
+<div role="status" style="display: flex; align-items: center; min-height: 20px"><span class="w-bar" aria-hidden="true"></span></div>
+</div>
+</section>
+
+<section aria-label="Проверка в чате" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Проверка в чате · карточка урока</div>
+<div style="flex: 1; box-sizing: border-box; padding: 24px; border: 1px solid #2F353E; border-radius: 16px">
+<div style="padding: 16px; border-radius: 16px; background: #181B20; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-size: 13px; color: #F2B866">Урок · текущий узел</div><div style="font-size: 18px; line-height: 24px; font-weight: 600">Горутины, go и sync.WaitGroup</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<button type="button" aria-disabled="true" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #23272E; color: #A3ABB6; font: inherit; font-weight: 600; cursor: default"><svg aria-hidden="true" class="w-ring" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round"><circle cx="8" cy="8" r="6" style="opacity: 0.3"></circle><path d="M8 2 A6 6 0 0 1 14 8"></path></svg>Проверить</button>
+<button type="button" aria-disabled="true" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #A3ABB6; font: inherit; cursor: default">Пропустить</button>
+</div>
+<div role="status" style="display: flex; align-items: center; min-height: 20px"><span class="w-bar" aria-hidden="true"></span></div>
+</div>
+</div>
+</section>
+
+<section aria-label="Курс удаляется" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; color: #A3ABB6">Курс удаляется · после «Удалить» в диалоге</div>
+<div style="flex: 1; box-sizing: border-box; padding: 24px; border: 1px solid #2F353E; border-radius: 16px">
+<div style="padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 20px; line-height: 26px; font-weight: 600">Удалить курс?</div>
+<div style="color: #A3ABB6">Курс «Конкурентность в Go» будет стёрт с диска целиком: разговор с тьютором, маршрут и код уроков. Вернуть его нельзя.</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px">
+<button type="button" disabled style="min-height: 44px; padding: 0 20px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; opacity: 0.6; cursor: default">Отмена</button>
+<button type="button" disabled aria-label="Удаляется…" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; opacity: 0.6; cursor: default"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden">Удалить</span><svg aria-hidden="true" class="w-ring" width="16" height="16" viewBox="0 0 16 16" style="grid-area: 1 / 1; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round"><circle cx="8" cy="8" r="6" style="opacity: 0.3"></circle><path d="M8 2 A6 6 0 0 1 14 8"></path></svg></button>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}
+}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

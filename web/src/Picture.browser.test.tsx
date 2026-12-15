@@ -106,13 +106,15 @@ describe('Picture', () => {
         expect(container.querySelector('pre code')?.textContent).toBe(G);
     });
 
-    it('says the picture is drawn while the message is written and it is not whole yet', () => {
+    it('draws the frame of a picture while the message is written and it is not whole yet', () => {
         const { container, rerender } = drawn('Схема:\n```svg\n<svg xmlns="http://www.w3.org/2000/svg"><rect', true);
         expect(container.querySelector('pre')).toBeNull();
-        expect(container.querySelector('.md-picture-drawing')?.textContent).toBe('Схема рисуется…');
+        // The frame of a picture with a sketch in it, the words a screen reader's (entry 39).
+        expect(screen.getByRole('status').textContent).toBe('Схема рисуется…');
+        expect(container.querySelector('.waiting-picture-sketch')).not.toBeNull();
         rerender(<Markdown text={`Схема:\n\`\`\`svg\n${G}\n\`\`\``} writing />);
         expect(screen.getByRole('img', { name: 'Очереди P' })).toBeTruthy();
-        expect(container.querySelector('.md-picture-drawing')).toBeNull();
+        expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('reads a picture: its title, its width in pixels and its proportions', () => {

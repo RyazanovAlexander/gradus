@@ -162,6 +162,8 @@
 }
 
 .course-dialog-delete {
+    display: inline-grid;
+    place-items: center;
     min-height: 44px;
     padding: 0 20px;
     border: 0;
@@ -176,4 +178,13 @@
 .course-dialog button:disabled {
     cursor: default;
     opacity: 0.6;
+}
+
+/* While the course is deleted its button keeps its width: the ring turns where the word stood. */
+.course-dialog-delete > * {
+    grid-area: 1 / 1;
+}
+
+.course-dialog-delete-word {
+    visibility: hidden;
 }

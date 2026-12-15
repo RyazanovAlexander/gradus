@@ -71,6 +71,7 @@ import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
 import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
+import { WaitingLesson } from './Waiting';
 
 /** What the main area shows: the lesson's theory, its page, or the IDE. */
 type Main = 'lesson' | 'page' | 'ide';
@@ -542,7 +543,7 @@ export function Lesson({
                             conversation.live &&
                             (preparing ? (
                                 <div className="lesson-pane">
-                                    <p className="lesson-note">{t.lesson.preparing}</p>
+                                    <WaitingLesson label={t.lesson.preparing} />
                                 </div>
                             ) : (
                                 <section aria-label={t.lesson.notOpen} className="lesson-pane lesson-closed">

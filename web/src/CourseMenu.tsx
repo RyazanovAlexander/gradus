@@ -14,6 +14,7 @@ import './course-menu.css';
 import { CourseNotFound, deleteCourse } from './api';
 import { useText } from './i18n';
 import { CloseIcon, MoreIcon } from './icons';
+import { WaitingRing } from './Waiting';
 
 /** Deletes the course with the id; by default on gradus's server. */
 export type DeleteCourse = (id: string) => Promise<void>;
@@ -129,7 +130,8 @@ type Deletion = 'asking' | 'deleting' | 'failed';
 /**
  * The dialog that asks before the course is deleted: a modal dialog of the browser, over the dimmed
  * page, which the cross, the button that cancels and Escape close with nothing touched. While the
- * deletion runs nothing closes it; one that failed says so and may be asked again.
+ * deletion runs nothing closes it, and a ring turns in its button (DECISIONS.md, entry 39); one that
+ * failed says so and may be asked again.
  */
 function DeleteDialog({
     id,
@@ -217,9 +219,24 @@ function DeleteDialog({
                     {t.deletion.cancel}
                 </button>
                 <button type="button" className="course-dialog-delete" disabled={deleting} onClick={confirm}>
-                    {deleting ? t.deletion.deleting : t.deletion.delete}
+                    {deleting ? (
+                        <>
+                            <span className="course-dialog-delete-word" aria-hidden="true">
+                                {t.deletion.delete}
+                            </span>
+                            <WaitingRing />
+                            <span className="visually-hidden">{t.deletion.deleting}</span>
+                        </>
+                    ) : (
+                        t.deletion.delete
+                    )}
                 </button>
             </div>
+            {/* The button loses the focus once it is closed, so the deletion is said here too: a
+                status always in the dialog, which a screen reader reads when its words come. */}
+            <p role="status" className="visually-hidden">
+                {deleting ? t.deletion.deleting : ''}
+            </p>
         </dialog>
     );
 }
