@@ -1,10 +1,11 @@
 // Command gradus is the local tutor: it serves its interface to a browser on 127.0.0.1 until it
 // is stopped by Ctrl+C or SIGTERM, keeps the learner's courses in a folder of courses,
-// ~/gradus/courses or the one -courses names, and calls the model in them through the provider the
-// learner chose on the page of the settings, kept in the folder of courses, or for one run by
-// -provider: the learner's own Claude Code by default, with -model or its own model, or their own
-// Codex, asking for -model; or an API — OpenAI-compatible or of Anthropic's messages — at
-// -base-url, asking for -model, with the key of GRADUS_API_KEY if the API needs one.
+// gradus/courses in the system's folder of the data of programs, dataHome, or the one -courses
+// names, and calls the model in them through the provider the learner chose on the page of the
+// settings, kept in the folder of courses, or for one run by -provider: the learner's own Claude
+// Code by default, with -model or its own model, or their own Codex, asking for -model; or an API
+// — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for -model, with the key
+// of GRADUS_API_KEY if the API needs one.
 //
 // `gradus mcp -course DIR -call N -gradus URL` is gradus's MCP server of the tools of a call of the
 // model, over stdio, which an engine — Claude Code or Codex — starts by itself with the course, the
@@ -23,6 +24,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -43,21 +45,45 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
-// defaultCourses is where the folder of courses lies without a flag, under the learner's home: in
-// sight, since the learner opens a course's workspace/ in their editor (DECISIONS.md, entry 30).
+// defaultCourses is where the folder of courses lies without a flag, in the folder of the data of
+// programs, dataHome (DECISIONS.md, entry 30).
 var defaultCourses = filepath.Join("gradus", "courses")
 
 // coursesDir is the folder of courses: the flag's, made absolute so that what is printed is where
-// it is, or else the one under the home folder.
+// it is, or else the one in the folder of the data of programs of the system gradus runs on.
 func coursesDir(flagged string) (string, error) {
 	if flagged != "" {
 		return filepath.Abs(flagged)
 	}
+	data, err := dataHome(runtime.GOOS)
+	if err != nil {
+		return "", fmt.Errorf("there is no folder to keep the courses in: name one with -courses DIR (%w)", err)
+	}
+	return filepath.Join(data, defaultCourses), nil
+}
+
+// dataHome is the folder where the system keeps the data that programs make for the learner, by
+// the system's own convention: on macOS ~/Library/Application Support; on Windows %LOCALAPPDATA%,
+// which does not roam, since a course's workspace may be large; elsewhere $XDG_DATA_HOME, or
+// ~/.local/share where it is unset or relative, as the XDG Base Directory specification says.
+func dataHome(goos string) (string, error) {
+	if goos == "windows" {
+		if dir := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(dir) {
+			return dir, nil
+		}
+		return "", errors.New("%LOCALAPPDATA% names no folder")
+	}
+	if dir := os.Getenv("XDG_DATA_HOME"); goos != "darwin" && filepath.IsAbs(dir) {
+		return dir, nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("there is no home folder to keep the courses in, ~/%s: name a folder with -courses DIR (%w)", defaultCourses, err)
+		return "", err
 	}
-	return filepath.Join(home, defaultCourses), nil
+	if goos == "darwin" {
+		return filepath.Join(home, "Library", "Application Support"), nil
+	}
+	return filepath.Join(home, ".local", "share"), nil
 }
 
 func main() {
@@ -89,7 +115,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
-	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default ~/"+defaultCourses+")")
+	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default "+defaultCourses+" in the system's folder of the data of programs: $XDG_DATA_HOME or ~/.local/share on Linux and the other Unixes, ~/Library/Application Support on macOS, %LOCALAPPDATA% on Windows)")
 	flags.String(providerFlag, claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+codex.Name+", the learner's own Codex, with -model; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
 	flags.String(baseURLFlag, "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
 	flags.String(modelFlag, "", "the model asked of the provider, by the provider's name of it; Claude Code's own without it")

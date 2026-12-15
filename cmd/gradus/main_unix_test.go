@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -119,8 +120,13 @@ func TestASignalStopsTheServer(t *testing.T) {
 
 func TestTheFolderOfCourses(t *testing.T) {
 	t.Setenv("HOME", "/home/learner")
-	if dir, err := coursesDir(""); err != nil || dir != "/home/learner/gradus/courses" {
-		t.Errorf("without a flag the folder of courses is %q, %v", dir, err)
+	t.Setenv("XDG_DATA_HOME", "/data/learner")
+	want := "/data/learner/gradus/courses"
+	if runtime.GOOS == "darwin" {
+		want = "/home/learner/Library/Application Support/gradus/courses"
+	}
+	if dir, err := coursesDir(""); err != nil || dir != want {
+		t.Errorf("without a flag the folder of courses is %q, %v, want %q", dir, err, want)
 	}
 	if dir, err := coursesDir("/srv/courses"); err != nil || dir != "/srv/courses" {
 		t.Errorf("-courses /srv/courses is %q, %v", dir, err)
@@ -134,8 +140,44 @@ func TestTheFolderOfCourses(t *testing.T) {
 	}
 }
 
+// The folder of the data of programs is each system's own: the XDG Base Directory specification's
+// on Linux and the other Unixes, which ignores a relative path, Application Support on macOS, which
+// has no XDG, and the local AppData on Windows.
+func TestTheFolderOfTheDataOfPrograms(t *testing.T) {
+	cases := []struct {
+		goos, xdg, localAppData, want string
+	}{
+		{goos: "linux", want: "/home/learner/.local/share"},
+		{goos: "linux", xdg: "/data/learner", want: "/data/learner"},
+		{goos: "linux", xdg: "data/learner", want: "/home/learner/.local/share"},
+		{goos: "freebsd", xdg: "/data/learner", want: "/data/learner"},
+		{goos: "darwin", want: "/home/learner/Library/Application Support"},
+		{goos: "darwin", xdg: "/data/learner", want: "/home/learner/Library/Application Support"},
+		{goos: "windows", xdg: "/data/learner", localAppData: "/appdata/local", want: "/appdata/local"},
+	}
+	for _, c := range cases {
+		t.Setenv("HOME", "/home/learner")
+		t.Setenv("XDG_DATA_HOME", c.xdg)
+		t.Setenv("LOCALAPPDATA", c.localAppData)
+		if dir, err := dataHome(c.goos); err != nil || dir != c.want {
+			t.Errorf("on %s with XDG_DATA_HOME %q the folder of data is %q, %v, want %q", c.goos, c.xdg, dir, err, c.want)
+		}
+	}
+}
+
+func TestWithoutLocalAppDataThereIsNoFolderOfData(t *testing.T) {
+	t.Setenv("HOME", "/home/learner")
+	for _, dir := range []string{"", "appdata"} {
+		t.Setenv("LOCALAPPDATA", dir)
+		if got, err := dataHome("windows"); err == nil {
+			t.Errorf("with LOCALAPPDATA %q the folder of data is %q, want an error", dir, got)
+		}
+	}
+}
+
 func TestWithoutAHomeTheFolderOfCoursesIsAskedFor(t *testing.T) {
 	t.Setenv("HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
 	var stdout, stderr bytes.Buffer
 	if code := run(context.Background(), []string{"-port", "0"}, &stdout, &stderr); code != exitError {
 		t.Fatalf("the exit code is %d, want %d", code, exitError)

@@ -2447,9 +2447,11 @@ written into the journal later without a change of the format.
 
 **Decision.**
 
-- **The folder of courses** is `~/gradus/courses`, under the learner's home
-  folder. The flag `-courses DIR` names another. gradus makes it with the
-  first course, not when it starts, and prints where it is when it starts.
+- **The folder of courses** is `gradus/courses` in the system's folder of
+  the data of programs (amended on 2026-12-15, below; it was
+  `~/gradus/courses`, under the learner's home folder). The flag
+  `-courses DIR` names another. gradus makes it with the first course, not
+  when it starts, and prints where it is when it starts.
 - **A course's folder** is named by the local date and time of its creation
   and four random characters, `2026-12-08-153012-k7f2`. The name is the
   course's id, in the address of its chat, `/courses/<id>`, and never
@@ -2488,8 +2490,10 @@ written into the journal later without a change of the format.
 **Why.**
 
 - The folder in sight: the learner opens a course's `workspace/` in their
-  own editor, and a hidden folder is hard to find there. A flag, since entry
-  27 has no file of settings.
+  own editor, and a hidden folder is hard to find there (gone with entry 35;
+  see the amendment below). A flag, since entry 27 had no file of settings
+  then; the settings have since been kept in `settings.json` of the folder
+  of courses itself, which the flag names.
 - The time in the name: in a list of folders the courses stand in the order
   they were made; the tail keeps two courses of one second apart. The
   course's name changes and may be long, so the folder is not named by it.
@@ -2505,7 +2509,8 @@ written into the journal later without a change of the format.
 **Rejected.**
 
 - The folder of courses under `$XDG_DATA_HOME`, `~/.local/share/gradus`:
-  hidden from the learner's editor.
+  hidden from the learner's editor. Taken since, by the amendment below,
+  once entry 35 left the learner no editor of their own.
 - The folder of courses in the folder gradus is started from: another one
   at every start from elsewhere.
 - A course's folder named by a random id alone: the list of folders says
@@ -2586,6 +2591,58 @@ the window of a second failure as narrow as one append's.
   silence.
 - A line in the chat that says the last event was lost: the mockup draws
   none, and a crash with no line cut off is told nothing either.
+
+**Amended by the owner on 2026-12-15**, when the owner asked where gradus
+should keep the courses of other learners, by the practice of each system:
+the folder of courses is `gradus/courses` in the system's folder of the data
+that programs make for the user, not `~/gradus/courses`.
+
+- **Where.** On Linux and the other Unixes, `$XDG_DATA_HOME`, or
+  `~/.local/share` where it is unset or not absolute, as the XDG Base
+  Directory specification says: `~/.local/share/gradus/courses`. On macOS,
+  `~/Library/Application Support/gradus/courses`, Apple's place for the
+  files a program makes and manages for the user. On Windows, which entry 35
+  leaves undecided, `%LOCALAPPDATA%\gradus\courses`, which does not roam
+  with the profile, since a course's `workspace/` may be large. The flag
+  `-courses DIR` still names another, and gradus still prints where it is.
+- **No move of `~/gradus/courses`.** gradus has had no release: no learner
+  has courses there but the owner, whose courses are moved by hand. gradus
+  neither looks there nor moves them.
+- **The dev container** keeps `~/.local/share/gradus` in a named volume,
+  `gradus-data`, as it keeps the sign-ins: a folder of the container's own
+  layer is lost with every rebuild of it.
+- **Known: Docker of a snap.** Ubuntu's Docker installed as a snap reaches
+  only the files of the home folder that are not hidden, and
+  `~/.local/share` is: the bind mount of a course's `workspace/` into its
+  container fails there, and the course's IDE shows its container fallen.
+  The learner runs gradus with `-courses` naming a folder in sight, or
+  installs Docker from Docker's own packages. `~/gradus/courses` worked
+  with it; the conventional folder was taken all the same, since a snap
+  confines the daemon more than any other install of Docker does, and
+  DESIGN names it among the setups not checked.
+
+**Why.** The reason of the folder in sight is gone: by entry 35 the learner
+writes code only in code-server in the course's container, and their own
+editor is no longer a choice. What is left in the folder of courses is what
+gradus makes and manages — the journal, the settings, the files of a lesson
+the learner reaches through gradus's IDE —, and each system names a folder
+for exactly that, which does not litter the home folder. `os.UserConfigDir`
+is for settings and Go has no counterpart for data, so gradus reads the
+convention itself, in a few lines, with no dependency.
+
+**Rejected.**
+
+- Keeping `~/gradus/courses`: a folder of a program's own data in sight in
+  the home folder, which no system's convention names, kept for an editor
+  the learner no longer uses.
+- `~/Documents/gradus` on macOS and Windows: the place of documents the user
+  opens and moves by themselves, which a course's journal is not.
+- The folder of settings, `os.UserConfigDir`, for the courses: it is for
+  settings, and on Windows it roams with the profile.
+- A library of the XDG directories (`github.com/adrg/xdg` and its kind): a
+  dependency for what is a few lines here.
+- Moving `~/gradus/courses` on the first start: code for no learner, as
+  there was no release.
 
 ## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted; superseded by entry 35 but for the allowlist
 

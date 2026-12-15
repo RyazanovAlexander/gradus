@@ -273,4 +273,5 @@ RUN arch="$(dpkg --print-architecture)"; \
 # ownership — a dir Docker makes for a mount belongs to root, and VS Code Server could not write
 # to its own home — and the image is left as that user: nothing in it needs root once it is built.
 USER vscode
-RUN mkdir -p /home/vscode/.claude /home/vscode/.config/gh /home/vscode/.vscode-server/extensions
+RUN mkdir -p /home/vscode/.claude /home/vscode/.config/gh /home/vscode/.vscode-server/extensions \
+    /home/vscode/.local/share/gradus
