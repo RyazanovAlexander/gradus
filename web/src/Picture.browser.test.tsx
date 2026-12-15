@@ -127,5 +127,20 @@ describe('Picture', () => {
         expect(pictureOf('<svg width="auto" viewBox="0 0 0 1"/>')).toMatchObject({ width: null, ratio: null });
         expect(pictureOf('<svg xmlns="http://www.w3.org/1999/xhtml"/>')).toBeNull();
         expect(pictureOf('<svg xmlns="http://www.w3.org/2000/svg"/><svg/>')).toBeNull();
+        expect(pictureOf('<svg width=" 12 px "/>')).toMatchObject({ width: 12 });
+        expect(pictureOf('<svg width="12 em"/>')).toMatchObject({ width: null });
+    });
+
+    it('reads what comes before the root and what reaches out in a time that grows with the text, not past it', () => {
+        // Long runs that a pattern repeated, or a url( with an optional ), would backtrack on.
+        const started = performance.now();
+        expect(pictureOf(`<!--${'--><!--'.repeat(20000)}`)).toBeNull();
+        expect(pictureOf(`<?${'?><?'.repeat(20000)}`)).toBeNull();
+        expect(pictureOf(`<svg width="1${' '.repeat(20000)}x"/>`)).toMatchObject({ width: null });
+        const style = `<svg><style>.k { fill: url(${'url('.repeat(20000)}</style></svg>`;
+        expect(decodeURIComponent(pictureOf(style)?.address ?? '')).not.toContain('url(');
+        expect(performance.now() - started).toBeLessThan(2000);
+        // Comments and a declaration before the root, each to its first end, still read.
+        expect(pictureOf('<?xml version="1.0"?>\n<!-- a -->\n<!-- b --><svg width="3"/>')).toMatchObject({ width: 3 });
     });
 });

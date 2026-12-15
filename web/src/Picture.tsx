@@ -32,11 +32,11 @@ export type Picture = { address: string; title: string | null; width: number | n
 /** The elements taken out of a picture: they run a script or hold a page of another language. */
 const OUT = new Set(['script', 'foreignObject', 'iframe', 'object', 'embed']);
 
-/** The root's start tag, after what may come before it: spaces, XML's declaration, comments. */
-const ROOT = /^((?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->)*)<svg\b([^>]*)>/;
+/** The root's start tag, past what may come before it (prologEnd). */
+const ROOT = /^<svg\b([^>]*)>/;
 
-/** A length in pixels, as a number with no unit or with px. */
-const PIXELS = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/;
+/** A length in pixels, trimmed, as a number with no unit or with px. */
+const PIXELS = /^(\d+(?:\.\d+)?)(?:\s*px)?$/;
 
 /** The picture the text of a block holds, or null for none: XML whose root is an element svg of SVG. */
 export function pictureOf(text: string): Picture | null {
@@ -84,7 +84,24 @@ function reachesOut(css: string): boolean {
     if (/@import|\\/i.test(css)) {
         return true;
     }
-    return [...css.matchAll(/url\(([^)]*)\)?/gi)].some((url) => !/^\s*['"]?\s*#/.test(url[1] ?? ''));
+    // By indexOf, not a pattern: a pattern of a url( and an optional ) backtracks on a long text.
+    const lower = css.toLowerCase();
+    let at = lower.indexOf('url(');
+    while (at >= 0) {
+        const close = css.indexOf(')', at + 4);
+        if (!toOwnId(css.slice(at + 4, close < 0 ? undefined : close))) {
+            return true;
+        }
+        at = close < 0 ? -1 : lower.indexOf('url(', close + 1);
+    }
+    return false;
+}
+
+/** Whether the inside of a url() names an id of the picture: a #, after spaces and a quote, if any. */
+function toOwnId(inside: string): boolean {
+    const start = inside.trimStart();
+    const unquoted = start.startsWith('"') || start.startsWith("'") ? start.slice(1) : start;
+    return unquoted.trimStart().startsWith('#');
 }
 
 /**
@@ -93,21 +110,46 @@ function reachesOut(css: string): boolean {
  * or the text does not read as XML.
  */
 function withNamespaces(text: string): string {
-    return text.replace(ROOT, (_whole, before: string, attributes: string) => {
-        let added = '';
-        if (!/\sxmlns\s*=/.test(attributes)) {
-            added += ` xmlns="${SVG}"`;
+    const start = prologEnd(text);
+    const root = ROOT.exec(text.slice(start));
+    if (root === null) {
+        return text;
+    }
+    const attributes = root[1] ?? '';
+    let added = '';
+    if (!/\sxmlns\s*=/.test(attributes)) {
+        added += ` xmlns="${SVG}"`;
+    }
+    if (text.includes('xlink:') && !/\sxmlns:xlink\s*=/.test(attributes)) {
+        added += ` xmlns:xlink="${XLINK}"`;
+    }
+    return `${text.slice(0, start)}<svg${added}${attributes}>${text.slice(start + root[0].length)}`;
+}
+
+/**
+ * Where the root's start tag may begin: past the spaces, XML's declarations and the comments before
+ * it, each to its first end. By indexOf, not a pattern: a pattern of them repeated backtracks
+ * exponentially on a long run of them.
+ */
+function prologEnd(text: string): number {
+    let at = 0;
+    for (;;) {
+        if (/\s/.test(text.charAt(at))) {
+            at += 1;
+            continue;
         }
-        if (text.includes('xlink:') && !/\sxmlns:xlink\s*=/.test(attributes)) {
-            added += ` xmlns:xlink="${XLINK}"`;
+        const [open, close] = text.startsWith('<?', at) ? ['<?', '?>'] : ['<!--', '-->'];
+        const end = text.startsWith(open, at) ? text.indexOf(close, at + open.length) : -1;
+        if (end < 0) {
+            return at;
         }
-        return `${before}<svg${added}${attributes}>`;
-    });
+        at = end + close.length;
+    }
 }
 
 /** A length in pixels, or null for none or one of another unit: a percentage, auto. */
 function pixels(value: string | null): number | null {
-    const match = value === null ? null : PIXELS.exec(value);
+    const match = value === null ? null : PIXELS.exec(value.trim());
     return match === null || match[1] === undefined ? null : Number(match[1]);
 }
 
