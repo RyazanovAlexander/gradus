@@ -525,23 +525,25 @@ the panel, alone. A pressed icon is light. The screen is held to the window,
   of 2026-12-14: no arrows and no track, a grey thumb of 14 px, half seen —
   a rule of the helmet's `<style>` of each board of the lesson;
 - **the panel** on the right, 420 px at rest, with two tabs. **«Задачи»**:
-  the node, «Задача» and the task, the three steps of the task — the first
-  done, an amber circle with a tick, its words muted; the second, the first
-  not done, the current one, on a card, its number in an amber ring —, and
-  under them, held to the panel's bottom, «Проверить», «Пропустить» and «1 из
-  3 шагов». **«Чат»**: the course's chat from the lesson on, with «Весь
+  the node, «Задача» and the task, the lesson's tasks of three given one at a
+  time (entry 40) — the first done, an amber circle with a tick, its words
+  muted; the second, the current one, on a card, its number in an amber
+  ring; the third hidden, «Ещё 1 задача» in its place —, and under them,
+  held to the panel's bottom, «Проверить», «Пропустить» and «Задача 2 из 3».
+  **«Чат»**: the course's chat from the lesson on, with «Весь
   разговор» over it — the tutor's words that opened the lesson, the first
-  check's words and its verdict «Неверно», by reading, the learner's
+  check's words and its verdict «Верно» on the first task, «Вердикт ·
+  задача 1 из 3 · на глаз», by reading, the learner's
   question, the answer and the card «Страница урока» of the page it showed,
   with «Открыть», which turns the main area to it, the ready replies and the
   field —, and no card of the lesson, which is the other tab.
 
 The theory, the task, its steps and the tutor's words hold markup — bold
-and code —, drawn as "The course's chat" says. The first check marked the
-first step done, as the tutor's verdict may (entry 32, the steps of a
-task). The codes of the steps that name the lesson's files, `counter.go`
-and `task.md`, carry a thin dotted line under them, in the colour of
-secondary text: links that show the file in the IDE (entry 35, "the paths
+and code —, drawn as "The course's chat" says. The first check found the
+first task right, and the second is current (entry 40, decided on
+2026-12-15). The code of the first task that names a lesson's file,
+`counter.go`, carries a thin dotted line under it, in the colour of
+secondary text: a link that shows the file in the IDE (entry 35, "the paths
 of the lesson's files", decided on 2026-12-14). The board's script keeps
 which area, which tab and
 whether the panel is shown, and its icons and tabs switch them. «Весь
@@ -1208,6 +1210,14 @@ kit's container of the points above, with the core in it, stays rejected.
   (https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB): the page in the theory
   and a window over the lesson were rejected. The eight boards of the
   lesson draw the icon and the card; `Lesson.dc.html` the page.
+- Decided on 2026-12-15, entry 40 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), by a remark on the stand: a
+  lesson gives its tasks, its steps, one at a time — those done or skipped
+  and the current one, «Ещё N задач» for the rest, «Задача k из n» —, and
+  «Проверить», the verdict and «Пропустить» are on the current task; the
+  lesson closes on its last task. The eight boards of the lesson draw the
+  second task current and the first check «Верно» on the first; the
+  count of `Waiting.dc.html` is «Задача 2 из 3».
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

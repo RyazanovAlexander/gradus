@@ -68,9 +68,19 @@ export type Run = { call: number; command: string[]; dir: string; ran: Ran | nul
 /**
  * A verdict of the tutor, give_verdict: the call it came in, whether the solution is right, the ids
  * of the runs it rests on — none for one judged by eye —, whether gradus kept it, which its result
- * says, and then the lesson it is on, by the seq of the call of start_lesson that opened it.
+ * says, and then the lesson it is on, by the seq of the call of start_lesson that opened it, and the
+ * task of the lesson it is on with how many the lesson has (DECISIONS.md, entry 40), 0 of 0 for one
+ * on the lesson whole.
  */
-export type Verdict = { call: number; passed: boolean; runs: string[]; kept: boolean; lesson: number };
+export type Verdict = {
+    call: number;
+    passed: boolean;
+    runs: string[];
+    kept: boolean;
+    lesson: number;
+    task: number;
+    of: number;
+};
 
 /** A solution handed in, a check: the seq of its entry, its lesson, and the call it started, null until that starts. */
 export type Check = { seq: number; lesson: number; call: number | null };
@@ -110,6 +120,12 @@ export type Conversation = {
     checks: Check[];
     passed: number[];
     skipped: number[];
+    /**
+     * The tasks of each lesson of steps that are done or skipped (DECISIONS.md, entry 40), by their
+     * index from 0, by the lesson: those a verdict on a task found right, those an earlier gradus's
+     * verdict marked done, and those skipped. The current task is the first that is neither.
+     */
+    tasks: Record<number, number[]>;
     /** The seq of the learner's last check or skip of each lesson, by the lesson. */
     handed: Record<number, number>;
     /** Whether the learner's last solution handed in waits for its call to end: the tutor checks it. */
@@ -150,6 +166,7 @@ export const empty: Conversation = {
     checks: [],
     passed: [],
     skipped: [],
+    tasks: {},
     handed: {},
     checking: false,
     call: null,
@@ -254,7 +271,13 @@ function take(state: Conversation, entry: Entry): Conversation {
                 const input = verdictOf(data.input);
                 return input === null
                     ? next
-                    : { ...next, verdicts: { ...state.verdicts, [seq]: { call, ...input, kept: false, lesson: 0 } } };
+                    : {
+                          ...next,
+                          verdicts: {
+                              ...state.verdicts,
+                              [seq]: { call, ...input, kept: false, lesson: 0, task: 0, of: 0 },
+                          },
+                      };
             }
             const widget = widgetOf(data.name, data.input);
             const widgets = { ...state.widgets, [seq]: { widget, shown: false, answer: null, answered: 0 } };
@@ -308,10 +331,16 @@ function take(state: Conversation, entry: Entry): Conversation {
             return { ...next, call: null, replies: null, checks: [...state.checks, check], handed, checking: true };
         }
         case 'lesson.skipped': {
-            // The skip, the learner's turn, which closes the lesson and calls the tutor: not drawn.
+            // The skip, the learner's turn, which calls the tutor: not drawn. It closes the lesson
+            // skipped whole, and one of steps on its last task (DECISIONS.md, entry 40): before, the
+            // tasks before the one skipped are done or skipped, so the last one is the last left.
             const lesson = number(data, 'lesson');
+            const step = typeof data.step === 'number' ? data.step : 0;
             const handed = { ...state.handed, [lesson]: seq };
-            return { ...next, call: null, replies: null, skipped: [...state.skipped, lesson], handed };
+            const after = step === 0 ? next : passTasks(next, lesson, [step - 1]);
+            const closes = step === 0 || currentTask(after, lesson) >= tasksOf(state, lesson);
+            const skipped = closes ? [...state.skipped, lesson] : state.skipped;
+            return { ...after, call: null, replies: null, skipped, handed };
         }
         case 'goal.confirmed': {
             // A call of the model follows, which builds the route (DECISIONS.md, entry 32).
@@ -424,7 +453,9 @@ export function readRun(command: string[], said: string): Ran {
  * lesson the result names by its folder, which is that lesson's alone (DECISIONS.md, entry 32) —
  * one the same call opened, whose result may come after the verdict's, among them —, or, for a
  * result of an earlier gradus that names none, on the last lesson shown; drawn in the turn of its
- * call. A verdict that the solution is right closes the lesson.
+ * call. A verdict that the solution is right closes the lesson; one on a task (DECISIONS.md, entry
+ * 40) closes it when its result says so: passed when every task was right, skipped when one was
+ * skipped.
  */
 function kept(state: Conversation, tool: number, verdict: Verdict, result: string): Conversation {
     const folder = verdictFolder(result);
@@ -436,12 +467,51 @@ function kept(state: Conversation, tool: number, verdict: Verdict, result: strin
     if (verdict.kept || lesson === undefined) {
         return state;
     }
+    const task = verdictTask(result);
+    const ends = task === null ? (verdict.passed ? 'passed' : null) : closedBy(result);
+    // The tasks it closes: the one it found right, or those an earlier gradus's verdict marked done.
+    const marks = 'steps' in verdict && Array.isArray(verdict.steps) ? (verdict.steps as boolean[]) : [];
+    const done = task === null ? marks.flatMap((mark, i) => (mark ? [i] : [])) : verdict.passed ? [task.task - 1] : [];
     return {
-        ...state,
-        verdicts: { ...state.verdicts, [tool]: { ...verdict, kept: true, lesson } },
-        passed: verdict.passed ? [...state.passed, lesson] : state.passed,
+        ...passTasks(state, lesson, done),
+        verdicts: {
+            ...state.verdicts,
+            [tool]: { ...verdict, kept: true, lesson, task: task?.task ?? 0, of: task?.of ?? 0 },
+        },
+        passed: ends === 'passed' ? [...state.passed, lesson] : state.passed,
+        skipped: ends === 'skipped' ? [...state.skipped, lesson] : state.skipped,
         items: said(state.items, verdict.call, { kind: 'verdict', seq: tool }),
     };
+}
+
+/** The conversation with the tasks of the lesson, by their indexes from 0, done or skipped. */
+function passTasks(state: Conversation, lesson: number, tasks: number[]): Conversation {
+    if (tasks.length === 0) {
+        return state;
+    }
+    const passed = new Set([...(state.tasks[lesson] ?? []), ...tasks]);
+    return { ...state, tasks: { ...state.tasks, [lesson]: [...passed].sort((a, b) => a - b) } };
+}
+
+/**
+ * The index from 0 of the current task of the lesson opened by the call of start_lesson numbered
+ * lesson, as the server reads it (internal/lesson, Progress.Current): the first task neither done nor
+ * skipped, the number of its tasks when none is left, and 0 for a lesson of no steps.
+ */
+export function currentTask(state: Conversation, lesson: number): number {
+    const passed = state.tasks[lesson] ?? [];
+    const n = tasksOf(state, lesson);
+    let i = 0;
+    while (i < n && passed.includes(i)) {
+        i++;
+    }
+    return i;
+}
+
+/** How many tasks the lesson opened by the call of start_lesson numbered lesson has: its steps, 0 for none or a lesson not shown. */
+function tasksOf(state: Conversation, lesson: number): number {
+    const widget = state.widgets[lesson]?.widget;
+    return widget?.name === 'start_lesson' ? (widget.input.steps?.length ?? 0) : 0;
 }
 
 /**
@@ -664,6 +734,36 @@ const shownIn = 'The page is shown in the lesson in the folder ';
 /** The folder of the lesson the result of a verdict kept names, null for a result that names none: an earlier gradus's. */
 export function verdictFolder(result: string): string | null {
     return folderAfter(keptOn, result);
+}
+
+/**
+ * The task the result of a verdict kept is on, by its number from 1, and how many the lesson has
+ * (internal/lesson, VerdictTask): null for a verdict on the lesson whole, or a result of an earlier gradus.
+ */
+export function verdictTask(result: string): { task: number; of: number } | null {
+    if (verdictFolder(result) === null) {
+        return null;
+    }
+    // After the folder as gradus wrote it, a string of JSON, read as folderAfter reads it.
+    const rest = result.slice(keptOn.length);
+    const quoted = /^"(?:[^"\\]|\\.)*"/.exec(rest)?.[0] ?? '';
+    const named = /^, on its task (\d+) of (\d+):/.exec(rest.slice(quoted.length));
+    if (named === null) {
+        return null;
+    }
+    const [task, of] = [Number(named[1]), Number(named[2])];
+    return task >= 1 && task <= of ? { task, of } : null;
+}
+
+/**
+ * How the result of a verdict on a task says it closed the lesson (internal/lesson): passed when every
+ * task is right, skipped when one was skipped, null while the lesson stays open.
+ */
+function closedBy(result: string): 'passed' | 'skipped' | null {
+    if (result.endsWith('so is every task of the lesson: the lesson is closed.')) {
+        return 'passed';
+    }
+    return result.endsWith('done or skipped, and the lesson is closed.') ? 'skipped' : null;
 }
 
 /** The folder of the lesson the result of a page shown names, null for a result that names none. */

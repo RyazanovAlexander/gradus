@@ -48,15 +48,17 @@ type proposal struct {
 	Nodes []routeNode `json:"nodes"`
 }
 
-// openLesson is the open lesson, with the whole path of its folder on the learner's machine, the
-// marks of the steps of its task by the last verdict that gave them — none before one did —, and
-// its pages, in their order, each by the seq of the call that made it (entry 24, "the page of a
-// lesson").
+// openLesson is the open lesson, with the whole path of its folder on the learner's machine, its
+// progress through its tasks, its steps (entry 40) — a mark for each, done by a verdict and skipped,
+// and its current task by its number from 1, none for a lesson judged whole —, and its pages, in
+// their order, each by the seq of the call that made it (entry 24, "the page of a lesson").
 type openLesson struct {
 	lesson.Lesson
-	Path  string      `json:"path"`
-	Done  []bool      `json:"done,omitempty"`
-	Pages []shownPage `json:"pages"`
+	Path    string      `json:"path"`
+	Done    []bool      `json:"done,omitempty"`
+	Skipped []bool      `json:"skipped,omitempty"`
+	Step    int         `json:"step,omitempty"`
+	Pages   []shownPage `json:"pages"`
 }
 
 // shownPage is a page of the open lesson: the seq of its call, which names it, and its title.
@@ -120,7 +122,9 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 				shown = append(shown, shownPage{Seq: p.Seq, Title: p.Title})
 			}
 		}
-		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: lessons.Done(open.Seq), Pages: shown}
+		progress := lessons.ProgressOf(open.Seq)
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: progress.Done, Skipped: progress.Skipped, Pages: shown}
+		out.Lesson.Step = progress.Task()
 	}
 	if !withFinish {
 		return out, nil

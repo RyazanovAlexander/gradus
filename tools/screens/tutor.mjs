@@ -188,20 +188,18 @@ export function runID(result) {
 
 /**
  * The turn of the learner's check on the lesson in the folder dir: it runs gofmt there, and, given
- * the run's result, says `words` and gives a verdict that the solution is right that rests on it —
- * with no id in the result, one judged, which the comparison then sees —, then makes the calls
- * `after`.
+ * the run's result, says `words` and gives `verdicts` verdicts that the solution is right that rest
+ * on it — one a task left, from the current one, for a lesson of tasks (DECISIONS.md, entry 40); with
+ * no id in the result, judged ones, which the comparison then sees —, then makes the calls `after`.
  */
-function checked(dir, words = VERDICT_WORDS, after = []) {
+function checked(dir, words = VERDICT_WORDS, after = [], verdicts = 1) {
     return {
         text: '',
         calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir } }],
         next: (result) => {
             const id = runID(result);
-            return {
-                text: words,
-                calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }, ...after],
-            };
+            const verdict = { name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } };
+            return { text: words, calls: [...Array.from({ length: verdicts }, () => verdict), ...after] };
         },
     };
 }
@@ -237,11 +235,10 @@ export const LESSON_OPENED =
     'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через `time.Sleep`.';
 
 /**
- * The tutor's words on the first check of the mockup's lesson, by reading: the solution wrong, and of
- * the task's three steps the first done (DECISIONS.md, entry 32, the steps of a task).
+ * The tutor's words on the first check of the mockup's lesson, by reading: its first task of three
+ * right, the second current (DECISIONS.md, entry 40).
  */
-export const STEP_VERDICT = 'Гонку вы нашли, но она ещё не исправлена: тест под детектором по-прежнему падает.';
-export const STEPS_MARKED = [true, false, false];
+export const STEP_VERDICT = 'Гонку вы нашли верно. Теперь исправьте её: тест под детектором пока падает.';
 
 /** The learner's question in the lesson, and the tutor's answer and ready replies, the mockup's. */
 export const QUESTION = 'Почему без -race тест проходит?';
@@ -364,10 +361,10 @@ export const TURNS = [
             })),
         ],
     },
-    // The first check of the mockup's lesson: wrong, its first step done.
+    // The first check of the mockup's lesson, by reading: its first task right, the second current.
     {
         text: STEP_VERDICT,
-        calls: [{ name: 'give_verdict', input: { passed: false, runs: [], steps: STEPS_MARKED } }],
+        calls: [{ name: 'give_verdict', input: { passed: true, runs: [] } }],
     },
     {
         text: ANSWER,
@@ -376,8 +373,9 @@ export const TURNS = [
             { name: 'show_page', input: PAGE },
         ],
     },
-    // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.
-    checked(LESSON.dir),
+    // The finish: the mockup's lesson checked by a run, its two tasks left right, and the lesson on
+    // goroutine leaks opened and checked.
+    checked(LESSON.dir, VERDICT_WORDS, [], 2),
     ...proven(LEAKS),
     // The lesson on design under constraints split into a node and checked by reading, and
     // «sync.Cond» the learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.

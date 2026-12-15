@@ -92,8 +92,8 @@ topics (entry 32 of the decision log). The loop below runs once the course
 has a route.
 
 1. The LLM picks a node of the graph and opens a lesson on it: a short piece
-   of theory and a task, whose files it writes into a folder of the lesson in
-   `workspace/`.
+   of theory and a task, or several tasks given one at a time (entry 40),
+   whose files it writes into a folder of the lesson in `workspace/`.
 2. The learner solves the task in code-server, the IDE in the browser on the
    lesson's page (entry 35 of the decision log). The LLM is not called while
    they work but by their message in the chat; what they ask of it there it
@@ -101,7 +101,10 @@ has a route.
 3. The learner presses «Проверить». gradus records the files of the lesson's
    folder, and the LLM decides how to verify the solution, based on the
    teacher prompt or on what the learner asked for — running it where it
-   can — and gives a verdict marked `executed` or `judged` (entry 32).
+   can — and gives a verdict marked `executed` or `judged` (entry 32). In a
+   lesson of several tasks the check and the verdict are on the current
+   task: «верно» opens the next, and the last one closes the lesson (entry
+   40).
 4. The LLM updates its picture of the learner's skills and reshapes the graph
    toward the learner's goal: it compresses the route when things are easy,
    and adds intermediate or side nodes when things are hard or when the
@@ -227,7 +230,8 @@ The agent loop is the only place where the model runs.
   (entry 24, "the page of a lesson"), or the
   IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
   edge to edge; the panel on the right, which hides, has the tasks — the
-  task, its steps marked as the tutor's verdict says, and under them, always
+  task, its tasks one at a time — those done or skipped and the current
+  one, those after it counted, hidden (entry 40) —, and under them, always
   in sight, «Проверить» and «Пропустить», which call the LLM — and the
   course's one chat from the lesson on, where a question is a message.
   Code of the tutor's text that names a file of the lesson, `NOTES.md`, is a
@@ -477,7 +481,10 @@ The agent loop is the only place where the model runs.
   added from another node, a large topic, and what is known, which the last
   verdict on the node sets — «подтверждено делом» by a verdict «верно»
   reached by running, «проверено на глаз» by one reached by judging — and,
-  with no verdict, the model's mark «со слов» (entry 32).
+  with no verdict, the model's mark «со слов» (entry 32). A lesson of
+  several tasks gives the node «верно» once every task is right, reached by
+  running if any of them was; «неверно» on a task is the node's at once
+  (entry 40).
 - **Each verdict records how it was reached**: `executed` (tests or commands
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
   verdict that names runs of the same call, which ran within the boundary of

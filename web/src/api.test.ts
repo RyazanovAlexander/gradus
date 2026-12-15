@@ -97,6 +97,10 @@ describe('getRoute', () => {
             theory: 'Т',
             task: 'З',
             path: '/home/l/courses/x/workspace/lessons/01',
+            steps: ['Найдите гонку.', 'Исправьте её.'],
+            done: [true, false],
+            skipped: [false, false],
+            step: 2,
             pages: [{ seq: 14, title: 'Две горутины' }],
         },
         begun: true,
@@ -139,6 +143,16 @@ describe('getRoute', () => {
                 proposals: [],
             },
             { goal: null, nodes: [], lesson: { ...route.lesson, pages: {} }, begun: true, finish: null, proposals: [] },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, skipped: [1] },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            { goal: null, nodes: [], lesson: { ...route.lesson, step: 0 }, begun: true, finish: null, proposals: [] },
+            { goal: null, nodes: [], lesson: { ...route.lesson, step: 1.5 }, begun: true, finish: null, proposals: [] },
             {
                 goal: null,
                 nodes: [],
@@ -502,6 +516,13 @@ describe('checkLesson and skipLesson', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: '{"lesson":12}',
             });
+            // The current task of a lesson of steps is named (DECISIONS.md, entry 40).
+            const task = answer(201, written);
+            await act('x', 12, 2);
+            expect(task).toHaveBeenCalledWith(
+                `/api/courses/x/${path}`,
+                expect.objectContaining({ body: '{"lesson":12,"step":2}' }),
+            );
             answer(409, { error: 'the lesson named is not the open one' });
             await expect(act('x', 12)).rejects.toBeInstanceOf(TutorBusy);
             answer(400, { error: 'no lesson named' });

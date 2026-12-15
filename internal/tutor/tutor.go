@@ -274,13 +274,15 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 // Check writes into the course's journal that the learner handed in the solution of the open lesson
 // — the check —, with the snapshot of the lesson's folder as it is, and calls the model on it,
 // which checks it and gives its verdict (entry 32). The lesson is named by the seq of the call of
-// the tool that opened it: with no lesson open it is refused with lesson.ErrClosed, on another with
-// lesson.ErrAnother, with a folder that cannot be read with lesson.ErrFolder, and while a call of
-// the course runs with ErrBusy; a refusal is not written.
+// the tool that opened it, and the task handed in by its number from 1, step, the lesson's current
+// one — 0 for a lesson of no steps (entry 40): with no lesson open it is refused with
+// lesson.ErrClosed, on another with lesson.ErrAnother, on another task with lesson.ErrAnotherTask,
+// with a folder that cannot be read with lesson.ErrFolder, and while a call of the course runs with
+// ErrBusy; a refusal is not written.
 // Once the entry is written, it is returned: a call that could not be started is said on the log.
-func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
+func (t *Tutor) Check(id string, seq int64, step int) (journal.Entry, error) {
 	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
-		open, err := t.named(entries, seq)
+		open, err := t.named(entries, seq, step)
 		if err != nil {
 			return "", nil, err
 		}
@@ -288,19 +290,20 @@ func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: %w", lesson.ErrFolder, err)
 		}
-		return lesson.TypeChecked, lesson.Checked{Lesson: seq, Snapshot: snapshot}, nil
+		return lesson.TypeChecked, lesson.Checked{Lesson: seq, Step: step, Snapshot: snapshot}, nil
 	})
 }
 
-// Skip writes into the course's journal that the learner skipped the open lesson — the skip —,
-// which closes it, and calls the model on it: what the skip means for the node is the model's
-// (entry 32). It is refused as Check is.
-func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
+// Skip writes into the course's journal that the learner skipped the current task of the open
+// lesson, or the lesson whole when it has no steps — the skip —, which makes the next task current
+// or closes the lesson (entry 40), and calls the model on it: what the skip means for the node is
+// the model's (entry 32). It is refused as Check is.
+func (t *Tutor) Skip(id string, seq int64, step int) (journal.Entry, error) {
 	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
-		if _, err := t.named(entries, seq); err != nil {
+		if _, err := t.named(entries, seq, step); err != nil {
 			return "", nil, err
 		}
-		return lesson.TypeSkipped, lesson.Skipped{Lesson: seq}, nil
+		return lesson.TypeSkipped, lesson.Skipped{Lesson: seq, Step: step}, nil
 	})
 }
 
@@ -326,9 +329,10 @@ func (t *Tutor) Finish(id string, tool int64) (journal.Entry, error) {
 }
 
 // named is the open lesson of the journal, if it is the one opened by the call of the tool
-// numbered seq: lesson.ErrClosed with none open, the goal not confirmed among the reasons, and
-// lesson.ErrAnother with another.
-func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error) {
+// numbered seq and step is its current task: lesson.ErrClosed with none open, the goal not
+// confirmed among the reasons, lesson.ErrAnother with another, and lesson.ErrAnotherTask with
+// another task.
+func (t *Tutor) named(entries []journal.Entry, seq int64, step int) (lesson.Lesson, error) {
 	graph, err := route.Read(entries)
 	if err != nil {
 		return lesson.Lesson{}, err
@@ -337,7 +341,7 @@ func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error)
 	if err != nil {
 		return lesson.Lesson{}, err
 	}
-	return lessons.Named(seq)
+	return lessons.Named(seq, step)
 }
 
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,

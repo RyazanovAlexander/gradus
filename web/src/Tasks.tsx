@@ -1,10 +1,11 @@
 // The tasks of the lesson's screen, a tab of its panel (DECISIONS.md, entries 32 and 35, as the owner
 // decided on 2026-12-13): the mark of the current node and the title of the lesson's node, the task
-// drawn by its Markdown, the steps of the task when the tutor gave them, each marked done as the
-// tutor's last verdict that marked them says — the first one not done is the current one —, and
-// under them, always in sight however long the conversation beside it grows, the actions that hand
-// the solution in and skip the lesson, with how many steps are done.
-import type { Entry, OpenLesson } from './api';
+// drawn by its Markdown, and, when the tutor gave the lesson steps, its tasks one at a time (entry
+// 40): those the tutor's verdicts found right, marked done, and those skipped, the current one on a
+// card, and how many come after it, hidden until it is done. Under them, always in sight however
+// long the conversation beside it grows, the actions that hand the current task in and skip it, with
+// its number of how many.
+import { type Entry, type OpenLesson, progressOf } from './api';
 import { useText } from './i18n';
 import { StepDoneIcon } from './icons';
 import { Markdown } from './Markdown';
@@ -44,9 +45,8 @@ export function Tasks({
         stale,
     });
     const steps = lesson.steps ?? [];
-    // Marks for another number of steps are none: the server gives only those of this lesson.
-    const done = lesson.done?.length === steps.length ? lesson.done : [];
-    const current = steps.findIndex((_, i) => done[i] !== true);
+    const { done, skipped, current } = progressOf(lesson);
+    const later = steps.length - current - 1;
     const handing = checking || pending?.what === 'check';
 
     return (
@@ -62,9 +62,16 @@ export function Tasks({
                 </div>
                 {steps.length > 0 && (
                     <ol className="tasks-steps" aria-label={t.tasks.steps}>
-                        {steps.map((step, i) => {
+                        {steps.slice(0, current + 1).map((step, i) => {
                             const marked = done[i] === true;
-                            const state = marked ? ' tasks-step-done' : i === current ? ' tasks-step-current' : '';
+                            const passed = !marked && skipped[i] === true;
+                            const state = marked
+                                ? ' tasks-step-done'
+                                : passed
+                                  ? ' tasks-step-skipped'
+                                  : i === current
+                                    ? ' tasks-step-current'
+                                    : '';
                             return (
                                 <li
                                     // The steps of one lesson never change: their place is their key.
@@ -77,6 +84,10 @@ export function Tasks({
                                         <span className="tasks-dot" role="img" aria-label={t.tasks.done}>
                                             <StepDoneIcon />
                                         </span>
+                                    ) : passed ? (
+                                        <span className="tasks-dot" role="img" aria-label={t.tasks.skipped}>
+                                            {i + 1}
+                                        </span>
                                     ) : (
                                         <span className="tasks-dot" aria-hidden="true">
                                             {i + 1}
@@ -88,6 +99,7 @@ export function Tasks({
                         })}
                     </ol>
                 )}
+                {later > 0 && <p className="tasks-later">{t.tasks.later(later)}</p>}
             </div>
             <div className="tasks-foot">
                 <div className="tasks-actions">
@@ -109,9 +121,7 @@ export function Tasks({
                         {t.tasks.skip}
                     </button>
                     {steps.length > 0 && (
-                        <span className="tasks-count">
-                            {t.tasks.stepsDone(done.filter((mark) => mark).length, steps.length)}
-                        </span>
+                        <span className="tasks-count">{t.tasks.taskOf(current + 1, steps.length)}</span>
                     )}
                 </div>
                 {handing && <WaitingBar className="tasks-checking" label={t.tasks.checking} />}

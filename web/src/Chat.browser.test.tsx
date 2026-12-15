@@ -889,7 +889,7 @@ describe('Chat and the lessons', () => {
         const button = await within(card).findByRole('button', { name: 'Проверить' });
         await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
         button.click();
-        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 0));
         expect(await within(card).findByText('Тьютор проверяет решение…')).not.toBeNull();
         // The check is a ring in the button and a bar under it, the words a screen reader's (entry 39).
         expect(within(card).getByRole('status').querySelector('.waiting-bar-track')).not.toBeNull();
@@ -941,6 +941,87 @@ describe('Chat and the lessons', () => {
         expect(await within(card).findByText('Урок · пройден')).not.toBeNull();
         expect(within(card).queryByRole('button')).toBeNull();
         expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+    });
+
+    it('draws the tasks of a lesson up to the current one, hands that one in, and draws the verdict on it', async () => {
+        const s = stream();
+        const steps = ['Найдите гонку.', 'Исправьте её.', 'Объясните её.'];
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8, step: 1 }, 'learner'));
+        const route = (step: number): Route => {
+            const open = openOn(8);
+            return {
+                ...open,
+                lesson: {
+                    ...(open.lesson as NonNullable<Route['lesson']>),
+                    steps,
+                    done: [step > 1, false, false],
+                    skipped: [false, false, false],
+                    step,
+                },
+            };
+        };
+        let current = 1;
+        renderChat({ watch: s.watch, readRoute: async () => route(current), check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening.slice(0, 4),
+            entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: { ...lesson, steps } }, 'model'),
+            entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+        );
+        // The stream has given the journal and says that nothing runs: each call ended after reads the route.
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        await vi.waitFor(() =>
+            expect(
+                within(within(card).getByRole('list', { name: 'Задачи урока' }))
+                    .getAllByRole('listitem')
+                    .map((item) => item.textContent),
+            ).toEqual(['Найдите гонку.']),
+        );
+        expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
+        await userEvent.click(within(card).getByRole('button', { name: 'Проверить' }));
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 1));
+        current = 2;
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8, step: 1 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: 'The verdict is kept on the lesson in the folder "lessons/01", on its task 1 of 3: the solution is right, judged. The task is done; the task 2 is current.',
+                failed: false,
+            }),
+            entry(15, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        expect(within(verdict).getByText('Вердикт · задача 1 из 3 · на глаз')).not.toBeNull();
+        expect(within(verdict).getByText('Верно')).not.toBeNull();
+        // The lesson stays open, its second task now current.
+        expect(within(card).getByText('Урок · текущий узел')).not.toBeNull();
+        await vi.waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
+        expect(within(card).getByText('Ещё 1 задача')).not.toBeNull();
+    });
+
+    it('hides the tasks after the current one while the route is not read', async () => {
+        const s = stream();
+        const steps = ['Найдите гонку.', 'Исправьте её.', 'Объясните её.'];
+        renderChat({ watch: s.watch, readRoute: () => new Promise<Route>(() => {}) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening.slice(0, 4),
+            entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: { ...lesson, steps } }, 'model'),
+            entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+        );
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        expect(
+            within(within(card).getByRole('list', { name: 'Задачи урока' }))
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Найдите гонку.']);
+        expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
     });
 
     it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
@@ -1041,7 +1122,7 @@ describe('Chat and the lessons', () => {
         const button = await within(card).findByRole('button', { name: 'Пропустить' });
         await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
         button.click();
-        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8, 0));
         // Skipping is no check.
         expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
         route = { ...openOn(8), lesson: null };
@@ -1057,9 +1138,9 @@ describe('Chat and the lessons', () => {
         [
             'Проверить',
             'check',
-            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.',
+            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или перешёл к другой задаче, или папку урока не прочитать.',
         ],
-        ['Пропустить', 'skip', 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'],
+        ['Пропустить', 'skip', 'Сейчас не пропустить: тьютор ещё отвечает, урок закрыт или перешёл к другой задаче.'],
     ] as const) {
         it(`says why «${name}» was refused, reads the route again, and lets it be pressed again`, async () => {
             const s = stream();
@@ -1085,7 +1166,7 @@ describe('Chat and the lessons', () => {
                 expect(within(card).getByRole('alert').textContent).toBe(
                     act === 'check'
                         ? 'Не удалось сдать решение. Попробуйте ещё раз.'
-                        : 'Не удалось пропустить урок. Попробуйте ещё раз.',
+                        : 'Не удалось пропустить. Попробуйте ещё раз.',
                 ),
             );
         });

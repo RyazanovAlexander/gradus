@@ -344,11 +344,11 @@ async function lesson(page, url) {
     }
     await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
     await page.getByRole('region', { name: 'IDE урока' }).waitFor();
-    // The first check, from the tasks: wrong, the first of the task's steps marked done.
+    // The first check, from the tasks: its first task right, the second current (DECISIONS.md, entry 40).
     const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
     await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
     await tasks.getByRole('button', { name: 'Проверить', exact: true }).click();
-    await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
+    await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
     await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
     // The question is asked in the chat, the panel's other tab.
     await page.getByRole('button', { name: /^Чат/ }).click();
@@ -725,8 +725,9 @@ async function checkByTasks(page, verdict) {
 
 /**
  * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks — the
- * steps' codes that name the lesson's files, counter.go and task.md, links once gradus has read the
- * workspace's paths —, and the chat's answer and replies, out of sight on the panel's other tab.
+ * code of the first task that names the lesson's file counter.go, a link once gradus has read the
+ * workspace's paths; the third task, which names task.md, is hidden —, and the chat's answer and
+ * replies, out of sight on the panel's other tab.
  */
 const lessonReady = (main) => async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
@@ -734,10 +735,8 @@ const lessonReady = (main) => async (page) => {
         await main(page);
         const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
         await tasks.locator('button[aria-disabled="false"]').first().waitFor();
-        await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
-        for (const file of ['counter.go', 'task.md']) {
-            await tasks.locator('button.md-path', { hasText: file }).waitFor();
-        }
+        await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
+        await tasks.locator('button.md-path', { hasText: 'counter.go' }).waitFor();
         const chat = page.locator('section[aria-label="Чат с тьютором"]');
         await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
         await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
@@ -1030,7 +1029,8 @@ async function finish(page, url, { confirm = false } = {}) {
             .click();
         await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
     };
-    await check('Вердикт · проверено запуском');
+    // The mockup's lesson closes on its last task, the third (DECISIONS.md, entry 40).
+    await check('Вердикт · задача 3 из 3 · проверено запуском');
     await next(LEAKS.title);
     await check('Вердикт · проверено запуском');
     await next(DESIGN.title);

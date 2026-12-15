@@ -472,7 +472,7 @@ describe('Lesson in the browser', () => {
         const s = await opened({ check });
         const tasks = screen.getByRole('tabpanel', { name: 'Задачи' });
         await userEvent.click(within(tasks).getByRole('button', { name: 'Проверить' }));
-        expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8);
+        expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 0);
         expect(within(tasks).getByText('Тьютор проверяет решение…')).not.toBeNull();
         const aside = await showChat();
         const field = within(aside).getByRole('textbox', { name: 'Сообщение тьютору' });
@@ -486,18 +486,29 @@ describe('Lesson in the browser', () => {
         await vi.waitFor(() => expect(field.getAttribute('aria-disabled')).toBe('false'));
     });
 
-    it('draws the steps of the task, marked as the route gives them', async () => {
+    it('draws the tasks of the lesson up to the current one, as the route gives them, and hands that one in', async () => {
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8, step: 2 }, 'learner'));
         await opened({
             readRoute: async () => ({
                 ...withLesson,
-                lesson: { ...lesson, steps: ['Запустите `go test -race`.', 'Исправьте гонку.'], done: [true, false] },
+                lesson: {
+                    ...lesson,
+                    steps: ['Запустите `go test -race`.', 'Исправьте гонку.', 'Объясните её.'],
+                    done: [true, false, false],
+                    skipped: [false, false, false],
+                    step: 2,
+                },
             }),
+            check,
         });
         const tasks = screen.getByRole('tabpanel', { name: 'Задачи' });
         const steps = await within(tasks).findAllByRole('listitem');
         expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step']);
-        expect(within(tasks).getByRole('img', { name: 'Сделан' })).not.toBeNull();
-        expect(within(tasks).getByText('1 из 2 шагов')).not.toBeNull();
+        expect(within(tasks).getByRole('img', { name: 'Сделана' })).not.toBeNull();
+        expect(within(tasks).getByText('Ещё 1 задача')).not.toBeNull();
+        expect(within(tasks).getByText('Задача 2 из 3')).not.toBeNull();
+        await userEvent.click(within(tasks).getByRole('button', { name: 'Проверить' }));
+        expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 2);
     });
 
     it('says that the tutor prepares the lesson while the call runs, and fills the screen once it is opened', async () => {

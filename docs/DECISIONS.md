@@ -39,7 +39,8 @@ with no button of a kit. Entry 37, accepted on 2026-12-14, decides what
 deleting a course does to its folder and its journal, and drops the
 archive. Entry 38, accepted on 2026-12-14, takes the prohibitions out of
 the teacher's prompt, which states facts, and lets the tutor write in the
-lesson's files. Still in question: entry 8, for the clone of a repository.
+lesson's files. Entry 40, accepted on 2026-12-15, gives a lesson's tasks one at a
+time and checks each apart. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -3543,6 +3544,12 @@ on each step**: a step done is a step the tutor's check confirms;
 **`steps` required**: the journals of the courses begun would lose their
 lessons.
 
+**Amended by entry 40** (2026-12-15): the steps are the lesson's tasks,
+given one at a time. «Проверить», the verdict and «Пропустить» are on the
+current task; `give_verdict` no longer takes `steps`, whose earlier verdicts
+are read on the lesson whole; a lesson closes on its last task, and gives
+its node a verdict by all its tasks.
+
 **Decided since by the owner, on 2026-12-14, by the page of a lesson**
 (entry 24, "Decided since by the owner, on 2026-12-14, by the same remark:
 the page of a lesson"): the lesson's tools gain `show_page`, the page of the
@@ -4982,6 +4989,9 @@ The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
   the tutor's turns that came while it was out of sight.
 - **«Проверить» is in the tasks alone**: with the panel hidden, the learner
   opens it by «Задачи».
+- Amended by entry 40 (2026-12-15): the tab of the tasks shows the lesson's tasks one
+  at a time — those done or skipped and the current one, then «Ещё N
+  задач» —, and «Задача k из n» in place of «N из M шагов».
 - The page opens on the IDE and the tasks; what is chosen is not kept. The
   separator sets the panel's width, as it set the chat's, 420 px at rest.
 - With no lesson open, the main area says so as before, «Урок» and «IDE»
@@ -5754,3 +5764,100 @@ entry 32 where it names two of these lines.
   owner's choice; the motion is enough.
 - **Words that change on a long wait**, «Тесты идут…»: gradus does not know
   what the tutor runs before it is written, and it is a line again.
+
+## 40. A lesson gives its tasks one at a time and checks each apart — Accepted
+
+Decided by the owner on 2026-12-15, by a remark on the stand: a lesson on
+goroutines and `sync.WaitGroup` had three tasks — `ParallelMap`, the bugs of
+`SumSquares`, the answers in `answers.md` —, all seen at once, and
+«Проверить» checked the three together: the first was solved and the
+verdict was «Неверно», since the other two were not touched. Asked «ты
+проверяешь сразу 3 задачи а не одну?», the tutor answered «Да, я проверяю
+урок целиком». The model had given the three as `steps` (entry 32, "the
+steps of a task"), and the verdict judged the lesson whole, its marks
+beside: `{"passed":false,"steps":[true,false,false]}`. The owner's words:
+the tutor gives one task; once the learner has done it, it gives the next
+and checks each apart. The owner chose among the variants of the planning;
+it amends entry 32 — the steps of a task, the verdict, «Проверить» and
+«Пропустить», what a node knows — and entry 35 — the panel of the tasks.
+
+**Decision.**
+
+- **The tasks are the lesson's `steps`**, given when it is opened, in their
+  order; how many and which is the model's (AGENTS.md, "Do not hard-code
+  pedagogy"). No tool is added: `start_lesson` keeps its input. A lesson of
+  no `steps` is one task, its `task`, and works as before.
+- **One task at a time.** The learner sees `task` from the start, and under
+  it the tasks done or skipped and the current one — the first neither —;
+  the tasks after it are hidden, and the panel says how many, «Ещё 2
+  задачи». The count under the actions is «Задача 2 из 3». The card of the
+  lesson in the course's chat draws the tasks the same way while the lesson
+  is open, and all of them once it is closed.
+- **«Проверить» hands in the current task**: `lesson.checked` and the
+  request take `step`, its number from 1, which must be the current one —
+  a page left open while the lesson moved on is refused, `409`, as one on
+  another lesson is. The learner's turn names the task: «Asked to check the
+  solution of the task 2 of the lesson t12».
+- **The verdict is on the current task.** `give_verdict` takes `passed` and
+  `runs` alone: «верно» marks the task done and makes the next one current;
+  on the last task left it closes the lesson; «неверно» leaves the task
+  current. Its result names the task after the folder of the lesson — «…in
+  the folder "01", on its task 2 of 3: the solution is right, executed. The
+  task is done; the task 3 is current.» —, which the projection and the
+  chat read. The card of the verdict says «Вердикт · задача 1 из 3 ·
+  проверено запуском».
+- **«Пропустить» skips the current task**: `lesson.skipped` takes `step`
+  too; the next task is current, and after the last one the lesson is
+  closed. What a skip means for the node is the model's, as before.
+- **What the node knows, by all the tasks.** A verdict that a task is wrong
+  is the node's last verdict, as one on a whole lesson is. A verdict that a
+  task is right leaves the node as it was. A lesson whose every task is
+  right gives the node a verdict that it is right — `executed` when the
+  verdict on any of its tasks rested on runs, else `judged` —, and is
+  «пройден». A lesson with a task skipped is closed «пропущен» on its last
+  task, and gives the node nothing.
+- **The context of a call**: gradus's line of the open lesson adds its
+  current task, how many there are and those skipped; an older lesson in
+  short gives each verdict its task.
+- **The prompt**, `teacher/route.md`, says it as facts (entry 38): what the
+  learner sees, what «Проверить», the verdict and «Пропустить» do, what the
+  node takes, and that the files of a task may be written when it opens.
+- **The courses begun read as before.** A verdict of an earlier gradus,
+  whose schema marked the steps, is read by that schema — kept in
+  `internal/lesson` for the journal alone — and on the lesson whole: its
+  marks stand, and the lesson goes on from the first task not done, which
+  the next verdict, of this gradus, is on. A skip that names no task
+  skipped the lesson whole.
+- **The mockup**: the boards of the lesson draw the first task done, the
+  second current, «Ещё 1 задача» in place of the third and «Задача 2 из
+  3»; the first check's verdict is «Верно», «Вердикт · задача 1 из 3 · на
+  глаз».
+
+**Why.**
+
+- The owner's remark: a verdict on three tasks says «Неверно» of a task
+  that is right, and a learner who sees all three does all three before
+  pressing «Проверить».
+- The tasks given when the lesson opens: no new tool, no new field of the
+  verdict, the same calls of a check — Codex allows 8 (entry 27) — and a
+  lesson that ends on a count gradus knows.
+- The hidden tasks: the owner's words, one task at a time.
+- The node by all the tasks: a code checked by running and answers read by
+  eye prove the topic by doing; the last task alone would make the node
+  «проверено на глаз» whenever the last task is words.
+
+**Rejected.**
+
+- **A tool for the next task**, `give_task`, the next one given after
+  «верно» by what the learner did: a tool and a field of the verdict more
+  — which verdict closes the lesson —, and a check, its verdict, the next
+  task and its files in one call.
+- **One task a lesson**, the next one a lesson of its own: a folder and a
+  call of «Продолжить урок» for each task, and the theory again.
+- **The tasks all seen, those after the current one muted**: the remark is
+  that the learner sees the three.
+- **The marks of the steps in the verdict**, `steps` of `give_verdict`: the
+  verdict judged the lesson whole — the remark itself.
+- **The node by the last task alone**: above, "Why".
+- **«Пропустить» skipping the lesson whole**: the owner's choice; the
+  learner moves on to the next task, as a verdict «верно» moves them.

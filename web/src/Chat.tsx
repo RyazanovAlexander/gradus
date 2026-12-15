@@ -44,6 +44,7 @@ import {
     type Entry,
     getCourse,
     getRoute,
+    progressOf,
     type Route,
     ServerError,
     sendMessage,
@@ -57,6 +58,7 @@ import {
     advice,
     arranged,
     type Conversation,
+    currentTask,
     empty,
     endOf,
     finishedAt,
@@ -106,9 +108,10 @@ export type ReadRoute = (id: string) => Promise<Route>;
 
 /**
  * Hands in the solution of the lesson, by the seq of the call of start_lesson that opened it, or
- * skips it, in the course with the id; by default to gradus's server.
+ * skips it, in the course with the id — its current task, step, by its number from 1, none for a
+ * lesson of no steps (DECISIONS.md, entry 40); by default to gradus's server.
  */
-export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
+export type LessonAct = (id: string, lesson: number, step?: number) => Promise<Entry>;
 
 /**
  * A text with nothing to send: blank, or only what the change of the goal opened the field with,
@@ -556,8 +559,8 @@ export function ChatColumn({
                 finish: () => finish(id, part.seq),
                 amend: begin(t.chat.amend),
                 notReady: begin(t.chat.notReady),
-                check: () => calling(() => check(id, part.seq)),
-                skip: () => calling(() => skip(id, part.seq)),
+                check: () => calling(() => check(id, part.seq, stepOf(route, part.seq))),
+                skip: () => calling(() => skip(id, part.seq, stepOf(route, part.seq))),
                 stale,
                 page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
             });
@@ -673,6 +676,11 @@ export function ChatColumn({
     );
 }
 
+/** The current task of the lesson opened by the call of start_lesson numbered seq, as the route says it: 0 for a lesson of no steps, or not the open one. */
+function stepOf(route: Route | null, seq: number): number {
+    return route?.lesson?.seq === seq ? (route.lesson.step ?? 0) : 0;
+}
+
 /** The card of the call of a tool numbered seq, or null while it is not shown or is no card. */
 function drawCard(
     conversation: Conversation,
@@ -709,12 +717,19 @@ function drawCard(
         const node = on.route?.nodes.find((each) => each.node === lesson.node);
         // A lesson passed or skipped is not open, though the route read before says it is.
         const end = endOf(conversation, seq);
+        const open = on.route?.lesson?.seq === seq && end === 'closed' ? on.route.lesson : null;
+        // Its tasks after the current one are hidden while it may be open (DECISIONS.md, entry 40): by
+        // the route's progress, or, while no route is read, by the conversation's, for the last lesson
+        // not ended.
+        const unread = on.route === null && end === 'closed' && conversation.lessons.at(-1) === seq;
+        const current = open !== null ? progressOf(open).current : unread ? currentTask(conversation, seq) : null;
         return (
             <LessonCard
                 key={seq}
                 lesson={lesson}
                 title={node?.title ?? lesson.title}
-                open={on.route?.lesson?.seq === seq && end === 'closed'}
+                open={open !== null}
+                current={current}
                 end={end}
                 last={on.last}
                 closed={on.closed}

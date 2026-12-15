@@ -8,6 +8,7 @@ import {
     arranged,
     type Conversation,
     cleaned,
+    currentTask,
     empty,
     endOf,
     exitOf,
@@ -27,6 +28,7 @@ import {
     reduce,
     runsOf,
     verdictFolder,
+    verdictTask,
 } from './conversation';
 import { texts } from './i18n';
 
@@ -621,6 +623,112 @@ describe('a check of a lesson', () => {
         expect(skipped.passed).toEqual([]);
     });
 
+    /** A lesson of three tasks opened, 7, by the call 6, in the folder lessons/01 (DECISIONS.md, entry 40). */
+    const withTasks: StreamEvent[] = [
+        ...answered,
+        entry(5, 'lesson.asked', {}, 'learner'),
+        entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+        ...tool(7, 6, 'start_lesson', { ...lesson, steps: ['один', 'два', 'три'] }),
+        entry(9, 'call.ended', { call: 6, outcome: 'answered' }),
+    ];
+    const onTask = (seq: number, call: number, passed: boolean, text: string): StreamEvent[] => [
+        entry(seq, 'call.tool', { call, name: 'give_verdict', input: { passed, runs: [] } }, 'model'),
+        entry(seq + 1, 'call.result', {
+            call,
+            tool: seq,
+            text: `The verdict is kept on the lesson in the folder "lessons/01", ${text}`,
+            failed: false,
+        }),
+    ];
+
+    it('keeps a verdict on a task, which closes the lesson only when its result says so', () => {
+        const first = run([
+            ...withTasks,
+            ...onTask(
+                19,
+                14,
+                true,
+                'on its task 1 of 3: the solution is right, judged. The task is done; the task 2 is current.',
+            ),
+        ]);
+        expect(keptVerdict(first, 19)).toMatchObject({ lesson: 7, task: 1, of: 3, passed: true });
+        expect(first.passed).toEqual([]);
+        expect(endOf(first, 7)).toBe('closed');
+        const last = run(
+            onTask(
+                21,
+                15,
+                true,
+                'on its task 3 of 3: the solution is right, judged. The task is done, and so is every task of the lesson: the lesson is closed.',
+            ),
+            first,
+        );
+        expect(last.passed).toEqual([7]);
+        expect(endOf(last, 7)).toBe('passed');
+        const skipped = run(
+            onTask(
+                21,
+                15,
+                true,
+                'on its task 3 of 3: the solution is right, judged. The task is done; every task is done or skipped, and the lesson is closed.',
+            ),
+            first,
+        );
+        expect([skipped.passed, endOf(skipped, 7)]).toEqual([[], 'skipped']);
+    });
+
+    it('closes a lesson of tasks by a skip of its last task alone', () => {
+        const second = run([
+            ...withTasks,
+            entry(13, 'lesson.skipped', { lesson: 7, step: 1 }, 'learner'),
+            entry(14, 'lesson.skipped', { lesson: 7, step: 2 }, 'learner'),
+        ]);
+        expect([second.skipped, currentTask(second, 7)]).toEqual([[], 2]);
+        expect(second.handed[7]).toBe(14);
+        const third = run([entry(15, 'lesson.skipped', { lesson: 7, step: 3 }, 'learner')], second);
+        expect(third.skipped).toEqual([7]);
+        // As gradus reads it: the lesson closes once no task is left neither done nor skipped, whichever
+        // the skip names — here after an earlier gradus marked the third done and a verdict the first.
+        const marked = run([
+            ...withTasks,
+            entry(
+                13,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: false, runs: [], steps: [false, false, true] } },
+                'model',
+            ),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: 'The verdict is kept on the lesson in the folder "lessons/01": the solution is wrong, judged. The lesson stays open.',
+                failed: false,
+            }),
+            ...onTask(
+                15,
+                12,
+                true,
+                'on its task 1 of 3: the solution is right, judged. The task is done; the task 2 is current.',
+            ),
+        ]);
+        expect([currentTask(marked, 7), marked.skipped]).toEqual([1, []]);
+        const closed = run([entry(17, 'lesson.skipped', { lesson: 7, step: 2 }, 'learner')], marked);
+        expect([currentTask(closed, 7), closed.skipped, endOf(closed, 7)]).toEqual([3, [7], 'skipped']);
+        // A skip that names no task skips the lesson whole, as an earlier gradus wrote it.
+        expect(run([...withTasks, entry(13, 'lesson.skipped', { lesson: 7 }, 'learner')]).skipped).toEqual([7]);
+    });
+
+    it('reads the task of a verdict from its result', () => {
+        const head = 'The verdict is kept on the lesson in the folder ';
+        expect(verdictTask(`${head}"a", on its task 2 of 3: the solution is right, executed.`)).toEqual({
+            task: 2,
+            of: 3,
+        });
+        expect(verdictTask(`${head}"a \\" b", on its task 1 of 2: the solution is wrong.`)).toEqual({ task: 1, of: 2 });
+        expect(verdictTask(`${head}"a": the solution is right, executed. The lesson is closed.`)).toBeNull();
+        expect(verdictTask(`${head}"a", on its task 4 of 3: right.`)).toBeNull();
+        expect(verdictTask('The verdict is kept')).toBeNull();
+    });
+
     it('takes «Проверить» as a turn of the learner, not drawn, and checks until its call ends', () => {
         const before = run(opened);
         const state = run([entry(13, 'lesson.checked', { lesson: 7 }, 'learner')], before);
@@ -735,7 +843,15 @@ describe('a check of a lesson', () => {
             entry(21, 'call.message', { call: 14, text: 'Теперь верно.' }, 'model'),
         ]);
         const kept = keptVerdict(state, 19);
-        expect(kept).toEqual({ call: 14, passed: true, runs: ['run-0b', 'run-0a'], kept: true, lesson: 7 });
+        expect(kept).toEqual({
+            call: 14,
+            passed: true,
+            runs: ['run-0b', 'run-0a'],
+            kept: true,
+            lesson: 7,
+            task: 0,
+            of: 0,
+        });
         expect(runsOf(state, kept ?? (null as never)).map((each) => each.ran?.id)).toEqual(['run-0b', 'run-0a']);
         expect(state.passed).toEqual([7]);
         expect(endOf(state, 7)).toBe('passed');

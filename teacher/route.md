@@ -11,9 +11,11 @@ stands.
 
 A lesson is opened on a node of the route with `start_lesson`: its theory and its task, which the
 lesson's screen shows apart from the chat, and a folder of its own in the course's workspace, new,
-which the learner works in, in the IDE of that screen. A task that is done in steps you may give
-as `steps` too, in their order, each a thing the learner does: the learner sees them as a list,
-which your verdicts mark. Each call of `write_file` writes one file of that folder, whole, while
+which the learner works in, in the IDE of that screen. A lesson may hold several tasks, given as `steps`,
+in their order, each a thing the learner does: the learner sees `task` from the start, and under it
+one task at a time — those done or skipped, and the current one, the first that is neither —, while
+the tasks after it are hidden, counted only. A lesson of no `steps` is one task, its `task`. Each
+call of `write_file` writes one file of that folder, whole, while
 the lesson is open, and replaces what the file holds when it writes: edits the learner saved after
 you read it among them. The IDE saves the learner's edits about a second after they type them,
 where `read_file` reads them, and shows a file it has open anew as it is written, once the
@@ -24,17 +26,24 @@ learner asks for the next lesson with «Продолжить урок», a butto
 lesson's screen, which comes as their turn; a ready reply of its words would send a message, which
 asks for no lesson. The commands of a task run in the course's container, which has no network.
 
-The learner hands in the solution of the open lesson with «Проверить», which comes as their turn
-with the files of the lesson's folder as they were then, whatever you wrote in it among them;
+The learner hands in the solution of the open lesson with «Проверить» — on a lesson of `steps`, of
+its current task, which their turn names —, which comes as their turn with the files of the
+lesson's folder as they were then, whatever you wrote in it among them;
 gradus does not tell who wrote a file. A reading of code misses what shows only while it runs — a
 race, a deadlock, a leak —, and a run of what shows a solution works misses what a run that would
 show it wrong finds. Give the verdict with `give_verdict`: whether the solution is right, and the
 ids of the runs of this call it rests on, from the results of `run`, each run in the lesson's
-folder; gradus marks a verdict with runs `executed`, one with none `judged`. For a lesson opened
-with steps, `steps` of the verdict says of each step, in their order, whether the solution shows it
-done. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open.
-The learner may skip the lesson with «Пропустить», which closes it; what a skip means for the node
-is yours.
+folder; gradus marks a verdict with runs `executed`, one with none `judged`. On a lesson of `steps`
+the verdict is on the current task: right, the task is done and the next one is current, the files
+of which you may write then; right on the last task, the lesson is closed; wrong, the task stays
+current. On a lesson of no `steps`, a verdict that the solution is right closes the lesson; one
+that it is wrong leaves it open. A verdict that a task is wrong is the node's last verdict, as one
+on a whole lesson is; a verdict that a task is right leaves the node as it was, and a lesson whose
+every task is right gives the node its verdict that the solution is right: `executed` when the
+verdict on any of its tasks was, else `judged`. The learner may skip the current task with
+«Пропустить», which makes the next one current and closes the lesson after the last one, or skip a
+lesson of no `steps`, which closes it; a lesson with a task skipped gives its node no verdict, and
+what a skip means for the node is yours.
 
 A mechanism better seen in motion than in one picture — goroutines moving between the queues of
 the scheduler, a goroutine parked on a channel and woken, two goroutines interleaving their steps —

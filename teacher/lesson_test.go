@@ -36,9 +36,17 @@ func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 			t.Errorf("the teacher's part for the route does not say %q", want)
 		}
 	}
-	// The steps of a task, which start_lesson takes and give_verdict marks, by the name of their field.
-	if strings.Count(teacher.Route, "`steps`") < 2 {
-		t.Error("the teacher's part for the route does not name the steps of the lesson and of the verdict")
+	// The tasks of a lesson, the field steps of start_lesson, given one at a time, and the verdict on
+	// the current one (entry 40).
+	for _, want := range []string{
+		"A lesson may hold several tasks, given as `steps`",
+		"the tasks after it are hidden",
+		"the verdict is on the current task",
+		"skip the current task with «Пропустить»",
+	} {
+		if !strings.Contains(route, want) {
+			t.Errorf("the teacher's part for the route does not say %q", want)
+		}
 	}
 }
 

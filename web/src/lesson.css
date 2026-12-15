@@ -567,7 +567,27 @@
     flex: 1 1 auto;
 }
 
-.tasks-step-done .tasks-step-text {
+.tasks-step-done .tasks-step-text,
+.tasks-step-skipped .tasks-step-text {
+    color: var(--text-secondary);
+}
+
+/* A task skipped: its number in a dashed ring, its words struck through. */
+.tasks-step-skipped .tasks-dot {
+    border-style: dashed;
+    color: var(--text-secondary);
+}
+
+.tasks-step-skipped .tasks-step-text {
+    text-decoration: line-through;
+}
+
+/* The count of the tasks after the current one, which are hidden until it is done. */
+.tasks-later {
+    margin: 0;
+    padding: 0 10px 0 44px;
+    font-size: 13px;
+    line-height: 18px;
     color: var(--text-secondary);
 }
 

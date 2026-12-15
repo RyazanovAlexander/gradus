@@ -613,8 +613,8 @@ export function Lesson({
                                     closed={conversation.call !== 0 || lost || chatWaiting}
                                     checking={conversation.checking}
                                     handed={conversation.handed[lesson.seq] ?? 0}
-                                    check={() => hand(() => check(id, lesson.seq))}
-                                    skip={() => hand(() => skip(id, lesson.seq))}
+                                    check={() => hand(() => check(id, lesson.seq, lesson.step ?? 0))}
+                                    skip={() => hand(() => skip(id, lesson.seq, lesson.step ?? 0))}
                                     stale={again}
                                 />
                             ) : (

@@ -228,25 +228,28 @@ func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
-// actOnLesson takes {"lesson": n}, the open lesson by the seq of the call of the tool that opened
-// it, and writes that the learner handed in its solution — the button that checks it, with the
-// snapshot of its folder — or skipped it — the button that skips it —, which calls the model
-// (DECISIONS.md, entry 32), and answers 201 with the entry. A lesson not named is refused, 400; with
-// no lesson open, on another lesson — a page left open while the lesson was replaced —, with a
-// folder that cannot be read and while the tutor answers, it is refused, 409, and not written.
-func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64) (journal.Entry, error)) {
+// actOnLesson takes {"lesson": n, "step": k}, the open lesson by the seq of the call of the tool
+// that opened it and its current task by its number from 1 — none for a lesson of no steps
+// (DECISIONS.md, entry 40) —, and writes that the learner handed in its solution — the button that
+// checks it, with the snapshot of its folder — or skipped it — the button that skips it —, which
+// calls the model (entry 32), and answers 201 with the entry. A lesson not named is refused, 400;
+// with no lesson open, on another lesson — a page left open while the lesson was replaced —, on
+// another task — a page left open while the lesson moved on —, with a folder that cannot be read
+// and while the tutor answers, it is refused, 409, and not written.
+func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64, step int) (journal.Entry, error)) {
 	var body struct {
 		Lesson int64 `json:"lesson"`
+		Step   int   `json:"step"`
 	}
-	const shape = `{"lesson": n}`
+	const shape = `{"lesson": n, "step": k}`
 	if !readJSON(w, r, &body, shape, errLongBody) {
 		return
 	}
-	if body.Lesson < 1 {
-		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson")
+	if body.Lesson < 1 || body.Step < 0 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson, k its current task from 1, or none")
 		return
 	}
-	entry, err := act(r.PathValue("id"), body.Lesson)
+	entry, err := act(r.PathValue("id"), body.Lesson, body.Step)
 	if err != nil {
 		fail(w, err)
 		return
@@ -333,7 +336,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
 		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
-		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrAnotherTask), errors.Is(err, lesson.ErrFolder):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())

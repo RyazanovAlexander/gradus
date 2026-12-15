@@ -239,8 +239,9 @@ export type RouteNode = {
 /**
  * The open lesson (DECISIONS.md, entry 32): the seq of the call of start_lesson that opened it, its
  * node, the line that names its task, its folder in the workspace, its theory and task, the steps
- * of its task if it has them, the whole path of its folder on the learner's machine, and the marks
- * of its steps by the last verdict that gave them, none before one did, and its pages, in their order.
+ * of its task if it has them — its tasks, given one at a time (entry 40) —, the whole path of its
+ * folder on the learner's machine, a mark for each task, done by a verdict and skipped, its current
+ * task by its number from 1, and its pages, in their order.
  */
 export type OpenLesson = {
     seq: number;
@@ -252,8 +253,25 @@ export type OpenLesson = {
     steps?: string[];
     path: string;
     done?: boolean[];
+    skipped?: boolean[];
+    step?: number;
     pages?: LessonPage[];
 };
+
+/**
+ * The progress of the lesson through its tasks, as the server gives it: a mark for each, done and
+ * skipped — none for marks of another number, which the server never gives —, and the index of the
+ * current task, from 0, the one before the hidden ones: the server's, or, from a server that gives
+ * none, the first neither done nor skipped; within the tasks, and 0 for a lesson of no steps.
+ */
+export function progressOf(lesson: OpenLesson): { done: boolean[]; skipped: boolean[]; current: number } {
+    const n = lesson.steps?.length ?? 0;
+    const done = lesson.done?.length === n ? lesson.done : [];
+    const skipped = lesson.skipped?.length === n ? lesson.skipped : [];
+    const first = Array.from({ length: n }, (_, i) => i).find((i) => done[i] !== true && skipped[i] !== true);
+    const current = lesson.step === undefined ? (first ?? n - 1) : lesson.step - 1;
+    return { done, skipped, current: Math.max(0, Math.min(current, n - 1)) };
+}
 
 /** A page of the open lesson (DECISIONS.md, entry 24): the seq of the call of show_page that made it, and its title. */
 export type LessonPage = { seq: number; title: string };
@@ -349,12 +367,19 @@ function isLesson(value: unknown): value is OpenLesson {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { seq, node, title, dir, theory, task, path, steps, done, pages } = value as Record<string, unknown>;
+    const { seq, node, title, dir, theory, task, path, steps, done, skipped, step, pages } = value as Record<
+        string,
+        unknown
+    >;
     return (
         typeof seq === 'number' &&
         [node, title, dir, theory, task, path].every((text) => typeof text === 'string') &&
         (steps === undefined || (Array.isArray(steps) && steps.every((step) => typeof step === 'string'))) &&
-        (done === undefined || (Array.isArray(done) && done.every((mark) => typeof mark === 'boolean'))) &&
+        [done, skipped].every(
+            (marks) =>
+                marks === undefined || (Array.isArray(marks) && marks.every((mark) => typeof mark === 'boolean')),
+        ) &&
+        (step === undefined || (typeof step === 'number' && Number.isInteger(step) && step > 0)) &&
         (pages === undefined || (Array.isArray(pages) && pages.every(isLessonPage)))
     );
 }
@@ -591,22 +616,24 @@ export async function askLesson(id: string): Promise<Entry> {
 }
 
 /**
- * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson — the
- * learner's check —: the server writes it with the snapshot of the lesson's folder and calls the
- * tutor, which checks it (DECISIONS.md, entry 32). With no lesson open, on another lesson, with a
- * folder that cannot be read and while the tutor answers, it is refused, 409.
+ * Hands in the solution of the open lesson whose call of start_lesson is numbered lesson, of its
+ * current task numbered step from 1 — none for a lesson of no steps (DECISIONS.md, entry 40) —: the
+ * learner's check. The server writes it with the snapshot of the lesson's folder and calls the
+ * tutor, which checks it (entry 32). With no lesson open, on another lesson or task, with a folder
+ * that cannot be read and while the tutor answers, it is refused, 409.
  */
-export async function checkLesson(id: string, lesson: number): Promise<Entry> {
-    return post(id, 'lesson/check', { lesson });
+export async function checkLesson(id: string, lesson: number, step = 0): Promise<Entry> {
+    return post(id, 'lesson/check', step > 0 ? { lesson, step } : { lesson });
 }
 
 /**
- * Skips the open lesson whose call of start_lesson is numbered lesson — the learner's skip —: the
- * server writes it, which closes the lesson, and calls the tutor. With no lesson open, on another
- * lesson and while the tutor answers, it is refused, 409.
+ * Skips the current task numbered step of the open lesson whose call of start_lesson is numbered
+ * lesson, or the lesson whole with no step — the learner's skip —: the server writes it, which makes
+ * the next task current or closes the lesson, and calls the tutor. With no lesson open, on another
+ * lesson or task and while the tutor answers, it is refused, 409.
  */
-export async function skipLesson(id: string, lesson: number): Promise<Entry> {
-    return post(id, 'lesson/skip', { lesson });
+export async function skipLesson(id: string, lesson: number, step = 0): Promise<Entry> {
+    return post(id, 'lesson/skip', step > 0 ? { lesson, step } : { lesson });
 }
 
 /**

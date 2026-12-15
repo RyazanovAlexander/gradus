@@ -470,9 +470,10 @@ var lessonLegend = "The lessons before the last four are given in short by gradu
 	"not named (more): past those characters, or named by «Проверить» without their text, which read_file may " +
 	"refuse; each verdict on " +
 	"it — whether the solution was right (passed), its mark, executed when it rests on runs, judged when on none, " +
-	"and when it was given (at); how it was closed (closed: right, by a verdict that the solution is right; " +
-	"skipped, by «Пропустить»; replaced, by the next lesson; route, by a change of the route that removed its " +
-	"node); and each change of the route made in it — the keys it added, changed, removed and marked as said, and " +
+	"when it was given (at), and, in a lesson of steps, the task it was on, by its number from 1 (task); how it was " +
+	"closed (closed: right, by a verdict that the solution is right — in a lesson of steps, on its last task, none " +
+	"skipped —; skipped, by «Пропустить», or by a verdict on its last task after one was skipped; replaced, by the " +
+	"next lesson; route, by a change of the route that removed its node); and each change of the route made in it — the keys it added, changed, removed and marked as said, and " +
 	"its reason. Its calls of tools, their results and the tutor's words are not given; the learner's messages " +
 	"and answers in it follow its line, and a draft of the goal confirmed in it is given whole. The files of its " +
 	"folder are in the workspace, as read_file reads them now.\n\n"
@@ -493,13 +494,24 @@ func sayLesson(o lesson.Opened, files []string, more int, changes []route.Brief,
 		Changes  []route.Brief     `json:"changes,omitempty"`
 	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Dir: o.Dir, Files: files, More: more, Closed: o.Closed, Changes: changes}
 	for _, v := range o.Verdicts {
-		told.Verdicts = append(told.Verdicts, v.Told())
+		told.Verdicts = append(told.Verdicts, toldOn(v))
 	}
 	text := "Lesson " + widget.ID(o.Seq) + ", in short:\n" + plain(told)
 	if legend {
 		text = lessonLegend + text
 	}
 	return text
+}
+
+// toldOn is a verdict of an older lesson as gradus tells it: as the route tells it, and, when it is
+// on a task of the lesson (entry 40), with that task by its number from 1.
+func toldOn(g lesson.Given) json.RawMessage {
+	raw := g.Told()
+	if g.Task == 0 {
+		return raw
+	}
+	// The object as the route tells it, with one key more before its closing brace.
+	return fmt.Appendf(raw[:len(raw)-1:len(raw)-1], `,"task":%d}`, g.Task)
 }
 
 // plain is v as JSON for the model to read: <, > and & as they are, not escaped for HTML, since the

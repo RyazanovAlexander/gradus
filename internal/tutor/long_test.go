@@ -744,3 +744,16 @@ func TestThePageOfALessonIsLeftOutOfEveryCall(t *testing.T) {
 	}
 	checkPairs(t, req)
 }
+
+func TestAnOlderVerdictOnATaskNamesIt(t *testing.T) {
+	at := time.Date(2026, 9, 2, 10, 31, 0, 0, time.UTC)
+	on := lesson.Given{Verdict: route.Verdict{Passed: true, Mark: route.Judged, At: at}, Task: 2}
+	if got := string(toldOn(on)); got != `{"passed":true,"mark":"judged","at":"2026-09-02 10:31 +00:00","task":2}` {
+		t.Errorf("a verdict on a task is told as %s", got)
+	}
+	// One on the lesson whole is told as the route tells it.
+	on.Task = 0
+	if got, want := string(toldOn(on)), string(on.Told()); got != want {
+		t.Errorf("a verdict on the lesson whole is told as %s, want %s", got, want)
+	}
+}
