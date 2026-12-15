@@ -6,7 +6,7 @@
 // route. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { type Course, CourseNotFound, type Entry, type Route, TutorBusy } from './api';
 import { CoursePage } from './CoursePage';
@@ -32,7 +32,7 @@ const course: Course = {
 const route: Route = {
     goal: {
         subject: course.name,
-        why: 'Пройти собеседование на позицию Staff Golang',
+        why: 'Уверенно писать конкурентный код на Go',
         term: 'Не указаны',
         finish: ['Нахожу гонку', 'Объясняю модель памяти', 'Проектирую под ограничения'],
     },
@@ -41,7 +41,7 @@ const route: Route = {
         { node: 'sync', title: 'sync: Mutex, WaitGroup', after: ['goroutines'], said: true, known: 'said' },
         {
             node: 'design',
-            title: 'Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании',
+            title: 'Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах',
             area: true,
             after: ['sync'],
         },
@@ -73,16 +73,26 @@ const renderPage = ({
     open = vi.fn(),
     ask = vi.fn(async () => asked),
     go = vi.fn(),
+    remove = vi.fn(async () => {}),
 }: {
     readCourse?: (id: string) => Promise<Course>;
     readRoute?: (id: string) => Promise<Route>;
     open?: (path: string) => void;
     ask?: (id: string) => Promise<Entry>;
     go?: (path: string) => void;
+    remove?: (id: string) => Promise<void>;
 } = {}) =>
     render(
         <Frame>
-            <CoursePage id={course.id} readCourse={readCourse} readRoute={readRoute} open={open} ask={ask} go={go} />
+            <CoursePage
+                id={course.id}
+                readCourse={readCourse}
+                readRoute={readRoute}
+                open={open}
+                ask={ask}
+                go={go}
+                remove={remove}
+            />
         </Frame>,
     );
 
@@ -119,7 +129,7 @@ describe('CoursePage in the browser', () => {
         renderPage();
         const title = await screen.findByRole('heading', { level: 1, name: course.name });
         expect(screen.getByRole('main').contains(title)).toBe(true);
-        expect(screen.getByText('Цель: Пройти собеседование на позицию Staff Golang').checkVisibility()).toBe(true);
+        expect(screen.getByText('Цель: Уверенно писать конкурентный код на Go').checkVisibility()).toBe(true);
         const back = within(screen.getByRole('main')).getByRole('link', { name: 'Мои курсы' });
         expect(back.getAttribute('href')).toBe('/courses');
         expect(back.getBoundingClientRect().height).toBe(44);
@@ -129,6 +139,48 @@ describe('CoursePage in the browser', () => {
         expect(chat.getAttribute('href')).toBe(`/courses/${course.id}/chat`);
         expect(chat.getBoundingClientRect().height).toBe(44);
         expect(getComputedStyle(chat).color).toBe('rgb(242, 184, 102)');
+    });
+
+    it('has the menu of the course’s actions at the right of its name, which deletes it and leaves for the list', async () => {
+        const open = vi.fn();
+        const remove = vi.fn(async () => {});
+        renderPage({ open, remove });
+        const title = await screen.findByRole('heading', { level: 1, name: course.name });
+        const button = screen.getByRole('button', { name: `Действия с курсом «${course.name}»` });
+        // The line of the name keeps its height, the button at the column's right edge.
+        expect(title.getBoundingClientRect().height).toBe(40);
+        expect((title.parentElement as HTMLElement).getBoundingClientRect().height).toBe(40);
+        const column = document.querySelector('.course-column') as HTMLElement;
+        expect(button.getBoundingClientRect().right).toBe(column.getBoundingClientRect().right);
+
+        await userEvent.click(button);
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+        expect(remove).toHaveBeenCalledWith(course.id);
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith('/courses'));
+    });
+
+    it('leaves for the list when, read again as its window takes the focus back, the course is gone', async () => {
+        const open = vi.fn();
+        let gone: Error | null = null;
+        const readCourse = vi.fn(async () => {
+            if (gone !== null) {
+                throw gone;
+            }
+            return course;
+        });
+        renderPage({ open, readCourse });
+        await screen.findByRole('heading', { level: 1, name: course.name });
+
+        // A read that fails otherwise keeps the page.
+        gone = new Error('the network is down');
+        window.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => expect(readCourse).toHaveBeenCalledTimes(2));
+        expect(open).not.toHaveBeenCalled();
+
+        gone = new CourseNotFound('there is no such course');
+        window.dispatchEvent(new FocusEvent('focus'));
+        await vi.waitFor(() => expect(open).toHaveBeenCalledWith('/courses'));
     });
 
     it('says that there is no lesson yet, and «Продолжить урок» asks the tutor for one and opens the lesson', async () => {
@@ -335,8 +387,8 @@ describe('CoursePage in the browser', () => {
         // Those ahead first, the added one over them.
         expect(screen.getAllByRole('img').map((track) => track.getAttribute('aria-label'))).toEqual([
             'От узла «Горутины и планировщик» к узлу «sync: Mutex, WaitGroup»',
-            'От узла «sync: Mutex, WaitGroup» к теме «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании»',
-            'От темы «Проектирование под ограничения, нагрузку, отказы и всё, что спросят на собеседовании» к финишу',
+            'От узла «sync: Mutex, WaitGroup» к теме «Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах»',
+            'От темы «Проектирование под ограничения, нагрузку, отказы и всё, что встречается в настоящих сервисах» к финишу',
             'От узла «sync: Mutex, WaitGroup» к добавленному узлу «sync.Cond»',
         ]);
         const added = screen.getByRole('img', { name: /к добавленному узлу/ }).querySelector('path') as SVGPathElement;
@@ -460,7 +512,7 @@ describe('CoursePage in the browser', () => {
         inEnglish();
         renderPage({ readRoute: async () => ({ ...route, lesson: open, begun: true }) });
         await screen.findByRole('region', { name: 'The current lesson' });
-        expect(screen.getByText('Goal: Пройти собеседование на позицию Staff Golang')).not.toBeNull();
+        expect(screen.getByText('Goal: Уверенно писать конкурентный код на Go')).not.toBeNull();
         expect(screen.getByRole('link', { name: 'Chat with the tutor' })).not.toBeNull();
         expect(screen.getByRole('link', { name: /Continue the lesson/ })).not.toBeNull();
         expect(screen.getByText('You stopped at the lesson')).not.toBeNull();

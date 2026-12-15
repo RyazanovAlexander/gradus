@@ -227,7 +227,7 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 	s := &staged{calls: append(lessonCalls(), verdictOnTheRun(t, false), verdictOnTheRun(t, true))}
 	tu, id, open := toLesson(t, s)
 
-	checked, err := tu.Check(id, open.Seq)
+	checked, err := tu.Check(id, open.Seq, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(course.WorkspacePath(tu.Store().Folder(id)), "01-race", "counter.go"), []byte(safeCode), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	checked, err = tu.Check(id, open.Seq)
+	checked, err = tu.Check(id, open.Seq, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestASolutionCheckedByRunning(t *testing.T) {
 	if handed := turns[len(turns)-2].Text; !strings.Contains(handed, `"text":"package counter\n\nimport \"sync\"`) {
 		t.Errorf("the second snapshot is %q", handed)
 	}
-	if _, err := tu.Check(id, open.Seq); !errors.Is(err, lesson.ErrClosed) {
+	if _, err := tu.Check(id, open.Seq, 0); !errors.Is(err, lesson.ErrClosed) {
 		t.Errorf("Check of a lesson closed = %v, want ErrClosed", err)
 	}
 }
@@ -300,13 +300,13 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 	s := &staged{calls: append(lessonCalls(), judged, next, skipped)}
 	tu, id, open := toLesson(t, s)
 
-	if _, err := tu.Check(id, open.Seq+1); !errors.Is(err, lesson.ErrAnother) {
+	if _, err := tu.Check(id, open.Seq+1, 0); !errors.Is(err, lesson.ErrAnother) {
 		t.Errorf("Check of another lesson = %v, want ErrAnother", err)
 	}
-	if _, err := tu.Skip(id, 2); !errors.Is(err, lesson.ErrAnother) {
+	if _, err := tu.Skip(id, 2, 0); !errors.Is(err, lesson.ErrAnother) {
 		t.Errorf("Skip of another lesson = %v, want ErrAnother", err)
 	}
-	checked, err := tu.Check(id, open.Seq)
+	checked, err := tu.Check(id, open.Seq, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,10 +328,10 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 	if !ok || second.Node != "sync" {
 		t.Fatalf("the next lesson is %+v, %v", second, ok)
 	}
-	if _, err := tu.Skip(id, open.Seq); !errors.Is(err, lesson.ErrAnother) {
+	if _, err := tu.Skip(id, open.Seq, 0); !errors.Is(err, lesson.ErrAnother) {
 		t.Errorf("Skip of the lesson replaced = %v, want ErrAnother", err)
 	}
-	skip, err := tu.Skip(id, second.Seq)
+	skip, err := tu.Skip(id, second.Seq, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +355,7 @@ func TestASolutionJudgedAndALessonSkipped(t *testing.T) {
 			judgedAt.Format(provider.TimeLayout)+`"}}`) {
 		t.Errorf("the route is said as %q", said)
 	}
-	if _, err := tu.Skip(id, second.Seq); !errors.Is(err, lesson.ErrClosed) {
+	if _, err := tu.Skip(id, second.Seq, 0); !errors.Is(err, lesson.ErrClosed) {
 		t.Errorf("Skip of a lesson closed = %v, want ErrClosed", err)
 	}
 }
@@ -367,21 +367,21 @@ func TestNoCheckBeforeALessonNorWhileTheTutorAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tu.Check(created.ID, 1); !errors.Is(err, ErrBusy) {
+	if _, err := tu.Check(created.ID, 1, 0); !errors.Is(err, ErrBusy) {
 		t.Errorf("Check during a call = %v, want ErrBusy", err)
 	}
-	if _, err := tu.Skip(created.ID, 1); !errors.Is(err, ErrBusy) {
+	if _, err := tu.Skip(created.ID, 1, 0); !errors.Is(err, ErrBusy) {
 		t.Errorf("Skip during a call = %v, want ErrBusy", err)
 	}
 	close(hold)
 	waitEnded(t, tu, created.ID, 2)
-	if _, err := tu.Check(created.ID, 1); !errors.Is(err, lesson.ErrClosed) {
+	if _, err := tu.Check(created.ID, 1, 0); !errors.Is(err, lesson.ErrClosed) {
 		t.Errorf("Check before the goal = %v, want ErrClosed", err)
 	}
-	if _, err := tu.Skip(created.ID, 1); !errors.Is(err, lesson.ErrClosed) {
+	if _, err := tu.Skip(created.ID, 1, 0); !errors.Is(err, lesson.ErrClosed) {
 		t.Errorf("Skip before the goal = %v, want ErrClosed", err)
 	}
-	if _, err := tu.Check("2026-12-08-153012-zzzz", 1); !errors.Is(err, course.ErrNotFound) {
+	if _, err := tu.Check("2026-12-08-153012-zzzz", 1, 0); !errors.Is(err, course.ErrNotFound) {
 		t.Errorf("Check of no course = %v", err)
 	}
 }
@@ -399,7 +399,7 @@ func TestACheckWhoseFolderCannotBeReadIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := entries(t, tu, id)
-	if _, err := tu.Check(id, open.Seq); !errors.Is(err, lesson.ErrFolder) || !strings.Contains(err.Error(), "is a link") {
+	if _, err := tu.Check(id, open.Seq, 0); !errors.Is(err, lesson.ErrFolder) || !strings.Contains(err.Error(), "is a link") {
 		t.Errorf("Check through a link = %v", err)
 	}
 	if after := entries(t, tu, id); after != before {

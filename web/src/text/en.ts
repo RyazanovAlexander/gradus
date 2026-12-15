@@ -24,9 +24,8 @@ export const en = {
         failed: 'Could not create the course. Try again.',
         examples: [
             {
-                label: 'Concurrency in Go for a Staff interview',
-                request:
-                    'Make me a course on concurrency in Go, from the basics to an advanced level. I need it for an interview for a Staff Golang position.',
+                label: 'Concurrency in Go',
+                request: 'Make me a course on concurrency in Go, from the basics to an advanced level.',
             },
             {
                 label: 'Go from scratch: write your own HTTP service',
@@ -58,6 +57,18 @@ export const en = {
             check: 'Solutions are checked by running them, where that is possible',
             machine: 'The course and its environment run on your machine',
         },
+    },
+    deletion: {
+        actions: (name: string) => `Actions with the course “${name}”`,
+        delete: 'Delete',
+        title: 'Delete the course?',
+        close: 'Close',
+        line: (name: string) =>
+            `The course “${name}” will be erased from the disk whole: the conversation with the tutor, the route and the code of the lessons. It cannot be brought back.`,
+        answering: 'The tutor is answering now: the answer will be interrupted.',
+        cancel: 'Cancel',
+        deleting: 'Deleting…',
+        failed: 'Could not delete the course. Try again.',
     },
     kits: {
         title: 'Kits',
@@ -108,6 +119,10 @@ export const en = {
         copied: 'Copied',
         selected: (keys: string) => `Selected — ${keys}`,
     },
+    picture: {
+        drawing: 'Drawing the diagram…',
+        name: 'Diagram',
+    },
     chat: {
         amend: 'Change in the goal: ',
         notReady: 'Not ready for the finish yet: ',
@@ -135,6 +150,8 @@ export const en = {
         cancel: 'Cancel',
         answer: 'Your answer',
         goalMarks: { draft: 'draft', confirmed: 'confirmed', replaced: 'replaced' },
+        page: 'The lesson’s page',
+        openPage: 'Open',
         goalBusy: 'The goal cannot be confirmed now: the tutor is still answering or has proposed another.',
         goalFailed: 'Could not confirm the goal. Try again.',
         goalTitle: 'The course’s goal',
@@ -150,18 +167,21 @@ export const en = {
         openMark: 'Lesson · current node',
         theory: 'Theory',
         task: 'Task',
-        steps: 'The steps of the task',
+        about: 'About the lesson',
+        steps: "The lesson's tasks",
         check: 'Check',
         skip: 'Skip',
         checking: 'The tutor is checking the solution…',
         checkBusy:
-            'The solution cannot be handed in now: the tutor is still answering, the lesson is closed or its folder cannot be read.',
+            'The solution cannot be handed in now: the tutor is still answering, the lesson is closed or moved on to another task, or its folder cannot be read.',
         checkFailed: 'Could not hand in the solution. Try again.',
-        skipBusy: 'The lesson cannot be skipped now: the tutor is still answering or the lesson is closed already.',
-        skipFailed: 'Could not skip the lesson. Try again.',
+        skipBusy:
+            'It cannot be skipped now: the tutor is still answering, or the lesson is closed or moved on to another task.',
+        skipFailed: 'Could not skip it. Try again.',
         verdict: 'Verdict',
-        byRun: 'Verdict · checked by a run',
-        byEye: 'Verdict · by eye',
+        onTask: (task: number, of: number) => `task ${task} of ${of}`,
+        byRun: 'checked by a run',
+        byEye: 'by eye',
         right: 'Right',
         wrong: 'Wrong',
         runs: 'Runs',
@@ -254,11 +274,14 @@ export const en = {
         locale: 'en-GB',
     },
     tasks: {
-        stepsDone: (done: number, all: number) => `${done} of ${all} ${all === 1 ? 'step' : 'steps'}`,
+        taskOf: (task: number, of: number) => `Task ${task} of ${of}`,
+        later: (n: number) => `${n} more ${n === 1 ? 'task' : 'tasks'}`,
         mark: 'Lesson · current node',
         task: 'Task',
-        steps: 'The steps of the task',
+        about: 'About the lesson',
+        steps: "The lesson's tasks",
         done: 'Done',
+        skipped: 'Skipped',
         check: 'Check',
         skip: 'Skip',
         checking: 'The tutor is checking the solution…',
@@ -269,6 +292,9 @@ export const en = {
         back: 'To the course’s page',
         areas: 'The lesson’s areas',
         lesson: 'Lesson',
+        page: 'Page',
+        pageLabel: 'The lesson’s page',
+        pages: 'The lesson’s pages',
         tasks: 'Tasks',
         chat: 'Chat',
         unread: (n: number) => `Chat, new answers: ${n}`,
@@ -305,7 +331,7 @@ export const en = {
             'The group docker gives administrator’s rights on this machine, as it does to any user of Docker.',
         notBuilt: 'Build the course’s environment',
         notBuiltText:
-            'The course’s environment is a container with an IDE and the tools of Go: code-server, Go, gopls and gcc for the race detector. In it you write the lesson’s code, and in it the tutor runs the checks. While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
+            'The course’s environment is a container with an IDE and the tools of Go: code-server, Go, gopls, the Delve debugger and gcc for the race detector. In it you write the lesson’s code, and in it the tutor runs the checks. While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
         facts: {
             build: 'Build',
             buildValue:
@@ -315,7 +341,7 @@ export const en = {
             download: 'Download',
             downloadValue: 'about 600 MB',
             disk: 'On disk',
-            diskValue: 'about 2.3 GB',
+            diskValue: 'about 2.4 GB',
         },
         hosts: 'Where it is downloaded from',
         goExtension: 'Go extension',

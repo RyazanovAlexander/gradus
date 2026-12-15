@@ -1,13 +1,13 @@
 // The widgets as the screen reads them from the journal, in Node: the input of each tool against
-// the shape of its schema in internal/widget/schemas/ and internal/lesson/, and the answers kept
-// to a scale, a choice and a free text.
+// the shape of its schema in internal/widget/schemas/, internal/lesson/ and internal/pages/, and the
+// answers kept to a scale, a choice and a free text.
 import { describe, expect, it } from 'vitest';
 
-import { answerOf, isAnswered, runOf, verdictOf, type Widget, widgetOf } from './widget';
+import { answerOf, isAnswered, MAX_PAGE, runOf, verdictOf, type Widget, widgetOf } from './widget';
 
 const scale = { title: 'Насколько уверенно', steps: ['не знаком', 'слышал'], topics: ['Каналы'] };
 const choice = { title: 'Что применяли', options: ['Mutex', 'Cond'] };
-const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+const goal = { subject: 'Go', why: 'Писать конкурентный код', term: 'Месяц', finish: ['Нахожу гонку'] };
 const lesson = { node: 'memory', title: 'тест падает', dir: 'lessons/01', theory: 'Т', task: 'З' };
 
 describe('widgetOf', () => {
@@ -22,6 +22,12 @@ describe('widgetOf', () => {
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
         expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
+        // A theory of 32768 characters, room for pictures of SVG beside its words.
+        const long = { ...lesson, theory: 'x'.repeat(32768) };
+        expect(widgetOf('start_lesson', long)).toEqual({ name: 'start_lesson', input: long });
+        // A step of 8000 characters, room for the description of its task whole (DECISIONS.md, entry 40).
+        const described = { ...lesson, steps: ['x'.repeat(8000)] };
+        expect(widgetOf('start_lesson', described)).toEqual({ name: 'start_lesson', input: described });
         expect(widgetOf('propose_finish', { summary: 'Готово.' })).toEqual({
             name: 'propose_finish',
             input: { summary: 'Готово.' },
@@ -48,7 +54,8 @@ describe('widgetOf', () => {
             ['start_lesson', { ...lesson, node: 'x'.repeat(41) }],
             ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
             ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],
-            ['start_lesson', { ...lesson, theory: 'x'.repeat(16385) }],
+            ['start_lesson', { ...lesson, theory: 'x'.repeat(32769) }],
+            ['start_lesson', { ...lesson, steps: ['x'.repeat(8001)] }],
             ['start_lesson', { ...lesson, task: ' ' }],
             ['start_lesson', { ...lesson, extra: 1 }],
             ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],
@@ -145,6 +152,27 @@ describe('runOf and verdictOf', () => {
             { passed: true, runs: [], mark: 'executed' },
         ]) {
             expect(verdictOf(input), JSON.stringify(input)).toBeNull();
+        }
+    });
+});
+
+describe('show_page', () => {
+    it('reads the page of a lesson as internal/pages/show_page.json shapes it, and keeps its title alone', () => {
+        const page = { title: 'Две горутины и счётчик', html: '<!doctype html><p>шаг</p>' };
+        expect(widgetOf('show_page', page)).toEqual({ name: 'show_page', input: { title: page.title } });
+        // The bound in bytes, as gradus's: a page of exactly 64 KiB is one, a byte more is none.
+        expect(widgetOf('show_page', { title: 'T', html: 'я'.repeat(MAX_PAGE / 2) })).not.toBeNull();
+        for (const input of [
+            { title: 'T' },
+            { html: '<p>x</p>' },
+            { title: ' ', html: '<p>x</p>' },
+            { title: 'x'.repeat(121), html: '<p>x</p>' },
+            { title: 'T', html: '\u0085' },
+            { title: 'T', html: 'я'.repeat(MAX_PAGE / 2 + 1) },
+            { title: 'T', html: 'x'.repeat(65537) },
+            { title: 'T', html: '<p>x</p>', css: '' },
+        ]) {
+            expect(widgetOf('show_page', input), JSON.stringify(input).slice(0, 80)).toBeNull();
         }
     });
 });

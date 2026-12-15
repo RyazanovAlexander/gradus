@@ -105,6 +105,12 @@ type room struct {
 	call     int64
 	partial  strings.Builder
 	watchers map[*Watch]struct{}
+	// cancel interrupts the call under way, and done is closed once it has ended; both nil while no
+	// call runs.
+	cancel context.CancelFunc
+	done   chan struct{}
+	// deleted is set once the course's deletion has begun: nothing is written into it after.
+	deleted bool
 }
 
 // New is the tutor of the courses of the store, calling the model through the provider. Its calls
@@ -186,6 +192,9 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 	r := t.room(id)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.deleted {
+		return journal.Entry{}, course.ErrNotFound
+	}
 	if r.call != 0 {
 		return journal.Entry{}, ErrBusy
 	}
@@ -265,13 +274,15 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 // Check writes into the course's journal that the learner handed in the solution of the open lesson
 // — the check —, with the snapshot of the lesson's folder as it is, and calls the model on it,
 // which checks it and gives its verdict (entry 32). The lesson is named by the seq of the call of
-// the tool that opened it: with no lesson open it is refused with lesson.ErrClosed, on another with
-// lesson.ErrAnother, with a folder that cannot be read with lesson.ErrFolder, and while a call of
-// the course runs with ErrBusy; a refusal is not written.
+// the tool that opened it, and the task handed in by its number from 1, step, the lesson's current
+// one — 0 for a lesson of no steps (entry 40): with no lesson open it is refused with
+// lesson.ErrClosed, on another with lesson.ErrAnother, on another task with lesson.ErrAnotherTask,
+// with a folder that cannot be read with lesson.ErrFolder, and while a call of the course runs with
+// ErrBusy; a refusal is not written.
 // Once the entry is written, it is returned: a call that could not be started is said on the log.
-func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
+func (t *Tutor) Check(id string, seq int64, step int) (journal.Entry, error) {
 	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
-		open, err := t.named(entries, seq)
+		open, err := t.named(entries, seq, step)
 		if err != nil {
 			return "", nil, err
 		}
@@ -279,19 +290,20 @@ func (t *Tutor) Check(id string, seq int64) (journal.Entry, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: %w", lesson.ErrFolder, err)
 		}
-		return lesson.TypeChecked, lesson.Checked{Lesson: seq, Snapshot: snapshot}, nil
+		return lesson.TypeChecked, lesson.Checked{Lesson: seq, Step: step, Snapshot: snapshot}, nil
 	})
 }
 
-// Skip writes into the course's journal that the learner skipped the open lesson — the skip —,
-// which closes it, and calls the model on it: what the skip means for the node is the model's
-// (entry 32). It is refused as Check is.
-func (t *Tutor) Skip(id string, seq int64) (journal.Entry, error) {
+// Skip writes into the course's journal that the learner skipped the current task of the open
+// lesson, or the lesson whole when it has no steps — the skip —, which makes the next task current
+// or closes the lesson (entry 40), and calls the model on it: what the skip means for the node is
+// the model's (entry 32). It is refused as Check is.
+func (t *Tutor) Skip(id string, seq int64, step int) (journal.Entry, error) {
 	return t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
-		if _, err := t.named(entries, seq); err != nil {
+		if _, err := t.named(entries, seq, step); err != nil {
 			return "", nil, err
 		}
-		return lesson.TypeSkipped, lesson.Skipped{Lesson: seq}, nil
+		return lesson.TypeSkipped, lesson.Skipped{Lesson: seq, Step: step}, nil
 	})
 }
 
@@ -317,9 +329,10 @@ func (t *Tutor) Finish(id string, tool int64) (journal.Entry, error) {
 }
 
 // named is the open lesson of the journal, if it is the one opened by the call of the tool
-// numbered seq: lesson.ErrClosed with none open, the goal not confirmed among the reasons, and
-// lesson.ErrAnother with another.
-func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error) {
+// numbered seq and step is its current task: lesson.ErrClosed with none open, the goal not
+// confirmed among the reasons, lesson.ErrAnother with another, and lesson.ErrAnotherTask with
+// another task.
+func (t *Tutor) named(entries []journal.Entry, seq int64, step int) (lesson.Lesson, error) {
 	graph, err := route.Read(entries)
 	if err != nil {
 		return lesson.Lesson{}, err
@@ -328,7 +341,7 @@ func (t *Tutor) named(entries []journal.Entry, seq int64) (lesson.Lesson, error)
 	if err != nil {
 		return lesson.Lesson{}, err
 	}
-	return lessons.Named(seq)
+	return lessons.Named(seq, step)
 }
 
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,
@@ -346,6 +359,9 @@ func (t *Tutor) record(id string, calls bool, entryOf func([]journal.Entry, *wid
 	r := t.room(id)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.deleted {
+		return journal.Entry{}, course.ErrNotFound
+	}
 	if r.call != 0 {
 		return journal.Entry{}, ErrBusy
 	}
@@ -393,7 +409,10 @@ func input(raw json.RawMessage) json.RawMessage {
 // watchers are told that no call is under way: no entry says so.
 func (t *Tutor) startOrSay(id string, r *room, cause int64) {
 	if err := t.start(id, r, cause); err != nil {
-		t.logf("gradus: the model was not called in the course %s: %v — write to the tutor again", id, err)
+		// A course being deleted is not to be written to again.
+		if !r.deleted {
+			t.logf("gradus: the model was not called in the course %s: %v — write to the tutor again", id, err)
+		}
 		r.send(Call{})
 	}
 }
@@ -421,6 +440,9 @@ func (t *Tutor) append(id string, r *room, by journal.Author, typ string, data a
 
 // start writes the call started, caused by the entry, and runs it; r's lock is held.
 func (t *Tutor) start(id string, r *room, cause int64) error {
+	if r.deleted {
+		return course.ErrNotFound
+	}
 	// The count of calls grows under the same lock as Wait stops it, so that Wait never misses one.
 	t.mu.Lock()
 	if t.stopping {
@@ -439,14 +461,17 @@ func (t *Tutor) start(id string, r *room, cause int64) error {
 	}
 	r.call = entry.Seq
 	r.partial.Reset()
-	go t.run(id, r, entry.Seq, p)
+	// The call runs in a context of its own, so that the course's deletion interrupts it alone.
+	ctx, cancel := context.WithCancel(t.ctx)
+	r.cancel, r.done = cancel, make(chan struct{})
+	go t.run(ctx, id, r, entry.Seq, p)
 	return nil
 }
 
-// run is the call of the course numbered call, from the context to its end written.
-func (t *Tutor) run(id string, r *room, call int64, p provider.Provider) {
+// run is the call of the course numbered call, in ctx, from the context to its end written.
+func (t *Tutor) run(ctx context.Context, id string, r *room, call int64, p provider.Provider) {
 	defer t.calls.Done()
-	c := &running{tutor: t, provider: p, id: id, room: r, call: call}
+	c := &running{tutor: t, ctx: ctx, provider: p, id: id, room: r, call: call}
 	err := c.do()
 	if err == nil {
 		err = c.lost
@@ -461,7 +486,9 @@ func (t *Tutor) run(id string, r *room, call int64, p provider.Provider) {
 
 // running is a call under way.
 type running struct {
-	tutor    *Tutor
+	tutor *Tutor
+	// ctx is the call's, which the course's deletion cancels.
+	ctx      context.Context
 	provider provider.Provider
 	id       string
 	room     *room
@@ -490,10 +517,11 @@ func (c *running) do() error {
 	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
 	// to this call's start (entry 32).
 	req.Server = toolset.ServerArgs(folder, c.call, t.execution.Gradus)
-	return c.provider.Call(t.ctx, req, c.take)
+	return c.provider.Call(c.ctx, req, c.take)
 }
 
-// take is what the provider says during the call.
+// take is what the provider says during the call. Once the course's deletion has begun, nothing of it is written or
+// sent: the call is being interrupted, and its course erased.
 func (c *running) take(event provider.Event) {
 	t, r := c.tutor, c.room
 	switch e := event.(type) {
@@ -502,11 +530,17 @@ func (c *running) take(event provider.Event) {
 	case provider.Delta:
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.deleted {
+			return
+		}
 		r.partial.WriteString(e.Text)
 		r.send(Delta{Call: c.call, Text: e.Text})
 	case provider.Message:
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.deleted {
+			return
+		}
 		r.partial.Reset()
 		// Once a message is lost, none after it is written: the journal would hold the call's
 		// messages with a hole in them, and the next call would be given that conversation.
@@ -519,6 +553,9 @@ func (c *running) take(event provider.Event) {
 	case provider.ToolUse:
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.deleted {
+			return
+		}
 		if c.lost != nil {
 			return
 		}
@@ -534,6 +571,9 @@ func (c *running) take(event provider.Event) {
 	case provider.ToolResult:
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.deleted {
+			return
+		}
 		if c.lost != nil {
 			return
 		}
@@ -569,19 +609,27 @@ func (t *Tutor) share(q provider.Quota) {
 }
 
 // end writes how the call ended, frees the course for the next one, and says on the log what the
-// learner can do about a call that did not answer.
+// learner can do about a call that did not answer. A call the course's deletion interrupted ends
+// with nothing written and nothing said: its course is being erased.
 func (c *running) end(err error) {
 	t, r := c.tutor, c.room
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.call = 0
+	r.partial.Reset()
+	r.cancel()
+	close(r.done)
+	r.cancel, r.done = nil, nil
+	if r.deleted {
+		r.send(Call{})
+		return
+	}
 	outcome := outcomeOf(t.ctx, err)
 	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome}
 	if outcome != OutcomeAnswered {
 		ended.Detail = err.Error()
 		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice())
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.call = 0
-	r.partial.Reset()
 	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
 		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)
 		// No entry tells the watchers that the call ended: they are told so.

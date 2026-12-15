@@ -10,9 +10,10 @@
 // node is in the route; since a key of the route is never given again, a node removed never comes
 // back, and a lesson it closed stays closed. A verdict that the solution is right, give_verdict, and
 // the learner's skip, lesson.skipped, close it too; the learner's check, lesson.checked, hands its
-// solution in.
-// The last verdict on a lesson of a node is what is known of the learner on it, marked by gradus
-// executed or judged by the runs it names.
+// solution in. A lesson opened with steps gives them as its tasks, one at a time (entry 40): the
+// check, the verdict and the skip are on its current task, and it is closed on its last one.
+// The last verdict a node took from its lessons is what is known of the learner on it, marked by
+// gradus executed or judged by the runs it names.
 //
 // gradus checks what keeps the learner's work whole — the node is in the route, the folder lies
 // inside the workspace, is new, and neither holds nor lies inside an earlier lesson's folder —, not
@@ -67,10 +68,14 @@ func SayAsked() string {
 // does with it, nothing of what to teach.
 const description = "Open a lesson on a node of the course's route. The learner sees its card in the chat: title " +
 	"names the task in a line, theory and task are text, drawn as your words are. steps, if you give them, are the " +
-	"task's steps in their order, each a thing the learner does, drawn as a list the verdict marks. The node becomes the current " +
+	"lesson's tasks in their order, each a thing the learner does, given one at a time: the learner sees task, and " +
+	"under it the tasks done or skipped and the current one, the first that is neither, while the later ones are " +
+	"hidden; «Проверить» hands in the current task, and your verdict is on it. With steps, task stands under " +
+	"«Об уроке» above every task, from the first to the last, and a step's text is seen from when its task is current. " +
+	"The node becomes the current " +
 	"one. dir is the lesson's folder, counted from the course's workspace, named by you: gradus makes it, new, and " +
 	"the learner works in it in the IDE beside the chat; write the files of the task into it with write_file, one call " +
-	"each. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
+	"each; the learner sees a file in the IDE from when it is written. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
 	"open at a time: a new one replaces the open one, and a change of the route that removes its node closes it. " +
 	"The result says whether the lesson is open, and if not, why."
 
@@ -141,29 +146,31 @@ const (
 )
 
 // Opened is a lesson of the journal with its history: the verdicts on it, in order, each with the
-// time of its result's entry, the marks of the steps of its task by the last verdict that gave them
-// — none before one did —, and how it was closed — empty while it is open. removed says that a
-// change of the route removed its node while nothing else had closed it: the lesson is closed so
-// once nothing else closes it before the next lesson is opened, or the journal ends, as the
-// projection, which knows the route as the journal leaves it alone, keeps it.
+// time of its result's entry and its task, the progress through its tasks (entry 40), and how it was
+// closed — empty while it is open. removed says that a change of the route removed its node while
+// nothing else had closed it: the lesson is closed so once nothing else closes it before the next
+// lesson is opened, or the journal ends, as the projection, which knows the route as the journal
+// leaves it alone, keeps it. node are the verdicts its node took from it, in order.
 type Opened struct {
 	Lesson
-	Verdicts []route.Verdict
-	Done     []bool
-	Closed   string
-	removed  bool
+	Verdicts []Given
+	Progress
+	Closed  string
+	removed bool
+	node    []route.Verdict
 }
 
 // Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
-// folders of all, the last verdict on the lessons of each node, and the lessons of the journal with
-// their history. It is safe to use from several goroutines: the tools of one call may be run at
-// once.
+// progress through its tasks, the folders of all, the last verdict on the lessons of each node, and
+// the lessons of the journal with their history. It is safe to use from several goroutines: the
+// tools of one call may be run at once.
 type Lessons struct {
 	graph *route.Graph
 
 	mu       sync.Mutex
 	last     *Lesson
 	closed   bool
+	progress Progress
 	dirs     []string
 	verdicts map[string]route.Verdict
 	history  []Opened
@@ -216,15 +223,20 @@ func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			l.skip(data.Lesson)
+			l.skip(data.Lesson, data.Step)
 		}
 	}
-	// The last verdict on the lessons of each node, in the order of the lessons and of their verdicts.
+	// The last verdict the lessons of each node gave it, in the order of the lessons and of their
+	// verdicts.
 	l.verdicts = map[string]route.Verdict{}
 	for _, h := range l.history {
-		for _, v := range h.Verdicts {
+		for _, v := range h.node {
 			l.verdicts[h.Node] = v
 		}
+	}
+	// The last lesson opened is the last of the history.
+	if n := len(l.history); n > 0 {
+		l.progress = l.history[n-1].clone()
 	}
 	return l.Lessons, nil
 }
@@ -249,7 +261,7 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 			return
 		}
 		lesson := Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task, Steps: in.Steps}
-		opened := Opened{Lesson: lesson, removed: l.removed[in.Node]}
+		opened := Opened{Lesson: lesson, Progress: progressOf(len(in.Steps)), removed: l.removed[in.Node]}
 		i := len(l.history)
 		if l.last == nil || seq > l.last.Seq {
 			l.close(l.ended())
@@ -271,12 +283,13 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 		}
 		delete(l.pending, lesson.Dir)
 	case VerdictName:
-		in, err := readVerdict(call.Input)
+		in, err := readKeptVerdict(call.Input)
 		if err != nil {
 			return
 		}
-		g := given{Verdict: markOf(in), steps: in.Steps}
+		g := given{Given: Given{Verdict: markOf(in)}, steps: in.Steps}
 		g.At = at
+		g.Task, _, _ = VerdictTask(text)
 		dir, named := VerdictFolder(text)
 		switch {
 		case !named && l.last != nil && !l.closed:
@@ -313,33 +326,34 @@ func (l *reading) lessonIn(dir string) int {
 	return -1
 }
 
-// given is a verdict as its call gave it: the verdict, and the marks of the steps of the lesson's
-// task, none when the call gave none.
+// given is a verdict as its call and its result gave it: the verdict and its task, and the marks of
+// the steps of the lesson's task that an earlier gradus's verdict gave, none when the call gave none.
 type given struct {
-	route.Verdict
+	Given
 	steps []bool
 }
 
-// verdict keeps the verdict in the history of the lesson numbered i, and its marks of the steps
-// when there is one for each step of the lesson's task: the tool refuses others, so a call that
-// gives another number is not of this gradus. A verdict that the solution is right closed the
-// lesson when it was given, before the next lesson was opened or a change of the route closed it,
-// whichever result the journal holds first.
+// verdict keeps the verdict in the history of the lesson numbered i, as take applies it: the marks of
+// an earlier gradus's verdict when there is one for each step of the lesson's task — its tool refused
+// others, so a call that gives another number is not of a gradus —, the progress through the tasks,
+// and the verdict the node takes. A verdict that closes the lesson closed it when it was given, before
+// the next lesson was opened or a change of the route closed it, whichever result the journal holds
+// first; a lesson skipped stays skipped.
 func (l *reading) verdict(i int, g given) {
 	h := &l.history[i]
-	v := g.Verdict
-	h.Verdicts = append(h.Verdicts, v)
-	if len(g.steps) > 0 && len(g.steps) == len(h.Steps) {
-		h.Done = g.steps
+	h.Verdicts = append(h.Verdicts, g.Given)
+	closed, node := take(&h.Progress, len(h.Steps), g.Given, g.steps)
+	if node != nil {
+		h.node = append(h.node, *node)
 	}
-	if !v.Passed {
+	if closed == "" {
 		return
 	}
 	if i == len(l.history)-1 {
 		l.closed = true
 	}
 	if h.Closed != ClosedSkipped {
-		h.Closed = ClosedRight
+		h.Closed = closed
 	}
 }
 
@@ -370,7 +384,8 @@ func (l *Lessons) All() []Opened {
 	for i, h := range l.history {
 		h.Verdicts = slices.Clone(h.Verdicts)
 		h.Steps = slices.Clone(h.Steps)
-		h.Done = slices.Clone(h.Done)
+		h.Progress = h.clone()
+		h.node = slices.Clone(h.node)
 		if h.Closed == "" && h.removed {
 			h.Closed = ClosedRoute
 		}
@@ -380,18 +395,17 @@ func (l *Lessons) All() []Opened {
 	return out
 }
 
-// Done are the marks of the steps of the task of the lesson opened by the call of the tool numbered
-// seq, one each, by the last verdict on it that gave them: none before one did, or for a lesson of
-// no steps, or one the journal Read read does not hold.
-func (l *Lessons) Done(seq int64) []bool {
+// ProgressOf is the progress through the tasks of the lesson opened by the call of the tool numbered
+// seq (entry 40): no marks for a lesson of no steps, or one the journal Read read does not hold.
+func (l *Lessons) ProgressOf(seq int64) Progress {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, h := range l.history {
 		if h.Seq == seq {
-			return slices.Clone(h.Done)
+			return h.clone()
 		}
 	}
-	return nil
+	return Progress{}
 }
 
 func decode(entry journal.Entry, data any) error {
@@ -420,6 +434,7 @@ func overlap(a, b string) bool {
 func (l *Lessons) open(lesson Lesson) {
 	l.last = &lesson
 	l.closed = false
+	l.progress = progressOf(len(lesson.Steps))
 	l.dirs = append(l.dirs, lesson.Dir)
 }
 
@@ -456,18 +471,33 @@ func (l *Lessons) Begun() bool {
 // Say is the open lesson as gradus tells the model of it, after the route (entry 32): its id, its
 // node, the line of its task and its folder, as JSON; or that none is open.
 func (l *Lessons) Say() string {
-	open, ok := l.Open()
+	l.mu.Lock()
+	open, ok := l.openLocked()
+	progress := l.progress.clone()
+	l.mu.Unlock()
 	if !ok {
 		return "No lesson is open."
 	}
-	line := plain(struct {
-		Lesson string `json:"lesson"`
-		Node   string `json:"node"`
-		Title  string `json:"title"`
-		Dir    string `json:"dir"`
-	}{widget.ID(open.Seq), open.Node, open.Title, open.Dir})
+	told := struct {
+		Lesson  string `json:"lesson"`
+		Node    string `json:"node"`
+		Title   string `json:"title"`
+		Dir     string `json:"dir"`
+		Task    int    `json:"task,omitempty"`
+		Tasks   int    `json:"tasks,omitempty"`
+		Skipped []int  `json:"skipped,omitempty"`
+	}{Lesson: widget.ID(open.Seq), Node: open.Node, Title: open.Title, Dir: open.Dir}
+	if task := progress.Task(); task > 0 {
+		told.Task, told.Tasks = task, len(open.Steps)
+		for i, skipped := range progress.Skipped {
+			if skipped {
+				told.Skipped = append(told.Skipped, i+1)
+			}
+		}
+	}
 	return "The open lesson, as JSON — the id of the call that opened it, its node, its task in a line and its " +
-		"folder in the workspace:\n" + line
+		"folder in the workspace; for a lesson of steps, its tasks, the current task by its number from 1, how many " +
+		"there are, and those the learner skipped, the tasks before the current one being done or skipped:\n" + plain(told)
 }
 
 // Tool is start_lesson on these lessons, in the course's workspace, absolute: its schema, and its

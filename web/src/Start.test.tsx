@@ -51,12 +51,12 @@ describe('Start', () => {
 
     it('offers the three examples of the mockup as buttons, each with its full request', () => {
         expect(examples.map((example) => example.label)).toEqual([
-            'Конкурентность в Go для собеседования на Staff',
+            'Конкурентность в Go',
             'Go с нуля: написать свой HTTP-сервис',
             'Профилирование и ускорение кода на Go',
         ]);
         expect(examples.map((example) => example.request)).toEqual([
-            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
+            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня.',
             'Хочу выучить Go с нуля и написать свой HTTP-сервис.',
             'Научи меня профилировать и ускорять код на Go.',
         ]);

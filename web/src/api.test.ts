@@ -12,6 +12,7 @@ import {
     confirmFinish,
     confirmGoal,
     createCourse,
+    deleteCourse,
     getCourse,
     getEnvironment,
     getKit,
@@ -81,7 +82,7 @@ describe('createCourse', () => {
 
 describe('getRoute', () => {
     const route = {
-        goal: { subject: 'Go', why: 'Собеседование', term: 'T', finish: ['Нахожу гонку'] },
+        goal: { subject: 'Go', why: 'Писать конкурентный код', term: 'T', finish: ['Нахожу гонку'] },
         nodes: [
             { node: 'a', title: 'Горутины', said: true, known: 'said' },
             { node: 'b', title: 'Паттерны', area: true, after: ['a'], known: 'proven' },
@@ -96,6 +97,11 @@ describe('getRoute', () => {
             theory: 'Т',
             task: 'З',
             path: '/home/l/courses/x/workspace/lessons/01',
+            steps: ['Найдите гонку.', 'Исправьте её.'],
+            done: [true, false],
+            skipped: [false, false],
+            step: 2,
+            pages: [{ seq: 14, title: 'Две горутины' }],
         },
         begun: true,
         finish: { at: '2026-12-09T18:40:00+03:00', nodes: [{ node: 'a', title: 'Горутины', known: 'proven' }] },
@@ -132,6 +138,41 @@ describe('getRoute', () => {
                 goal: null,
                 nodes: [],
                 lesson: { ...route.lesson, path: null },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            { goal: null, nodes: [], lesson: { ...route.lesson, pages: {} }, begun: true, finish: null, proposals: [] },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, skipped: [1] },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            { goal: null, nodes: [], lesson: { ...route.lesson, step: 0 }, begun: true, finish: null, proposals: [] },
+            { goal: null, nodes: [], lesson: { ...route.lesson, step: 1.5 }, begun: true, finish: null, proposals: [] },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, pages: [{ seq: '14', title: 'T' }] },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, pages: [{ seq: 14 }] },
+                begun: true,
+                finish: null,
+                proposals: [],
+            },
+            {
+                goal: null,
+                nodes: [],
+                lesson: { ...route.lesson, pages: [null] },
                 begun: true,
                 finish: null,
                 proposals: [],
@@ -406,6 +447,13 @@ describe('watchCourse', () => {
         expect(events).toEqual([]);
     });
 
+    it('says that the course is deleted, and closes the stream, which the browser would open again', () => {
+        const { source, events } = watching();
+        source.emit('deleted', {});
+        expect(events).toEqual([{ kind: 'deleted' }]);
+        expect(source.closed).toBe(true);
+    });
+
     it('says whether a broken stream is opened again or broken for good, and stops', () => {
         const { source, events, stop } = watching();
         source.emit('error');
@@ -415,6 +463,27 @@ describe('watchCourse', () => {
         expect(source.closed).toBe(false);
         stop();
         expect(source.closed).toBe(true);
+    });
+});
+
+describe('deleteCourse', () => {
+    it('sends DELETE for the course, and says a course that is not there or a failure', async () => {
+        const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+        vi.stubGlobal('fetch', fetch);
+        await expect(deleteCourse('../x')).resolves.toBeUndefined();
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx', { method: 'DELETE' });
+
+        answer(404, { error: 'there is no such course' });
+        await expect(deleteCourse('x')).rejects.toEqual(new CourseNotFound('there is no such course'));
+        answer(500, { error: 'erase the course folder: permission denied' });
+        const failed = deleteCourse('x');
+        await expect(failed).rejects.toBeInstanceOf(ServerError);
+        await expect(failed).rejects.toMatchObject({
+            status: 500,
+            message: 'erase the course folder: permission denied',
+        });
+        answer(503, 'not JSON');
+        await expect(deleteCourse('x')).rejects.toMatchObject({ status: 503, message: 'the server answered 503' });
     });
 });
 
@@ -447,6 +516,13 @@ describe('checkLesson and skipLesson', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: '{"lesson":12}',
             });
+            // The current task of a lesson of steps is named (DECISIONS.md, entry 40).
+            const task = answer(201, written);
+            await act('x', 12, 2);
+            expect(task).toHaveBeenCalledWith(
+                `/api/courses/x/${path}`,
+                expect.objectContaining({ body: '{"lesson":12,"step":2}' }),
+            );
             answer(409, { error: 'the lesson named is not the open one' });
             await expect(act('x', 12)).rejects.toBeInstanceOf(TutorBusy);
             answer(400, { error: 'no lesson named' });

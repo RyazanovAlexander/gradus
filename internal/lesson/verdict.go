@@ -30,20 +30,30 @@ const (
 )
 
 // Checked is the data of TypeChecked: the lesson, by the seq of the call of the tool that opened
-// it, and its folder as it was then.
+// it, the task handed in, its current one by its number from 1 — none for a lesson of no steps, and
+// in an entry of an earlier gradus, which handed the lesson in whole (entry 40) —, and its folder as
+// it was then.
 type Checked struct {
 	Lesson int64 `json:"lesson"`
+	Step   int   `json:"step,omitempty"`
 	workspace.Snapshot
 }
 
-// Skipped is the data of TypeSkipped: the lesson, by the seq of the call of the tool that opened it.
+// Skipped is the data of TypeSkipped: the lesson, by the seq of the call of the tool that opened it,
+// and the task skipped, its current one by its number from 1 — none for a lesson of no steps, and in
+// an entry of an earlier gradus, which skipped the lesson whole (entry 40).
 type Skipped struct {
 	Lesson int64 `json:"lesson"`
+	Step   int   `json:"step,omitempty"`
 }
 
 // ErrAnother refuses the check and the skip of a lesson that is not the open one: a page left open
 // while the lesson was replaced or closed.
 var ErrAnother = errors.New("the lesson named is not the open one: it was replaced or closed since")
+
+// ErrAnotherTask refuses the check and the skip of a task that is not the open lesson's current one:
+// a page left open while a verdict or a skip moved the lesson on.
+var ErrAnotherTask = errors.New("the task named is not the open lesson's current one: the lesson moved on since")
 
 // ErrFolder refuses the check when the open lesson's folder cannot be read as read_file reads: a
 // link on the way to it, a file in its place, a folder the learner may not read.
@@ -53,7 +63,7 @@ var ErrFolder = errors.New("the lesson's folder cannot be read")
 // and the snapshot of its folder as JSON.
 func SayChecked(c Checked) string {
 	snapshot := plain(c.Snapshot)
-	return "Asked to check the solution of the lesson " + widget.ID(c.Lesson) + ": «Проверить». The files of its " +
+	return "Asked to check the solution of " + handed(c.Lesson, c.Step) + ": «Проверить». The files of its " +
 		"folder as they were then, as JSON: files, each with its path, counted from the workspace, and its text; " +
 		"omitted, the files whose text is not given — too large, not text, or a link — with their sizes; more, how " +
 		"many files more the folder held, not named:\n" + snapshot
@@ -73,7 +83,7 @@ func SayCheckedShort(c Checked, mark string) string {
 		Files []workspace.File `json:"files"`
 		More  int              `json:"more"`
 	}{files, c.More})
-	return "Asked to check the solution of the lesson " + widget.ID(c.Lesson) + ": «Проверить». The files of its " +
+	return "Asked to check the solution of " + handed(c.Lesson, c.Step) + ": «Проверить». The files of its " +
 		"folder then, each with its path, counted from the workspace, and its size; more, how many files more the " +
 		"folder held, not named. Their text " + mark + "\n" + listing
 }
@@ -97,8 +107,21 @@ func plain(v any) string {
 	return strings.TrimSuffix(out.String(), "\n")
 }
 
-// SaySkipped is the lesson skipped, as the learner's turn gives it to the model.
+// handed is what the learner handed in or skipped, as their turn names it: the task numbered step of
+// the lesson, or the lesson whole with no step.
+func handed(lesson int64, step int) string {
+	if step > 0 {
+		return fmt.Sprintf("the task %d of the lesson %s", step, widget.ID(lesson))
+	}
+	return "the lesson " + widget.ID(lesson)
+}
+
+// SaySkipped is the lesson, or its task, skipped, as the learner's turn gives it to the model.
 func SaySkipped(s Skipped) string {
+	if s.Step > 0 {
+		return "Skipped " + handed(s.Lesson, s.Step) + ": «Пропустить». The next task is current, or, after the " +
+			"last one, the lesson is closed."
+	}
 	return "Skipped the lesson " + widget.ID(s.Lesson) + ": «Пропустить». The lesson is closed."
 }
 
@@ -107,25 +130,39 @@ func SaySkipped(s Skipped) string {
 const verdictDescription = "Give the verdict on the solution of the open lesson: passed, whether it is right, and " +
 	"runs, the ids of the runs of this call of yours it rests on, as the results of run say them, each run in the " +
 	"lesson's folder or below it. gradus marks the verdict: executed when it names runs, judged when it names " +
-	"none. A verdict that the solution is right closes the lesson; one that it is wrong leaves it open. steps, for a " +
-	"lesson opened with steps, says of each step of its task, in their order, whether the solution shows it done: " +
-	"the learner sees the steps marked so. What you say of it is your words. With no lesson open, an id that is no " +
-	"run of this call or ran elsewhere, or steps that are not one for each step of the lesson's task, it is " +
-	"refused, and you may give it again. The result says the verdict kept, the folder of the lesson it is on and its " +
-	"mark, or why it was refused."
+	"none. On a lesson opened with steps, its tasks, the verdict is on the current task: one that it is right marks " +
+	"it done and makes the next one current, and on the last one closes the lesson; one that it is wrong leaves it " +
+	"current. On a lesson of no steps, a verdict that the solution is right closes the lesson; one that it is wrong " +
+	"leaves it open. What you say of it is your words. With no lesson open, or an id that is no run of this call or " +
+	"ran elsewhere, it is refused, and you may give it again. The result says the verdict kept, the folder of the " +
+	"lesson it is on, the task, and its mark, or why it was refused."
 
 //go:embed give_verdict.json
 var rawVerdictSchema []byte
 
 // verdictSchema is the schema of the tool, read once: one that cannot be read is a fault of gradus,
 // found by its first test.
-var verdictSchema = func() *schema.Schema {
-	s, err := schema.Parse(rawVerdictSchema)
+var verdictSchema = parseVerdictSchema(rawVerdictSchema)
+
+// rawMarksSchema is the schema of the tool as an earlier gradus gave it (entry 32, the steps of a
+// task): a verdict on the lesson whole that marked each step of its task, which the journal of a
+// course begun then holds, read there alone (entry 40).
+//
+//go:embed give_verdict_marks.json
+var rawMarksSchema []byte
+
+// marksSchema is rawMarksSchema, read once.
+var marksSchema = parseVerdictSchema(rawMarksSchema)
+
+// parseVerdictSchema reads a schema of the tool: one that cannot be read is a fault of gradus, found
+// by its first test.
+func parseVerdictSchema(raw []byte) *schema.Schema {
+	s, err := schema.Parse(raw)
 	if err != nil {
 		panic(fmt.Sprintf("the schema of %s: %v", VerdictName, err))
 	}
 	return s
-}()
+}
 
 // compactVerdictSchema is the schema as the model is given it.
 var compactVerdictSchema = func() json.RawMessage {
@@ -143,10 +180,25 @@ type verdictInput struct {
 	Steps  []bool   `json:"steps"`
 }
 
-// readVerdict checks the input against the schema and reads it.
+// readVerdict checks the input against the schema the model is given and reads it.
 func readVerdict(raw json.RawMessage) (verdictInput, error) {
+	return readVerdictBy(verdictSchema, raw)
+}
+
+// readKeptVerdict reads the input of a verdict the journal holds: by the schema the model is given,
+// or by that of an earlier gradus, whose verdict marked the steps of the lesson's task.
+func readKeptVerdict(raw json.RawMessage) (verdictInput, error) {
+	in, err := readVerdictBy(verdictSchema, raw)
+	if err != nil {
+		return readVerdictBy(marksSchema, raw)
+	}
+	return in, nil
+}
+
+// readVerdictBy checks the input against the schema s and reads it.
+func readVerdictBy(s *schema.Schema, raw json.RawMessage) (verdictInput, error) {
 	var in verdictInput
-	if err := verdictSchema.Check(raw); err != nil {
+	if err := s.Check(raw); err != nil {
 		return in, err
 	}
 	err := json.Unmarshal(raw, &in)
@@ -170,17 +222,51 @@ func (l *Lessons) VerdictTool(ran func(id string) (workspace.Run, bool)) provide
 		Description: verdictDescription,
 		Schema:      compactVerdictSchema,
 		Run: func(_ context.Context, raw json.RawMessage) (string, bool) {
-			v, dir, err := l.judge(raw, ran)
+			j, err := l.judge(raw, ran)
 			if err != nil {
 				return "No verdict is given: " + err.Error() + ".", true
 			}
-			right, closed := "wrong", "The lesson stays open."
-			if v.Passed {
-				right, closed = "right", "The lesson is closed."
-			}
-			return fmt.Sprintf("%s%s: the solution is %s, %s. %s", keptOn, plain(dir), right, v.Mark, closed), false
+			return j.say(), false
 		},
 	}
+}
+
+// judged is a verdict kept: the verdict, the folder of its lesson, the task it is on with how many
+// the lesson has — none for a verdict on the lesson whole —, how it closed the lesson — empty if it
+// did not —, and the task current after it.
+type judged struct {
+	route.Verdict
+	dir      string
+	task, of int
+	closed   string
+	next     int
+}
+
+// say is the verdict kept, as its result says it.
+func (j judged) say() string {
+	right := "wrong"
+	if j.Passed {
+		right = "right"
+	}
+	if j.task == 0 {
+		closed := "The lesson stays open."
+		if j.closed != "" {
+			closed = "The lesson is closed."
+		}
+		return fmt.Sprintf("%s%s: the solution is %s, %s. %s", keptOn, plain(j.dir), right, j.Mark, closed)
+	}
+	var after string
+	switch {
+	case !j.Passed:
+		after = "The task stays current."
+	case j.closed == ClosedRight:
+		after = "The task is done, and so is every task of the lesson: the lesson is closed."
+	case j.closed == ClosedSkipped:
+		after = "The task is done; every task is done or skipped, and the lesson is closed."
+	default:
+		after = fmt.Sprintf("The task is done; the task %d is current.", j.next)
+	}
+	return fmt.Sprintf("%s%s"+onTask+" the solution is %s, %s. %s", keptOn, plain(j.dir), j.task, j.of, right, j.Mark, after)
 }
 
 // keptOn begins the result of a verdict kept, before the folder of its lesson as a string of JSON.
@@ -207,22 +293,16 @@ func VerdictFolder(result string) (string, bool) {
 // written yet, and Read keeps it when it reads the journal (DECISIONS.md, entry 33). The route of
 // this call was told to the model before it, so the verdict is not told with a date until the next
 // call.
-func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (route.Verdict, string, error) {
+func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bool)) (judged, error) {
 	in, err := readVerdict(raw)
 	if err != nil {
-		return route.Verdict{}, "", err
+		return judged{}, err
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	open, ok := l.openLocked()
 	if !ok {
-		return route.Verdict{}, "", errors.New("no lesson is open, and a verdict is on the open lesson's solution")
-	}
-	switch {
-	case len(in.Steps) > 0 && len(open.Steps) == 0:
-		return route.Verdict{}, "", errors.New("the open lesson was opened with no steps, so a verdict marks none")
-	case len(in.Steps) > 0 && len(in.Steps) != len(open.Steps):
-		return route.Verdict{}, "", fmt.Errorf("the open lesson's task has %d steps, and steps marks %d: one mark each, in their order", len(open.Steps), len(in.Steps))
+		return judged{}, errors.New("no lesson is open, and a verdict is on the open lesson's solution")
 	}
 	for _, id := range in.Runs {
 		var run workspace.Run
@@ -232,46 +312,67 @@ func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bo
 		}
 		switch {
 		case !ok:
-			return route.Verdict{}, "", fmt.Errorf("%q is no run of this call: a verdict names the runs whose results it was given", id)
+			return judged{}, fmt.Errorf("%q is no run of this call: a verdict names the runs whose results it was given", id)
 		case run.Dir != open.Dir && !workspace.Within(open.Dir, run.Dir):
-			return route.Verdict{}, "", fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
+			return judged{}, fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
 		}
 	}
-	v := markOf(in)
-	l.give(open.Node, v)
-	return v, open.Dir, nil
+	j := judged{Verdict: markOf(in), dir: open.Dir}
+	if task := l.progress.Task(); task > 0 {
+		j.task, j.of = task, len(open.Steps)
+	}
+	j.closed = l.give(open, Given{Verdict: j.Verdict, Task: j.task})
+	j.next = l.progress.Current() + 1
+	return j, nil
 }
 
-// give keeps the verdict on the open lesson, of the node: the node's last verdict, and a verdict
-// that the solution is right closes the lesson; l's lock is held, or l is not shared yet.
-func (l *Lessons) give(node string, v route.Verdict) {
-	if l.verdicts == nil {
-		l.verdicts = map[string]route.Verdict{}
+// give keeps the verdict on the open lesson, on its task when it names one: the node takes it, or
+// not, and it closes the lesson, or not, as take says; it gives how it closed the lesson, empty if it
+// did not. l's lock is held.
+func (l *Lessons) give(open Lesson, g Given) string {
+	closed, node := take(&l.progress, len(open.Steps), g, nil)
+	if node != nil {
+		if l.verdicts == nil {
+			l.verdicts = map[string]route.Verdict{}
+		}
+		l.verdicts[open.Node] = *node
 	}
-	l.verdicts[node] = v
-	if v.Passed {
+	if closed != "" {
 		l.closed = true
 	}
+	return closed
 }
 
-// skip closes the lesson opened by the call of the tool numbered seq, if it is the last one
-// opened; l's lock is held, or l is not shared yet.
-func (l *Lessons) skip(seq int64) {
-	if l.last != nil && l.last.Seq == seq {
+// skip applies the learner's skip of the task numbered step — 0, the lesson whole — of the lesson
+// opened by the call of the tool numbered seq, if it is the last one opened and is not closed; the
+// skip closes it on its last task, or skipped whole. l is not shared yet.
+func (l *Lessons) skip(seq int64, step int) {
+	n := len(l.history)
+	if l.last == nil || l.last.Seq != seq || l.closed || n == 0 {
+		return
+	}
+	h := &l.history[n-1]
+	if closed := skipTask(&h.Progress, len(h.Steps), step); closed != "" {
 		l.closed = true
-		l.close(ClosedSkipped)
+		l.close(closed)
 	}
 }
 
-// Named is the open lesson, if it is the one opened by the call of the tool numbered seq: with none
-// open it fails with ErrClosed, and with another with ErrAnother.
-func (l *Lessons) Named(seq int64) (Lesson, error) {
-	open, ok := l.Open()
+// Named is the open lesson, if it is the one opened by the call of the tool numbered seq and step is
+// its current task, Progress.Task — 0 for a lesson of no steps —: with none open it fails
+// with ErrClosed, with another with ErrAnother, and with another task with ErrAnotherTask.
+func (l *Lessons) Named(seq int64, step int) (Lesson, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	open, ok := l.openLocked()
 	switch {
 	case !ok:
 		return Lesson{}, ErrClosed
 	case open.Seq != seq:
 		return Lesson{}, ErrAnother
+	}
+	if step != l.progress.Task() {
+		return Lesson{}, ErrAnotherTask
 	}
 	return open, nil
 }

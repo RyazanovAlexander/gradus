@@ -2,7 +2,8 @@
 // an OpenAI-compatible API on 127.0.0.1, which answers the learner with the tutor's words and
 // widgets of draft/mockup/Main.dc.html, builds the route of draft/mockup/CourseHome.dc.html once the
 // goal is confirmed, opens and checks by a run a lesson on each node the mockup draws as proven by
-// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it; then,
+// a run, then opens the lesson of draft/mockup/Course.dc.html and answers the question in it with a
+// page of the lesson, the one draft/mockup/Lesson.dc.html draws; then,
 // for the finish of draft/mockup/FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html,
 // checks that lesson and the rest of the route, proposes the finish, checks «sync: Mutex, WaitGroup»
 // by a short lesson when the learner is not ready, and proposes it again — one turn after another,
@@ -19,6 +20,7 @@
 //     just run -provider openai -base-url http://127.0.0.1:8159/v1 -model mockup
 
 import { once } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -37,7 +39,7 @@ export const CHOSEN = [3, 3, 3, 2, 1, 1];
 /** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
-    why: 'Пройти собеседование на позицию Staff Golang',
+    why: 'Уверенно писать конкурентный код на Go',
     term: 'Не указаны. Это необязательно: со сроком тьютор расставит приоритеты.',
     finish: [
         'Проектирую конкурентный компонент под ограничения и объясняю компромиссы',
@@ -47,7 +49,7 @@ export const GOAL = {
 };
 
 /** The ready replies over the field of the mockup. */
-export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок собеседования'];
+export const REPLIES = ['Хватит вопросов, давайте задачу', 'Указать срок'];
 
 /**
  * The route of draft/mockup/CourseHome.dc.html, as the tutor builds it once the goal is confirmed:
@@ -57,7 +59,7 @@ export const REPLIES = ['Хватит вопросов, давайте зада�
  * (PROVEN), and the lesson's node is where the learner is.
  */
 export const ROUTE = {
-    reason: 'Маршрут к собеседованию на Staff: от основ к проектированию под ограничения',
+    reason: 'Маршрут к цели: от основ к проектированию под ограничения',
     add: [
         { node: 'goroutines', title: 'Горутины и планировщик' },
         { node: 'channels', title: 'Каналы и select' },
@@ -186,20 +188,18 @@ export function runID(result) {
 
 /**
  * The turn of the learner's check on the lesson in the folder dir: it runs gofmt there, and, given
- * the run's result, says `words` and gives a verdict that the solution is right that rests on it —
- * with no id in the result, one judged, which the comparison then sees —, then makes the calls
- * `after`.
+ * the run's result, says `words` and gives `verdicts` verdicts that the solution is right that rest
+ * on it — one a task left, from the current one, for a lesson of tasks (DECISIONS.md, entry 40); with
+ * no id in the result, judged ones, which the comparison then sees —, then makes the calls `after`.
  */
-function checked(dir, words = VERDICT_WORDS, after = []) {
+function checked(dir, words = VERDICT_WORDS, after = [], verdicts = 1) {
     return {
         text: '',
         calls: [{ name: 'run', input: { command: ['gofmt', '-l', '.'], dir } }],
         next: (result) => {
             const id = runID(result);
-            return {
-                text: words,
-                calls: [{ name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } }, ...after],
-            };
+            const verdict = { name: 'give_verdict', input: { passed: true, runs: id === null ? [] : [id] } };
+            return { text: words, calls: [...Array.from({ length: verdicts }, () => verdict), ...after] };
         },
     };
 }
@@ -235,17 +235,50 @@ export const LESSON_OPENED =
     'Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через `time.Sleep`.';
 
 /**
- * The tutor's words on the first check of the mockup's lesson, by reading: the solution wrong, and of
- * the task's three steps the first done (DECISIONS.md, entry 32, the steps of a task).
+ * The tutor's words on the first check of the mockup's lesson, by reading: its first task of three
+ * right, the second current (DECISIONS.md, entry 40).
  */
-export const STEP_VERDICT = 'Гонку вы нашли, но она ещё не исправлена: тест под детектором по-прежнему падает.';
-export const STEPS_MARKED = [true, false, false];
+export const STEP_VERDICT = 'Гонку вы нашли верно. Теперь исправьте её: тест под детектором пока падает.';
 
 /** The learner's question in the lesson, and the tutor's answer and ready replies, the mockup's. */
 export const QUESTION = 'Почему без -race тест проходит?';
 export const ANSWER =
     'Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.';
 export const LESSON_REPLIES = ['Я застрял', 'Это я знаю'];
+
+/**
+ * The page of the lesson the tutor shows with its answer (DECISIONS.md, entry 24, "the page of a
+ * lesson"): the page draft/mockup/Lesson.dc.html draws in the page's area, as a document of its own
+ * that fills its frame, under the board's title of it.
+ */
+export const PAGE = pageOfBoard();
+
+function pageOfBoard() {
+    const markup = fs.readFileSync(new URL('../../draft/mockup/Lesson.dc.html', import.meta.url), 'utf8');
+    const title = /<section aria-label="Страница урока"[^>]*>\s*<div[^>]*>\s*<h2[^>]*>([^<]*)<\/h2>/.exec(markup);
+    const page = /<div title="Страница урока: страница учителя в iframe"[^>]*>([\s\S]*?)<\/div>\s*<\/section>/.exec(
+        markup,
+    );
+    if (!title || !page) {
+        throw new Error('draft/mockup/Lesson.dc.html draws no page in the section «Страница урока»');
+    }
+    return {
+        title: title[1],
+        html: `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>${title[1]}</title>
+<style>
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>${page[1]}</body>
+</html>
+`,
+    };
+}
 
 /** The lessons of the finish: on goroutine leaks and the short one on «sync: Mutex, WaitGroup», checked by a run. */
 export const LEAKS = short('leaks', 'Утечки горутин', 'leaks');
@@ -328,14 +361,21 @@ export const TURNS = [
             })),
         ],
     },
-    // The first check of the mockup's lesson: wrong, its first step done.
+    // The first check of the mockup's lesson, by reading: its first task right, the second current.
     {
         text: STEP_VERDICT,
-        calls: [{ name: 'give_verdict', input: { passed: false, runs: [], steps: STEPS_MARKED } }],
+        calls: [{ name: 'give_verdict', input: { passed: true, runs: [] } }],
     },
-    { text: ANSWER, calls: [{ name: 'offer_replies', input: { replies: LESSON_REPLIES } }] },
-    // The finish: the mockup's lesson checked by a run, and the lesson on goroutine leaks opened and checked.
-    checked(LESSON.dir),
+    {
+        text: ANSWER,
+        calls: [
+            { name: 'offer_replies', input: { replies: LESSON_REPLIES } },
+            { name: 'show_page', input: PAGE },
+        ],
+    },
+    // The finish: the mockup's lesson checked by a run, its two tasks left right, and the lesson on
+    // goroutine leaks opened and checked.
+    checked(LESSON.dir, VERDICT_WORDS, [], 2),
     ...proven(LEAKS),
     // The lesson on design under constraints split into a node and checked by reading, and
     // «sync.Cond» the learner's word: the route of draft/mockup/FinishChat.dc.html at the first proposal.

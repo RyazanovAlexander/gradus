@@ -6,13 +6,13 @@
     "node": { "type": "string", "maxLength": 40, "pattern": "\\S" },
     "title": { "type": "string", "maxLength": 120, "pattern": "\\S" },
     "dir": { "type": "string", "maxLength": 200, "pattern": "\\S" },
-    "theory": { "type": "string", "maxLength": 16384, "pattern": "\\S" },
+    "theory": { "type": "string", "maxLength": 32768, "pattern": "\\S" },
     "task": { "type": "string", "maxLength": 16384, "pattern": "\\S" },
     "steps": {
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
-      "items": { "type": "string", "maxLength": 2000, "pattern": "\\S" }
+      "items": { "type": "string", "maxLength": 8000, "pattern": "\\S" }
     }
   }
 }

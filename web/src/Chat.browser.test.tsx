@@ -26,7 +26,7 @@ afterEach(() => {
 
 const course: Course = {
     id: '2026-12-08-153012-k7f2',
-    name: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang. И ещё немного, чтобы строка точно не уместилась в шапке.',
+    name: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Хочу разобраться в каналах, мьютексах и модели памяти. И ещё немного, чтобы строка точно не уместилась в шапке.',
     created: '2026-12-08T15:30:12.345+03:00',
 };
 
@@ -81,6 +81,8 @@ const renderChat = ({
     open = vi.fn(),
     check = vi.fn<LessonAct>(),
     skip = vi.fn<LessonAct>(),
+    leave = vi.fn(),
+    remove = vi.fn(async () => {}),
 }: {
     read?: (id: string) => Promise<Course>;
     send?: Send;
@@ -89,6 +91,8 @@ const renderChat = ({
     open?: (path: string) => void;
     check?: LessonAct;
     skip?: LessonAct;
+    leave?: (path: string) => void;
+    remove?: (id: string) => Promise<void>;
 } = {}) =>
     render(
         <Frame>
@@ -101,6 +105,8 @@ const renderChat = ({
                 open={open}
                 check={check}
                 skip={skip}
+                leave={leave}
+                remove={remove}
             />
         </Frame>,
     );
@@ -231,7 +237,11 @@ describe('Chat in the browser', () => {
         const s = await opened();
         await s.entries(answered[0], answered[1]);
         await s.give({ kind: 'call', call: 2 });
-        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        // The tutor writing is three dots, its words a screen reader's and not drawn (entry 39).
+        const writing = screen.getByRole('status');
+        expect(writing.textContent).toBe('Тьютор пишет…');
+        expect(writing.querySelectorAll('.waiting-dots-marks > span')).toHaveLength(3);
+        expect(screen.getByText('Тьютор пишет…').classList).toContain('visually-hidden');
         await s.give({ kind: 'delta', call: 2, text: 'Чтобы не ' }, { kind: 'delta', call: 2, text: 'тратить' });
         expect(screen.getByText('Чтобы не тратить').checkVisibility()).toBe(true);
         expect(screen.queryByText('Тьютор пишет…')).toBeNull();
@@ -239,7 +249,7 @@ describe('Chat in the browser', () => {
         expect(screen.getByText('Чтобы не тратить время').checkVisibility()).toBe(true);
         await s.entries(answered[2]);
         expect(screen.getAllByText(first)).toHaveLength(1);
-        expect(screen.getByText('Тьютор пишет…').checkVisibility()).toBe(true);
+        expect(screen.getByRole('status').textContent).toBe('Тьютор пишет…');
         await s.entries(answered[3]);
         expect(screen.queryByText('Тьютор пишет…')).toBeNull();
     });
@@ -769,6 +779,83 @@ describe('Chat and the lessons', () => {
         expect(within(card).queryByRole('button')).toBeNull();
     });
 
+    it('draws a page of the lesson as a card that opens it: on the lesson’s screen while the lesson is open, else in a tab', async () => {
+        const page: Entry[] = [
+            entry(
+                10,
+                'call.tool',
+                { call: 6, name: 'show_page', input: { title: 'Две горутины', html: '<p>шаг</p>' } },
+                'model',
+            ),
+            entry(11, 'call.result', {
+                call: 6,
+                tool: 10,
+                text: 'The page is shown in the lesson in the folder "lessons/01": the learner opens «Две горутины».',
+                failed: false,
+            }),
+            entry(12, 'call.ended', { call: 6, outcome: 'answered' }),
+        ];
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, ...page);
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Страница урока' });
+        expect(within(card).getByText('Страница урока', { selector: 'div' })).not.toBeNull();
+        expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Две горутины');
+        const open = await within(card).findByRole('link', { name: 'Открыть' });
+        await vi.waitFor(() => expect(open.getAttribute('href')).toBe(`/courses/${course.id}/lesson?page=10`));
+        expect(open.getAttribute('target')).toBeNull();
+        expect(getComputedStyle(card).paddingTop).toBe('16px');
+        expect(getComputedStyle(open).borderTopColor).toBe('rgb(74, 82, 94)');
+        cleanup();
+
+        // The lesson closed since: the page in a tab of its own, which gradus's sandbox holds.
+        const t = stream();
+        renderChat({
+            watch: t.watch,
+            readRoute: async () => ({ goal: null, nodes, lesson: null, begun: true, finish: null, proposals: [] }),
+        });
+        await vi.waitFor(() => expect(t.watch).toHaveBeenCalled());
+        await t.entries(...opening, ...page);
+        const closed = await screen.findByRole('link', { name: 'Открыть' });
+        expect(closed.getAttribute('href')).toBe(`/pages/${course.id}/10`);
+        expect([closed.getAttribute('target'), closed.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+        cleanup();
+
+        // The route not read yet: the lesson may be open, and the card leads to the lesson's screen, not a tab.
+        const u = stream();
+        renderChat({ watch: u.watch, readRoute: () => new Promise<Route>(() => {}) });
+        await vi.waitFor(() => expect(u.watch).toHaveBeenCalled());
+        await u.entries(...opening, ...page);
+        const unread = await screen.findByRole('link', { name: 'Открыть' });
+        expect(unread.getAttribute('href')).toBe(`/courses/${course.id}/lesson?page=10`);
+        expect(unread.getAttribute('target')).toBeNull();
+    });
+
+    it('opens the page that took a card’s place, sent again under its title', async () => {
+        const shown = (seq: number, html: string): Entry[] => [
+            entry(seq, 'call.tool', { call: 6, name: 'show_page', input: { title: 'Канал', html } }, 'model'),
+            entry(seq + 1, 'call.result', {
+                call: 6,
+                tool: seq,
+                text: 'The page is shown in the lesson in the folder "lessons/01": …',
+                failed: false,
+            }),
+        ];
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...opening, ...shown(10, '<p>с ошибкой</p>'), ...shown(12, '<p>исправлено</p>'));
+        await s.entries(entry(14, 'call.ended', { call: 6, outcome: 'answered' }));
+        await s.give({ kind: 'call', call: 0 });
+        const links = await screen.findAllByRole('link', { name: 'Открыть' });
+        expect(links.map((link) => link.getAttribute('href'))).toEqual([
+            `/courses/${course.id}/lesson?page=12`,
+            `/courses/${course.id}/lesson?page=12`,
+        ]);
+    });
+
     it('opens «Проверить» and «Пропустить» once the call ended, drawn as the mockup draws them', async () => {
         const s = stream();
         renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
@@ -802,8 +889,11 @@ describe('Chat and the lessons', () => {
         const button = await within(card).findByRole('button', { name: 'Проверить' });
         await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
         button.click();
-        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 0));
         expect(await within(card).findByText('Тьютор проверяет решение…')).not.toBeNull();
+        // The check is a ring in the button and a bar under it, the words a screen reader's (entry 39).
+        expect(within(card).getByRole('status').querySelector('.waiting-bar-track')).not.toBeNull();
+        expect(button.querySelector('.waiting-ring')).not.toBeNull();
         expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(isOpen()).toBe(false);
         await s.entries(
@@ -851,6 +941,87 @@ describe('Chat and the lessons', () => {
         expect(await within(card).findByText('Урок · пройден')).not.toBeNull();
         expect(within(card).queryByRole('button')).toBeNull();
         expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
+    });
+
+    it('draws the tasks of a lesson up to the current one, hands that one in, and draws the verdict on it', async () => {
+        const s = stream();
+        const steps = ['Найдите гонку.', 'Исправьте её.', 'Объясните её.'];
+        const check = vi.fn<LessonAct>(async () => entry(11, 'lesson.checked', { lesson: 8, step: 1 }, 'learner'));
+        const route = (step: number): Route => {
+            const open = openOn(8);
+            return {
+                ...open,
+                lesson: {
+                    ...(open.lesson as NonNullable<Route['lesson']>),
+                    steps,
+                    done: [step > 1, false, false],
+                    skipped: [false, false, false],
+                    step,
+                },
+            };
+        };
+        let current = 1;
+        renderChat({ watch: s.watch, readRoute: async () => route(current), check });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening.slice(0, 4),
+            entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: { ...lesson, steps } }, 'model'),
+            entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+        );
+        // The stream has given the journal and says that nothing runs: each call ended after reads the route.
+        await s.give({ kind: 'call', call: 0 });
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        await vi.waitFor(() =>
+            expect(
+                within(within(card).getByRole('list', { name: 'Задачи урока' }))
+                    .getAllByRole('listitem')
+                    .map((item) => item.textContent),
+            ).toEqual(['Найдите гонку.']),
+        );
+        expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
+        await userEvent.click(within(card).getByRole('button', { name: 'Проверить' }));
+        await vi.waitFor(() => expect(check).toHaveBeenCalledExactlyOnceWith(course.id, 8, 1));
+        current = 2;
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8, step: 1 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'give_verdict', input: { passed: true, runs: [] } }, 'model'),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: 'The verdict is kept on the lesson in the folder "lessons/01", on its task 1 of 3: the solution is right, judged. The task is done; the task 2 is current.',
+                failed: false,
+            }),
+            entry(15, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        expect(within(verdict).getByText('Вердикт · задача 1 из 3 · на глаз')).not.toBeNull();
+        expect(within(verdict).getByText('Верно')).not.toBeNull();
+        // The lesson stays open, its second task now current.
+        expect(within(card).getByText('Урок · текущий узел')).not.toBeNull();
+        await vi.waitFor(() => expect(within(card).getAllByRole('listitem')).toHaveLength(2));
+        expect(within(card).getByText('Ещё 1 задача')).not.toBeNull();
+    });
+
+    it('hides the tasks after the current one while the route is not read', async () => {
+        const s = stream();
+        const steps = ['Найдите гонку.', 'Исправьте её.', 'Объясните её.'];
+        renderChat({ watch: s.watch, readRoute: () => new Promise<Route>(() => {}) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(
+            ...opening.slice(0, 4),
+            entry(8, 'call.tool', { call: 6, name: 'start_lesson', input: { ...lesson, steps } }, 'model'),
+            entry(9, 'call.result', { call: 6, tool: 8, text: 'open', failed: false }),
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+        );
+        const card = await screen.findByRole('region', { name: 'Урок' });
+        expect(
+            within(within(card).getByRole('list', { name: 'Задачи урока' }))
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Найдите гонку.']);
+        expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
     });
 
     it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
@@ -951,7 +1122,7 @@ describe('Chat and the lessons', () => {
         const button = await within(card).findByRole('button', { name: 'Пропустить' });
         await vi.waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'));
         button.click();
-        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8));
+        await vi.waitFor(() => expect(skip).toHaveBeenCalledExactlyOnceWith(course.id, 8, 0));
         // Skipping is no check.
         expect(within(card).queryByText('Тьютор проверяет решение…')).toBeNull();
         route = { ...openOn(8), lesson: null };
@@ -967,9 +1138,9 @@ describe('Chat and the lessons', () => {
         [
             'Проверить',
             'check',
-            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или папку урока не прочитать.',
+            'Решение сейчас не сдать: тьютор ещё отвечает, урок закрыт или перешёл к другой задаче, или папку урока не прочитать.',
         ],
-        ['Пропустить', 'skip', 'Урок сейчас не пропустить: тьютор ещё отвечает или урок уже закрыт.'],
+        ['Пропустить', 'skip', 'Сейчас не пропустить: тьютор ещё отвечает, урок закрыт или перешёл к другой задаче.'],
     ] as const) {
         it(`says why «${name}» was refused, reads the route again, and lets it be pressed again`, async () => {
             const s = stream();
@@ -995,7 +1166,7 @@ describe('Chat and the lessons', () => {
                 expect(within(card).getByRole('alert').textContent).toBe(
                     act === 'check'
                         ? 'Не удалось сдать решение. Попробуйте ещё раз.'
-                        : 'Не удалось пропустить урок. Попробуйте ещё раз.',
+                        : 'Не удалось пропустить. Попробуйте ещё раз.',
                 ),
             );
         });
@@ -1072,7 +1243,7 @@ describe('Chat in English', () => {
             entry(seq, 'call.tool', { call, name, input }, 'model'),
             entry(seq + 1, 'call.result', { call, tool: seq, text: 'shown', failed: false }),
         ];
-        const goal = { subject: 'Go', why: 'Собеседование', term: 'Месяц', finish: ['Нахожу гонку'] };
+        const goal = { subject: 'Go', why: 'Писать конкурентный код', term: 'Месяц', finish: ['Нахожу гонку'] };
         await s.entries(
             ...answered,
             entry(5, 'message', { text: 'Начнём' }, 'learner'),
@@ -1119,5 +1290,90 @@ describe('Chat in English', () => {
             'Write to the tutor',
         );
         noRussianWords();
+    });
+});
+
+describe('Chat and the deletion of the course', () => {
+    const menu = () => screen.getByRole('button', { name: `Действия с курсом «${course.name}»` });
+
+    it('has the menu of the course’s actions at the header’s end, which keeps its height, with a route or none', async () => {
+        for (const readRoute of [
+            async () => noRoute,
+            async () => ({ ...noRoute, nodes: [{ node: 'a', title: 'Горутины' }] }),
+        ]) {
+            renderChat({ readRoute });
+            await vi.waitFor(() => expect(title().textContent).toBe(course.name));
+            const banner = screen.getByRole('banner');
+            expect(banner.contains(menu())).toBe(true);
+            expect(banner.getBoundingClientRect().height).toBe(53);
+            expect(banner.getBoundingClientRect().right - menu().getBoundingClientRect().right).toBe(24);
+            expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+            cleanup();
+        }
+    });
+
+    it('deletes the course from its menu, saying that the tutor’s answer is interrupted, and leaves for the list', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        const remove = vi.fn(async () => {});
+        renderChat({ watch: s.watch, leave, remove });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered.slice(0, 3));
+        await s.give({ kind: 'call', call: 2 });
+
+        await userEvent.click(menu());
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        const dialog = screen.getByRole('dialog', { name: 'Удалить курс?' });
+        expect(dialog.textContent).toContain('Тьютор сейчас отвечает — ответ будет прерван.');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+        expect(remove).toHaveBeenCalledWith(course.id);
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
+    });
+
+    it('says nothing of an answer while the tutor does not answer', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await userEvent.click(menu());
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        expect(screen.getByRole('dialog').textContent).not.toContain('Тьютор сейчас отвечает');
+    });
+
+    it('leaves for the list once its stream says that the course is deleted elsewhere', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        renderChat({ watch: s.watch, leave });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        await s.give({ kind: 'deleted' });
+        expect(leave).toHaveBeenCalledWith('/courses');
+    });
+});
+
+describe('Chat and a deletion it did not hear of', () => {
+    it('leaves for the list once its stream is broken for good and the course is found gone', async () => {
+        const s = stream();
+        const leave = vi.fn();
+        let gone = false;
+        const read = vi.fn(async () => {
+            if (gone) {
+                throw new CourseNotFound('there is no such course');
+            }
+            return course;
+        });
+        renderChat({ watch: s.watch, leave, read });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+
+        // Broken for another reason: the chat stays.
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        expect(leave).not.toHaveBeenCalled();
+
+        gone = true;
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
     });
 });

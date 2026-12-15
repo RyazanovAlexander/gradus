@@ -16,9 +16,9 @@ const (
 	scaleIn   = `{"title":"Насколько уверенно вы владеете темами","steps":["не знаком","слышал","пользуюсь"],"topics":["Каналы и select","context и отмена"]}`
 	choiceIn  = `{"title":"Где пишете на Go","options":["Сервисы","CLI","Библиотеки"]}`
 	multiIn   = `{"title":"Что уже пробовали","options":["race","pprof","trace"],"multiple":true}`
-	textIn    = `{"title":"Когда собеседование?"}`
+	textIn    = `{"title":"Когда начнём?"}`
 	repliesIn = `{"replies":["Хватит вопросов, давайте задачу"]}`
-	goalIn    = `{"subject":"Конкурентность в Go","why":"Собеседование на Staff","term":"Не указаны","finish":["Нахожу гонку в чужом коде"]}`
+	goalIn    = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Не указаны","finish":["Нахожу гонку в чужом коде"]}`
 )
 
 func TestToolsAreGivenWithTheirSchemas(t *testing.T) {
@@ -99,7 +99,7 @@ func TestCheckAnswerKeepsAnAnswerThatFits(t *testing.T) {
 			"Answer to the widget t7, ask_scale «Насколько уверенно вы владеете темами»:\nКаналы и select: слышал\ncontext и отмена: пользуюсь"},
 		{Choice, choiceIn, `{"chosen":[1]}`, `{"chosen":[1]}`, "Answer to the widget t7, ask_choice «Где пишете на Go»:\nCLI"},
 		{Choice, multiIn, `{"chosen":[2,0]}`, `{"chosen":[2,0]}`, "Answer to the widget t7, ask_choice «Что уже пробовали»:\ntrace\nrace"},
-		{Text, textIn, `{"text":"  через месяц \n"}`, `{"text":"через месяц"}`, "Answer to the widget t7, ask_text «Когда собеседование?»:\nчерез месяц"},
+		{Text, textIn, `{"text":"  через месяц \n"}`, `{"text":"через месяц"}`, "Answer to the widget t7, ask_text «Когда начнём?»:\nчерез месяц"},
 	}
 	for _, c := range cases {
 		kept, err := CheckAnswer(c.tool, json.RawMessage(c.input), json.RawMessage(c.answer))

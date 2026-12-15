@@ -53,10 +53,12 @@ var contentTypes = map[string]string{
 }
 
 // The headers of every answer. The policy lets the page load only from this server, so a page
-// that asks the network for anything is refused by the browser, not only left unwritten.
+// that asks the network for anything is refused by the browser, not only left unwritten. An image
+// may also be a data: — a picture of SVG the tutor's text holds, which the page makes of the text
+// itself and the browser draws loading nothing (DECISIONS.md, entry 24).
 var headers = map[string]string{
 	"Cache-Control":           "no-cache",
-	"Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+	"Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
 	"X-Content-Type-Options":  "nosniff",
 }
 
@@ -75,7 +77,8 @@ func Listen(port int) (net.Listener, error) {
 // the page of each kit, /kits/{id}, at the page of the settings, /settings, the files the page loads
 // at /assets/ — and those of the interface on the courses, at /api/courses, on the course's
 // environment, at /api/environment, on the kits built into the binary, at /api/kits, and on the
-// learner's settings, at /api/settings; the IDE
+// learner's settings, at /api/settings; the pages the tutor wrote for its lessons, each at
+// /pages/{id}/{seq} with a policy of its own that sandboxes it; the IDE
 // of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
 func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
@@ -120,6 +123,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	routeIDE(mux, tu, ide, set.Language)
 	routeRun(mux, tu, ide)
 	routeShow(mux, tu, ide, set.Language)
+	routePages(mux, tu)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
 	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))

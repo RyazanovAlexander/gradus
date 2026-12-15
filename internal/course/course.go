@@ -226,6 +226,41 @@ func (s *Store) Create(request string) (Course, error) {
 	return Course{ID: id, Name: request, Created: entry.At}, nil
 }
 
+// Delete erases the course with the id from the disk: its folder, whole, with its journal and its
+// workspace/ (DECISIONS.md, entry 37). The id is checked by its shape, so no folder outside the
+// folder of courses is touched. workspace/ goes first and the journal last, so that an erasure that
+// fails half-way most likely leaves the course listed, to be deleted again; a folder left with no
+// journal is erased all the same. With no folder, the course is ErrNotFound. The course's lock is
+// held over the erasure, and the store forgets the course only after it, so that no append or read
+// runs meanwhile: one that waited for it finds no journal.
+func (s *Store) Delete(id string) error {
+	if !idPattern.MatchString(id) {
+		return ErrNotFound
+	}
+	if h, ok := s.held(id); ok {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		defer func() {
+			_, err := os.Stat(s.journalPath(id))
+			s.mu.Lock()
+			if s.courses[id] == h && errors.Is(err, fs.ErrNotExist) {
+				delete(s.courses, id)
+			}
+			s.mu.Unlock()
+		}()
+	}
+	folder := s.Folder(id)
+	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
+		return ErrNotFound
+	}
+	for _, path := range []string{WorkspacePath(folder), folder} {
+		if err := os.RemoveAll(path); err != nil {
+			return fmt.Errorf("erase the course's folder: %w", err)
+		}
+	}
+	return nil
+}
+
 // empty says whether there is no file at path, or one with nothing in it.
 func empty(path string) bool {
 	info, err := os.Stat(path)

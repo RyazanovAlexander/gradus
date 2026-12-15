@@ -1,8 +1,8 @@
 // The highlighting of a block of code of the tutor's text, as DECISIONS.md, entry 24, decided on
 // 2026-12-14: TanStack Highlight splits the code into tokens, and Code.tsx draws them into elements
 // of React — the library's HTML of a string is never taken. Two languages, Go and the shell; a block
-// in any other is drawn as it is. The block's language is its own, which the teacher's prompt asks
-// the model to write; a block with none, as every block of the courses begun, is guessed: Go by its
+// in any other is drawn as it is. The block's language is its own, as the teacher's prompt tells the
+// model, with this guess; a block with none, as every block of the courses begun, is guessed: Go by its
 // keywords at the head of a line or its :=, else the shell by a known command at the head of its
 // first line, else none, for the output of a command is not highlighted: neither is a transcript of
 // commands with their output, a block of prompts or of a console, which the tokens of the shell

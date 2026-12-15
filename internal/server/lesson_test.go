@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -82,12 +83,66 @@ func TestTheRouteGivesTheStepsOfTheOpenLessonAndTheirMarks(t *testing.T) {
 		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/route"), http.StatusOK, &got)
 		return got.Lesson
 	}
-	if got := read(); got == nil || !reflect.DeepEqual(got.Steps, []string{"один", "два"}) || got.Done != nil {
+	if got := read(); got == nil || !reflect.DeepEqual(got.Steps, []string{"один", "два"}) || !reflect.DeepEqual(got.Done, []bool{false, false}) ||
+		!reflect.DeepEqual(got.Skipped, []bool{false, false}) || got.Step != 1 {
 		t.Fatalf("the lesson before a verdict is %+v", got)
 	}
+	// A verdict on the first task that it is right, as the tool says it: the second is current.
+	verdict, err := store.Append(created.ID, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: lesson.VerdictName, Input: json.RawMessage(`{"passed":true,"runs":[]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := `The verdict is kept on the lesson in the folder "lessons/01", on its task 1 of 2: the solution is right, judged. The task is done; the task 2 is current.`
+	if _, err := store.Append(created.ID, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: verdict.Seq, Text: result}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got == nil || !reflect.DeepEqual(got.Done, []bool{true, false}) || got.Step != 2 {
+		t.Errorf("the lesson after a verdict on its first task is %+v", got)
+	}
+	// An earlier gradus's verdict that marked the steps on the lesson whole is read as it was.
+	called(t, store, created.ID, lesson.Name, `{"node":"memory","title":"ещё","dir":"lessons/02","theory":"Т","task":"З","steps":["один","два"]}`, false)
 	called(t, store, created.ID, lesson.VerdictName, `{"passed":false,"runs":[],"steps":[true,false]}`, false)
-	if got := read(); got == nil || !reflect.DeepEqual(got.Done, []bool{true, false}) {
-		t.Errorf("the lesson after a verdict that marks its steps is %+v", got)
+	if got := read(); got == nil || !reflect.DeepEqual(got.Done, []bool{true, false}) || got.Step != 2 {
+		t.Errorf("the lesson after an earlier verdict that marks its steps is %+v", got)
+	}
+}
+
+func TestATaskIsCheckedAndSkipped(t *testing.T) {
+	tu := newTutor(t, context.Background(), &fake.Provider{})
+	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	id := routed(t, store)
+	tool := called(t, store, id, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З","steps":["один","два"]}`, false)
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(store.Folder(id)), "lessons", "01"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	seq := strconv.FormatInt(tool, 10)
+	check, skip := "/api/courses/"+id+"/lesson/check", "/api/courses/"+id+"/lesson/skip"
+	var failure struct{ Error string }
+	// Another task than the current one, or none on a lesson of steps, is refused.
+	for _, body := range []string{`{"lesson": ` + seq + `, "step": 2}`, `{"lesson": ` + seq + `}`} {
+		for _, path := range []string{check, skip} {
+			answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &failure)
+			if failure.Error != lesson.ErrAnotherTask.Error() {
+				t.Errorf("%s %s: %q", path, body, failure.Error)
+			}
+		}
+	}
+	var checked journal.Entry
+	answer(t, postTo(t, handler, check, `{"lesson": `+seq+`, "step": 1}`, nil), http.StatusCreated, &checked)
+	if checked.Type != lesson.TypeChecked || !strings.HasPrefix(string(checked.Data), `{"lesson":`+seq+`,"step":1,"files":[]`) {
+		t.Errorf("the entry is %+v: %s", checked, checked.Data)
+	}
+	ended(t, tu, id, checked.Seq+1)
+	var skipped journal.Entry
+	answer(t, postTo(t, handler, skip, `{"lesson": `+seq+`, "step": 1}`, nil), http.StatusCreated, &skipped)
+	if skipped.Type != lesson.TypeSkipped || string(skipped.Data) != `{"lesson":`+seq+`,"step":1}` {
+		t.Errorf("the entry is %+v: %s", skipped, skipped.Data)
+	}
+	ended(t, tu, id, skipped.Seq+1)
+	var got courseRoute
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/route"), http.StatusOK, &got)
+	if got.Lesson == nil || got.Lesson.Step != 2 || !reflect.DeepEqual(got.Lesson.Skipped, []bool{true, false}) {
+		t.Errorf("after the skip of the first task the lesson is %+v", got.Lesson)
 	}
 }
 
@@ -229,6 +284,7 @@ func TestACheckThatIsNotOneIsRefused(t *testing.T) {
 			{"no lesson", path, `{}`, http.StatusBadRequest},
 			{"a lesson of no number", path, `{"lesson": 0}`, http.StatusBadRequest},
 			{"a lesson that is no number", path, `{"lesson": "t3"}`, http.StatusBadRequest},
+			{"a task below the first", path, `{"lesson": 3, "step": -1}`, http.StatusBadRequest},
 			{"a field", path, `{"lesson": 3, "files": []}`, http.StatusBadRequest},
 			{"no course", strings.Replace(path, id, "2026-12-08-153012-zzzz", 1), `{"lesson": 3}`, http.StatusNotFound},
 		} {

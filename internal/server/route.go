@@ -11,6 +11,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -47,12 +48,23 @@ type proposal struct {
 	Nodes []routeNode `json:"nodes"`
 }
 
-// openLesson is the open lesson, with the whole path of its folder on the learner's machine, and
-// the marks of the steps of its task by the last verdict that gave them: none before one did.
+// openLesson is the open lesson, with the whole path of its folder on the learner's machine, its
+// progress through its tasks, its steps (entry 40) — a mark for each, done by a verdict and skipped,
+// and its current task by its number from 1, none for a lesson judged whole —, and its pages, in
+// their order, each by the seq of the call that made it (entry 24, "the page of a lesson").
 type openLesson struct {
 	lesson.Lesson
-	Path string `json:"path"`
-	Done []bool `json:"done,omitempty"`
+	Path    string      `json:"path"`
+	Done    []bool      `json:"done,omitempty"`
+	Skipped []bool      `json:"skipped,omitempty"`
+	Step    int         `json:"step,omitempty"`
+	Pages   []shownPage `json:"pages"`
+}
+
+// shownPage is a page of the open lesson: the seq of its call, which names it, and its title.
+type shownPage struct {
+	Seq   int64  `json:"seq"`
+	Title string `json:"title"`
 }
 
 // routeNode is a node of the route and what is known of the learner on it, route.Known: «proven»,
@@ -100,7 +112,19 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 	}
 	if open, ok := lessons.Open(); ok {
 		folder := course.WorkspacePath(tu.Store().Folder(id))
-		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: lessons.Done(open.Seq)}
+		all, err := pages.Read(entries, lessons)
+		if err != nil {
+			return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
+		}
+		shown := []shownPage{}
+		for _, p := range all {
+			if p.Lesson == open.Seq {
+				shown = append(shown, shownPage{Seq: p.Seq, Title: p.Title})
+			}
+		}
+		progress := lessons.ProgressOf(open.Seq)
+		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: progress.Done, Skipped: progress.Skipped, Pages: shown}
+		out.Lesson.Step = progress.Task()
 	}
 	if !withFinish {
 		return out, nil

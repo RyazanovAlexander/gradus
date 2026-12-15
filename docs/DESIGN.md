@@ -56,20 +56,22 @@ course's finish, written down, what the learner will be able to do (entry
 29). The goal is what the route leads to.
 
 The first subject is concurrency in Go, and the first goal the owner's: from
-the basics to an advanced level, to pass an interview for Staff Golang. The
-owner is the first learner. The design must not be specific to Go or to
+the basics to an advanced level. The owner is the first learner. The design must not be specific to Go or to
 code: the same engine should later teach other subjects.
 
 ## Principles
 
 1. **Nothing is written in advance.** Theory, tasks and checks are generated on
    the fly for the specific learner. There is no static lesson plan.
-2. **The learner does the work by hand.** The LLM is a mentor, not an executor.
+2. **The learner learns by doing.** The LLM is a mentor: what it does in the
+   lesson's files for the learner, and what the learner writes by hand, is the
+   model's judgment and the learner's wish (entry 38).
 3. **The LLM builds the course.** The LLM builds the skill graph from the
    learner's goal and restructures it as it learns what the learner can do;
    no base graph is written as data (entry 32). Code does not impose
    pedagogical rules on the model (no fixed repetition schedule, no fixed task
-   format).
+   format), and neither does the teacher's prompt, which states facts and no
+   prohibitions (entry 38).
 4. **Bet on models improving.** LLM mistakes are tolerated today. The harness
    stays thin so that a better model gives a better tutor without a rewrite.
 5. **Local and single-user.** Everything runs on the learner's machine. The only
@@ -90,15 +92,20 @@ topics (entry 32 of the decision log). The loop below runs once the course
 has a route.
 
 1. The LLM picks a node of the graph and opens a lesson on it: a short piece
-   of theory and a task, whose files it writes into a folder of the lesson in
-   `workspace/`.
+   of theory and a task, or several tasks given one at a time (entry 40),
+   each described on its own step, seen when it is current, whose files it
+   writes into a folder of the lesson in `workspace/`.
 2. The learner solves the task in code-server, the IDE in the browser on the
    lesson's page (entry 35 of the decision log). The LLM is not called while
-   they work.
+   they work but by their message in the chat; what they ask of it there it
+   may do in the lesson's files, which the IDE shows (entry 38).
 3. The learner presses «Проверить». gradus records the files of the lesson's
    folder, and the LLM decides how to verify the solution, based on the
    teacher prompt or on what the learner asked for — running it where it
-   can — and gives a verdict marked `executed` or `judged` (entry 32).
+   can — and gives a verdict marked `executed` or `judged` (entry 32). In a
+   lesson of several tasks the check and the verdict are on the current
+   task: «верно» opens the next, and the last one closes the lesson (entry
+   40).
 4. The LLM updates its picture of the learner's skills and reshapes the graph
    toward the learner's goal: it compresses the route when things are easy,
    and adds intermediate or side nodes when things are hard or when the
@@ -198,10 +205,11 @@ The agent loop is the only place where the model runs.
   the field, and «Цель курса», the draft of the goal the learner confirms. A
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM. The tutor's words are
-  drawn by their Markdown, with TanStack Markdown, with no picture and with
-  HTML as text, their blocks of Go and of the shell highlighted in the
-  colours of the lesson's IDE and each with an action that copies it
-  (entry 24); the learner's are text.
+  drawn by their Markdown, with TanStack Markdown, with no picture by its
+  address and with HTML as text, their blocks of Go and of the shell
+  highlighted in the colours of the lesson's IDE and each with an action
+  that copies it, and a block of SVG drawn as the picture it holds, an
+  image that loads nothing (entry 24); the learner's are text.
 - **The course's page** (entry 32 of the decision log): a course with a
   route opens it. It shows the goal, the lesson to continue with
   «Продолжить урок», and the route: the whole graph to the finish, the far
@@ -217,10 +225,15 @@ The agent loop is the only place where the model runs.
   window's width, with no scroll to the side.
 - **The lesson** (entries 32 and 35): a page at `/courses/{id}/lesson`
   in three areas, which a menu of icons in its top line opens: the main area
-  is the lesson — its theory and the tutor's words that opened it — or the
+  is the lesson — its theory and the tutor's words that opened it —, or the
+  lesson's page, which the tutor writes to show a mechanism in motion, in a
+  frame of an opaque origin that reaches neither the network nor gradus
+  (entry 24, "the page of a lesson"), or the
   IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
   edge to edge; the panel on the right, which hides, has the tasks — the
-  task, its steps marked as the tutor's verdict says, and under them, always
+  task, under «Об уроке» on a lesson of several, its tasks one at a time —
+  those done or skipped and the current one, those after it counted,
+  hidden (entry 40) —, and under them, always
   in sight, «Проверить» and «Пропустить», which call the LLM — and the
   course's one chat from the lesson on, where a question is a message.
   Code of the tutor's text that names a file of the lesson, `NOTES.md`, is a
@@ -246,6 +259,13 @@ The agent loop is the only place where the model runs.
   departures `draft/mockup/README.md` lists; the words that promise the IDE,
   «практика в IDE» of «Мои курсы» with no course, are the mockup's again
   (entries 26 and 35).
+- **While the tutor works** (entry 39 of the decision log), each place the
+  learner waits shows it by motion, not by a line of words: three dots for
+  the tutor's answer in the chat, the lesson's skeleton for a lesson being
+  prepared, a ring in «Проверить» and a running bar under it for a check, a
+  frame with a sketch for a picture being drawn, a ring in «Удалить» for a
+  course being deleted. The old words stay for a screen reader, and with
+  less motion asked by the system nothing moves.
 - **«Настройки»** (entries 25 and 27 of the decision log): the settings of
   gradus at `/settings`, a card of the model — a tile for each provider,
   Claude Code, Codex, the OpenAI-compatible API and Anthropic's messages,
@@ -269,7 +289,8 @@ The agent loop is the only place where the model runs.
   404, as a course that is not there. Built as the mockup's boards draw it,
   with no departure (entry 26).
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
-  the Go extension `golang.Go` and gopls (entry 35 of the decision log). It
+  the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
+  of debugging given in its settings (entry 35 of the decision log). It
   runs in a container of the course, which holds it and the subject's
   toolchain and nothing of gradus or of an engine, with no network, as the
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
@@ -372,8 +393,8 @@ The agent loop is the only place where the model runs.
   This is a safety boundary, not a pedagogical one. The chat has none of
   them.
 - **State writes**: in the chat, the widgets and the draft of the goal (entry
-  29); with the route and the lesson, `change_route`, `start_lesson` and
-  `give_verdict` (entry 32); at the finish, `propose_finish` (entry 34). What
+  29); with the route and the lesson, `change_route`, `start_lesson`,
+  `give_verdict` and `show_page`, the lesson's page (entries 32 and 24); at the finish, `propose_finish` (entry 34). What
   the model gives beyond its words to the learner goes only through tool
   calls, not through free-form JSON; each tool is described once, by JSON
   Schema (entry 27). A widget's tool returns at once; the learner's answer
@@ -422,8 +443,9 @@ The agent loop is the only place where the model runs.
   on the learner's explicit action, from a Dockerfile in the binary, for the
   learner's uid: the base `codercom/code-server` by tag and digest, Go's
   archive by version and sha256, `golang.Go` from Open VSX by sha256, gopls
-  at an exact version, and Debian's `gcc` and `libc6-dev`, which `go test
-  -race` needs, from a snapshot of Debian's archive at exact versions. The
+  and Delve at exact versions, and Debian's `gcc` and `libc6-dev`, which
+  `go test -race` needs, from a snapshot of Debian's archive at exact
+  versions. The
   build alone reaches the network, for those programs; no image is pulled
   ready and gradus releases none. Its builds and module cache go to a
   volume of Docker's that gradus names by the learner's uid; the home of
@@ -447,7 +469,9 @@ The agent loop is the only place where the model runs.
   model can later re-evaluate the whole history, which makes today's LLM
   mistakes reversible. A last line cut off by a crash is set aside, never
   cut away: gradus ends it and appends an entry of its own that names it
-  (entry 30).
+  (entry 30). «Удалить» erases a course's folder whole, with its journal,
+  after the learner confirms it: the end of the course, not an edit of its
+  journal (entry 37).
 - **The graph is a projection of the journal** (entry 32). The model does not
   return a new graph. It changes it by one tool, `change_route`, whose call
   adds, changes, removes nodes and marks them «со слов», with a reason; gradus
@@ -459,7 +483,10 @@ The agent loop is the only place where the model runs.
   added from another node, a large topic, and what is known, which the last
   verdict on the node sets — «подтверждено делом» by a verdict «верно»
   reached by running, «проверено на глаз» by one reached by judging — and,
-  with no verdict, the model's mark «со слов» (entry 32).
+  with no verdict, the model's mark «со слов» (entry 32). A lesson of
+  several tasks gives the node «верно» once every task is right, reached by
+  running if any of them was; «неверно» on a task is the node's at once
+  (entry 40).
 - **Each verdict records how it was reached**: `executed` (tests or commands
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
   verdict that names runs of the same call, which ran within the boundary of
@@ -493,8 +520,9 @@ The LLM decides how to verify. Three things make that work:
 
 1. An execution tool, so the model can run `go test -race`, an SQL query or a
    script itself.
-2. A line in the teacher prompt: if the answer can be checked by execution,
-   execute it instead of judging the text (entries 6 and 32).
+2. A fact in the teacher prompt: a reading of code misses what shows only
+   while it runs, and a run of what shows a solution works misses what a run
+   that would show it wrong finds (entries 6, 32 and 38).
 3. The `executed` / `judged` mark on each verdict, set by gradus: the verdict,
    `give_verdict {passed, runs}`, names the ids of the runs it rests on, and
    is `executed` when they are runs of the same call that ran within the
@@ -526,7 +554,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; its words in English and Russian, its own, with no library; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
-| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Delve v1.27.2, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
@@ -629,8 +657,10 @@ off; a done task moves to an archive under `docs/plan/`.
    «Наборы» is decided by entry 36, on 2026-12-13: a page of the kits
    built into the binary, each opening on a page of its own, `/kits/{id}`,
    with no button of a kit — the model chooses the kit —, built the same
-   day. Open are a course
-   deleted or archived, context, more than one kit, and what is not drawn.
+   day. A course is
+   deleted by entry 37, on 2026-12-14: its folder erased whole, after the
+   learner confirms it, and no archive. Open are context, more than one
+   kit, and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided
    otherwise on 2026-12-09: code-server in the browser, on the lesson's
    page, in a container of the course built on the learner's machine, which
@@ -654,3 +684,14 @@ off; a done task moves to an archive under `docs/plan/`.
    mockup and agreed by the owner on 2026-12-09, and built the same day,
    with the departures entries 26 and 34 name:
    [draft/mockup/README.md](../draft/mockup/README.md), "The finish".
+8. **A page of the lesson in motion.** The tutor draws a simple picture as
+   SVG within its text (entry 24, decided on 2026-12-14). A mechanism better
+   shown in motion — goroutines moving between the queues of the scheduler,
+   a goroutine parked on a channel — is to be a page of the lesson of its
+   own, written by the model as Claude's artifacts are, the owner's decision
+   of the same day. Decided on 2026-12-14, entry 24, "the page of a lesson":
+   the tutor makes it by a tool of its own, `show_page`, kept in the journal,
+   64 KiB at most; the learner sees it in an area of the lesson of its own,
+   which a card of the chat opens (entry 35); gradus serves it at an address
+   of its own whose policy sandboxes it, in a frame of an opaque origin that
+   reaches neither the network nor gradus.

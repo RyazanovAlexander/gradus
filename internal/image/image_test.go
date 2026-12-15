@@ -171,6 +171,7 @@ func TestEachStepOfTheDockerfileHasItsName(t *testing.T) {
 		"gcc " + upstream(arg(t, "GCC_VERSION")) + " и libc6-dev " + upstream(arg(t, "LIBC6_DEV_VERSION")),
 		"Go " + arg(t, "GO_VERSION"),
 		"gopls " + arg(t, "GOPLS_VERSION"),
+		"Delve " + arg(t, "DELVE_VERSION"),
 		"Расширение Go " + arg(t, "GOLANG_GO_VERSION"),
 		"Настройки code-server",
 		"Пользователь ученика",
@@ -193,7 +194,7 @@ func TestEachStepOfTheDockerfileLiesOnItsLayer(t *testing.T) {
 	for i, step := range steps {
 		layers[i] = step.Layer
 	}
-	want := []string{"ide", "system", "toolchain", "toolchain", "tools", "tools", "ide", "system"}
+	want := []string{"ide", "system", "toolchain", "toolchain", "tools", "tools", "tools", "ide", "system"}
 	if !slices.Equal(layers, want) {
 		t.Errorf("the layers are %q, want %q", layers, want)
 	}
@@ -259,6 +260,7 @@ func TestTheDockerfilePinsWhatItTakes(t *testing.T) {
 		"Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp",
 		"Check-Valid-Until: no",
 		`go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"`,
+		`go install "github.com/go-delve/delve/cmd/dlv@v${DELVE_VERSION}"`,
 		"usermod -o -u",
 		"groupmod -o -g",
 		"find / -xdev -perm /6000 -exec chmod ug-s {} +",
@@ -342,12 +344,64 @@ func TestTheSettingsTurnOffWhatReachesOut(t *testing.T) {
 			t.Errorf("%s is %v, want %v", key, settings[key], value)
 		}
 	}
-	if tools, _ := settings["go.alternateTools"].(map[string]any); tools["gopls"] != "/usr/local/bin/gopls" {
-		t.Errorf("go.alternateTools is %v, want gopls of the image", settings["go.alternateTools"])
+	if tools, _ := settings["go.alternateTools"].(map[string]any); tools["gopls"] != "/usr/local/bin/gopls" || tools["dlv"] != "/usr/local/bin/dlv" {
+		t.Errorf("go.alternateTools is %v, want gopls and dlv of the image", settings["go.alternateTools"])
 	}
 	for key := range settings {
 		if strings.Contains(strings.ToLower(key), "vulncheck") {
 			t.Errorf("the settings have %s: a key of gopls's vulncheck is a duplicate to gopls", key)
+		}
+	}
+}
+
+// The profiles of launch and debug the IDE offers in every lesson from its user's settings, with no
+// file of the workspace (DECISIONS.md, entry 35, the IDE ready to debug): the tests of the open
+// file's package, the same with the race detector, and its program, each built into the container's
+// /tmp, so that a session cut short leaves no binary in the lesson's folder.
+func TestTheSettingsOfferTheProfilesOfDebugging(t *testing.T) {
+	content, err := readFile("settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct {
+		Launch struct {
+			Version        string           `json:"version"`
+			Configurations []map[string]any `json:"configurations"`
+		} `json:"launch"`
+	}
+	if err := json.Unmarshal(content, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if settings.Launch.Version != "0.2.0" {
+		t.Errorf("launch has the version %q", settings.Launch.Version)
+	}
+	of := func(mode string) map[string]any {
+		return map[string]any{"type": "go", "request": "launch", "mode": mode, "program": "${fileDirname}", "output": "/tmp/__debug_bin"}
+	}
+	race := of("test")
+	race["buildFlags"] = "-race"
+	want := []struct {
+		name    string
+		profile map[string]any
+	}{
+		{"Debug tests", of("test")},
+		{"Debug tests (-race)", race},
+		{"Debug program", of("debug")},
+	}
+	if len(settings.Launch.Configurations) != len(want) {
+		t.Fatalf("launch has %d profiles, want %d", len(settings.Launch.Configurations), len(want))
+	}
+	for i, w := range want {
+		got := settings.Launch.Configurations[i]
+		w.profile["name"] = w.name
+		if len(got) != len(w.profile) {
+			t.Errorf("the profile %d is %v, want %v", i, got, w.profile)
+			continue
+		}
+		for key, value := range w.profile {
+			if got[key] != value {
+				t.Errorf("the profile %q has %s %v, want %v", w.name, key, got[key], value)
+			}
 		}
 	}
 }
@@ -408,6 +462,7 @@ func TestEachStepHasItsNameInEnglish(t *testing.T) {
 		"gcc " + upstream(arg(t, "GCC_VERSION")) + " and libc6-dev " + upstream(arg(t, "LIBC6_DEV_VERSION")),
 		"Go " + arg(t, "GO_VERSION"),
 		"gopls " + arg(t, "GOPLS_VERSION"),
+		"Delve " + arg(t, "DELVE_VERSION"),
 		"Go extension " + arg(t, "GOLANG_GO_VERSION"),
 		"code-server settings",
 		"The learner's user",

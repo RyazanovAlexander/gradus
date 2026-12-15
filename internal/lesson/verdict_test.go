@@ -287,13 +287,13 @@ func isOpen(l *Lessons) bool {
 func TestNamed(t *testing.T) {
 	entries := journalOf(t, buildRoute, call{Name, start("memory", "a"), false})
 	l := project(t, entries)
-	if open, err := l.Named(4); err != nil || open.Node != "memory" {
+	if open, err := l.Named(4, 0); err != nil || open.Node != "memory" {
 		t.Errorf("Named(4) = %+v, %v", open, err)
 	}
-	if _, err := l.Named(2); !errors.Is(err, ErrAnother) {
+	if _, err := l.Named(2, 0); !errors.Is(err, ErrAnother) {
 		t.Errorf("Named of another lesson: %v", err)
 	}
-	if _, err := project(t, skipped(t, entries, 4)).Named(4); !errors.Is(err, ErrClosed) {
+	if _, err := project(t, skipped(t, entries, 4)).Named(4, 0); !errors.Is(err, ErrClosed) {
 		t.Errorf("Named of a lesson skipped: %v", err)
 	}
 }
@@ -320,6 +320,21 @@ func TestSayCheckedAndSkipped(t *testing.T) {
 	}
 	if got := SaySkipped(Skipped{Lesson: 4}); got != "Skipped the lesson t4: «Пропустить». The lesson is closed." {
 		t.Errorf("SaySkipped = %q", got)
+	}
+
+	// A task of a lesson of steps, handed in and skipped (entry 40).
+	c.Step = 2
+	if got := SayChecked(c); !strings.HasPrefix(got, "Asked to check the solution of the task 2 of the lesson t4: «Проверить».") {
+		t.Errorf("SayChecked of a task = %q", got)
+	}
+	if got := SayCheckedShort(c, "is left out."); !strings.HasPrefix(got, "Asked to check the solution of the task 2 of the lesson t4: «Проверить».") {
+		t.Errorf("SayCheckedShort of a task = %q", got)
+	}
+	if raw, _ := json.Marshal(c); !strings.HasPrefix(string(raw), `{"lesson":4,"step":2,"files":`) {
+		t.Errorf("the entry's data is %s", raw)
+	}
+	if got := SaySkipped(Skipped{Lesson: 4, Step: 2}); got != "Skipped the task 2 of the lesson t4: «Пропустить». The next task is current, or, after the last one, the lesson is closed." {
+		t.Errorf("SaySkipped of a task = %q", got)
 	}
 }
 

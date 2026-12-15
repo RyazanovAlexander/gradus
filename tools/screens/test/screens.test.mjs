@@ -315,8 +315,8 @@ test('the board of the lesson gives its workbench, and the boards of the build t
     assert.doesNotMatch(page, /<sc-|\{\{/);
     const building = await outputOf('LessonBuilding.dc.html');
     assert.equal(building.length, 9);
-    assert.equal(building[0], '#5 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
-    assert.ok(building.every((line) => !line.includes('&amp;') && !/\[\d+\/9\]/.test(line)));
+    assert.equal(building[0], '#5 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
+    assert.ok(building.every((line) => !line.includes('&amp;')));
     assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
     // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
     // one the comparison draws on the board.
@@ -411,11 +411,11 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(style([]), '');
     assert.equal(steps(START.departures).length, 0);
     assert.equal(steps(CHAT.departures).length, 3);
-    assert.equal(steps(PAGE.departures).length, 3);
-    assert.equal(steps(LESSON.departures).length, 2);
+    assert.equal(steps(PAGE.departures).length, 4);
+    assert.equal(steps(LESSON.departures).length, 3);
     assert.equal(steps(NO_IMAGE.departures).length, 1);
     assert.equal(steps(BUILDING.departures).length, 2);
-    assert.equal(steps(BUILD_FAILED.departures).length, 2);
+    assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
@@ -647,7 +647,7 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
     assert.equal(TOPICS.length, CHOSEN.length);
     assert.ok(CHOSEN.every((step) => step >= 0 && step < STEPS.length));
     const internal = path.resolve(import.meta.dirname, '../../../internal');
-    // The schema of each tool: a widget's, the lesson's or that of a tool of execution.
+    // The schema of each tool: a widget's, the lesson's, its page's or that of a tool of execution.
     const schemaOf = (name) =>
         ({
             start_lesson: path.join(internal, 'lesson', 'start_lesson.json'),
@@ -655,6 +655,7 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
             write_file: path.join(internal, 'workspace', 'write_file.json'),
             run: path.join(internal, 'workspace', 'run.json'),
             propose_finish: path.join(internal, 'finish', 'propose_finish.json'),
+            show_page: path.join(internal, 'pages', 'show_page.json'),
         })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
     // The calls of each turn, and of the step after its results.
     const steps = TURNS.flatMap((turn) => [

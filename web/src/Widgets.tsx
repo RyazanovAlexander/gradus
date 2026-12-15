@@ -28,8 +28,9 @@ import { exitOf, type Run, type Shown, type Verdict } from './conversation';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
 import { type Text, useText } from './i18n';
-import { CheckIcon } from './icons';
+import { CheckIcon, ForwardIcon } from './icons';
 import { Markdown } from './Markdown';
+import { WaitingBar, WaitingRing } from './Waiting';
 import {
     type Answer,
     type ChoiceAnswer,
@@ -579,9 +580,12 @@ export function useLessonActs({
 /**
  * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
  * that it is the lesson of the current node and the title of the lesson's node, its theory and its
- * task under their labels, drawn by their Markdown as the tutor's text is, the steps of the task as a
- * numbered list when it has them — their marks are the lesson's screen's (Tasks.tsx) —, and a
- * button that checks, which hands the solution in, and
+ * task under their labels — the task, on a lesson of steps, under that of what the lesson is about —,
+ * drawn by their Markdown as the tutor's text is, the steps of the task — its
+ * tasks (DECISIONS.md, entry 40) — as a numbered list when it has them: of an open lesson, up to its
+ * current one, and how many come after it, hidden until it is done; of a lesson no longer open, all
+ * of them. Their marks are the lesson's screen's (Tasks.tsx). Then a button that checks, which
+ * hands the solution in, and
  * one that skips, which closes the lesson; each calls the tutor, and both are closed while a call
  * runs. From the check until its call ends the card says that the tutor checks the solution. A
  * lesson no longer open says how it ended, by the owner's decisions: passed after a verdict that
@@ -592,6 +596,7 @@ export function LessonCard({
     lesson,
     title,
     open,
+    current,
     end,
     last,
     closed,
@@ -604,6 +609,8 @@ export function LessonCard({
     lesson: LessonInput;
     title: string;
     open: boolean;
+    /** The index from 0 of the open lesson's current task, null for a lesson no longer open. */
+    current: number | null;
     end: End;
     last: number;
     closed: boolean;
@@ -624,6 +631,9 @@ export function LessonCard({
         skip,
         stale,
     });
+    const handing = checking || pending?.what === 'check';
+    const steps = lesson.steps ?? [];
+    const reached = current === null ? steps.length : Math.min(current + 1, steps.length);
 
     return (
         <section className="chat-card chat-lesson" aria-label={t.widgets.lesson}>
@@ -638,11 +648,11 @@ export function LessonCard({
                 <Markdown text={lesson.theory} />
             </div>
             <div className="chat-lesson-part">
-                <div className="chat-lesson-label">{t.widgets.task}</div>
+                <div className="chat-lesson-label">{steps.length > 0 ? t.widgets.about : t.widgets.task}</div>
                 <Markdown text={lesson.task} />
-                {lesson.steps !== undefined && (
+                {steps.length > 0 && (
                     <ol className="chat-lesson-steps" aria-label={t.widgets.steps}>
-                        {lesson.steps.map((step, i) => (
+                        {steps.slice(0, reached).map((step, i) => (
                             // The steps of one lesson never change: their place is their key.
                             // biome-ignore lint/suspicious/noArrayIndexKey: see above
                             <li key={i}>
@@ -651,6 +661,7 @@ export function LessonCard({
                         ))}
                     </ol>
                 )}
+                {reached < steps.length && <p className="chat-lesson-later">{t.tasks.later(steps.length - reached)}</p>}
             </div>
             {open && (
                 <div className="chat-lesson-actions">
@@ -660,6 +671,7 @@ export function LessonCard({
                         aria-disabled={unavailable}
                         onClick={() => void act('check')}
                     >
+                        {handing && <WaitingRing />}
                         {t.widgets.check}
                     </button>
                     <button
@@ -672,11 +684,7 @@ export function LessonCard({
                     </button>
                 </div>
             )}
-            {open && (checking || pending?.what === 'check') && (
-                <p className="chat-lesson-checking" aria-live="polite">
-                    {t.widgets.checking}
-                </p>
-            )}
+            {open && handing && <WaitingBar className="chat-lesson-checking" label={t.widgets.checking} />}
             {failure !== null && (
                 <p role="alert" className="chat-card-error">
                     {failure}
@@ -695,9 +703,49 @@ function failed(what: 'check' | 'skip', error: unknown, t: Text): string {
 }
 
 /**
+ * How the card of a page opens it (DECISIONS.md, entry 35, "by the page of a lesson"): on the
+ * lesson's screen, in its area of the page, by `show`; from the course's chat, the lesson's screen
+ * on the page, by `href`; a page of a lesson closed since, in a tab of its own, `href` and `newTab`.
+ */
+export type PageOpen = { show: () => void } | { href: string; newTab: boolean };
+
+/** The card of a page of a lesson the tutor made, show_page: its title, and the action that opens it. */
+export function PageCard({ title, open }: { title: string; open: PageOpen }) {
+    const t = useText();
+    const words = (
+        <>
+            <span>{t.widgets.openPage}</span>
+            <ForwardIcon />
+        </>
+    );
+    return (
+        <section className="chat-card chat-page" aria-label={t.widgets.page}>
+            <div className="chat-lesson-mark">{t.widgets.page}</div>
+            <div className="chat-page-row">
+                <h2 className="chat-card-title chat-page-title">{title}</h2>
+                {'show' in open ? (
+                    <button type="button" className="chat-page-open" onClick={open.show}>
+                        {words}
+                    </button>
+                ) : (
+                    <a
+                        className="chat-page-open"
+                        href={open.href}
+                        {...(open.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
+                        {words}
+                    </a>
+                )}
+            </div>
+        </section>
+    );
+}
+
+/**
  * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by
  * the owner's decision of 2026-12-08: a mark that the verdict was checked by a run, for one that
- * rests on runs, or by eye, for one judged by reading; right or wrong, large — amber and red, the
+ * rests on runs, or by eye, for one judged by reading, after the task it is on of how many, for a
+ * verdict on a task (entry 40); right or wrong, large — amber and red, the
  * colours the mockup gives what was proven and what failed —; and under it the runs it rests on,
  * each its command and how it ended.
  */
@@ -706,7 +754,13 @@ export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }
     const executed = verdict.runs.length > 0;
     return (
         <section className="chat-card chat-verdict" aria-label={t.widgets.verdict}>
-            <div className="chat-lesson-mark">{executed ? t.widgets.byRun : t.widgets.byEye}</div>
+            <div className="chat-lesson-mark">
+                {[
+                    t.widgets.verdict,
+                    ...(verdict.task > 0 ? [t.widgets.onTask(verdict.task, verdict.of)] : []),
+                    executed ? t.widgets.byRun : t.widgets.byEye,
+                ].join(' · ')}
+            </div>
             <div
                 className={
                     verdict.passed ? 'chat-verdict-word chat-verdict-right' : 'chat-verdict-word chat-verdict-wrong'

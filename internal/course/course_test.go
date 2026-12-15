@@ -29,11 +29,11 @@ func TestARequestCreatesACourseWithItsJournal(t *testing.T) {
 	s.now = func() time.Time { return time.Date(2026, 12, 8, 15, 30, 12, 0, time.Local) }
 	s.tail = func() string { return "k7f2" }
 
-	course, err := s.Create("  Конкурентность в Go к собеседованию  \n")
+	course, err := s.Create("  Конкурентность в Go с нуля  \n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if course.ID != "2026-12-08-153012-k7f2" || course.Name != "Конкурентность в Go к собеседованию" || course.Created.IsZero() {
+	if course.ID != "2026-12-08-153012-k7f2" || course.Name != "Конкурентность в Go с нуля" || course.Created.IsZero() {
 		t.Fatalf("Create returned %+v", course)
 	}
 
@@ -790,5 +790,168 @@ func TestACourseWhoseFinishCannotBeReadIsListedBroken(t *testing.T) {
 	got, err := NewStore(s.Dir()).List()
 	if err != nil || len(got) != 1 || !got[0].Broken {
 		t.Errorf("List = %+v, %v, want the course broken", got, err)
+	}
+}
+
+func TestADeletedCourseLeavesNothingOnTheDisk(t *testing.T) {
+	s := newStore(t)
+	kept, err := s.Create("Профилирование кода на Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.tail = func() string { return "zzzz" }
+	gone, err := s.Create("Конкурентность в Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(gone.ID, journal.Learner, TypeMessage, Message{Text: "Привет"}); err != nil {
+		t.Fatal(err)
+	}
+	lesson := filepath.Join(WorkspacePath(s.Folder(gone.ID)), "lesson-01")
+	if err := os.MkdirAll(lesson, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lesson, "main.go"), []byte("package main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Delete(gone.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Lstat(s.Folder(gone.ID)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the deleted course's folder is still there: %v", err)
+	}
+	if s.Has(gone.ID) {
+		t.Error("the store still has the deleted course")
+	}
+	if _, err := s.Append(gone.ID, journal.Learner, TypeMessage, Message{Text: "Ещё"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an append to the deleted course is %v, not ErrNotFound", err)
+	}
+	if _, err := s.Get(gone.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the deleted course is read: %v", err)
+	}
+	listed, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].ID != kept.ID {
+		t.Errorf("the list is %+v, want the other course alone", listed)
+	}
+	if _, err := s.Entries(kept.ID); err != nil {
+		t.Errorf("the other course cannot be read: %v", err)
+	}
+	if err := s.Delete(gone.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a second deletion is %v, not ErrNotFound", err)
+	}
+}
+
+func TestADeletionTouchesNothingOutsideTheFolderOfCourses(t *testing.T) {
+	s := newStore(t)
+	if _, err := s.Create("Конкурентность в Go"); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(filepath.Dir(s.Dir()), "outside")
+	if err := os.MkdirAll(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"", ".", "..", "../outside", "/", "2026-12-08-153012-k7f2/..", "workspace"} {
+		if err := s.Delete(id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Delete(%q) is %v, not ErrNotFound", id, err)
+		}
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Errorf("a folder outside the folder of courses is gone: %v", err)
+	}
+	if listed, err := s.List(); err != nil || len(listed) != 1 {
+		t.Errorf("the list is %+v, %v; want the course", listed, err)
+	}
+}
+
+func TestAFolderLeftByAFailedDeletionIsErasedAgain(t *testing.T) {
+	s := newStore(t)
+	created, err := s.Create("Конкурентность в Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a deletion that failed half-way may leave: the journal gone, the workspace there.
+	if err := os.Remove(JournalPath(s.Folder(created.ID))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(WorkspacePath(s.Folder(created.ID)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Delete(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(s.Folder(created.ID)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the folder is still there: %v", err)
+	}
+}
+
+func TestADeletionThatFailsSaysWhy(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root erases a folder whatever its mode")
+	}
+	s := newStore(t)
+	created, err := s.Create("Конкурентность в Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Dir(JournalPath(s.Folder(created.ID)))
+	if err := os.Chmod(state, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(state, 0o700) })
+
+	err = s.Delete(created.ID)
+	if err == nil || errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "erase the course's folder") {
+		t.Fatalf("the deletion is %v, want the failure to erase", err)
+	}
+}
+
+func TestAnErasureThatFailsInTheWorkspaceLeavesTheCourseListed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root erases a folder whatever its mode")
+	}
+	s := newStore(t)
+	created, err := s.Create("Конкурентность в Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lesson := filepath.Join(WorkspacePath(s.Folder(created.ID)), "lesson-01")
+	if err := os.MkdirAll(lesson, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lesson, "main.go"), []byte("package main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(lesson, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(lesson, 0o700) })
+
+	if err := s.Delete(created.ID); err == nil {
+		t.Fatal("the erasure of a folder it cannot erase did not fail")
+	}
+	// The journal goes last: the course is still there, to be deleted again.
+	if !s.Has(created.ID) {
+		t.Error("the course is no longer there")
+	}
+	if listed, err := s.List(); err != nil || len(listed) != 1 {
+		t.Errorf("the list is %+v, %v; want the course", listed, err)
+	}
+	if _, err := s.Append(created.ID, journal.Learner, TypeMessage, Message{Text: "Ещё"}); err != nil {
+		t.Errorf("the course cannot be appended to after the failed erasure: %v", err)
+	}
+	if err := os.Chmod(lesson, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s.Has(created.ID) {
+		t.Error("the course is still there")
 	}
 }

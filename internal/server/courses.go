@@ -1,13 +1,17 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log"
 	"mime"
 	"net/http"
+	"strings"
+	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
@@ -71,6 +75,9 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang 
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
 		streamEvents(w, r, tu, ide, lang)
+	})
+	mux.HandleFunc("DELETE /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
+		deleteCourse(w, r, tu, ide)
 	})
 	routeCourse(mux, page, tu)
 }
@@ -221,30 +228,54 @@ func askLesson(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	writeJSON(w, http.StatusCreated, entry)
 }
 
-// actOnLesson takes {"lesson": n}, the open lesson by the seq of the call of the tool that opened
-// it, and writes that the learner handed in its solution — the button that checks it, with the
-// snapshot of its folder — or skipped it — the button that skips it —, which calls the model
-// (DECISIONS.md, entry 32), and answers 201 with the entry. A lesson not named is refused, 400; with
-// no lesson open, on another lesson — a page left open while the lesson was replaced —, with a
-// folder that cannot be read and while the tutor answers, it is refused, 409, and not written.
-func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64) (journal.Entry, error)) {
+// actOnLesson takes {"lesson": n, "step": k}, the open lesson by the seq of the call of the tool
+// that opened it and its current task by its number from 1 — none for a lesson of no steps
+// (DECISIONS.md, entry 40) —, and writes that the learner handed in its solution — the button that
+// checks it, with the snapshot of its folder — or skipped it — the button that skips it —, which
+// calls the model (entry 32), and answers 201 with the entry. A lesson not named is refused, 400;
+// with no lesson open, on another lesson — a page left open while the lesson was replaced —, on
+// another task — a page left open while the lesson moved on —, with a folder that cannot be read
+// and while the tutor answers, it is refused, 409, and not written.
+func actOnLesson(w http.ResponseWriter, r *http.Request, act func(id string, seq int64, step int) (journal.Entry, error)) {
 	var body struct {
 		Lesson int64 `json:"lesson"`
+		Step   int   `json:"step"`
 	}
-	const shape = `{"lesson": n}`
+	const shape = `{"lesson": n, "step": k}`
 	if !readJSON(w, r, &body, shape, errLongBody) {
 		return
 	}
-	if body.Lesson < 1 {
-		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson")
+	if body.Lesson < 1 || body.Step < 0 {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+", n the seq of the call of the tool that opened the lesson, k its current task from 1, or none")
 		return
 	}
-	entry, err := act(r.PathValue("id"), body.Lesson)
+	entry, err := act(r.PathValue("id"), body.Lesson, body.Step)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, entry)
+}
+
+// deleteTimeout is how long a deletion waits for the removal of the course's container: longer than
+// a removal's own time, after which docker is interrupted and then killed.
+const deleteTimeout = 30 * time.Second
+
+// deleteCourse deletes the course (DECISIONS.md, entry 37) — the button of the dialog that deletes
+// it —: the call of the model under way interrupted, the course's container removed and its folder
+// erased whole, and answers 204. A course that is not there is 404, and once gradus stops, 503. The
+// request has no body: a page of another site cannot send DELETE without a preflight this server
+// never allows, and CrossOriginProtection refuses what a browser marks as another site's besides.
+func deleteCourse(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
+	id := r.PathValue("id")
+	// A page closed while the deletion runs does not stop it half-way.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), deleteTimeout)
+	defer cancel()
+	if err := tu.Delete(id, func() error { return ide.Remove(ctx, id) }); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // readJSON decodes the body, one JSON object of the shape and nothing after it, into value, or
@@ -297,7 +328,7 @@ func fail(w http.ResponseWriter, err error) {
 		}
 	}
 	switch {
-	case errors.Is(err, course.ErrNotFound):
+	case errors.Is(err, course.ErrNotFound), errors.Is(err, container.ErrDeleted):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft),
@@ -305,7 +336,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
 		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),
-		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrFolder):
+		errors.Is(err, lesson.ErrAnother), errors.Is(err, lesson.ErrAnotherTask), errors.Is(err, lesson.ErrFolder):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, course.ErrLongRequest), errors.Is(err, course.ErrLongMessage):
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
@@ -314,9 +345,15 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, tutor.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	default:
-		log.Printf("gradus: %v", err)
+		log.Printf("gradus: %s", oneLine(err.Error()))
 		writeError(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// oneLine is the text on one line, for the log: an error may carry what a request sent — a
+// course's id in a path, say —, and a line break in it would forge a line of the log.
+func oneLine(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", " ")
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

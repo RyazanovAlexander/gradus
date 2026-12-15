@@ -131,6 +131,27 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+// A file the learner wrote in the lesson's folder is one write_file replaces too, as the learner
+// may ask the tutor to (DECISIONS.md, entry 38): the boundary of the writes is the lesson's folder,
+// not who wrote a file.
+func TestWriteOverTheLearnersFile(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	learners := filepath.Join(c.workspace, "lesson-1", "gmp.go")
+	if err := os.WriteFile(learners, []byte("package gmp\n\n// TODO\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const done = "package gmp\n\nfunc Parked() int { return 0 }\n"
+	if text, failed := c.call(t, WriteName, map[string]string{"path": "lesson-1/gmp.go", "content": done}); failed {
+		t.Fatal(text)
+	}
+	if got, err := os.ReadFile(learners); err != nil || string(got) != done {
+		t.Errorf("the learner's file holds %q, %v", got, err)
+	}
+	if !strings.Contains(c.tools[WriteName].Description, "Write a file in the open lesson's folder") {
+		t.Errorf("write_file does not say it writes in the lesson's folder: %s", c.tools[WriteName].Description)
+	}
+}
+
 // TestWriteWhatIsRead: the schema bounds content in characters, read_file and the snapshot in
 // bytes. A content of fewer characters than the schema's bound but more bytes than ReadLimit —
 // Cyrillic, two bytes a letter — is refused, and nothing is written; one of ReadLimit bytes is

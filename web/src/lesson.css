@@ -247,7 +247,7 @@
     pointer-events: none;
 }
 
-/* An area of the main one: the IDE, kept in its place while hidden, or the lesson. */
+/* An area of the main one: the IDE, the page or the lesson, each kept in its place while hidden. */
 .lesson-area {
     flex: 1 1 auto;
     min-height: 0;
@@ -257,6 +257,73 @@
 
 .lesson-area[hidden] {
     display: none;
+}
+
+/*
+ * The lesson's page (DECISIONS.md, entry 35, "by the page of a lesson"): a line of its title and,
+ * with more than one page, the choice of the page by its title; under it the page's frame, edge to
+ * edge, with no ground of gradus's: the page sets its own.
+ */
+.lesson-page-head {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.lesson-page-title {
+    flex: 1 1 200px;
+    min-width: 0;
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lesson-page-choice {
+    min-width: 0;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.lesson-page-chip {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 15px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.lesson-page-chip:hover {
+    color: var(--text);
+}
+
+.lesson-page-chip[aria-pressed="true"] {
+    background: var(--text);
+    color: var(--page);
+}
+
+.lesson-page-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    border: 0;
+    display: block;
 }
 
 /*
@@ -500,7 +567,27 @@
     flex: 1 1 auto;
 }
 
-.tasks-step-done .tasks-step-text {
+.tasks-step-done .tasks-step-text,
+.tasks-step-skipped .tasks-step-text {
+    color: var(--text-secondary);
+}
+
+/* A task skipped: its number in a dashed ring, its words struck through. */
+.tasks-step-skipped .tasks-dot {
+    border-style: dashed;
+    color: var(--text-secondary);
+}
+
+.tasks-step-skipped .tasks-step-text {
+    text-decoration: line-through;
+}
+
+/* The count of the tasks after the current one, which are hidden until it is done. */
+.tasks-later {
+    margin: 0;
+    padding: 0 10px 0 44px;
+    font-size: 13px;
+    line-height: 18px;
     color: var(--text-secondary);
 }
 
@@ -521,6 +608,9 @@
 }
 
 .tasks-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     min-height: 44px;
     padding: 0 20px;
     border: 0;
@@ -562,15 +652,10 @@
     color: var(--text-secondary);
 }
 
-.tasks-checking,
 .tasks-error {
     margin: 0;
     font-size: 14px;
     line-height: 20px;
-    color: var(--text-secondary);
-}
-
-.tasks-error {
     color: var(--danger);
 }
 

@@ -1,0 +1,190 @@
+/*
+ * The look of the menu of a course's actions and of the dialog that deletes the course: the button
+ * of three dots and its menu of draft/mockup/CourseList.dc.html, value for value, and the dialog
+ * after that of a new course of draft/mockup/Courses.dc.html, the button that deletes in the colour
+ * of that action (DECISIONS.md, entry 37).
+ */
+
+.course-menu {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    vertical-align: top;
+}
+
+.course-menu-button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 12px;
+    background: var(--border);
+    color: var(--text);
+    cursor: pointer;
+}
+
+/* Dots filled, with no line around them: more specific than the frame's icon. */
+.icon.icon-dots {
+    fill: currentColor;
+    stroke: none;
+}
+
+/* The menu opens under its button, its right edge at the button's. */
+.course-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 2px);
+    z-index: 3;
+    width: 248px;
+    box-sizing: border-box;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--hover);
+    border: 1px solid var(--menu-edge);
+    display: flex;
+    flex-direction: column;
+}
+
+.course-menu-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.course-menu-item:hover {
+    background: var(--border);
+}
+
+.course-menu-delete {
+    color: var(--danger);
+}
+
+/* The dialog, over the page dimmed. The browser shows it only while it is open. */
+.course-dialog {
+    width: 100%;
+    max-width: min(520px, calc(100% - 32px));
+    box-sizing: border-box;
+    margin: 96px auto auto;
+    padding: 28px;
+    border-radius: 20px;
+    background: var(--field);
+    border: 1px solid var(--border);
+    color: var(--text);
+}
+
+.course-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.course-dialog::backdrop {
+    background: var(--scrim);
+}
+
+.course-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.course-dialog-title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+}
+
+.course-dialog-close {
+    width: 44px;
+    height: 44px;
+    margin: -6px -10px -6px 0;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.course-dialog-close:hover {
+    background: var(--hover);
+}
+
+.course-dialog-text {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.course-dialog-line {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.course-dialog-failed {
+    margin: 0;
+    color: var(--danger);
+}
+
+.course-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.course-dialog-cancel {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--outline);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.course-dialog-delete {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--danger);
+    color: var(--on-danger);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.course-dialog button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* While the course is deleted its button keeps its width: the ring turns where the word stood. */
+.course-dialog-delete > * {
+    grid-area: 1 / 1;
+}
+
+.course-dialog-delete-word {
+    visibility: hidden;
+}

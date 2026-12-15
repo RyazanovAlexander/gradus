@@ -32,6 +32,9 @@ type IDE interface {
 	Watch(id string) (<-chan struct{}, func())
 	// Hold says that a page of the course is open, and gives what says it has gone.
 	Hold(id string) (release func())
+	// Remove removes the course's container now, the course being deleted, and starts none for it
+	// again; it waits for the removal until ctx ends.
+	Remove(ctx context.Context, id string) error
 	// Exec runs a command of the model in the course's container, on its folder of the workspace,
 	// started if it is not, in the folder dir of the workspace, for at most limit.
 	Exec(ctx context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)

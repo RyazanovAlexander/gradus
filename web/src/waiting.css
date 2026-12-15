@@ -1,0 +1,213 @@
+/*
+ * The places where the learner waits for the tutor (Waiting.tsx; DECISIONS.md, entry 39). Every
+ * motion is under prefers-reduced-motion: no-preference, as the mark of the container starting is
+ * (ide.css): with less motion asked, the dots, the bar, the ring and the skeleton stand, and the
+ * sketch is drawn whole.
+ */
+
+/* Three dots in amber, where the tutor's words will stand. */
+.waiting-dots {
+    display: flex;
+    align-items: center;
+    min-height: 22px;
+}
+
+.waiting-dots-marks {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+}
+
+.waiting-dots-marks > span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-text);
+    opacity: 0.45;
+}
+
+/* The skeleton of a lesson: a title, three lines and a block of code. */
+.waiting-lesson {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 720px;
+}
+
+.waiting-bone {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    border-radius: 8px;
+    background: var(--hover);
+}
+
+.waiting-bone-title {
+    width: 55%;
+    height: 26px;
+    margin-bottom: 6px;
+}
+
+.waiting-bone-line {
+    width: 100%;
+    height: 12px;
+}
+
+.waiting-bone-short {
+    width: 70%;
+}
+
+.waiting-bone-code {
+    width: 100%;
+    height: 96px;
+    margin-top: 6px;
+    border-radius: 12px;
+}
+
+/* A thin bar with an amber piece running along it. */
+.waiting-bar {
+    display: flex;
+    align-items: center;
+    min-height: 20px;
+}
+
+.waiting-bar-track {
+    position: relative;
+    overflow: hidden;
+    flex: 1 1 auto;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--hover);
+}
+
+.waiting-bar-track::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 35%;
+    border-radius: 2px;
+    background: var(--accent);
+}
+
+/* The frame of a picture, a sketch of two boxes and a link in it. */
+.waiting-picture {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    max-width: 100%;
+    aspect-ratio: 16 / 7;
+    border-radius: 12px;
+    background: var(--hover);
+}
+
+.waiting-picture-sketch {
+    position: relative;
+    z-index: 1;
+    width: 50%;
+    height: auto;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+}
+
+/* A quarter of a ring over the ring, in the colour of the button's text. */
+.waiting-ring {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.waiting-ring-track {
+    opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .waiting-dots-marks > span {
+        animation: waiting-dot 1.2s ease-in-out infinite;
+    }
+
+    .waiting-dots-marks > span:nth-child(2) {
+        animation-delay: 0.16s;
+    }
+
+    .waiting-dots-marks > span:nth-child(3) {
+        animation-delay: 0.32s;
+    }
+
+    .waiting-bone::after,
+    .waiting-picture::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 20%, var(--shine) 50%, transparent 80%);
+        transform: translateX(-100%);
+        animation: waiting-shine 1.6s ease-in-out infinite;
+    }
+
+    .waiting-bar-track::before {
+        animation: waiting-run 1.4s ease-in-out infinite;
+    }
+
+    .waiting-picture-sketch > * {
+        stroke-dasharray: 220;
+        animation: waiting-draw 2.4s ease-in-out infinite;
+    }
+
+    .waiting-ring {
+        animation: waiting-turn 0.9s linear infinite;
+    }
+}
+
+@keyframes waiting-dot {
+    0%,
+    70%,
+    100% {
+        opacity: 0.3;
+        transform: translateY(0);
+    }
+
+    30% {
+        opacity: 1;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes waiting-shine {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes waiting-run {
+    from {
+        left: -35%;
+    }
+
+    to {
+        left: 100%;
+    }
+}
+
+@keyframes waiting-draw {
+    from {
+        stroke-dashoffset: 220;
+    }
+
+    60%,
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes waiting-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}

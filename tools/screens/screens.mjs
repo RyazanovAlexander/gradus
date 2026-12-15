@@ -47,6 +47,7 @@ import {
     FINISH_WORDS,
     GOAL,
     LEAKS,
+    PAGE as LESSON_PAGE,
     LESSON_REPLIES,
     MESSAGE,
     MODEL,
@@ -85,6 +86,15 @@ const noRing = (seen) => ({
     seen,
     css: 'input[type="text"] { outline: none !important; }',
 });
+
+/**
+ * The button of the menu of a course's actions, as draft/mockup/CourseList.dc.html draws it on its
+ * pinned card: gradus has it on every card of the list, beside the course's name on its page and at
+ * the end of its chat's header (DECISIONS.md, entry 37), where no other board draws it. A departure
+ * adds it to the mockup in a frame of its own, `margin` around it, as gradus holds it.
+ */
+const menuOfACourse = (margin = '0') =>
+    `<div style="position: relative; flex-shrink: 0; display: inline-flex; vertical-align: top; margin: ${margin}"><button type="button" aria-label="Действия с курсом" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #2F353E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: currentColor; stroke: none"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg></button></div>`;
 
 /** The item `label` of the rail under the pointer, and its tooltip shown. */
 function hover(label) {
@@ -163,11 +173,7 @@ export const START = {
                 await page.mouse.move(away(viewport).x, away(viewport).y);
             },
         },
-        example(
-            'Конкурентность в Go для собеседования на Staff',
-            'Составь мне курс по конкурентности в Go от азов до продвинутого уровня. Это нужно для собеседования на позицию Staff Golang.',
-            true,
-        ),
+        example('Конкурентность в Go', 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня.', true),
         example('Профилирование и ускорение кода на Go', 'Научи меня профилировать и ускорять код на Go.'),
     ],
 };
@@ -180,7 +186,7 @@ const MESSAGE_FIELD = 'Сообщение тьютору';
  */
 async function converse(page, url) {
     await page.goto(url);
-    await page.getByRole('button', { name: 'Конкурентность в Go для собеседования на Staff', exact: true }).click();
+    await page.getByRole('button', { name: 'Конкурентность в Go', exact: true }).click();
     await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
     await page.getByText(ANSWERS[0], { exact: true }).waitFor();
     await page.locator('textarea[aria-disabled="false"]').waitFor();
@@ -207,9 +213,9 @@ async function converse(page, url) {
  * out: a step adds it to the mockup, since no style adds a text. The line of the kit on the card of
  * the course's goal is not drawn while there are no kits (entry 29). The course's name is the
  * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
- * conversation is taller than the mockup's window, and gradus follows it to its end, the newest
- * message in sight and the field under it: a step scrolls the mockup there too. The button that
- * sends is muted while the field is empty, as the one that starts the course is.
+ * conversation fits the mockup's window, as gradus draws it. The button that
+ * sends is muted while the field is empty, as the one that starts the course is. The menu of the
+ * course's actions ends the header (entry 37): a step.
  */
 export const CHAT = {
     name: 'the chat',
@@ -269,21 +275,25 @@ export const CHAT = {
             arg: GOAL.subject,
         },
         {
-            name: 'the field at the bottom of the window, over the conversation',
-            seen: 'the conversation',
-            css: 'main + div { position: sticky; bottom: 0; background: #0f1114; }',
-        },
-        {
-            name: 'the conversation followed to its end',
-            seen: 'the conversation',
-            step: async (page) => {
-                await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
-            },
-        },
-        {
             name: '«Отправить» muted, not amber, while the field is empty',
             seen: 'the conversation',
             css: ':has(> input:placeholder-shown) > button[aria-label="Отправить"] { background: #23272e !important; } :has(> input:placeholder-shown) > button[aria-label="Отправить"] svg { stroke: #a3abb6 !important; }',
+        },
+        {
+            name: 'the menu of the course’s actions at the header’s end',
+            seen: 'the conversation',
+            step: async (page, menu) => {
+                await page.locator('header').evaluate((header, markup) => {
+                    header.style.display = 'flex';
+                    header.style.alignItems = 'center';
+                    header.style.gap = '16px';
+                    const title = header.querySelector('h1');
+                    title.style.flexGrow = '1';
+                    title.style.minWidth = '0';
+                    header.insertAdjacentHTML('beforeend', markup);
+                }, menu);
+            },
+            arg: menuOfACourse('-10px 0'),
         },
         noRing('a message typed'),
     ],
@@ -292,7 +302,7 @@ export const CHAT = {
         {
             name: 'a message typed',
             act: async (page) => {
-                await page.getByLabel(MESSAGE_FIELD, { exact: true }).fill('Когда собеседование?');
+                await page.getByLabel(MESSAGE_FIELD, { exact: true }).fill('Когда начнём?');
             },
         },
     ],
@@ -334,11 +344,11 @@ async function lesson(page, url) {
     }
     await page.getByRole('heading', { level: 1, name: 'Модель памяти и гонки данных', exact: true }).waitFor();
     await page.getByRole('region', { name: 'IDE урока' }).waitFor();
-    // The first check, from the tasks: wrong, the first of the task's steps marked done.
+    // The first check, from the tasks: its first task right, the second current (DECISIONS.md, entry 40).
     const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
     await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
     await tasks.getByRole('button', { name: 'Проверить', exact: true }).click();
-    await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
+    await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
     await tasks.locator('button[aria-disabled="false"]', { hasText: 'Проверить' }).waitFor();
     // The question is asked in the chat, the panel's other tab.
     await page.getByRole('button', { name: /^Чат/ }).click();
@@ -365,6 +375,7 @@ const say = (selector, text) => async (page) => {
  *
  * Its departures (DECISIONS.md, entries 26 and 32), each a step over the mockup: the course's name
  * the subject of the goal; the goal its why as it is; the link to the chat with the tutor under it.
+ * The menu of the course's actions at the right of its name (entry 37).
  * The route — the legend, the graph in rows with its tracks, and the finish with the abilities of
  * the goal — the board draws as gradus does, since the owner's remark of 2026-12-13.
  */
@@ -425,6 +436,23 @@ function pageDepartures(seen, finished = false) {
                     goal.after(link);
                 });
             },
+        },
+        // Last: the steps before find the goal right after the name.
+        {
+            name: 'the menu of the course’s actions at the right of its name',
+            seen,
+            step: async (page, menu) => {
+                await page.locator('main h1').evaluate((title, markup) => {
+                    const line = document.createElement('div');
+                    line.style.cssText = 'display: flex; align-items: center; gap: 16px';
+                    title.before(line);
+                    line.append(title);
+                    title.style.flexGrow = '1';
+                    title.style.minWidth = '0';
+                    line.insertAdjacentHTML('beforeend', markup);
+                }, menu);
+            },
+            arg: menuOfACourse('-2px 0'),
         },
     ];
     const drawn = ['«Чат с тьютором» under the goal'];
@@ -496,7 +524,8 @@ const PROFILING = 'Научи меня профилировать и ускор�
  * listed first.
  *
  * Its departures (DECISIONS.md, entry 26), each a style or a step over the mockup: no search and
- * no sorting; one grid of cards, with no sections, no pinning and no menu of a course; the two
+ * no sorting; one grid of cards, with no sections and no pinning, each card with the button of the
+ * menu of the course's actions the board draws on its pinned card, the menu closed (entry 37); the two
  * courses the comparison makes, not the mockup's three; their names the subject of the goal and the
  * request (entry 28). The course with a route has its lesson open, so its second line is the
  * mockup's, the node where the learner is.
@@ -529,29 +558,37 @@ export const COURSES = {
             css: 'button[aria-label="Поиск по курсам"], button[aria-label="Сортировка"] { display: none !important; }',
         },
         {
-            name: 'one grid of cards, with no sections, no pinning and no menu',
+            name: 'one grid of cards, with no sections and no pinning, each with the menu of the course’s actions',
             seen: 'the list',
-            step: async (page) => {
-                await page.locator('main').evaluate((main) => {
+            step: async (page, menu) => {
+                await page.locator('main').evaluate((main, markup) => {
                     const [pinned, rest] = main.querySelectorAll('section');
                     const grid = pinned.querySelector('div');
-                    const card = rest.querySelector('a');
-                    // The pinned card is its link alone, drawn as any other card.
+                    // The pinned card keeps its button of the menu, the menu closed, and has no pin:
+                    // every card is drawn so (DECISIONS.md, entry 37).
                     const held = grid.firstElementChild;
                     const link = held.querySelector('a');
-                    link.style.cssText = card.style.cssText;
-                    held.replaceWith(link);
-                    grid.append(...rest.querySelectorAll('a'));
+                    held.replaceChildren(link);
+                    held.insertAdjacentHTML('beforeend', markup);
+                    for (const other of rest.querySelectorAll('a')) {
+                        const card = held.cloneNode(false);
+                        other.style.cssText = link.style.cssText;
+                        card.append(other);
+                        card.insertAdjacentHTML('beforeend', markup);
+                        grid.append(card);
+                    }
                     rest.remove();
                     pinned.querySelector('h2').remove();
-                });
+                }, menu);
             },
+            arg: menuOfACourse(),
         },
         {
             name: 'the two courses the comparison makes, not the mockup’s three',
             seen: 'the list',
             step: async (page) => {
-                await page.getByRole('link', { name: /Go с нуля/ }).evaluate((card) => card.remove());
+                // The card, its link and its menu.
+                await page.getByRole('link', { name: /Go с нуля/ }).evaluate((link) => link.parentElement.remove());
             },
         },
         {
@@ -628,7 +665,7 @@ export async function outputOf(board, of = BUILD_STEPS) {
 export async function workbench() {
     const markup = await fs.readFile(path.join(BOARDS, 'Lesson.dc.html'), 'utf8');
     const section =
-        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<sc-if value="\{\{ lessonShown \}\}"/.exec(
+        /<section aria-label="IDE урока"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<sc-if value="\{\{ pageShown \}\}"/.exec(
             markup,
         );
     if (!section) {
@@ -688,8 +725,9 @@ async function checkByTasks(page, verdict) {
 
 /**
  * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks — the
- * steps' codes that name the lesson's files, counter.go and task.md, links once gradus has read the
- * workspace's paths —, and the chat's answer and replies, out of sight on the panel's other tab.
+ * code of the first task that names the lesson's file counter.go, a link once gradus has read the
+ * workspace's paths; the third task, which names task.md, is hidden —, and the chat's answer and
+ * replies, out of sight on the panel's other tab.
  */
 const lessonReady = (main) => async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
@@ -697,10 +735,8 @@ const lessonReady = (main) => async (page) => {
         await main(page);
         const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
         await tasks.locator('button[aria-disabled="false"]').first().waitFor();
-        await tasks.getByText('1 из 3 шагов', { exact: true }).waitFor();
-        for (const file of ['counter.go', 'task.md']) {
-            await tasks.locator('button.md-path', { hasText: file }).waitFor();
-        }
+        await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
+        await tasks.locator('button.md-path', { hasText: 'counter.go' }).waitFor();
         const chat = page.locator('section[aria-label="Чат с тьютором"]');
         await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
         await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
@@ -727,8 +763,9 @@ const lessonPage = async (browser, url) => {
  * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
  * iframe is the board's drawing of code-server's workbench, which the docker of the comparison
  * gives through gradus's bridge in place of the live IDE (workbench). Its states are those of the
- * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the panel
- * hidden.
+ * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the lesson's
+ * page, which the tutor showed with its answer, the board's own drawing of it in gradus's frame
+ * (tutor.mjs, PAGE); the panel hidden.
  *
  * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
  * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
@@ -756,6 +793,35 @@ export const LESSON = {
                 });
             },
         },
+        {
+            // The board draws the tutor's page in its own document, gradus in a sandboxed frame, which
+            // Chrome lays out a whole number of pixels wide and draws apart from the page, the edges of
+            // its curves a shade otherwise: the board's page is put in a sandboxed frame too, of the
+            // same document the tutor of the comparison sends (tutor.mjs).
+            name: 'the lesson’s page in a frame of its own, as gradus draws it',
+            seen: 'the lesson’s page',
+            step: async (page) => {
+                // The area is drawn in its own state alone.
+                const drawn = await page.evaluate((html) => {
+                    const frame = document.querySelector(
+                        'main section[aria-label="Страница урока"] div[title^="Страница урока"]',
+                    );
+                    if (!frame) {
+                        return false;
+                    }
+                    const iframe = document.createElement('iframe');
+                    iframe.className = 'board-page';
+                    iframe.setAttribute('sandbox', 'allow-scripts');
+                    iframe.style.cssText = 'flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block';
+                    iframe.srcdoc = html;
+                    frame.replaceChildren(iframe);
+                    return true;
+                }, LESSON_PAGE.html);
+                if (drawn) {
+                    await page.frameLocator('iframe.board-page').getByText('Шаг 2 из 4', { exact: true }).waitFor();
+                }
+            },
+        },
     ],
     states: [
         { name: 'the lesson', act: async () => {} },
@@ -777,6 +843,21 @@ export const LESSON = {
             redraws: true,
         },
         {
+            // The page the tutor showed with its answer, in gradus a frame of its sandbox.
+            name: 'the lesson’s page',
+            act: async (page) => {
+                await page.getByRole('button', { name: 'Страница', exact: true }).click();
+                await page.locator('main section[aria-label="Страница урока"]').waitFor();
+                if (await page.locator('main iframe.lesson-page-frame').count()) {
+                    await page
+                        .frameLocator('main iframe.lesson-page-frame')
+                        .getByText('Шаг 2 из 4', { exact: true })
+                        .waitFor();
+                }
+            },
+            redraws: true,
+        },
+        {
             name: 'the panel hidden',
             act: async (page) => {
                 await page.getByRole('button', { name: 'Скрыть панель', exact: true }).click();
@@ -788,26 +869,10 @@ export const LESSON = {
 };
 
 /** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
-export const BUILD_STEPS = 8;
+export const BUILD_STEPS = 9;
 
 /** The Go of gradus's Dockerfile, which its step names; the mockup's board names 1.27.4. */
 export const GO_VERSION = '1.27.5';
-
-/** The text `board` of the board said with the steps of gradus's Dockerfile, BUILD_STEPS, not nine. */
-const ofSteps = (board) => async (page) => {
-    await page.getByText(board, { exact: true }).evaluate((element, of) => {
-        element.textContent = element.textContent.replace('из 9', `из ${of}`);
-    }, BUILD_STEPS);
-};
-
-/** The lines of the build's output on the board, a step k of nine said k of BUILD_STEPS. */
-const outputSteps = async (page) => {
-    await page.locator('section[aria-label="IDE урока"]').evaluate((section, of) => {
-        for (const line of section.querySelectorAll('div[style*="pre-wrap"]')) {
-            line.textContent = line.textContent.replace(/\[(\d+)\/9\]/, `[$1/${of}]`);
-        }
-    }, BUILD_STEPS);
-};
 
 /** Asks gradus at `url` for the build of the image and waits until its state satisfies `done`; returns that state. */
 async function built(url, done) {
@@ -891,8 +956,7 @@ export const NO_IMAGE = ideState({
  * as its output and goes on. gradus's page is drawn at the moment the board draws, a minute and three
  * seconds after the build began: its clock is set so.
  *
- * Its departure: the build of BUILD_STEPS steps, as gradus's Dockerfile has, not the board's nine — in the
- * step, the bar of the steps done and the lines of the output.
+ * Its departure: the step names the Go of gradus's Dockerfile, GO_VERSION, not the board's.
  */
 export const BUILDING = ideState({
     name: 'the environment building',
@@ -909,24 +973,17 @@ export const BUILDING = ideState({
     },
     departures: [
         {
-            name: 'the build of the steps of gradus’s Dockerfile, not nine, and its Go',
+            name: 'the Go of gradus’s Dockerfile',
             step: async (page) => {
-                await ofSteps('Шаг 4 из 9: Go 1.27.4')(page);
-                await page
-                    .getByText(`Шаг 4 из ${BUILD_STEPS}: Go 1.27.4`, { exact: true })
-                    .evaluate((element, version) => {
-                        element.textContent = element.textContent.replace('1.27.4', version);
-                    }, GO_VERSION);
-                await page.getByRole('progressbar').evaluate((bar, of) => {
-                    bar.firstElementChild.style.width = `${(3 / of) * 100}%`;
-                }, BUILD_STEPS);
-                await outputSteps(page);
+                await page.getByText('Шаг 4 из 9: Go 1.27.4', { exact: true }).evaluate((element, version) => {
+                    element.textContent = element.textContent.replace('1.27.4', version);
+                }, GO_VERSION);
             },
         },
     ],
 });
 
-/** The lesson with the build of the image failed at its third step: draft/mockup/LessonBuildFailed.dc.html. Its departure is BUILDING's. */
+/** The lesson with the build of the image failed at its third step: draft/mockup/LessonBuildFailed.dc.html, with no departure. */
 export const BUILD_FAILED = ideState({
     name: 'the build failed',
     mockup: 'LessonBuildFailed.dc.html',
@@ -935,15 +992,6 @@ export const BUILD_FAILED = ideState({
     after: async (_screen, url) => {
         await built(url, (state) => state.state === 'failed');
     },
-    departures: [
-        {
-            name: 'the build of the steps of gradus’s Dockerfile, not nine',
-            step: async (page) => {
-                await ofSteps('Сборка остановилась на шаге 3 из 9. Последние строки её вывода:')(page);
-                await outputSteps(page);
-            },
-        },
-    ],
 });
 
 /** The lesson with the course's container starting, code-server not answering yet: draft/mockup/LessonStarting.dc.html. */
@@ -981,7 +1029,8 @@ async function finish(page, url, { confirm = false } = {}) {
             .click();
         await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
     };
-    await check('Вердикт · проверено запуском');
+    // The mockup's lesson closes on its last task, the third (DECISIONS.md, entry 40).
+    await check('Вердикт · задача 3 из 3 · проверено запуском');
     await next(LEAKS.title);
     await check('Вердикт · проверено запуском');
     await next(DESIGN.title);
@@ -1211,7 +1260,7 @@ const shortLesson = (seen) => ({
     },
 });
 
-/** The field of the chat at the bottom of the window, and the conversation followed to its end, as in CHAT. */
+/** The field of the chat at the bottom of the window, and the conversation followed to its end: the chat at the finish is taller than its window. */
 const followed = (seen) => [
     {
         name: 'the field at the bottom of the window, over the conversation',
@@ -1331,8 +1380,8 @@ FINISHED_CHAT.departures.push(
  *
  * Its departures (DECISIONS.md, entries 26 and 34), each a step over the mockup: those of the
  * course's page — the course's name the subject of the goal, the goal its why as it is —; and of the
- * card of the finish: its heading the goal's why as it is, the date of the comparison's run, and its
- * last line with nothing of what the goal was for.
+ * card of the finish: its heading the goal's why as it is, and the date of the comparison's run. Its
+ * last line, with nothing of what the goal was for, the board says as gradus does since 2026-12-14.
  */
 export const FINISH_PAGE = {
     name: 'the course’s page at its finish',
@@ -1367,14 +1416,6 @@ FINISH_PAGE.departures = [
         'Финиш достигнут · 9 декабря 2026',
         (when) => `Финиш достигнут · ${when.date}`,
     ),
-    {
-        name: 'the last line of the card of the finish, with nothing of what the goal was for',
-        seen: 'the page at its finish',
-        step: say(
-            'section[aria-label="Финиш курса"] > div:last-child',
-            'Курс открыт: можно повторять темы или поставить новую цель в чате с тьютором.',
-        ),
-    },
 ];
 
 /**

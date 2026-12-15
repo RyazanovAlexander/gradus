@@ -117,6 +117,16 @@ export function LessonIcon() {
     );
 }
 
+/** A frame with a triangle of play in it: the area of the lesson's page, which shows a mechanism in motion. */
+export function PageIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+            <path d="M8.5 7.5 L12.5 10 L8.5 12.5 Z" />
+        </svg>
+    );
+}
+
 /** Angle brackets and a slash: the IDE's area of the lesson's screen. */
 export function CodeIcon() {
     return (
@@ -471,6 +481,26 @@ export function SettingsIcon() {
         <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
             <path d="M15.57 8.05 L17.5 8.75 L17.5 11.25 L15.57 11.95 A5.9 5.9 0 0 1 15.31 12.56 L16.18 14.42 L14.42 16.18 L12.56 15.31 A5.9 5.9 0 0 1 11.95 15.57 L11.25 17.5 L8.75 17.5 L8.05 15.57 A5.9 5.9 0 0 1 7.44 15.31 L5.58 16.18 L3.82 14.42 L4.69 12.56 A5.9 5.9 0 0 1 4.43 11.95 L2.5 11.25 L2.5 8.75 L4.43 8.05 A5.9 5.9 0 0 1 4.69 7.44 L3.82 5.58 L5.58 3.82 L7.44 4.69 A5.9 5.9 0 0 1 8.05 4.43 L8.75 2.5 L11.25 2.5 L11.95 4.43 A5.9 5.9 0 0 1 12.56 4.69 L14.42 3.82 L16.18 5.58 L15.31 7.44 Z" />
             <circle cx="10" cy="10" r="2.5" />
+        </svg>
+    );
+}
+
+/** Three dots: the menu of a course's actions. */
+export function MoreIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-dots" width="20" height="20" viewBox="0 0 20 20">
+            <circle cx="5" cy="10" r="1.5" />
+            <circle cx="10" cy="10" r="1.5" />
+            <circle cx="15" cy="10" r="1.5" />
+        </svg>
+    );
+}
+
+/** A cross: the button that closes a dialog. */
+export function CloseIcon() {
+    return (
+        <svg aria-hidden="true" className="icon" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M5 5 L15 15 M15 5 L5 15" />
         </svg>
     );
 }

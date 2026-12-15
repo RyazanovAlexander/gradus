@@ -56,7 +56,7 @@ func TestACourseWithARouteOpensItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := called(t, store, created.ID, widget.Goal, `{"subject":"Конкурентность в Go","why":"Собеседование","term":"T","finish":["Нахожу гонку","Объясняю модель памяти"]}`, false)
+	draft := called(t, store, created.ID, widget.Goal, `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"T","finish":["Нахожу гонку","Объясняю модель памяти"]}`, false)
 	if _, err := store.Append(created.ID, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: draft}); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestACourseWithARouteOpensItsPage(t *testing.T) {
 
 	var got courseRoute
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/route"), http.StatusOK, &got)
-	if got.Goal == nil || got.Goal.Why != "Собеседование" || len(got.Goal.Finish) != 2 {
+	if got.Goal == nil || got.Goal.Why != "Писать конкурентный код" || len(got.Goal.Finish) != 2 {
 		t.Errorf("the goal is %+v, want the confirmed draft", got.Goal)
 	}
 	want := []route.Node{

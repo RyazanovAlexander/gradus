@@ -8,15 +8,18 @@ reshapes the learning route as it goes. The first subject is concurrency in Go.
 
 The code of the product has just begun: `cmd/gradus` is the binary and
 `internal/server` its HTTP server on 127.0.0.1, which serves the interface
-from the binary (`just run`), lists, creates and reads the courses, takes the
+from the binary (`just run`), lists, creates, reads and deletes the
+courses — a deletion interrupts the call of the model, removes the
+course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
 kits built into the binary at `/api/kits` and their pages at `/kits`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
-IDE, and reads and changes the learner's settings at `/api/settings`, and
-gives each page and its own words the learner reads in the language of
-them, and each page in their theme;
+IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
+each sandboxed by a policy of its own, and reads and changes the learner's
+settings at `/api/settings`, and gives each page and its own words the
+learner reads in the language of them, and each page in their theme;
 `internal/settings` keeps them, what the model is called through and the
 language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
@@ -39,8 +42,10 @@ journal —, `internal/lesson` the lesson — `start_lesson`, its folder,
 `give_verdict` with its mark, «Проверить» and «Пропустить», and the open
 lesson and the verdicts as a projection of the journal —, `internal/finish`
 the finish — `propose_finish`, the finish confirmed, which calls no model, and
-the finish as a projection of the journal —, all checked against their JSON
-Schema by `internal/schema`;
+the finish as a projection of the journal —, `internal/pages` the page of a
+lesson — `show_page`, the tutor's own HTML for a mechanism in motion, and the
+pages of the lessons as a projection of the journal —, all checked against
+their JSON Schema by `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's own
@@ -63,7 +68,8 @@ the server gives at `/api/environment`; `internal/container` the container
 of a course from that image — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
-open and no command runs and when gradus stops —, the bridge of
+open and no command runs, when the course is deleted and when gradus
+stops —, the bridge of
 `/ide/{id}/` to code-server in it, the model's commands in it, the theme of its
 IDE and the show of a file of the lesson in its IDE, by the socket of code-server's CLI, all by
 `docker exec`.
@@ -80,14 +86,16 @@ holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, the tutor's words drawn by their Markdown
 with TanStack Markdown, their blocks of code highlighted by TanStack
-Highlight and copied by an action of each, with the cards of the tutor's widgets, of
+Highlight and copied by an action of each, its blocks of SVG drawn as
+pictures, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish and its ready
 replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
 finish its card; the lesson, in three areas a menu of icons opens: the
-lesson's theory, or the IDE of the course's container in an iframe in the
+lesson's theory, or its page in a frame of that sandbox, which a card of the
+chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or
 out of reach, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
@@ -95,7 +103,9 @@ the learner's action; and a panel that hides, with the lesson's tasks, their
 steps marked as the tutor's verdict says and «Проверить» under them, and the
 chat from the lesson on; in all of it the tutor's code that names a file of
 the lesson is a link that shows the file in the IDE;
-«Мои курсы», the list of the courses, and with none what a course is; and
+«Мои курсы», the list of the courses, and with none what a course is,
+each card with a menu «…» whose one item deletes the course after a
+dialog, as the same menu does on the course's page and in its chat; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
 kit, with its environment drawn as a diagram of layers — the frames of the
 machine, Docker and the course's container, the steps of its image on
@@ -165,6 +175,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   on a timer.
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
+  Deleting a course, which erases its folder whole after the learner
+  confirms it, is the end of the course, not an edit of its journal (entry
+  37).
 - **Keep the execution boundary.** Commands the model runs must come from the
   teacher's allowlist; `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no

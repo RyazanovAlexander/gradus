@@ -83,6 +83,9 @@ func (t *Tutor) Watch(id string, after int64) (*Watch, error) {
 	r := t.room(id)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.deleted {
+		return nil, course.ErrNotFound
+	}
 	entries, err := t.store.Entries(id)
 	if err != nil {
 		return nil, err

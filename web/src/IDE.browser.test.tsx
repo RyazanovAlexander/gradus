@@ -110,13 +110,13 @@ describe('IDE, the cards of its states', () => {
             'На диске',
             'code-server',
             'Go',
-            'gopls',
+            'gopls, Delve',
             'Расширение Go',
             'gcc',
         ]);
         const gcc = card().getByText('snapshot.debian.org');
         expect([getComputedStyle(gcc).fontSize, getComputedStyle(gcc).color]).toEqual(['12px', 'rgb(213, 218, 227)']);
-        expect(card().getByText('около 2,3 ГБ')).not.toBeNull();
+        expect(card().getByText('около 2,4 ГБ')).not.toBeNull();
         expect(card().getByRole('button', { name: 'Собрать среду' })).not.toBeNull();
         expect(card().getByText('Пока среда собирается, чат и карточка урока работают.')).not.toBeNull();
     });

@@ -31,6 +31,9 @@
     --added: #8db8ff;
     --added-ground: #17202e;
     --danger: #ff9b8f;
+    --on-danger: #0f1114;
+    --menu-edge: #3a414b;
+    --scrim: rgba(0, 0, 0, 0.62);
     /* A ground under the page's: the graph, the panel of the lesson. */
     --deep: #14171b;
     /* Marks of what is ahead, and of an area. */
@@ -62,6 +65,8 @@
     --scroll-thumb: rgba(121, 121, 121, 0.4);
     --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
     --scroll-thumb-active: rgba(191, 191, 191, 0.4);
+    /* The shine that passes over what is being prepared (waiting.css). */
+    --shine: rgba(255, 255, 255, 0.08);
 }
 
 :root[data-theme="light"] {
@@ -87,6 +92,9 @@
     --added: #2f6fd6;
     --added-ground: #e9f0fc;
     --danger: #c8382a;
+    --on-danger: #ffffff;
+    --menu-edge: #dadee4;
+    --scrim: rgba(15, 17, 20, 0.4);
     --deep: #f1f3f6;
     --muted: #8a929c;
     --quiet: #9aa2ac;
@@ -112,4 +120,5 @@
     --scroll-thumb: rgba(100, 100, 100, 0.4);
     --scroll-thumb-hover: rgba(100, 100, 100, 0.7);
     --scroll-thumb-active: rgba(0, 0, 0, 0.6);
+    --shine: rgba(255, 255, 255, 0.8);
 }

@@ -20,7 +20,7 @@ import (
 
 const (
 	scaleInput = `{"title":"Темы","steps":["не знаком","слышал","пользуюсь"],"topics":["Каналы","context"]}`
-	goalInput  = `{"subject":"Конкурентность в Go","why":"Собеседование","term":"Не указаны","finish":["Нахожу гонку"]}`
+	goalInput  = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Не указаны","finish":["Нахожу гонку"]}`
 )
 
 // asking is what the fake model does on every call: it writes a text, shows a scale and drafts the

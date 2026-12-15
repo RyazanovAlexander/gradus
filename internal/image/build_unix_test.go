@@ -118,16 +118,16 @@ func is(name string) func(State) bool {
 
 const stepLines = `#1 [internal] load build definition from Dockerfile
 #1 DONE 0.0s
-#4 [1/8] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b
+#4 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b
 #4 CACHED
-#6 [2/8] RUN set -eu; rm -rf copilot
+#6 [2/9] RUN set -eu; rm -rf copilot
 #6 CACHED
-#7 [3/8] RUN set -eu; apt-get update
+#7 [3/9] RUN set -eu; apt-get update
 #7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease`
 
 func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 	f := newFakeDocker(t)
-	f.write("build.sh", gated(stepLines, "#7 DONE 21.7s\n#8 [4/8] RUN go\n#13 DONE 12.0s", 0))
+	f.write("build.sh", gated(stepLines, "#7 DONE 21.7s\n#8 [4/9] RUN go\n#13 DONE 12.0s", 0))
 	b, _ := newBuilder(t, f)
 	changed, stop := b.Watch()
 	defer stop()
@@ -149,7 +149,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 		t.Fatal("the start of the build was not told to the watcher")
 	}
 	got := until(t, b, func(s State) bool { return s.Step != nil && s.Step.N == 3 && len(s.Output) == 8 })
-	if want := (Step{N: 3, Of: 8, Name: "gcc 14.2.0 и libc6-dev 2.41"}); *got.Step != want {
+	if want := (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}); *got.Step != want {
 		t.Errorf("the step is %+v, want %+v", *got.Step, want)
 	}
 	if got.State != Building || got.Output[0] != "#1 [internal] load build definition from Dockerfile" || got.Output[7] != "#7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease" {
@@ -205,17 +205,17 @@ func TestAFailedBuildSaysWhereAndIsBuiltAgain(t *testing.T) {
 	f := newFakeDocker(t)
 	f.write("go", "")
 	f.write("build.sh", gated(stepLines, `#7 ERROR: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100
-#8 [4/8] RUN go
+#8 [4/9] RUN go
 #8 CANCELED
 ------
- > [3/8] RUN set -eu; apt-get update:
+ > [3/9] RUN set -eu; apt-get update:
 #7 0.512 Err:1 http://snapshot.debian.org trixie InRelease
 ------
 ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100`, 1))
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	failed := until(t, b, is(Failed))
-	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 8, Name: "gcc 14.2.0 и libc6-dev 2.41"}) {
+	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}) {
 		t.Errorf("the build failed at %+v, want the step of gcc", failed.Step)
 	}
 	if failed.ExitCode == nil || *failed.ExitCode != 1 {
@@ -333,11 +333,11 @@ func TestTheOutputKeepsItsLastLines(t *testing.T) {
 
 func TestTheOldBuildersStepsAreSeen(t *testing.T) {
 	f := newFakeDocker(t)
-	f.write("build.sh", gated("Step 4/8 : RUN go", "", 0))
+	f.write("build.sh", gated("Step 4/9 : RUN go", "", 0))
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	got := until(t, b, func(s State) bool { return s.Step != nil })
-	if *got.Step != (Step{N: 4, Of: 8, Name: "Go 1.27.5"}) {
+	if *got.Step != (Step{N: 4, Of: 9, Name: "Go 1.27.5"}) {
 		t.Errorf("the step is %+v", *got.Step)
 	}
 	f.write("go", "")
@@ -359,7 +359,7 @@ func TestAStepOfAnotherDockerfileHasNoName(t *testing.T) {
 
 func TestTheBuildEndsWithGradus(t *testing.T) {
 	f := newFakeDocker(t)
-	f.write("build.sh", "trap 'echo interrupted > \"$dir/signal\"; exit 130' INT\necho '#4 [1/8] FROM base' >&2\nwhile :; do sleep 0.02; done\n")
+	f.write("build.sh", "trap 'echo interrupted > \"$dir/signal\"; exit 130' INT\necho '#4 [1/9] FROM base' >&2\nwhile :; do sleep 0.02; done\n")
 	b, cancel := newBuilder(t, f)
 	b.Build(context.Background())
 	until(t, b, func(s State) bool { return s.Step != nil })
@@ -383,7 +383,7 @@ func TestTheBuildEndsWithGradus(t *testing.T) {
 
 func TestAWaitEndsWithItsContext(t *testing.T) {
 	f := newFakeDocker(t)
-	f.write("build.sh", gated("#4 [1/8] FROM base", "", 0))
+	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
 	b, _ := newBuilder(t, f)
 	if err := b.Wait(context.Background()); err != nil {
 		t.Errorf("a wait with no build: %v", err)
@@ -453,7 +453,7 @@ func TestTheErrorCutsTheCommandShort(t *testing.T) {
 		`#7 ERROR: process "` + command + `" did not complete successfully: exit code: 100`,
 		"------",
 		`ERROR: failed to build: failed to solve: process "` + command + `" did not complete successfully: exit code: 100`,
-		" > [3/8] RUN set -eu",
+		" > [3/9] RUN set -eu",
 	}
 	want := `ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; ` + strings.Repeat("я", 40) + `…" did not complete successfully: exit code: 100`
 	if got := lastError(tail, 1); got != want {
@@ -467,21 +467,21 @@ func TestTheErrorCutsTheCommandShort(t *testing.T) {
 func TestABuildThatLeavesNoImageFailed(t *testing.T) {
 	// A builder of buildx that is not Docker's own builds the image and keeps it to itself.
 	f := newFakeDocker(t)
-	f.write("build.sh", "echo '#11 [8/8] RUN set -eu' >&2\necho 'WARNING: No output specified with docker-container driver.' >&2\n")
+	f.write("build.sh", "echo '#12 [9/9] RUN set -eu' >&2\necho 'WARNING: No output specified with docker-container driver.' >&2\n")
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	got := until(t, b, is(Failed))
 	if got.ExitCode == nil || *got.ExitCode != 0 || !strings.Contains(got.Error, "Docker holds no image "+b.Image()) {
 		t.Errorf("a build that left no image is %+v", got)
 	}
-	if got.Step == nil || got.Step.N != 8 || got.Output[len(got.Output)-1] != "WARNING: No output specified with docker-container driver." {
+	if got.Step == nil || got.Step.N != 9 || got.Output[len(got.Output)-1] != "WARNING: No output specified with docker-container driver." {
 		t.Errorf("its step and output are %+v, %q", got.Step, got.Output)
 	}
 }
 
 func TestAStateAskedWhileABuildBeginsIsTheBuilds(t *testing.T) {
 	f := newFakeDocker(t)
-	f.write("build.sh", gated("#4 [1/8] FROM base", "", 0))
+	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
 	// The first question of the daemon's version waits for the file answer; the others do not.
 	script := f.read("docker")
 	script = strings.Replace(script, "version)\n", "version)\n    if [ ! -f \"$dir/asked\" ]; then touch \"$dir/asked\"; while [ ! -f \"$dir/answer\" ]; do sleep 0.02; done; fi\n", 1)

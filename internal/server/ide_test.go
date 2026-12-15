@@ -46,6 +46,9 @@ type fakeIDE struct {
 	folders bool
 	// repainted counts the themes the IDEs were turned to.
 	repainted int
+	// removed are the courses whose containers were removed, which gives removeErr.
+	removed   []string
+	removeErr error
 }
 
 func (f *fakeIDE) Shows(dir bool) bool {
@@ -110,6 +113,16 @@ func (f *fakeIDE) Hold(id string) func() {
 		f.pages[id]--
 		f.mu.Unlock()
 	}
+}
+
+func (f *fakeIDE) Remove(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed = append(f.removed, id)
+	return f.removeErr
 }
 
 func (f *fakeIDE) Transport(string) http.RoundTripper {

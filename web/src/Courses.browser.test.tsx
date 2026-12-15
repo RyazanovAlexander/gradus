@@ -5,9 +5,10 @@
 // the comparison by snapshots, tools/screens/, holds the rest of it.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import type { ListedCourse } from './api';
+import type { DeleteCourse } from './CourseMenu';
 import { Courses, type ReadCourses } from './Courses';
 import css from './courses.css?raw';
 import { Frame } from './Frame';
@@ -131,7 +132,10 @@ describe('Courses in the browser', () => {
 
     it('edges each card in the light theme, and in the dark draws it with no edge seen, its icon where the mockup has it', async () => {
         renderList();
-        const cards = within(await screen.findByRole('list', { name: 'Курсы' })).getAllByRole('link');
+        // A card is its link and the menu of its actions.
+        const cards = within(await screen.findByRole('list', { name: 'Курсы' }))
+            .getAllByRole('link')
+            .map((link) => link.parentElement as HTMLElement);
         for (const card of cards) {
             const look = getComputedStyle(card);
             expect(look.borderTopWidth).toBe('1px');
@@ -151,6 +155,36 @@ describe('Courses in the browser', () => {
                 expect(look[`border${side}Width`]).toBe('1px');
             }
         }
+    });
+
+    it('has the menu of the course’s actions on every card, at its right, and drops the card of a course deleted', async () => {
+        const remove = vi.fn<DeleteCourse>(async () => {});
+        render(
+            <Frame screen={{ kind: 'courses' }}>
+                <Courses readCourses={async () => listed.slice(0, 2)} remove={remove} />
+            </Frame>,
+        );
+        const list = await screen.findByRole('list', { name: 'Курсы' });
+        for (const course of listed.slice(0, 2)) {
+            const button = within(list).getByRole('button', { name: `Действия с курсом «${course.name}»` });
+            const card = button.closest('.courses-card') as HTMLElement;
+            expect(card.getBoundingClientRect().right - button.getBoundingClientRect().right).toBe(14);
+        }
+
+        const first = listed[0] as ListedCourse;
+        await userEvent.click(within(list).getByRole('button', { name: `Действия с курсом «${first.name}»` }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+        expect(remove).toHaveBeenCalledWith(first.id);
+        await vi.waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+        expect(within(list).queryByText(first.name)).toBeNull();
+
+        // With the last gone, the list says what a course is.
+        const last = listed[1] as ListedCourse;
+        await userEvent.click(within(list).getByRole('button', { name: `Действия с курсом «${last.name}»` }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+        await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+        await screen.findByRole('heading', { level: 2, name: 'Курс — это разговор с тьютором и маршрут к вашей цели' });
     });
 
     it('leads by «Новый курс» to the start screen, where a request creates a course', async () => {

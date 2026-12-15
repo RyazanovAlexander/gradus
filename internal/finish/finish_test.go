@@ -50,7 +50,7 @@ func (c *course) call(name, input string, failed bool) int64 {
 
 // goal is a draft of the goal confirmed; it gives the seq of the draft's call.
 func (c *course) goal() int64 {
-	draft := c.call(widget.Goal, `{"subject":"Go","why":"собеседование","term":"месяц","finish":["гонки"]}`, false)
+	draft := c.call(widget.Goal, `{"subject":"Go","why":"писать конкурентный код","term":"месяц","finish":["гонки"]}`, false)
 	c.add(journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: draft})
 	return draft
 }

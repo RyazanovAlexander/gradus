@@ -1,10 +1,11 @@
 # The image of a course's container (DECISIONS.md, entry 35): code-server, the IDE of a lesson, with
-# the toolchain of the subject — Go, gopls, the Go extension, and gcc with libc6-dev for
+# the toolchain of the subject — Go, gopls, Delve, the Go extension, and gcc with libc6-dev for
 # `go test -race` —, built by gradus on the learner's machine, for the learner's uid, from this file
 # in the binary. Everything is pinned: the base by tag and digest, each download by its version and a
 # sha256, Debian's packages by exact versions from a snapshot of the archive, checked by apt's
 # signatures. A version is raised by hand, with its sums; Go and gopls are those of
-# .devcontainer/Dockerfile, and `just ci-lint` fails where they differ. docs/QUALITY.md, "Versions".
+# .devcontainer/Dockerfile, and `just ci-lint` fails where they differ; Delve is this file's alone.
+# docs/QUALITY.md, "Versions".
 #
 # One stage, so that BuildKit numbers its steps [k/N] in one run. Each step BuildKit numbers — FROM,
 # RUN, COPY — has a `# step: <name>` above it, the name the screen gives the step while the image
@@ -115,6 +116,21 @@ RUN set -eu; \
     export GOPATH="$build" GOCACHE="$build/cache" XDG_CONFIG_HOME="$build/config"; \
     GOBIN=/usr/local/bin go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"; \
     gopls version | grep -xF "golang.org/x/tools/gopls v${GOPLS_VERSION}"; \
+    go clean -cache -modcache; \
+    rm -rf "$build"
+
+# Delve, the debugger the Go extension runs as `dlv dap` for a profile of `launch` in code-server's
+# settings or a lens of a test, by `go install` at an exact version, which the Go checksum database
+# vouches for, with the Go above, as gopls is. It traces only the program it starts, a child of the
+# learner's uid, which needs no capability (DECISIONS.md, entry 35).
+ARG DELVE_VERSION=1.27.2
+# step: Delve 1.27.2
+# layer: tools
+RUN set -eu; \
+    build="$(mktemp -d)"; \
+    export GOPATH="$build" GOCACHE="$build/cache" XDG_CONFIG_HOME="$build/config"; \
+    GOBIN=/usr/local/bin go install "github.com/go-delve/delve/cmd/dlv@v${DELVE_VERSION}"; \
+    dlv version | grep -xF "Version: ${DELVE_VERSION}"; \
     go clean -cache -modcache; \
     rm -rf "$build"
 

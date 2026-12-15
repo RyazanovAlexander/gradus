@@ -14,6 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -103,7 +104,7 @@ func (c *longCourse) run(name string, output string) string {
 }
 
 func (c *longCourse) draft(subject string) int64 {
-	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Собеседование Staff", "term": "Три месяца",
+	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Писать конкурентный код", "term": "Три месяца",
 		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}}, "The draft is shown.")
 }
 
@@ -717,5 +718,42 @@ func TestShortResultKeepsTheRunsHeadWhateverItsCommand(t *testing.T) {
 	other := &provider.ToolResult{ID: "t1", Text: "Run run-1: go vet\nsomething"}
 	if got := shortResult(workspace.RunName, input, other); got != other {
 		t.Errorf("a result of another shape is %+v", got)
+	}
+}
+
+func TestThePageOfALessonIsLeftOutOfEveryCall(t *testing.T) {
+	entries := writeLongCourse(t, 1, true)
+	c := &longCourse{t: t, entries: entries, at: entries[len(entries)-1].At}
+	c.learner(course.TypeMessage, course.Message{Text: "Покажите, как горутины теряют инкремент"})
+	html := "<!doctype html><p>" + filler("Страница", 3000) + "</p>"
+	c.tool(pages.Name, map[string]string{"title": "Две горутины и счётчик", "html": html}, `The page is shown in the lesson in the folder "lessons/01": …`)
+	c.end()
+	req := longRequest(t, c.entries)
+	var input string
+	for _, turn := range req.Turns {
+		if turn.Tool != nil && turn.Tool.Name == pages.Name {
+			input = string(turn.Tool.Input)
+		}
+	}
+	want := `{"html":"` + leftOutText(len(html)) + `","title":"Две горутины и счётчик"}`
+	if input != want {
+		t.Errorf("show_page in the open lesson is given as %s, want %s", input, want)
+	}
+	if all := strings.Join(turnLines(req), "\n"); strings.Contains(all, "Страница —") || !strings.Contains(all, "Теория урока 01") {
+		t.Error("the page is given whole, or the lesson is not")
+	}
+	checkPairs(t, req)
+}
+
+func TestAnOlderVerdictOnATaskNamesIt(t *testing.T) {
+	at := time.Date(2026, 9, 2, 10, 31, 0, 0, time.UTC)
+	on := lesson.Given{Verdict: route.Verdict{Passed: true, Mark: route.Judged, At: at}, Task: 2}
+	if got := string(toldOn(on)); got != `{"passed":true,"mark":"judged","at":"2026-09-02 10:31 +00:00","task":2}` {
+		t.Errorf("a verdict on a task is told as %s", got)
+	}
+	// One on the lesson whole is told as the route tells it.
+	on.Task = 0
+	if got, want := string(toldOn(on)), string(on.Told()); got != want {
+		t.Errorf("a verdict on the lesson whole is told as %s, want %s", got, want)
 	}
 }

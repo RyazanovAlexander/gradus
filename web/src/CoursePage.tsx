@@ -9,6 +9,10 @@
 // link to the chat with the tutor under the goal leads back to the chat the course began in; the
 // goal is its why as it is; with no lesson open, the block of the lesson says that the tutor
 // chooses the next by the route, and the action that continues the lesson asks it for one.
+// Beside the course's name stands the menu of its actions, which deletes the course (entry 37), as on
+// its card of the list; the page then leaves for the list. The page holds no stream of the course,
+// which would hold its container: a course deleted elsewhere is found gone when the page reads it
+// again, as its window takes the focus back, and the page leaves for the list then too.
 //
 // At the finish (entry 34, draft/mockup/FinishHome.dc.html) no node is current — the open lesson's
 // is drawn by what is known of it —, the finish of the graph has a check, and under the graph the
@@ -24,6 +28,7 @@ import {
     askLesson,
     type Course,
     CourseNotFound,
+    deleteCourse,
     type Entry,
     getCourse,
     getRoute,
@@ -31,11 +36,12 @@ import {
     type Route,
     TutorBusy,
 } from './api';
+import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import { finishDate } from './finish';
 import { counts } from './graph';
 import { useText } from './i18n';
 import { BackIcon, CheckIcon, ForwardIcon } from './icons';
-import { chatPath, coursesPath, lessonPath, type Open, openPage } from './paths';
+import { chatPath, coursesPath, lessonPath, type Open, openPage, replacePage } from './paths';
 import { RouteSection } from './Route';
 import { Unproven } from './Widgets';
 import type { GoalInput } from './widget';
@@ -53,8 +59,6 @@ export type ReadRoute = (id: string) => Promise<Route>;
 /** Asks the tutor for the next lesson of the course with the id; by default of gradus's server. */
 export type AskLesson = (id: string) => Promise<Entry>;
 
-const replacePage: Open = (path) => window.location.replace(path);
-
 export function CoursePage({
     id,
     readCourse = getCourse,
@@ -62,6 +66,7 @@ export function CoursePage({
     open = replacePage,
     ask = askLesson,
     go = openPage,
+    remove = deleteCourse,
 }: {
     id: string;
     readCourse?: ReadCourse;
@@ -69,6 +74,7 @@ export function CoursePage({
     open?: Open;
     ask?: AskLesson;
     go?: Open;
+    remove?: DeleteCourse;
 }) {
     const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
@@ -95,6 +101,28 @@ export function CoursePage({
         };
     }, [id, readCourse, readRoute, open]);
 
+    // A course deleted elsewhere: the page, read again as its window takes the focus back, leaves for
+    // the list. Any other failure of that read keeps the page as it is.
+    const ready = state.kind === 'ready';
+    useEffect(() => {
+        if (!ready) {
+            return;
+        }
+        let current = true;
+        const again = () => {
+            readCourse(id).catch((error: unknown) => {
+                if (current && error instanceof CourseNotFound) {
+                    open(coursesPath);
+                }
+            });
+        };
+        window.addEventListener('focus', again);
+        return () => {
+            current = false;
+            window.removeEventListener('focus', again);
+        };
+    }, [id, ready, readCourse, open]);
+
     return (
         <main className="course">
             <div className="course-column">
@@ -105,7 +133,15 @@ export function CoursePage({
                     </a>
                     {state.kind === 'ready' && (
                         <>
-                            <h1 className="course-title">{state.course.name}</h1>
+                            <div className="course-title-row">
+                                <h1 className="course-title">{state.course.name}</h1>
+                                <CourseMenu
+                                    id={id}
+                                    name={state.course.name}
+                                    remove={remove}
+                                    deleted={() => open(coursesPath)}
+                                />
+                            </div>
                             {state.route.goal !== null && (
                                 <div className="course-goal">{t.course.goal(state.route.goal.why)}</div>
                             )}

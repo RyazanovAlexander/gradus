@@ -22,10 +22,40 @@
   "github.gitAuthentication": false,
   "security.workspace.trust.enabled": false,
   "task.allowAutomaticTasks": "off",
-  "go.alternateTools": { "gopls": "/usr/local/bin/gopls" },
+  "go.alternateTools": { "gopls": "/usr/local/bin/gopls", "dlv": "/usr/local/bin/dlv" },
   "go.toolsManagement.checkForUpdates": "off",
   "go.toolsManagement.autoUpdate": false,
   "go.survey.prompt": false,
   "go.useLanguageServer": true,
-  "go.showWelcome": false
+  "go.showWelcome": false,
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug tests",
+        "type": "go",
+        "request": "launch",
+        "mode": "test",
+        "program": "${fileDirname}",
+        "output": "/tmp/__debug_bin"
+      },
+      {
+        "name": "Debug tests (-race)",
+        "type": "go",
+        "request": "launch",
+        "mode": "test",
+        "program": "${fileDirname}",
+        "output": "/tmp/__debug_bin",
+        "buildFlags": "-race"
+      },
+      {
+        "name": "Debug program",
+        "type": "go",
+        "request": "launch",
+        "mode": "debug",
+        "program": "${fileDirname}",
+        "output": "/tmp/__debug_bin"
+      }
+    ]
+  }
 }

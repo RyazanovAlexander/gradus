@@ -21,6 +21,9 @@
 // share of the subscription is a line over the field, which the mockup has no place for (entry 27).
 // Once the course has a route, a link to the route in the header leads to the course's page, which
 // the chat opens by itself when the call that built the first route ends (entry 32).
+// At the header's end stands the menu of the course's actions, which deletes the course (entry 37), as
+// on its card of the list, for a course whose goal is not confirmed too, which opens its chat alone;
+// the chat leaves for the list once the course is deleted, from its menu or elsewhere.
 //
 // The card of a proposal of the finish (entry 34) counts and names the route as gradus gives it for
 // that card; its button for a learner not ready yet opens the field with the beginning of an
@@ -37,9 +40,11 @@ import {
     checkLesson,
     confirmFinish,
     confirmGoal,
+    deleteCourse,
     type Entry,
     getCourse,
     getRoute,
+    progressOf,
     type Route,
     ServerError,
     sendMessage,
@@ -48,10 +53,12 @@ import {
     type Watch,
     watchCourse,
 } from './api';
+import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import {
     advice,
     arranged,
     type Conversation,
+    currentTask,
     empty,
     endOf,
     finishedAt,
@@ -62,6 +69,7 @@ import {
     lessonOf,
     markOf,
     nameOf,
+    pageOf,
     proposalOf,
     quotaLine,
     reduce,
@@ -71,8 +79,9 @@ import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
 import { Markdown } from './Markdown';
-import { coursePath, type Open, openPage } from './paths';
-import { AnswerCard, FinishCard, GoalCard, LessonCard, VerdictCard } from './Widgets';
+import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import { WaitingDots } from './Waiting';
+import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
 /** The course as the screen has it: loading, read, not there, or not read. */
@@ -99,9 +108,10 @@ export type ReadRoute = (id: string) => Promise<Route>;
 
 /**
  * Hands in the solution of the lesson, by the seq of the call of start_lesson that opened it, or
- * skips it, in the course with the id; by default to gradus's server.
+ * skips it, in the course with the id — its current task, step, by its number from 1, none for a
+ * lesson of no steps (DECISIONS.md, entry 40); by default to gradus's server.
  */
-export type LessonAct = (id: string, lesson: number) => Promise<Entry>;
+export type LessonAct = (id: string, lesson: number, step?: number) => Promise<Entry>;
 
 /**
  * A text with nothing to send: blank, or only what the change of the goal opened the field with,
@@ -113,9 +123,11 @@ const blank = (text: string, amend: string) => text.trim() === '' || text.trim()
 
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is
- * there; `lost` once the stream is broken for good.
+ * there; `lost` once the stream is broken for good. Once the stream says that the course is deleted
+ * (DECISIONS.md, entry 37), or is broken for good and the course is found gone, `leave` takes the
+ * screen to the list of the courses.
  */
-export function useCourse(id: string, read: Read, watch: Watch) {
+export function useCourse(id: string, read: Read, watch: Watch, leave: Open) {
     const [state, setState] = useState<CourseState>({ kind: 'loading' });
     const [conversation, dispatch] = useReducer(reduce, empty);
     const [lost, setLost] = useState(false);
@@ -138,12 +150,23 @@ export function useCourse(id: string, read: Read, watch: Watch) {
             return;
         }
         return watch(id, (event) => {
+            if (event.kind === 'deleted') {
+                leave(coursesPath);
+                return;
+            }
             if (event.kind === 'closed') {
                 setLost(true);
+                // Broken for good, as for a course that is not there: one deleted while the stream was
+                // away, its event missed, leaves too.
+                read(id).catch((error: unknown) => {
+                    if (error instanceof CourseNotFound) {
+                        leave(coursesPath);
+                    }
+                });
             }
             dispatch(event);
         });
-    }, [id, ready, watch]);
+    }, [id, ready, read, watch, leave]);
 
     return { state, conversation, lost };
 }
@@ -192,6 +215,8 @@ export function Chat({
     check = checkLesson,
     skip = skipLesson,
     finish = confirmFinish,
+    leave = replacePage,
+    remove = deleteCourse,
 }: {
     id: string;
     read?: Read;
@@ -204,9 +229,11 @@ export function Chat({
     open?: Open;
     check?: LessonAct;
     skip?: LessonAct;
+    leave?: Open;
+    remove?: DeleteCourse;
 }) {
     const t = useText();
-    const { state, conversation, lost } = useCourse(id, read, watch);
+    const { state, conversation, lost } = useCourse(id, read, watch, leave);
     // Each refusal of the check or the skip of a lesson reads the route again: the lesson may have
     // been replaced or closed since.
     const [stale, setStale] = useState(0);
@@ -233,12 +260,21 @@ export function Chat({
 
     return (
         <div className="chat">
-            <header className={routed ? 'chat-head chat-head-routed' : 'chat-head'}>
+            <header className="chat-head">
                 <h1 className="chat-title">{title}</h1>
                 {routed && (
                     <a className="chat-route" href={coursePath(id)}>
                         {t.chat.route}
                     </a>
+                )}
+                {ready && (
+                    <CourseMenu
+                        id={id}
+                        name={title}
+                        answering={conversation.call !== null && conversation.call !== 0}
+                        remove={remove}
+                        deleted={() => leave(coursesPath)}
+                    />
                 )}
             </header>
             <ChatColumn
@@ -296,6 +332,7 @@ export function ChatColumn({
     leaves = null,
     waitsFor = null,
     onWaiting,
+    showPage,
     children,
 }: {
     id: string;
@@ -315,6 +352,7 @@ export function ChatColumn({
     leaves?: number | null;
     waitsFor?: number | null;
     onWaiting?: (waiting: boolean) => void;
+    showPage?: (seq: number) => void;
     children?: ReactNode;
 }) {
     const t = useText();
@@ -521,9 +559,10 @@ export function ChatColumn({
                 finish: () => finish(id, part.seq),
                 amend: begin(t.chat.amend),
                 notReady: begin(t.chat.notReady),
-                check: () => calling(() => check(id, part.seq)),
-                skip: () => calling(() => skip(id, part.seq)),
+                check: () => calling(() => check(id, part.seq, stepOf(route, part.seq))),
+                skip: () => calling(() => skip(id, part.seq, stepOf(route, part.seq))),
                 stale,
+                page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
             });
             return card === null ? [] : [card];
         });
@@ -565,7 +604,7 @@ export function ChatColumn({
             ) : (
                 writing === null &&
                 conversation.call !== null &&
-                conversation.call !== 0 && <p className="chat-note">{t.chat.writing}</p>
+                conversation.call !== 0 && <WaitingDots label={t.chat.writing} />
             )}
             {lost && (
                 <p role="alert" className="chat-note">
@@ -637,6 +676,11 @@ export function ChatColumn({
     );
 }
 
+/** The current task of the lesson opened by the call of start_lesson numbered seq, as the route says it: 0 for a lesson of no steps, or not the open one. */
+function stepOf(route: Route | null, seq: number): number {
+    return route?.lesson?.seq === seq ? (route.lesson.step ?? 0) : 0;
+}
+
 /** The card of the call of a tool numbered seq, or null while it is not shown or is no card. */
 function drawCard(
     conversation: Conversation,
@@ -653,6 +697,7 @@ function drawCard(
         check: () => Promise<Entry>;
         skip: () => Promise<Entry>;
         stale: () => void;
+        page: (lesson: number, latest: number) => PageOpen;
     },
 ) {
     const verdict = keptVerdict(conversation, seq);
@@ -672,12 +717,19 @@ function drawCard(
         const node = on.route?.nodes.find((each) => each.node === lesson.node);
         // A lesson passed or skipped is not open, though the route read before says it is.
         const end = endOf(conversation, seq);
+        const open = on.route?.lesson?.seq === seq && end === 'closed' ? on.route.lesson : null;
+        // Its tasks after the current one are hidden while it may be open (DECISIONS.md, entry 40): by
+        // the route's progress, or, while no route is read, by the conversation's, for the last lesson
+        // not ended.
+        const unread = on.route === null && end === 'closed' && conversation.lessons.at(-1) === seq;
+        const current = open !== null ? progressOf(open).current : unread ? currentTask(conversation, seq) : null;
         return (
             <LessonCard
                 key={seq}
                 lesson={lesson}
                 title={node?.title ?? lesson.title}
-                open={on.route?.lesson?.seq === seq && end === 'closed'}
+                open={open !== null}
+                current={current}
                 end={end}
                 last={on.last}
                 closed={on.closed}
@@ -688,6 +740,10 @@ function drawCard(
                 stale={on.stale}
             />
         );
+    }
+    const page = pageOf(conversation, seq);
+    if (page !== null) {
+        return <PageCard key={seq} title={page.title} open={on.page(page.lesson, page.latest)} />;
     }
     const proposal = proposalOf(conversation, seq);
     if (proposal !== null) {
@@ -726,4 +782,27 @@ function drawCard(
             amend={on.amend}
         />
     );
+}
+
+/**
+ * How the card of a page opens it (DECISIONS.md, entry 35, "by the page of a lesson"): the page
+ * numbered seq that stands for the card's now, the last of its title in its lesson. A page of the
+ * open lesson — or of a lesson the route, not read yet, may still hold open — on the lesson's screen,
+ * in its area, `show`, else the lesson's screen on it; a page of a lesson closed since, or one the page
+ * cannot tell, in a tab of its own, which gradus frames as the lesson does.
+ */
+function pageOpen(
+    id: string,
+    seq: number,
+    lesson: number,
+    route: Route | null,
+    conversation: Conversation,
+    show: ((seq: number) => void) | undefined,
+): PageOpen {
+    const open =
+        lesson !== 0 && (route === null || route.lesson?.seq === lesson) && endOf(conversation, lesson) === 'closed';
+    if (!open) {
+        return { href: pagePath(id, seq), newTab: true };
+    }
+    return show === undefined ? { href: lessonPagePath(id, seq), newTab: false } : { show: () => show(seq) };
 }

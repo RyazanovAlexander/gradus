@@ -35,9 +35,12 @@ entry 13 off; entry 34 holds the finish — proposed by the model, confirmed
 by the learner, blocked by no state of the nodes —, which decides entry 22.
 Entry 36, accepted on 2026-12-13, takes in entry 8 for the catalogue of
 kits: «Наборы» as a page that only shows the kits built into the binary,
-with no button of a kit. Still in
-question: entry 8, for the clone of a repository, and what deleting or
-archiving a course does to its journal (entries 12 and 28).
+with no button of a kit. Entry 37, accepted on 2026-12-14, decides what
+deleting a course does to its folder and its journal, and drops the
+archive. Entry 38, accepted on 2026-12-14, takes the prohibitions out of
+the teacher's prompt, which states facts, and lets the tutor write in the
+lesson's files. Entry 40, accepted on 2026-12-15, gives a lesson's tasks one at a
+time and checks each apart. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -79,6 +82,11 @@ model can do.
 **Consequence.** Code is responsible for state, safety and execution. The model
 is responsible for pedagogy.
 
+**Amended by entry 38** (2026-12-14): the teacher's prompt imposes no rules
+either. It states facts — the tools, what gradus does with them, what the
+learner sees, what the code holds —, with no prohibition and no rule of
+pedagogy.
+
 ## 4. LLM mistakes are tolerated — Accepted
 
 **Decision.** The LLM will make mistakes and that is acceptable. They will
@@ -112,7 +120,11 @@ in the results of `run`. The mark is gradus's: `executed` when the verdict
 names runs of the same call that ran in the sandbox in the lesson's folder,
 `judged` when it names none. Only a verdict «верно» reached by running makes
 a node «подтверждено делом».
-a node «подтверждено делом».
+
+**Amended by entry 38** (2026-12-14): the prompt line is a fact with its
+reason, not a rule: a reading of code misses what shows only while it runs,
+and a run of what shows a solution works misses what a run that would show
+it wrong finds.
 
 ## 7. LLM is called only on explicit triggers — Accepted
 
@@ -189,6 +201,9 @@ holds the tutor's prompt, is not built.
   where the learner stands, and what to ask, is the model's (entries 3 and
   29). A test holds that every tool the prompt names is one the model is
   given.
+  **Amended by entry 38**: the one way to answer a turn is said as the
+  fact that a card, a message or a ready reply sent starts the next call
+  at once, and nothing can be sent while it runs.
 - Rejected: **a folder on the learner's disk**, written from the binary on
   the first start and chosen by a flag `-teacher` — more code, and one
   learner has no need to edit it; **the prompt in `internal/tutor`**, as
@@ -532,7 +547,7 @@ nodes «со слов»: [draft/mockup/README.md](../draft/mockup/README.md), "W
 is open".
 
 **Suggested, not confirmed.** Proof first, with a skip replaced by a short
-check: for an interview a false "I know" costs more than ten minutes.
+check: for a goal with a date a false "I know" costs more than ten minutes.
 
 **Kept deferred by entry 32**, on 2026-12-08, when the route and the lesson
 were decided: no task of that work builds the finish. The projection keeps
@@ -935,6 +950,165 @@ Rejected:
 - **the theme in the browser's storage**, apart from the other settings:
   one file holds the settings of gradus (entry 27).
 
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson's
+theory: the tutor's diagrams.** The owner's remark: the tutor promised the
+theory in depth — why the authors of the language made a thing so, how it
+works inside, "in pictures" — and could draw nothing but diagrams of text,
+for a picture of the Markdown was not drawn and HTML was text; might the
+tutor draw as Claude's artifacts do. The tutor draws a simple picture as
+SVG within its text; a mechanism better shown in motion is to be a page of
+the lesson of its own, the owner's decision of the same day, whose shape is
+still to be decided ("Open questions" of DESIGN.md).
+
+- **A block of code in the language `svg`**, of any case, is the picture
+  it holds, drawn in the block's place wherever the tutor's Markdown is:
+  the chat, the cards, the theory and the task of a lesson. The teacher's
+  prompt says so, and how to draw: one whole SVG, a `viewBox`, a `<title>`
+  that names it, shapes, paths, markers and text.
+- **The browser draws it as an image**: an `<img>` of an address `data:`
+  the page makes of the block's text. A browser draws an image of SVG in
+  its secure mode — no script runs and nothing outside the picture is
+  loaded —, so the picture reaches neither the network nor gradus's page.
+  The policy of the page gains `img-src 'self' data:`. A picture by its
+  address, `![…](…)`, is still not drawn, and HTML is still text.
+- **A picture opened on its own**, in a tab of its own — the browser's
+  «Open image in new tab» —, is a document, not an image: what could act
+  there is taken out of the picture before its address is made — the
+  elements `script`, `foreignObject`, `iframe`, `object` and `embed`, every
+  attribute `on…`, an `href` not to an id of its own, and CSS that reaches
+  outside: a `url()` not to an id of its own, an `@import`, an escape. An
+  address `data:` opened so is of an opaque origin, never gradus's, where
+  an address `blob:` would be of gradus's origin, the page's own policy
+  its only guard, and that only in a browser that gives it to the blob.
+- **What is read first**: the block's text is read by the browser's
+  `DOMParser` as SVG; XML with no error whose root is an element `svg` is a
+  picture. An `svg` with no namespace, as HTML writes it inline, is given
+  SVG's on its root, and XLink's if it uses it, with which an image draws
+  it. Anything else is drawn as the block of code it is, so that the
+  model's mistake is seen, and so is a picture the browser cannot draw;
+  but while the message is written and the picture is not whole yet, a
+  line says that it is being drawn, in place of the code that grows. An
+  entity of HTML, `&nbsp;`, is no XML: the prompt asks for the character.
+- **Its size**: as wide as the text at most, its height by its own
+  proportions; one that sets no width in pixels of its own — none, a
+  percentage, `auto` — is as wide as the text. Its box has its
+  proportions, by its `viewBox`, before the image is drawn, so that the
+  text after it, and the end of the chat the learner follows, do not move.
+- **Its name**, for a reader of the screen, is its `<title>`, else a word
+  of the interface, «Схема».
+- **Its colours are the model's own**, the owner's decision: no palette of
+  gradus's is imposed. The prompt tells the model that the page may be dark
+  or light, and that a picture may have a ground of its own.
+- **The theory of a lesson** holds 32 KiB, not 16: a picture is 3 to 8 KiB
+  of text, and two or three with their words did not fit.
+
+Rejected:
+
+- **Claude's own artifacts**: a service of claude.ai — the lesson would
+  leave the learner's machine, gradus would need the learner's sign-in to
+  claude.ai, which it never handles, and Codex, an API and a local model
+  have none; an engine runs with gradus's tools alone (entry 27);
+- **diagrams of text only**, as before: the owner wants pictures;
+- **Mermaid**: a dependency of dozens of packages and hundreds of
+  kilobytes, which puts its SVG in by `innerHTML`, and draws only the kinds
+  of diagram it knows;
+- **SVG drawn as elements of React by gradus's own list** of elements and
+  attributes: a list of everything a picture may hold, to write and to
+  keep, where the browser's mode of an image gives the same with a short
+  list of what is taken out;
+- **an address `blob:`**, the first build: opened in a tab of its own, it
+  is a document of gradus's origin (above);
+- **a file `.svg` in the lesson's folder, shown in the IDE**: the picture
+  away from the theory, in another area of the lesson, and code-server
+  opens an SVG as text;
+- **a palette of gradus's**, the model naming colours the theme fills in:
+  the owner left the colours to the model.
+
+**Decided since by the owner, on 2026-12-14, by the same remark: the page of
+a lesson.** A mechanism better shown in motion — goroutines moving between
+the queues of the scheduler, a goroutine parked on a channel — is a page the
+tutor writes, as Claude's artifacts are: its own HTML, with its picture, its
+style and its script, in steps or in motion. A simple picture stays SVG in
+the text, above. The variants the owner saw:
+https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
+
+- **The tutor makes it by a tool of its own**, `show_page`, with a `title`
+  and the page's `html`, whole, at any moment of an open lesson — at its
+  opening, or on the learner's question in the chat. With no lesson open it
+  is refused. The page is the lesson's: its result names the lesson's
+  folder, which is that lesson's alone, as a verdict's does (entry 32). A
+  page sent again under the same title takes the earlier one's place; both
+  stay in the journal.
+- **Its bound is 64 KiB** of HTML, in bytes: a page of steps with its SVG
+  and its script is 8 to 25 KiB. In the context of the calls after it the
+  `html` is left out wherever the call is given, a mark of gradus's in its
+  place, as the theory of a shortened lesson (entry 33): the tutor sees the
+  title, and to change a page it sends the page again.
+- **Where the learner sees it**: an area of the lesson of its own (entry
+  35, "Decided since by the owner, on 2026-12-14, by the page of a
+  lesson"), and a card in the chat that opens it.
+- **gradus serves it at an address of its own**, `/pages/{id}/{seq}`, the
+  seq of the tool's call, only a call whose result did not fail, and only
+  to a frame, as the browser's `Sec-Fetch-Dest: iframe` says, with
+  headers of its own in place of the page's: `Content-Type: text/html`;
+  the policy `sandbox allow-scripts; default-src 'none'; script-src
+  'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src
+  data:; webrtc 'block'; frame-ancestors 'self'`; `Referrer-Policy:
+  no-referrer`. The policy's `sandbox` gives the document an opaque
+  origin, never gradus's, though it comes from gradus's port; its
+  `default-src 'none'` loads nothing and connects nowhere, the network or
+  gradus's API, and lets the page no frame of an address and no worker.
+  The page's script and style are its own, within it.
+- **The frame** in the lesson is an iframe of that address with
+  `sandbox="allow-scripts"` — no same origin, no popups, no forms, no
+  navigation of the page around it — and `referrerpolicy="no-referrer"`.
+  A frame sent elsewhere by its own script is held by the policy of
+  gradus's page, whose `default-src 'self'` is its `frame-src`: the frame
+  goes to no address of the network.
+- **Opened in a tab of its own** — the card of a page of a lesson closed
+  since —, the same address gives gradus's own frame of the page, a
+  document of a few lines whose policy, `default-src 'none'; frame-src
+  'self'`, holds the page's navigation to gradus's address, as the
+  lesson's does: the page itself at the top of a tab could send itself to
+  any address, which no policy of its own forbids. A browser that sends no
+  `Sec-Fetch-Dest` gets that frame too, and its frame, which asks with
+  `?framed`, the page.
+- **WebRTC** is the one way to the network the policy does not close in
+  Chromium: it does not know `webrtc 'block'` yet (Chromium 159 says
+  "Unrecognized Content-Security-Policy directive"), which is in the
+  policy for the day it does. Until then gradus puts a script of its own
+  at the head of the page, after its doctype if it has one — past a mark of
+  the order of bytes and comments —, that removes `RTCPeerConnection`,
+  `RTCDataChannel` and their kin before the page's own script runs.
+- **Its colours are the model's**, as a picture's: the frame has no ground
+  of gradus's, and the teacher's prompt says that the page sets its own.
+
+Rejected:
+
+- **the page in the theory, in its place**, a frame as wide as the text:
+  too narrow for motion, its height to be told by the page, and no page
+  made on a question in the chat;
+- **a card in the chat that opens the page over the lesson**: the window
+  hides the theory and the tasks, and the page has no place in the lesson;
+- **a field of `start_lesson`**: one page, made only as the lesson opens;
+- **a file of the lesson's folder**, written by `write_file`: no part of the
+  journal, and beside the learner's code, in the IDE and in what
+  «Проверить» hands in;
+- **an iframe of `srcdoc`, or of an address `data:`**: either document takes
+  the policy of gradus's page, which allows no script of the page's own, so
+  the page would not run; and allowing it there would allow it in gradus's
+  page.
+
+**Not covered, and known.** A page that makes a frame of its own with no
+address — `srcdoc` or `about:blank`, which no `frame-src` governs —
+finds WebRTC in that frame, which gradus's script never reached, and may
+send STUN to any host; the review of the task found it, and a probe in
+Chromium confirmed it. Nothing of the learner's is within the page's reach
+— no file, no API of gradus, no storage, no cookie —, so what such a page
+could send is its own; it is a page the learner's own model wrote, not
+another site's. Closed by `webrtc 'block'` once Chromium knows it: a
+frame the page makes takes its policy. run/DEBT.md keeps it.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
@@ -958,7 +1132,7 @@ first screen was chosen when its building was planned.
 - **A request is a subject and a goal**: what the learner wants to learn and
   why. The field asks for both, «Опишите, что и зачем хотите изучить». The
   example the owner gave: a course of concurrency in Go from the basics to an
-  advanced level, to pass an interview for Staff Golang.
+  advanced level.
 
 **Why.**
 
@@ -1185,7 +1359,8 @@ were drawn:**
   the bottom of the window, over the conversation, and the conversation
   followed to its end: the conversation is taller than the mockup's window,
   and gradus keeps its newest message and the field in sight, a style and a
-  step; «Отправить» muted while the field is empty. The widgets and the ready
+  step — gone on 2026-12-14, when the example's request was shortened and the
+  conversation came to fit the window —; «Отправить» muted while the field is empty. The widgets and the ready
   replies are no longer departures.
 
 **Decided since by the owner, on 2026-12-08, when the course's page was
@@ -1383,6 +1558,13 @@ are compared with `Kits.dc.html` and `Kit.dc.html`, with no departure; the
 page of a kit whose image is not built, which no board draws, against
 `Kit.dc.html` with its chip drawn in the words of the mockup's README
 ([draft/mockup/README.md](../draft/mockup/README.md), "«Наборы»").
+
+**Ended since, on 2026-12-14, by Delve in the image (entry 35, "The IDE
+ready to debug")**: gradus's Dockerfile has nine steps, as the boards of
+the build draw, so the departure of the eight steps is gone. The board of
+the build fills its bar by three ninths, not by 33 %, as gradus does; the
+step names the Go of gradus's Dockerfile, 1.27.5, the one departure left of
+the build.
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
@@ -1946,7 +2128,8 @@ a route opens its page, wherever it is opened from.
 
 **Not decided here.** What the request is when «Что и зачем хотите изучить?» of the
 dialog, which the mockup marks optional, is left empty. What «В архив» and
-«Удалить» do to a course's folder. The way from a course's page back to its
+«Удалить» do to a course's folder: decided by entry 37, on 2026-12-14 — «Удалить»
+erases it whole, and there is no archive. The way from a course's page back to its
 chat. The button «Новый
 курс на этом наборе» of «Наборы». The graph as a projection of the model's operations: entry 12
 held it, Proposed; entry 32 accepts it.
@@ -2296,7 +2479,8 @@ written into the journal later without a change of the format.
 - **Appending.** The journal is made only where there is none, so a second
   creation never cuts it short; an entry is written at its end in one write
   and on the disk before gradus goes on. Nothing in gradus can rewrite or
-  delete an entry.
+  delete an entry. Deleting a course, its folder whole with its journal, is
+  the end of the course, not an edit of its journal (entry 37).
 - **Reading is strict.** A line that is not a whole entry, numbered next,
   of a known author, fails the read with its number: what follows it could
   not be trusted to be what happened.
@@ -2963,7 +3147,8 @@ built:**
   of one name, with no `/` — a rule of naming the model need not keep.
 - **The bounds of `start_lesson`**: `node` of 40 characters at most, as a
   key; `title` of 120; `dir` of 200; `theory` and `task` of 16 KiB each, as
-  a message of the chat. Each is required and not blank.
+  a message of the chat — `theory` of 32 KiB since 2026-12-14, for its
+  pictures of SVG (entry 24). Each is required and not blank.
 - **«Продолжить урок» with no lesson open** is
   `POST /api/courses/{id}/lesson` with the body `{}` — JSON, as every
   request that changes something is, so that a page of another site cannot
@@ -3014,9 +3199,10 @@ built:**
 - **«Продолжить урок»** on the course's page: with a lesson open, a link to
   its screen; with none, it asks for one, `POST /api/courses/{id}/lesson`,
   and opens the screen, which says «Тьютор готовит урок…» while a call runs
-  and fills in once the tutor's `start_lesson` is shown; a call that ends with
-  no lesson leaves «Урок не открыт» and «Продолжить урок» there. A refusal
-  reads the route again: a lesson opened since is opened.
+  — drawn since entry 39 as the lesson's skeleton, the words a screen
+  reader's — and fills in once the tutor's `start_lesson` is shown; a call
+  that ends with no lesson leaves «Урок не открыт» and «Продолжить урок»
+  there. A refusal reads the route again: a lesson opened since is opened.
 - **The block of the lesson** on the course's page: with a lesson open, the
   mockup's «Вы остановились на уроке», the title of its node and «Задача в
   работе: …», the line of its task; between lessons — the lesson closed by a
@@ -3104,10 +3290,11 @@ screen was built:**
 - **«Проверить» and «Пропустить»** in the card of the open lesson are the
   requests above, with the seq of the lesson; both are closed while a call
   runs. From «Проверить» until the call it started ends, the card says
-  «Тьютор проверяет решение…». Neither is drawn as the learner's message,
-  as «Продолжить урок» is not. A refusal, `409`, says why under the card —
-  the tutor still answers, the lesson is closed or its folder cannot be
-  read — and the route is read again.
+  «Тьютор проверяет решение…» — drawn since entry 39 as a ring in
+  «Проверить» and a bar under it, the words a screen reader's. Neither is
+  drawn as the learner's message, as «Продолжить урок» is not. A refusal,
+  `409`, says why under the card — the tutor still answers, the lesson is
+  closed or its folder cannot be read — and the route is read again.
 - **The verdict** is a card of its own in the chat, after the tutor's words
   of its call, up to the next card: «Вердикт · проверено запуском» or
   «Вердикт · на глаз», «Верно» or «Неверно» large — amber `#F2B866`, the
@@ -3183,6 +3370,16 @@ and the lesson was written:**
   node «подтверждено делом». The model put a test of its own into a file of
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
   alone. The line under a card stays: the debt of the plan.
+
+**Amended by entry 38** (2026-12-14): the lines of the prompt above are
+facts now, no rule among them. The one way to answer a turn is the fact
+that a card, a message or a ready reply sent starts the next call at once,
+and nothing can be sent while it runs; the whole route in one change, the
+fact that the chat opens the course's page when the call that gave the
+route its first nodes ends; running what would show the solution wrong, the
+fact of what a run of what shows it works misses. «Nothing written over the
+learner's files» is gone: the tutor writes in the lesson's folder whatever
+it judges, and «Проверить» hands in the folder with it.
 
 **Amended by entry 34**, on 2026-12-09. Once a goal is confirmed the model
 has `propose_finish` too, besides the tools of the route and the lesson;
@@ -3325,7 +3522,8 @@ chat: the steps of a task.** The owner's words: «сами выполненны�
 
 - `start_lesson` takes `steps` too, **optional**: the steps of the task in
   their order, each a thing the learner does, 1 to 12 texts of 2000
-  characters at most, drawn by their Markdown.
+  characters at most, drawn by their Markdown. Entry 40 raised the limit
+  to 8000 (2026-12-15, "the description of each task on its step").
 - `give_verdict` takes `steps` too, **optional**: for a lesson opened with
   steps, a boolean a step, in their order, whether the solution shows it
   done. gradus checks the number alone: a verdict that marks steps of a
@@ -3346,6 +3544,19 @@ Rejected: **the learner's own ticks**, and **a learner's and a tutor's mark
 on each step**: a step done is a step the tutor's check confirms;
 **`steps` required**: the journals of the courses begun would lose their
 lessons.
+
+**Amended by entry 40** (2026-12-15): the steps are the lesson's tasks,
+given one at a time. «Проверить», the verdict and «Пропустить» are on the
+current task; `give_verdict` no longer takes `steps`, whose earlier verdicts
+are read on the lesson whole; a lesson closes on its last task, and gives
+its node a verdict by all its tasks.
+
+**Decided since by the owner, on 2026-12-14, by the page of a lesson**
+(entry 24, "Decided since by the owner, on 2026-12-14, by the same remark:
+the page of a lesson"): the lesson's tools gain `show_page`, the page of the
+open lesson, offered with `give_verdict` once the goal is confirmed and
+refused, as it is, with no lesson open. Its result names the lesson's
+folder, and the projection ties the page to that lesson by it.
 
 ## 33. The context of a long course and the date of a node — Accepted
 
@@ -3600,6 +3811,12 @@ whose calls of tools are not given, is still seen; an older lesson's
 `finish.confirmed` is not given, as a lesson asked for is not: gradus's turn
 says it.
 
+**Amended on 2026-12-14, by the page of a lesson** (entry 24): the `html` of
+`show_page` is left out of every call of it the context gives, of the
+current lesson too, its title kept, a mark of gradus's with the bytes it
+held in its place: a page is up to 64 KiB, which the model wrote and need
+not read again; to change it, it sends it again.
+
 ## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
 
 Decided by the owner on 2026-12-09, before the finish was built, from the
@@ -3612,7 +3829,7 @@ learner sees, and what becomes of the course after. It decides entry 22 and
 what entries 29 and 32 left open of the finish.
 
 The example the options were weighed on: the owner's course, concurrency in
-Go for an interview for Staff, a route of twelve nodes. Near its end eight
+Go, a route of twelve nodes. Near its end eight
 are «подтверждено делом»; «Проектирование под ограничения» is «проверено на
 глаз», a task of design with nothing to run; «Каналы и select» and
 «sync.Cond» are «со слов», the learner said "I know this"; one large topic
@@ -3700,8 +3917,8 @@ was never split.
     where the learner is now matters more than what was reached.
 - **After the finish the course stays open.** The finish is a fact of the
   journal, not a lock: the chat, the lessons, «Проверить» and the changes of
-  the route go on as before, and what comes next — revising before the
-  interview, going deeper — is the model's with the learner. A new goal is
+  the route go on as before, and what comes next — revising, going
+  deeper — is the model's with the learner. A new goal is
   a `draft_goal` confirmed, which calls the model to change the route for
   it (entry 32) — extend it, or build its new part anew, as the model
   judges —: no key is given again and the verdicts stand. The course's
@@ -3717,7 +3934,7 @@ was never split.
   (entry 3, `AGENTS.md`). Proof first in code would never let the example
   finish — the task of design has nothing to run, the large topic is never
   proven — nor any subject where nothing runs. The model reads the goal:
-  for an interview a false "I know" costs more than ten minutes, for a
+  for a goal with a date a false "I know" costs more than ten minutes, for a
   learner short of time the order may be the other.
 - The states shown at the finish: the product's value is proof instead of a
   feeling (`draft/mockup/README.md`, "What the owner decided"). A finish
@@ -3737,7 +3954,7 @@ was never split.
   type of the model's (entry 32).
 - No call on the confirmation: the same reason as entry 29 gave for the goal
   confirmed while there was no route.
-- The course open after: an interview is prepared up to its day, and a
+- The course open after: a goal with a date is worked on up to its day, and a
   course with its history, its verdicts and its folders is worth more to a
   next goal than a new course from nothing. Entry 32 already lets a later
   goal be confirmed and the route be changed for it.
@@ -3775,8 +3992,9 @@ comes after:
   `internal/lesson`: the tool needs the route, which `internal/widget` cannot
   import. It holds the tool, the entry `finish.confirmed` and the projection.
 - **The bounds of `propose_finish`**: `summary` alone, required, not blank, of
-  16384 characters at most, as the theory and the task of a lesson and a
-  message of the chat are; an object closed to other properties.
+  16384 characters at most, as the task of a lesson and a message of the
+  chat are, and the theory was until it held pictures (entry 24); an object
+  closed to other properties.
 - **The latest proposal** is the latest shown by the order of the calls of
   the tool, not of their results: a card stands where its call is, and the
   order of the results of one call of the model is the provider's.
@@ -3839,7 +4057,7 @@ epic; each may be overturned:
   ready; «Изменить в цели: » alone still may not. «Отправить» is amber then,
   as the board draws it.
 - **The heading of the page's card of the finish** is the goal's «зачем» as
-  it is: the board's «Готов к собеседованию на Staff» has no field of the
+  it is: the board's «Пишу конкурентный код на Go уверенно» has no field of the
   goal behind it. Rejected: a field of the finish in `draft_goal` — a change
   of the model's contract for one line —, and a heading of gradus's own.
 - **The last line of that card** says nothing of what the goal was for:
@@ -3903,6 +4121,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
     sha256, installed from the file into a folder of the image that is
     read-only at run time;
   - gopls v0.24.0 by `go install` at that exact version;
+  - Delve v1.27.2, the debugger, by `go install` at that exact version,
+    since 2026-12-14 ("The IDE ready to debug" below);
   - **`gcc` and `libc6-dev` from Debian**, which `go test -race` needs —
     cgo and a C compiler —, by exact versions through
     `snapshot.debian.org` at a fixed time, checked by apt's signatures —
@@ -3937,7 +4157,9 @@ the IDE and its states (below, "What the lesson's screen chose, on
   one gradus's since 2026-12-14, "The theme of the IDE" below —; for the Go extension,
   `go.alternateTools.gopls` at the image's gopls, its checks and updates of
   tools off, its survey and its welcome page (`go.showWelcome`) off, and no
-  key of gopls's vulncheck, whose default is off. code-server reads a
+  key of gopls's vulncheck, whose default is off; since 2026-12-14,
+  `go.alternateTools.dlv` at the image's Delve and the profiles of launch
+  and debug, `launch` ("The IDE ready to debug" below). code-server reads a
   configuration file of the image, read-only, so that it writes none.
 - **The model's commands run in the same container**, and **the container
   is their boundary**: `run`, `go test` among it, through gradus, with the
@@ -4015,14 +4237,14 @@ the IDE and its states (below, "What the lesson's screen chose, on
   `production.cloudfront.docker.com` for the base; `go.dev` and
   `dl.google.com` for Go; `open-vsx.org` and `openvsx.eclipsecontent.org`
   for `golang.Go`; `proxy.golang.org`, `storage.googleapis.com` and
-  `sum.golang.org` for gopls; `snapshot.debian.org` for `gcc` and
+  `sum.golang.org` for gopls and Delve; `snapshot.debian.org` for `gcc` and
   `libc6-dev`. While a course works its container has no network.
 - **The dependencies are accepted**: the image `codercom/code-server`
   4.149.1 (MIT), Go's archive, `golang.Go` 0.58.0 (MIT), gopls v0.24.0
-  (BSD-3-Clause), Debian's `gcc` (GPL-3.0-or-later, with the GCC Runtime
-  Library Exception) and `libc6-dev` (LGPL-2.1-or-later), which stay in the
-  image and are linked into nothing of gradus's, and Docker on the
-  learner's machine.
+  (BSD-3-Clause), Delve v1.27.2 (MIT), Debian's `gcc` (GPL-3.0-or-later,
+  with the GCC Runtime Library Exception) and `libc6-dev`
+  (LGPL-2.1-or-later), which stay in the image and are linked into nothing
+  of gradus's, and Docker on the learner's machine.
 - **The dev container runs Docker in Docker**, a daemon of its own in a
   privileged container, so that the container of a course is built and
   tested where gradus is developed. Entry 31 rejected Docker in Docker for
@@ -4365,9 +4587,9 @@ each `docker exec` — and whose writes give the names of the DNS queries.
   to check it.
 - Access to Docker's socket is root on the machine: gradus asks the learner
   to be in Docker's group, as any user of Docker is.
-- A version of code-server, of Go, of the extension, of gopls or of the
-  snapshot of Debian is raised by hand, with its sums; `libc6-dev` must
-  stay the version of the base's `libc6`.
+- A version of code-server, of Go, of the extension, of gopls, of Delve or
+  of the snapshot of Debian is raised by hand, with its sums; `libc6-dev`
+  must stay the version of the base's `libc6`.
 - **The privileged dev container is root on the host.** Its user has
   `sudo` without a password, and a privileged container gives root all of
   the host: anything that runs in it — an agent, an npm package the checks
@@ -4768,6 +4990,9 @@ The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
   the tutor's turns that came while it was out of sight.
 - **«Проверить» is in the tasks alone**: with the panel hidden, the learner
   opens it by «Задачи».
+- Amended by entry 40 (2026-12-15): the tab of the tasks shows the lesson's tasks one
+  at a time — those done or skipped and the current one, then «Ещё N
+  задач» —, and «Задача k из n» in place of «N из M шагов».
 - The page opens on the IDE and the tasks; what is chosen is not kept. The
   separator sets the panel's width, as it set the chat's, 420 px at rest.
 - With no lesson open, the main area says so as before, «Урок» and «IDE»
@@ -4898,6 +5123,99 @@ workbench following the browser's colour scheme**,
 `window.autoDetectColorScheme`, which an iframe takes from its page only in
 some browsers.
 
+**Decided since by the owner, on 2026-12-14, by the page of a lesson**
+(entry 24, "Decided since by the owner, on 2026-12-14, by the same remark:
+the page of a lesson"). The main area has a third view, the lesson's page.
+The variants the owner saw: https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
+
+- **The menu**: the group that chooses the main area is «Урок», «Страница»
+  and «IDE». «Страница» is muted while the open lesson has no page.
+- **The area** is the page's frame, edge to edge, under a line of its own:
+  the page's title and, with more than one page in the lesson, the choice
+  of the page by its title, the last one made chosen when it comes. The IDE
+  stays loaded, hidden, while the page is shown, as it is while the lesson
+  is.
+- **The card in the chat**, «Страница урока», names the page and opens it:
+  on the lesson's screen, in this area; from the course's chat, the lesson's
+  screen on this page; a page of a lesson closed since, in a tab of its
+  own, in gradus's frame of it (entry 24). A card of a page sent again
+  since under its title opens the page that took its place.
+- The page opens on the IDE, as before: a page that comes while the
+  learner works in the IDE does not take the area from them; its card says
+  that it came.
+
+Rejected, from the same variants: **the page in the theory** and **a window
+over the lesson** (entry 24).
+
+**Decided since by the owner, on 2026-12-14, by a remark on the lesson: the
+IDE ready to debug.** The owner's remark: in the lesson's IDE «Run and
+Debug» was empty but for «create a launch.json file», and the Go extension
+said at a debug that «The `dlv` command is not available» and offered to
+install `dlv@latest`. The IDE is to open ready: the debugger in the image,
+its profiles given, what the extension asks for by itself installed. The
+variants the owner saw: https://claude.ai/artifact/VxKnFQAX3NdFGdDmQWsLQ8.
+
+- **Delve v1.27.2 in the image**, a step of its own on the layer of the
+  tools after gopls, built as gopls is: `go install` at the exact version,
+  which the Go checksum database vouches for, with the image's Go and
+  `GOTOOLCHAIN=local`, its caches removed in the same step. The extension
+  finds it by `go.alternateTools.dlv`, as it finds gopls. The dev container
+  has no Delve, so there is no version of its own to match.
+- **No other tool and no other extension.** golang.Go 0.58.0, read in its
+  code, asks by itself only for gopls, at each activation, and for `dlv`,
+  at a debug: `go.lintTool` is unset by default, so staticcheck is not
+  asked for. gotests, impl and gomodifytags serve only their commands of
+  generating code, which gopls's own actions mostly cover; goplay sends the
+  code to play.golang.org, and the container has no network. The adapter of
+  debugging, the lenses «debug test» and the explorer of tests are
+  golang.Go's own.
+- **The profiles live in code-server's user settings**, the key `launch` of
+  the image's `settings.json`, which the start script copies at each start:
+  «Run and Debug» offers them in every course and lesson, and nothing is
+  written into `workspace/`. The theme of the IDE replaces one line of the
+  settings and keeps them. Three profiles, each of the package of the file
+  open in the editor, `${fileDirname}`, named in English as code-server is:
+  «Debug tests», `mode: test`; «Debug tests (-race)», the same with
+  `buildFlags: -race`, since a course on concurrency is the subject; and
+  «Debug program», `mode: debug`, for a lesson with a `main`. Each builds
+  the program into the container's `/tmp`, `output: /tmp/__debug_bin`, not
+  into the lesson's folder, where Delve's default would leave a binary of
+  megabytes behind a session cut short — the container stopped, the page
+  closed —, the probe on the stand saw it so, and «Проверить» would hand
+  it in. With no Go file open the profile says that it finds no package.
+- **The boundary does not change.** Delve traces only the program it
+  starts, a child of the learner's uid, which Linux allows with no
+  capability under Yama's `ptrace_scope` 1. The probe of 2026-12-14, in the
+  dev container (Linux 7.2, Docker 29.10.1), with the course's container's
+  switches — `--cap-drop ALL`, `no-new-privileges`, a read-only root,
+  `--network none`, Docker's default seccomp; `CapEff` 0, `NoNewPrivs` 1 —:
+  `dlv test` stopped at a breakpoint in a goroutine and showed its
+  variables, its stack and the goroutines, with `-race` too; `dlv dap`
+  listened on the container's loopback; in code-server in a browser a
+  profile of the user settings was offered at once, F5 stopped at the
+  breakpoint, and no notification came. `ci-image` holds it: `dlv test`
+  stops at a breakpoint, with and without `-race`, in the container gradus
+  starts.
+- **What it costs.** The build fetches Delve's modules from the hosts it
+  fetches gopls's from, `proxy.golang.org` and `sum.golang.org` by the
+  proxy's log, about 16 MB in 19 modules, about 10 seconds; the image grows
+  by 24 MB on disk, 2.37 GB in all. Its files change, so its tag does, and
+  each learner builds it again (above, the image built on the learner's
+  action).
+
+Rejected: **a `.vscode/launch.json` gradus writes when a lesson opens**,
+which could point at the lesson's folder rather than the open file's, but
+is a file of gradus's in the learner's tree, which the learner may change
+and gradus would write over, and configures the IDE by a file of the
+workspace, which this entry keeps the model out of; **the lenses «debug
+test» alone**, with «Run and Debug» left empty, as the remark found it;
+**gotests, impl and gomodifytags**, three more steps and versions for
+commands a course on concurrency hardly needs; **staticcheck's checks in
+gopls**, `ui.diagnostic.staticcheck`, which is a choice of what the learner
+is shown, not of being ready to debug; **other extensions**, each a
+`.vsix` with its version, its sum, its licence and its hosts, with nothing
+that golang.Go lacks for debugging.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -4944,9 +5262,9 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   interface's, in Russian. It holds no version and no list of programs or
   commands.
 - **The versions have one source, the names of the Dockerfile's steps**,
-  `image.StepNames()`: those of code-server, Go, gopls and the Go extension
-  hold their versions. The card of a build shows the same names, and the
-  tests of `internal/image` hold the version a name gives to the one its
+  `image.StepNames()`: those of code-server, Go, gopls, Delve and the Go
+  extension hold their versions. The card of a build shows the same names,
+  and the tests of `internal/image` hold the version a name gives to the one its
   step installs ([QUALITY.md](QUALITY.md), "Versions"): a version raised
   without its name fails them. The step of `gcc` and `libc6-dev`, which
   `go test -race` needs, names no version yet: when the kit's API is built
@@ -5162,3 +5480,424 @@ registry of kits and how the model chooses one
 which stays open); a dev container as the format of a kit's environment —
 it stays a Dockerfile in the binary (entry 35); a build of the image from
 the kit's page. The words and the look of the two pages are the boards'.
+
+## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
+
+Decided by the owner on 2026-12-14: a course stayed in «Мои курсы» for
+good, and its folder could be removed only by hand. The owner decided that
+the action erases the course's folder whole and that «В архив» of the
+mockup is not built; how it acts while the tutor answers, where it stands
+and how it asks, the owner chose the same day from the options of the plan.
+It decides what entry 28 left open and closes
+[draft/mockup/README.md](../draft/mockup/README.md), "What is open", 3.
+
+**Decision.**
+
+- **«Удалить» erases the course's folder from the disk, whole**: its
+  `state/` with the journal, and its `workspace/` with the code of its
+  lessons. Nothing is moved, copied or kept, and it cannot be undone.
+- **It asks first**, in a dialog over the dimmed page, drawn after the
+  dialog «Новый курс» of the mockup: the course's name, that it is erased
+  from the disk whole — the conversation with the tutor, the route and the
+  code of the lessons — and cannot be brought back; while the tutor
+  answers, that the answer is interrupted. «Отмена», the cross and Escape
+  touch nothing; «Удалить» is filled with the colour of «Удалить» of the
+  mockup's "The look".
+- **Where.** A button «…» on every course's card on «Мои курсы», shown
+  always, as the board draws it on the pinned card; the same button beside
+  the course's name on its page and in the head of its chat. Its menu has
+  one item, «Удалить». A course whose goal is not confirmed opens its chat
+  alone (entry 28), and is deleted there too.
+- **While a call of the model runs** — the tutor answers, checks a lesson
+  after «Проверить», or runs a command in the container, which the model
+  does only within a call —, the deletion interrupts it: the call is
+  cancelled, and gradus waits for its end and writes nothing of it.
+- **What gradus does, in order**: from the start of the deletion, it
+  refuses what would write into the course — a message, an answer, an
+  action — as it refuses a course that is not there; it interrupts the call
+  under way; it removes the course's container, whatever pages of the
+  course are open, and starts none for it again — a page or a command that
+  asked before the deletion does not raise it on a folder being erased —;
+  then it erases the folder, that course's alone, inside the folder of
+  courses, the id checked by its shape (entry 30): `workspace/` first and
+  the journal last. The Docker volume of the toolchain's cache, which every
+  course shares, stays (entry 35). The server's request is `DELETE
+  /api/courses/{id}`: 204, or 404 for a course that is not there; it goes
+  on to its end if the page that asked is closed meanwhile.
+- **A deletion that fails.** One whose container was not removed gives the
+  course back as it was: nothing is erased yet. One whose erasure failed
+  leaves the course refused, since part of it may be gone, most likely
+  still listed with its journal; the dialog says that it failed, and the
+  deletion may be asked again.
+- **The pages.** The page the deletion was asked from goes to «Мои
+  курсы», and on «Мои курсы» the card goes. The course's stream says the
+  course is deleted, and its chat and its lesson, open elsewhere, go to
+  «Мои курсы» — one whose stream was away then, once its stream is refused
+  and the course found gone —; the course's page, which holds no stream
+  — a stream holds the course's container —, goes there once it reads the
+  course again, as its window comes back into focus.
+- **The journal is still append-only.** That rule is about the entries of
+  a course that is: none is rewritten or deleted while the course lives.
+  Deleting the course is its end; its journal goes with its folder, whole,
+  and no journal that stays loses an entry.
+
+**Why.**
+
+- Erasing is what the learner asks for: the course is theirs, on their
+  machine, and its folder takes room that a hidden or moved folder would
+  still take. The dialog is the step back that the action itself does not
+  have.
+- Interrupting rather than refusing or waiting: the learner has confirmed
+  the deletion, and the answer of a call has nowhere to go once its course
+  is erased; a check of a lesson may run for minutes.
+- The container goes before the folder: it has `workspace/` mounted, and a
+  command in it would write into a folder being erased.
+- The button shown always: a menu that appears on hover is hidden on a
+  touch screen and harder to reach from the keyboard, and the board draws
+  it shown.
+
+**Rejected.**
+
+- **A bin of gradus's own**, the folder moved there: the disk is not
+  freed, and the course comes back only by hand.
+- **«В архив», an archive in place of deletion**, the course hidden from
+  the list and its folder kept: the owner closed the question without an
+  archive.
+- **Refusing the deletion while a call runs**, as a message is refused,
+  **or waiting for the call to end**: see "Why".
+- **Deleting from «Мои курсы» alone**: a course whose goal is not
+  confirmed has only its chat, where a wrong start is seen.
+- **The button «…» shown on hover**: see "Why".
+- **The mockup's menu of five items** — «Открыть в новой вкладке»,
+  «Открепить», «Настройки», «В архив», «Удалить»: the pinning, the
+  settings of a course and the archive are not built, and a new tab is the
+  browser's.
+- **A stream held by the course's page**, so that it left at once on a
+  deletion elsewhere: the stream holds the course's container, which the
+  page of a course does not need.
+
+## 38. The teacher's prompt states facts, and the tutor works in the lesson's files as the learner asks — Accepted
+
+Decided by the owner on 2026-12-14, by a remark on the stand: in the chat
+of a lesson the owner asked the tutor to write a function of the task for
+them, and waited for it in the file, in the IDE. The tutor refused — it
+writes nothing in the learner's folder — and gave the code in the chat,
+twice: `teacher/route.md` said «Write nothing over the learner's files».
+The owner decided that the prohibition goes, and not for a rule «only when
+the learner asks»: a prompt should restrict the model as little as it can,
+since prohibitions make it work worse. So the whole prompt of the teacher
+was gone through, and every prohibition and rule of pedagogy in it taken
+out or written as a fact. It extends entry 3 from code to the prompt, and
+amends principle 2 of [DESIGN.md](DESIGN.md).
+
+**Decision.**
+
+- **The prompt states facts**: what tools the tutor has and what gradus
+  does with them, what the learner sees and does, what the code holds.
+  What to teach, how to verify, what to do on the learner's request is the
+  model's, as entries 3 and 5 hold for code. `teacher/prompt.md`,
+  `route.md` and `go.md` hold no «do not», «don't», «never», «must not»,
+  «should not», «avoid» or «write nothing»; a test holds it. A behaviour
+  of the model to change is changed by a fact it lacks, not by a
+  prohibition.
+- **What the code holds stays in the code, not in the prompt**: the
+  boundary of the writes and of the commands (entry 35) — `write_file` in
+  the open lesson's folder alone, no setting of the IDE, the allowlist,
+  the container with no network —, the limits of a call (entry 27), the
+  bounds of the tools' inputs. The prompt says them as facts, as it did.
+- **The tutor writes in the lesson's folder whatever it judges**, the
+  learner's files among them: `write_file` writes a file of the open
+  lesson's folder whole, whoever wrote it before. Its description says «a
+  file in the open lesson's folder», not «a file of the task».
+- **The facts added**, each found on the stand:
+  - every text the tutor writes in a call reaches the learner, not only
+    the last, so words written again after a call of a tool are read twice
+    (with the line «repeat nothing you said» gone, the tutor wrote its
+    whole turn again after `offer_replies` in each of three calls; with
+    the fact, not once in the next probe);
+  - a card, a message or a ready reply sent starts the next call at once,
+    and nothing can be sent while a call runs (with «one way to answer at
+    most» gone, the tutor showed two cards in a turn: the second was
+    refused, 409, while the call on the first ran; with the fact, one card
+    a turn again);
+  - the IDE saves the learner's edits about a second after they type
+    them, where `read_file` reads them, and shows a file it has open anew
+    as it is written, once the learner's edits in it are saved: code-server,
+    as VS Code for the Web, has `files.autoSave` at `afterDelay` by
+    default, and on the stand an open file the tutor wrote was shown anew
+    with no action of the learner's; a file with edits not saved yet, in
+    that second, keeps them, as VS Code keeps an editor's edits over a
+    change on the disk;
+  - `write_file` replaces what the file holds when it writes, edits the
+    learner saved after the tutor read it among them;
+  - a block of code with no language is guessed — Go, the shell, or none
+    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain;
+  - code in a line of the tutor's words whose whole text is a path of the
+    lesson's folder is a link on the lesson's screen that shows the file
+    in the IDE (entry 35);
+  - «Проверить» hands in the folder with whatever the tutor wrote in it,
+    and gradus does not tell who wrote a file.
+- **The mark of the node does not change**: a verdict that the solution is
+  right, reached by running, makes it «подтверждено делом» (entry 32),
+  whoever wrote the files. Whether to give one on a solution the tutor
+  wrote is the model's: it sees its own calls of `write_file`. On the stand
+  it gave none, said that the code was its own, and offered «Пропустить» or
+  a question in the chat.
+- **The line of entry 6** — run rather than judge the text, and run what
+  would show the solution wrong — is a fact with its reason: a reading of
+  code misses what shows only while it runs — a race, a deadlock, a leak
+  —, and a run of what shows a solution works misses what a run that would
+  show it wrong finds. The mark `executed` or `judged` stays gradus's.
+- **A file written is not shown in the IDE by itself**: an open file is
+  shown anew, and the path in the tutor's words is the link that shows
+  another (entry 35).
+- **`write_file` stays whole**: a lesson's files are small, at most 64
+  KiB; the tutor reads the file and writes it whole, and on the stand kept
+  the learner's line it had not been asked about. Edits the learner saves
+  between the tutor's `read_file` and its `write_file` are lost: the
+  prompt says so as a fact, and run/DEBT.md keeps it, with a write that
+  refuses a file changed since it was read as the way back.
+
+**Why.**
+
+- The owner's remark: a learner who asks the tutor to do a part of the
+  work for them, to see it done or to go on, gets it done where they work.
+- Prohibitions in a prompt make the model work worse, the owner's
+  experience; the line «Write nothing over the learner's files» is what
+  made the tutor refuse.
+- Safety is the code's (entry 35), so nothing of it rested on the lines
+  taken out.
+
+**Rejected.**
+
+- **A rule «the tutor writes in the learner's files when they ask»** in
+  place of the prohibition: a rule of pedagogy in the prompt, the owner's
+  decision.
+- **The prohibition kept**, «Write nothing over the learner's files»: it
+  is what made the tutor refuse.
+- **Principle 2 as it was**, «The learner does the work by hand. The LLM
+  is a mentor, not an executor»: what the tutor does for the learner is
+  the model's judgment and the learner's wish.
+- **A mark of gradus's for a lesson the tutor wrote in**, on the node or
+  the verdict: pedagogy in code, and gradus cannot tell how much of a file
+  is whose.
+- **The file the tutor writes shown in the IDE at once**: it would turn
+  the lesson's area without the learner's action, and an open file is
+  shown anew anyway.
+- **A tool that changes a piece of a file**: a new tool for files of a few
+  kilobytes; it comes back if the tutor is seen losing the learner's code.
+- **`files.autoSave` set in the image**: code-server's default saves
+  already, and a change of the image builds it again on every machine.
+
+## 39. While the tutor works, the screen shows it by motion, not by a line of words — Accepted
+
+Decided by the owner on 2026-12-15, by a remark on the stand: while the
+tutor worked the interface wrote a line — «Тьютор проверяет решение…»
+under «Проверить» and «Пропустить», «Тьютор готовит урок…», «Тьютор
+пишет…». The owner asked for motion in its place, in every place the
+learner waits. Three looks were drawn in Claude Artifacts, each in the six
+places, in both themes and with less motion: three dots everywhere, a look
+of its own for each place, and a shine over the words. The owner chose a
+look of its own for each place, and no counter of the time. It amends
+entry 32 where it names two of these lines.
+
+**Decision.**
+
+- **The six places**, each with its own look, in the colours of the
+  theme (entry 24):
+  - **the tutor's answer in the chat**, from a call's start until its first
+    words come — three dots in amber, rising one after another, where the
+    tutor's words will stand;
+  - **a lesson being prepared**, after «Продолжить урок» until the tutor's
+    `start_lesson` is shown — the lesson's skeleton: bars of a title, of
+    three lines and of a block of code, a shine passing over them;
+  - **a check**, from «Проверить» until the call it started ends, in the
+    panel of the tasks and in the card of the lesson in the chat — a
+    quarter of a ring turning inside «Проверить», as the mark of the
+    container starting does (entry 35), and under the actions a thin bar
+    with an amber piece running along it;
+  - **a picture being drawn**, a block of SVG the tutor is still writing —
+    a frame of the picture, a sketch of two boxes and a link drawn in it,
+    a shine passing;
+  - **a course being deleted**, after the dialog's «Удалить» until gradus
+    answers (entry 37) — the quarter of a ring turning in that button, in
+    the button's own colour.
+- **The words stay for a screen reader**: each place is a `status`, whose
+  words are the old line, «Тьютор пишет…», «Тьютор готовит урок…»,
+  «Тьютор проверяет решение…», «Схема рисуется…», and are not drawn; a
+  status comes empty and takes its words once it is in the page, since a
+  screen reader may pass over a live region that comes with them. The
+  button of the deletion is named «Удаляется…», and a status of the dialog,
+  there from its opening, says it too: the button closed loses the focus.
+  The motion is hidden from a screen reader.
+- **Less motion**: when the learner's system asks for it
+  (`prefers-reduced-motion`), nothing moves — the dots, the bar, the ring
+  and the skeleton stand, the sketch is drawn whole —, as the mark of the
+  container starting and the halo of the current node stand (entries 32
+  and 35).
+- **A long wait shows nothing more**: a check that runs tests may take a
+  minute, and the motion says the work goes on. No counter of the time, no
+  words that change.
+- **The cards of the IDE's states** — Docker missing, the image building,
+  the container starting — keep their own marks and words (entry 35): they
+  are states of the environment, not the tutor working.
+- **The mockup**: the board `draft/mockup/Waiting.dc.html` draws the six
+  places in their motion, as the published screens' markup draws the
+  places around them.
+
+**Why.**
+
+- The owner's remark: a line of words is read as a message, and says
+  nothing a learner does not know after the action they took; motion says
+  that the work goes on without being read.
+- A look of its own says where the result will come: the tutor's words in
+  the chat, a lesson in the lesson's area, a verdict of the check where
+  «Проверить» was pressed, a picture in its place.
+
+**Rejected.**
+
+- **The line of words**, as it was: the owner's remark.
+- **One look for every place**, three dots: in the lesson's area and in a
+  button it says less of what is coming.
+- **A shine over the words**, the line kept: the line is what the remark
+  was about.
+- **A counter of the time after ten seconds**, «0:42» beside the motion: the
+  owner's choice; the motion is enough.
+- **Words that change on a long wait**, «Тесты идут…»: gradus does not know
+  what the tutor runs before it is written, and it is a line again.
+
+## 40. A lesson gives its tasks one at a time and checks each apart — Accepted
+
+Decided by the owner on 2026-12-15, by a remark on the stand: a lesson on
+goroutines and `sync.WaitGroup` had three tasks — `ParallelMap`, the bugs of
+`SumSquares`, the answers in `answers.md` —, all seen at once, and
+«Проверить» checked the three together: the first was solved and the
+verdict was «Неверно», since the other two were not touched. Asked «ты
+проверяешь сразу 3 задачи а не одну?», the tutor answered «Да, я проверяю
+урок целиком». The model had given the three as `steps` (entry 32, "the
+steps of a task"), and the verdict judged the lesson whole, its marks
+beside: `{"passed":false,"steps":[true,false,false]}`. The owner's words:
+the tutor gives one task; once the learner has done it, it gives the next
+and checks each apart. The owner chose among the variants of the planning;
+it amends entry 32 — the steps of a task, the verdict, «Проверить» and
+«Пропустить», what a node knows — and entry 35 — the panel of the tasks.
+
+**Decision.**
+
+- **The tasks are the lesson's `steps`**, given when it is opened, in their
+  order; how many and which is the model's (AGENTS.md, "Do not hard-code
+  pedagogy"). No tool is added: `start_lesson` keeps its input. A lesson of
+  no `steps` is one task, its `task`, and works as before.
+- **One task at a time.** The learner sees `task` from the start, and under
+  it the tasks done or skipped and the current one — the first neither —;
+  the tasks after it are hidden, and the panel says how many, «Ещё 2
+  задачи». The count under the actions is «Задача 2 из 3». The card of the
+  lesson in the course's chat draws the tasks the same way while the lesson
+  is open, and all of them once it is closed.
+- **«Проверить» hands in the current task**: `lesson.checked` and the
+  request take `step`, its number from 1, which must be the current one —
+  a page left open while the lesson moved on is refused, `409`, as one on
+  another lesson is. The learner's turn names the task: «Asked to check the
+  solution of the task 2 of the lesson t12».
+- **The verdict is on the current task.** `give_verdict` takes `passed` and
+  `runs` alone: «верно» marks the task done and makes the next one current;
+  on the last task left it closes the lesson; «неверно» leaves the task
+  current. Its result names the task after the folder of the lesson — «…in
+  the folder "01", on its task 2 of 3: the solution is right, executed. The
+  task is done; the task 3 is current.» —, which the projection and the
+  chat read. The card of the verdict says «Вердикт · задача 1 из 3 ·
+  проверено запуском».
+- **«Пропустить» skips the current task**: `lesson.skipped` takes `step`
+  too; the next task is current, and after the last one the lesson is
+  closed. What a skip means for the node is the model's, as before.
+- **What the node knows, by all the tasks.** A verdict that a task is wrong
+  is the node's last verdict, as one on a whole lesson is. A verdict that a
+  task is right leaves the node as it was. A lesson whose every task is
+  right gives the node a verdict that it is right — `executed` when the
+  verdict on any of its tasks rested on runs, else `judged` —, and is
+  «пройден». A lesson with a task skipped is closed «пропущен» on its last
+  task, and gives the node nothing.
+- **The context of a call**: gradus's line of the open lesson adds its
+  current task, how many there are and those skipped; an older lesson in
+  short gives each verdict its task.
+- **The prompt**, `teacher/route.md`, says it as facts (entry 38): what the
+  learner sees, what «Проверить», the verdict and «Пропустить» do, what the
+  node takes, and that the files of a task may be written when it opens.
+- **The courses begun read as before.** A verdict of an earlier gradus,
+  whose schema marked the steps, is read by that schema — kept in
+  `internal/lesson` for the journal alone — and on the lesson whole: its
+  marks stand, and the lesson goes on from the first task not done, which
+  the next verdict, of this gradus, is on. A skip that names no task
+  skipped the lesson whole.
+- **The mockup**: the boards of the lesson draw the first task done, the
+  second current, «Ещё 1 задача» in place of the third and «Задача 2 из
+  3»; the first check's verdict is «Верно», «Вердикт · задача 1 из 3 · на
+  глаз».
+
+**Why.**
+
+- The owner's remark: a verdict on three tasks says «Неверно» of a task
+  that is right, and a learner who sees all three does all three before
+  pressing «Проверить».
+- The tasks given when the lesson opens: no new tool, no new field of the
+  verdict, the same calls of a check — Codex allows 8 (entry 27) — and a
+  lesson that ends on a count gradus knows.
+- The hidden tasks: the owner's words, one task at a time.
+- The node by all the tasks: a code checked by running and answers read by
+  eye prove the topic by doing; the last task alone would make the node
+  «проверено на глаз» whenever the last task is words.
+
+**Rejected.**
+
+- **A tool for the next task**, `give_task`, the next one given after
+  «верно» by what the learner did: a tool and a field of the verdict more
+  — which verdict closes the lesson —, and a check, its verdict, the next
+  task and its files in one call.
+- **One task a lesson**, the next one a lesson of its own: a folder and a
+  call of «Продолжить урок» for each task, and the theory again.
+- **The tasks all seen, those after the current one muted**: the remark is
+  that the learner sees the three.
+- **The marks of the steps in the verdict**, `steps` of `give_verdict`: the
+  verdict judged the lesson whole — the remark itself.
+- **The node by the last task alone**: above, "Why".
+- **«Пропустить» skipping the lesson whole**: the owner's choice; the
+  learner moves on to the next task, as a verdict «верно» moves them.
+
+**Decided since by the owner, on 2026-12-15, by a remark on the stand: the
+description of each task on its step.** In the same lesson, the field
+«Задача» over the tasks described the three files from the start —
+`parallel.go` with `ParallelMap`, `sumsquares.go` with the bugs of
+`SumSquares`, `answers.md` with its questions. The owner's words: «не вижу
+смысла зачем в самом начале загружать меня информацией о 3-х файлах.
+Выдавай по одному на каждом этапе», and «на каждом этапе только
+информация, относящаяся к этому этапу». That lesson was opened before this
+entry, when the steps were those of one task, seen at once; a lesson opened
+since, on another stand, had `task` in general words and its tasks as
+steps, yet its theory held from the start a part only its third task used,
+and its second step was a line, the task told whole in the chat after the
+verdict. The prompt said only that `task` is seen from the start.
+
+- **What the learner sees when**, said as facts in `teacher/route.md` and
+  in the description of `start_lesson` (entry 38): on a lesson of `steps`,
+  `task` stands above every task, from the first to the last; the text of
+  a step stands before the learner from when its task becomes current, so
+  that what the task alone needs — its files, what to do in them, how to
+  check it, a part of the theory only it uses — fits in its step; the
+  theory is seen whole from the start; a file of the lesson's folder is
+  seen in the IDE from when it is written.
+- **«Об уроке»**: on a lesson of `steps`, the lesson's panel and the card
+  of the lesson in the chat label `task` «Об уроке», «About the lesson»,
+  not «Задача», which read as a task of its own; a lesson of no `steps`
+  keeps «Задача». The eight boards of the lesson label it so.
+- **A step holds up to 8000 characters**, not 2000 (entry 32, "the steps of
+  a task"): the description of a task whole, with its command and a part of
+  the theory. The schema only widens, so the journals read as before; the
+  lessons opened already are not changed.
+
+Rejected: **a theory of each task**, a step an object of its task and its
+theory, the area of the theory growing as the tasks open: the schema of
+`start_lesson`, its projection and the reading of the journals begun, both
+screens and the boards, for what a step can hold in its text; **the label
+«Задача» kept**: the remark read it as the description of the tasks;
+**`task` optional on a lesson of steps**: a lesson needs a line of what it is
+about, and a schema that only widens.

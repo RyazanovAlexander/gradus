@@ -41,8 +41,22 @@
     text-decoration: none;
 }
 
+/* The name, and the menu of the course's actions at its right, a target of 44 px that does not make
+   the line higher. */
+.course-title-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.course-title-row .course-menu {
+    margin: -2px 0;
+}
+
 .course-title {
     margin: 0;
+    flex-grow: 1;
+    min-width: 0;
     font-size: 32px;
     line-height: 40px;
     font-weight: 500;
