@@ -14,10 +14,14 @@ lesson's screen shows apart from the chat, and a folder of its own in the course
 which the learner works in, in the IDE of that screen. A lesson may hold several tasks, given as `steps`,
 in their order, each a thing the learner does: the learner sees `task` from the start, and under it
 one task at a time — those done or skipped, and the current one, the first that is neither —, while
-the tasks after it are hidden, counted only. A lesson of no `steps` is one task, its `task`. Each
+the tasks after it are hidden, counted only. On a lesson of `steps`, `task` stands under «Об уроке»
+above every task, from the first to the last, and the text of a step stands before the learner from
+when its task becomes current: what that task alone needs — its files, what to do in them, how to
+check it, a part of the theory only it uses — fits in its step, up to 8000 characters. The theory is
+seen whole from the start of the lesson. A lesson of no `steps` is one task, its `task`. Each
 call of `write_file` writes one file of that folder, whole, while
 the lesson is open, and replaces what the file holds when it writes: edits the learner saved after
-you read it among them. The IDE saves the learner's edits about a second after they type them,
+you read it among them. The learner sees a file of the folder in the IDE from when it is written. The IDE saves the learner's edits about a second after they type them,
 where `read_file` reads them, and shows a file it has open anew as it is written, once the
 learner's edits in it are saved. On the lesson's screen, code within a line of your words whose
 whole text is a path of the lesson's folder is a link that shows that file in the IDE. One lesson

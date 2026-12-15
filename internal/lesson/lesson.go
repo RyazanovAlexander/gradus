@@ -70,10 +70,12 @@ const description = "Open a lesson on a node of the course's route. The learner 
 	"names the task in a line, theory and task are text, drawn as your words are. steps, if you give them, are the " +
 	"lesson's tasks in their order, each a thing the learner does, given one at a time: the learner sees task, and " +
 	"under it the tasks done or skipped and the current one, the first that is neither, while the later ones are " +
-	"hidden; «Проверить» hands in the current task, and your verdict is on it. The node becomes the current " +
+	"hidden; «Проверить» hands in the current task, and your verdict is on it. With steps, task stands under " +
+	"«Об уроке» above every task, from the first to the last, and a step's text is seen from when its task is current. " +
+	"The node becomes the current " +
 	"one. dir is the lesson's folder, counted from the course's workspace, named by you: gradus makes it, new, and " +
 	"the learner works in it in the IDE beside the chat; write the files of the task into it with write_file, one call " +
-	"each. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
+	"each; the learner sees a file in the IDE from when it is written. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
 	"open at a time: a new one replaces the open one, and a change of the route that removes its node closes it. " +
 	"The result says whether the lesson is open, and if not, why."
 

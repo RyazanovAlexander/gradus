@@ -93,7 +93,8 @@ has a route.
 
 1. The LLM picks a node of the graph and opens a lesson on it: a short piece
    of theory and a task, or several tasks given one at a time (entry 40),
-   whose files it writes into a folder of the lesson in `workspace/`.
+   each described on its own step, seen when it is current, whose files it
+   writes into a folder of the lesson in `workspace/`.
 2. The learner solves the task in code-server, the IDE in the browser on the
    lesson's page (entry 35 of the decision log). The LLM is not called while
    they work but by their message in the chat; what they ask of it there it
@@ -230,8 +231,9 @@ The agent loop is the only place where the model runs.
   (entry 24, "the page of a lesson"), or the
   IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
   edge to edge; the panel on the right, which hides, has the tasks — the
-  task, its tasks one at a time — those done or skipped and the current
-  one, those after it counted, hidden (entry 40) —, and under them, always
+  task, under «Об уроке» on a lesson of several, its tasks one at a time —
+  those done or skipped and the current one, those after it counted,
+  hidden (entry 40) —, and under them, always
   in sight, «Проверить» and «Пропустить», which call the LLM — and the
   course's one chat from the lesson on, where a question is a message.
   Code of the tutor's text that names a file of the lesson, `NOTES.md`, is a

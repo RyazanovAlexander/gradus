@@ -525,8 +525,9 @@ the panel, alone. A pressed icon is light. The screen is held to the window,
   of 2026-12-14: no arrows and no track, a grey thumb of 14 px, half seen —
   a rule of the helmet's `<style>` of each board of the lesson;
 - **the panel** on the right, 420 px at rest, with two tabs. **«Задачи»**:
-  the node, «Задача» and the task, the lesson's tasks of three given one at a
-  time (entry 40) — the first done, an amber circle with a tick, its words
+  the node, «Об уроке» and the task above them all (entry 40, by the remark
+  of 2026-12-15 on the description of each task), the lesson's tasks of
+  three given one at a time (entry 40) — the first done, an amber circle with a tick, its words
   muted; the second, the current one, on a card, its number in an amber
   ring; the third hidden, «Ещё 1 задача» in its place —, and under them,
   held to the panel's bottom, «Проверить», «Пропустить» and «Задача 2 из 3».
@@ -1218,6 +1219,12 @@ kit's container of the points above, with the core in it, stays rejected.
   lesson closes on its last task. The eight boards of the lesson draw the
   second task current and the first check «Верно» on the first; the
   count of `Waiting.dc.html` is «Задача 2 из 3».
+- Decided on 2026-12-15, entry 40 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md), "the description of each task
+  on its step": on a lesson of steps the task, the lesson's `task` that stands
+  above every task, is labelled «Об уроке», and the description of each task
+  is on its own step, seen when it is current. The eight boards of the lesson
+  label it so; a lesson of no steps keeps «Задача».
 
 **Put off by the owner**: which comes first when the two clash, speed or
 proof — for instance when a learner says "I know this, skip it". It is entry

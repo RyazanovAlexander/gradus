@@ -53,7 +53,7 @@ func TestALessonIsOpenedWithTheStepsOfItsTask(t *testing.T) {
 	for name, raw := range map[string]json.RawMessage{
 		"no steps":   startWithSteps("memory", "b"),
 		"blank step": startWithSteps("memory", "c", "Найдите гонку.", " "),
-		"long step":  startWithSteps("memory", "d", strings.Repeat("ы", 2001)),
+		"long step":  startWithSteps("memory", "d", strings.Repeat("ы", 8001)),
 		"13 steps":   startWithSteps("memory", "e", strings.Split(strings.Repeat("шаг,", 12)+"шаг", ",")...),
 	} {
 		if _, err := read(raw); err == nil {
@@ -62,6 +62,10 @@ func TestALessonIsOpenedWithTheStepsOfItsTask(t *testing.T) {
 	}
 	if _, err := read(start("memory", "f")); err != nil {
 		t.Errorf("a lesson with no steps is refused: %v", err)
+	}
+	// A step holds what its task alone needs, up to 8000 characters (entry 40).
+	if _, err := read(startWithSteps("memory", "g", strings.Repeat("ы", 8000))); err != nil {
+		t.Errorf("a step of 8000 characters is refused: %v", err)
 	}
 }
 
@@ -383,6 +387,22 @@ func TestTheVerdictOnATaskSaysHowItEnds(t *testing.T) {
 	} {
 		if got := j.say(); !strings.HasSuffix(got, want) {
 			t.Errorf("say = %q, want it to end with %q", got, want)
+		}
+	}
+}
+
+// The tool's description says, as facts, what the learner sees when (DECISIONS.md, entry 40): on a
+// lesson of steps, task above every task under its own label, a step's text from when its task is
+// current, and a file of the folder in the IDE from when it is written.
+func TestTheDescriptionSaysWhatTheLearnerSeesWhen(t *testing.T) {
+	said := strings.Join(strings.Fields(description), " ")
+	for _, want := range []string{
+		"task stands under «Об уроке» above every task",
+		"a step's text is seen from when its task is current",
+		"the learner sees a file in the IDE from when it is written",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the description does not say %q", want)
 		}
 	}
 }

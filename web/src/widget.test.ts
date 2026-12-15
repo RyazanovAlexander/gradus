@@ -25,6 +25,9 @@ describe('widgetOf', () => {
         // A theory of 32768 characters, room for pictures of SVG beside its words.
         const long = { ...lesson, theory: 'x'.repeat(32768) };
         expect(widgetOf('start_lesson', long)).toEqual({ name: 'start_lesson', input: long });
+        // A step of 8000 characters, room for the description of its task whole (DECISIONS.md, entry 40).
+        const described = { ...lesson, steps: ['x'.repeat(8000)] };
+        expect(widgetOf('start_lesson', described)).toEqual({ name: 'start_lesson', input: described });
         expect(widgetOf('propose_finish', { summary: 'Готово.' })).toEqual({
             name: 'propose_finish',
             input: { summary: 'Готово.' },
@@ -52,6 +55,7 @@ describe('widgetOf', () => {
             ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
             ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],
             ['start_lesson', { ...lesson, theory: 'x'.repeat(32769) }],
+            ['start_lesson', { ...lesson, steps: ['x'.repeat(8001)] }],
             ['start_lesson', { ...lesson, task: ' ' }],
             ['start_lesson', { ...lesson, extra: 1 }],
             ['start_lesson', { node: 'a', title: 'b', dir: 'c', theory: 'd' }],

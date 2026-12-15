@@ -43,6 +43,13 @@ func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 		"the tasks after it are hidden",
 		"the verdict is on the current task",
 		"skip the current task with «Пропустить»",
+		// What the learner sees when: each task on its own step (entry 40, "the description of each task on
+		// its step").
+		"`task` stands under «Об уроке» above every task",
+		"the text of a step stands before the learner from when its task becomes current",
+		"fits in its step, up to 8000 characters",
+		"The theory is seen whole from the start of the lesson.",
+		"The learner sees a file of the folder in the IDE from when it is written.",
 	} {
 		if !strings.Contains(route, want) {
 			t.Errorf("the teacher's part for the route does not say %q", want)

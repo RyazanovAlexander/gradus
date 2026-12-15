@@ -1,6 +1,7 @@
 // The tasks of the lesson's screen, a tab of its panel (DECISIONS.md, entries 32 and 35, as the owner
 // decided on 2026-12-13): the mark of the current node and the title of the lesson's node, the task
-// drawn by its Markdown, and, when the tutor gave the lesson steps, its tasks one at a time (entry
+// drawn by its Markdown — on a lesson of steps under the label of what the lesson is about, since it
+// stands above every task —, and, when the tutor gave the lesson steps, its tasks one at a time (entry
 // 40): those the tutor's verdicts found right, marked done, and those skipped, the current one on a
 // card, and how many come after it, hidden until it is done. Under them, always in sight however
 // long the conversation beside it grows, the actions that hand the current task in and skip it, with
@@ -57,7 +58,7 @@ export function Tasks({
             </div>
             <div className="tasks-scroll">
                 <div>
-                    <div className="tasks-label">{t.tasks.task}</div>
+                    <div className="tasks-label">{steps.length > 0 ? t.tasks.about : t.tasks.task}</div>
                     <Markdown text={lesson.task} />
                 </div>
                 {steps.length > 0 && (

@@ -123,7 +123,7 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                 isText(input.dir, 200) &&
                 isText(input.theory, 32768) &&
                 isText(input.task, 16384) &&
-                (input.steps === undefined || isEach(input.steps, 12, 2000, 1))
+                (input.steps === undefined || isEach(input.steps, 12, 8000, 1))
                 ? {
                       name,
                       input: {

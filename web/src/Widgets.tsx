@@ -580,7 +580,8 @@ export function useLessonActs({
 /**
  * The card of a lesson (DECISIONS.md, entry 32), as draft/mockup/Course.dc.html draws it: a mark
  * that it is the lesson of the current node and the title of the lesson's node, its theory and its
- * task under their labels, drawn by their Markdown as the tutor's text is, the steps of the task — its
+ * task under their labels — the task, on a lesson of steps, under that of what the lesson is about —,
+ * drawn by their Markdown as the tutor's text is, the steps of the task — its
  * tasks (DECISIONS.md, entry 40) — as a numbered list when it has them: of an open lesson, up to its
  * current one, and how many come after it, hidden until it is done; of a lesson no longer open, all
  * of them. Their marks are the lesson's screen's (Tasks.tsx). Then a button that checks, which
@@ -647,7 +648,7 @@ export function LessonCard({
                 <Markdown text={lesson.theory} />
             </div>
             <div className="chat-lesson-part">
-                <div className="chat-lesson-label">{t.widgets.task}</div>
+                <div className="chat-lesson-label">{steps.length > 0 ? t.widgets.about : t.widgets.task}</div>
                 <Markdown text={lesson.task} />
                 {steps.length > 0 && (
                     <ol className="chat-lesson-steps" aria-label={t.widgets.steps}>

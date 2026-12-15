@@ -3522,7 +3522,8 @@ chat: the steps of a task.** The owner's words: «сами выполненны�
 
 - `start_lesson` takes `steps` too, **optional**: the steps of the task in
   their order, each a thing the learner does, 1 to 12 texts of 2000
-  characters at most, drawn by their Markdown.
+  characters at most, drawn by their Markdown. Entry 40 raised the limit
+  to 8000 (2026-12-15, "the description of each task on its step").
 - `give_verdict` takes `steps` too, **optional**: for a lesson opened with
   steps, a boolean a step, in their order, whether the solution shows it
   done. gradus checks the number alone: a verdict that marks steps of a
@@ -5861,3 +5862,42 @@ it amends entry 32 — the steps of a task, the verdict, «Проверить» 
 - **The node by the last task alone**: above, "Why".
 - **«Пропустить» skipping the lesson whole**: the owner's choice; the
   learner moves on to the next task, as a verdict «верно» moves them.
+
+**Decided since by the owner, on 2026-12-15, by a remark on the stand: the
+description of each task on its step.** In the same lesson, the field
+«Задача» over the tasks described the three files from the start —
+`parallel.go` with `ParallelMap`, `sumsquares.go` with the bugs of
+`SumSquares`, `answers.md` with its questions. The owner's words: «не вижу
+смысла зачем в самом начале загружать меня информацией о 3-х файлах.
+Выдавай по одному на каждом этапе», and «на каждом этапе только
+информация, относящаяся к этому этапу». That lesson was opened before this
+entry, when the steps were those of one task, seen at once; a lesson opened
+since, on another stand, had `task` in general words and its tasks as
+steps, yet its theory held from the start a part only its third task used,
+and its second step was a line, the task told whole in the chat after the
+verdict. The prompt said only that `task` is seen from the start.
+
+- **What the learner sees when**, said as facts in `teacher/route.md` and
+  in the description of `start_lesson` (entry 38): on a lesson of `steps`,
+  `task` stands above every task, from the first to the last; the text of
+  a step stands before the learner from when its task becomes current, so
+  that what the task alone needs — its files, what to do in them, how to
+  check it, a part of the theory only it uses — fits in its step; the
+  theory is seen whole from the start; a file of the lesson's folder is
+  seen in the IDE from when it is written.
+- **«Об уроке»**: on a lesson of `steps`, the lesson's panel and the card
+  of the lesson in the chat label `task` «Об уроке», «About the lesson»,
+  not «Задача», which read as a task of its own; a lesson of no `steps`
+  keeps «Задача». The eight boards of the lesson label it so.
+- **A step holds up to 8000 characters**, not 2000 (entry 32, "the steps of
+  a task"): the description of a task whole, with its command and a part of
+  the theory. The schema only widens, so the journals read as before; the
+  lessons opened already are not changed.
+
+Rejected: **a theory of each task**, a step an object of its task and its
+theory, the area of the theory growing as the tasks open: the schema of
+`start_lesson`, its projection and the reading of the journals begun, both
+screens and the boards, for what a step can hold in its text; **the label
+«Задача» kept**: the remark read it as the description of the tasks;
+**`task` optional on a lesson of steps**: a lesson needs a line of what it is
+about, and a schema that only widens.

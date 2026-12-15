@@ -69,6 +69,9 @@ describe('Tasks', () => {
     it('draws the task by its Markdown and the tasks up to the current one, those after it counted', () => {
         renderTasks(lesson);
         expect(screen.getByRole('heading', { level: 2, name: 'CPU-профиль в pprof: top и list' })).not.toBeNull();
+        // On a lesson of steps the task stands above every task, under what the lesson is about.
+        expect(screen.getByText('Об уроке').className).toBe('tasks-label');
+        expect(screen.queryByText('Задача')).toBeNull();
         expect(screen.getByText('Урок · текущий узел')).not.toBeNull();
         expect(screen.getByText('01-pprof-cpu').tagName).toBe('CODE');
         const steps = within(screen.getByRole('list', { name: 'Задачи урока' })).getAllByRole('listitem');
@@ -130,6 +133,8 @@ describe('Tasks', () => {
         const { steps: _steps, done: _done, skipped: _skipped, step: _step, ...plain } = lesson;
         renderTasks(plain);
         expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.getByText('Задача').className).toBe('tasks-label');
+        expect(screen.queryByText('Об уроке')).toBeNull();
         expect(screen.queryByText(/^Задача \d+ из/)).toBeNull();
         expect(screen.getByRole('button', { name: 'Проверить' })).not.toBeNull();
     });
@@ -199,7 +204,7 @@ describe('progressOf', () => {
 });
 
 describe('the card of a lesson', () => {
-    const card = (open: boolean, current: number | null) =>
+    const card = (open: boolean, current: number | null, steps: string[] = lesson.steps ?? []) =>
         render(
             <LessonCard
                 lesson={{
@@ -208,7 +213,7 @@ describe('the card of a lesson', () => {
                     dir: lesson.dir,
                     theory: lesson.theory,
                     task: lesson.task,
-                    steps: lesson.steps ?? [],
+                    steps,
                 }}
                 title="CPU-профиль"
                 open={open}
@@ -246,5 +251,15 @@ describe('the card of a lesson', () => {
                 .map((step) => step.textContent),
         ).toEqual(['Запустите бенчмарк с -benchmem.']);
         expect(screen.getByText('Ещё 2 задачи').className).toBe('chat-lesson-later');
+    });
+
+    it('labels the task by what the lesson is about on a lesson of steps, else as the task', () => {
+        card(true, 0);
+        expect(screen.getByText('Об уроке').className).toBe('chat-lesson-label');
+        expect(screen.queryByText('Задача')).toBeNull();
+        cleanup();
+        card(true, null, []);
+        expect(screen.getByText('Задача').className).toBe('chat-lesson-label');
+        expect(screen.queryByText('Об уроке')).toBeNull();
     });
 });
