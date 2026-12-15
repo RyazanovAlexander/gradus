@@ -132,14 +132,14 @@ describe('Picture', () => {
     });
 
     it('reads what comes before the root and what reaches out in a time that grows with the text, not past it', () => {
-        // Long runs that a pattern repeated, or a url( with an optional ), would backtrack on.
-        const started = performance.now();
-        expect(pictureOf(`<!--${'--><!--'.repeat(20000)}`)).toBeNull();
-        expect(pictureOf(`<?${'?><?'.repeat(20000)}`)).toBeNull();
-        expect(pictureOf(`<svg width="1${' '.repeat(20000)}x"/>`)).toMatchObject({ width: null });
+        // Runs a pattern would backtrack on: on 40 comments or declarations a pattern of them repeated
+        // takes hours, and on 200000 spaces a length of two runs of spaces takes a minute, so a
+        // pattern back fails by the test's timeout, not by a clock.
+        expect(pictureOf(`<!--${'--><!--'.repeat(40)}`)).toBeNull();
+        expect(pictureOf(`<?${'?><?'.repeat(40)}`)).toBeNull();
+        expect(pictureOf(`<svg width="1${' '.repeat(200000)}x"/>`)).toMatchObject({ width: null });
         const style = `<svg><style>.k { fill: url(${'url('.repeat(20000)}</style></svg>`;
         expect(decodeURIComponent(pictureOf(style)?.address ?? '')).not.toContain('url(');
-        expect(performance.now() - started).toBeLessThan(2000);
         // Comments and a declaration before the root, each to its first end, still read.
         expect(pictureOf('<?xml version="1.0"?>\n<!-- a -->\n<!-- b --><svg width="3"/>')).toMatchObject({ width: 3 });
     });
