@@ -14,6 +14,7 @@
 // lines, which it keeps only with no code of gradus's own.
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming';
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
+import { memo } from 'react';
 
 import { Code, CodeBlock, PathLinksContext } from './Code';
 import { WritingContext } from './Picture';
@@ -71,8 +72,12 @@ const components = {
 const streaming = [streamingMarkdownExtension()];
 const whole: never[] = [];
 
-/** The text drawn by its Markdown, in a block of the class md and the one given; writing, as the model writes it. */
-export function Markdown({
+/**
+ * The text drawn by its Markdown, in a block of the class md and the one given; writing, as the model writes it.
+ * Drawn again only when what it is given changes: a lesson kept hidden is not parsed again on each
+ * event of the course.
+ */
+export const Markdown = memo(function Markdown({
     text,
     className,
     writing = false,
@@ -95,4 +100,4 @@ export function Markdown({
             </WritingContext.Provider>
         </div>
     );
-}
+});

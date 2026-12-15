@@ -305,6 +305,56 @@ describe('Lesson in the browser', () => {
         expect(area.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(48);
     });
 
+    it('keeps the place the lesson is scrolled to while the IDE is shown, and shows it again', async () => {
+        const theory = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1} теории.`).join('\n\n');
+        await opened({ readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory } }) });
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        area.scrollTop = 300;
+        menu('IDE').click();
+        await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Урок' })).toBeNull());
+        menu('Урок').click();
+        const back = await screen.findByRole('region', { name: 'Урок' });
+        expect(back).toBe(area);
+        expect(back.scrollTop).toBe(300);
+    });
+
+    it('gives the place back though the browser lost it while the lesson was hidden, as Firefox does', async () => {
+        const theory = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1} теории.`).join('\n\n');
+        await opened({ readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory } }) });
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        area.scrollTop = 300;
+        area.dispatchEvent(new Event('scroll'));
+        menu('IDE').click();
+        await vi.waitFor(() => expect(area.hidden).toBe(true));
+        // The loss, as a browser that drops the scroll of a box not drawn makes it.
+        area.hidden = false;
+        area.scrollTop = 0;
+        area.hidden = true;
+        menu('Урок').click();
+        await vi.waitFor(() => expect(area.hidden).toBe(false));
+        expect(area.scrollTop).toBe(300);
+    });
+
+    it('opens a new lesson at its top, wherever the one before was scrolled to', async () => {
+        const theory = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1} теории.`).join('\n\n');
+        let route: Route = { ...withLesson, lesson: { ...lesson, theory } };
+        const s = await opened({ readRoute: async () => route });
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        area.scrollTop = 300;
+        route = { ...withLesson, lesson: { ...lesson, seq: 20, theory: `${theory}\n\nНовый урок.` } };
+        await s.entries(
+            entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+            entry(12, 'call.ended', { call: 11, outcome: 'answered' }),
+        );
+        await vi.waitFor(() =>
+            expect(screen.getByRole('region', { name: 'Урок' }).textContent).toContain('Новый урок.'),
+        );
+        expect(screen.getByRole('region', { name: 'Урок' }).scrollTop).toBe(0);
+    });
+
     it('opens the panel on the tasks, with the actions under them, and on the chat by the menu or the tabs', async () => {
         await opened();
         const side = panel() as HTMLElement;
@@ -1104,6 +1154,24 @@ describe('Lesson in the browser, the lesson’s page', () => {
                 .getByRole('button', { name: 'Канал' })
                 .getAttribute('aria-pressed'),
         ).toBe('true');
+    });
+
+    it('keeps the place the lesson is scrolled to while the page is shown, and shows it again', async () => {
+        const theory = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1} теории.`).join('\n\n');
+        await opened({
+            readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory, pages: [{ seq: 30, title: 'А' }] } }),
+        });
+        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        menu('Урок').click();
+        const area = await screen.findByRole('region', { name: 'Урок' });
+        area.scrollTop = 300;
+        menu('Страница').click();
+        await vi.waitFor(() => expect(pageArea()?.hidden).toBe(false));
+        expect(screen.queryByRole('region', { name: 'Урок' })).toBeNull();
+        menu('Урок').click();
+        await vi.waitFor(() => expect(pageArea()?.hidden).toBe(true));
+        expect(screen.getByRole('region', { name: 'Урок' })).toBe(area);
+        expect(area.scrollTop).toBe(300);
     });
 
     it('opens on the page the address asks for, else on the one made last, and on the IDE with none', async () => {

@@ -247,7 +247,7 @@
     pointer-events: none;
 }
 
-/* An area of the main one: the IDE, kept in its place while hidden, or the lesson. */
+/* An area of the main one: the IDE, the page or the lesson, each kept in its place while hidden. */
 .lesson-area {
     flex: 1 1 auto;
     min-height: 0;

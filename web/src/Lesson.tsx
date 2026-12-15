@@ -13,7 +13,8 @@
 // page shown is the one the learner chose, or else the one made last; a page that comes chooses
 // itself, but does not take the main area from what the learner looks at, and the card of a page
 // in the chat opens it here. The IDE stays in its place while the lesson or the page is shown, so that it is not loaded
-// again, and so does the page while the others are, so that it keeps the step it is at.
+// again, the page while the others are, so that it keeps the step it is at, and the lesson too, so
+// that the learner comes back to the lines they read, scrolled as they left them.
 //
 // With no lesson open, the screen says that the tutor prepares one while a call runs — the action
 // of the course's page that continues the lesson brings the learner here as it asks for one —, and
@@ -22,7 +23,7 @@
 // over it when anything is left out; the card of the open lesson is not drawn in it, its tasks being
 // the panel's other tab. The panel's width is the mockup's until the learner drags the separator
 // beside it (ChatSeparator.tsx), by the owner's wish of 2026-12-10.
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import './theme.css';
 import './lesson.css';
@@ -229,6 +230,26 @@ export function Lesson({
             setMain('ide');
         }
     }, [main, route, current]);
+    const lessonSeq = lesson?.seq ?? null;
+    // The place the lesson's area is scrolled to. The area is hidden, not taken away, while the page or
+    // the IDE is shown, but a box that is not drawn may lose its scroll — Chromium keeps it, Firefox
+    // does not —: the place is kept here as the learner scrolls, and given back once the lesson is
+    // shown again. A new lesson, a new area, begins at its top, as a new box does.
+    const lessonArea = useRef<HTMLElement>(null);
+    const lessonPlace = useRef<{ of: number; top: number } | null>(null);
+    const keepPlace = useCallback(() => {
+        const area = lessonArea.current;
+        if (area !== null && !area.hidden && lessonSeq !== null) {
+            lessonPlace.current = { of: lessonSeq, top: area.scrollTop };
+        }
+    }, [lessonSeq]);
+    useLayoutEffect(() => {
+        const area = lessonArea.current;
+        const place = lessonPlace.current;
+        if (main === 'lesson' && area !== null && place !== null && place.of === lessonSeq) {
+            area.scrollTop = place.top;
+        }
+    }, [main, lessonSeq]);
     const showPage = useCallback((seq: number) => {
         setChosen(seq);
         setMain('page');
@@ -248,7 +269,6 @@ export function Lesson({
     // of a burst, and when the window takes the focus back, the learner's terminal in the IDE having
     // written its own. A read that fails keeps the paths known. The paths read, and the path that
     // waits, are the open lesson's: another lesson, or none, has none of them.
-    const lessonSeq = lesson?.seq ?? null;
     const [known, setKnown] = useState<{ of: number; paths: ReadonlySet<string> } | null>(null);
     // biome-ignore lint/correctness/useExhaustiveDependencies: the entries of the journal read the paths again
     useEffect(() => {
@@ -305,17 +325,21 @@ export function Lesson({
     }, [ideRunning, waitingPath, lessonSeq, showNow]);
     const dir = lesson?.dir ?? null;
     const paths = known !== null && known.of === lessonSeq ? known.paths : NO_PATHS;
-    const links: PathLinks = {
-        pathOf: (text) => pathOf(text, dir, paths),
-        // The IDE comes into the main area at once, its state's card while it does not run.
-        show: (path) => {
-            if (lessonSeq === null) {
-                return;
-            }
-            setMain('ide');
-            void showNow(path, lessonSeq);
-        },
-    };
+    // Of one identity while what it rests on stays: the code of the lesson, hidden or not, is not drawn again.
+    const links = useMemo<PathLinks>(
+        () => ({
+            pathOf: (text) => pathOf(text, dir, paths),
+            // The IDE comes into the main area at once, its state's card while it does not run.
+            show: (path) => {
+                if (lessonSeq === null) {
+                    return;
+                }
+                setMain('ide');
+                void showNow(path, lessonSeq);
+            },
+        }),
+        [dir, paths, lessonSeq, showNow],
+    );
 
     const continueLesson = async () => {
         if (busy.current) {
@@ -486,25 +510,31 @@ export function Lesson({
                                         />
                                     </section>
                                 )}
-                                {main === 'lesson' && (
-                                    <section className="lesson-area lesson-text" aria-label={t.lesson.lesson}>
-                                        <div className="lesson-column">
-                                            <div className="lesson-text-head">
-                                                <div className="lesson-text-mark">{t.lesson.mark}</div>
-                                                <h2 className="lesson-text-title">{node ?? lesson.title}</h2>
-                                            </div>
-                                            <Markdown className="lesson-theory" text={lesson.theory} />
-                                            {openingWords(conversation, lesson.seq).map((words, i) => (
-                                                // The words of one turn never change: their place is their key.
-                                                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                                                <div key={i} className="lesson-words">
-                                                    <div className="lesson-words-label">{t.lesson.opening}</div>
-                                                    <Markdown text={words} />
-                                                </div>
-                                            ))}
+                                {/* Hidden too, not taken away: the lesson keeps the place it is scrolled to. */}
+                                <section
+                                    key={lesson.seq}
+                                    ref={lessonArea}
+                                    onScroll={keepPlace}
+                                    className="lesson-area lesson-text"
+                                    aria-label={t.lesson.lesson}
+                                    hidden={main !== 'lesson'}
+                                >
+                                    <div className="lesson-column">
+                                        <div className="lesson-text-head">
+                                            <div className="lesson-text-mark">{t.lesson.mark}</div>
+                                            <h2 className="lesson-text-title">{node ?? lesson.title}</h2>
                                         </div>
-                                    </section>
-                                )}
+                                        <Markdown className="lesson-theory" text={lesson.theory} />
+                                        {openingWords(conversation, lesson.seq).map((words, i) => (
+                                            // The words of one turn never change: their place is their key.
+                                            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                                            <div key={i} className="lesson-words">
+                                                <div className="lesson-words-label">{t.lesson.opening}</div>
+                                                <Markdown text={words} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
                             </>
                         ) : (
                             ready &&
