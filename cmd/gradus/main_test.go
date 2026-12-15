@@ -23,7 +23,9 @@ func TestATakenPortIsNamed(t *testing.T) {
 	port := strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)
 
 	var stdout, stderr bytes.Buffer
-	if code := run(context.Background(), []string{"-port", port}, &stdout, &stderr); code != exitError {
+	// A folder of its own: the default one holds the learner's real settings, which could fail the
+	// start before the port is tried.
+	if code := run(context.Background(), []string{"-port", port, "-courses", t.TempDir()}, &stdout, &stderr); code != exitError {
 		t.Fatalf("the exit code is %d, want %d", code, exitError)
 	}
 	if want := "port " + port + " is taken"; !strings.Contains(stderr.String(), want) {

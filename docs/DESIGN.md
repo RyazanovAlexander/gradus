@@ -425,8 +425,10 @@ The agent loop is the only place where the model runs.
   its layer — the Dockerfile's `# layer:` under its `# step:` —, and the
   commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
   `/kits/{id}`, with the state of the image from `/api/environment`.
-- A folder of courses, `~/gradus/courses` or the one the flag `-courses`
-  names, with `settings.json`, the learner's settings — the model, the
+- A folder of courses, `gradus/courses` in the system's folder of the data
+  of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
+  `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows
+  (entry 30) — or the one the flag `-courses` names, with `settings.json`, the learner's settings — the model, the
   language and the theme of the interface (entries 24 and 27) —, and in it
   one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
@@ -611,7 +613,9 @@ off; a done task moves to an archive under `docs/plan/`.
   the subject's toolchain alone, from an image built on the learner's
   machine.
 - Docker Desktop on macOS, Podman and Windows with Docker: not checked, and
-  Windows not decided (entry 35).
+  Windows not decided (entry 35). Ubuntu's Docker of a snap: not checked,
+  and known not to reach the default folder of courses, which is hidden
+  (entry 30), without `-courses`.
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 
