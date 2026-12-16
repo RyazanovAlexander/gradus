@@ -1,12 +1,14 @@
 // The code of the tutor's text (Code.tsx), in Chromium, with the look of markdown.css over
 // frame.css's colours: a block highlighted by its tokens in the colours of the lesson's IDE, and
-// the action that copies it.
+// the action that copies it. The languages are loaded before the tests, so that a block is drawn
+// with its tokens at once; Code.loading.browser.test.tsx draws one before they are.
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { keysToCopy, PathLinksContext, SAID_FOR } from './Code';
 import './frame.css';
+import { loadHighlighter } from './highlight';
 import { Markdown } from './Markdown';
 
 const drawn = (text: string, writing = false) => {
@@ -19,6 +21,10 @@ const tokens = (md: HTMLElement) =>
     [...md.querySelectorAll('pre code span')].map((span) => [span.className, span.textContent]);
 
 const colour = (element: Element | null) => getComputedStyle(element as HTMLElement).color;
+
+beforeAll(async () => {
+    await loadHighlighter();
+});
 
 afterEach(() => {
     cleanup();
@@ -69,9 +75,9 @@ describe('a block of code', () => {
         expect(md.querySelector('.tok-string')?.textContent).toBe('"<b>x</b>"');
     });
 
-    it('guesses the shell of a block that names no language, as the courses begun have them', () => {
+    it('draws the shell by its name, its command in the colour of a function', () => {
         const md = drawn(
-            "Начните с этих команд:\n```\ngo test -run='^$' -bench=TopWords\ngo tool pprof -top -cum cpu.out\n```",
+            "Начните с этих команд:\n```sh\ngo test -run='^$' -bench=TopWords\ngo tool pprof -top -cum cpu.out\n```",
         );
         expect(tokens(md)).toEqual([
             ['tok-command', 'go'],
@@ -81,14 +87,100 @@ describe('a block of code', () => {
         expect(colour(md.querySelector('.tok-command'))).toBe('rgb(220, 220, 170)');
     });
 
-    it('leaves the output of a command, a block in another language and code within a line as they are', () => {
+    it('draws any language the block names, Rust and Python among them, in the colours of the IDE', () => {
         const md = drawn(
-            'Вывод `go test`:\n\n```\n      flat  flat%\n     1.17s 38.24%\n```\n\n```python\nimport os\n```',
+            '```rust\n#[derive(Debug)]\nfn main() { let n = 1; }\n```\n\n```py\ndef f():\n    return None\n```',
+        );
+        const [rust, python] = [...md.querySelectorAll<HTMLElement>('pre code')] as [HTMLElement, HTMLElement];
+        expect(tokens(rust)).toEqual([
+            ['tok-attr', '#[derive'],
+            ['tok-type', 'Debug'],
+            ['tok-keyword', 'fn'],
+            ['tok-function', 'main'],
+            ['tok-keyword', 'let'],
+            ['tok-operator', '='],
+            ['tok-number', '1'],
+        ]);
+        expect(colour(rust.querySelector('.tok-attr'))).toBe('rgb(156, 220, 254)');
+        expect(colour(rust.querySelector('.tok-number'))).toBe('rgb(181, 206, 168)');
+        expect(tokens(python)).toEqual([
+            ['tok-keyword', 'def'],
+            ['tok-function', 'f'],
+            ['tok-keyword', 'return'],
+            ['tok-literal', 'None'],
+        ]);
+        expect(colour(python.querySelector('.tok-literal'))).toBe('rgb(86, 156, 214)');
+    });
+
+    it('draws markup, a diff and Markdown in the colours of «Default Dark Modern», and a key the colour of the text', () => {
+        const md = drawn(
+            [
+                '```html\n<a href="x">t</a>\n```',
+                '```css\n.a { color: red; }\n```',
+                '```diff\n@@ -1 +1 @@\n-a\n+b\n```',
+                '```markdown\n# Заголовок\n`код` [ссылка](u)\n```',
+                '```json\n{"a": 1}\n```',
+            ].join('\n\n'),
+        );
+        const look = (name: string) => colour(md.querySelector(`.tok-${name}`));
+        expect(['tag', 'attr', 'selector', 'meta', 'deleted', 'inserted', 'heading', 'code-inline'].map(look)).toEqual([
+            'rgb(86, 156, 214)',
+            'rgb(156, 220, 254)',
+            'rgb(215, 186, 125)',
+            'rgb(86, 156, 214)',
+            'rgb(206, 145, 120)',
+            'rgb(181, 206, 168)',
+            'rgb(86, 156, 214)',
+            'rgb(206, 145, 120)',
+        ]);
+        expect(getComputedStyle(md.querySelector('.tok-heading') as Element).fontWeight).toBe('700');
+        expect(getComputedStyle(md.querySelector('.tok-link') as Element).textDecorationLine).toBe('underline');
+        // A key of JSON and a property of CSS: the library gives them the class of a field of Go.
+        expect(look('property')).toBe('rgb(204, 204, 204)');
+    });
+
+    it('draws markup, a diff and Markdown in the colours of «Default Light Modern» in the light theme', () => {
+        document.documentElement.dataset.theme = 'light';
+        const md = drawn(
+            [
+                '```html\n<a href="x">t</a>\n```',
+                '```css\n.a { color: red; }\n```',
+                '```diff\n@@ -1 +1 @@\n-a\n+b\n```',
+                '```markdown\n# Заголовок\n`код`\n```',
+            ].join('\n\n'),
+        );
+        const look = (name: string) => colour(md.querySelector(`.tok-${name}`));
+        expect(['tag', 'attr', 'selector', 'meta', 'deleted', 'inserted', 'heading', 'code-inline'].map(look)).toEqual([
+            'rgb(128, 0, 0)',
+            'rgb(229, 0, 0)',
+            'rgb(128, 0, 0)',
+            'rgb(0, 0, 255)',
+            'rgb(163, 21, 21)',
+            'rgb(9, 134, 88)',
+            'rgb(128, 0, 0)',
+            'rgb(128, 0, 0)',
+        ]);
+    });
+
+    it('leaves as they are a block with no language, a transcript, a language unknown, and code within a line', () => {
+        const md = drawn(
+            [
+                'Вывод `go test`:',
+                // A block that names no language, as the courses begun have them, even one that looks like Go.
+                '```\n      flat  flat%\n     1.17s 38.24%\n```',
+                '```\nfunc main() {}\n```',
+                '```console\n$ go test ./...\nPASS\n```',
+                '```nosuch\nfn main() {}\n```',
+                '```text\nfunc main() {}\n```',
+            ].join('\n\n'),
         );
         expect(md.querySelectorAll('pre span')).toHaveLength(0);
         expect([...md.querySelectorAll('pre code')].map((code) => code.textContent)).toEqual([
             '      flat  flat%\n     1.17s 38.24%',
-            'import os',
+            'func main() {}',
+            '$ go test ./...\nPASS',
+            'fn main() {}',
+            'func main() {}',
         ]);
         expect(md.querySelector('p code')?.textContent).toBe('go test');
     });

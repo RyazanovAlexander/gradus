@@ -819,7 +819,8 @@ in its tasks — is highlighted, and copied by an action of its own:
   `<span>` of the token's class each. The library's own way into TanStack
   Markdown, its option `highlighter`, is not taken: it hands Markdown HTML
   of a string, which Markdown puts in by `dangerouslySetInnerHTML`.
-- **Two languages, Go and the shell**; a block in any other is drawn as it
+- **Two languages, Go and the shell** (any language and no guess since
+  2026-12-16, below); a block in any other is drawn as it
   is. **The language** is the block's own, ` ```go ` or ` ```sh `, which the
   teacher's prompt asks the model to write; a block with none, as every
   block of the courses begun, is guessed by gradus: Go by a declaration at
@@ -1136,6 +1137,66 @@ loaded when a block asks for it, not Go and shell alone. The page of a kit
 shows the kit's own description of its environment: Markdown, drawn as the
 tutor's words, or HTML, in a sandbox as a page of a lesson, with the theme
 and the colours of the interface.
+
+**Decided since by the owner, on 2026-12-16, when the highlighting of any
+language was planned.** It replaces, of the decision of 2026-12-14 above,
+the two languages, the guess and the build that takes none of the
+languages of highlight.js:
+
+- **All the library's languages are one chunk**, and its core another,
+  loaded together once, when the first block that names a language is
+  drawn: TanStack Highlight 1.2.12 has 75 languages, about 27 KB gzipped
+  together, 1 to 1.5 KB each, and its core 2 KB. The first screen loads
+  neither. A block is drawn as it is until they come, and stays so if they
+  cannot be had, until the next block's load succeeds.
+- **The names are the library's**: its name of a language or an alias of
+  it, in any case — `rs`, `py`, `typescript`, `golang`, `sh` —, by its own
+  `normalizeLanguage`. gradus holds no list of languages, of kits or of
+  the library.
+- **A block that names no language is drawn plain**, in the courses begun
+  too, and so is one the library does not know or names `text`; neither,
+  nor `console`, loads the chunks. The guess
+  of Go and of the shell is gone: it was the knowledge of one kit in the
+  interface, which entry 41 takes out of it. The model is told so by the
+  teacher's prompt; "only the prompt", rejected on 2026-12-14, is taken
+  for that reason.
+- **A block named `console` is drawn plain**, gradus's one rule over the
+  library's names: the library takes `console` for the shell, and a
+  transcript of commands with their output would have the first word of
+  each line of output drawn as a command.
+- **The classes the new languages give take the IDE's colours**, of
+  «Default Dark Modern» and «Default Light Modern»: a tag `#569cd6` and
+  `#800000`, an attribute — of markup, or of Rust, `#[derive]` — `#9cdcfe`
+  and `#e50000`, a selector of CSS `#d7ba7d` and `#800000`, a heading of
+  Markdown or of TOML in bold `#569cd6` and `#800000`, code within its line
+  `#ce9178` and `#800000`, a link underlined; a line of a diff added in the
+  colour of a number, one removed in that of a string, the head of a hunk
+  in that of a keyword. A property keeps the colour of the text: the
+  library gives a field of Go, which the decision of 2026-12-14 left so, and
+  a key of JSON or of YAML one class.
+- **The license**: the build now takes the forty languages whose
+  vocabularies come from highlight.js, so NOTICE gives the package's
+  `NOTICE.md`, with the BSD-3-Clause of highlight.js, after its MIT:
+  `just notice` takes the files `NOTICE*` beside the license of an npm
+  package and of a Go library. No other npm package that ships with gradus
+  has one; of the Go libraries, `go.yaml.in/yaml/v3` has the `NOTICE` of
+  its Apache-2.0 part, which NOTICE lacked until then.
+
+Rejected:
+
+- **a chunk for each language**, by a table of the library's 75 names and
+  their aliases in gradus, held to the library by a test: a list of
+  languages in the interface, and a block of Markdown or of HTML would
+  highlight the languages within it only if they were loaded already;
+- **a chunk for each language by `import.meta.glob`** over the library's
+  files in `node_modules/`: a path into `node_modules/`, and an alias,
+  `rs` or `sh`, is no file's name, so it would load every language to
+  learn the aliases;
+- **the guess kept**: the knowledge of Go in the interface;
+- **`console` as the library takes it**: the output of a transcript drawn
+  as commands;
+- **the new classes in the colour of the text**: tags, a diff and
+  Markdown not highlighted.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -5754,7 +5815,8 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
   - `write_file` replaces what the file holds when it writes, edits the
     learner saved after the tutor read it among them;
   - a block of code with no language is guessed — Go, the shell, or none
-    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain;
+    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain
+    (since 2026-12-16 none is guessed: entry 24, the decision of that day);
   - code in a line of the tutor's words whose whole text is a path of the
     lesson's folder is a link on the lesson's screen that shows the file
     in the IDE (entry 35);

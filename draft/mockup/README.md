@@ -357,7 +357,8 @@ the ground of the IDE's editor, lists with muted markers, a heading as a line
 of bold, a link to the web in amber; no picture by its address, and HTML as
 text; since 2026-12-14 a block of SVG is the picture it holds, an image that
 loads nothing, in its own colours — no board draws one. Since
-2026-12-14 a block of Go or of the shell is highlighted in the colours of
+2026-12-14 a block of Go or of the shell is highlighted — since 2026-12-16
+a block of any language it names, and none with no name — in the colours of
 the IDE's theme, «Default Dark Modern» — «Default Light Modern» in the light
 theme of the interface —, and an icon in its top right corner,
 seen while the pointer is over the block, copies it. A board

@@ -1,6 +1,7 @@
 // The code of the tutor's text, as DECISIONS.md, entry 24, decided on 2026-12-14: a block of code in
-// Go or in the shell drawn by its tokens (highlight.ts), a <span> of each token's class, in the
-// colours of the lesson's IDE (markdown.css); code within a line as it is. A block holds the action
+// the language it names drawn by its tokens (highlight.ts), a <span> of each token's class, in the
+// colours of the lesson's IDE (markdown.css) — drawn as it is until the languages are loaded, and
+// kept so if they cannot be —; code within a line as it is. A block holds the action
 // that copies it, an icon in its top right corner, seen while the pointer is over the block or the
 // action has the focus: it copies the block's text, and says so for two seconds by a tick; when the
 // clipboard refuses, it selects the text instead, and says to copy it by the keys of the learner's
@@ -25,7 +26,7 @@ import {
     useState,
 } from 'react';
 
-import { languageOf, tokensOf } from './highlight';
+import { highlighterLoaded, loadHighlighter, namesLanguage, tokensOf, whenLoaded } from './highlight';
 import { useText } from './i18n';
 import { CopiedIcon, CopyIcon, CopyRefusedIcon } from './icons';
 import { PictureBlock } from './Picture';
@@ -53,6 +54,30 @@ export type PathLinks = { pathOf: (text: string) => string | null; show: (path: 
 export const PathLinksContext = createContext<PathLinks | null>(null);
 
 /**
+ * The tokens of a block named `lang`, of `text`, or null while it is drawn as it is: before the
+ * languages are loaded, when they cannot be, and when the block names none the library highlights.
+ * A block drawn once they are loaded has its tokens at once.
+ */
+function useTokens(lang: string | undefined, text: string) {
+    const [highlighter, setHighlighter] = useState(highlighterLoaded);
+    const wanted = lang !== undefined && namesLanguage(lang);
+    useEffect(() => {
+        if (!wanted || highlighter !== null) {
+            return;
+        }
+        // Whichever load succeeds — this block's, or a later block's when this one's chunk could not be
+        // had — the block is drawn anew by its tokens.
+        const stop = whenLoaded((loaded) => setHighlighter(() => loaded));
+        loadHighlighter().catch(() => undefined);
+        return stop;
+    }, [wanted, highlighter]);
+    return useMemo(
+        () => (lang === undefined || highlighter === null ? null : tokensOf(highlighter, lang, text)),
+        [highlighter, lang, text],
+    );
+}
+
+/**
  * Code: of a block — the class names its language — drawn by its tokens; within a line, as it is, or,
  * when it names a path of the lesson, as the action that shows it.
  */
@@ -61,8 +86,7 @@ export function Code({ className, children }: MarkdownComponentProps<'code'>) {
     const links = useContext(PathLinksContext);
     const lang = className?.startsWith(LANGUAGE) ? className.slice(LANGUAGE.length) : undefined;
     const text = textOf(children);
-    const language = lang === undefined ? null : languageOf(lang, text);
-    const tokens = useMemo(() => (language === null ? null : tokensOf(text, language)), [text, language]);
+    const tokens = useTokens(lang, text);
     // Code within a line has no class: a block's names its language, if only an empty one.
     const path = className === undefined && links !== null ? links.pathOf(text) : null;
     if (path !== null && links !== null) {

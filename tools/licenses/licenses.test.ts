@@ -5,6 +5,7 @@ import {
     type Exception,
     LICENSE_FILE,
     type Lock,
+    NOTICE_FILE,
     packageName,
     parseExceptions,
     parseExpression,
@@ -302,6 +303,16 @@ describe('LICENSE_FILE', () => {
 
     it.each(['README.md', 'package.json', 'LICENSES', 'my-license'])('leaves %s', (file) => {
         expect(LICENSE_FILE.test(file)).toBe(false);
+    });
+});
+
+describe('NOTICE_FILE', () => {
+    it.each(['NOTICE', 'notice', 'NOTICE.md', 'NOTICE.txt'])('takes %s', (file) => {
+        expect(NOTICE_FILE.test(file)).toBe(true);
+    });
+
+    it.each(['NOTICES', 'README.md', 'LICENSE', 'my-notice'])('leaves %s', (file) => {
+        expect(NOTICE_FILE.test(file)).toBe(false);
     });
 });
 

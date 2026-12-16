@@ -55,6 +55,47 @@ describe('notice', () => {
         expect(notice).not.toContain('not a license');
     });
 
+    it('gives the notices a package ships after its license, its kept text too', () => {
+        write('node_modules/react/NOTICE.md', '# Third-party notices\n\nBSD 3-Clause, Copyright Others\n');
+        write('node_modules/react/notice', 'More notices\n');
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const notice = readFileSync(join(root, 'NOTICE'), 'utf8');
+        const at = (text: string) => notice.indexOf(text);
+        expect(at('Copyright React')).toBeGreaterThan(-1);
+        expect(at('BSD 3-Clause, Copyright Others')).toBeGreaterThan(at('Copyright React'));
+        expect(at('More notices')).toBeGreaterThan(at('BSD 3-Clause, Copyright Others'));
+
+        // A package that ships no license file has its notices after the text licenses.json keeps.
+        rmSync(join(root, 'node_modules/react/LICENSE'));
+        write('texts/react.txt', 'MIT License, kept\n');
+        write(
+            'licenses.json',
+            JSON.stringify({
+                exceptions: [{ name: 'tool', license: 'MPL-2.0', reason: 'a tool of development' }],
+                texts: [
+                    {
+                        name: 'react',
+                        version: '19.0.0',
+                        license: 'MIT',
+                        file: 'texts/react.txt',
+                        reason: 'none shipped',
+                    },
+                ],
+            }),
+        );
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const kept = readFileSync(join(root, 'NOTICE'), 'utf8');
+        expect(kept.indexOf('BSD 3-Clause, Copyright Others')).toBeGreaterThan(kept.indexOf('MIT License, kept'));
+    });
+
+    it('gives the notices a Go library ships beside its license after it', () => {
+        write('gomod/NOTICE', 'Copyright Canonical\n');
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const notice = readFileSync(join(root, 'NOTICE'), 'utf8');
+        expect(notice.indexOf('Copyright Canonical')).toBeGreaterThan(notice.indexOf('Copyright The Go Authors'));
+        expect(notice.indexOf('Copyright Canonical')).toBeLessThan(notice.indexOf('react 19.0.0'));
+    });
+
     it('names the Go libraries of the report first, with their license texts', () => {
         expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
         const notice = readFileSync(join(root, 'NOTICE'), 'utf8');

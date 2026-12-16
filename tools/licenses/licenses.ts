@@ -351,6 +351,12 @@ export function parseGoReport(report: string): GoLibrary[] {
 /** The names of the files a package keeps its license text in: LICENSE, LICENCE.md, COPYING, LICENSE-MIT. */
 export const LICENSE_FILE = /^(?:licen[cs]e|copying)(?:[-.][^/]*)?$/i;
 
+/**
+ * The names of the files a package keeps its notices in, NOTICE or NOTICE.md: the texts it must pass
+ * on beside its license, as those of the code it adapted from others under theirs.
+ */
+export const NOTICE_FILE = /^notice(?:[-.][^/]*)?$/i;
+
 const RULE = '='.repeat(80);
 
 /** A part of NOTICE: what it names — a Go library or an npm package —, its version and its license, and the texts of its license files. */

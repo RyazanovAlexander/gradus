@@ -93,14 +93,14 @@ export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажи
 /**
  * The lesson of draft/mockup/Lesson.dc.html, as the tutor opens it when the learner asks for one
  * with the action that continues the lesson: on the memory model and data races, its theory, task
- * and three steps the board's, their Markdown drawn there — the theory with a block of Go that names
- * its language and one of the shell that names none —, in a folder of its own.
+ * and three steps the board's, their Markdown drawn there — the theory with a block of Go and one of
+ * the shell, each naming its language —, in a folder of its own.
  */
 export const LESSON = {
     node: 'memory',
     title: 'тест падает под детектором гонок',
     dir: 'memory-race',
-    theory: 'Гонка данных — это **два обращения** к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.\n\nЗащищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.\n\n```go\nfunc (c *Counter) Inc() {\n\tc.mu.Lock()\n\tc.n++\n\tc.mu.Unlock()\n}\n```\n\nНайти гонку помогает детектор:\n\n```\ngo test -race ./...\n```',
+    theory: 'Гонка данных — это **два обращения** к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.\n\nЗащищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.\n\n```go\nfunc (c *Counter) Inc() {\n\tc.mu.Lock()\n\tc.n++\n\tc.mu.Unlock()\n}\n```\n\nНайти гонку помогает детектор:\n\n```sh\ngo test -race ./...\n```',
     task: 'Тест `TestCounterConcurrent` падает под детектором гонок.',
     steps: [
         'Запустите `go test -race` и найдите гонку в `counter.go`.',

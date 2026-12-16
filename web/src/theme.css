@@ -59,6 +59,11 @@
     --code-comment: #6a9955;
     --code-operator: #d4d4d4;
     --code-variable: #9cdcfe;
+    --code-tag: #569cd6;
+    --code-attr: #9cdcfe;
+    --code-selector: #d7ba7d;
+    --code-heading: #569cd6;
+    --code-raw: #ce9178;
     --copied: #7fd18f;
     --refused: #f08c7a;
     /* The thumbs of the lesson's scroll bars, as the IDE's. */
@@ -115,6 +120,11 @@
     --code-comment: #008000;
     --code-operator: #000000;
     --code-variable: #001080;
+    --code-tag: #800000;
+    --code-attr: #e50000;
+    --code-selector: #800000;
+    --code-heading: #800000;
+    --code-raw: #800000;
     --copied: #2e8b3e;
     --refused: #c8382a;
     --scroll-thumb: rgba(100, 100, 100, 0.4);

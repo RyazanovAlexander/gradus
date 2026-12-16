@@ -841,6 +841,13 @@ export const LESSON = {
             act: async (page) => {
                 await page.getByRole('button', { name: 'Урок', exact: true }).click();
                 await page.locator('section[aria-label="Урок"]').waitFor();
+                // gradus draws the theory's blocks as they are until the chunk of the languages comes,
+                // which the page loads only now: each state opens in a context of its own. The board's
+                // blocks name no language by a class.
+                const theory = page.locator('section[aria-label="Урок"]');
+                if ((await theory.locator('pre code[class^="language-"]').count()) > 0) {
+                    await theory.locator('pre code [class^="tok-"]').first().waitFor();
+                }
             },
             redraws: true,
         },

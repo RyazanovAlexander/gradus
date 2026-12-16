@@ -7,16 +7,18 @@
 //
 // check fails on a package of package-lock.json whose license the allowed ones do not satisfy and
 // licenses.json does not except, and on a NOTICE that is not what notice would write. A package that
-// ships no license file takes the text licenses.json keeps for it, its list "texts".
+// ships no license file takes the text licenses.json keeps for it, its list "texts". A package or a
+// Go library that ships a file of notices, NOTICE or NOTICE.md, beside its license has it after it.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
     checkLicenses,
     LICENSE_FILE,
     type LicenseText,
     type Lock,
+    NOTICE_FILE,
     type NoticeEntry,
     parseExceptions,
     parseGoReport,
@@ -106,22 +108,31 @@ function check(root: string, allowedList: string, goReport: string): Result {
 /**
  * NOTICE as the report of the Go libraries, the lock and the installed packages make it. A package
  * that ships no license file takes the text licenses.json keeps for its name, version and license;
- * a kept text that no such package takes fails, so that it does not outlive its reason.
+ * a kept text that no such package takes fails, so that it does not outlive its reason. The files
+ * of a package's notices follow its license.
  */
 function notice(root: string, goReport: string): string {
     const go = goLibraries(goReport);
     const kept = parseTexts(readJson(root, 'licenses.json'));
     const used = new Set<LicenseText>();
     const npm = shippedPackages(readJson(root, 'package-lock.json') as Lock).map((pkg): NoticeEntry => {
-        let files: string[];
+        let names: string[];
         try {
             // Files alone: a folder named LICENSE holds no text to read.
-            files = readdirSync(join(root, pkg.path), { withFileTypes: true })
-                .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
+            names = readdirSync(join(root, pkg.path), { withFileTypes: true })
+                .filter((entry) => entry.isFile())
                 .map((entry) => entry.name);
         } catch {
             throw new Error(`${pkg.path} is not installed, and NOTICE needs its license: run just ci-build first`);
         }
+        // By the code units of the names, as sort() without a function would: the order of NOTICE
+        // does not depend on the locale.
+        const ordered = (pattern: RegExp) =>
+            names.filter((name) => pattern.test(name)).sort((a, b) => Number(a > b) - Number(a < b));
+        const read = (file: string) => readFileSync(join(root, pkg.path, file), 'utf8');
+        const files = ordered(LICENSE_FILE);
+        // The package's notices follow its license, as it asks them passed on with it.
+        const notices = ordered(NOTICE_FILE).map(read);
         if (files.length === 0) {
             const text = kept.find(
                 (one) => one.name === pkg.name && one.version === pkg.version && one.license === pkg.license,
@@ -136,14 +147,9 @@ function notice(root: string, goReport: string): string {
             } catch {
                 throw new Error(`licenses.json: the text of ${pkg.name} ${pkg.version}, ${text.file}, cannot be read`);
             }
-            return { name: pkg.name, version: pkg.version, license: pkg.license, texts: [said] };
+            return { name: pkg.name, version: pkg.version, license: pkg.license, texts: [said, ...notices] };
         }
-        // By the code units of the names, as sort() without a function would: the order of NOTICE
-        // does not depend on the locale.
-        const texts = files
-            .sort((a, b) => Number(a > b) - Number(a < b))
-            .map((file) => readFileSync(join(root, pkg.path, file), 'utf8'));
-        return { name: pkg.name, version: pkg.version, license: pkg.license, texts };
+        return { name: pkg.name, version: pkg.version, license: pkg.license, texts: [...files.map(read), ...notices] };
     });
     const unused = kept.filter((text) => !used.has(text));
     if (unused.length > 0) {
@@ -164,18 +170,25 @@ function goLibraries(path: string): NoticeEntry[] {
     } catch (error) {
         throw new Error(`the report of the Go modules cannot be read: ${(error as Error).message}`);
     }
-    return parseGoReport(report).map(({ name, version, license, files }) => ({
-        name,
-        version,
-        license,
-        texts: files.map((file) => {
+    return parseGoReport(report).map(({ name, version, license, files }) => {
+        const read = (file: string) => {
             try {
                 return readFileSync(file, 'utf8');
             } catch (error) {
                 throw new Error(`the license of ${name} ${version} cannot be read: ${(error as Error).message}`);
             }
-        }),
-    }));
+        };
+        const texts = files.map(read);
+        // The notices of a library lie beside its license, as NOTICE does in a module under Apache-2.0.
+        const notices = [...new Set(files.map((file) => dirname(file)))].flatMap((folder) =>
+            readdirSync(folder, { withFileTypes: true })
+                .filter((entry) => entry.isFile() && NOTICE_FILE.test(entry.name))
+                .map((entry) => entry.name)
+                .sort((a, b) => Number(a > b) - Number(a < b))
+                .map((file) => read(join(folder, file))),
+        );
+        return { name, version, license, texts: [...texts, ...notices] };
+    });
 }
 
 function readJson(root: string, file: string): unknown {

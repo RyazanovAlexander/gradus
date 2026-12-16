@@ -140,9 +140,53 @@
     color: var(--code-operator);
 }
 
-/* A variable of the shell, $HOME or a name given a value; a field of Go stays the text's colour. */
+/*
+ * A variable of the shell, $HOME or a name given a value. A property stays the text's colour, as a
+ * field of Go is in the IDE: the library gives a field and a key of JSON or of YAML one class.
+ */
 .md .tok-variable {
     color: var(--code-variable);
+}
+
+/* A tag of markup, its attributes, and an attribute of Rust, #[derive]. */
+.md .tok-tag {
+    color: var(--code-tag);
+}
+
+.md .tok-attr {
+    color: var(--code-attr);
+}
+
+/* A selector of CSS. */
+.md .tok-selector {
+    color: var(--code-selector);
+}
+
+/* A line of a diff added and one removed, and the head of a hunk, as the IDE draws a patch. */
+.md .tok-inserted {
+    color: var(--code-number);
+}
+
+.md .tok-deleted {
+    color: var(--code-string);
+}
+
+.md .tok-meta {
+    color: var(--code-keyword);
+}
+
+/* Markdown, and a table's heading of TOML: a heading in bold, code within a line, a link underlined. */
+.md .tok-heading {
+    color: var(--code-heading);
+    font-weight: bold;
+}
+
+.md .tok-code-inline {
+    color: var(--code-raw);
+}
+
+.md .tok-link {
+    text-decoration: underline;
 }
 
 /*
