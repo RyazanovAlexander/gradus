@@ -228,6 +228,13 @@ export const CHAT = {
             await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
             await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
             await page.locator('textarea[aria-disabled="false"]').waitFor();
+            // The card of the goal names its kit by the kit's id until the names of the kits are read.
+            await page.waitForFunction((id) => {
+                const values = [...document.querySelectorAll('.chat-goal-label')]
+                    .filter((label) => label.nextElementSibling?.classList.contains('chat-goal-value'))
+                    .map((label) => label.nextElementSibling?.textContent);
+                return values.length > 0 && !values.includes(id);
+            }, DRAWN_KIT);
         }
     },
     // The course is made once, through the start screen, as the learner makes one, and the
