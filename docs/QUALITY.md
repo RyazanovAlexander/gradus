@@ -224,6 +224,19 @@ image tests with it: `codeql.yml` and `ci.yml` read `GO_VERSION` and
 `GO_SHA256_AMD64` from it, so raising Go there raises it everywhere but in
 the image of a course, which `ci-lint` holds to it.
 
+**Decided by entry 41, built by the tasks of `RUN.md`:** the image of a
+course's container is its kit's, whole, from `kits/<id>/image/`. Each kit
+pins its own versions there, by hand, under the rule "Exact versions only"
+of [AGENTS.md](../AGENTS.md) — each `FROM` by tag and digest, each download
+by version and sha256, or by an exact version from a registry whose own
+hash vouches for it, as `go install module@version` — and the hosts of its
+build in its `kit.yaml`, and `ci-lint` checks that rule for each kit; it no
+longer holds the image's Go and gopls to the dev container's, whose Go
+builds gradus, and the tests of `internal/image` no longer read the versions
+in the names of the steps. The rows of the image above stand until then.
+gradus itself requires nothing of a kit's image: the rule is the
+repository's.
+
 ## The Go module
 
 - `go.mod` is at the root of the repository: the checks and CodeQL run in the

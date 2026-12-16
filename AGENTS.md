@@ -55,9 +55,12 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run, and `teacher/kit.yaml` describes the one kit, Go, for «Наборы», in
-both languages, and
-`teacher/kit.svg` is the picture of its tile.
+run, and `teacher/kit.yaml` describes the one kit built today for
+«Наборы», in both languages, and
+`teacher/kit.svg` is the picture of its tile. Entry 41 makes a kit a folder
+`kits/<id>/` of its own — description, picture, prompt, commands, an image
+wholly its own, an example —, which gradus knows only by that contract;
+the tasks of `RUN.md` move today's kit there.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
@@ -160,7 +163,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   started with its telemetry, error reports and updates switched off
   (`docs/DECISIONS.md`, entry 27). One written exception: the build of the
   image of a course's container, on the learner's action, fetches programs,
-  not the learner's data, from the hosts entry 35 names, and from no other.
+  not the learner's data, from the hosts the file of the course's kit names,
+  and from no other; gradus has no hosts of its own there (entries 35 and
+  41).
 - **Never handle the learner's credentials.** gradus offers no sign-in to
   claude.ai and does not read, store or pass on the credentials of Claude or
   of another engine: the files of `~/.claude` and `~/.codex`, the keychain,
@@ -179,13 +184,15 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   confirms it, is the end of the course, not an edit of its journal (entry
   37).
 - **Keep the execution boundary.** Commands the model runs must come from the
-  teacher's allowlist; `write_file` writes only inside the course's
+  allowlist of the course's kit; `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
   `*.code-workspace`; every command runs in the course's container — no
   network, no capability, a read-only root, nothing of the learner's home or
   environment passed in —, by `docker exec`, as the learner's uid, with its
   limit of time enforced inside it; with no container it does not run
-  (`docs/DECISIONS.md`, entry 35).
+  (`docs/DECISIONS.md`, entry 35). The boundary is gradus's, by the flags
+  the container starts with, never a part of the kit's image, which is
+  wholly the kit's and of which gradus requires nothing (entry 41).
   An engine runs with none of its own tools, only gradus's, in a directory of
   gradus's own; if it shows, or the model uses, any other tool, MCP server
   or plugin than entry 27 accepts, the call is stopped.

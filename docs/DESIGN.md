@@ -36,7 +36,9 @@ shows the kits built into the binary — what each is for, its environment
 with its versions, its IDE, what the tutor may run, whether its image is
 built —, and creates no course; the kit's file, the server's API of the
 kits, the page of the kits and the page of a kit are built. It does not
-hold yet: more than one kit.
+hold yet, though decided on 2026-12-16 by entry 41: more than one kit —
+a kit a folder `kits/<id>/` with an image wholly its own, chosen by the
+model in the goal —, which the tasks of the plan build.
 The mockup's README lists the places found where this document differs
 from it; a place it missed counts the
 same. Until this document and the decision log take those in, such a place
@@ -406,25 +408,47 @@ The agent loop is the only place where the model runs.
 ### Layer 4 · Disk
 
 - `teacher/` — the "teacher" is a folder of the repository, embedded into the
-  binary (entry 9 of the decision log): `prompt.md` and `teacher.yaml`
-  (allowed commands, paths; entries 14 and 31). Today
-  `prompt.md` is the system prompt of a course's chat, the same for every
-  subject: until the goal is confirmed no kit is chosen. Once it is, the
-  prompt adds the part of the route and the lesson, `route.md`, and the
-  subject's part, `go.md` (entries 9 and 32). A subject's
-  practices and how to verify come with the kit, and its prompt may suggest
-  a graph in words, but no base graph is kept as data: a folder like
-  `teacher/`, not an image (entry 31); more than one kit is still open.
-  With the files of the course's image, `internal/image/files/` (entry
-  35), it is the one kit; entry 36 puts its description beside
-  `teacher.yaml`, `kit.yaml` — its id, name, purpose and description, for
-  «Наборы» —, and the picture of its tile, `kit.svg`, both read strictly.
-  The server gives the kits' tiles at `/api/kits`, a tile's picture at
+  binary (entry 9 of the decision log): `prompt.md`, the system prompt of a
+  course's chat until the goal is confirmed, the same for every subject, and
+  `route.md`, the part of the route and the lesson added once it is (entries
+  9 and 32). A subject's practices and how to verify come with the kit, and
+  its prompt may suggest a graph in words, but no base graph is kept as
+  data.
+- `kits/<id>/` — **a kit is a folder of the repository**, embedded into the
+  binary, and gradus knows only its contract, no kit by its name (entry 41):
+  - `kit.yaml` — its id, name, purpose and description, for «Наборы», in
+    both languages of the interface (entry 36); `tutor`, what the tutor is
+    told of it before the goal, so that it can choose it; and, optional,
+    `hosts`, the hosts its build reaches, `steps`, the names of its steps in
+    English, and `container`, what gradus needs to run its image — the port
+    of the web interface the learner works in, the paths it writes, the path
+    of its cache, whether that interface is code-server;
+  - `kit.svg` — the picture of its tile, read strictly (entry 36);
+  - `prompt.md` — the subject's part of the prompt, added after `route.md`
+    once the goal is confirmed;
+  - `teacher.yaml` — what the model may run, with its limit of time
+    (entries 14 and 35), and the command of the example; it may hold no
+    command, and then a course of the kit has no `run`;
+  - `image/` — the image of the kit's container, wholly the kit's: its
+    `Dockerfile`, the files it copies, and, if it has one, the description
+    of its environment, in Markdown or in HTML, in each language of the
+    interface, which the kit's page shows;
+  - `example/` — a lesson's folder, which the command of the example passes.
+
+  The model chooses the kit of a course by the field `kit` of `draft_goal`,
+  from the list of the kits gradus adds to the prompt before the goal, and
+  the learner confirms it with the goal (entries 29 and 41). The server
+  gives the kits' tiles at `/api/kits`, a tile's picture at
   `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
-  the names of the steps of its image, the versions among them, each with
-  its layer — the Dockerfile's `# layer:` under its `# step:` —, and the
-  commands and the limit of `teacher.yaml`; the interface shows them at `/kits` and
-  `/kits/{id}`, with the state of the image from `/api/environment`.
+  and the commands and the limit of `teacher.yaml`; the interface shows
+  them at `/kits` and `/kits/{id}`, with the state of the image from
+  `/api/environment`. **Built today**, before entry 41: one kit, its
+  description and picture beside `teacher.yaml` in `teacher/`, its subject's
+  part `teacher/go.md`, its image `internal/image/files/` — code-server,
+  Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —,
+  under one tag and one volume of the cache by the learner's uid, and its
+  page's diagram of the image's layers drawn by gradus from the marks of
+  the Dockerfile; the tasks of the plan move it into its folder.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows
@@ -440,22 +464,24 @@ The agent loop is the only place where the model runs.
     tests, the learner's solution. The next lesson writes a folder of its
     own, and gradus deletes nothing here (entry 32). A course has it once it
     has a task.
-- The subject's toolchain is in the course's container (entry 35 of the
-  decision log), from an image gradus builds on the learner's machine, once,
-  on the learner's explicit action, from a Dockerfile in the binary, for the
-  learner's uid: the base `codercom/code-server` by tag and digest, Go's
-  archive by version and sha256, `golang.Go` from Open VSX by sha256, gopls
-  and Delve at exact versions, and Debian's `gcc` and `libc6-dev`, which
-  `go test -race` needs, from a snapshot of Debian's archive at exact
-  versions. The
-  build alone reaches the network, for those programs; no image is pulled
-  ready and gradus releases none. Its builds and module cache go to a
-  volume of Docker's that gradus names by the learner's uid; the home of
-  the container, with the IDE's own state, is a tmpfs, lost when the
-  container stops. The learner needs no toolchain on the machine; gradus's
-  cache of entry 31 on the machine, `~/.cache/gradus`, is no longer used
-  and may be deleted. A task of Go uses the standard library alone for now:
-  the commands download no module (entry 32).
+- The subject's toolchain is in the course's container (entries 35 and 41
+  of the decision log), from the image of the course's kit, which gradus
+  builds on the learner's machine, once, on the learner's explicit action,
+  from the kit's `Dockerfile` in the binary, with the learner's uid and gid
+  as its build arguments. What is in the image is the kit's: a toolchain, a
+  server, an IDE or none; gradus requires nothing of it and adds nothing to
+  it. The boundary is gradus's: the container starts with no network, no
+  capability, a read-only root, as the learner's uid. The build alone
+  reaches the network, for the kit's programs, from the hosts the kit's
+  file names; the kits of this repository pin each download by version and
+  sha256 and their bases by digest; no image is pulled ready and gradus
+  releases none. Each kit has its own image, under a tag of its own, and
+  its own volume of Docker's for its cache, named by the learner's uid and
+  the kit; the home of the container is a tmpfs, lost when the container
+  stops. The learner needs no toolchain on the machine; gradus's cache of
+  entry 31 on the machine, `~/.cache/gradus`, is no longer used and may be
+  deleted. A task uses what the container holds, as the kit's prompt says:
+  the commands download nothing (entry 32).
 
 ## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
 
@@ -556,7 +582,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Core language | Go, single binary | TypeScript, for a ready-made agent runtime instead of an own loop |
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; its words in English and Russian, its own, with no library; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
-| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Delve v1.27.2, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
+| IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Delve v1.27.2, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it. **Entry 41:** the image is its kit's whole, these programs the Go kit's, and the IDE of a lesson the kit's web interface | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
@@ -646,7 +672,11 @@ off; a done task moves to an archive under `docs/plan/`.
    and, since, the names and schemas of the tools. For the route and the
    lesson, entry 32 decides the same: the tools, the triggers, the context
    and the verdict, and that a task uses the standard library alone while
-   the commands download nothing (entries 31 and 35). How a journal longer than the
+   the commands download nothing (entries 31 and 35); since 2026-12-16 a
+   task uses what the container of the course's kit holds, and the model
+   chooses the kit in `draft_goal`, from a list of the kits in the prompt
+   before the goal, and gets the kit's part of the prompt after (entry
+   41). How a journal longer than the
    model's context is cut was decided on 2026-12-09, entry 33: always and by
    the count of lessons, the current lesson whole, the three before it
    without their raw evidence, each older one as a line, within a bound of
@@ -663,8 +693,11 @@ off; a done task moves to an archive under `docs/plan/`.
    with no button of a kit — the model chooses the kit —, built the same
    day. A course is
    deleted by entry 37, on 2026-12-14: its folder erased whole, after the
-   learner confirms it, and no archive. Open are context, more than one
-   kit, and what is not drawn.
+   learner confirms it, and no archive. More than one kit is decided by
+   entry 41, on 2026-12-16: a kit a folder of its own, chosen by the model
+   in the goal, its image wholly its own; kits the learner writes, or the
+   model at the learner's request, are deferred to an epic of their own.
+   Open are context and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided
    otherwise on 2026-12-09: code-server in the browser, on the lesson's
    page, in a container of the course built on the learner's machine, which

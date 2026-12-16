@@ -40,7 +40,10 @@ deleting a course does to its folder and its journal, and drops the
 archive. Entry 38, accepted on 2026-12-14, takes the prohibitions out of
 the teacher's prompt, which states facts, and lets the tutor write in the
 lesson's files. Entry 40, accepted on 2026-12-15, gives a lesson's tasks one at a
-time and checks each apart. Still in question: entry 8, for the clone of a repository.
+time and checks each apart. Entry 41, accepted on 2026-12-16, makes a kit a
+folder `kits/<id>/` with an image wholly its own, which the model chooses
+in the goal, and decides the registry of kits. Still in question: entry 8,
+for the clone of a repository.
 
 ---
 
@@ -230,6 +233,14 @@ installed on the machine. It is in a container of the course, from an image
 gradus builds on the learner's machine, with code-server — no engine and no
 gradus in it. A teacher stays a folder in the binary.
 
+**Amended by entry 41** (2026-12-16): a kit is a folder of its own,
+`kits/<id>/`, embedded into the binary — its description, its picture, the
+subject's prompt, `teacher.yaml`, its image whole and an example —, and
+`teacher/` keeps `prompt.md` and `route.md`, the same for every kit. The
+model chooses the kit by the field `kit` of `draft_goal`, from the list of
+kits gradus adds to the prompt before the goal, and the learner confirms it
+with the goal.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -354,6 +365,11 @@ boundary in place of the sandbox of the OS of entry 31. The allowlist and its
 limit of time stay, the limit enforced inside the container; `write_file`
 also refuses paths under `.vscode/` and files `*.code-workspace`. Built on
 2026-12-10.
+
+**Amended by entry 41** (2026-12-16): the allowlist is the `teacher.yaml`
+of the course's kit, and it may be empty: a course of a kit with no
+command is given no `run`. How the limit of time is enforced in an image
+with no `timeout` is for the task that builds the kits' images.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -595,6 +611,11 @@ runtime runs in the browser and is JavaScript either way, and the first
 `go.mod` of the repository would be a tool for a draft. A package for a
 document to test on, such as jsdom: the tests use a small document of their
 own.
+
+**Amended by entry 41** (2026-12-16): the runtime also reads the kits of
+the repository, `kits/*/kit.yaml` and `kit.svg`, and gives the board of
+«Наборы» its tiles from them, the board holding the markup of one tile. The
+board stops being a drawing alone.
 
 ## 24. The interface is an SPA: React, Vite and TypeScript, built into the binary — Accepted
 
@@ -1108,6 +1129,13 @@ Chromium confirmed it. Nothing of the learner's is within the page's reach
 could send is its own; it is a page the learner's own model wrote, not
 another site's. Closed by `webrtc 'block'` once Chromium knows it: a
 frame the page makes takes its policy. run/DEBT.md keeps it.
+
+**Amended by entry 41** (2026-12-16): the chat highlights a block of code
+by the language the block names, any language TanStack Highlight has,
+loaded when a block asks for it, not Go and shell alone. The page of a kit
+shows the kit's own description of its environment: Markdown, drawn as the
+tutor's words, or HTML, in a sandbox as a page of a lesson, with the theme
+and the colours of the interface.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -2059,6 +2087,11 @@ needed nothing kept.
   language and the theme in the browser's storage, apart from the model: one
   file holds the settings of gradus.
 
+**Amended by entry 41** (2026-12-16): the hosts the build of an image
+reaches are its kit's, those its `kit.yaml` names for a kit of this
+repository; gradus has none of its own, since the base of the image is the
+kit's too. While a course works its container has no network.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -2436,6 +2469,13 @@ than the model's context is cut is decided there.
 its Markdown (entry 24, "Decided since by the owner, on 2026-12-13"); the
 learner's stays text, its line breaks kept. The card of a lesson labels its
 theory and its task, «Теория» and «Задача», over their text.
+
+**Amended by entry 41** (2026-12-16): `draft_goal` gains `kit`, required,
+one of the ids of the kits of the binary, its schema's `enum` built from
+them; a draft of a journal written before, with no `kit`, is read as it
+is. The card of the goal draws the line «Набор», by the kit's name, which
+was not drawn while there were no kits. Until the goal is confirmed, the
+prompt holds the list of the kits.
 
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
@@ -3614,6 +3654,12 @@ the page of a lesson"): the lesson's tools gain `show_page`, the page of the
 open lesson, offered with `give_verdict` once the goal is confirmed and
 refused, as it is, with no lesson open. Its result names the lesson's
 folder, and the projection ties the page to that lesson by it.
+
+**Amended by entry 41** (2026-12-16): "Modules: the standard library
+alone, for now" is the Go kit's fact, said by its `prompt.md`; a task of
+another kit uses what its container holds, as its prompt says. The
+commands are the course's kit's, and a course of a kit with no command has
+no `run`, its verdicts judged.
 
 ## 33. The context of a long course and the date of a node — Accepted
 
@@ -5273,6 +5319,16 @@ is shown, not of being ready to debug; **other extensions**, each a
 `.vsix` with its version, its sum, its licence and its hosts, with nothing
 that golang.Go lacks for debugging.
 
+**Amended by entry 41** (2026-12-16): the image is its kit's, whole, from
+`kits/<id>/image/`, and gradus requires nothing of it. What this entry puts
+in the image — code-server, Copilot, `sudo` and `fixuid` taken out, the
+learner's user, no set-uid bit, the IDE's settings, `gcc` and `libc6-dev` —
+is the Go kit's `Dockerfile`. The boundary stays gradus's, by the flags the
+container starts with. An image, a tag and a volume of the cache for each
+kit; the hosts of a build its kit's; the IDE of a lesson the kit's web
+interface — code-server, another, or none —, the show of a file and the
+theme of the IDE only where it is code-server.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -5537,6 +5593,15 @@ registry of kits and how the model chooses one
 which stays open); a dev container as the format of a kit's environment —
 it stays a Dockerfile in the binary (entry 35); a build of the image from
 the kit's page. The words and the look of the two pages are the boards'.
+
+**Amended by entry 41** (2026-12-16), which decides a second kit, the
+registry and how the model chooses a kit: the kits are folders
+`kits/<id>/`, as many as there are; `kit.yaml` gains `tutor`, and
+`hosts`, `steps` and `container`, optional; the page of a kit shows the
+kit's own description of its environment, Markdown or HTML, in place of the
+diagram «Среда» drawn from the marks of the `Dockerfile`, with the state of
+the image beside it; the commands keep their synopsis; the board of
+«Наборы» takes its tiles from the kits' files.
 
 ## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
 
@@ -5958,3 +6023,318 @@ screens and the boards, for what a step can hold in its text; **the label
 «Задача» kept**: the remark read it as the description of the tasks;
 **`task` optional on a lesson of steps**: a lesson needs a line of what it is
 about, and a schema that only widens.
+
+## 41. A kit is a folder `kits/<id>/` with an image wholly its own, and gradus knows only its contract — Accepted
+
+Proposed on 2026-12-16, when the work on more than one kit was planned,
+from what the owner decided that day: a kit is added with no change of
+gradus's code, which knows no kit by its name, only the contract of a
+kit's folder; a course whose goal names no kit is told so; the hosts of a
+build are those the kit's file names, its toolchain fresh from its
+vendor's site; the loose coupling is proved three ways (below). In the
+planning of its task the owner went further: **nothing is required inside
+a kit's container** — a kit for bash may hold bash alone, a kit for SQL
+PostgreSQL alone —, and **gradus brings nothing into it, not even the
+IDE**: what the learner works in is the kit's choice, as the rest of its
+image is, and gradus requires nothing of the image; the description of a
+kit's build lies in the build, and the kit's page shows it if there is
+one. That replaces the image put together from gradus's parts and the
+kit's steps, which the owner had chosen first the same day. The owner
+also chose: the board of «Наборы» drawn from the kits' files, the check
+that the image's Go is the dev container's dropped, `teacher/route.md`
+common to every kit, a volume of the cache for each kit, the command of a
+kit's example in its `teacher.yaml`, a kit that may have no command, one
+entry; a description of a kit's environment in Markdown or in HTML, so
+that today's diagram keeps its look; and kits written by the learner, or by
+the model at the learner's request, later. The rest is the agent's. The
+owner read it and accepted it the same day. It amends entries 9, 14, 23,
+24, 27, 29, 32, 35 and 36, and decides "What is
+open", 8, of [draft/mockup/README.md](../draft/mockup/README.md): the
+registry of kits and how the model chooses one. Not built yet: the tasks of
+the plan build it.
+
+**Decision.**
+
+- **A kit is a folder `kits/<id>/` of the repository**, embedded into the
+  binary, the folder's name its `id`. It holds these, and a file at its top
+  the list does not name is a fault:
+  - `kit.yaml` — its description, below;
+  - `kit.svg` — the picture of its tile, read as entry 36 reads it;
+  - `prompt.md` — the subject's part of the teacher's prompt, added after
+    `teacher/route.md` once the goal is confirmed, as `teacher/go.md` is
+    today (entry 9);
+  - `teacher.yaml` — what the model may run, below;
+  - `image/` — the image of the kit's container: its `Dockerfile` and the
+    files it copies, the context of its build, and, if the kit has one, the
+    description of its environment, in Markdown or in HTML, in English
+    and in Russian (below);
+  - `example/` — the folder of a lesson, with what a task of the kit looks
+    like, which its command passes (below, `teacher.yaml`).
+
+  Every file is read strictly when gradus reads its kits: a kit that fails
+  is a fault of gradus, found by its first test, as a `kit.yaml` that fails
+  is today. Nothing of gradus names a kit: not its Go, not the interface,
+  not the `justfile`, not CI, not the mockup's runtime. Each takes the
+  kits from `kits/*/`, in the order of their ids. One exception: the
+  comparison of the screens names the kit whose page the board `Kit.dc.html`
+  draws, the one place a drawing of the mockup meets a kit (entry 26), and
+  names no other.
+  `teacher/` keeps what is the same for every kit: `prompt.md` and
+  `route.md`.
+- **The image is the kit's, whole.** Its `Dockerfile` chooses its base and
+  everything in it: a toolchain, a server such as PostgreSQL, an IDE —
+  code-server or another web interface —, or nothing but a shell. gradus
+  adds no layer, no file and no program to it, and **requires nothing of
+  it**: no base, no program, no mark, no form of its `Dockerfile`. What
+  today's image does for the Go kit — code-server, Copilot, `sudo` and
+  `fixuid` taken out, the learner's user, no set-uid bit, telemetry and
+  updates off in the IDE's settings, the marks `# step:` and `# layer:` —
+  goes into the Go kit's own `Dockerfile`, as it stands. gradus builds the
+  image on the learner's action, from the lesson's page alone (entries 35
+  and 36), and passes every build the arguments `LEARNER_UID` and
+  `LEARNER_GID`, which a kit uses if its image gives the learner's uid a
+  name, as Go's does, and ignores if not.
+- **The kits of this repository keep its rules**, which are the
+  repository's, not gradus's contract: exact versions — each `FROM` by tag
+  and digest, each download by its version and a sha256 checked, or by an
+  exact version from a registry whose own hash vouches for it, no
+  `# syntax=` line (AGENTS.md, "Exact versions only") —, checked by
+  `ci-lint` for each kit; the toolchain fresh from its vendor's site, not
+  from Debian's archive, and a package of the system, as `gcc` for `go test
+  -race`, from the snapshot of Debian's archive by its exact version (entry
+  35); the hosts of its build, those its `kit.yaml` names (below). A kit
+  the learner writes, later, is not held to them.
+- **The description of a kit's environment is the kit's own**, in its
+  `image/`, in Markdown or in HTML, in each language of the interface, and
+  the page of the kit shows it, if there is one, in place of the diagram
+  «Среда» that gradus draws today from the marks of the `Dockerfile` (entry
+  36). A kit with none has no such part on its page.
+  - **Markdown**, `README.md` and `README.ru.md`, is drawn as the chat
+    draws the tutor's words: in the theme of the interface, its blocks of
+    SVG as pictures (entry 24). It fits a description of words and a
+    picture.
+  - **HTML**, `README.html` and `README.ru.html`, is one whole document,
+    its style, pictures and icons inline, shown in a frame of its own in a
+    sandbox (entry 24, "the page of a lesson"), by a policy of its own:
+    nothing outside it loads and no script runs, unlike a lesson's page,
+    which runs its own; with no script, the frame may be of the
+    interface's origin, so that the page measures the document and gives
+    the frame its height. How, exactly, is for the task of «Наборы». gradus
+    gives it the theme of the interface — dark or light —
+    and the interface's colours as CSS variables, so that the description
+    draws in both themes and narrows with the window, as the diagram does
+    today. It fits a diagram.
+  - A kit has one of the two, Markdown or HTML, not both; the Russian file
+    and the English one are of the same form.
+  - The description lies in `image/` but is no part of the image: gradus
+    leaves its files out of the context of the build and out of the hash
+    of the tag, so that a word changed in it builds no image again.
+  - The Go kit's description is HTML: today's diagram, drawn as it is — the
+    browser over the frames of the machine, Docker and the course's
+    container, its marks of the boundary, its layers with their icons,
+    colours, steps and versions, what is mounted —, its words and versions
+    the kit's own now. The state of the image, which the diagram holds in
+    Docker's frame today, is gradus's and stays on the page by the
+    description, read from `/api/environment` as entry 36 has it.
+- **The card of a build** (entry 35) shows the build's progress as
+  BuildKit counts its steps, a step by its `# step:` where the kit's
+  `Dockerfile` gives one, else by BuildKit's own line.
+- **The boundary is gradus's, and none of it is inside the image**: gradus
+  starts the container of a course with no network, no capability,
+  `no-new-privileges`, a read-only root, as the learner's uid, with
+  nothing of the learner's home or environment, and the course's
+  `workspace/` mounted (entry 35). The container runs the image's own
+  start: a kit of PostgreSQL starts its server, a kit of code-server its
+  IDE. The model's commands run in it by `docker exec`, from the kit's list
+  alone, with their limit of time. How a container lives whose image starts
+  nothing that lasts — a shell alone exits at once — is not decided here.
+- **`kit.yaml`** keeps the four fields of entry 36 — `id`, `name`,
+  `purpose` and `description`, in both languages of the interface — and
+  gains these, so that the rule "four fields and no other" becomes "these
+  and no other":
+  - `tutor` — what the tutor is told of the kit before the goal, so that
+    it can choose it: what courses it serves, and the facts a goal rests
+    on, such as that a task uses the standard library alone, since the
+    container has no network, which a draft of the goal named before it
+    was told. A few sentences, in English, as the teacher's prompts are;
+  - `hosts` — the hosts the build of its image reaches, its base's
+    registry among them, as a list of what is fetched, in both languages,
+    and its hosts, for the card of a build (entry 35). Optional to gradus;
+    a kit of this repository has it, which `ci-lint` checks;
+  - `steps` — optional: the names in English of the steps whose
+    `# step:` in its `Dockerfile` is in Russian, by those names, as
+    `englishSteps` of `internal/image` holds them today: beside the image,
+    so that the words of the interface do not change its files, its hash
+    and its tag;
+  - `container` — what gradus needs to run the image, each part optional:
+    the port of the web interface the learner works in, which the lesson
+    frames under `/ide/` of gradus's origin, as it frames code-server
+    today; the paths the container writes besides `/workspace` and `/tmp`,
+    each a tmpfs of the learner's uid; the path of the volume of the cache;
+    and whether the interface is code-server, which lets gradus show a
+    lesson's file in it and give it the theme of the interface (entry 35),
+    which a kit of another interface goes without. A kit with no web
+    interface has no IDE area in its lessons. The exact shape is the
+    task's that builds the image.
+- **`teacher.yaml`** keeps `limit` and `commands` (entry 14), and gains
+  `example`: a command, a list of arguments, which the kit's own list
+  allows, and which passes, exiting 0, when it runs in the folder of
+  `example/` in a container of the kit. **A kit may have no command**: an
+  empty list, and then no `example`. A course of such a kit is given no
+  `run`: the model reads the learner's files with `read_file`, and its
+  verdicts are judged, never executed (entry 32). Its example is checked by
+  the image built and the container started.
+- **An image for each kit.** The tag is the learner's uid and gid, the
+  kit's id and the hash of its `image/`, under gradus's label of the image
+  and a label of the kit. The volume of the cache, where the kit names a
+  path for it, is the learner's uid's and the kit's,
+  `gradus-cache-<uid>-<kit>`: the caches of two kits do not meet, and a
+  kit's can leave with its images. The state of the image,
+  `/api/environment`, and its build name the kit: the lesson's page asks
+  for the kit of its course, the page of a kit for its own. A course's
+  container starts from the image of its kit.
+- **A kit's versions are its own**, where its `Dockerfile` and its
+  description say them: the image's Go is no longer held to the dev
+  container's, whose Go builds gradus, and `ci-lint` drops that check
+  ([QUALITY.md](QUALITY.md), "Versions"); the tests of `internal/image`
+  no longer read the versions in the names of the steps, which are the
+  kit's.
+- **The model chooses the kit in the draft of the goal**, and the learner
+  confirms it with the goal (entries 9 and 29):
+  - until the goal is confirmed, gradus adds to `teacher/prompt.md` the
+    list of the kits, each by its `id`, `name` and `tutor`;
+  - `draft_goal` gains `kit`, required, one of the ids of the kits of the
+    binary, its schema's `enum` built from them. The card of the goal shows
+    it as «Набор», by the kit's name, as `Main.dc.html` draws it. A draft
+    of a journal written before, with no `kit`, is read as it is;
+  - the course's kit is that of the goal confirmed last. Its `prompt.md`
+    joins the system prompt, its `teacher.yaml` bounds `run`, its image
+    is the course's container's;
+  - **a course whose goal names no kit** — confirmed before this entry was
+    built — is said so to the tutor, as a fact, in the context of its next
+    call; the tutor drafts the goal again with a kit, the learner confirms
+    it, and the route goes on as a new goal confirmed leaves it (entry 34).
+    No kit is named in code for it.
+- **`teacher/route.md` names no kit**: its example of a page of a lesson
+  (entry 24, "the page of a lesson") is of a mechanism of any subject, and
+  the goroutines go to the Go kit's `prompt.md`, as what is Go's alone
+  (entry 9).
+- **The hosts of a build** (entry 27; entry 35, "What leaves the machine")
+  are the kit's: gradus has none of its own, since the base is the kit's
+  too. A kit of this repository reaches those its `hosts` names, and no
+  other, which `just proxy` (entry 27) checks by hand. While a course works
+  its container has no network, whatever the kit put in it.
+- **The interface holds no list of kits**: the card of a build takes the
+  hosts from the server; the chat highlights a block of code by the
+  language the block names, of any language TanStack Highlight has, loaded
+  when a block asks for it (entry 24); the screens take the kits from the
+  API.
+- **The board of «Наборы» draws the kits of `kits/`**: the mockup's
+  runtime (entry 23) gives the board the tiles from each `kit.yaml` and
+  `kit.svg`, and the board holds the markup of one tile, which the runtime
+  repeats for each kit. The board stops being a drawing alone. The page of
+  a kit, `Kit.dc.html`, stays drawn by hand, and the comparison of the
+  screens compares it with the page of the kit it draws (above, the one
+  exception).
+- **The loose coupling is proved three ways**:
+  - the commit of a new kit changes only its folder and the documents of
+    the plan;
+  - a test with Docker builds the image of each kit, starts its container
+    and runs its example's command, in the dev container and in CI;
+  - the tests hold a kit of their own, from `testdata`, which goes the
+    whole way: the registry, the API, the choice in the goal, the commands.
+
+**Why.**
+
+- **A folder as the contract**: a kit's parts are files already — its
+  prompt, its commands, its description, its picture, its image —, and
+  they lie in different folders today only because there was one kit
+  (entry 36). One folder is read whole, checked whole, and added by one
+  commit that changes nothing else.
+- **The image wholly the kit's**: a subject needs what it needs — a
+  server of a database, a canvas to draw on, a shell alone —, and a frame
+  gradus imposed would be the one subject it was drawn for. The boundary
+  does not need the image's help: no network, no capability, a read-only
+  root and the learner's uid are flags of the container, and with no
+  network an IDE's telemetry has nowhere to go while a course works.
+- **The description in the build**: what an image holds only the kit
+  knows; a diagram gradus draws from marks of the `Dockerfile` would make
+  every kit mark its `Dockerfile` for gradus, and would show only what the
+  marks can say.
+- **A volume for each kit**: two kits share no cache, and a kit's cache can
+  leave with its image.
+- **The example in `teacher.yaml`**: it runs through the list it is
+  checked by, as the model's `run` does; `kit.yaml` holds the page's words
+  and the facts of the kit, not commands (entry 36).
+- **A kit with no command**: a subject whose work is not run — a drawing,
+  an essay — is judged by reading, and a kit made to carry a command it
+  does not need would bring a tool of its own for nothing.
+- **The versions of a kit its own**: the dev container's Go builds gradus;
+  a kit's Go is what a learner learns in. Held together, the kit could not
+  move apart from gradus's toolchain, and a kit of another language has no
+  dev container's version to be held to.
+
+**Rejected.**
+
+- **The image put together from gradus's head and tail and the kit's
+  steps**, the owner's first choice of the same day: every kit would be
+  code-server on gradus's base, no kit could start from PostgreSQL's image
+  or bring another interface, and gradus would bring what the owner wants
+  it not to.
+- **gradus's diagram «Среда» for every kit**, from the marks `# step:` and
+  `# layer:` of its `Dockerfile` (entry 36): see "Why". **The description
+  in Markdown alone**: a block of SVG is a picture that knows neither the
+  theme of the interface nor the width of the window, and today's diagram,
+  HTML and CSS with the interface's colours in both themes, could not be
+  kept. **In HTML alone**: a description of a few lines would need a
+  document of its own. **A script in the HTML**: a description has nothing
+  to run.
+- **The pins as gradus's contract**, checked by gradus in any kit: they are
+  a rule of this repository, and a kit the learner writes is not held to
+  it.
+- **The IDE brought by gradus into any image**, a folder mounted at the
+  container's start, as VS Code's Dev Containers bring their server: the
+  same — the IDE is the kit's choice.
+- **A registry of kits in code**, a list in Go of what each kit is: a new
+  kit would change it, which this entry rules out.
+- **One volume of the cache for every kit**, as it is today: the kits
+  would share its paths, and no kit's cache could be removed alone.
+- **The check that the image's Go is the dev container's, kept for Go**:
+  the `justfile` would name a kit; **made a field of the kit**: a field of
+  the contract for one kit.
+- **The command of the example in `kit.yaml`** or **in a file of
+  `example/`**: see "Why"; one more format for one line.
+- **A command for every kit**: see "Why".
+- **Toolchains from Debian's archive**: they lag behind their vendors'
+  releases, and the owner chose them fresh.
+- **The paragraph of a lesson's page in each kit's `prompt.md`**: each kit
+  would say the same of a tool of gradus's.
+- **The tiles of «Наборы» drawn by hand for each kit**: the commit of a kit
+  would change the board.
+- **The catalogue of entry 8**, with a launcher and a reverse proxy, stays
+  rejected: a kit is a folder, and its container is started as a course's
+  is.
+
+**Deferred by the owner.** **Kits written by the learner, or by the model
+at the learner's request**, lying outside the binary: an epic of its own,
+after this one, which decides first how. One way it must have: the learner
+describes in a dialog with the model what they want to learn, and the
+model writes the kit for them. Their place on the learner's disk, what
+gradus trusts in a kit it did not ship, and how one is checked before it
+is built, are not designed yet; the contract of this entry is the one such
+a kit is read by.
+
+**Not decided here.** What becomes of the course's container and its
+lessons when a later goal names another kit; where the journal holds the kit —
+a field of the goal or an entry of its own; what `run` and «Проверить» do
+while a course has no kit (all for the task of the course's kit). How
+gradus enforces the limit of time and the mode of the files a command
+writes in an image that may have no `timeout` or no shell; how a container
+lives whose image starts nothing that lasts — gradus starting it by a
+command of its own, or a field of `container` —; the exact shape of
+`container` (for the task of the kit's image). How the page of a kit
+and its board, `Kit.dc.html`, draw a description of the kit's own in place
+of the diagram (for the task of «Наборы»). The removal of a kit's
+old images and volumes, and of the volume of the cache of one uid that
+this entry leaves unused, a row of the debt of the plan (`RUN.md`). A
+kit's own colours on its page (entry 36).

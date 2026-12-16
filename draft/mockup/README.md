@@ -345,7 +345,8 @@ Over the field are two ready replies: «Хватит вопросов, дава�
 In gradus the widgets are primitives the model fills in, the ready replies
 among them, and the model's turn is what offers them: entry 29 of
 [docs/DECISIONS.md](../../docs/DECISIONS.md). The line «Набор» of «Цель
-курса» is not drawn while there are no kits.
+курса» is not drawn while there are no kits; since entry 41 the goal names
+its kit, and the line is to be drawn, by the kit's name.
 
 The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
 bold, italics, code on its own ground in JetBrains Mono, blocks of code on
@@ -1363,8 +1364,14 @@ entry 7 holds.
    - Decided on 2026-12-08, entry 31: a kit is a folder in the binary, not a
      container, and gradus is a program on the learner's machine, so the
      list of courses lives there.
-   - What is left to decide: the registry of kits, and how the model chooses
-     one.
+   - Decided on 2026-12-16, entry 41: a kit is a folder `kits/<id>/` of the
+     repository, embedded into the binary, with an image wholly its own; the
+     model chooses the kit in the draft of the goal, by the field `kit` of
+     `draft_goal`, from the list of the kits the prompt holds before the
+     goal, and the learner confirms it with the goal, which shows it as
+     «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
+     tiles from the kits' files, and the page of a kit shows the kit's own
+     description of its environment. Kits the learner writes are deferred.
 9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
    their own editor; the iframe of entry 24 is gone.
