@@ -347,6 +347,13 @@ describe('KitPage in the browser', () => {
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(400);
     });
 
+    it('has no card of what the tutor may run for a kit of no command', async () => {
+        renderKit({ readKit: async () => ({ ...kit, commands: [], limitSeconds: 0 }) });
+        await screen.findByRole('heading', { level: 1, name: kit.name });
+        expect(screen.getByRole('region', { name: 'Среда набора' })).toBeTruthy();
+        expect(screen.queryByRole('region', { name: 'Что запускает тьютор' })).toBeNull();
+    });
+
     it('says the limit in minutes when it is whole minutes, else in seconds, in the form that follows the count', () => {
         expect(limitWords(120)).toBe('не больше 2 минут');
         expect(limitWords(60)).toBe('не больше 1 минуты');

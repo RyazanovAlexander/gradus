@@ -367,19 +367,21 @@ ci-web-mockup:
 
 # The images of the kits (DECISIONS.md, entries 35 and 41), built from kits/<id>/image/ by gradus's
 # own Builder through the Docker of this machine — in the dev container its own, Docker in Docker
-# —: the kit of the tests', a file on scratch, with no program in it; and that of the kit the tests
-# of a course run in, the first whose list runs go test, and a container of it run as a course's is:
-# gcc and the race detector, no Copilot, no set-uid program, the learner's uid; and the container of
-# a course behind gradus's own server, as gradus starts it: the bridge of /ide/ and its checks of
-# Host and Origin, the boundary inside, the model's commands run in it through gradus's API — the
-# list, go test -race, the learner's files, no network, the limit of time inside —, a crash, the
-# grace and the stop. BuildKit keeps its cache,
-# so a build here after the first takes seconds; the first pulls the base and downloads everything,
-# a minute or two. The tests have the build tag docker, which ci-test leaves out. Without a Docker
-# that answers they cannot run, and the recipe fails, saying so, rather than passing with nothing
-# built. One package at a time: the test of the image removes the image and builds it again, which
-# the container's would be run from.
-# Build the image of a course's container with Docker, and check its container behind gradus.
+# —: the kit of the tests', its one program and a file on scratch, with no shell in it; and that of
+# the kit the tests of a course run in, the first whose list runs go test, and a container of it run
+# as a course's is: gcc and the race detector, no Copilot, no set-uid program, the learner's uid;
+# and the container of a course behind gradus's own server, as gradus starts it: the bridge of /ide/
+# and its checks of Host and Origin, the boundary inside, the model's commands run in it through
+# gradus's API — the list, go test -race, the learner's files, no network, the limit of time inside
+# —, a crash, the grace and the stop; and every kit of kits/ and the kit of the tests, each image
+# built, a course's container of it started and the kit's example passing its command there, which
+# names no kit here. BuildKit keeps its cache, so a build here after the first takes seconds; the
+# first pulls each base and downloads everything, a minute or two for the Go kit, and more with each
+# kit. The tests have the build tag docker, which ci-test leaves out. Without a Docker that answers
+# they cannot run, and the recipe fails, saying so, rather than passing with nothing built. One
+# package at a time: the test of the image removes the image and builds it again, which the
+# container's would be run from.
+# Build the images of the kits with Docker, check their containers behind gradus and their examples.
 ci-image:
     #!/usr/bin/env bash
     set -euo pipefail

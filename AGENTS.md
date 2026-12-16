@@ -57,19 +57,22 @@ address;
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`. A kit is a folder `kits/<id>/` (entry 41), which
-the package `kits` embeds and reads strictly, gradus knowing a kit only by
-that contract: `kit.yaml` describes it for «Наборы», in both languages,
-`kit.svg` is the picture of its tile, `prompt.md` the subject's part of the
-prompt, `teacher.yaml` lists what the model may run, and `image/` holds the
-image of its container, wholly the kit's, its `Dockerfile` among it, and
-the description of its environment; one kit is built today, `kits/go/`,
-and `internal/kittest` gives the tests a kit of their own, whose image has
-no program at all. The model chooses a course's kit in `draft_goal`, from
-the list of the kits its prompt holds before the goal, and the course takes
-the prompt, the commands and the image of the kit of the goal confirmed
-last; a course whose goal names no kit is told so, and has no `run`, no
-container and no IDE until it has one. Entry 41 adds to the folder an
-example, which a task of `RUN.md` brings.
+the package `kits` embeds, but its example, and reads strictly, gradus
+knowing a kit only by that contract: `kit.yaml` describes it for «Наборы»,
+in both languages, `kit.svg` is the picture of its tile, `prompt.md` the
+subject's part of the prompt, `teacher.yaml` lists what the model may run
+and the command of the example, `image/` holds the image of its container,
+wholly the kit's, its `Dockerfile` among it, and the description of its
+environment, and `example/` a lesson the command of the example passes,
+which the tests read from the repository's folder; one kit is built today,
+`kits/go/`, and `internal/kittest` gives the tests a kit of their own,
+whose image has one program of its own and no shell. The model chooses a
+course's kit in `draft_goal`, from the list of the kits its prompt holds
+before the goal, and the course takes the prompt, the commands and the
+image of the kit of the goal confirmed last; a course whose goal names no
+kit is told so, and has no `run`, no container and no IDE until it has
+one. A test with Docker builds the image of every kit, starts its
+container and passes its example there.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the

@@ -48,9 +48,16 @@ var cli = docker.CLI{}
 func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders {
 	t.Helper()
 	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, kits.Builtin)
-	b := all.Of(goKit(t).ID)
+	build(t, ctx, all.Of(goKit(t).ID))
+	return all
+}
+
+// build builds the image of the builder b unless it is built, from BuildKit's cache if it has it,
+// and waits for the build.
+func build(t *testing.T, ctx context.Context, b *image.Builder) {
+	t.Helper()
 	if b.State(ctx).State == image.Built {
-		return all
+		return
 	}
 	if got := b.Build(ctx); got.State != image.Building {
 		t.Fatalf("the build began as %+v", got)
@@ -61,7 +68,7 @@ func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders
 	for {
 		switch state := b.State(ctx); state.State {
 		case image.Built:
-			return all
+			return
 		case image.Building:
 		default:
 			t.Fatalf("the build ended %s: %s\n%s", state.State, state.Error, strings.Join(state.Output, "\n"))

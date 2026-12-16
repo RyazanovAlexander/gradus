@@ -419,7 +419,8 @@ The agent loop is the only place where the model runs.
   its prompt may suggest a graph in words, but no base graph is kept as
   data.
 - `kits/<id>/` — **a kit is a folder of the repository**, embedded into the
-  binary, and gradus knows only its contract, no kit by its name (entry 41):
+  binary but its example, and gradus knows only its contract, no kit by its
+  name (entry 41):
   - `kit.yaml` — its id, name, purpose and description, for «Наборы», in
     both languages of the interface (entry 36); `tutor`, what the tutor is
     told of it before the goal, so that it can choose it; and, optional,
@@ -435,12 +436,18 @@ The agent loop is the only place where the model runs.
     once the goal is confirmed;
   - `teacher.yaml` — what the model may run, with its limit of time
     (entries 14 and 35), and the command of the example; it may hold no
-    command, and then a course of the kit has no `run`;
+    command, and then no limit and no example, and a course of the kit has
+    no `run`;
   - `image/` — the image of the kit's container, wholly the kit's: its
     `Dockerfile`, the files it copies, and, if it has one, the description
     of its environment, in Markdown or in HTML, in each language of the
     interface, which the kit's page shows;
-  - `example/` — a lesson's folder, which the command of the example passes.
+  - `example/` — a lesson's folder, which the command of the example passes
+    in a container of the kit: a test with Docker builds the image of every
+    kit, starts its container and runs the example there. The binary does not
+    embed it — gradus never reads it while it runs, and Go cannot embed a
+    module of its own, as the Go kit's example is —; the tests read it from
+    the repository's folder.
 
   The model chooses the kit of a course by the field `kit` of `draft_goal`,
   from the list of the kits gradus adds to the prompt before the goal, and
@@ -467,8 +474,10 @@ The agent loop is the only place where the model runs.
   bridge, code-server for the show of a file and the theme, the tmpfs and
   the cache —, started with `--interactive`, its limit held as the image
   allows, stopped when a goal names another kit, and the card of a build
-  with the kit's facts of its `build`. The tasks of the plan bring its
-  example and the removal of old images.
+  with the kit's facts of its `build`; its example, a module of Go with a
+  test that `go test -race` passes, and the test with Docker of every kit,
+  the kit of the tests among them, whose image has one program of its own
+  and no shell. A task of the plan brings the removal of old images.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows

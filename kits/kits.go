@@ -7,9 +7,11 @@
 // and what the model may run, teacher.yaml (entries 14 and 35); and the folder of its image,
 // image/: the context of the build of the image, wholly the kit's, its Dockerfile among it, and the
 // description of the kit's environment, in Markdown or in HTML, in each language of the interface
-// (entry 41), which is no part of the context. The kit's example, which entry 41 adds to the folder
-// too, is not read yet: a task of the plan brings it, and until then a kit's folder that holds
-// example/ fails as one that holds any other folder.
+// (entry 41), which is no part of the context; and its example, example/: the folder of a lesson,
+// with what a task of the kit looks like, which the example's command of its teacher.yaml passes in
+// a container of the kit. The binary embeds every part of a kit's folder but its example, which
+// gradus never reads while it runs, and which Go cannot embed where it is a module of its own, as
+// the Go kit's is: the tests read the examples from the repository's folder, by ReadRepository.
 package kits
 
 import (
@@ -17,28 +19,32 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
-// Builtin are the kits built into the binary, in the order of their ids: read once, as the
-// teacher's prompt is; a kit that cannot be read is a fault of gradus, found by its first test.
+// Builtin are the kits built into the binary, in the order of their ids, with no example: read
+// once, as the teacher's prompt is; a kit that cannot be read is a fault of gradus, found by its
+// first test.
 var Builtin = func() []Kit {
-	kits, err := Read(files)
+	kits, err := read(files, false, nil)
 	if err != nil {
 		panic(fmt.Sprintf("the kits: %v", err))
 	}
 	return kits
 }()
 
-// files are the folders of the kits. The pattern takes every file of each folder, those whose name
-// starts with a dot or an underscore among them, so that a file the contract does not name is read,
-// and fails, rather than left out unseen, and no file of an image's context is left out of its build;
-// it is also why this folder holds no other folder than kits.
+// files are the folders of the kits, but their examples: the files the contract names, and every
+// file of the folder of each image, those whose name starts with a dot or an underscore among them,
+// so that no file of an image's context is left out of its build. A file of a kit's folder that the
+// contract does not name is not embedded: ReadRepository, which a test runs on this folder, reads
+// it, and fails.
 //
-//go:embed all:*/*
+//go:embed all:*/kit.yaml all:*/kit.svg all:*/prompt.md all:*/teacher.yaml all:*/image
 var files embed.FS
 
 // The files of a kit's folder, each required, and no other.
@@ -53,8 +59,12 @@ const (
 var contract = []string{descriptionFile, pictureFile, promptFile, commandsFile}
 
 // imageFolder is the folder of a kit's image: the context of its build and, if the kit has one, the
-// description of its environment. It is the one folder a kit's folder holds, and it holds it.
+// description of its environment. A kit's folder holds it.
 const imageFolder = "image"
+
+// exampleFolder is the folder of a kit's example, a lesson. A kit's folder of the repository holds
+// it; the binary's does not.
+const exampleFolder = "example"
 
 // Form is the form of the description of a kit's environment: none, Markdown or HTML.
 type Form string
@@ -83,13 +93,28 @@ type Environment struct {
 	Text language.Words
 }
 
-// Read reads the kits of a folder, fsys, strictly: each folder at its top is a kit, named by its
-// id, in the order of their ids. A file at its top, a kit's folder that holds a file the contract
-// does not name, a folder other than image/, or lacks a file the contract names or image/, a
-// folder whose name is not its kit's id, a prompt that is blank, a description of the environment
-// that readEnvironment refuses, an image that readImage refuses, a step of kit.yaml its Dockerfile
-// does not name, code-server named by a kit whose image has no settings.json of it, or a file of the kit that its own reading fails, fails it.
+// Read reads the kits of a folder, fsys, strictly, as the repository holds them, each with its
+// example: each folder at its top is a kit, named by its id, in the order of their ids. A file at
+// its top, a kit's folder that holds a file the contract does not name, a folder other than image/
+// and example/, or lacks a file the contract names, image/ or example/, a folder whose name is not
+// its kit's id, a prompt that is blank, a description of the environment that readEnvironment
+// refuses, an image that readImage refuses, an example that readExample refuses, a step of
+// kit.yaml its Dockerfile does not name, code-server named by a kit whose image has no
+// settings.json of it, or a file of the kit that its own reading fails, fails it.
 func Read(fsys fs.FS) ([]Kit, error) {
+	return read(fsys, true, nil)
+}
+
+// ReadRepository reads the kits of this folder of the repository, at dir on the disk, as Read
+// reads a folder, each with its example: the tests' way to the examples, which the binary does not
+// embed. The files of this package at its top, its Go, are left out; any other file there fails it.
+func ReadRepository(dir string) ([]Kit, error) {
+	return read(os.DirFS(dir), true, func(name string) bool { return path.Ext(name) == ".go" })
+}
+
+// read reads the kits of fsys, each with its example or, the binary's, with none, leaving out the
+// files at its top that own says are not the kits'.
+func read(fsys fs.FS, examples bool, own func(string) bool) ([]Kit, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
 		return nil, err
@@ -97,9 +122,12 @@ func Read(fsys fs.FS) ([]Kit, error) {
 	kits := make([]Kit, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.IsDir() {
+			if own != nil && own(entry.Name()) {
+				continue
+			}
 			return nil, fmt.Errorf("%s is a file among the folders of the kits", entry.Name())
 		}
-		kit, err := readKit(fsys, entry.Name())
+		kit, err := readKit(fsys, entry.Name(), examples)
 		if err != nil {
 			return nil, fmt.Errorf("the kit %s: %w", entry.Name(), err)
 		}
@@ -108,20 +136,24 @@ func Read(fsys fs.FS) ([]Kit, error) {
 	return kits, nil
 }
 
-// readKit reads the kit of the folder dir of fsys.
-func readKit(fsys fs.FS, dir string) (Kit, error) {
+// readKit reads the kit of the folder dir of fsys, with its example or with none.
+func readKit(fsys fs.FS, dir string, examples bool) (Kit, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return Kit{}, err
 	}
 	names := make([]string, 0, len(entries))
-	image := false
+	image, example := false, false
 	for _, entry := range entries {
 		if entry.IsDir() {
-			if entry.Name() != imageFolder {
+			switch {
+			case entry.Name() == imageFolder:
+				image = true
+			case entry.Name() == exampleFolder && examples:
+				example = true
+			default:
 				return Kit{}, fmt.Errorf("the folder %s is not one a kit holds", entry.Name())
 			}
-			image = true
 			continue
 		}
 		names = append(names, entry.Name())
@@ -178,7 +210,40 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 	if _, found := kit.Image.File(SettingsFile); kit.Container.CodeServer != nil && !found {
 		return Kit{}, fmt.Errorf("%s: code-server is named, and its image has no %s", descriptionFile, SettingsFile)
 	}
+	if !examples {
+		return kit, nil
+	}
+	if !example {
+		return Kit{}, fmt.Errorf("there is no folder %s", exampleFolder)
+	}
+	if kit.Example, err = readExample(fsys, dir+"/"+exampleFolder); err != nil {
+		return Kit{}, fmt.Errorf("%s: %w", exampleFolder, err)
+	}
 	return kit, nil
+}
+
+// readExample reads the example of a kit, the folder dir of fsys: the folder of a lesson, which a
+// test gives a container of the kit as a lesson's folder of its workspace/. A folder of no file, or
+// a file that is not a plain file, fails it.
+func readExample(fsys fs.FS, dir string) (fs.FS, error) {
+	files := 0
+	err := fs.WalkDir(fsys, dir, func(name string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil || entry.IsDir():
+			return err
+		case !entry.Type().IsRegular():
+			return fmt.Errorf("%s is not a file", strings.TrimPrefix(name, dir+"/"))
+		}
+		files++
+		return nil
+	})
+	switch {
+	case err != nil:
+		return nil, err
+	case files == 0:
+		return nil, errors.New("there is no file")
+	}
+	return fs.Sub(fsys, dir)
 }
 
 // readEnvironment reads the description of a kit's environment from the folder of its image, dir:

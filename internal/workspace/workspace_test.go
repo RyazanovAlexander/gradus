@@ -22,7 +22,8 @@ import (
 var commands = func() kits.List {
 	list, err := kits.ReadList([]byte("limit: 2m\ncommands:\n" +
 		"  - run: [go, test]\n    flags: [-race, -count=]\n    paths: true\n" +
-		"  - run: [go, vet]\n    paths: true\n"))
+		"  - run: [go, vet]\n    paths: true\n" +
+		"example: [go, test, -race, .]\n"))
 	if err != nil {
 		panic(err)
 	}

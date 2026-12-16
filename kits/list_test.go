@@ -1,6 +1,7 @@
 package kits
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ commands:
     paths: true
   - run: [gofmt, -l]
     paths: true
+example: [go, test, -race, ./...]
 `
 
 func TestAllow(t *testing.T) {
@@ -72,25 +74,38 @@ func TestAllow(t *testing.T) {
 }
 
 func TestReadList(t *testing.T) {
-	good := "limit: 1m\ncommands:\n  - run: [go, vet]\n    flags: [-v, -run=]\n    paths: true\n"
-	if _, err := ReadList([]byte(good)); err != nil {
-		t.Fatal(err)
+	good := "limit: 1m\ncommands:\n  - run: [go, vet]\n    flags: [-v, -run=]\n    paths: true\nexample: [go, vet, -v, .]\n"
+	list, err := ReadList([]byte(good))
+	if err != nil || !slices.Equal(list.Example, []string{"go", "vet", "-v", "."}) {
+		t.Fatalf("the list is %+v, %v", list, err)
 	}
-	for name, raw := range map[string]string{
-		"unknown field":     good + "shell: true\n",
-		"no limit":          "commands:\n  - run: [go]\n",
-		"long limit":        "limit: 1h\ncommands:\n  - run: [go]\n",
-		"no command":        "limit: 1m\n",
-		"empty run":         "limit: 1m\ncommands:\n  - run: []\n",
-		"program by a path": "limit: 1m\ncommands:\n  - run: [/bin/sh]\n",
-		"not a flag":        "limit: 1m\ncommands:\n  - run: [go]\n    flags: [race]\n",
-		"a flag and value":  "limit: 1m\ncommands:\n  - run: [go]\n    flags: [-count=2]\n",
-		"not yaml":          "limit: [\n",
-		"two documents":     good + "---\nlimit: 2m\n",
-		"rubbish after it":  good + "---\n[\n",
+	// A kit may have no command, and then it has no limit and no example.
+	for _, raw := range []string{"commands: []\n", "{}\n"} {
+		if none, err := ReadList([]byte(raw)); err != nil || len(none.Commands) != 0 || none.Limit != 0 || none.Example != nil {
+			t.Errorf("%q: the list of no command is %+v, %v", raw, none, err)
+		}
+	}
+	const example = "example: [go]\n"
+	for name, test := range map[string]struct{ raw, why string }{
+		"unknown field":         {good + "shell: true\n", "field shell not found"},
+		"no limit":              {"commands:\n  - run: [go]\n" + example, "the limit is 0s"},
+		"long limit":            {"limit: 1h\ncommands:\n  - run: [go]\n" + example, "the limit is 1h0m0s"},
+		"a limit of no command": {"limit: 1m\n", "there is no command, and a limit"},
+		"an example of none":    {"example: [go]\n", "there is no command, and an example"},
+		"an empty example":      {"example: []\n", "there is no command, and an example"},
+		"no example":            {"limit: 1m\ncommands:\n  - run: [go]\n", "there is no example"},
+		"an example refused":    {"limit: 1m\ncommands:\n  - run: [go]\nexample: [go, -v]\n", `the example: go takes no flag "-v"`},
+		"an example off it":     {"limit: 1m\ncommands:\n  - run: [go, vet]\nexample: [go, test]\n", "the example: [\"go\" \"test\"] is not on the teacher's list"},
+		"empty run":             {"limit: 1m\ncommands:\n  - run: []\n" + example, "names no program"},
+		"program by a path":     {"limit: 1m\ncommands:\n  - run: [/bin/sh]\n" + example, "names no program"},
+		"not a flag":            {"limit: 1m\ncommands:\n  - run: [go]\n    flags: [race]\n" + example, `"race" of ["go"] is no flag`},
+		"a flag and value":      {"limit: 1m\ncommands:\n  - run: [go]\n    flags: [-count=2]\n" + example, "is no flag"},
+		"not yaml":              {"limit: [\n", "yaml"},
+		"two documents":         {good + "---\nlimit: 2m\n", "more than one document"},
+		"rubbish after it":      {good + "---\n[\n", "more than one document"},
 	} {
-		if _, err := ReadList([]byte(raw)); err == nil {
-			t.Errorf("%s: read", name)
+		if _, err := ReadList([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
+			t.Errorf("%s: got %v, want %q", name, err, test.why)
 		}
 	}
 }

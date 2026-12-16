@@ -13,11 +13,15 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// List is what the model may run, and for how long at most: a kit's teacher.yaml (DECISIONS.md,
-// entries 14 and 35).
+// List is what the model may run, and for how long at most, and the command of the kit's example:
+// a kit's teacher.yaml (DECISIONS.md, entries 14, 35 and 41). A kit may have no command, and then
+// it has no limit and no example.
 type List struct {
 	Limit    time.Duration `yaml:"limit"`
 	Commands []Command     `yaml:"commands"`
+	// Example is a command the list allows, a list of arguments with its program first, which
+	// passes, exiting 0, when it runs in the folder of the kit's example/ in a container of the kit.
+	Example []string `yaml:"example"`
 }
 
 // Command is a command the model may run: the arguments it starts with, its program first, named
@@ -33,8 +37,9 @@ type Command struct {
 const maxLimit = 4 * time.Minute
 
 // ReadList reads a list of commands, strictly: a field it does not know fails it, as a command
-// with no program, a program named by a path, a flag that is not one, or a second document after
-// the list.
+// with no program, a program named by a path, a flag that is not one, an example the list does not
+// allow, or a second document after the list. A list of commands has a limit and an example; a list
+// of none has neither.
 func ReadList(raw []byte) (List, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -46,11 +51,17 @@ func ReadList(raw []byte) (List, error) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return List{}, errors.New("the file holds more than one document")
 	}
+	if len(list.Commands) == 0 {
+		switch {
+		case list.Limit != 0:
+			return List{}, errors.New("there is no command, and a limit, which bounds none")
+		case list.Example != nil:
+			return List{}, errors.New("there is no command, and an example, which would run none")
+		}
+		return list, nil
+	}
 	if list.Limit <= 0 || list.Limit > maxLimit {
 		return List{}, fmt.Errorf("the limit is %v, not more than nothing and at most %v", list.Limit, maxLimit)
-	}
-	if len(list.Commands) == 0 {
-		return List{}, errors.New("there is no command")
 	}
 	for _, command := range list.Commands {
 		if len(command.Run) == 0 || command.Run[0] == "" || strings.ContainsAny(command.Run[0], `/\`) {
@@ -61,6 +72,12 @@ func ReadList(raw []byte) (List, error) {
 				return List{}, fmt.Errorf("%q of %q is no flag", flag, command.Run)
 			}
 		}
+	}
+	if len(list.Example) == 0 {
+		return List{}, errors.New("there is no example, the command that passes in the kit's example/")
+	}
+	if err := list.Allow(list.Example); err != nil {
+		return List{}, fmt.Errorf("the example: %w", err)
 	}
 	return list, nil
 }

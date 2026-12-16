@@ -178,10 +178,11 @@ func labelled(t *testing.T, image, kit string) {
 	}
 }
 
-// The image of a kit of which gradus requires nothing — the kit of the tests, a file on scratch,
-// no shell, no program — builds, labelled, its steps counted as its marks count them, and its tag
-// of the kit; an image another kit's builder holds is not taken for it.
-func TestTheImageOfAKitOfNoProgramBuilds(t *testing.T) {
+// The image of a kit of which gradus requires nothing — the kit of the tests, its one program and a
+// file on scratch, no shell — builds in two stages, labelled, with its tag of the kit; an image
+// another kit's builder holds is not taken for it. BuildKit counts the steps of each stage apart,
+// so the card of its build names a step by BuildKit's own line, as the tests of build.go hold.
+func TestTheImageOfAKitOfNoShellBuilds(t *testing.T) {
 	at := slices.IndexFunc(kittest.Kits(t), func(kit kits.Kit) bool { return kit.ID == kittest.ID })
 	kit := kittest.Kits(t)[at]
 	uid, gid := os.Getuid(), os.Getgid()
@@ -196,9 +197,15 @@ func TestTheImageOfAKitOfNoProgramBuilds(t *testing.T) {
 	if again.failed() {
 		t.Fatalf("the build again failed: %s\n%s", again.err, strings.Join(again.tail, "\n"))
 	}
-	checkSteps(t, kit.Image.Marks, again.tail)
 	if got := run(t, "image", "inspect", "--format", "{{.Config.WorkingDir}}", b.Image()); got != "/abacus" {
 		t.Errorf("the image's folder is %q", got)
+	}
+	// Its program runs, and there is no shell.
+	if got := run(t, "run", "--rm", "--network", "none", "--user", strconv.Itoa(uid)+":"+strconv.Itoa(gid), b.Image(), "abacus", "count", "."); got != "beads.txt: 0" {
+		t.Errorf("abacus count says %q", got)
+	}
+	if out, err := cli.Run(context.Background(), "run", "--rm", "--network", "none", b.Image(), "sh", "-c", "true"); err == nil {
+		t.Errorf("the image has a shell: %s", out)
 	}
 }
 

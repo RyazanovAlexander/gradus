@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"regexp"
 	"strings"
 
@@ -22,7 +23,8 @@ import (
 // build, the names in English of the steps its Dockerfile names in Russian, and what gradus needs to
 // run its image, its container (container.go). Beside it, in the kit's folder: the
 // picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
-// run, teacher.yaml; and the folder of its image, with the description of its environment.
+// run, teacher.yaml; the folder of its image, with the description of its environment; and, in the
+// repository's folder alone, not in the binary, its example.
 type Kit struct {
 	ID          string            `yaml:"id"`
 	Name        string            `yaml:"name"`
@@ -38,6 +40,9 @@ type Kit struct {
 	Commands    List              `yaml:"-"`
 	Environment Environment       `yaml:"-"`
 	Image       Image             `yaml:"-"`
+	// Example are the files of the kit's example/, a lesson, which Commands.Example passes; nil
+	// for a kit of the binary, which embeds no example.
+	Example fs.FS `yaml:"-"`
 }
 
 // Host is what the build of a kit's image fetches from some hosts (DECISIONS.md, entries 35 and

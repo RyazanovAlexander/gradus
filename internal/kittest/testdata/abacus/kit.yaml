@@ -8,14 +8,17 @@ purpose:
 description:
   en: >-
     A kit that only the tests of gradus have. Its commands count beads and check a sum. Its image
-    holds the beads alone: no shell and no IDE.
+    holds the beads and its one program: no shell and no IDE.
   ru: >-
     Набор, который есть только у тестов gradus. Его команды считают костяшки и проверяют сумму.
-    В его образе только костяшки: ни оболочки, ни IDE.
+    В его образе только костяшки и одна программа: ни оболочки, ни IDE.
 tutor: >-
   Courses on mental arithmetic on an abacus. A sum is checked by counting its beads.
 hosts:
-  - what: {en: Beads, ru: Костяшки}
-    hosts: [beads.example]
+  - what: {en: Go to build abacus, ru: Go для сборки abacus}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+# The mark of the step of the beads, in Russian, and its name in English: read and checked as a
+# kit's are. The card of a build does not show it: BuildKit counts the steps of each stage of the
+# image apart, and the card then names a step by BuildKit's own line.
 steps:
   Костяшки: Beads

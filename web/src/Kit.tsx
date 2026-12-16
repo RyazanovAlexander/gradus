@@ -128,27 +128,30 @@ function KitBody({
                     <EnvironmentFrame key={`${kit.id} ${language}`} src={environmentAddress(kit.id)} />
                 )}
             </section>
-            <section aria-label={t.kit.runsLabel} className="kit-card">
-                <h2 className="kit-card-title">{t.kit.runs}</h2>
-                <p>{t.kit.runsLine}</p>
-                <Synopsis kit={kit} />
-                {/* The words after each code one text, as the board writes them: two are shaped apart. */}
-                <div className="kit-legend">
-                    <span>
-                        <code>[ ]</code>
-                        {` — ${t.kit.optional}`}
-                    </span>
-                    <span>
-                        <code>=…</code>
-                        {` — ${t.kit.withValue} `}
-                        <code>-count=1</code>
-                    </span>
-                    <span>
-                        <code>{t.kit.paths}</code>
-                        {` — ${t.kit.pathsMean}`}
-                    </span>
-                </div>
-            </section>
+            {/* A kit may have no command (DECISIONS.md, entry 41): then the tutor runs nothing, and the card is not there. */}
+            {kit.commands.length > 0 && (
+                <section aria-label={t.kit.runsLabel} className="kit-card">
+                    <h2 className="kit-card-title">{t.kit.runs}</h2>
+                    <p>{t.kit.runsLine}</p>
+                    <Synopsis kit={kit} />
+                    {/* The words after each code one text, as the board writes them: two are shaped apart. */}
+                    <div className="kit-legend">
+                        <span>
+                            <code>[ ]</code>
+                            {` — ${t.kit.optional}`}
+                        </span>
+                        <span>
+                            <code>=…</code>
+                            {` — ${t.kit.withValue} `}
+                            <code>-count=1</code>
+                        </span>
+                        <span>
+                            <code>{t.kit.paths}</code>
+                            {` — ${t.kit.pathsMean}`}
+                        </span>
+                    </div>
+                </section>
+            )}
         </>
     );
 }

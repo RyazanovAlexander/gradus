@@ -19,3 +19,6 @@ commands:
     paths: true
   - run: [gofmt, -l]
     paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [go, test, -race, ./...]

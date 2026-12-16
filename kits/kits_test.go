@@ -3,6 +3,8 @@ package kits_test
 import (
 	"bytes"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,9 +28,42 @@ func TestTheKitsOfTheBinaryAreRead(t *testing.T) {
 	}
 	for _, kit := range kits.Builtin {
 		if kit.Name == "" || kit.Purpose.En == "" || kit.Description.Ru == "" || !bytes.HasPrefix(kit.Picture, []byte("<svg")) ||
-			strings.TrimSpace(kit.Prompt) == "" || kit.Commands.Limit <= 0 || len(kit.Commands.Commands) == 0 {
+			strings.TrimSpace(kit.Prompt) == "" || len(kit.Image.Files) == 0 || kit.Example != nil {
 			t.Errorf("the kit %s is %+v", kit.ID, kit)
 		}
+	}
+}
+
+// The kits of the repository's folder are those of the binary, each with its example, which the
+// binary does not embed: a file of a kit's folder the contract does not name, which the binary does
+// not embed either, or a kit with no example, fails here.
+func TestTheKitsOfTheRepositoryAreTheBinarys(t *testing.T) {
+	repository, err := kits.ReadRepository(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(kits.IDs(repository), kits.IDs(kits.Builtin)) {
+		t.Fatalf("the repository's kits are %v, the binary's %v", kits.IDs(repository), kits.IDs(kits.Builtin))
+	}
+	for i, kit := range repository {
+		built := kits.Builtin[i]
+		if kit.Example == nil || kit.Prompt != built.Prompt || kit.Commands.String() != built.Commands.String() ||
+			!slices.Equal(kit.Commands.Example, built.Commands.Example) || len(kit.Image.Files) != len(built.Image.Files) {
+			t.Errorf("the kit %s of the repository is not the binary's", kit.ID)
+		}
+		for j, file := range kit.Image.Files {
+			if j < len(built.Image.Files) && (file.Path != built.Image.Files[j].Path || !bytes.Equal(file.Content, built.Image.Files[j].Content)) {
+				t.Errorf("the file %s of the image of %s is not the binary's", file.Path, kit.ID)
+			}
+		}
+	}
+	// The package's own files beside the kits are left out; any other file there is not.
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, "notes.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kits.ReadRepository(folder); err == nil || !strings.Contains(err.Error(), "notes.md is a file among the folders") {
+		t.Errorf("a file among the kits: %v", err)
 	}
 }
 
@@ -38,6 +73,9 @@ func TestTheKitsOfTheBinaryAreRead(t *testing.T) {
 // first: a prompt that lost the sentence of how a solution is checked fails here.
 func TestAKitsPromptNamesCommandsItsListAllows(t *testing.T) {
 	for _, kit := range kittest.Kits(t) {
+		if len(kit.Commands.Commands) == 0 {
+			continue
+		}
 		programs := map[string]bool{}
 		for _, command := range kit.Commands.Commands {
 			programs[command.Run[0]] = true
@@ -76,8 +114,12 @@ func TestReadTheKitsOfAFolder(t *testing.T) {
 		!bytes.Equal(kit.Picture, picture) || !strings.Contains(kit.Prompt, "`abacus count`") {
 		t.Errorf("the kit is %+v", kit)
 	}
-	if kit.Commands.Limit != 30*time.Second || kit.Commands.String() != "abacus count and paths; abacus check with -strict and paths" {
+	if kit.Commands.Limit != 30*time.Second || kit.Commands.String() != "abacus count and paths; abacus check with -strict and paths" ||
+		!slices.Equal(kit.Commands.Example, []string{"abacus", "check", "-strict", "."}) {
 		t.Errorf("the commands are %+v", kit.Commands)
+	}
+	if sums, err := fs.ReadFile(kit.Example, "sums.txt"); err != nil || !strings.HasPrefix(string(sums), "ooo + oo = ooooo\n") {
+		t.Errorf("the example's sums are %q, %v", sums, err)
 	}
 	english, _ := fs.ReadFile(kittest.Folder(), "abacus/image/README.md")
 	russian, _ := fs.ReadFile(kittest.Folder(), "abacus/image/README.ru.md")
@@ -86,24 +128,24 @@ func TestReadTheKitsOfAFolder(t *testing.T) {
 		t.Errorf("the description of the environment is %+v", kit.Environment)
 	}
 	// The image: its context without the description, in the order of the paths; the marks of the
-	// steps BuildKit numbers — the FROM of scratch it does not —, the folder's none.
+	// steps BuildKit numbers — the FROM of scratch it does not —, the beads' alone named.
 	var paths []string
 	for _, file := range kit.Image.Files {
 		paths = append(paths, file.Path)
 	}
 	dockerfile, _ := fs.ReadFile(kittest.Folder(), "abacus/image/Dockerfile")
 	beads, found := kit.Image.File("beads.txt")
-	if !slices.Equal(paths, []string{"Dockerfile", "beads.txt"}) || !bytes.Equal(kit.Image.Dockerfile(), dockerfile) ||
+	if !slices.Equal(paths, []string{"Dockerfile", "abacus.go", "beads.txt"}) || !bytes.Equal(kit.Image.Dockerfile(), dockerfile) ||
 		!found || string(beads) != "10\n" {
 		t.Errorf("the image's files are %v", paths)
 	}
 	if _, found := kit.Image.File("README.md"); found {
 		t.Error("the description of the environment is a file of the image's context")
 	}
-	if !slices.Equal(kit.Image.Marks, []string{"Костяшки", ""}) {
+	if !slices.Equal(kit.Image.Marks, []string{"", "", "", "", "", "Костяшки", ""}) {
 		t.Errorf("the marks are %q", kit.Image.Marks)
 	}
-	if len(kit.Hosts) != 1 || kit.Hosts[0].What.Ru != "Костяшки" || !slices.Equal(kit.Hosts[0].Hosts, []string{"beads.example"}) {
+	if len(kit.Hosts) != 1 || kit.Hosts[0].What.Ru != "Go для сборки abacus" || !slices.Equal(kit.Hosts[0].Hosts, dockerHub) {
 		t.Errorf("the hosts are %+v", kit.Hosts)
 	}
 	if kit.StepIn("Костяшки", language.English) != "Beads" || kit.StepIn("Костяшки", language.Russian) != "Костяшки" ||
@@ -191,6 +233,22 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 	}
 	with := func(path, data string) fstest.MapFS { return changed(map[string]string{path: data}) }
 	without := func(paths ...string) fstest.MapFS { return changed(nil, paths...) }
+	// emptied is the good folder with the folder dir holding nothing.
+	emptied := func(dir string) fstest.MapFS {
+		folder := fstest.MapFS{dir: &fstest.MapFile{Mode: fs.ModeDir | 0o755}}
+		for name, file := range good {
+			if !strings.HasPrefix(name, dir+"/") {
+				folder[name] = file
+			}
+		}
+		return folder
+	}
+	// symlinked is the good folder with a link at the path.
+	symlinked := func(path string) fstest.MapFS {
+		folder := changed(nil)
+		folder[path] = &fstest.MapFile{Data: []byte("sums.txt"), Mode: fs.ModeSymlink}
+		return folder
+	}
 	html := map[string]string{"abacus/image/README.html": "<p>x", "abacus/image/README.ru.html": "<p>x"}
 	raw, _ := fs.ReadFile(kittest.Folder(), "abacus/kit.yaml")
 	yaml := string(raw)
@@ -231,15 +289,18 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		"a file among the folders":      {with("README.md", "x"), "README.md is a file among the folders"},
 		"a file the contract lacks":     {with("abacus/notes.md", "x"), "the file notes.md is not one a kit holds"},
 		"a hidden file":                 {with("abacus/.DS_Store", "x"), "the file .DS_Store is not one a kit holds"},
-		"a folder in a kit":             {with("abacus/example/main.go", "x"), "the folder example is not one a kit holds"},
+		"a folder in a kit":             {with("abacus/tests/main.go", "x"), "the folder tests is not one a kit holds"},
+		"no example":                    {without("abacus/example/sums.txt"), "there is no folder example"},
+		"an example of no file":         {emptied("abacus/example"), "example: there is no file"},
+		"an example not a file":         {symlinked("abacus/example/link"), "example: link is not a file"},
 		"a file named image":            {changed(map[string]string{"abacus/image": "x"}, image...), "the file image is not one a kit holds"},
 		"no image":                      {without(image...), "there is no folder image"},
 		"no Dockerfile":                 {without("abacus/image/Dockerfile"), "image: there is no Dockerfile"},
 		"a step the Dockerfile lacks":   {edited("Костяшки: Beads", "Счёт: Count"), `kit.yaml: the step "Счёт" is not one its Dockerfile names`},
 		"a step of no English name":     {edited("Костяшки: Beads", `Костяшки: ""`), `kit.yaml: the step "Костяшки" is named ""`},
-		"a host of no name":             {edited("[beads.example]", `["beads example"]`), `kit.yaml: the hosts 1, Beads: "beads example" is not the name of a host`},
-		"hosts with no host":            {edited("[beads.example]", "[]"), "kit.yaml: the hosts 1, Beads: there is no host"},
-		"hosts of no words":             {edited("ru: Костяшки}", `ru: ""}`), "kit.yaml: the hosts 1: what is fetched is missing"},
+		"a host of no name":             {edited("[registry-1.docker.io,", `["registry 1",`), `kit.yaml: the hosts 1, Go to build abacus: "registry 1" is not the name of a host`},
+		"hosts with no host":            {edited("[registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]", "[]"), "kit.yaml: the hosts 1, Go to build abacus: there is no host"},
+		"hosts of no words":             {edited("ru: Go для сборки abacus}", `ru: ""}`), "kit.yaml: the hosts 1: what is fetched is missing"},
 		"two marks for a step":          {with("abacus/image/Dockerfile", "FROM scratch\n# step: a\n# step: b\nCOPY x /\n"), "image: Dockerfile: line 3 names a step, and line 2 named one with no instruction between"},
 		"a mark of no name":             {with("abacus/image/Dockerfile", "# step:\nFROM scratch\n"), "image: Dockerfile: line 1 names a step with no name"},
 		"a mark with no step":           {with("abacus/image/Dockerfile", "FROM scratch\nCOPY x /\n# step: a\nENV A=b\n"), "image: Dockerfile: line 3 names a step, and no instruction follows"},
@@ -252,7 +313,7 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		"a blank prompt":                {with("abacus/prompt.md", " \n"), "prompt.md: the prompt is blank"},
 		"a description that fails":      {with("abacus/kit.yaml", "id: abacus\n"), "kit.yaml: the field name is missing or empty"},
 		"a picture that fails":          {with("abacus/kit.svg", "<svg/>"), "kit.svg: the element svg is not in the namespace of SVG"},
-		"a list of commands failing":    {with("abacus/teacher.yaml", "limit: 1m\n"), "teacher.yaml: there is no command"},
+		"a list of commands failing":    {with("abacus/teacher.yaml", "limit: 1m\n"), "teacher.yaml: there is no command, and a limit"},
 		"code-server with no settings": {
 			with("abacus/kit.yaml", yaml+"container:\n  relay: [r]\n  codeServer: {settings: /h/s.json}\n  tmpfs: [/h]\n"),
 			"kit.yaml: code-server is named, and its image has no settings.json",
@@ -326,3 +387,7 @@ func TestTheDescriptionsOfTheKitsNameTheStepsOfTheirImages(t *testing.T) {
 		}
 	}
 }
+
+// dockerHub are the hosts of Docker Hub, which the build of the image of the kit of the tests
+// reaches for Go's image.
+var dockerHub = []string{"registry-1.docker.io", "auth.docker.io", "production.cloudfront.docker.com"}

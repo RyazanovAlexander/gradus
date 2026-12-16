@@ -221,19 +221,22 @@ jobs:
           date --utc > "$RUNNER_TEMP/devcontainer-built"
 
   # The images of the kits (DECISIONS.md, entries 35 and 41), built by gradus's own Builder with the
-  # runner's Docker, a container of the kit the tests of a course run in checked, and the container
-  # of a course run behind gradus's own server, with its bridge: `just ci-image`'s command, the tests of the build tag
-  # docker. The job Checks runs in the toolchain stage, which has no Docker. The build pulls the base
-  # and downloads Go, gopls, the Go extension and Debian's gcc, a few minutes, so it runs once for
-  # each content of what the image is built from, of the packages that build it, run its container
-  # and serve its bridge, and of this workflow: a build that passed leaves a mark in the cache under
-  # their hash, and a run that finds the mark builds nothing, as the job Dev container does. GitHub
-  # drops an entry unused for a week, so the image is also built again from time to time, which
-  # shows a download that has gone.
+  # runner's Docker, a container of the kit the tests of a course run in checked, the container of a
+  # course run behind gradus's own server, with its bridge, and the example of every kit passing in
+  # its container: `just ci-image`'s command, the tests of the build tag docker, which name no kit.
+  # The job Checks runs in the toolchain stage, which has no Docker. The builds pull each kit's base
+  # and download its toolchain — the Go kit's Go, gopls, the Go extension and Debian's gcc —, a few
+  # minutes, and more with each kit, so it runs once for each content of what the images are built
+  # from, of the packages that build them, run their containers and serve the bridge, and of this
+  # workflow: a build that passed leaves a mark in the cache under their hash, and a run that finds
+  # the mark builds nothing, as the job Dev container does. GitHub drops an entry unused for a week,
+  # so the images are also built again from time to time, which shows a download that has gone.
+  # The job has ten minutes more than the tests' own limit, 30, so that a test past it is named by go
+  # test, not cut off unnamed by the runner.
   image:
     name: Course image
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

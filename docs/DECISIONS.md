@@ -6153,13 +6153,18 @@ the kit names, the start with `--interactive`, the limit held as the image
 allows, another kit stopping the container, a build waking its kit's
 courses alone, and a kit with no web interface with the IDE's area only
 while the learner acts (below, "Decided in the task of the kit's
-container") —; the tasks of the plan build the rest: the kit's example,
-and the removal of old images.
+container") —; and the same day the kit's example — `example` of
+`teacher.yaml`, the Go kit's `example/`, not embedded into the binary, a
+kit of no command read, the kit of the tests with a program of its own,
+and the test with Docker of every kit (below, "Decided in the task of the
+kit's example") —; the task of the plan builds the rest: the removal of
+old images.
 
 **Decision.**
 
 - **A kit is a folder `kits/<id>/` of the repository**, embedded into the
-  binary, the folder's name its `id`. It holds these, and a file at its top
+  binary but its example (below, "Decided in the task of the kit's
+  example"), the folder's name its `id`. It holds these, and a file at its top
   the list does not name is a fault:
   - `kit.yaml` — its description, below;
   - `kit.svg` — the picture of its tile, read as entry 36 reads it;
@@ -6526,6 +6531,47 @@ and the removal of old images.
   - **The show of a file and the theme** are code-server's: a kit of
     another interface shows no path of the lesson, and the paths of a
     course of it are none.
+
+  Decided in the task of the kit's example, on 2026-12-16 — by the owner,
+  where the example lies and what the kit of the tests runs; the rest by
+  the agent:
+  - **The binary embeds no example** (the owner's): `example/` is a part of
+    a kit's folder in the repository, read strictly there, and gradus,
+    which never reads it while it runs, embeds every other part. Go
+    refuses to embed a folder that holds a `go.mod`, a module of its own,
+    and the Go kit's example is one, as a task of Go is in its prompt. The
+    package `kits` reads the folder of the repository by
+    `ReadRepository`, the examples with it, and a test holds it to the
+    binary's kits, so that a file of a kit's folder the contract does not
+    name, which the binary no longer embeds, still fails. Rejected: **the
+    Go kit's example with no `go.mod`**, its command `go test` of files —
+    it would not look like the tasks the tutor writes; **the whole folder
+    embedded** — Go does not embed another module.
+  - **The kit of the tests has a program of its own** (the owner's):
+    Docker starts no container of an image with no command, so the image
+    of a file on scratch could never start. Its image is now `abacus`, a
+    program of a few lines built from its source in a stage of its own on
+    Go's image, by tag and digest, on scratch with its beads: no shell, no
+    `timeout`, no web interface. Alone it is the image's start, which
+    reads its standard input and so lasts; `abacus count` and `abacus
+    check -strict` are its kit's commands, which really run, its limit
+    held from outside, as an image with no `timeout` has it. Its build
+    reaches Docker Hub, which its `hosts` names. Rejected: **the kit of
+    the tests built alone, never started** — the test of every kit would
+    leave out the kit that proves gradus requires nothing.
+  - **`teacher.yaml`**: a list of commands has its limit and its
+    `example`, required, which its list allows; a list of none, `commands`
+    empty or absent, has neither. The page of a kit of no command has no
+    card of what the tutor runs.
+  - **The test with Docker of every kit** is one test of
+    `internal/container`, run by `just ci-image` and the job of CI with
+    the rest of the tests of the build tag: for each kit of `kits/` and
+    the kit of the tests, its image built by gradus's Builder, a course's
+    container of it started by gradus's Manager as a course's is, and the
+    example copied as a lesson's folder of the workspace, its command
+    checked as gradus checks a command of the model and run in the
+    container. A kit of no command is checked by its image built and its
+    container started. Neither the recipe nor CI names a kit.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

@@ -709,7 +709,7 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 	for _, c := range []struct {
 		set  *fakeSettings
 		what string
-	}{{testSettings(), "Beads"}, {inRussian(), "Костяшки"}} {
+	}{{testSettings(), "Go to build abacus"}, {inRussian(), "Go для сборки abacus"}} {
 		ide := testIDE()
 		tu := newTutor(t, context.Background(), &fake.Provider{})
 		handler := Handler(tu, testEnv(), ide, c.set)
@@ -727,7 +727,7 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 
 		var got ideState
 		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/ide"), http.StatusOK, &got)
-		if got.Kit != kittest.ID || len(got.Hosts) != 1 || got.Hosts[0].What != c.what || !slices.Equal(got.Hosts[0].Hosts, []string{"beads.example"}) {
+		if got.Kit != kittest.ID || len(got.Hosts) != 1 || got.Hosts[0].What != c.what || !slices.Equal(got.Hosts[0].Hosts, []string{"registry-1.docker.io", "auth.docker.io", "production.cloudfront.docker.com"}) {
 			t.Errorf("in %s the state is %+v", c.set.Language(), got)
 		}
 		answer(t, postTo(t, handler, "/api/courses/"+created.ID+"/ide", `{}`, nil), http.StatusConflict, &got)

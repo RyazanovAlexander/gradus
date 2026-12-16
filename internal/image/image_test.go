@@ -91,7 +91,7 @@ func TestTheContextIsTheKitsImage(t *testing.T) {
 		got = append(got, header.Name)
 	}
 	// The description of the environment, README.md and README.ru.md, is no part of it.
-	if want := []string{"Dockerfile", "beads.txt"}; !slices.Equal(got, want) {
+	if want := []string{"Dockerfile", "abacus.go", "beads.txt"}; !slices.Equal(got, want) {
 		t.Errorf("the context holds %q, want %q", got, want)
 	}
 }
