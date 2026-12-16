@@ -98,10 +98,12 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says what the environment is before it is built, how long, how much, and from where', () => {
-        // The hosts are the kit's, as the server gives them in the words of the interface.
-        renderIDE({
+        // The hosts and the facts of the build are the kit's, as the server gives them in the words of the
+        // interface.
+        const { give } = renderIDE({
             state: 'not-built',
             kit: 'beads',
+            build: { contents: 'Среда курса — счёты.', time: 'минута', download: 'около 1 МБ', disk: 'около 2,4 ГБ' },
             hosts: [
                 { what: 'Костяшки', hosts: ['beads.example', 'cdn.beads.example'] },
                 { what: 'gcc', hosts: ['snapshot.debian.org'] },
@@ -117,6 +119,24 @@ describe('IDE, the cards of its states', () => {
         expect([getComputedStyle(gcc).fontSize, getComputedStyle(gcc).color]).toEqual(['12px', 'rgb(213, 218, 227)']);
         expect(card().getByText('около 2,4 ГБ')).not.toBeNull();
         expect(card().getByRole('button', { name: 'Собрать среду' })).not.toBeNull();
+        expect(
+            card().getByText(
+                'Среда курса — счёты. Пока идёт курс, у контейнера нет сети, а из ваших файлов он видит только папку с кодом курса.',
+            ),
+        ).not.toBeNull();
+        expect(
+            card().getByText('один раз на этой машине, для всех курсов набора; заново — когда меняется набор'),
+        ).not.toBeNull();
+        // A kit that gives no facts: the general words, and no line of them.
+        give({ state: 'not-built', kit: 'beads', build: { disk: '' } });
+        expect(
+            card()
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Сборка']);
+        expect(
+            card().getByText(/^Среда курса — контейнер его набора: в нём работают код урока и проверки тьютора\. Пока/),
+        ).not.toBeNull();
         expect(card().getByText('Пока среда собирается, чат и карточка урока работают.')).not.toBeNull();
     });
 
@@ -170,7 +190,12 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says that the container fell, with its code, or that it did not start, and why', () => {
-        const { give } = renderIDE({ state: 'crashed', exitCode: 137, error: 'code-server ended with 137' });
+        const { give } = renderIDE({
+            state: 'crashed',
+            interface: 'code-server',
+            exitCode: 137,
+            error: 'code-server ended with 137',
+        });
         expect(heading().textContent).toBe('IDE остановилась');
         expect(card().getByText('Контейнер курса неожиданно завершился, код выхода 137.')).not.toBeNull();
         expect(card().queryByText('code-server ended with 137')).toBeNull();
@@ -180,13 +205,17 @@ describe('IDE, the cards of its states', () => {
             ),
         ).not.toBeNull();
         expect(card().getByRole('button', { name: 'Перезапустить' })).not.toBeNull();
-        give({ state: 'crashed', error: 'the container did not start: no space left' });
+        give({ state: 'crashed', interface: 'code-server', error: 'the container did not start: no space left' });
         expect(card().getByText('Контейнер курса не запустился.')).not.toBeNull();
         expect(card().getByText('the container did not start: no space left')).not.toBeNull();
+        // A kit of another interface, or of none, is told in the general words.
+        give({ state: 'crashed', exitCode: 1 });
+        expect(heading().textContent).toBe('Контейнер курса остановился');
+        expect(card().getByText('Код урока цел: его файлы лежат в папке курса.')).not.toBeNull();
     });
 
     it('says the IDE starts while the container starts, and while the image is built', () => {
-        const { give } = renderIDE({ state: 'starting', address: `/ide/${id}/` });
+        const { give } = renderIDE({ state: 'starting', interface: 'code-server', address: `/ide/${id}/` });
         expect(heading().textContent).toBe('IDE запускается');
         expect(
             card().getByText('Запускаем контейнер курса и code-server в нём. Обычно это несколько секунд.'),
@@ -194,6 +223,10 @@ describe('IDE, the cards of its states', () => {
         expect(card().queryByRole('button')).toBeNull();
         give({ state: 'built' });
         expect(heading().textContent).toBe('IDE запускается');
+        give({ state: 'starting', interface: 'web', address: `/ide/${id}/` });
+        expect(
+            card().getByText('Запускаем контейнер курса и веб-интерфейс набора в нём. Обычно это несколько секунд.'),
+        ).not.toBeNull();
     });
 
     it('draws nothing while the state is not known', () => {
@@ -385,7 +418,8 @@ describe('IDE in English', () => {
                 { state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] },
                 'The environment did not build',
             ],
-            [{ state: 'crashed', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'crashed', interface: 'code-server', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'crashed', exitCode: 137 }, 'The course’s container stopped'],
             [{ state: 'starting' }, 'The IDE is starting'],
         ];
         for (const [state, title] of states) {

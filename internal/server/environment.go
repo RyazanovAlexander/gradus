@@ -18,9 +18,9 @@ type Environment interface {
 	// Build starts the build of the kit's image, unless one runs, Docker is missing or refusing or
 	// the image is there, and gives the state it leaves.
 	Build(ctx context.Context, kit string) image.State
-	// Watch gives a channel that has a value when the state of the build of any kit's image changes,
+	// Watch gives a channel that has a value when the state of the build of the kit's image changes,
 	// and its stop.
-	Watch() (<-chan struct{}, func())
+	Watch(kit string) (<-chan struct{}, func())
 	// Wait waits for the builds under way, which end with gradus, until ctx ends.
 	Wait(ctx context.Context) error
 }
@@ -88,7 +88,7 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 // most once in minInterval, the last state always sent. A comment every heartbeat keeps the
 // connection open, as the stream of a course's events does.
 func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, kit kits.Kit, lang func() string) {
-	changed, stop := env.Watch()
+	changed, stop := env.Watch(kit.ID)
 	defer stop()
 	stream := &eventStream{w: w, rc: http.NewResponseController(w)}
 	w.Header().Set("Content-Type", "text/event-stream")

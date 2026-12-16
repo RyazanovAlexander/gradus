@@ -102,8 +102,6 @@ type Builder struct {
 	// broken is why there is no build on this system or of these files, if there is none.
 	broken error
 	tarred []byte
-	// also is told whenever the state of the build changes, beside the watchers: the kits' Builders.
-	also func()
 
 	// ctx is gradus's: a build ends with it.
 	ctx context.Context
@@ -443,9 +441,6 @@ func (b *Builder) notify() {
 		case changed <- struct{}{}:
 		default:
 		}
-	}
-	if b.also != nil {
-		b.also()
 	}
 }
 

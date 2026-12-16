@@ -1,15 +1,22 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
-# page, what the tutor is told of it before the goal, and the card of the build of its image. Five
-# fields required: id, the kit in its address — lowercase Latin letters, digits and hyphens, a
-# letter first, 64 at most —; name, one line; purpose, one line, and description, a few sentences,
-# each in both languages of the interface, en and ru (entry 24), whose words are the interface's;
-# and tutor, a few sentences in English, as the teacher's prompt is: what courses the kit serves
-# and the facts a goal rests on, so that the tutor can choose it in the draft of the goal. Two
-# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
-# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
-# `just ci-lint` checks —; and steps, the names in English of the steps image/Dockerfile names in
-# Russian, beside the image, so that a word of the interface builds no image again. No version and
-# no list of commands: the versions are the image's, the commands teacher.yaml.
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Five fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; and tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
+# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
+# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
+# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
+# image again; build, the facts of the card of a build, each in both languages: what the
+# environment holds, how long the build takes, how much it downloads, how much it takes on the
+# disk; and container, what gradus needs to run the image: the relay to its web interface, a
+# command of the image whose standard input and output gradus joins to it, and, for code-server,
+# the path of its user's settings.json, which gradus writes in the theme of the interface; the
+# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
+# the path of the volume of the cache. No version and no list of commands: the versions are the
+# image's, the commands teacher.yaml.
 id: go
 name: Go
 purpose:
@@ -47,3 +54,29 @@ steps:
   Расширение Go 0.58.0: Go extension 0.58.0
   Настройки code-server: code-server settings
   Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of Go: code-server, Go,
+      gopls, the Delve debugger and gcc for the race detector. In it you write the lesson’s code, and
+      in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами Go: code-server, Go, gopls, отладчик Delve и gcc
+      для детектора гонок. В нём вы пишете код урока, и в нём тьютор запускает проверки.
+  time: {en: 1–2 minutes on a fast network, ru: 1–2 минуты при быстрой сети}
+  download: {en: about 600 MB, ru: около 600 МБ}
+  disk: {en: about 2.4 GB, ru: "около 2,4 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and Go's caches, by the image's environment, the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

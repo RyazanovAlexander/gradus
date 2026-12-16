@@ -18,8 +18,9 @@ import (
 // the kit in its address, the name of its tile and of its page, what it is for, one line, and its
 // description, a few sentences, these two in each language of the interface; and what the tutor
 // is told of it before the goal, so that it can choose it, a few sentences in English; and,
-// optional, the hosts the build of its image reaches, for the card of a build, and the names in
-// English of the steps its Dockerfile names in Russian. Beside it, in the kit's folder: the
+// optional, the hosts the build of its image reaches and the facts of its build, for the card of a
+// build, the names in English of the steps its Dockerfile names in Russian, and what gradus needs to
+// run its image, its container (container.go). Beside it, in the kit's folder: the
 // picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
 // run, teacher.yaml; and the folder of its image, with the description of its environment.
 type Kit struct {
@@ -30,6 +31,8 @@ type Kit struct {
 	Tutor       string            `yaml:"tutor"`
 	Hosts       []Host            `yaml:"hosts"`
 	Steps       map[string]string `yaml:"steps"`
+	Build       Build             `yaml:"build"`
+	Container   Container         `yaml:"container"`
 	Picture     []byte            `yaml:"-"`
 	Prompt      string            `yaml:"-"`
 	Commands    List              `yaml:"-"`
@@ -180,7 +183,8 @@ var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 // does not know, a field missing or empty — the purpose or the description in either language,
 // or what the tutor is told, among them —, an id of other characters, a name or a purpose of more
 // than one line, hosts that checkHosts refuses, a step with a name empty or of more than one line,
-// or a second document after the kit's fails it.
+// facts of the build that checkBuild refuses, a container that checkContainer refuses, or a second
+// document after the kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -218,6 +222,12 @@ func ReadKit(raw []byte) (Kit, error) {
 		if line(name) == "" || line(english) == "" {
 			return Kit{}, fmt.Errorf("the step %q is named %q: each name is one line, not empty", name, english)
 		}
+	}
+	if err := checkBuild(kit.Build); err != nil {
+		return Kit{}, err
+	}
+	if err := checkContainer(kit.Container); err != nil {
+		return Kit{}, fmt.Errorf("the container: %w", err)
 	}
 	return kit, nil
 }

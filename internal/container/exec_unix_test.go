@@ -235,7 +235,7 @@ func TestACommandDoesNotStartACrashedContainerAgain(t *testing.T) {
 
 	_, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "vet"}, time.Minute)
 	if notReady := new(NotReadyError); !errors.As(err, &notReady) || notReady.State.State != Crashed ||
-		!strings.Contains(err.Error(), "code-server ended with 3") || !strings.Contains(err.Error(), "the learner starts it again, not a command") {
+		!strings.Contains(err.Error(), "the container's start ended with 3") || !strings.Contains(err.Error(), "the learner starts it again, not a command") {
 		t.Errorf("a command on a container that crashed: %v", err)
 	}
 	runs := 0

@@ -12,23 +12,19 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 )
 
-// The bridge (entry 35): the container has no port, and gradus reaches code-server's unix socket
-// inside it by a relay of a few lines, run by the Node of code-server's image through
-// `docker exec --interactive`, which joins its standard input and output to the socket. No program
-// is added to the image for it, nothing of the socket reaches the machine's file system, and only
+// The bridge (entries 35 and 41): the container has no network, and no port of it is reached from
+// the machine, so gradus reaches the kit's web interface by the kit's relay, a command of its image
+// whose standard input and output it joins to the interface, run by `docker exec --interactive`
+// for each connection, as the container's user: a program the image has for its own interface, such
+// as the Node of code-server with a script of a few lines to its socket. gradus brings no program
+// into the container for it, nothing of the container reaches the machine's file system, and only
 // Docker's API is used. Each connection is a relay, a process of docker on the machine and one of
-// Node in the container, and the transport keeps those it opened, as an HTTP client keeps its own.
-
-// relayScript is the relay: it connects to the socket its argument names, pipes its standard input to
-// the socket and the socket to its standard output, and ends with the socket. Its input ending — the
-// connection closed by gradus — ends the socket's writing side, and code-server closes it.
-const relayScript = `const s=require("net").connect(process.argv[1]);` +
-	`process.stdin.pipe(s);s.pipe(process.stdout);` +
-	`s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});` +
-	`s.on("close",()=>process.exit(0))`
+// the relay in the container, and the transport keeps those it opened, as an HTTP client keeps its
+// own.
 
 // Connections the bridge keeps: a browser asks for six at once of an origin, and each kept is a relay
-// of about 45 MB in the container, so no more than that are kept, and none longer than a while unused.
+// of some tens of MB in the container — one of Node is about 45 —, so no more than that are kept,
+// and none longer than a while unused.
 const (
 	keptRelays    = 6
 	keptRelayIdle = 90 * time.Second
@@ -41,7 +37,7 @@ var closeGrace = 2 * time.Second
 // errStopped is a connection asked of a container that is stopping or gone.
 var errStopped = errors.New("the container of the course is stopping")
 
-// transport is the HTTP transport of the bridge to code-server in the container: each of its
+// transport is the HTTP transport of the bridge to the kit's web interface in the container: each of its
 // connections a relay, the address it is given never used; the answers passed as they are, with no
 // compression of its own.
 func (m *Manager) transport(b *box) *http.Transport {
@@ -55,7 +51,7 @@ func (m *Manager) transport(b *box) *http.Transport {
 	}
 }
 
-// relay opens a connection to code-server in the container, a relay, unless the container is stopping
+// relay opens a connection to the kit's web interface in the container, a relay, unless the container is stopping
 // or gradus is; the manager waits for its process when gradus stops.
 func (m *Manager) relay(_ context.Context, b *box) (net.Conn, error) {
 	m.mu.Lock()
@@ -67,7 +63,7 @@ func (m *Manager) relay(_ context.Context, b *box) (net.Conn, error) {
 	m.mu.Unlock()
 	// The relay lives as long as its connection, not the request it was opened for: it ends with the
 	// container.
-	conn, err := openRelay(b.ctx, m.cli, b.name, m.running.Done)
+	conn, err := openRelay(b.ctx, m.cli, b.name, b.kit.Container.Relay, m.running.Done)
 	if err != nil {
 		m.running.Done()
 		return nil, err
@@ -87,11 +83,11 @@ type relayConn struct {
 	closing sync.Once
 }
 
-// openRelay starts the relay to the socket of the named container, which ends with ctx; done is
-// called once its process has ended.
-func openRelay(ctx context.Context, cli docker.CLI, name string, done func()) (*relayConn, error) {
+// openRelay starts the relay, the kit's command, in the named container, which ends with ctx; done
+// is called once its process has ended.
+func openRelay(ctx context.Context, cli docker.CLI, name string, relay []string, done func()) (*relayConn, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	cmd, err := cli.Command(ctx, nil, "exec", "--interactive", name, node, "-e", relayScript, socket)
+	cmd, err := cli.Command(ctx, nil, append([]string{"exec", "--interactive", name}, relay...)...)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -149,7 +145,7 @@ func (c *relayConn) Close() error {
 }
 
 func (c *relayConn) LocalAddr() net.Addr  { return relayAddr("gradus") }
-func (c *relayConn) RemoteAddr() net.Addr { return relayAddr(c.name + ":" + socket) }
+func (c *relayConn) RemoteAddr() net.Addr { return relayAddr(c.name) }
 
 func (c *relayConn) SetDeadline(t time.Time) error {
 	return errors.Join(c.out.SetReadDeadline(t), c.in.SetWriteDeadline(t))
@@ -158,7 +154,7 @@ func (c *relayConn) SetDeadline(t time.Time) error {
 func (c *relayConn) SetReadDeadline(t time.Time) error  { return c.out.SetReadDeadline(t) }
 func (c *relayConn) SetWriteDeadline(t time.Time) error { return c.in.SetWriteDeadline(t) }
 
-// relayAddr is an end of a relay: gradus, or the socket in its container.
+// relayAddr is an end of a relay: gradus, or the container.
 type relayAddr string
 
 func (a relayAddr) Network() string { return "docker-exec" }

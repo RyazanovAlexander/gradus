@@ -66,6 +66,7 @@ import { fromLesson, nameOf, openingWords, pageOf, turnsOf } from './conversatio
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
+import { hasArea } from './ide';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
@@ -319,9 +320,10 @@ export function Lesson({
     );
     const waitingPath = waiting !== null && waiting.of === lessonSeq ? waiting.path : null;
     const ideRunning = conversation.ide?.state === 'running';
-    // A course whose goal names no kit gradus has has no container, and its lesson no IDE (DECISIONS.md,
-    // entry 41): no area of it, no item of the menu, and no code of the lesson a link to it.
-    const noIDE = conversation.ide?.state === 'no-kit';
+    // A course whose goal names no kit gradus has has no container, and its lesson no IDE; a kit with
+    // no web interface has the area only while the learner has something to do there (DECISIONS.md,
+    // entry 41, hasArea): no area of it, no item of the menu, and no code of the lesson a link to it.
+    const noIDE = !hasArea(conversation.ide ?? null);
     useEffect(() => {
         if (noIDE && main === 'ide') {
             setMain('lesson');

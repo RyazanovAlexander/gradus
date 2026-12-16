@@ -108,3 +108,32 @@ export function crashedOf(state: IDEState, say: Text['ide']): { said: string; er
     }
     return { said: say.notStarted, error: state.error ?? null };
 }
+
+/**
+ * Whether the lesson has the IDE's area (DECISIONS.md, entry 41): a course of no kit has none; a
+ * kit with a web interface has it always; a kit with none has it only while the learner has
+ * something to do there — Docker to install or reach, the image to build, its build to follow or a
+ * fallen container to start again —, and not once the image is built and the container starts or
+ * runs, which the tutor's commands start. While the state is not known yet, the area is there.
+ */
+export function hasArea(state: IDEState | null): boolean {
+    if (state === null) {
+        return true;
+    }
+    if (state.state === 'no-kit') {
+        return false;
+    }
+    return state.interface !== undefined || !['built', 'starting', 'running'].includes(state.state);
+}
+
+/** The kit's facts of its build the card lists, in their order, by the names given: those the kit gives alone. */
+export function factsOf(build: IDEState['build'], say: Text['ide']): { name: string; value: string }[] {
+    const facts = [
+        { name: say.facts.time, value: build?.time },
+        { name: say.facts.download, value: build?.download },
+        { name: say.facts.disk, value: build?.disk },
+    ];
+    return facts.filter(
+        (fact): fact is { name: string; value: string } => fact.value !== undefined && fact.value !== '',
+    );
+}

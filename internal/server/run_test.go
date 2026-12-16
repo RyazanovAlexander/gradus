@@ -105,7 +105,7 @@ func TestARunIsCheckedAgainAndRefused(t *testing.T) {
 		err    error
 		status int
 	}{
-		{&container.NotReadyError{State: image.State{State: container.Crashed, Error: "code-server ended with 3"}}, http.StatusConflict},
+		{&container.NotReadyError{State: image.State{State: container.Crashed, Error: "the container's start ended with 3"}}, http.StatusConflict},
 		{fmt.Errorf("start: %w", container.ErrStopping), http.StatusServiceUnavailable},
 		{errors.New("docker: no such file"), http.StatusInternalServerError},
 	} {

@@ -29,7 +29,7 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 // the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
-func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang func() string) {
+func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
 		if err != nil {
@@ -59,7 +59,7 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang 
 		answerWidget(w, r, tu)
 	})
 	mux.HandleFunc("POST /api/courses/{id}/goal", func(w http.ResponseWriter, r *http.Request) {
-		confirmGoal(w, r, tu)
+		confirmGoal(w, r, tu, ide)
 	})
 	mux.HandleFunc("POST /api/courses/{id}/finish", func(w http.ResponseWriter, r *http.Request) {
 		confirmFinish(w, r, tu)
@@ -74,7 +74,7 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, lang 
 		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu, ide, lang)
+		streamEvents(w, r, tu, ide, env, lang)
 	})
 	mux.HandleFunc("DELETE /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
 		deleteCourse(w, r, tu, ide)
@@ -162,9 +162,10 @@ func answerWidget(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 
 // confirmGoal takes {"tool": n}, writes that the learner confirmed the draft of the goal the call
 // of a tool numbered n showed, which calls the model to build the route (DECISIONS.md, entry 32),
+// stops the course's container if the goal names another kit (entry 41),
 // and answers 201 with the entry. A number that is no draft is refused, 400; a draft replaced by a
 // later one or confirmed already, and any while the tutor answers, 409.
-func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
 	var body struct {
 		Tool *int64 `json:"tool"`
 	}
@@ -180,6 +181,12 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	// The goal may name another kit: its container stops, and the page takes the new kit's IDE. A
+	// journal that cannot be read now leaves the container to the next start, which stops one of
+	// another kit too.
+	if kit, err := kitOf(tu, r.PathValue("id")); err == nil {
+		ide.Rekit(r.PathValue("id"), kit)
 	}
 	writeJSON(w, http.StatusCreated, entry)
 }

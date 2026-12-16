@@ -243,7 +243,10 @@ describe('Lesson in the browser', () => {
         const s = await opened();
         // Nothing is known of the IDE yet: its place is empty.
         expect(ide().childElementCount).toBe(0);
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = within(ide()).getByTitle('IDE урока') as HTMLIFrameElement;
         expect(frame.tagName).toBe('IFRAME');
         expect(frame.getAttribute('src')).toBe(`/ide/${course.id}/`);
@@ -271,7 +274,10 @@ describe('Lesson in the browser', () => {
 
     it('shows the lesson in the main area, its theory by its Markdown and the tutor’s words that opened it, the IDE kept', async () => {
         const s = await opened();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = within(ide()).getByTitle('IDE урока');
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
@@ -387,13 +393,25 @@ describe('Lesson in the browser', () => {
     it('starts the IDE once the stream says the image is built, and once again only after another state', async () => {
         const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
         const s = await opened({ start });
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
         await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(course.id));
         expect(within(ide()).getByRole('heading', { level: 2, name: 'IDE запускается' })).not.toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         expect(start).toHaveBeenCalledTimes(1);
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
         await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
     });
 
@@ -403,7 +421,7 @@ describe('Lesson in the browser', () => {
         renderLesson({ watch: s.watch, readRoute: async () => withNone, start });
         await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
         await s.entries(...before);
-        await s.give({ kind: 'call', call: 0 }, { kind: 'ide', ide: { state: 'built' } });
+        await s.give({ kind: 'call', call: 0 }, { kind: 'ide', ide: { interface: 'code-server', state: 'built' } });
         await screen.findByRole('region', { name: 'Урок не открыт' });
         expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
         expect(start).not.toHaveBeenCalled();
@@ -737,7 +755,10 @@ describe('Lesson, the panel’s width', () => {
     it('widens and narrows the panel as it is dragged, within its bounds, the IDE’s frame taking no pointer meanwhile', async () => {
         const store = memory();
         const s = await opened({ store });
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = screen.getByTitle('IDE урока');
         const right = 1440;
         await pointer('pointerdown', right - 421);
@@ -892,10 +913,39 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         expect(start).not.toHaveBeenCalled();
     });
 
+    it('has the area of the IDE in a course of a kit with no web interface only while the learner has to act', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
+        const s = await opened({ start });
+        // The image to build: the area is there, with the card of the build.
+        await s.give({ kind: 'ide', ide: { state: 'not-built', kit: 'abacus' } });
+        menu('IDE').click();
+        await vi.waitFor(() =>
+            expect(within(ide()).getByRole('heading', { level: 2 }).textContent).toBe('Соберите среду курса'),
+        );
+        // Built, the tutor's commands start the container: no area, no item, and the page starts nothing.
+        await s.give({ kind: 'ide', ide: { state: 'built', kit: 'abacus' } });
+        await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull());
+        expect(screen.queryByRole('button', { name: 'IDE' })).toBeNull();
+        expect(await screen.findByRole('region', { name: 'Урок' })).not.toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'running', kit: 'abacus' } });
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        // A fallen container is the learner's to start again: the area comes back.
+        await s.give({ kind: 'ide', ide: { state: 'crashed', kit: 'abacus', exitCode: 1 } });
+        await vi.waitFor(() => expect(menu('IDE')).not.toBeNull());
+        menu('IDE').click();
+        await vi.waitFor(() =>
+            expect(within(ide()).getByRole('heading', { level: 2 }).textContent).toBe('Контейнер курса остановился'),
+        );
+    });
+
     it('shows the file in the IDE: the main area turns to it, and the environment is asked by the path of the workspace', async () => {
         const showIn = vi.fn(async () => 'ide');
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
         await vi.waitFor(() => expect(link(area, 'memory-race/counter.go')).not.toBeNull());
@@ -919,7 +969,10 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
             return 'ide';
         });
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
         link(tasks(), 'counter.go').click();
         await vi.waitFor(() => expect(within(ide()).getByText('counter.go')).not.toBeNull());
@@ -929,13 +982,22 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         expect(showIn).toHaveBeenCalledTimes(2);
 
         running = true;
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(3));
         expect(showIn).toHaveBeenLastCalledWith(course.id, 'memory-race/task.md');
         // Shown, it waits no more: a state that comes again shows nothing again.
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         expect(screen.queryByText(/^Откроется/)).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(3);
     });
 
@@ -944,12 +1006,18 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
             throw new Error('no window of the course’s IDE took the file');
         });
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
         link(tasks(), 'counter.go').click();
         await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(1));
         expect(screen.queryByText(/^Откроется/)).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(1);
     });
 
@@ -999,7 +1067,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
                 }),
         );
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'task.md' })).not.toBeNull());
         within(tasks()).getByRole('button', { name: 'counter.go' }).click();
         within(tasks()).getByRole('button', { name: 'task.md' }).click();
@@ -1015,7 +1086,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
             throw new NotShown({ state: 'starting' });
         });
         const s = await opened({ readRoute: async () => route, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'counter.go' })).not.toBeNull());
         within(tasks()).getByRole('button', { name: 'counter.go' }).click();
         await vi.waitFor(() => expect(screen.getByText(/^Откроется/)).not.toBeNull());
@@ -1032,7 +1106,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
         const talk = await showChat();
         await vi.waitFor(() => expect(within(talk).getByText('counter.go').tagName).toBe('CODE'));
         expect(within(talk).queryByRole('button', { name: 'counter.go' })).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(1);
     });
 });

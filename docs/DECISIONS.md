@@ -6147,8 +6147,14 @@ with a volume of the cache of the uid and the kit, `hosts` and `steps` of
 step with no mark by BuildKit's line, the state and the build of
 `/api/environment/{kit}`, a course's container from the image of its
 kit, a course of no kit with no container and no IDE, and the pins of each
-kit checked by `ci-lint` —; the tasks of the plan build the rest: the
-kit's container, its example, and the removal of old images.
+kit checked by `ci-lint` —; and the same day the kit's container —
+`container` and `build` of `kit.yaml`, the relay, the tmpfs and the cache
+the kit names, the start with `--interactive`, the limit held as the image
+allows, another kit stopping the container, a build waking its kit's
+courses alone, and a kit with no web interface with the IDE's area only
+while the learner acts (below, "Decided in the task of the kit's
+container") —; the tasks of the plan build the rest: the kit's example,
+and the removal of old images.
 
 **Decision.**
 
@@ -6274,7 +6280,8 @@ kit's container, its example, and the removal of old images.
     which lets gradus show a lesson's file in it and give it the theme of
     the interface (entry 35), which a kit of another interface goes
     without. A kit with no web interface has no IDE area in its lessons.
-    The exact shape is the task's that runs the kit's container.
+    The exact shape is the task's that runs the kit's container (below,
+    "Decided in the task of the kit's container").
 
   Decided by the owner in the planning of the task of the kit's image, on
   2026-12-16:
@@ -6455,6 +6462,71 @@ kit's container, its example, and the removal of old images.
     into a frame of its own before the snapshot: the kit's document and the
     board's drawing are then compared to the pixel, as the rest of the
     page.
+
+  Decided in the task of the kit's container, on 2026-12-16 — by the
+  owner, the words of the card of a build, of a start and of a fall, and
+  where a kit with no web interface builds its image; the rest by the
+  agent:
+  - **The shape of `container`**: `relay`, a list of arguments, the
+    command of the image, its program first; `codeServer`, with
+    `settings`, the path of code-server's `settings.json` in the
+    container, which gradus writes in the theme of the interface from the
+    image's own `settings.json` — a kit names it only with a relay, only
+    under one of its tmpfs, the root being read-only, and only if its
+    `image/` holds that file —; `tmpfs`, a list of paths; and
+    `cache`, a path. A path is absolute and clean, not the root, not
+    `/workspace` or `/tmp` or under them, not another path of the kit or
+    under it, with no comma, colon or control character, which Docker's
+    flags of a mount read as their own; each tmpfs is of 256 MB at most.
+    The Go kit's relay is the Node of code-server's image with a script of
+    a few lines to code-server's socket, as entry 35 has it, now in its
+    `kit.yaml`: its image does not change.
+  - **The start**: `docker run --interactive` beside the boundary; a kit's
+    container runs once its web interface answers through the bridge —
+    code-server its `/healthz` with 200, another its root with any answer
+    but an error of the server's —, and a kit with none once it has
+    started; one whose start ends has crashed, as today.
+  - **The limit**: gradus asks a container for `timeout` and `sh` at its
+    first command, by `sh -c 'command -v timeout'` in `/workspace`, and
+    keeps the answer for the container's life — the answer alone: sh not
+    found, or timeout not found; a failure of Docker is asked again by the
+    next command —; a container that has not both runs the command as it
+    is, and is stopped once the limit has passed, or once the command is
+    given up before its end, since nothing inside would end it.
+  - **Another kit**: the goal confirmed tells the course's containers its
+    kit, which stops a container of another kit's image and wakes the
+    course's stream at once; a start or a command with another kit than
+    the container's stops it too, so that no command of the new kit runs
+    in the old kit's image.
+  - **A build wakes its kit's courses alone**: the stream of a course
+    watches the build of its own kit's image, and watches anew when the
+    kit changes.
+  - **The words of the card of a build** (the owner's): what is the
+    kit's comes from `build` of `kit.yaml`, optional, each part in both
+    languages — `contents`, a few sentences on what the environment holds,
+    and `time`, `download` and `disk`, one line each —, and a kit that
+    gives none has the card's general words alone; gradus keeps its own —
+    the boundary, that the container has no network and sees only the
+    course's code, and that the build runs once for all the courses of the
+    kit, again when the kit changes. Rejected: **the general words alone**
+    — the learner would not know what a build costs; **the kit's
+    `description`** as what the environment holds — it is the words of its
+    tile, not of its build.
+  - **The words of a start and of a fall** (the owner's): code-server's
+    where the kit's interface is it, as today; general ones for another
+    interface and for none.
+  - **A kit with no web interface** (the owner's): the lesson has the IDE's
+    area while the learner has something to do there — Docker to install
+    or reach, the image to build, its build to follow or failed, a fallen
+    container to start again —, and none once the image is built and the
+    container starts or runs, which the tutor's commands start. Rejected:
+    **the card above the lesson's theory**, an area of its own for the same
+    cards; **the build on the kit's page** — «Наборы» launches nothing
+    (entry 36).
+  - **The show of a file and the theme** are code-server's: a kit of
+    another interface shows no path of the lesson, and the paths of a
+    course of it are none.
+
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
     the plan;
@@ -6543,8 +6615,8 @@ gradus trusts in a kit it did not ship, and how one is checked before it
 is built, are not designed yet; the contract of this entry is the one such
 a kit is read by.
 
-**Not decided here.** The exact shape of `container` (for the task of the
-kit's container). What becomes of the course's container when a later goal
+**Not decided here.** The exact shape of `container`: decided above, in
+the task of the kit's container, 2026-12-16. What becomes of the course's container when a later goal
 names another kit; how gradus enforces the limit of time and the mode of
 the files a command writes in an image that may have no `timeout` or no
 shell; how a container lives whose image starts nothing that lasts: decided

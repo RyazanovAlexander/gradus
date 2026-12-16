@@ -2,7 +2,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { texts } from './i18n';
-import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, TAIL, tailOf, viewOf } from './ide';
+import {
+    comesAlone,
+    crashedOf,
+    doneOf,
+    elapsedOf,
+    factsOf,
+    failedOf,
+    hasArea,
+    stepOf,
+    TAIL,
+    tailOf,
+    viewOf,
+} from './ide';
 
 const { ru, en } = { ru: texts.ru.ide, en: texts.en.ide };
 
@@ -95,5 +107,30 @@ describe('in English', () => {
             'The course’s container ended unexpectedly, with exit code 137.',
         );
         expect(crashedOf({ state: 'crashed' }, en).said).toBe('The course’s container did not start.');
+    });
+});
+
+describe('hasArea', () => {
+    it('gives the IDE an area but in a course of no kit, and a kit of no web interface only while the learner acts', () => {
+        expect(hasArea(null)).toBe(true);
+        expect(hasArea({ state: 'no-kit' })).toBe(false);
+        for (const state of ['no-docker', 'no-access', 'not-built', 'building', 'failed', 'crashed']) {
+            expect(hasArea({ state })).toBe(true);
+        }
+        for (const state of ['built', 'starting', 'running']) {
+            expect(hasArea({ state })).toBe(false);
+            expect(hasArea({ state, interface: 'web' })).toBe(true);
+            expect(hasArea({ state, interface: 'code-server' })).toBe(true);
+        }
+    });
+});
+
+describe('factsOf', () => {
+    it('lists the facts of the build the kit gives, in their order, by the names of the interface', () => {
+        expect(factsOf({ disk: '1 ГБ', time: 'минута', download: '' }, ru)).toEqual([
+            { name: 'Время', value: 'минута' },
+            { name: 'На диске', value: '1 ГБ' },
+        ]);
+        expect(factsOf(undefined, en)).toEqual([]);
     });
 });

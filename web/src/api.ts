@@ -391,8 +391,10 @@ function isLesson(value: unknown): value is OpenLesson {
  * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
  * when it began and the last lines of its output; one that failed, and a container that crashed,
  * the code docker or the container exited with and what failed. The course's kit, whose image it
- * is (entry 41), absent for a course whose goal names none, whose state is no-kit; and, while the
- * image is not built, what its build fetches from which hosts.
+ * is (entry 41), absent for a course whose goal names none, whose state is no-kit; the kind of the
+ * kit's web interface — code-server, another, absent for none —; and, while the image is not built,
+ * what its build fetches from which hosts and the kit's facts of its build, each absent where the kit
+ * gives none.
  */
 export type IDEState = {
     state: string;
@@ -404,7 +406,9 @@ export type IDEState = {
     error?: string;
     address?: string;
     kit?: string;
+    interface?: 'code-server' | 'web';
     hosts?: BuildHosts[];
+    build?: BuildFacts;
 };
 
 /**
@@ -413,14 +417,30 @@ export type IDEState = {
  */
 export type BuildHosts = { what: string; hosts: string[] };
 
+/**
+ * The kit's facts of the build of its image (DECISIONS.md, entry 41), in the words of the interface:
+ * what the environment holds, how long the build takes, how much it downloads and takes on the disk.
+ */
+export type BuildFacts = { contents?: string; time?: string; download?: string; disk?: string };
+
 function isIDEState(value: unknown): value is IDEState {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { state, image, step, startedAt, output, exitCode, error, address, kit, hosts } = value as Record<
-        string,
-        unknown
-    >;
+    const {
+        state,
+        image,
+        step,
+        startedAt,
+        output,
+        exitCode,
+        error,
+        address,
+        kit,
+        interface: iface,
+        hosts,
+        build,
+    } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
         (image === undefined || typeof image === 'string') &&
@@ -431,8 +451,18 @@ function isIDEState(value: unknown): value is IDEState {
         (error === undefined || typeof error === 'string') &&
         (address === undefined || typeof address === 'string') &&
         (kit === undefined || typeof kit === 'string') &&
-        (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts)))
+        (iface === undefined || iface === 'code-server' || iface === 'web') &&
+        (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
+        (build === undefined || isBuildFacts(build))
     );
+}
+
+function isBuildFacts(value: unknown): value is BuildFacts {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { contents, time, download, disk } = value as Record<string, unknown>;
+    return [contents, time, download, disk].every((fact) => fact === undefined || typeof fact === 'string');
 }
 
 function isBuildHosts(value: unknown): value is BuildHosts {

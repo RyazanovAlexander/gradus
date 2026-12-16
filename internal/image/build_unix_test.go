@@ -415,7 +415,10 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 			t.Errorf("the state of no kit is %+v", got)
 		}
 	}
-	changed, stop := bs.Watch()
+	changed, stop := bs.Watch("counters")
+	beads, stopBeads := bs.Watch("beads")
+	none, stopNone := bs.Watch("none")
+	stopNone()
 	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
 	if got := bs.Build(ctx, "counters"); got.State != Building {
 		t.Errorf("the build of counters began as %+v", got)
@@ -423,9 +426,18 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 	select {
 	case <-changed:
 	case <-time.After(5 * time.Second):
-		t.Error("the build of a kit was not told to the watcher of the kits")
+		t.Error("the build of a kit was not told to the watcher of that kit")
 	}
 	stop()
+	// The watchers of another kit, and of none, are not woken by it.
+	select {
+	case <-beads:
+		t.Error("the build of counters woke the watcher of beads")
+	case <-none:
+		t.Error("the build of counters woke the watcher of no kit")
+	case <-time.After(100 * time.Millisecond):
+	}
+	stopBeads()
 	f.write("go", "")
 	until(t, bs.Of("counters"), is(Built))
 }

@@ -19,7 +19,7 @@ const (
 
 // SettingsFile is code-server's settings.json in the context of a kit's image, which the image copies
 // into the user's data of code-server at each start.
-const SettingsFile = "settings.json"
+const SettingsFile = kits.SettingsFile
 
 // darkLine is the line of the kit's settings.json that sets the workbench's theme.
 const darkLine = `"workbench.colorTheme": "` + DarkIDE + `"`

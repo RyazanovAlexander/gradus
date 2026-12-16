@@ -424,9 +424,12 @@ The agent loop is the only place where the model runs.
     both languages of the interface (entry 36); `tutor`, what the tutor is
     told of it before the goal, so that it can choose it; and, optional,
     `hosts`, the hosts its build reaches, `steps`, the names of its steps in
-    English, and `container`, what gradus needs to run its image — the port
-    of the web interface the learner works in, the paths it writes, the path
-    of its cache, whether that interface is code-server;
+    English, `build`, the facts of its build for the card of a build — what
+    the environment holds, its time, its download, its place on the disk —,
+    and `container`, what gradus needs to run its image — the relay to the
+    web interface the learner works in, a command of its image, whether
+    that interface is code-server, the paths it writes, the path of its
+    cache;
   - `kit.svg` — the picture of its tile, read strictly (entry 36);
   - `prompt.md` — the subject's part of the prompt, added after `route.md`
     once the goal is confirmed;
@@ -459,9 +462,13 @@ The agent loop is the only place where the model runs.
   built by gradus for the learner's uid under a tag of the kit, with a
   volume of the cache of the uid and the kit, a course's container from the
   image of its kit, and a course of no kit with no container and no IDE;
-  the description of its environment, HTML, in its `image/` too. The tasks
-  of the plan bring the kit's container — what its `container` names —,
-  its example and the removal of old images.
+  the description of its environment, HTML, in its `image/` too; the
+  kit's container from what its `container` names — the relay of the
+  bridge, code-server for the show of a file and the theme, the tmpfs and
+  the cache —, started with `--interactive`, its limit held as the image
+  allows, stopped when a goal names another kit, and the card of a build
+  with the kit's facts of its `build`. The tasks of the plan bring its
+  example and the removal of old images.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows

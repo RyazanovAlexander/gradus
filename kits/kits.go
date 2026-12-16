@@ -88,7 +88,7 @@ type Environment struct {
 // does not name, a folder other than image/, or lacks a file the contract names or image/, a
 // folder whose name is not its kit's id, a prompt that is blank, a description of the environment
 // that readEnvironment refuses, an image that readImage refuses, a step of kit.yaml its Dockerfile
-// does not name, or a file of the kit that its own reading fails, fails it.
+// does not name, code-server named by a kit whose image has no settings.json of it, or a file of the kit that its own reading fails, fails it.
 func Read(fsys fs.FS) ([]Kit, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -174,6 +174,9 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 		if !slices.Contains(kit.Image.Marks, name) {
 			return Kit{}, fmt.Errorf("%s: the step %q is not one its %s names", descriptionFile, name, dockerfile)
 		}
+	}
+	if _, found := kit.Image.File(SettingsFile); kit.Container.CodeServer != nil && !found {
+		return Kit{}, fmt.Errorf("%s: code-server is named, and its image has no %s", descriptionFile, SettingsFile)
 	}
 	return kit, nil
 }

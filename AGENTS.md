@@ -77,15 +77,17 @@ kit's, with the learner's uid and gid as its arguments, its tag by the
 learner's uid, the kit and the hash of those files, the kit's settings of
 code-server in the theme of the interface, and its build on the learner's
 action, whose state the server gives at `/api/environment/{kit}`;
-`internal/container` the container of a course from the image of its kit
+`internal/container` the container of a course from the image of its kit,
+with what the kit's `container` names, of which gradus requires nothing
 — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
-open and no command runs, when the course is deleted and when gradus
-stops —, the bridge of
-`/ide/{id}/` to code-server in it, the model's commands in it, the theme of its
-IDE and the show of a file of the lesson in its IDE, by the socket of code-server's CLI, all by
-`docker exec`.
+open and no command runs, when a goal names another kit, when the course
+is deleted and when gradus stops —, the bridge of `/ide/{id}/` to the
+kit's web interface in it by the kit's relay, the model's commands in it,
+their limit held as the image allows, and, for a kit of code-server, the
+theme of its IDE and the show of a file of the lesson in its IDE, by the
+socket of code-server's CLI, all by `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
@@ -201,8 +203,10 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   `*.code-workspace`; every command runs in the course's container — no
   network, no capability, a read-only root, nothing of the learner's home or
   environment passed in —, by `docker exec`, as the learner's uid, with its
-  limit of time enforced inside it; with no container it does not run
-  (`docs/DECISIONS.md`, entry 35). The boundary is gradus's, by the flags
+  limit of time held as the image allows — inside it by `timeout` where the
+  image has `timeout` and `sh`, else by stopping the container once the
+  limit has passed —; with no container it does not run
+  (`docs/DECISIONS.md`, entries 35 and 41). The boundary is gradus's, by the flags
   the container starts with, never a part of the kit's image, which is
   wholly the kit's and of which gradus requires nothing (entry 41).
   An engine runs with none of its own tools, only gradus's, in a directory of

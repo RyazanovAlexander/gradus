@@ -320,18 +320,16 @@ export const en = {
         noAccessNote:
             'The group docker gives administrator’s rights on this machine, as it does to any user of Docker.',
         notBuilt: 'Build the course’s environment',
+        notBuiltKit:
+            'The course’s environment is the container of its kit: the lesson’s code and the tutor’s checks run in it.',
         notBuiltText:
-            'The course’s environment is a container with an IDE and the tools of Go: code-server, Go, gopls, the Delve debugger and gcc for the race detector. In it you write the lesson’s code, and in it the tutor runs the checks. While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
+            'While the course goes on, the container has no network, and of your files it sees only the folder of the course’s code.',
         facts: {
             build: 'Build',
-            buildValue:
-                'once on this machine, for all the courses; again when a new version of gradus changes the environment',
+            buildValue: 'once on this machine, for all the courses of the kit; again when the kit changes',
             time: 'Time',
-            timeValue: '1–2 minutes on a fast network',
             download: 'Download',
-            downloadValue: 'about 600 MB',
             disk: 'On disk',
-            diskValue: 'about 2.4 GB',
         },
         hosts: 'Where it is downloaded from',
         hostsNote:
@@ -348,9 +346,13 @@ export const en = {
         fallen: 'The IDE stopped',
         fallenText:
             'The lesson’s code is safe: the files saved are in the course’s folder. Changes not saved in open tabs may be lost.',
+        fallenOther: 'The course’s container stopped',
+        fallenOtherText: 'The lesson’s code is safe: its files are in the course’s folder.',
         restart: 'Restart',
         starting: 'The IDE is starting',
         startingText: 'Starting the course’s container and code-server in it. It usually takes a few seconds.',
+        startingOtherText:
+            'Starting the course’s container and the kit’s web interface in it. It usually takes a few seconds.',
         tryAgain: 'Try again',
         opens: 'Will open',
         began: 'The build began',

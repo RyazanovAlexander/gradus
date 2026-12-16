@@ -20,8 +20,8 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// IDE is the IDE of a course's lessons (DECISIONS.md, entry 35): code-server in the course's
-// container, which the bridge of /ide/ reaches. *container.Manager is it.
+// IDE is the IDE of a course's lessons (DECISIONS.md, entries 35 and 41): the web interface of the
+// course's kit in the course's container, which the bridge of /ide/ reaches by the kit's relay. *container.Manager is it.
 type IDE interface {
 	// State is the state of the course's container, or, while it has none, the image's of its kit,
 	// or, with no kit, container.NoKit.
@@ -35,14 +35,17 @@ type IDE interface {
 	Watch(id string) (<-chan struct{}, func())
 	// Hold says that a page of the course is open, and gives what says it has gone.
 	Hold(id string) (release func())
+	// Rekit says that the course's goal, confirmed, names kit: a container of another kit's image
+	// stops at once, and the course's page is told its new state.
+	Rekit(id string, kit kits.Kit)
 	// Remove removes the course's container now, the course being deleted, and starts none for it
 	// again; it waits for the removal until ctx ends.
 	Remove(ctx context.Context, id string) error
 	// Exec runs a command of the model in the course's container, on its folder of the workspace,
 	// started from its kit's image if it is not, in the folder dir of the workspace, for at most limit.
 	Exec(ctx context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
-	// Transport is the transport of the bridge to code-server in the course's container, nil while
-	// it neither starts nor runs.
+	// Transport is the transport of the bridge to the kit's web interface in the course's container,
+	// nil while it neither starts nor runs, or the kit has none.
 	Transport(id string) http.RoundTripper
 	// Wait stops the containers, once gradus stops, and waits for them until ctx ends.
 	Wait(ctx context.Context) error
@@ -60,18 +63,23 @@ const idePrefix = "/ide/"
 const frameAncestors = "frame-ancestors 'self'"
 
 // ideState is the state of the course's IDE as the screen takes it: that of its container —
-// starting, running, crashed —, with the address of the iframe; or, with no container, the
-// image's of the course's kit, as GET /api/environment/{kit} gives it — Docker missing or refusing,
-// the image not built, building with its step and its output, failed, or built, when a start would
-// start the container —; or no-kit, for a course whose goal names no kit gradus has, which has no
-// IDE (DECISIONS.md, entry 41). The name of its step in the language of the interface; the course's
-// kit, whose image the lesson's page builds; and, while the image is not built, the hosts its build
-// reaches, which the card of the build lists, in that language too.
+// starting, running, crashed —, with the address of its bridge, which a kit with no web interface
+// does not frame; or, with no container, the image's of the course's kit, as GET
+// /api/environment/{kit} gives it — Docker missing or refusing, the image not built, building with
+// its step and its output, failed, or built, when a start would start the container —; or
+// no-kit, for a course whose goal names no kit gradus has, which has no IDE (DECISIONS.md, entry
+// 41). The name of its step in the language
+// of the interface; the course's kit, whose image the lesson's page builds; the kind of its web
+// interface — code-server, another, or none, whose lessons show the IDE's area only while the
+// learner has something to do there —; and, while the image is not built, the hosts its build
+// reaches and the kit's facts of it, which the card of the build lists, in that language too.
 type ideState struct {
 	image.State
-	Address string     `json:"address,omitempty"`
-	Kit     string     `json:"kit,omitempty"`
-	Hosts   []hostView `json:"hosts,omitempty"`
+	Address   string     `json:"address,omitempty"`
+	Kit       string     `json:"kit,omitempty"`
+	Interface string     `json:"interface,omitempty"`
+	Hosts     []hostView `json:"hosts,omitempty"`
+	Build     *buildView `json:"build,omitempty"`
 }
 
 // hostView is what a kit's build fetches and from which hosts, as the card of a build lists them.
@@ -80,14 +88,33 @@ type hostView struct {
 	Hosts []string `json:"hosts"`
 }
 
+// buildView are the kit's facts of its build, in the language of the interface, as the card of a
+// build lists them: what the environment holds, how long the build takes, how much it downloads and
+// how much it takes on the disk; each absent where the kit says nothing of it.
+type buildView struct {
+	Contents string `json:"contents,omitempty"`
+	Time     string `json:"time,omitempty"`
+	Download string `json:"download,omitempty"`
+	Disk     string `json:"disk,omitempty"`
+}
+
 func stateOfIDE(id string, state image.State, kit kits.Kit, lang string) ideState {
-	s := ideState{State: stateIn(state, kit, lang), Kit: kit.ID}
+	s := ideState{State: stateIn(state, kit, lang), Kit: kit.ID, Interface: kit.Container.Interface()}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
 		s.Address = idePrefix + id + "/"
 	case image.NotBuilt:
 		for _, host := range kit.Hosts {
 			s.Hosts = append(s.Hosts, hostView{What: host.What.In(lang), Hosts: host.Hosts})
+		}
+		facts := buildView{
+			Contents: kit.Build.Contents.In(lang),
+			Time:     kit.Build.Time.In(lang),
+			Download: kit.Build.Download.In(lang),
+			Disk:     kit.Build.Disk.In(lang),
+		}
+		if facts != (buildView{}) {
+			s.Build = &facts
 		}
 	}
 	return s
@@ -168,8 +195,10 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 // asked outside the stream's own loop: with no container, it asks Docker, which may take its time,
 // and the entries of the journal do not wait for it. It ends with ctx, or by stop, which waits for
 // it. The name of a step is in the language lang gives as each state is asked, and the course's kit is
-// the one kitOf gives then.
-func watchIDE(ctx context.Context, ide IDE, id string, kitOf func() kits.Kit, lang func() string) (states <-chan ideState, stop func()) {
+// the one kitOf gives then. A change of the course's container wakes it, a goal confirmed among them
+// (IDE.Rekit), and a change of the build of the course's kit's image alone, watched anew when the
+// kit changes: the build of another kit wakes no course but its own (DECISIONS.md, entry 41).
+func watchIDE(ctx context.Context, ide IDE, env Environment, id string, kitOf func() kits.Kit, lang func() string) (states <-chan ideState, stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	out := make(chan ideState, 1)
 	changed, unwatch := ide.Watch(id)
@@ -177,9 +206,21 @@ func watchIDE(ctx context.Context, ide IDE, id string, kitOf func() kits.Kit, la
 	go func() {
 		defer close(done)
 		defer unwatch()
+		// built has a value when the build of the image of the kit watched changes; none for no kit.
+		var built <-chan struct{}
+		unbuilt, watched := func() {}, ""
+		defer func() { unbuilt() }()
 		var last []byte
 		for {
 			kit := kitOf()
+			// Watched before the state is asked, so that no change after it is missed.
+			if kit.ID != watched {
+				unbuilt()
+				built, unbuilt, watched = nil, func() {}, kit.ID
+				if kit.ID != "" {
+					built, unbuilt = env.Watch(kit.ID)
+				}
+			}
 			state := stateOfIDE(id, ide.State(ctx, id, kit), kit, lang())
 			if ctx.Err() != nil {
 				return
@@ -196,6 +237,7 @@ func watchIDE(ctx context.Context, ide IDE, id string, kitOf func() kits.Kit, la
 			asked := time.Now()
 			select {
 			case <-changed:
+			case <-built:
 			case <-ctx.Done():
 				return
 			}

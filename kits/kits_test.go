@@ -253,6 +253,10 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		"a description that fails":      {with("abacus/kit.yaml", "id: abacus\n"), "kit.yaml: the field name is missing or empty"},
 		"a picture that fails":          {with("abacus/kit.svg", "<svg/>"), "kit.svg: the element svg is not in the namespace of SVG"},
 		"a list of commands failing":    {with("abacus/teacher.yaml", "limit: 1m\n"), "teacher.yaml: there is no command"},
+		"code-server with no settings": {
+			with("abacus/kit.yaml", yaml+"container:\n  relay: [r]\n  codeServer: {settings: /h/s.json}\n  tmpfs: [/h]\n"),
+			"kit.yaml: code-server is named, and its image has no settings.json",
+		},
 	} {
 		if _, err := kits.Read(test.folder); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)

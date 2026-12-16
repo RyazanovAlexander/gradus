@@ -21,12 +21,14 @@ import (
 // fakeEnv is the environment of the kits with no Docker: the state of each kit's image is what the
 // test sets, and a build gives the state the test chose; the kits asked for are kept.
 type fakeEnv struct {
-	mu       sync.Mutex
-	kits     []string
-	state    image.State
-	onBuild  image.State
-	builds   int
-	asked    int
+	mu      sync.Mutex
+	kits    []string
+	state   image.State
+	onBuild image.State
+	builds  int
+	asked   int
+	// watched are the kits watched, in their order.
+	watched  []string
 	watchers map[chan struct{}]struct{}
 	waitErr  error
 }
@@ -63,9 +65,10 @@ func (e *fakeEnv) Build(_ context.Context, kit string) image.State {
 	return state
 }
 
-func (e *fakeEnv) Watch() (<-chan struct{}, func()) {
+func (e *fakeEnv) Watch(kit string) (<-chan struct{}, func()) {
 	changed := make(chan struct{}, 1)
 	e.mu.Lock()
+	e.watched = append(e.watched, kit)
 	e.watchers[changed] = struct{}{}
 	e.mu.Unlock()
 	return changed, func() {

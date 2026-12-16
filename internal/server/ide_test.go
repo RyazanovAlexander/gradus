@@ -20,6 +20,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -50,12 +51,14 @@ type fakeIDE struct {
 	folders bool
 	// repainted counts the themes the IDEs were turned to.
 	repainted int
+	// rekitted are the kits the courses' goals named, "id kit", each told to the watchers.
+	rekitted []string
 	// removed are the courses whose containers were removed, which gives removeErr.
 	removed   []string
 	removeErr error
 }
 
-func (f *fakeIDE) Shows(dir bool) bool {
+func (f *fakeIDE) Shows(_ kits.Kit, dir bool) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !dir || f.folders
@@ -107,6 +110,19 @@ func (f *fakeIDE) Watch(string) (<-chan struct{}, func()) {
 		f.mu.Lock()
 		delete(f.watchers, changed)
 		f.mu.Unlock()
+	}
+}
+
+// Rekit keeps the kit the goal of the course named, and tells the watchers.
+func (f *fakeIDE) Rekit(id string, kit kits.Kit) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rekitted = append(f.rekitted, id+" "+kit.ID)
+	for changed := range f.watchers {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
 	}
 }
 
@@ -251,7 +267,7 @@ func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
 		if got.Step == nil || got.Step.Name != c.name {
 			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
 		}
-		states, stop := watchIDE(context.Background(), ide, created.ID, func() kits.Kit { return kit }, c.set.Language)
+		states, stop := watchIDE(context.Background(), ide, testEnv(), created.ID, func() kits.Kit { return kit }, c.set.Language)
 		if state := <-states; state.Step == nil || state.Step.Name != c.name {
 			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
 		}
@@ -733,5 +749,87 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 	// Once the image is there, no host is listed: the card of the build is gone.
 	if got := stateOfIDE("x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
 		t.Errorf("the state built is %+v", got)
+	}
+}
+
+// TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild: the state of the IDE names the kind of the
+// kit's web interface, whatever its state, and, while the image is not built, the kit's facts of its
+// build in the language of the interface, those the kit gives alone.
+func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
+	kit := kits.Kit{
+		ID: "slate",
+		Build: kits.Build{
+			Contents: language.Words{En: "A slate.", Ru: "Грифельная доска."},
+			Disk:     language.Words{En: "1 GB", Ru: "1 ГБ"},
+		},
+		Container: kits.Container{Relay: []string{"relay"}, CodeServer: &kits.CodeServer{Settings: "/s.json"}},
+	}
+	notBuilt := image.State{State: image.NotBuilt}
+	if got := stateOfIDE("x", notBuilt, kit, language.Russian); got.Interface != "code-server" || got.Build == nil ||
+		*got.Build != (buildView{Contents: "Грифельная доска.", Disk: "1 ГБ"}) {
+		t.Errorf("in Russian the state is %+v, %+v", got, got.Build)
+	}
+	if got := stateOfIDE("x", notBuilt, kit, language.English); got.Build == nil || got.Build.Contents != "A slate." || got.Build.Time != "" {
+		t.Errorf("in English the facts are %+v", got.Build)
+	}
+	if got := stateOfIDE("x", image.State{State: container.Running}, kit, language.English); got.Build != nil || got.Interface != "code-server" {
+		t.Errorf("a container running is %+v", got)
+	}
+	web := kit
+	web.Container.CodeServer = nil
+	web.Build = kits.Build{}
+	if got := stateOfIDE("x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
+		t.Errorf("a kit of another interface and no facts is %+v", got)
+	}
+	if got := stateOfIDE("x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" {
+		t.Errorf("a kit of no web interface is %+v", got)
+	}
+}
+
+// TestTheIDEOfACourseWatchesTheBuildOfItsKitAlone: the stream of a course's IDE watches the build of
+// its kit's image, and, once a goal names another kit, that kit's; a course of no kit watches none.
+func TestTheIDEOfACourseWatchesTheBuildOfItsKitAlone(t *testing.T) {
+	saved := minInterval
+	minInterval = time.Millisecond
+	t.Cleanup(func() { minInterval = saved })
+	ide, env := testIDE(), testEnv()
+	var mu sync.Mutex
+	kit := kits.Kit{ID: "abacus"}
+	kitOf := func() kits.Kit {
+		mu.Lock()
+		defer mu.Unlock()
+		return kit
+	}
+	states, stop := watchIDE(context.Background(), ide, env, "x", kitOf, func() string { return language.English })
+	defer stop()
+	if state := <-states; state.Kit != "abacus" {
+		t.Fatalf("the first state is %+v", state)
+	}
+	// The state the IDE gives is the build's, and the build of the course's kit wakes the stream.
+	ide.set("x", image.State{State: image.Building}, 0)
+	env.set(image.State{State: image.Building})
+	if state := <-states; state.State.State != image.Building {
+		t.Errorf("a build of the course's kit gave %+v", state)
+	}
+	mu.Lock()
+	kit = kits.Kit{ID: "slate"}
+	mu.Unlock()
+	ide.Rekit("x", kit)
+	if state := <-states; state.Kit != "slate" {
+		t.Errorf("a goal of another kit gave %+v", state)
+	}
+	mu.Lock()
+	kit = kits.Kit{}
+	mu.Unlock()
+	ide.Rekit("x", kit)
+	if state := <-states; state.Kit != "" {
+		t.Errorf("a goal of no kit gave %+v", state)
+	}
+	env.mu.Lock()
+	watched := slices.Clone(env.watched)
+	open := len(env.watchers)
+	env.mu.Unlock()
+	if !slices.Equal(watched, []string{"abacus", "slate"}) || open != 0 {
+		t.Errorf("the builds watched are %q, %d still open", watched, open)
 	}
 }

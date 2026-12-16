@@ -12,20 +12,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// The model's commands (entry 35): `run` runs in the course's container, by `docker exec`, which is
-// their boundary — no network, no capability, no new privileges, a read-only root, only workspace/,
-// the cache and its own temporary folders writable, nothing of the learner's home or environment.
-// A command runs as the learner's uid, with umask 022 — docker exec starts it with 0000, and the
-// files it writes in workspace/ are the learner's to open —, in the container's own environment,
-// the image's, which points Go's caches at the volume and downloads nothing; gradus adds nothing to
-// it. Its limit of time is enforced inside, by `timeout -s KILL`: a docker exec ended on the
-// machine leaves its command running in the container. timeout kills its group, the command and
-// what it started; Docker's init reaps what is left of it. A process that leaves the group outlives
-// the limit, inside the container, until the container stops.
+// The model's commands (entries 35 and 41): `run` runs in the course's container, by `docker exec`,
+// which is their boundary — no network, no capability, no new privileges, a read-only root, only
+// workspace/, /tmp and the paths the kit names writable, nothing of the learner's home or
+// environment. A command runs as the learner's uid, in the container's own environment, the
+// image's; gradus adds nothing to it. Its limit of time and the mode of its files are held as the
+// image allows (entry 41, "The limit of time and the mode of files are held as the image allows"):
+// gradus asks the container, at its first command, for `timeout` and `sh`. With both, the limit is
+// enforced inside, by `timeout -s KILL`, since a docker exec ended on the machine leaves its
+// command running in the container: timeout kills its group, the command and what it started, and
+// Docker's init reaps what is left of it — a process that leaves the group outlives the limit,
+// inside the container, until the container stops —; and the command runs with umask 022, since
+// docker exec starts it with 0000, and the files it writes in workspace/ are the learner's to open.
+// Without them, the command runs as it is, with Docker's umask, in a course's folder no other user
+// reaches, and gradus holds its limit from outside: once it has passed, the course's container is
+// stopped, the command with it, and the next start starts it anew.
 
 // OutputLimit is how much of the end of a command's output a Result keeps.
 const OutputLimit = 16 << 10
@@ -91,8 +97,8 @@ func (e *NotReadyError) Error() string {
 // Exec runs a command of the model, its program first, in the folder dir of the course's
 // workspace — relative to it, with slashes —, in the course's container, for at most limit, and
 // gives how it ended. A container that is not there is started from the image of kit, the course's,
-// on folder, the course's workspace/, as a page starts it, and waited for until it runs; with no image to start it from, or one that
-// crashed — which a command does not start again: the learner does —, the command is refused with
+// on folder, the course's workspace/, as a page starts it, and waited for until it runs; with no
+// image to start it from, or one that crashed — which a command does not start again: the learner does —, the command is refused with
 // a *NotReadyError. A docker exec that never ran the command is an error, not a Result (notRun).
 // The command holds the container as an open page does: it is not stopped while the command runs,
 // and once nothing holds it, it stops after its grace, as a container whose last page went. Once
@@ -112,62 +118,87 @@ func (m *Manager) Exec(ctx context.Context, id string, kit kits.Kit, folder, dir
 	defer release()
 	// One that crashed stays so: its state and the tail of its log are the learner's to read, and
 	// the learner starts it again from the lesson's page.
-	if state, crashed := m.crashed(id); crashed {
+	if state, crashed := m.crashed(id, kit.ID); crashed {
 		return Result{}, &NotReadyError{State: state}
 	}
-	name, err := m.started(ctx, id, kit, folder)
+	b, err := m.started(ctx, id, kit, folder)
 	if err != nil {
 		return Result{}, err
 	}
-	return m.exec(ctx, id, name, dir, argv, limit)
+	return m.exec(ctx, id, b, dir, argv, limit)
 }
 
 // started starts the course's container unless it starts or runs, waits until it runs, and gives
-// its name; a container that cannot run is a *NotReadyError.
-func (m *Manager) started(ctx context.Context, id string, kit kits.Kit, folder string) (string, error) {
+// it; a container that cannot run is a *NotReadyError.
+func (m *Manager) started(ctx context.Context, id string, kit kits.Kit, folder string) (*box, error) {
 	// Watched before the start, so that no change after it is missed.
 	changed, unwatch := m.Watch(id)
 	defer unwatch()
 	state, err := m.Start(ctx, id, kit, folder)
 	for {
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		// A container gradus stops keeps the state it had, starting too: no later change would tell
 		// the command that it will never run.
 		if m.stopping() {
-			return "", ErrStopping
+			return nil, ErrStopping
 		}
 		switch state.State {
 		case Running:
-			return Name(m.uid, id), nil
+			// The one that runs now, of the kit: one stopped since is waited for as a change.
+			if b := m.runningBox(id, kit.ID); b != nil {
+				return b, nil
+			}
 		case Starting:
 		default:
-			return "", &NotReadyError{State: state}
+			return nil, &NotReadyError{State: state}
 		}
 		select {
 		case <-changed:
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return nil, ctx.Err()
 		}
 		state = m.State(ctx, id, kit)
 	}
 }
 
-// exec runs the command in the running container of the name by docker exec, as the learner's uid,
-// in the folder dir of /workspace, with umask 022 and its limit enforced inside by timeout.
-func (m *Manager) exec(ctx context.Context, id, name, dir string, argv []string, limit time.Duration) (Result, error) {
-	args := append([]string{
+// runningBox is the course's container of the kit if it runs, and is neither stopped nor ended;
+// nil otherwise.
+func (m *Manager) runningBox(id, kit string) *box {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.courses[id]
+	if !ok || c.box == nil || c.box.kit.ID != kit || c.box.state.State != Running || c.box.ended || c.box.stopping {
+		return nil
+	}
+	return c.box
+}
+
+// exec runs the command in the running container b by docker exec, as the learner's uid, in the
+// folder dir of /workspace: where the container has timeout and sh, with umask 022 and its limit
+// enforced inside by timeout; where it has not, as it is, and once its limit has passed — or the
+// command is given up before it ends by itself — the course's container is stopped, the command
+// with it, since nothing inside would end it.
+func (m *Manager) exec(ctx context.Context, id string, b *box, dir string, argv []string, limit time.Duration) (Result, error) {
+	inside, err := m.toolsOf(ctx, b)
+	if err != nil {
+		return Result{}, err
+	}
+	args := []string{
 		"exec",
 		"--user", strconv.Itoa(m.uid) + ":" + strconv.Itoa(m.gid),
 		"--workdir", path.Join(workspace, dir),
-		name,
-		"timeout", "-s", "KILL", seconds(limit),
-		"sh", "-c", umask, "sh",
-	}, argv...)
-	running, cancel := context.WithTimeout(ctx, limit+execGrace)
+		b.name,
+	}
+	bound := limit
+	if inside {
+		args = append(args, "timeout", "-s", "KILL", seconds(limit), "sh", "-c", umask, "sh")
+		bound += execGrace
+	}
+	running, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	cmd, err := m.cli.Command(running, nil, args...)
+	cmd, err := m.cli.Command(running, nil, append(args, argv...)...)
 	if err != nil {
 		return Result{}, err
 	}
@@ -176,23 +207,33 @@ func (m *Manager) exec(ctx context.Context, id, name, dir string, argv []string,
 	began := time.Now()
 	err = cmd.Run()
 	took := time.Since(began)
+	// Interrupted, not ended by itself: its context ended while it ran, and docker was stopped.
+	interrupted := err != nil && running.Err() != nil
+	if !inside && interrupted {
+		// Nothing inside the container ends the command: the container goes, the command with it.
+		m.halt(id, b)
+	}
 	if ctx.Err() != nil {
 		return Result{}, ctx.Err()
 	}
-	if !m.stillRuns(id, name) {
+	res := Result{Output: string(bytes.ToValidUTF8(out.buf, []byte("�"))), Truncated: out.truncated}
+	if !inside && interrupted {
+		res.Code, res.TimedOut = killed, true
+		return res, nil
+	}
+	if !m.stillRuns(id, b) {
 		if m.stopping() {
 			return Result{}, ErrStopping
 		}
 		return Result{}, errors.New("the course's container stopped while the command ran")
 	}
-	res := Result{Output: string(bytes.ToValidUTF8(out.buf, []byte("�"))), Truncated: out.truncated}
 	var exit *exec.ExitError
 	switch {
-	case errors.Is(running.Err(), context.DeadlineExceeded):
+	case interrupted:
 		res.Code, res.TimedOut = killed, true
 	case errors.As(err, &exit):
 		res.Code = exit.ExitCode()
-		res.TimedOut = res.Code == killed && took >= limit
+		res.TimedOut = inside && res.Code == killed && took >= limit
 		if notRun(res.Code, res.Output) {
 			return Result{}, fmt.Errorf("docker exec did not run the command, %d: %s", res.Code, strings.TrimSpace(res.Output))
 		}
@@ -200,6 +241,78 @@ func (m *Manager) exec(ctx context.Context, id, name, dir string, argv []string,
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// tools is what a container has for a command's limit and mode: not asked yet, timeout and sh both,
+// or not both.
+type tools int
+
+const (
+	toolsUnknown tools = iota
+	toolsInside
+	toolsNone
+)
+
+// toolsScript finds timeout, run by sh: it exits 0 where the container has both, and 1 or 127, as
+// shells say a command is not found, saying nothing, where it has sh alone.
+const toolsScript = `command -v timeout >/dev/null 2>&1`
+
+// toolsOf says whether the container b has timeout and sh, asking it at its first command, in
+// /workspace, which the learner's uid enters, and keeping the answer for the container's life. It has
+// not both where sh is not found — the runtime says the executable is not found — or where sh says,
+// silent, that timeout is not; any other failure — the daemon not answering or refusing, docker
+// interrupted — is an error, and the container is asked again by the next command.
+func (m *Manager) toolsOf(ctx context.Context, b *box) (bool, error) {
+	m.mu.Lock()
+	known := b.tools
+	m.mu.Unlock()
+	if known != toolsUnknown {
+		return known == toolsInside, nil
+	}
+	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
+	defer cancel()
+	cmd, err := m.cli.Command(asked, nil,
+		"exec", "--user", strconv.Itoa(m.uid)+":"+strconv.Itoa(m.gid), "--workdir", workspace, b.name,
+		"sh", "-c", toolsScript)
+	if err != nil {
+		return false, err
+	}
+	out, err := cmd.CombinedOutput()
+	said := strings.TrimSpace(string(out))
+	var exit *exec.ExitError
+	found := toolsInside
+	switch {
+	case ctx.Err() != nil:
+		return false, ctx.Err()
+	case asked.Err() != nil:
+		return false, fmt.Errorf("the daemon did not answer docker exec in %v", docker.Timeout)
+	case err == nil:
+	case errors.As(err, &exit) && strings.Contains(said, "executable file not found"):
+		found = toolsNone
+	case errors.As(err, &exit) && said == "" && (exit.ExitCode() == 1 || exit.ExitCode() == 127):
+		found = toolsNone
+	case errors.As(err, &exit):
+		return false, fmt.Errorf("docker exec did not ask the container for its tools, %d: %s", exit.ExitCode(), said)
+	default:
+		return false, err
+	}
+	m.mu.Lock()
+	b.tools = found
+	m.mu.Unlock()
+	return found == toolsInside, nil
+}
+
+// halt stops the container b, whose command has passed its limit, or was given up, with nothing
+// inside it to end the command: the next start, by the lesson's page or a command, starts it anew.
+// One that is no longer the course's, stopped or replaced meanwhile, is left as it is.
+func (m *Manager) halt(id string, b *box) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.courses[id]
+	if m.ending() || !ok || c.box != b || b.ended || b.stopping {
+		return
+	}
+	m.retire(c)
 }
 
 // notRun says whether a docker exec that exited with code, having said output, never ran the
@@ -212,11 +325,12 @@ func notRun(code int, output string) bool {
 		strings.HasPrefix(output, "Error response from daemon") || strings.Contains(output, "OCI runtime exec failed")
 }
 
-// crashed is the state of the course's container if it crashed, and true.
-func (m *Manager) crashed(id string) (image.State, bool) {
+// crashed is the state of the course's container of the kit if it crashed, and true: one of another
+// kit is no more the course's.
+func (m *Manager) crashed(id, kit string) (image.State, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if c, ok := m.courses[id]; ok && c.box != nil && c.box.state.State == Crashed {
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.ID == kit && c.box.state.State == Crashed {
 		return c.box.state, true
 	}
 	return image.State{}, false
@@ -229,13 +343,12 @@ func (m *Manager) stopping() bool {
 	return m.ending()
 }
 
-// stillRuns says whether the course's container of the name still starts or runs: neither stopped nor
-// ended.
-func (m *Manager) stillRuns(id, name string) bool {
+// stillRuns says whether the container b is still the course's, and neither stopped nor ended.
+func (m *Manager) stillRuns(id string, b *box) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.courses[id]
-	return ok && c.box != nil && c.box.name == name && !c.box.ended && !c.box.stopping
+	return ok && c.box == b && !b.ended && !b.stopping
 }
 
 // seconds is a limit as timeout takes it, in seconds, a fraction among them.

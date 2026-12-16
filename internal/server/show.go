@@ -11,6 +11,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The paths of the lesson's files (DECISIONS.md, entry 35, decided on 2026-12-14): inline code of
@@ -23,8 +24,9 @@ import (
 
 // Shower shows a path of a course's workspace in the course's environment. *container.Manager is it.
 type Shower interface {
-	// Shows says whether the environment shows a path of the kind, a folder or a file.
-	Shows(dir bool) bool
+	// Shows says whether the environment of a course of the kit shows a path of the kind, a folder or
+	// a file.
+	Shows(kit kits.Kit, dir bool) bool
 	// Show shows the path, counted from the workspace, with slashes, in the environment of the
 	// course, and gives the area of the lesson's page that shows it. container.ErrNotRunning while the
 	// environment does not run, container.ErrNotFile when it finds no such file, container.ErrNoWindow
@@ -48,9 +50,14 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string)
 			fail(w, err)
 			return
 		}
+		kit, err := kitOf(tu, id)
+		if err != nil {
+			fail(w, err)
+			return
+		}
 		paths := []string{}
 		for _, each := range all {
-			if ide.Shows(each.Dir) {
+			if ide.Shows(kit, each.Dir) {
 				paths = append(paths, each.Path)
 			}
 		}
@@ -80,6 +87,11 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 		fail(w, course.ErrNotFound)
 		return
 	}
+	kit, err := kitOf(tu, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	path, dir, err := workspace.CheckShow(course.WorkspacePath(tu.Store().Folder(id)), in.Path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -88,8 +100,8 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	case !ide.Shows(dir):
-		writeError(w, http.StatusBadRequest, "the course's environment does not show a folder")
+	case !ide.Shows(kit, dir):
+		writeError(w, http.StatusBadRequest, "the course's environment does not show a path of this kind")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), showTimeout)

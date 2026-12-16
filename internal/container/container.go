@@ -1,12 +1,14 @@
-// Package container runs the container of a course (DECISIONS.md, entry 35): one for each course,
-// from the image package image builds, with no network, as the learner's uid, with no capability, no
-// new privileges and a read-only root; the course's workspace/ and gradus's cache of the toolchain
-// mounted, the home, /tmp and the folder of code-server's socket on a tmpfs, and nothing of the
-// learner's home or environment. It starts one on the word of the lesson's page or of a command of
-// the model, stops it once no page of the course is open and no command runs, and when gradus
-// stops, tells one that fell by itself, bridges gradus to code-server's socket inside it by `docker
-// exec`, a connection a relay, and runs the model's commands in it by `docker exec` too (Exec). It
-// speaks to Docker through the learner's own docker program, package docker.
+// Package container runs the container of a course (DECISIONS.md, entries 35 and 41): one for each
+// course, from the image of its kit, which package image builds and of which gradus requires
+// nothing; with no network, as the learner's uid, with no capability, no new privileges and a
+// read-only root, its standard input open; the course's workspace/ mounted, and /tmp and the paths
+// the kit names on a tmpfs, its volume of the cache where it names one, and nothing of the learner's
+// home or environment. The start is the image's own. It starts one on the word of the lesson's page
+// or of a command of the model, stops it once no page of the course is open and no command runs,
+// when the course's goal names another kit and when gradus stops, tells one that fell by itself,
+// bridges gradus to the kit's web interface inside it by `docker exec` of the kit's relay, a
+// connection a relay, and runs the model's commands in it by `docker exec` too (Exec). It speaks to
+// Docker through the learner's own docker program, package docker.
 package container
 
 import (
@@ -33,9 +35,10 @@ import (
 // The states of a course's container, beside those of the image, package image's, which a course
 // with no container has.
 const (
-	// Starting: the container is being started, or code-server in it does not answer yet.
+	// Starting: the container is being started, or the kit's web interface in it does not answer yet.
 	Starting = "starting"
-	// Running: code-server answers on its socket, through the bridge.
+	// Running: the kit's web interface answers through the bridge; for a kit with none, the
+	// container runs.
 	Running = "running"
 	// Crashed: the container ended by itself, or could not be started, with its exit code, the tail of
 	// its log and what failed; it is removed, and a start starts it again.
@@ -56,25 +59,20 @@ const (
 // loaded again, or another page of the course opened, comes back well within it.
 const DefaultGrace = 60 * time.Second
 
-// The paths inside the image, those of the Go kit's, kits/go/image/, until a kit names its own (the
-// plan, RUN.md): the home of its user coder, from the image's passwd; the folder of code-server's
-// socket and the socket; the course's workspace/; the cache of the toolchain; and the Node of
-// code-server, which runs the relay of the bridge.
-const (
-	home      = "/home/coder"
-	socketDir = "/run/ide"
-	socket    = socketDir + "/ide.sock"
-	workspace = "/workspace"
-	cache     = "/cache"
-	node      = "/usr/lib/code-server/lib/node"
-)
+// workspace is where the course's workspace/ is mounted in every container: gradus's path, not a
+// kit's. The other paths of a container are the kit's (kits.Container).
+const workspace = "/workspace"
+
+// tmpfsSize bounds each tmpfs of a path the kit names: a limit, not memory taken.
+const tmpfsSize = "256m"
 
 // Timings, variables so that a test need not wait as long.
 var (
-	// readyPoll is how often code-server is asked whether it answers while its container starts.
+	// readyPoll is how often the kit's web interface is asked whether it answers while its container
+	// starts.
 	readyPoll = 250 * time.Millisecond
-	// readyTimeout is how long code-server has to answer once its container runs: it starts in a
-	// few seconds.
+	// readyTimeout is how long the kit's web interface has to answer once its container runs:
+	// code-server starts in a few seconds.
 	readyTimeout = 60 * time.Second
 	// runTimeout is how long `docker run` has to create and start the container: longer than a
 	// question to the daemon, docker.Timeout, since it creates the container's layer and mounts; a
@@ -107,9 +105,6 @@ var courseID = regexp.MustCompile(`^[0-9a-z-]+$`)
 type Images interface {
 	// State is the state of the kit's image, Docker asked anew unless a build runs.
 	State(ctx context.Context, kit string) image.State
-	// Watch gives a channel that has a value when the state of the build of any kit's image changes,
-	// and its stop.
-	Watch() (<-chan struct{}, func())
 	// Image is the name and tag of the kit's image, empty if there is none on this system.
 	Image(kit string) string
 }
@@ -208,6 +203,9 @@ type box struct {
 	// the image's own (theme.go).
 	paintMu sync.Mutex
 	painted string
+	// tools is what the container was found to have for a command's limit and mode (exec.go):
+	// unknown until the first command asks.
+	tools tools
 }
 
 // NewManager is the manager of the courses' containers for the uid and gid of cfg, which stops them
@@ -233,10 +231,8 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		deleted: map[string]struct{}{},
 	}
 	m.dial = m.relay
-	m.running.Add(2)
+	m.running.Add(1)
 	go m.clean()
-	changed, unwatch := m.images.Watch()
-	go m.forwardImages(changed, unwatch)
 	context.AfterFunc(ctx, m.stopAll)
 	return m
 }
@@ -280,28 +276,6 @@ func (m *Manager) clean() {
 	_, _ = m.cli.Run(removing, append([]string{"rm", "--force"}, left...)...)
 }
 
-// forwardImages tells the watchers of every course with no container, which has the image's state,
-// when the state of the image changes: changed, watched from the manager's start, so that no change
-// is missed.
-func (m *Manager) forwardImages(changed <-chan struct{}, unwatch func()) {
-	defer m.running.Done()
-	defer unwatch()
-	for {
-		select {
-		case <-changed:
-			m.mu.Lock()
-			for _, c := range m.courses {
-				if c.box == nil {
-					c.notify()
-				}
-			}
-			m.mu.Unlock()
-		case <-m.ctx.Done():
-			return
-		}
-	}
-}
-
 // course is what the manager keeps of the course with the id, made if it has none; mu is held.
 func (m *Manager) course(id string) *course {
 	c, ok := m.courses[id]
@@ -318,11 +292,12 @@ func Name(uid int, id string) string {
 }
 
 // State is the state of the container of the course, whose kit is kit: starting, running or
-// crashed; or, with no container, the state of the kit's image, as package image says it — built,
-// when a start would start one —; or NoKit, for a course of no kit, the zero kit, which has none.
+// crashed; or, with no container of that kit, the state of the kit's image, as package image says
+// it — built, when a start would start one —; or NoKit, for a course of no kit, the zero kit, which
+// has none.
 func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.State {
 	m.mu.Lock()
-	if c, ok := m.courses[id]; ok && c.box != nil {
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.ID == kit.ID {
 		state := c.box.state
 		m.mu.Unlock()
 		return state
@@ -335,8 +310,9 @@ func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.Stat
 }
 
 // Start starts the container of the course with the id, whose kit is kit, from the kit's image, on
-// its folder workspace, unless one starts or runs already, and gives the state it leaves: starting,
-// or the state of the one there. One that crashed is started again. With no image built — Docker
+// its folder workspace, unless one of that kit starts or runs already, and gives the state it
+// leaves: starting, or the state of the one there. One that crashed is started again; one of
+// another kit, which a goal confirmed later replaced, is stopped (retire). With no image built — Docker
 // missing or refusing, the image not built or building, no image on this system — nothing starts,
 // and the state is the image's; with no kit, the zero kit, nothing starts either, and the state is
 // NoKit. Once gradus stops, a start is ErrStopping.
@@ -344,7 +320,7 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	if !courseID.MatchString(id) {
 		return image.State{}, fmt.Errorf("%q is not the id of a course", id)
 	}
-	if state, ok, err := m.current(id); ok || err != nil {
+	if state, ok, err := m.current(id, kit.ID); ok || err != nil {
 		return state, err
 	}
 	if kit.ID == "" {
@@ -371,7 +347,10 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 		return image.State{}, ErrDeleted
 	}
 	c := m.course(id)
-	// Another start may have begun while Docker was asked.
+	// Another start may have begun while Docker was asked, or a goal named another kit.
+	if c.box != nil && c.box.kit.ID != kit.ID {
+		m.retire(c)
+	}
 	if c.box != nil && c.box.state.State != Crashed {
 		return c.box.state, nil
 	}
@@ -401,9 +380,9 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	return b.state, nil
 }
 
-// current is the state of the course's container if it starts or runs, and true; an error once
-// gradus stops.
-func (m *Manager) current(id string) (image.State, bool, error) {
+// current is the state of the course's container if it starts or runs, of the kit, and true; an
+// error once gradus stops. A container of another kit is stopped (retire).
+func (m *Manager) current(id, kit string) (image.State, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.ending() {
@@ -412,10 +391,50 @@ func (m *Manager) current(id string) (image.State, bool, error) {
 	if _, gone := m.deleted[id]; gone {
 		return image.State{}, false, ErrDeleted
 	}
-	if c, ok := m.courses[id]; ok && c.box != nil && c.box.state.State != Crashed {
+	c, ok := m.courses[id]
+	if ok && c.box != nil && c.box.kit.ID != kit {
+		m.retire(c)
+	}
+	if ok && c.box != nil && c.box.state.State != Crashed {
 		return c.box.state, true, nil
 	}
 	return image.State{}, false, nil
+}
+
+// Rekit says that the course's goal, confirmed, names kit (DECISIONS.md, entry 41, "Another kit
+// stops the container"): a container of another kit's image is stopped at once — the next start, by
+// the lesson's page or a command, is from kit's —, and the course's watchers are told, so that its
+// page takes the state of the new kit's IDE at once.
+func (m *Manager) Rekit(id string, kit kits.Kit) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.courses[id]
+	if !ok {
+		// Nothing is kept of it: no container, and no page that watches.
+		return
+	}
+	if c.box != nil && c.box.kit.ID != kit.ID && !m.ending() {
+		m.retire(c)
+	}
+	c.notify()
+}
+
+// retire takes the course's container from it and stops it in the background, as one whose grace
+// has passed; mu is held, and gradus does not stop. One that crashed is removed already, and only
+// its state goes.
+func (m *Manager) retire(c *course) {
+	b := c.box
+	c.box = nil
+	c.notify()
+	if b.ended {
+		return
+	}
+	c.leaving = b
+	m.running.Add(1)
+	go func() {
+		defer m.running.Done()
+		m.stop(c, b)
+	}()
 }
 
 // ending says whether gradus stops: its context has ended, which stopAll, setting closed, follows in
@@ -427,7 +446,8 @@ func (m *Manager) ending() bool {
 
 // run starts the container: once the one before it of the course is removed, and those a gradus
 // before left; the folder of its workspace/ made, so that Docker does not make it as root, and the
-// volume of the cache; then `docker run`, the wait for its end, and the wait for code-server. A
+// volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
+// for the kit's web interface, if it has one. A
 // stop meanwhile ends the waits; a daemon that does not answer in its time is a crash, which a start
 // starts again.
 func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath string) {
@@ -449,11 +469,11 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	if err == nil {
 		err = os.MkdirAll(workspacePath, 0o755)
 	}
-	if err == nil {
+	if err == nil && b.kit.Container.Cache != "" {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit.ID))
 	}
 	if err == nil {
-		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit.ID, tag, workspacePath)...)
+		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit, tag, workspacePath)...)
 	}
 	m.mu.Lock()
 	b.created = true
@@ -486,19 +506,21 @@ func (m *Manager) docker(ctx context.Context, limit time.Duration, args ...strin
 	return err
 }
 
-// runArgs are the arguments of `docker run` of the course's container (entry 35): detached, named
-// and labelled; with Docker's own init as its first process, which reaps the processes a shell of
-// the terminal or a command killed by its time leaves behind, as code-server, a program of Node,
-// does not; never pulled — the image is gradus's own build, which no registry has —; no network;
-// the learner's uid and gid; no capability; no new privileges; a read-only root; on a tmpfs, the
-// home and the folder of the socket the uid's alone, and /tmp with exec, where `go test` runs its
-// binaries; the course's workspace/ and the cache's volume mounted. Nothing of gradus's environment
-// is passed: docker run gives the container the image's, and no -e.
-func (m *Manager) runArgs(name, id, kit, tag, workspacePath string) []string {
+// runArgs are the arguments of `docker run` of the course's container (entries 35 and 41):
+// detached, its standard input open, so that a start that reads it, as a shell alone, lasts;
+// named and labelled; with Docker's own init as its first process, which reaps the processes a
+// shell of the terminal or a command killed by its time leaves behind, as code-server, a program of
+// Node, does not; never pulled — the image is gradus's own build, which no registry has —; no
+// network; the learner's uid and gid; no capability; no new privileges; a read-only root; /tmp on a
+// tmpfs with exec, where `go test` runs its binaries, and each path the kit names on a tmpfs the
+// uid's alone; the course's workspace/ mounted, and the volume of the cache where the kit names its
+// path. The start is the image's own. Nothing of gradus's environment is passed: docker run gives
+// the container the image's, and no -e.
+func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
-	return []string{
-		"run", "--detach", "--pull", "never", "--name", name,
+	args := []string{
+		"run", "--detach", "--interactive", "--pull", "never", "--name", name,
 		"--label", Label, "--label", UIDLabel + "=" + uid, "--label", PIDLabel + "=" + strconv.Itoa(m.pid),
 		"--label", CourseLabel + "=" + id,
 		"--init",
@@ -507,13 +529,16 @@ func (m *Manager) runArgs(name, id, kit, tag, workspacePath string) []string {
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--read-only",
-		"--tmpfs", home + ":rw,nosuid,nodev,size=256m" + theirs,
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
-		"--tmpfs", socketDir + ":rw,nosuid,nodev,size=1m" + theirs,
-		"--mount", mount("bind", workspacePath, workspace),
-		"--mount", mount("volume", image.CacheVolume(m.uid, kit), cache),
-		tag,
 	}
+	for _, path := range kit.Container.Tmpfs {
+		args = append(args, "--tmpfs", path+":rw,nosuid,nodev,size="+tmpfsSize+theirs)
+	}
+	args = append(args, "--mount", mount("bind", workspacePath, workspace))
+	if kit.Container.Cache != "" {
+		args = append(args, "--mount", mount("volume", image.CacheVolume(m.uid, kit.ID), kit.Container.Cache))
+	}
+	return append(args, tag)
 }
 
 // mount is the value of --mount, which docker reads as a line of CSV: a path with a comma or a
@@ -543,18 +568,25 @@ func (m *Manager) wait(c *course, b *box) {
 		m.crash(c, b, nil, "Docker said the container ended with "+strconv.Quote(strings.TrimSpace(string(out))))
 		return
 	}
-	m.crash(c, b, &code, "code-server ended with "+strconv.Itoa(code))
+	m.crash(c, b, &code, "the container's start ended with "+strconv.Itoa(code))
 }
 
-// ready waits until code-server answers through the bridge, and then the container runs, its IDE in
-// the theme of the interface (theme.go): written before the page is told, and again after, should
-// the theme have changed between the write and the change of the state, which Repaint, taking only
-// a container that runs, would miss. One that has not answered in readyTimeout has crashed.
+// ready waits until the kit's web interface answers through the bridge, and then the container
+// runs, its IDE in the theme of the interface if it is code-server (theme.go): written before the
+// page is told, and again after, should the theme have changed between the write and the change of
+// the state, which Repaint, taking only a container that runs, would miss. One that has not answered
+// in readyTimeout has crashed. A kit with no web interface runs once its container is started: one
+// whose start ends has crashed, as wait finds.
 func (m *Manager) ready(c *course, b *box) {
-	client := &http.Client{Transport: b.transport, Timeout: 5 * time.Second}
+	client := &http.Client{
+		Transport: b.transport,
+		Timeout:   5 * time.Second,
+		// An answer that sends elsewhere is an answer.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	deadline := time.Now().Add(readyTimeout)
 	for {
-		if answers(b.ctx, client) {
+		if !b.kit.Container.Web() || answers(b.ctx, client, b.kit.Container.CodeServer != nil) {
 			m.paint(b)
 			m.mu.Lock()
 			if b.state.State == Starting && !b.ended {
@@ -566,7 +598,7 @@ func (m *Manager) ready(c *course, b *box) {
 			return
 		}
 		if time.Now().After(deadline) {
-			m.crash(c, b, nil, fmt.Sprintf("code-server did not answer in %v", readyTimeout))
+			m.crash(c, b, nil, fmt.Sprintf("the kit's web interface did not answer in %v", readyTimeout))
 			return
 		}
 		select {
@@ -577,9 +609,14 @@ func (m *Manager) ready(c *course, b *box) {
 	}
 }
 
-// answers says whether code-server answers its /healthz through the client.
-func answers(ctx context.Context, client *http.Client) bool {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/healthz", nil)
+// answers says whether the kit's web interface answers through the client: code-server its
+// /healthz, with 200; another its root, with any answer but an error of the server's.
+func answers(ctx context.Context, client *http.Client, codeServer bool) bool {
+	path := "/"
+	if codeServer {
+		path = "/healthz"
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost"+path, nil)
 	if err != nil {
 		return false
 	}
@@ -588,7 +625,10 @@ func answers(ctx context.Context, client *http.Client) bool {
 		return false
 	}
 	_ = response.Body.Close()
-	return response.StatusCode == http.StatusOK
+	if codeServer {
+		return response.StatusCode == http.StatusOK
+	}
+	return response.StatusCode < http.StatusInternalServerError
 }
 
 // crash ends the container as crashed, with its exit code, if it has one, and what failed: the tail
@@ -841,13 +881,13 @@ func (c *course) notify() {
 	}
 }
 
-// Transport is the HTTP transport of the bridge to code-server in the course's container, while it
-// starts or runs; nil otherwise.
+// Transport is the HTTP transport of the bridge to the kit's web interface in the course's
+// container, while it starts or runs; nil otherwise, and for a kit with no web interface.
 func (m *Manager) Transport(id string) http.RoundTripper {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.courses[id]
-	if !ok || c.box == nil || c.box.ended || c.box.stopping {
+	if !ok || c.box == nil || c.box.ended || c.box.stopping || !c.box.kit.Container.Web() {
 		return nil
 	}
 	return c.box.transport

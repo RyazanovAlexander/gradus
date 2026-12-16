@@ -17,7 +17,7 @@ import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
 import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
-import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, tailOf, viewOf } from './ide';
+import { comesAlone, crashedOf, doneOf, elapsedOf, factsOf, failedOf, stepOf, tailOf, viewOf } from './ide';
 
 /** Starts the IDE of the course with the id; by default on gradus's server. */
 export type StartIDE = (id: string) => Promise<Started>;
@@ -70,6 +70,8 @@ function Area({
         }
     }, [state]);
     const view = viewOf(shown);
+    // The words of code-server, where the kit's web interface is it; general ones for another.
+    const codeServer = (shown?.interface ?? state?.interface) === 'code-server';
     // What failed is said on the card it failed on, and goes with it.
     const [failure, setFailure] = useState<{ view: string; said: string } | null>(null);
     useEffect(() => {
@@ -168,16 +170,18 @@ function Area({
         case 'not-built':
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
-                    <p className="ide-text">{t.ide.notBuiltText}</p>
+                    <p className="ide-text">
+                        {`${(shown.build ?? state?.build)?.contents ?? t.ide.notBuiltKit} ${t.ide.notBuiltText}`}
+                    </p>
                     <dl className="ide-facts">
                         <dt>{t.ide.facts.build}</dt>
                         <dd>{t.ide.facts.buildValue}</dd>
-                        <dt>{t.ide.facts.time}</dt>
-                        <dd>{t.ide.facts.timeValue}</dd>
-                        <dt>{t.ide.facts.download}</dt>
-                        <dd>{t.ide.facts.downloadValue}</dd>
-                        <dt>{t.ide.facts.disk}</dt>
-                        <dd>{t.ide.facts.diskValue}</dd>
+                        {factsOf(shown.build ?? state?.build, t.ide).map(({ name, value }) => (
+                            <Fragment key={name}>
+                                <dt>{name}</dt>
+                                <dd>{value}</dd>
+                            </Fragment>
+                        ))}
                     </dl>
                     <div className="ide-hosts">
                         <div className="ide-hosts-title">{t.ide.hosts}</div>
@@ -220,10 +224,10 @@ function Area({
         case 'crashed': {
             const { said, error } = crashedOf(shown, t.ide);
             return (
-                <Card icon={<EnvironmentWarningIcon />} title={t.ide.fallen} fault>
+                <Card icon={<EnvironmentWarningIcon />} title={codeServer ? t.ide.fallen : t.ide.fallenOther} fault>
                     <p className="ide-text">{said}</p>
                     {error !== null && <Output lines={[error]} label={null} />}
-                    <p className="ide-text">{t.ide.fallenText}</p>
+                    <p className="ide-text">{codeServer ? t.ide.fallenText : t.ide.fallenOtherText}</p>
                     {action(t.ide.restart, () => void startContainer())}
                     {failed}
                     <p className="ide-note">{t.ide.chatWorks}</p>
@@ -236,7 +240,7 @@ function Area({
             // learner: no state will come that asks for it.
             return (
                 <Card icon={<EnvironmentStartingIcon />} title={t.ide.starting}>
-                    <p className="ide-text">{t.ide.startingText}</p>
+                    <p className="ide-text">{codeServer ? t.ide.startingText : t.ide.startingOtherText}</p>
                     {failed}
                     {failed && action(t.ide.tryAgain, () => void startContainer())}
                 </Card>

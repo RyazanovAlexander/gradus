@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // A path of the course's workspace shown in the course's environment (DECISIONS.md, entry 35, the
@@ -74,10 +76,11 @@ var (
 	ErrNotFile = errors.New("there is no such file in the course's container")
 )
 
-// Shows says whether the course's environment shows a path of its workspace of the kind: a file,
-// not a folder, which code-server would open as its window's workspace.
-func (m *Manager) Shows(dir bool) bool {
-	return !dir
+// Shows says whether the environment of a course of the kit shows a path of its workspace of the
+// kind: a file, not a folder, which code-server would open as its window's workspace, and only
+// where the kit's web interface is code-server: another is not told what to show.
+func (m *Manager) Shows(kit kits.Kit, dir bool) bool {
+	return kit.Container.CodeServer != nil && !dir
 }
 
 // Show shows the file of the course's workspace at rel — relative to it, with slashes — in the
@@ -124,8 +127,8 @@ func (m *Manager) Show(ctx context.Context, id, rel string) (string, error) {
 	}
 }
 
-// runningName is the name of the course's container if it runs; ErrStopping once gradus stops, and
-// ErrNotRunning while it does not run.
+// runningName is the name of the course's container if it runs code-server; ErrStopping once gradus
+// stops, and ErrNotRunning while it does not run, or runs an interface that shows no file.
 func (m *Manager) runningName(id string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -133,7 +136,7 @@ func (m *Manager) runningName(id string) (string, error) {
 		return "", ErrStopping
 	}
 	c, ok := m.courses[id]
-	if !ok || c.box == nil || c.box.state.State != Running || c.box.stopping || c.box.ended {
+	if !ok || c.box == nil || c.box.state.State != Running || c.box.stopping || c.box.ended || c.box.kit.Container.CodeServer == nil {
 		return "", ErrNotRunning
 	}
 	return c.box.name, nil

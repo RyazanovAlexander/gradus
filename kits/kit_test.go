@@ -110,3 +110,66 @@ func TestReadKit(t *testing.T) {
 		}
 	}
 }
+
+func TestReadKitContainerAndBuild(t *testing.T) {
+	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\ntutor: t\n"
+	good := kit + "build:\n  contents:\n    en: >-\n      What it holds.\n      In two lines.\n    ru: Что в ней.\n" +
+		"  disk: {en: about 1 GB, ru: около 1 ГБ}\n" +
+		"container:\n  relay: [socat, STDIO, 'UNIX-CONNECT:/run/ide/ide.sock']\n" +
+		"  codeServer: {settings: /home/learner/data/User/settings.json}\n" +
+		"  tmpfs: [/home/learner, /run/ide]\n  cache: /cache\n"
+	read, err := ReadKit([]byte(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBuild := Build{Contents: language.Words{En: "What it holds. In two lines.", Ru: "Что в ней."}, Disk: language.Words{En: "about 1 GB", Ru: "около 1 ГБ"}}
+	wantContainer := Container{
+		Relay:      []string{"socat", "STDIO", "UNIX-CONNECT:/run/ide/ide.sock"},
+		CodeServer: &CodeServer{Settings: "/home/learner/data/User/settings.json"},
+		Tmpfs:      []string{"/home/learner", "/run/ide"},
+		Cache:      "/cache",
+	}
+	if !reflect.DeepEqual(read.Build, wantBuild) || !reflect.DeepEqual(read.Container, wantContainer) {
+		t.Errorf("the kit is %+v, %+v; want %+v, %+v", read.Build, read.Container, wantBuild, wantContainer)
+	}
+	if !read.Container.Web() || read.Container.Interface() != "code-server" {
+		t.Errorf("the container is web %v, %q, want code-server", read.Container.Web(), read.Container.Interface())
+	}
+
+	// None of it is required: a kit with no web interface, no tmpfs and no cache.
+	bare, err := ReadKit([]byte(kit))
+	if err != nil || bare.Container.Web() || bare.Container.Interface() != "" {
+		t.Errorf("a kit with no container is %+v, %v", bare.Container, err)
+	}
+	web, err := ReadKit([]byte(kit + "container:\n  relay: [relay]\n"))
+	if err != nil || web.Container.Interface() != "web" {
+		t.Errorf("a kit of another web interface is %+v, %v", web.Container, err)
+	}
+
+	for name, test := range map[string]struct{ raw, why string }{
+		"a fact in one language":    {kit + "build:\n  time: {en: a minute}\n", "time of the build is in one language"},
+		"a fact of two lines":       {kit + "build:\n  time: {en: \"a\\nb\", ru: b}\n", "time of the build is more than one line"},
+		"an unknown fact":           {kit + "build:\n  price: {en: a, ru: b}\n", "field price not found"},
+		"an unknown part":           {kit + "container:\n  command: [sh]\n", "field command not found"},
+		"an empty word of a relay":  {kit + "container:\n  relay: [node, '']\n", "an empty word"},
+		"code-server with no relay": {kit + "container:\n  codeServer: {settings: /a/settings.json}\n", "no relay"},
+		"settings not absolute":     {kit + "container:\n  relay: [r]\n  codeServer: {settings: a/settings.json}\n", "not absolute"},
+		"no settings":               {kit + "container:\n  relay: [r]\n  codeServer: {}\n", "the path is empty"},
+		"settings on no tmpfs":      {kit + "container:\n  relay: [r]\n  codeServer: {settings: /etc/s.json}\n  tmpfs: [/home]\n", "on no tmpfs"},
+		"settings, a tmpfs itself":  {kit + "container:\n  relay: [r]\n  codeServer: {settings: /home}\n  tmpfs: [/home]\n", "on no tmpfs"},
+		"a tmpfs not clean":         {kit + "container:\n  tmpfs: [/home/../etc]\n", "not absolute and clean"},
+		"a tmpfs of the root":       {kit + "container:\n  tmpfs: [/]\n", "the root"},
+		"a tmpfs with a comma":      {kit + "container:\n  tmpfs: ['/a,b']\n", "a comma"},
+		"a tmpfs with a colon":      {kit + "container:\n  tmpfs: ['/a:rw']\n", "a colon"},
+		"a tmpfs on the workspace":  {kit + "container:\n  tmpfs: [/workspace/x]\n", "meets /workspace"},
+		"a tmpfs on /tmp":           {kit + "container:\n  tmpfs: [/tmp]\n", "meets /tmp"},
+		"two tmpfs in each other":   {kit + "container:\n  tmpfs: [/home, /home/coder]\n", "meets /home"},
+		"the same tmpfs twice":      {kit + "container:\n  tmpfs: [/run, /run]\n", "meets /run"},
+		"the cache in a tmpfs":      {kit + "container:\n  tmpfs: [/home]\n  cache: /home/cache\n", "meets /home"},
+		"the cache relative":        {kit + "container:\n  cache: cache\n", "not absolute"},
+	} {
+		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
+			t.Errorf("%s: got %v, want %q", name, err, test.why)
+		}
+	}
+}
