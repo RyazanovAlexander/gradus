@@ -1,8 +1,11 @@
-# The kit's description (DECISIONS.md, entry 36): its tile on the page of kits, and its own page.
-# Four fields, each required, and no other: id, the kit in its address — lowercase Latin letters,
-# digits and hyphens, a letter first —; name, one line; purpose, one line, and description, a few
-# sentences, each in both languages of the interface, en and ru (entry 24). Its words are the
-# interface's. No version and no list of programs or commands: the versions are the names of the
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, and what the tutor is told of it before the goal. Five fields, each required, and no
+# other: id, the kit in its address — lowercase Latin letters, digits and hyphens, a letter
+# first, 64 at most —; name, one line; purpose, one line, and description, a few sentences,
+# each in both languages of the interface, en and ru (entry 24), whose words are the
+# interface's; and tutor, a few sentences in English, as the teacher's prompt is: what courses
+# the kit serves and the facts a goal rests on, so that the tutor can choose it in the draft of
+# the goal. No version and no list of programs or commands: the versions are the names of the
 # steps of the image's Dockerfile, the commands teacher.yaml.
 id: go
 name: Go
@@ -19,3 +22,8 @@ description:
     Набор для курсов по языку Go — от основ до конкурентности и модели памяти. Код уроков вы
     пишете в IDE в браузере, а тьютор проверяет решения запуском: тестами, детектором гонок, go
     vet. И IDE, и проверки работают в контейнере курса на этой машине, без сети.
+tutor: >-
+  Courses on the Go language, from its basics to concurrency and the memory model. The learner
+  writes Go in an IDE in the browser, and a solution is checked by running it: its tests, the race
+  detector, go vet. The course's container has Go's toolchain and no network, so a task builds
+  with the standard library alone: no module of another is downloaded there.

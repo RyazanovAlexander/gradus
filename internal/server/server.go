@@ -118,7 +118,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	})
 	routeCourses(mux, page, tu, ide, set.Language)
 	routeEnvironment(mux, env, set.Language)
-	routeKits(mux, page, set.Language)
+	routeKits(mux, page, tu.Kits(), set.Language)
 	routeSettings(mux, page, set, ide)
 	routeIDE(mux, tu, ide, set.Language)
 	routeRun(mux, tu, ide)

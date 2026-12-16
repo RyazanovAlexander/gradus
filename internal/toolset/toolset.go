@@ -45,11 +45,13 @@ import (
 
 // Set is the tools of a call, and the route and the lessons they work on: nil until the goal is
 // confirmed. They are the ones the journal leaves when the call starts, until the call's tools
-// change them.
+// change them. Kit is the course's kit, the one its goal confirmed last names (DECISIONS.md, entry
+// 41): nil until the goal is confirmed, and while that goal names no kit this gradus has.
 type Set struct {
 	Tools   []provider.Tool
 	Route   *route.Graph
 	Lessons *lesson.Lessons
+	Kit     *kits.Kit
 }
 
 // Containers runs a command of the model in the container of the course with the id, on its
@@ -66,14 +68,16 @@ type Execution struct {
 	Gradus     string
 }
 
-// exec is how run of the course in the folder reaches its container, nil if it does not.
-func (ex Execution) exec(folder string) workspace.Exec {
+// exec is how run of the course in the folder reaches its container, nil if it does not; in
+// gradus itself a command runs for at most limit, its kit's, and through gradus's API for the limit
+// gradus gives it.
+func (ex Execution) exec(folder string, limit time.Duration) workspace.Exec {
 	id := filepath.Base(folder)
 	switch {
 	case ex.Containers != nil:
 		work := course.WorkspacePath(folder)
 		return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
-			return ex.Containers.Exec(ctx, id, work, dir, argv, kits.Only().Commands.Limit)
+			return ex.Containers.Exec(ctx, id, work, dir, argv, limit)
 		}
 	case ex.Gradus != "":
 		return Remote(ex.Gradus, id)
@@ -86,13 +90,15 @@ func (ex Execution) exec(folder string) workspace.Exec {
 // journal leaves, start_lesson on the lessons it holds, give_verdict on the open lesson and the runs
 // of the call, show_page on the open lesson, propose_finish on the route, and write_file, read_file
 // and run on the course's workspace/, whose work ends with the context each is run in, the call's.
-// write_file writes in the folder of the lesson open when it writes.
-func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
+// write_file writes in the folder of the lesson open when it writes. The draft of the goal names one
+// of the kits, all, and run runs the commands of the course's kit, its list and its limit: with no
+// kit, as with a kit of no command, the call has no run (DECISIONS.md, entry 41).
+func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
 		return Set{}, err
 	}
-	tools := widget.Tools()
+	tools := widget.Tools(kits.IDs(all))
 	if !widgets.Confirmed() {
 		return Set{Tools: tools}, nil
 	}
@@ -104,14 +110,21 @@ func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 	if err != nil {
 		return Set{}, err
 	}
+	var kit *kits.Kit
+	var commands kits.List
+	if id, ok := widgets.Kit(); ok {
+		if found, ok := kits.Find(all, id); ok {
+			kit, commands = &found, found.Commands
+		}
+	}
 	files := workspace.New(workspace.Env{
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
-		Exec:      ex.exec(folder),
-		Commands:  kits.Only().Commands,
+		Exec:      ex.exec(folder, commands.Limit),
+		Commands:  commands,
 	})
 	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
-	return Set{Tools: tools, Route: graph, Lessons: lessons}, nil
+	return Set{Tools: tools, Route: graph, Lessons: lessons, Kit: kit}, nil
 }
 
 // The flags of gradus's MCP server: the course's folder, the seq of the call's start, and gradus's
@@ -163,12 +176,13 @@ func loopback(address string) bool {
 }
 
 // Load are the tools of the call numbered call on the course in the folder: its journal read up to
-// the call's start, and nothing after it, which gradus may be writing while it is read.
-func Load(folder string, call int64, ex Execution) ([]provider.Tool, error) {
+// the call's start, and nothing after it, which gradus may be writing while it is read; the kits,
+// all, are those of the binary.
+func Load(folder string, call int64, ex Execution, all []kits.Kit) ([]provider.Tool, error) {
 	entries, err := journal.ReadThrough(course.JournalPath(folder), call)
 	if err != nil {
 		return nil, err
 	}
-	set, err := For(folder, ex, entries)
+	set, err := For(folder, ex, all, entries)
 	return set.Tools, err
 }

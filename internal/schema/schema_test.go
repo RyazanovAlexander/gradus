@@ -15,6 +15,8 @@ func TestParseRefusesWhatItDoesNotCheck(t *testing.T) {
 		`{"type":"array"}`:                                                "describes its items",
 		`{"type":"array","items":{"type":"boolean"},"uniqueItems":true}`:  "only items that are strings",
 		`{"type":"string","pattern":"^a"}`:                                "is not checked",
+		`{"type":"string","enum":[]}`:                                     "names no value",
+		`{"type":"boolean","enum":["a"]}`:                                 "only a string",
 		`{"type":"integer"}`:                                              `the type "integer"`,
 		`{"type":"object","additionalProperties":false,"properties":{"n":{"type":"number"}}}`:     `n: the type "number"`,
 		`{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{}}}`: "",
@@ -33,7 +35,7 @@ func TestParseRefusesWhatItDoesNotCheck(t *testing.T) {
 // keys is a schema of an object whose list of keys is unique, as the schemas of the tools have it.
 const keys = `{"type":"object","additionalProperties":false,"required":["keys"],"properties":{
 	"keys":{"type":"array","minItems":1,"maxItems":2,"uniqueItems":true,"items":{"type":"string","maxLength":3,"pattern":"\\S"}},
-	"flag":{"type":"boolean"}}}`
+	"flag":{"type":"boolean"},"kind":{"type":"string","enum":["a","b"]}}}`
 
 func TestCheckSaysWhereAnInputDoesNotFit(t *testing.T) {
 	s, err := Parse([]byte(keys))
@@ -42,6 +44,8 @@ func TestCheckSaysWhereAnInputDoesNotFit(t *testing.T) {
 	}
 	cases := map[string]string{
 		`{"keys":["a"],"flag":true}`:  "",
+		`{"keys":["a"],"kind":"b"}`:   "",
+		`{"keys":["a"],"kind":"c"}`:   `kind is "c", not one of a, b`,
 		`{"keys":["a"]} {}`:           "the input is not JSON: more follows the value",
 		`{"keys":`:                    "the input is not JSON",
 		`{"keys":["a","a"]}`:          "keys[1] repeats an item before it",

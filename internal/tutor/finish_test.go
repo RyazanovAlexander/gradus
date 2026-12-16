@@ -11,6 +11,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
@@ -97,7 +98,7 @@ func TestTheFinishConfirmedCallsNoModel(t *testing.T) {
 		t.Errorf("the learner's confirmation is %+v", confirming)
 	}
 	said := turns[len(turns)-1].Text
-	if !strings.Contains(said, `"proposal":"t12","goal":"t3"}`) || !strings.HasSuffix(said, "The goal confirmed last, t3, has reached its finish: the learner confirmed it. The course stays open.") {
+	if !strings.Contains(said, `"proposal":"t12","goal":"t3"}`) || !strings.HasSuffix(said, "The goal confirmed last, t3, has reached its finish: the learner confirmed it. The course stays open."+kitSaid) {
 		t.Errorf("gradus's turn says %q", said)
 	}
 }
@@ -147,7 +148,7 @@ func TestAFinishOfAnOlderLessonIsSaidByGradus(t *testing.T) {
 	}
 	// The proposal of the second lesson, an older one by now, confirmed in the sixth.
 	c.add("learner", finish.TypeConfirmed, finish.Confirmed{Tool: proposals[1]})
-	req, err := request("/course", toolset.Execution{}, c.entries, "system", c.at)
+	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), c.entries, "system", c.at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,7 @@ func TestAFinishOfTheCurrentLessonNamesItsProposal(t *testing.T) {
 	proposal := c.tool(finish.Name, map[string]string{"summary": "Финиш"}, "The proposal is shown.")
 	c.end()
 	c.add("learner", finish.TypeConfirmed, finish.Confirmed{Tool: proposal})
-	req, err := request("/course", toolset.Execution{}, c.entries, "system", c.at)
+	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), c.entries, "system", c.at)
 	if err != nil {
 		t.Fatal(err)
 	}

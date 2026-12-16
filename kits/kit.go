@@ -14,16 +14,18 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
-// Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entry 36): the kit in
-// its address, the name of its tile and of its page, what it is for, one line, and its
-// description, a few sentences, these two in each language of the interface. Beside it, in the
-// kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; and
-// what the model may run, teacher.yaml.
+// Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41):
+// the kit in its address, the name of its tile and of its page, what it is for, one line, and its
+// description, a few sentences, these two in each language of the interface; and what the tutor
+// is told of it before the goal, so that it can choose it, a few sentences in English. Beside it,
+// in the kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt,
+// prompt.md; and what the model may run, teacher.yaml.
 type Kit struct {
 	ID          string         `yaml:"id"`
 	Name        string         `yaml:"name"`
 	Purpose     language.Words `yaml:"purpose"`
 	Description language.Words `yaml:"description"`
+	Tutor       string         `yaml:"tutor"`
 	Picture     []byte         `yaml:"-"`
 	Prompt      string         `yaml:"-"`
 	Commands    List           `yaml:"-"`
@@ -140,12 +142,13 @@ func outsideURL(value string) bool {
 	}
 }
 
-// kitID is the rule of a kit's id: lowercase Latin letters, digits and hyphens, a letter first.
-var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+// kitID is the rule of a kit's id: lowercase Latin letters, digits and hyphens, a letter first, 64
+// characters at most, the bound of the kit the draft of the goal names (internal/widget, draft_goal).
+var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // ReadKit reads a kit's description, strictly, as ReadList reads the list of commands: a field it
-// does not know, a field missing or empty — the purpose or the description in either language
-// among them —, an id of other characters, a name or a purpose of more than one line, or a second
+// does not know, a field missing or empty — the purpose or the description in either language,
+// or what the tutor is told, among them —, an id of other characters, a name or a purpose of more than one line, or a second
 // document after the kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
@@ -162,13 +165,14 @@ func ReadKit(raw []byte) (Kit, error) {
 		{"id", kit.ID}, {"name", kit.Name},
 		{"purpose.en", kit.Purpose.En}, {"purpose.ru", kit.Purpose.Ru},
 		{"description.en", kit.Description.En}, {"description.ru", kit.Description.Ru},
+		{"tutor", kit.Tutor},
 	} {
 		if strings.TrimSpace(field.value) == "" {
 			return Kit{}, fmt.Errorf("the field %s is missing or empty", field.name)
 		}
 	}
 	if !kitID.MatchString(kit.ID) {
-		return Kit{}, fmt.Errorf("the id %q is not lowercase Latin letters, digits and hyphens, a letter first", kit.ID)
+		return Kit{}, fmt.Errorf("the id %q is not lowercase Latin letters, digits and hyphens, a letter first, 64 at most", kit.ID)
 	}
 	if strings.ContainsAny(kit.Name, "\r\n") {
 		return Kit{}, errors.New("the name is more than one line")

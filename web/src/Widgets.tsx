@@ -12,8 +12,9 @@
 //
 // The course's goal is a draft the learner confirms with a button that confirms it, which calls the
 // tutor to build the route, or asks to change with a button that opens the field of the chat; the
-// draft confirmed says so; a draft a later one replaced says that. The mockup's line of the kit is
-// not drawn while there are no kits.
+// draft confirmed says so; a draft a later one replaced says that. Its kit, which the mockup draws
+// as a line of the card, is named by the kit's name (DECISIONS.md, entry 41); a draft written
+// before the kits names none, and has no such line.
 //
 // The card of a lesson, start_lesson, is drawn as draft/mockup/Course.dc.html draws it (LessonCard);
 // the card of a verdict, give_verdict, which the mockup does not draw, as the owner decided
@@ -372,9 +373,10 @@ function TextField({
 /** What a draft of the goal is now: conversation.ts, markOf. */
 export type Mark = 'draft' | 'confirmed' | 'replaced';
 
-/** The course's goal: a draft of the goal, as the mark says it is now. */
+/** The course's goal: a draft of the goal, as the mark says it is now, and its kit by its name, if it names one. */
 export function GoalCard({
     goal,
+    kit,
     mark,
     last,
     closed,
@@ -382,6 +384,7 @@ export function GoalCard({
     amend,
 }: {
     goal: GoalInput;
+    kit?: string | undefined;
     mark: Mark;
     last: number;
     closed: boolean;
@@ -442,6 +445,12 @@ export function GoalCard({
                         <dt className="chat-goal-label">{t.widgets.term}</dt>
                         <dd className="chat-goal-value">{goal.term}</dd>
                     </div>
+                    {kit !== undefined && (
+                        <div className="chat-goal-field">
+                            <dt className="chat-goal-label">{t.widgets.kit}</dt>
+                            <dd className="chat-goal-value">{kit}</dd>
+                        </div>
+                    )}
                 </dl>
                 <div className="chat-goal-finish">
                     <div className="chat-goal-label">{t.widgets.goalFinish}</div>

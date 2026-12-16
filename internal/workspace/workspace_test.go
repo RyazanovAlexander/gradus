@@ -17,6 +17,18 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
+// commands are the list of the tests' course, as a kit's teacher.yaml gives it: run takes the list
+// of the course's kit, whichever it is.
+var commands = func() kits.List {
+	list, err := kits.ReadList([]byte("limit: 2m\ncommands:\n" +
+		"  - run: [go, test]\n    flags: [-race, -count=]\n    paths: true\n" +
+		"  - run: [go, vet]\n    paths: true\n"))
+	if err != nil {
+		panic(err)
+	}
+	return list
+}()
+
 // course is a course's folder with a workspace and a folder outside it, and the state of a call on
 // them with a lesson open in lesson-1/, whose commands go to a container of the test's own.
 type course struct {
@@ -69,7 +81,7 @@ func newCourse(t *testing.T, lesson string) course {
 			t.Fatal(err)
 		}
 	}
-	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Exec: c.container.exec, Commands: kits.Only().Commands})
+	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Exec: c.container.exec, Commands: commands})
 	c.tools = map[string]provider.Tool{}
 	for _, tool := range c.state.Tools() {
 		c.tools[tool.Name] = tool
@@ -396,7 +408,7 @@ func TestCheckRun(t *testing.T) {
 	if err := os.Symlink(c.outside, filepath.Join(c.workspace, "out")); err != nil {
 		t.Fatal(err)
 	}
-	if dir, err := CheckRun(c.workspace, kits.Only().Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "lesson-1/./sub/.."}); err != nil || dir != "lesson-1" {
+	if dir, err := CheckRun(c.workspace, commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "lesson-1/./sub/.."}); err != nil || dir != "lesson-1" {
 		t.Errorf("CheckRun = %q, %v", dir, err)
 	}
 	for _, in := range []RunInput{
@@ -405,11 +417,11 @@ func TestCheckRun(t *testing.T) {
 		{Command: []string{"go", "vet", "."}, Dir: "out"},
 		{Command: []string{"go", "vet", "."}, Dir: "none"},
 	} {
-		if _, err := CheckRun(c.workspace, kits.Only().Commands, in); err == nil {
+		if _, err := CheckRun(c.workspace, commands, in); err == nil {
 			t.Errorf("CheckRun took %+v", in)
 		}
 	}
-	if _, err := CheckRun(filepath.Join(c.outside, "none"), kits.Only().Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "."}); err == nil ||
+	if _, err := CheckRun(filepath.Join(c.outside, "none"), commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "."}); err == nil ||
 		!strings.Contains(err.Error(), "the workspace is empty") {
 		t.Errorf("with no workspace: %v", err)
 	}
@@ -533,5 +545,23 @@ func TestWriteAsksTheLessonAtEachWrite(t *testing.T) {
 	}
 	if text, failed := New(Env{Workspace: root}).Tools()[0].Run(context.Background(), input); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Fatalf("with no Lesson: %q, %v", text, failed)
+	}
+}
+
+// A course with no command to run — its kit has none, or it has no kit — has no run: the model
+// reads the learner's files, and its verdicts are judged (DECISIONS.md, entry 41).
+func TestACourseWithNoCommandHasNoRun(t *testing.T) {
+	names := func(env Env) []string {
+		var out []string
+		for _, tool := range New(env).Tools() {
+			out = append(out, tool.Name)
+		}
+		return out
+	}
+	if got := names(Env{Workspace: t.TempDir()}); !slices.Equal(got, []string{WriteName, ReadName}) {
+		t.Errorf("with no command the tools are %v", got)
+	}
+	if got := names(Env{Workspace: t.TempDir(), Commands: commands}); !slices.Equal(got, []string{WriteName, ReadName, RunName}) {
+		t.Errorf("with the commands the tools are %v", got)
 	}
 }

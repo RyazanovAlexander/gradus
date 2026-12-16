@@ -44,6 +44,7 @@ import {
     type Entry,
     getCourse,
     getRoute,
+    listKits,
     progressOf,
     type Route,
     ServerError,
@@ -78,6 +79,7 @@ import {
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
+import type { ReadKits } from './Kits';
 import { Markdown } from './Markdown';
 import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
 import { WaitingDots } from './Waiting';
@@ -203,6 +205,29 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
     return read;
 }
 
+/**
+ * The names of the kits by their ids, read once a draft of the goal names a kit (DECISIONS.md, entry
+ * 41): empty until they are read, and if they could not be, when the card names the kit by its id.
+ */
+function useKitNames(conversation: Conversation, readKits: ReadKits): ReadonlyMap<string, string> {
+    const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+    const named = conversation.drafts.some((seq) => goalOf(conversation, seq)?.kit !== undefined);
+    useEffect(() => {
+        if (!named) {
+            return;
+        }
+        let current = true;
+        readKits().then(
+            (tiles) => current && setNames(new Map(tiles.map((tile) => [tile.id, tile.name]))),
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [named, readKits]);
+    return names;
+}
+
 export function Chat({
     id,
     read = getCourse,
@@ -217,6 +242,7 @@ export function Chat({
     finish = confirmFinish,
     leave = replacePage,
     remove = deleteCourse,
+    readKits = listKits,
 }: {
     id: string;
     read?: Read;
@@ -231,6 +257,7 @@ export function Chat({
     skip?: LessonAct;
     leave?: Open;
     remove?: DeleteCourse;
+    readKits?: ReadKits;
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
@@ -290,6 +317,7 @@ export function Chat({
                 check={check}
                 skip={skip}
                 stale={() => setStale((n) => n + 1)}
+                readKits={readKits}
             >
                 {state.kind === 'missing' && <p className="chat-note">{t.chat.missing}</p>}
                 {state.kind === 'failed' && (
@@ -333,6 +361,7 @@ export function ChatColumn({
     waitsFor = null,
     onWaiting,
     showPage,
+    readKits = listKits,
     children,
 }: {
     id: string;
@@ -353,9 +382,11 @@ export function ChatColumn({
     waitsFor?: number | null;
     onWaiting?: (waiting: boolean) => void;
     showPage?: (seq: number) => void;
+    readKits?: ReadKits;
     children?: ReactNode;
 }) {
     const t = useText();
+    const kitNames = useKitNames(conversation, readKits);
     const [message, setMessage] = useState('');
     // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
     // server has answered: the field stays closed until the stream has given it; then the
@@ -563,6 +594,7 @@ export function ChatColumn({
                 skip: () => calling(() => skip(id, part.seq, stepOf(route, part.seq))),
                 stale,
                 page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
+                kitNames,
             });
             return card === null ? [] : [card];
         });
@@ -698,6 +730,7 @@ function drawCard(
         skip: () => Promise<Entry>;
         stale: () => void;
         page: (lesson: number, latest: number) => PageOpen;
+        kitNames: ReadonlyMap<string, string>;
     },
 ) {
     const verdict = keptVerdict(conversation, seq);
@@ -775,6 +808,7 @@ function drawCard(
         <GoalCard
             key={seq}
             goal={goal}
+            kit={goal.kit === undefined ? undefined : (on.kitNames.get(goal.kit) ?? goal.kit)}
             mark={markOf(conversation, seq)}
             last={on.last}
             closed={on.closed}

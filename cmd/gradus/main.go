@@ -202,7 +202,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
-	tu := tutor.New(ctx, course.NewStore(dir), model)
+	tu := tutor.New(ctx, course.NewStore(dir), model, builtin)
 	// What the learner chooses on the page of the settings is written into its file and called from
 	// the next call on, over the flags (entry 27).
 	chooser := settings.NewKeeper(dir, chosen, kept, keyed, build, func(p provider.Provider) {

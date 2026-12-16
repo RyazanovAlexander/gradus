@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -60,7 +61,7 @@ func sentBody(t *testing.T, body json.RawMessage) sent {
 
 func toolsRequest() provider.Request {
 	r := request
-	r.Tools = widget.Tools()
+	r.Tools = widget.Tools([]string{kittest.ID})
 	return r
 }
 
@@ -105,7 +106,7 @@ func TestTheModelCallsToolsAndIsGivenItsTurnBack(t *testing.T) {
 	}
 
 	first := sentBody(t, (*bodies)[0])
-	if len(first.Tools) != len(widget.Tools()) {
+	if len(first.Tools) != len(widget.Tools([]string{kittest.ID})) {
 		t.Fatalf("the tools sent are %v", first.Tools)
 	}
 	if tool := first.Tools[0]; tool["name"] != widget.Scale || tool["description"] == "" || tool["input_schema"] == nil {

@@ -1382,7 +1382,8 @@ were drawn:**
 - **The departures of the chat** are now: «Мои курсы» and «Наборы» on the
   rail; the tutor's answer to the scale, which the mockup leaves out — a
   scale sent calls the tutor (entry 29) —, a step that adds it; the line
-  «Набор» of «Цель курса» not drawn while there are no kits (entry 29); the
+  «Набор» of «Цель курса» not drawn while there are no kits (entry 29) — gone
+  on 2026-12-16, when the card came to name the course's kit (entry 41) —; the
   subject of the goal as the course's name (entry 28), a step; the field at
   the bottom of the window, over the conversation, and the conversation
   followed to its end: the conversation is taller than the mockup's window,
@@ -6053,7 +6054,11 @@ open", 8, of [draft/mockup/README.md](../draft/mockup/README.md): the
 registry of kits and how the model chooses one. Built in part, on
 2026-12-16: the registry, package `kits`, and the Go kit's folder
 `kits/go/` but for its image and its example, with a kit of the tests'
-own; the tasks of the plan build the rest.
+own; and the same day the course's kit — `tutor` of `kit.yaml`, the list
+of the kits in the prompt before the goal, `kit` of `draft_goal`, the line
+«Набор» of the card, the course's kit's part of the prompt and its
+commands, and a course whose goal names no kit told so —; the tasks of the
+plan build the rest.
 
 **Decision.**
 
@@ -6217,6 +6222,37 @@ own; the tasks of the plan build the rest.
     call; the tutor drafts the goal again with a kit, the learner confirms
     it, and the route goes on as a new goal confirmed leaves it (entry 34).
     No kit is named in code for it.
+
+  Decided by the owner in the planning of the task of the course's kit,
+  on 2026-12-16:
+  - **The kit is a field of the draft**, `kit` of the input of
+    `draft_goal`; the entry of the goal confirmed is as it was, the number
+    of the draft's call, and the course's kit is the `kit` of the draft
+    confirmed last. No entry of the journal is added. A draft that names a
+    kit the binary does not have is read as it is, and its course is as one
+    with no kit, told that the binary does not have it.
+  - **A course with no kit has no `run`**, as a kit with no command: its
+    tools have none, and gradus's own `/api/courses/{id}/run` refuses with
+    409. «Проверить» is as it was: the tutor is called, told that the
+    goal names no kit, and judges by reading or drafts the goal again. Its
+    system prompt holds the list of the kits beside the part of the route,
+    and no subject's part.
+  - **The card names the kit by its name** alone, as this entry has it:
+    the board `Main.dc.html`, which said «Go: инструменты языка и IDE в
+    браузере», a line no file of the kit holds, says «Go». The line makes
+    the conversation of the board taller than its window: its `$preview`
+    grows by the line, from 1440 × 1340 to 1440 × 1382, and the window of
+    the comparison with it (entry 26).
+  - **A later goal that names another kit** changes nothing of the
+    lessons: the journal and `workspace/` stay, the open lesson stays open,
+    and closing it or not is the tutor's; the next call has the new kit's
+    part and commands. gradus's turn after the goal names the course's
+    kit, so that a later draft keeps it, or changes it, knowing which it
+    is. The container of the course and its image are the task's that
+    builds the image of a kit.
+  - **The comparison of the screens names the one kit** of `Kit.dc.html`
+    in the draft of the goal of its tutor too, since `Main.dc.html` draws
+    that kit's name on the card: still one kit, named in one place.
 - **`teacher/route.md` names no kit**: its example of a page of a lesson
   (entry 24, "the page of a lesson") is of a mechanism of any subject, and
   the goroutines go to the Go kit's `prompt.md`, as what is Go's alone
@@ -6326,10 +6362,10 @@ gradus trusts in a kit it did not ship, and how one is checked before it
 is built, are not designed yet; the contract of this entry is the one such
 a kit is read by.
 
-**Not decided here.** What becomes of the course's container and its
-lessons when a later goal names another kit; where the journal holds the kit —
-a field of the goal or an entry of its own; what `run` and «Проверить» do
-while a course has no kit (all for the task of the course's kit). How
+**Not decided here.** What becomes of the course's container when a later
+goal names another kit (for the task of the kit's image; its lessons, where
+the journal holds the kit, and what `run` and «Проверить» do while a
+course has no kit are decided above, 2026-12-16). How
 gradus enforces the limit of time and the mode of the files a command
 writes in an image that may have no `timeout` or no shell; how a container
 lives whose image starts nothing that lasts — gradus starting it by a

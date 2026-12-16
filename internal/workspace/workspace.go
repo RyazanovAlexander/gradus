@@ -64,7 +64,7 @@ type Env struct {
 	Lesson func() string
 	// Exec runs run's commands in the course's container; nil, and run is refused.
 	Exec Exec
-	// Commands is what run may run: the list of the course's kit.
+	// Commands is what run may run: the list of the course's kit; empty, and there is no run.
 	Commands kits.List
 }
 
@@ -99,13 +99,17 @@ func (s *State) Ran(id string) (Run, bool) {
 	return run, ok
 }
 
-// Tools are write_file, read_file and run on the state.
+// Tools are write_file, read_file and run on the state; with no command to run — a course whose
+// kit has none, or that has no kit (DECISIONS.md, entry 41) — there is no run.
 func (s *State) Tools() []provider.Tool {
-	return []provider.Tool{
+	tools := []provider.Tool{
 		tool(WriteName, writeDescription, writeSchema, "Nothing is written: ", s.write),
 		tool(ReadName, readDescription, readSchema, "Nothing is read: ", s.read),
-		tool(RunName, runDescription(s.env.Commands), runSchema, "Nothing is run: ", s.run),
 	}
+	if len(s.env.Commands.Commands) == 0 {
+		return tools
+	}
+	return append(tools, tool(RunName, runDescription(s.env.Commands), runSchema, "Nothing is run: ", s.run))
 }
 
 // tool is a tool whose input is checked against its schema and then decoded into In.

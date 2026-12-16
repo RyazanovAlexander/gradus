@@ -21,23 +21,23 @@ import (
 
 const jsonType = "application/json; charset=utf-8"
 
-// withTheKitOfTheTests gives the server the kits of the binary and the kit of the tests, and the
-// kit of the tests: what the server gives of a kit it takes from the registry, and knows no kit by
-// its name (DECISIONS.md, entry 41).
+// withTheKitOfTheTests is the kit of the tests, which the tutor of the tests gives the server beside
+// the kits of the binary: what the server gives of a kit it takes from the tutor's kits, and knows
+// no kit by its name (DECISIONS.md, entry 41).
 func withTheKitOfTheTests(t *testing.T) kits.Kit {
 	t.Helper()
-	saved := registry
-	t.Cleanup(func() { registry = saved })
-	registry = kittest.Kits(t)
-	i := slices.IndexFunc(registry, func(kit kits.Kit) bool { return kit.ID == kittest.ID })
-	return registry[i]
+	kit, ok := kits.Find(kittest.Kits(t), kittest.ID)
+	if !ok {
+		t.Fatal("no kit of the tests")
+	}
+	return kit
 }
 
 func TestTheKitsAreTheirTiles(t *testing.T) {
 	withTheKitOfTheTests(t)
 	for lang, handler := range map[string]http.Handler{language.English: nil, language.Russian: settingsHandler(t, inRussian())} {
 		var tiles []kitTile
-		for _, kit := range registry {
+		for _, kit := range kittest.Kits(t) {
 			tiles = append(tiles, kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)})
 		}
 		want, err := json.Marshal(tiles)
@@ -52,8 +52,8 @@ func TestTheKitsAreTheirTiles(t *testing.T) {
 			t.Errorf("the tiles in %s are %s, want %s", lang, body, want)
 		}
 	}
-	if len(registry) < 2 {
-		t.Errorf("the tiles are of %d kits, want those of the binary and the test's", len(registry))
+	if len(kittest.Kits(t)) < 2 {
+		t.Errorf("the tiles are of %d kits, want those of the binary and the test's", len(kittest.Kits(t)))
 	}
 }
 
@@ -84,7 +84,7 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 // Each kit's page is its own description and its own commands, from its folder.
 func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	withTheKitOfTheTests(t)
-	for _, kit := range registry {
+	for _, kit := range kittest.Kits(t) {
 		testAKitsPage(t, kit)
 	}
 }
@@ -167,7 +167,7 @@ func TestTheKitOfTheTestsIsGivenWithItsOwnCommands(t *testing.T) {
 
 func TestTheKitsPictureIsItsFile(t *testing.T) {
 	withTheKitOfTheTests(t)
-	for _, kit := range registry {
+	for _, kit := range kittest.Kits(t) {
 		body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID+"/picture"), "image/svg+xml")
 		if !bytes.Equal(body, kit.Picture) || !bytes.HasPrefix(body, []byte("<svg ")) {
 			t.Errorf("the picture of %s is %s, want the kit's", kit.ID, body)
@@ -223,7 +223,7 @@ func TestThePagesOfTheKitsAreThePageOfTheBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	paths := []string{"/kits"}
-	for _, kit := range registry {
+	for _, kit := range kittest.Kits(t) {
 		paths = append(paths, "/kits/"+kit.ID)
 	}
 	for _, path := range paths {

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,10 +26,13 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The test with Docker runs a course's container from the image gradus builds, behind gradus's own
@@ -114,7 +118,7 @@ func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.D
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
 	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	tu := tutor.New(ctx, store, &fake.Provider{})
+	tu := tutor.New(ctx, store, &fake.Provider{}, kits.Builtin)
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -484,6 +488,7 @@ func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	work := course.WorkspacePath(g.store.Folder(id))
@@ -633,5 +638,29 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 	if sent.Type != "open" || len(sent.FileURIs) != 1 || !strings.HasSuffix(sent.FileURIs[0], "/workspace/lesson/NOTES.md") ||
 		len(sent.FolderURIs) != 0 || !sent.ForceReuseWindow {
 		t.Errorf("the CLI sent %+v", sent)
+	}
+}
+
+// chooseKit confirms in the course's journal a goal that names the kit whose commands the test
+// runs, go test among them: the image of internal/image is that kit's until each kit has an image
+// of its own (DECISIONS.md, entry 41). A course runs only the commands of its kit.
+func chooseKit(t *testing.T, store *course.Store, id string) {
+	t.Helper()
+	at := slices.IndexFunc(kits.Builtin, func(kit kits.Kit) bool {
+		return kit.Commands.Allow([]string{"go", "test", "-race", "."}) == nil
+	})
+	if at < 0 {
+		t.Fatal("no kit of the binary runs go test")
+	}
+	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": kits.Builtin[at].ID})
+	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: draft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: tool.Seq, Text: "shown"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: tool.Seq}); err != nil {
+		t.Fatal(err)
 	}
 }

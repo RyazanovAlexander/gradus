@@ -9,12 +9,17 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/toolserver"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // toolsCommand is the subcommand of gradus's MCP server: `gradus mcp`, which the learner's engine,
 // Claude Code or Codex, starts over stdio to reach gradus's tools (DECISIONS.md, entry 27). The
 // learner never runs it.
 const toolsCommand = "mcp"
+
+// builtin are the kits of the binary, which a course may take (DECISIONS.md, entry 41); a variable,
+// so that a test can give the kit of its own beside them.
+var builtin = kits.Builtin
 
 // serveTools serves the tools of a call over stdin and stdout until the engine closes them, and
 // says on stderr why it could not. It takes the course's folder, the call and gradus's own address,
@@ -28,7 +33,7 @@ func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitUsage
 	}
-	tools, err := toolset.Load(folder, call, toolset.Execution{Gradus: gradus})
+	tools, err := toolset.Load(folder, call, toolset.Execution{Gradus: gradus}, builtin)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError

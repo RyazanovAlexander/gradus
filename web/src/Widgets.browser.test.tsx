@@ -10,6 +10,7 @@ import { type Course, type Entry, ServerError, type StreamEvent, TutorBusy } fro
 import { type AnswerWidget, Chat, type Confirm, type Send } from './Chat';
 import { Frame } from './Frame';
 import { texts } from './i18n';
+import type { ReadKits } from './Kits';
 
 const AMEND = texts.ru.chat.amend;
 
@@ -59,11 +60,13 @@ async function opened({
     answer = vi.fn<AnswerWidget>(),
     confirm = vi.fn<Confirm>(),
     read = vi.fn(async () => course),
+    readKits = vi.fn<ReadKits>(async () => []),
 }: {
     send?: Send;
     answer?: AnswerWidget;
     confirm?: Confirm;
     read?: () => Promise<Course>;
+    readKits?: ReadKits;
 } = {}) {
     let on: ((event: StreamEvent) => void) | null = null;
     const watch = vi.fn((_: string, listener: (event: StreamEvent) => void) => {
@@ -72,7 +75,15 @@ async function opened({
     });
     render(
         <Frame>
-            <Chat id={course.id} read={read} watch={watch} send={send} answer={answer} confirm={confirm} />
+            <Chat
+                id={course.id}
+                read={read}
+                watch={watch}
+                send={send}
+                answer={answer}
+                confirm={confirm}
+                readKits={readKits}
+            />
         </Frame>,
     );
     await vi.waitFor(() => expect(watch).toHaveBeenCalled());
@@ -338,14 +349,32 @@ describe('the cards of the widgets', () => {
 });
 
 describe('«Цель курса»', () => {
+    it('names its kit by its name, or by its id while the name is not known', async () => {
+        const readKits = vi.fn<ReadKits>(async () => [{ id: 'abacus', name: 'Abacus', purpose: 'Устный счёт' }]);
+        await showing(
+            [
+                ...tool(4, 2, 'draft_goal', { ...goal('Устный счёт'), kit: 'abacus' }),
+                ...tool(6, 2, 'draft_goal', { ...goal('Счёт на логарифмической линейке'), kit: 'slide-rule' }),
+            ],
+            { readKits },
+        );
+        const [first, second] = screen.getAllByRole('region', { name: 'Цель курса' });
+        await vi.waitFor(() => expect(first?.textContent).toContain('НаборAbacus'));
+        expect(second?.textContent).toContain('Наборslide-rule');
+        expect(readKits).toHaveBeenCalledTimes(1);
+        const labels = [...(first?.querySelectorAll('dt') ?? [])].map((label) => label.textContent);
+        expect(labels).toEqual(['Предмет', 'Зачем', 'Срок и время', 'Набор']);
+    });
+
     it('draws the draft, names the course by it, and confirms it', async () => {
         const confirm = vi.fn<Confirm>(async () => entry(91, 'goal.confirmed', {}, 'learner'));
+        const readKits = vi.fn<ReadKits>(async () => []);
         const s = await showing(
             [
                 entry(3, 'call.message', { call: 2, text: 'Вот как я понял задачу.' }, 'model'),
                 ...tool(4, 2, 'draft_goal', goal('Конкурентность в Go')),
             ],
-            { confirm },
+            { confirm, readKits },
         );
         const draft = card('Цель курса');
         expect(draft.textContent).toContain('черновик');
@@ -353,6 +382,8 @@ describe('«Цель курса»', () => {
             expect(draft.textContent).toContain(line);
         }
         expect(draft.textContent).not.toContain('Набор');
+        // A draft written before the kits names none: the kits are not read for it.
+        expect(readKits).not.toHaveBeenCalled();
         expect(screen.getByRole('listitem').textContent).toBe(goal('').finish[0]);
         expect(screen.getByText('Цель можно менять по ходу курса так же, как маршрут.').checkVisibility()).toBe(true);
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Конкурентность в Go');

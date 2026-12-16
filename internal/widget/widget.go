@@ -17,6 +17,8 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"slices"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/schema"
@@ -77,7 +79,8 @@ var tools = []tool{
 	{
 		name: Goal,
 		description: "Show the learner a draft of the course's goal: the subject, why they learn it, the term and the " +
-			"time they have, and the finish — what they will be able to do. The learner confirms it, which comes as a " +
+			"time they have, the finish — what they will be able to do —, and the kit the course works in, by its " +
+			"id. The learner confirms it, which comes as a " +
 			"turn of theirs, or asks for a change in a message. A later draft replaces it: only the latest one can be " +
 			"confirmed.",
 		shown: "The draft is shown to the learner, who may confirm it or ask for a change in a later turn.",
@@ -114,33 +117,73 @@ func rawSchema(name string) json.RawMessage {
 	return compact.Bytes()
 }
 
-// Tools are the tools of the model in the chat, each with its schema and its result.
-func Tools() []provider.Tool {
+// Tools are the tools of the model in the chat, each with its schema and its result. The draft of
+// the goal takes the course's kit, required, one of the ids of the kits, kitIDs (DECISIONS.md,
+// entry 41): its schema is that of schemas/ with the kit bound to those ids, given to the model
+// and checked as it is. A draft of the journal is read by the schema of schemas/, whose kit is
+// optional and of any id, so that a draft written before the kits, or with a kit this gradus no
+// longer has, is read as it is.
+func Tools(kitIDs []string) []provider.Tool {
 	out := make([]provider.Tool, 0, len(tools))
 	for _, t := range tools {
+		raw, s := rawSchema(t.name), schemas[t.name]
+		if t.name == Goal {
+			raw, s = goalSchema(kitIDs)
+		}
 		out = append(out, provider.Tool{
 			Name:        t.name,
 			Description: t.description,
-			Schema:      rawSchema(t.name),
-			Run:         run(t),
+			Schema:      raw,
+			Run:         run(t, s),
 		})
 	}
 	return out
 }
 
-// run is the result of a call of the tool: that the widget is shown, or why its input was
-// refused, in which case nothing is shown.
-func run(t tool) func(context.Context, json.RawMessage) (string, bool) {
+// requiredList is the list of the properties required in a schema compacted, ending with its bracket.
+var requiredList = regexp.MustCompile(`"required":\[[^\]]*\]`)
+
+// goalSchema is the schema of the draft of the goal whose kit is required and one of kitIDs, as it
+// is given to the model and as a call's input is checked. With no id it cannot be read, which is a
+// fault of gradus: the binary has a kit.
+func goalSchema(kitIDs []string) (json.RawMessage, *schema.Schema) {
+	if len(kitIDs) == 0 {
+		panic(fmt.Sprintf("the schema of %s: there is no kit to name", Goal))
+	}
+	ids, err := json.Marshal(kitIDs)
+	if err != nil {
+		panic(fmt.Sprintf("the schema of %s: %v", Goal, err))
+	}
+	// The file is edited where it stands, so that the model is given its properties in its order: the
+	// kit gains its enum, and the list of those required, the one of the file, the kit.
+	raw := rawSchema(Goal)
+	kit, required := []byte(`"kit":{`), requiredList.FindAllIndex(raw, -1)
+	if bytes.Count(raw, kit) != 1 || len(required) != 1 {
+		panic(fmt.Sprintf("the schema of %s has not one kit and one list of what is required", Goal))
+	}
+	end := required[0][1] - 1
+	bound := slices.Concat(raw[:end], []byte(`,"kit"`), raw[end:])
+	bound = bytes.Replace(bound, kit, slices.Concat(kit, []byte(`"enum":`), ids, []byte(`,`)), 1)
+	s, err := schema.Parse(bound)
+	if err != nil {
+		panic(fmt.Sprintf("the schema of %s with the kits %v: %v", Goal, kitIDs, err))
+	}
+	return bound, s
+}
+
+// run is the result of a call of the tool: that the widget is shown, or why its input, checked
+// against s, was refused, in which case nothing is shown.
+func run(t tool, s *schema.Schema) func(context.Context, json.RawMessage) (string, bool) {
 	return func(_ context.Context, input json.RawMessage) (string, bool) {
-		if err := CheckInput(t.name, input); err != nil {
+		if err := s.Check(input); err != nil {
 			return "Nothing is shown: " + err.Error() + ".", true
 		}
 		return t.shown, false
 	}
 }
 
-// CheckInput says how the input of a call of the tool does not meet its schema; a tool that is
-// not one of these is refused too.
+// CheckInput says how the input of a call of the tool does not meet its schema of schemas/, by
+// which the journal is read; a tool that is not one of these is refused too.
 func CheckInput(name string, input json.RawMessage) error {
 	s, ok := schemas[name]
 	if !ok {

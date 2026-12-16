@@ -36,7 +36,13 @@ export const TOPICS = [
 ];
 export const CHOSEN = [3, 3, 3, 2, 1, 1];
 
-/** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
+/**
+ * The one kit the comparison names (DECISIONS.md, entry 41): the board Kit.dc.html draws its page, and
+ * the card of the course's goal on Main.dc.html names it, by its name.
+ */
+export const DRAWN_KIT = 'go';
+
+/** The draft of the goal, as the mockup's card of the course's goal has it, its kit by its id. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
     why: 'Уверенно писать конкурентный код на Go',
@@ -46,6 +52,7 @@ export const GOAL = {
         'Нахожу гонку, дедлок и утечку горутин в чужом коде',
         'Объясняю модель памяти Go и работу планировщика',
     ],
+    kit: DRAWN_KIT,
 };
 
 /** The ready replies over the field of the mockup. */

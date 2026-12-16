@@ -2,8 +2,9 @@
 // (DECISIONS.md, entries 29 and 32). A schema is written once and given to the model as it is; the
 // input of a call is checked against the same schema, so the two cannot differ. It reads the few
 // keywords the schemas of gradus's tools use — an object closed to properties it does not name, a
-// list, a string and a boolean, with their bounds — and a keyword not known here fails the reading
-// of the schema: it would be given to the model and not checked.
+// list, a string and a boolean, with their bounds, and a string of one of a few values — and a
+// keyword not known here fails the reading of the schema: it would be given to the model and not
+// checked.
 package schema
 
 import (
@@ -31,6 +32,7 @@ type Schema struct {
 	UniqueItems bool               `json:"uniqueItems"`
 	MaxLength   *int               `json:"maxLength"`
 	Pattern     string             `json:"pattern"`
+	Enum        []string           `json:"enum"`
 }
 
 // Parse reads a schema, refusing a keyword it does not know, a type it does not check, and an
@@ -49,6 +51,9 @@ func Parse(raw []byte) (*Schema, error) {
 }
 
 func (s *Schema) compile(at string) error {
+	if s.Enum != nil && s.Type != "string" {
+		return fmt.Errorf("%s: only a string is checked against an enum", where(at))
+	}
 	switch s.Type {
 	case "object":
 		if s.Additional == nil || *s.Additional {
@@ -75,6 +80,9 @@ func (s *Schema) compile(at string) error {
 	case "string":
 		if s.Pattern != "" && s.Pattern != notBlank {
 			return fmt.Errorf("%s: the pattern %q is not checked, only %q", where(at), s.Pattern, notBlank)
+		}
+		if s.Enum != nil && len(s.Enum) == 0 {
+			return fmt.Errorf("%s: an enum names no value", where(at))
 		}
 	case "boolean":
 	default:
@@ -164,6 +172,9 @@ func (s *Schema) check(value any, at string) error {
 		}
 		if s.Pattern == notBlank && strings.IndexFunc(text, func(r rune) bool { return !blank(r) }) < 0 {
 			return fmt.Errorf("%s is blank", where(at))
+		}
+		if s.Enum != nil && !slices.Contains(s.Enum, text) {
+			return fmt.Errorf("%s is %q, not one of %s", where(at), text, strings.Join(s.Enum, ", "))
 		}
 	case "boolean":
 		if _, ok := value.(bool); !ok {

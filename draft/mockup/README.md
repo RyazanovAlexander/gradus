@@ -345,8 +345,11 @@ Over the field are two ready replies: «Хватит вопросов, дава�
 In gradus the widgets are primitives the model fills in, the ready replies
 among them, and the model's turn is what offers them: entry 29 of
 [docs/DECISIONS.md](../../docs/DECISIONS.md). The line «Набор» of «Цель
-курса» is not drawn while there are no kits; since entry 41 the goal names
-its kit, and the line is to be drawn, by the kit's name.
+курса» names the course's kit by its name (entry 41), as the board draws it
+since 2026-12-16: «Go», where it said «Go: инструменты языка и IDE в
+браузере» before, a line no file of the kit holds; its `$preview` grew by
+the line, to 1440 × 1382. A draft written before the kits names none, and
+has no such line.
 
 The tutor's words are drawn by their Markdown since 2026-12-13 (entry 24):
 bold, italics, code on its own ground in JetBrains Mono, blocks of code on
@@ -1372,6 +1375,10 @@ entry 7 holds.
      «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
      tiles from the kits' files, and the page of a kit shows the kit's own
      description of its environment. Kits the learner writes are deferred.
+   - Built on 2026-12-16: the field `kit` of `draft_goal`, the list of the
+     kits in the prompt before the goal, the line «Набор» of «Цель курса»
+     by the kit's name, and the course's kit — its part of the prompt and
+     its commands — from the goal confirmed last.
 9. **The IDE in the browser.** Decided on 2026-12-08, entry 31 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md): none. The learner writes in
    their own editor; the iframe of entry 24 is gone.

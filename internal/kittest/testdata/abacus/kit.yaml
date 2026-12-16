@@ -12,3 +12,5 @@ description:
   ru: >-
     Набор, который есть только у тестов gradus. Его команды считают костяшки и проверяют сумму.
     Своего образа у него нет.
+tutor: >-
+  Courses on mental arithmetic on an abacus. A sum is checked by counting its beads.

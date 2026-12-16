@@ -59,8 +59,11 @@ the package `kits` embeds and reads strictly, gradus knowing a kit only by
 that contract: `kit.yaml` describes it for «Наборы», in both languages,
 `kit.svg` is the picture of its tile, `prompt.md` the subject's part of the
 prompt, and `teacher.yaml` lists what the model may run; one kit is built
-today, `kits/go/`, which every course takes until a course records its own,
-and `internal/kittest` gives the tests a kit of their own. Entry 41 adds to
+today, `kits/go/`, and `internal/kittest` gives the tests a kit of their
+own. The model chooses a course's kit in `draft_goal`, from the list of the
+kits its prompt holds before the goal, and the course takes the prompt and
+the commands of the kit of the goal confirmed last; a course whose goal
+names no kit is told so, and has no `run` until it has one. Entry 41 adds to
 the folder an image wholly the kit's and an example, which the tasks of
 `RUN.md` bring.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`

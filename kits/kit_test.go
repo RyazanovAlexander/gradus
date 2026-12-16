@@ -58,9 +58,11 @@ func TestReadPicture(t *testing.T) {
 }
 
 func TestReadKit(t *testing.T) {
-	const p, d = "purpose:\n  en: p\n  ru: п\n", "description:\n  en: d\n  ru: о\n"
+	const p, o = "purpose:\n  en: p\n  ru: п\n", "description:\n  en: d\n  ru: о\n"
+	const d = o + "tutor: t\n"
 	good := "id: go-2\nname: Go\npurpose:\n  en: The Go language.\n  ru: Язык Go.\n" +
-		"description:\n  en: >-\n    One sentence.\n    And a second.\n  ru: >-\n    Одно предложение.\n    И второе.\n"
+		"description:\n  en: >-\n    One sentence.\n    And a second.\n  ru: >-\n    Одно предложение.\n    И второе.\n" +
+		"tutor: >-\n    Courses on Go.\n    The container has no network.\n"
 	kit, err := ReadKit([]byte(good))
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +72,7 @@ func TestReadKit(t *testing.T) {
 		Name:        "Go",
 		Purpose:     language.Words{En: "The Go language.", Ru: "Язык Go."},
 		Description: language.Words{En: "One sentence. And a second.", Ru: "Одно предложение. И второе."},
+		Tutor:       "Courses on Go. The container has no network.",
 	}
 	if !reflect.DeepEqual(kit, want) {
 		t.Errorf("the kit is %+v, want %+v", kit, want)
@@ -83,6 +86,8 @@ func TestReadKit(t *testing.T) {
 		"a purpose of one string":  {"id: go\nname: Go\npurpose: p\n" + d, "cannot unmarshal"},
 		"a purpose in German":      {"id: go\nname: Go\npurpose:\n  en: p\n  ru: п\n  de: p\n" + d, "field de not found"},
 		"no description":           {"id: go\nname: Go\n" + p, "description.en is missing or empty"},
+		"no tutor":                 {"id: go\nname: Go\n" + p + o, "tutor is missing or empty"},
+		"a blank tutor":            {"id: go\nname: Go\n" + p + o + "tutor: ' '\n", "tutor is missing or empty"},
 		"no description in Russian": {
 			"id: go\nname: Go\n" + p + "description:\n  en: d\n", "description.ru is missing or empty",
 		},
@@ -91,6 +96,7 @@ func TestReadKit(t *testing.T) {
 		"id with a hyphen first": {"id: -go\nname: Go\n" + p + d, "a letter first"},
 		"id of Cyrillic":         {"id: го\nname: Go\n" + p + d, "lowercase Latin letters"},
 		"id with a slash":        {"id: go/x\nname: Go\n" + p + d, "lowercase Latin letters"},
+		"id of 65 characters":    {"id: " + strings.Repeat("a", 65) + "\nname: Go\n" + p + d, "64 at most"},
 		"name of two lines":      {"id: go\nname: \"Go\\nGo\"\n" + p + d, "name is more than one line"},
 		"purpose of two lines":   {"id: go\nname: Go\npurpose:\n  en: p\n  ru: |\n    п\n    р\n" + d, "purpose is more than one line"},
 		"a list for a name":      {"id: go\nname: [Go]\n" + p + d, "cannot unmarshal"},

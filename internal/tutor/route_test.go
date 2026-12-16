@@ -13,6 +13,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -128,17 +129,18 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	waitEnded(t, tu, id, 17)
 
 	requests := s.Requests()
-	chat := toolNames(widget.Tools())
-	// Before the goal is confirmed: the chat's tools, the teacher's prompt alone, the learner's turn
-	// last.
-	if first := requests[0]; !slices.Equal(toolNames(first.Tools), chat) || first.System != teacher.Prompt ||
+	chat := toolNames(widget.Tools([]string{kittest.ID}))
+	// Before the goal is confirmed: the chat's tools, the teacher's prompt with the list of the kits,
+	// the learner's turn last.
+	if first := requests[0]; !slices.Equal(toolNames(first.Tools), chat) || first.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) ||
 		first.Turns[len(first.Turns)-1].By != provider.Learner {
 		t.Errorf("the first call was given %v, %q, %+v", toolNames(first.Tools), first.System, first.Turns)
 	}
-	// Once it is: change_route too, the teacher's part for the route and the subject's, and the
-	// route as it stands after the conversation, gradus's.
+	// Once it is: change_route too, the teacher's part for the route and the subject's, that of the
+	// kit the goal names, the kit of the tests, and the route as it stands after the conversation,
+	// gradus's.
 	building := requests[1]
-	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+kits.Only().Prompt {
+	if !slices.Equal(toolNames(building.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || building.System != teacher.Prompt+"\n\n"+teacher.Route+"\n\n"+abacus(t).Prompt {
 		t.Errorf("the call on the goal confirmed was given %v, %q", toolNames(building.Tools), building.System)
 	}
 	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open."+noFinish {
@@ -185,7 +187,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	add(journal.Gradus, TypeCallEnded, CallEnded{Call: call, Outcome: OutcomeAnswered})
 	add(journal.Learner, course.TypeMessage, course.Message{Text: "Дальше"})
 
-	req, err := request("/course", toolset.Execution{}, all, "system", at)
+	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), all, "system", at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +205,19 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	}
 }
 
+// kitSaid is what gradus says of the course's kit, the kit of the tests, at the end of its turn.
+const kitSaid = "\n\nThe course's kit, which the goal confirmed last names, is \"abacus\", Abacus."
+
 // noFinish is how gradus's turn ends on a course whose goal, the draft t3, has no finish yet (entry
-// 34).
-const noFinish = "\n\nThe goal confirmed last, t3, has no finish confirmed yet."
+// 34), and names the kit of the tests.
+const noFinish = "\n\nThe goal confirmed last, t3, has no finish confirmed yet." + kitSaid
+
+// abacus is the kit of the tests, which the goals of these tests name.
+func abacus(t *testing.T) kits.Kit {
+	t.Helper()
+	kit, ok := kits.Find(kittest.Kits(t), kittest.ID)
+	if !ok {
+		t.Fatal("no kit of the tests")
+	}
+	return kit
+}

@@ -136,3 +136,29 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		}
 	}
 }
+
+// The tutor is told the kits, each by its id, its name and its own words for the tutor, so that it
+// chooses the course's kit by its id; a kit is found by that id.
+func TestTheKitsAreSaidToTheTutorAndFoundByTheirIDs(t *testing.T) {
+	all := kittest.Kits(t)
+	ids := kits.IDs(all)
+	if !slices.Contains(ids, kittest.ID) || len(ids) != len(all) || !slices.IsSorted(ids) {
+		t.Fatalf("the ids are %v", ids)
+	}
+	said := kits.Say(all)
+	for _, kit := range all {
+		if !strings.Contains(said, "- `"+kit.ID+"`, "+kit.Name+". "+kit.Tutor) {
+			t.Errorf("the kits are said as %q, without %s", said, kit.ID)
+		}
+		found, ok := kits.Find(all, kit.ID)
+		if !ok || found.ID != kit.ID || found.Prompt != kit.Prompt {
+			t.Errorf("the kit %s is found as %+v, %v", kit.ID, found.ID, ok)
+		}
+	}
+	if !strings.Contains(said, "names the course's kit by its id, as `kit`") {
+		t.Errorf("the kits are said as %q", said)
+	}
+	if _, ok := kits.Find(all, "none"); ok {
+		t.Error("a kit of no id is found")
+	}
+}

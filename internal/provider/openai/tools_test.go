@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -57,7 +58,7 @@ func read(t *testing.T, body json.RawMessage) sent {
 
 func toolsRequest() provider.Request {
 	r := request
-	r.Tools = widget.Tools()
+	r.Tools = widget.Tools([]string{kittest.ID})
 	return r
 }
 
@@ -93,7 +94,7 @@ func TestTheModelCallsToolsAndIsGivenTheirResults(t *testing.T) {
 	}
 
 	first := read(t, (*bodies)[0])
-	if len(first.Tools) != len(widget.Tools()) {
+	if len(first.Tools) != len(widget.Tools([]string{kittest.ID})) {
 		t.Fatalf("the tools sent are %v", first.Tools)
 	}
 	tool := first.Tools[0]

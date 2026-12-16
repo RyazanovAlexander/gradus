@@ -158,6 +158,7 @@ export const en = {
         subject: 'Subject',
         why: 'Why',
         term: 'Term and time',
+        kit: 'Kit',
         goalFinish: 'Finish: what you will be able to do',
         confirmGoal: 'Confirm and build the route',
         amend: 'Change',

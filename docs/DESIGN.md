@@ -445,8 +445,11 @@ The agent loop is the only place where the model runs.
   `/api/environment`. **Built today**: the package `kits` reads the
   folders of `kits/`, each by `kit.yaml`, `kit.svg`, `prompt.md` and
   `teacher.yaml`, and the tests add a kit of their own; one kit,
-  `kits/go/`, which every course takes until a course records its own; its
-  image not yet in its folder but in `internal/image/files/` — code-server,
+  `kits/go/`; the course's kit chosen in the draft of the goal, from the
+  list of the kits by their `tutor` in the prompt before the goal, its
+  `prompt.md` and its commands the course's from the goal confirmed last,
+  and a course whose goal names no kit told so, with no `run` until it has
+  one; its image not yet in its folder but in `internal/image/files/` — code-server,
   Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —,
   under one tag and one volume of the cache by the learner's uid, and its
   page's diagram of the image's layers drawn by gradus from the marks of

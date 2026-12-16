@@ -112,9 +112,10 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 // limits of a call of entry 27 —, not by a line of the prompt.
 func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route}
+	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "the list of the kits": kits.Say(kits.Builtin)}
 	for _, kit := range kits.Builtin {
 		texts["kits/"+kit.ID+"/prompt.md"] = kit.Prompt
+		texts["kits/"+kit.ID+"/kit.yaml, tutor"] = kit.Tutor
 	}
 	for name, text := range texts {
 		for _, found := range prohibition.FindAllString(strings.Join(strings.Fields(text), " "), -1) {

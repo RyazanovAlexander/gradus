@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -20,7 +21,7 @@ func TestThePromptIsNotBlank(t *testing.T) {
 // prompt does not say what it is for.
 func TestThePromptNamesTheChatsTools(t *testing.T) {
 	tools := map[string]bool{}
-	for _, tool := range widget.Tools() {
+	for _, tool := range widget.Tools([]string{kittest.ID}) {
 		tools[tool.Name] = true
 	}
 	named := map[string]bool{}

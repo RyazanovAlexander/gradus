@@ -14,7 +14,8 @@ export type ScaleInput = { title: string; steps: string[]; topics: string[] };
 export type ChoiceInput = { title: string; options: string[]; multiple: boolean };
 export type TextInput = { title: string };
 export type RepliesInput = { replies: string[] };
-export type GoalInput = { subject: string; why: string; term: string; finish: string[] };
+/** A draft of the goal; its kit, by its id (DECISIONS.md, entry 41), absent from a draft written before the kits. */
+export type GoalInput = { subject: string; why: string; term: string; finish: string[]; kit?: string };
 export type LessonInput = { node: string; title: string; dir: string; theory: string; task: string; steps?: string[] };
 export type FinishInput = { summary: string };
 /** The page of a lesson, show_page (DECISIONS.md, entry 24): its title; its HTML is gradus's to serve, not the page's to keep. */
@@ -106,14 +107,21 @@ export function widgetOf(name: unknown, input: unknown): Widget | null {
                 ? { name, input: { replies: input.replies } }
                 : null;
         case 'draft_goal':
-            return keys(input, ['subject', 'why', 'term', 'finish']) &&
+            return keys(input, ['subject', 'why', 'term', 'finish'], ['kit']) &&
                 isText(input.subject, 200) &&
                 isText(input.why, 500) &&
                 isText(input.term, 300) &&
-                isTexts(input.finish, 1, 7, 300)
+                isTexts(input.finish, 1, 7, 300) &&
+                (input.kit === undefined || isText(input.kit, 64))
                 ? {
                       name,
-                      input: { subject: input.subject, why: input.why, term: input.term, finish: input.finish },
+                      input: {
+                          subject: input.subject,
+                          why: input.why,
+                          term: input.term,
+                          finish: input.finish,
+                          ...(input.kit === undefined ? {} : { kit: input.kit }),
+                      },
                   }
                 : null;
         case 'start_lesson':

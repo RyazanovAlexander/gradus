@@ -33,6 +33,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -82,8 +83,10 @@ type Tutor struct {
 	store    *course.Store
 	provider provider.Provider
 	system   string
-	now      func() time.Time
-	logf     func(format string, args ...any)
+	// kits are the kits a course may take, those of the binary (DECISIONS.md, entry 41).
+	kits []kits.Kit
+	now  func() time.Time
+	logf func(format string, args ...any)
 	// execution is how run reaches the course's container: in gradus itself, and through gradus's
 	// own address from gradus mcp. With neither, run is refused.
 	execution toolset.Execution
@@ -113,18 +116,45 @@ type room struct {
 	deleted bool
 }
 
-// New is the tutor of the courses of the store, calling the model through the provider. Its calls
-// run in ctx, and end once it is done.
-func New(ctx context.Context, store *course.Store, p provider.Provider) *Tutor {
+// New is the tutor of the courses of the store, calling the model through the provider; a course
+// takes one of the kits, all, those of the binary, as its goal names it. Its calls run in ctx, and
+// end once it is done.
+func New(ctx context.Context, store *course.Store, p provider.Provider, all []kits.Kit) *Tutor {
 	return &Tutor{
 		ctx:      ctx,
 		store:    store,
 		provider: p,
 		system:   teacher.Prompt,
+		kits:     all,
 		now:      time.Now,
 		logf:     log.Printf,
 		rooms:    map[string]*room{},
 	}
+}
+
+// Kits are the kits a course may take, those of the binary, in the order of their ids.
+func (t *Tutor) Kits() []kits.Kit {
+	return t.kits
+}
+
+// Kit is the kit of the course with the id, the one its goal confirmed last names (DECISIONS.md,
+// entry 41), and whether it has one: none before its goal is confirmed, nor while that goal names
+// no kit, or one of no kit of the binary.
+func (t *Tutor) Kit(id string) (kits.Kit, bool, error) {
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return kits.Kit{}, false, err
+	}
+	widgets, err := widget.Read(entries)
+	if err != nil {
+		return kits.Kit{}, false, err
+	}
+	name, ok := widgets.Kit()
+	if !ok {
+		return kits.Kit{}, false, nil
+	}
+	kit, ok := kits.Find(t.kits, name)
+	return kit, ok, nil
 }
 
 // Execute gives run, a tool of the tutor's calls, its way to the course's container: gradus's
@@ -510,7 +540,7 @@ func (c *running) do() error {
 		return err
 	}
 	folder := t.store.Folder(c.id)
-	req, err := request(folder, t.execution, entries, t.system, t.now())
+	req, err := request(folder, t.execution, t.kits, entries, t.system, t.now())
 	if err != nil {
 		return err
 	}

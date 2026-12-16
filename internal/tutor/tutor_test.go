@@ -14,8 +14,10 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -52,7 +54,7 @@ func (l *logs) String() string {
 func newTutor(t *testing.T, p provider.Provider) (*Tutor, context.CancelFunc, *logs) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p)
+	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p, kittest.Kits(t))
 	l := &logs{}
 	tu.logf = l.printf
 	t.Cleanup(func() {
@@ -159,7 +161,7 @@ func TestACourseCreatedCallsTheModelOnItsRequest(t *testing.T) {
 		t.Fatalf("the model was called %d times", len(requests))
 	}
 	req := requests[0]
-	if req.System != teacher.Prompt || req.System == "" || req.Now.IsZero() {
+	if req.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) || req.Now.IsZero() {
 		t.Errorf("the request is %+v", req)
 	}
 	if len(req.Turns) != 1 || req.Turns[0].By != provider.Learner || req.Turns[0].Text != "Конкурентность в Go" ||
@@ -696,7 +698,7 @@ func TestAMessageOfTheModelThatIsNotWrittenFailsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, losing{path: path})
+	tu := New(t.Context(), store, losing{path: path}, kittest.Kits(t))
 	l := &logs{}
 	tu.logf = l.printf
 	// Watched before the call: while the call has its journal away, the course is not there.
@@ -729,7 +731,7 @@ func TestTheEndOfACallThatIsNotWrittenIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})})
+	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})}, kittest.Kits(t))
 	l := &logs{}
 	tu.logf = l.printf
 	if _, err := tu.Send(created.ID, "Go"); err != nil {

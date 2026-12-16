@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -178,7 +179,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "tools.jsonl"))
 	req := request()
-	req.Tools = widget.Tools()
+	req.Tools = widget.Tools([]string{kittest.ID})
 	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	events, err := call(newEngine(binary), context.Background(), req)
 	if err != nil {
@@ -197,7 +198,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 func TestARequestCodexCannotTakeStartsNothing(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "answer.jsonl"))
 	withTools := request()
-	withTools.Tools = widget.Tools()
+	withTools.Tools = widget.Tools([]string{kittest.ID})
 	courseNotUTF8 := withTools
 	courseNotUTF8.Server = []string{"-course", "/home/a/gr\xffdus", "-call", "7"}
 	for name, c := range map[string]struct {

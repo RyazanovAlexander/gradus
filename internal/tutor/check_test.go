@@ -165,7 +165,7 @@ var runID = regexp.MustCompile(`^Run (run-[0-9a-f]{16}): `)
 // the race detector and gives the verdict passed on that run, by its id.
 func verdictOnTheRun(t *testing.T, passed bool) *fake.Provider {
 	return &fake.Provider{
-		Events: []provider.Event{use(workspace.RunName, `{"command":["go","test","-race","-count=1","."],"dir":"01-race"}`)},
+		Events: []provider.Event{use(workspace.RunName, `{"command":["abacus","check","-strict","."],"dir":"01-race"}`)},
 		After: func(results []provider.ToolResult) []provider.Event {
 			m := runID.FindStringSubmatch(results[0].Text)
 			if m == nil {

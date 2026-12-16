@@ -13,6 +13,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -105,7 +106,7 @@ func (c *longCourse) run(name string, output string) string {
 
 func (c *longCourse) draft(subject string) int64 {
 	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Писать конкурентный код", "term": "Три месяца",
-		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}}, "The draft is shown.")
+		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}, "kit": kittest.ID}, "The draft is shown.")
 }
 
 func (c *longCourse) change(reason string, add []string, remove []string) {
@@ -269,7 +270,7 @@ func contextSize(t *testing.T, req provider.Request, entries []journal.Entry) (s
 
 func longRequest(t *testing.T, entries []journal.Entry) provider.Request {
 	t.Helper()
-	req, err := request("/course", toolset.Execution{}, entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 			t.Errorf("the current lesson has no %q", want)
 		}
 	}
-	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.\n\nThe goal confirmed last, t10, has no finish confirmed yet.") {
+	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.\n\nThe goal confirmed last, t10, has no finish confirmed yet."+kitSaid) {
 		t.Errorf("the route's turn is %q", last.Text)
 	}
 	// The three before it shortened: their raw evidence left out, a mark in its place; the tutor's

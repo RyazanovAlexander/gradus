@@ -43,6 +43,7 @@ import {
     ANSWERS,
     CHOSEN,
     DESIGN,
+    DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
     GOAL,
@@ -210,9 +211,8 @@ async function converse(page, url) {
  * message; the tutor's words, its draft of the goal and its ready replies.
  *
  * Its departures, each seen in the conversation: a scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup leaves
- * out: a step adds it to the mockup, since no style adds a text. The line of the kit on the card of
- * the course's goal is not drawn while there are no kits (entry 29). The course's name is the
- * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
+ * out: a step adds it to the mockup, since no style adds a text. The course's name is the subject
+ * of its goal's draft (entry 28), which says more than the mockup's name: a step. The
  * conversation fits the mockup's window, as gradus draws it. The button that
  * sends is muted while the field is empty, as the one that starts the course is. The menu of the
  * course's actions ends the header (entry 37): a step.
@@ -220,7 +220,7 @@ async function converse(page, url) {
 export const CHAT = {
     name: 'the chat',
     mockup: 'Main.dc.html',
-    viewport: { width: 1440, height: 1340 },
+    viewport: { width: 1440, height: 1382 },
     // The mockup's title, or gradus's once the conversation is all there and the field open.
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
@@ -258,11 +258,6 @@ export const CHAT = {
                     }, answer);
             },
             arg: ANSWER_TO_SCALE,
-        },
-        {
-            name: 'the line «Набор» of «Цель курса» not drawn',
-            seen: 'the conversation',
-            css: 'section[aria-label="Цель курса"] > div:nth-child(2) > div:first-child > div:nth-child(4) { display: none !important; }',
         },
         {
             name: 'the subject of the goal as the course’s name',
@@ -1464,7 +1459,7 @@ FINISH_LIST.departures = [
 
 /** The page of the kits of the gradus at `url`, and the page of its kit «Go». */
 const kits = (url) => new URL('kits', url).href;
-const kitGo = (url) => new URL('kits/go', url).href;
+const kitGo = (url) => new URL(`kits/${DRAWN_KIT}`, url).href;
 
 /** Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. */
 const picturesDrawn = async (page) => {

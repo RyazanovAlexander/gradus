@@ -21,6 +21,11 @@ describe('widgetOf', () => {
             input: { replies: ['Да'] },
         });
         expect(widgetOf('draft_goal', goal)).toEqual({ name: 'draft_goal', input: goal });
+        // The kit of the course, by its id (DECISIONS.md, entry 41); a draft written before the kits names none.
+        expect(widgetOf('draft_goal', { ...goal, kit: 'abacus' })).toEqual({
+            name: 'draft_goal',
+            input: { ...goal, kit: 'abacus' },
+        });
         expect(widgetOf('start_lesson', lesson)).toEqual({ name: 'start_lesson', input: lesson });
         // A theory of 32768 characters, room for pictures of SVG beside its words.
         const long = { ...lesson, theory: 'x'.repeat(32768) };
@@ -51,6 +56,9 @@ describe('widgetOf', () => {
             ['offer_replies', { replies: ['x'.repeat(121)] }],
             ['draft_goal', { ...goal, finish: [] }],
             ['draft_goal', { ...goal, why: 5 }],
+            ['draft_goal', { ...goal, kit: ' ' }],
+            ['draft_goal', { ...goal, kit: 'x'.repeat(65) }],
+            ['draft_goal', { ...goal, kit: 1 }],
             ['start_lesson', { ...lesson, node: 'x'.repeat(41) }],
             ['start_lesson', { ...lesson, title: 'x'.repeat(121) }],
             ['start_lesson', { ...lesson, dir: 'x'.repeat(201) }],

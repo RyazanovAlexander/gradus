@@ -16,6 +16,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -29,6 +30,9 @@ import (
 // it: the folder and the call gradus gives the server.
 func newCourse(t *testing.T, confirmed bool) (string, int64) {
 	t.Helper()
+	saved := builtin
+	t.Cleanup(func() { builtin = saved })
+	builtin = kittest.Kits(t)
 	store := course.NewStore(t.TempDir())
 	created, err := store.Create("Go")
 	if err != nil {
@@ -43,7 +47,7 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 		return entry.Seq
 	}
 	call := add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: 1, Provider: "fake"})
-	goal := `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
+	goal := `{"subject":"Устный счёт","why":"Считать в уме","term":"Месяц","finish":["Складываю на счётах"],"kit":"` + kittest.ID + `"}`
 	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: widget.Goal, Input: json.RawMessage(goal)})
 	add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: "shown"})
 	add(journal.Gradus, tutor.TypeCallEnded, tutor.CallEnded{Call: call, Outcome: tutor.OutcomeAnswered})
@@ -160,7 +164,7 @@ func (s *session) end() {
 
 func chat() []string {
 	var names []string
-	for _, tool := range widget.Tools() {
+	for _, tool := range widget.Tools([]string{kittest.ID}) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)

@@ -56,36 +56,33 @@ type kitCommand struct {
 // test can give a Dockerfile that has none.
 var layeredSteps = image.LayeredSteps
 
-// registry are the kits the server gives, those of the binary (DECISIONS.md, entry 41); a
-// variable, so that a test can give the kit of its own beside them.
-var registry = kits.Builtin
-
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
 // of: their tiles, a kit by its id — their words in the language of the interface, lang — and the
 // picture of its tile, an SVG file of the kit's own, 404 for a kit that is not there; and the
 // pages of the interface that show them, the page of the kits at /kits and the page of a kit at
-// /kits/{id}, 404 for a kit that is not there, as for a course.
-func routeKits(mux *http.ServeMux, page page, lang func() string) {
+// /kits/{id}, 404 for a kit that is not there, as for a course. The kits are the tutor's, those a
+// course may take (DECISIONS.md, entry 41).
+func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string) {
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
 	})
 	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, found := kitOf(r.PathValue("id")); !found {
+		if _, found := kits.Find(all, r.PathValue("id")); !found {
 			http.NotFound(w, r)
 			return
 		}
 		page(w, r)
 	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
-		tiles := make([]kitTile, 0, len(registry))
-		for _, kit := range registry {
+		tiles := make([]kitTile, 0, len(all))
+		for _, kit := range all {
 			tiles = append(tiles, tileOf(kit, lang()))
 		}
 		writeJSON(w, http.StatusOK, tiles)
 	})
 	mux.HandleFunc("GET /api/kits/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kitOf(id)
+		kit, found := kits.Find(all, id)
 		if !found {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
@@ -94,7 +91,7 @@ func routeKits(mux *http.ServeMux, page page, lang func() string) {
 	})
 	mux.HandleFunc("GET /api/kits/{id}/picture", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kitOf(id)
+		kit, found := kits.Find(all, id)
 		if !found {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
@@ -102,16 +99,6 @@ func routeKits(mux *http.ServeMux, page page, lang func() string) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write(kit.Picture)
 	})
-}
-
-// kitOf is the kit built into the binary with the id, if there is one.
-func kitOf(id string) (kits.Kit, bool) {
-	for _, kit := range registry {
-		if kit.ID == id {
-			return kit, true
-		}
-	}
-	return kits.Kit{}, false
 }
 
 // serveKit writes the page of the kit in the language of the interface, or 500 if the Dockerfile in

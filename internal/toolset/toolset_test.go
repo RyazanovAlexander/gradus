@@ -19,6 +19,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -28,11 +29,18 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-const goal = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
+// goal is the draft of the goal of the tests' course, which names the kit of the tests.
+const goal = `{"subject":"Устный счёт","why":"Считать в уме","term":"Месяц","finish":["Складываю на счётах"],"kit":"` + kittest.ID + `"}`
 
 // newCourse is a course whose journal holds a draft of the goal, shown, and, if confirmed, the
 // draft confirmed and the start of the call that builds the route.
 func newCourse(t *testing.T, confirmed bool) (store *course.Store, id string, call int64) {
+	t.Helper()
+	return courseOf(t, goal, confirmed)
+}
+
+// courseOf is newCourse with the draft of the goal given.
+func courseOf(t *testing.T, draft string, confirmed bool) (store *course.Store, id string, call int64) {
 	t.Helper()
 	store = course.NewStore(t.TempDir())
 	created, err := store.Create("Go")
@@ -47,7 +55,7 @@ func newCourse(t *testing.T, confirmed bool) (store *course.Store, id string, ca
 		return entry.Seq
 	}
 	started := add(journal.Gradus, "call.started", map[string]any{"cause": 1, "provider": "fake"})
-	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: started, Name: widget.Goal, Input: json.RawMessage(goal)})
+	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: started, Name: widget.Goal, Input: json.RawMessage(draft)})
 	add(journal.Gradus, widget.TypeResult, widget.Result{Call: started, Tool: tool, Text: "shown"})
 	add(journal.Gradus, "call.ended", map[string]any{"call": started, "outcome": "answered"})
 	if !confirmed {
@@ -66,13 +74,13 @@ func names(tools []provider.Tool) []string {
 }
 
 func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
-	chat := names(widget.Tools())
+	chat := names(widget.Tools([]string{kittest.ID}))
 	store, id, _ := newCourse(t, false)
 	entries, err := store.Entries(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := For(store.Folder(id), Execution{}, entries)
+	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
 	if err != nil || !slices.Equal(names(set.Tools), chat) || set.Route != nil {
 		t.Errorf("For before the goal is confirmed = %v, %v, %v", names(set.Tools), set.Route, err)
 	}
@@ -82,7 +90,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err = For(store.Folder(id), Execution{}, entries)
+	set, err = For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
 	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
 	}
@@ -103,7 +111,7 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), started.Seq, Execution{})
+	tools, err := Load(store.Folder(id), started.Seq, Execution{}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,19 +143,19 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), call, Execution{})
-	if err != nil || len(tools) != len(widget.Tools())+8 {
+	tools, err := Load(store.Folder(id), call, Execution{}, kittest.Kits(t))
+	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+8 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
-	tools, err = Load(store.Folder(id), call-2, Execution{})
-	if err != nil || len(tools) != len(widget.Tools()) {
+	tools, err = Load(store.Folder(id), call-2, Execution{}, kittest.Kits(t))
+	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID})) {
 		t.Errorf("Load before the confirmation = %v, %v", names(tools), err)
 	}
-	if _, err := Load(store.Folder(id), call+1, Execution{}); err == nil {
+	if _, err := Load(store.Folder(id), call+1, Execution{}, kittest.Kits(t)); err == nil {
 		t.Error("Load of a call past the journal's end")
 	}
-	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1, Execution{}); err == nil {
+	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1, Execution{}, kittest.Kits(t)); err == nil {
 		t.Error("Load of no course")
 	}
 }
@@ -159,7 +167,7 @@ func TestForFailsOnAJournalItCannotTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries[3].Data = json.RawMessage(`{"tool":99}`)
-	if _, err := For(store.Folder(id), Execution{}, entries); err == nil {
+	if _, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries); err == nil {
 		t.Error("For took a result of no call")
 	}
 }
@@ -226,15 +234,15 @@ func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	containers := &fakeContainers{result: container.Result{Code: 1, Output: "FAIL\n"}}
-	tools, err := Load(folder, call, Execution{Containers: containers, Gradus: "http://127.0.0.1:1"})
+	tools, err := Load(folder, call, Execution{Containers: containers, Gradus: "http://127.0.0.1:1"}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`))
-	if failed || !strings.HasSuffix(text, "go vet . exited with code 1. Its output:\nFAIL\n") {
+	text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["abacus","count","."],"dir":"lesson"}`))
+	if failed || !strings.HasSuffix(text, "abacus count . exited with code 1. Its output:\nFAIL\n") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
-	want := fmt.Sprintf("%s %s lesson %v: go vet .", id, course.WorkspacePath(folder), kits.Only().Commands.Limit)
+	want := fmt.Sprintf("%s %s lesson %v: abacus count .", id, course.WorkspacePath(folder), 30*time.Second)
 	if !slices.Equal(containers.ran, []string{want}) {
 		t.Errorf("the containers ran %q, want %q", containers.ran, want)
 	}
@@ -261,17 +269,17 @@ func TestRunInTheMCPServerAsksGradus(t *testing.T) {
 		answer(w, status, body)
 	}))
 	defer gradus.Close()
-	tools, err := Load(folder, call, Execution{Gradus: gradus.URL})
+	tools, err := Load(folder, call, Execution{Gradus: gradus.URL}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	run := func() (string, bool) {
-		return byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","test","-race","."],"dir":"lesson/."}`))
+		return byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["abacus","check","-strict","."],"dir":"lesson/."}`))
 	}
-	if text, failed := run(); failed || !strings.HasSuffix(text, "go test -race . exited with code 0. Its output:\nok\n") {
+	if text, failed := run(); failed || !strings.HasSuffix(text, "abacus check -strict . exited with code 0. Its output:\nok\n") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
-	if want := "POST /api/courses/" + id + `/run application/json {"command":["go","test","-race","."],"dir":"lesson"}`; !slices.Equal(asked, []string{want}) {
+	if want := "POST /api/courses/" + id + `/run application/json {"command":["abacus","check","-strict","."],"dir":"lesson"}`; !slices.Equal(asked, []string{want}) {
 		t.Errorf("gradus was asked %q, want %q", asked, want)
 	}
 	for _, refusal := range []struct {
@@ -293,7 +301,7 @@ func TestRunInTheMCPServerAsksGradus(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Remote(gradus.URL, id)(ctx, "lesson", []string{"go", "vet"}); !errors.Is(err, context.Canceled) {
+	if _, err := Remote(gradus.URL, id)(ctx, "lesson", []string{"abacus", "count"}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a run whose call ended = %v", err)
 	}
 }
@@ -321,7 +329,7 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "lesson", "main.go"), []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(folder, call, Execution{})
+	tools, err := Load(folder, call, Execution{}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +339,7 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	if text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("write_file = %q, %v", text, failed)
 	}
-	if text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["go","vet","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
+	if text, failed := byName(t, tools, workspace.RunName).Run(context.Background(), json.RawMessage(`{"command":["abacus","count","."],"dir":"lesson"}`)); !failed || !strings.Contains(text, "Nothing is run") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
 }
@@ -361,7 +369,7 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	appendCall(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"},{"node":"b","title":"B"}]}`)
 
-	tools, err := Load(folder, started(), Execution{})
+	tools, err := Load(folder, started(), Execution{}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +392,7 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 
 	// The lesson in the journal, before the next call.
 	appendCall(lesson.Name, open)
-	tools, err = Load(folder, started(), Execution{})
+	tools, err = Load(folder, started(), Execution{}, kittest.Kits(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,5 +417,44 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	if text, failed := byName(t, tools, lesson.Name).Run(context.Background(), json.RawMessage(`{"node":"b","title":"T","dir":"one/two","theory":"Т","task":"З"}`)); !failed || !strings.Contains(text, "earlier lesson") {
 		t.Errorf("start_lesson in the folder of the journal's lesson = %q, %v", text, failed)
+	}
+}
+
+// The course's kit is the one its goal names, and run runs its commands, for its limit; a goal
+// that names no kit — confirmed before the kits — or a kit of no gradus leaves the course with
+// no kit and no run (DECISIONS.md, entry 41).
+func TestRunRunsTheCommandsOfTheCoursesKit(t *testing.T) {
+	abacus, ok := kits.Find(kittest.Kits(t), kittest.ID)
+	if !ok {
+		t.Fatal("no kit of the tests")
+	}
+	store, id, call := newCourse(t, true)
+	entries, err := journal.ReadThrough(course.JournalPath(store.Folder(id)), call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
+	if err != nil || set.Kit == nil || set.Kit.ID != kittest.ID {
+		t.Fatalf("the course's kit is %v, %v", set.Kit, err)
+	}
+	if run := byName(t, set.Tools, workspace.RunName); !strings.Contains(run.Description, abacus.Commands.String()) ||
+		!strings.Contains(run.Description, "killed after 30s") {
+		t.Errorf("run is %q", run.Description)
+	}
+	for name, draft := range map[string]string{
+		"no kit":         `{"subject":"S","why":"W","term":"T","finish":["F"]}`,
+		"a kit of none":  `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"slide-rule"}`,
+		"the tests' kit": goal,
+	} {
+		store, id, call := courseOf(t, draft, true)
+		entries, err := journal.ReadThrough(course.JournalPath(store.Folder(id)), call)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The binary's kits alone: the kit of the tests is not among them.
+		set, err := For(store.Folder(id), Execution{}, kits.Builtin, entries)
+		if err != nil || set.Kit != nil || set.Route == nil || slices.Contains(names(set.Tools), workspace.RunName) {
+			t.Errorf("%s: the course's kit is %v, its tools %v, %v", name, set.Kit, names(set.Tools), err)
+		}
 	}
 }

@@ -1,9 +1,10 @@
 // Package kits is gradus's registry of kits (DECISIONS.md, entry 41): each kit is a folder of
 // this one, kits/<id>/, embedded into the binary, and gradus knows a kit only by the contract of
-// its folder, never by its name. A kit's folder holds its description, kit.yaml, and the picture
-// of its tile, kit.svg (entry 36); its part of the teacher's prompt, prompt.md, added after the
-// teacher's part for the route once the goal is confirmed (entry 9); and what the model may run,
-// teacher.yaml (entries 14 and 35). The image of a kit and its example, which entry 41 adds to the
+// its folder, never by its name. A kit's folder holds its description, kit.yaml, with what the
+// tutor is told of it before the goal, when the tutor chooses the course's kit in the draft of
+// the goal, and the picture of its tile, kit.svg (entry 36); its part of the teacher's prompt,
+// prompt.md, added after the teacher's part for the route once the goal is confirmed (entry 9);
+// and what the model may run, teacher.yaml (entries 14 and 35). The image of a kit and its example, which entry 41 adds to the
 // folder, are not in it yet: the tasks of the plan bring them, and until then a folder that holds
 // them fails as one that holds any other file.
 package kits
@@ -32,16 +33,6 @@ var Builtin = func() []Kit {
 //
 //go:embed */*
 var files embed.FS
-
-// Only is the one kit of the binary, which every course takes while a course does not record its
-// kit: a rule of the time before the kit of a course is chosen in its goal (entry 41), which goes
-// with it.
-func Only() Kit {
-	if len(Builtin) != 1 {
-		panic(fmt.Sprintf("the binary has %d kits, and a course does not name its own", len(Builtin)))
-	}
-	return Builtin[0]
-}
 
 // The files of a kit's folder, each required, and no other.
 const (
@@ -126,4 +117,36 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 	}
 	kit.Picture, kit.Prompt, kit.Commands = raw[pictureFile], prompt, commands
 	return kit, nil
+}
+
+// IDs are the ids of the kits ks, in their order: the values the draft of the goal may name.
+func IDs(ks []Kit) []string {
+	ids := make([]string, len(ks))
+	for i, kit := range ks {
+		ids[i] = kit.ID
+	}
+	return ids
+}
+
+// Find is the kit of the id among ks, and whether there is one.
+func Find(ks []Kit, id string) (Kit, bool) {
+	at := slices.IndexFunc(ks, func(kit Kit) bool { return kit.ID == id })
+	if at < 0 {
+		return Kit{}, false
+	}
+	return ks[at], true
+}
+
+// Say is the part of the teacher's prompt that lists the kits ks, each by its id, its name and
+// what the tutor is told of it, so that the tutor can choose the course's kit in the draft of the
+// goal (entry 41). It is facts, as the teacher's prompt is (entry 38).
+func Say(ks []Kit) string {
+	var b strings.Builder
+	b.WriteString("A course works in a kit: the container of its lessons, what you can run there, and a part of " +
+		"this prompt for the kit's subject, given once the goal is confirmed. The draft of the goal names the " +
+		"course's kit by its id, as `kit`. The kits:\n")
+	for _, kit := range ks {
+		fmt.Fprintf(&b, "\n- `%s`, %s. %s", kit.ID, kit.Name, kit.Tutor)
+	}
+	return b.String()
 }

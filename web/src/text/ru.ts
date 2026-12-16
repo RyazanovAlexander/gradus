@@ -169,6 +169,7 @@ export const ru: Text = {
         subject: 'Предмет',
         why: 'Зачем',
         term: 'Срок и время',
+        kit: 'Набор',
         goalFinish: 'Финиш: что вы будете уметь',
         confirmGoal: 'Подтвердить и построить маршрут',
         amend: 'Изменить',
