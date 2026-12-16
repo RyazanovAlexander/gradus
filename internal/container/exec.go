@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The model's commands (entry 35): `run` runs in the course's container, by `docker exec`, which is
@@ -79,6 +80,8 @@ func (e *NotReadyError) Error() string {
 		why += ", and the learner starts it again, not a command"
 	case image.Built:
 		why = "the course's container stopped before the command ran"
+	case NoKit:
+		why = "the course's goal names no kit this gradus has, and so it has no container"
 	default:
 		why = "the course's container is " + e.State.State
 	}
@@ -87,14 +90,14 @@ func (e *NotReadyError) Error() string {
 
 // Exec runs a command of the model, its program first, in the folder dir of the course's
 // workspace — relative to it, with slashes —, in the course's container, for at most limit, and
-// gives how it ended. A container that is not there is started on folder, the course's workspace/,
-// as a page starts it, and waited for until it runs; with no image to start it from, or one that
+// gives how it ended. A container that is not there is started from the image of kit, the course's,
+// on folder, the course's workspace/, as a page starts it, and waited for until it runs; with no image to start it from, or one that
 // crashed — which a command does not start again: the learner does —, the command is refused with
 // a *NotReadyError. A docker exec that never ran the command is an error, not a Result (notRun).
 // The command holds the container as an open page does: it is not stopped while the command runs,
 // and once nothing holds it, it stops after its grace, as a container whose last page went. Once
 // gradus stops, Exec is ErrStopping.
-func (m *Manager) Exec(ctx context.Context, id, folder, dir string, argv []string, limit time.Duration) (Result, error) {
+func (m *Manager) Exec(ctx context.Context, id string, kit kits.Kit, folder, dir string, argv []string, limit time.Duration) (Result, error) {
 	switch {
 	case !courseID.MatchString(id):
 		return Result{}, fmt.Errorf("%q is not the id of a course", id)
@@ -112,7 +115,7 @@ func (m *Manager) Exec(ctx context.Context, id, folder, dir string, argv []strin
 	if state, crashed := m.crashed(id); crashed {
 		return Result{}, &NotReadyError{State: state}
 	}
-	name, err := m.started(ctx, id, folder)
+	name, err := m.started(ctx, id, kit, folder)
 	if err != nil {
 		return Result{}, err
 	}
@@ -121,11 +124,11 @@ func (m *Manager) Exec(ctx context.Context, id, folder, dir string, argv []strin
 
 // started starts the course's container unless it starts or runs, waits until it runs, and gives
 // its name; a container that cannot run is a *NotReadyError.
-func (m *Manager) started(ctx context.Context, id, folder string) (string, error) {
+func (m *Manager) started(ctx context.Context, id string, kit kits.Kit, folder string) (string, error) {
 	// Watched before the start, so that no change after it is missed.
 	changed, unwatch := m.Watch(id)
 	defer unwatch()
-	state, err := m.Start(ctx, id, folder)
+	state, err := m.Start(ctx, id, kit, folder)
 	for {
 		if err != nil {
 			return "", err
@@ -147,7 +150,7 @@ func (m *Manager) started(ctx context.Context, id, folder string) (string, error
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
-		state = m.State(ctx, id)
+		state = m.State(ctx, id, kit)
 	}
 }
 

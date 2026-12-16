@@ -9,6 +9,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // heartbeat is how often a stream with nothing to say writes a comment, so that a connection
@@ -86,7 +87,11 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	}
 	id := r.PathValue("id")
 	defer ide.Hold(id)()
-	ideStates, stopIDE := watchIDE(r.Context(), ide, id, lang)
+	ideStates, stopIDE := watchIDE(r.Context(), ide, id, func() kits.Kit {
+		// A journal that cannot be read is the stream's to say: the IDE is of no kit meanwhile.
+		kit, _ := kitOf(tu, id)
+		return kit
+	}, lang)
 	defer stopIDE()
 	for _, event := range watch.Backlog {
 		if stream.event(event) != nil {

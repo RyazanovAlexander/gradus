@@ -282,7 +282,7 @@ The agent loop is the only place where the model runs.
   the binary at `/kits`, a tile for each, in the order of their ids — its
   picture, its name and what it is for —, the whole tile a link to the kit's
   page at `/kits/{id}`: its description, its environment — whether the
-  image is built on this machine, by `/api/environment` when the page
+  image is built on this machine, by `/api/environment/{id}` when the page
   opens, by the heading, and the kit's own description of its environment,
   from its `image/`: Markdown drawn as the chat draws the tutor's words,
   or HTML in a frame with no script, dressed by the page in the theme and
@@ -445,19 +445,23 @@ The agent loop is the only place where the model runs.
   gives the kits' tiles at `/api/kits`, a tile's picture at
   `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
   and the commands and the limit of `teacher.yaml`; the interface shows
-  them at `/kits` and `/kits/{id}`, with the state of the image from
-  `/api/environment`. **Built today**: the package `kits` reads the
+  them at `/kits` and `/kits/{id}`, with the state of the kit's image from
+  `/api/environment/{id}`. **Built today**: the package `kits` reads the
   folders of `kits/`, each by `kit.yaml`, `kit.svg`, `prompt.md` and
   `teacher.yaml`, and the tests add a kit of their own; one kit,
   `kits/go/`; the course's kit chosen in the draft of the goal, from the
   list of the kits by their `tutor` in the prompt before the goal, its
   `prompt.md` and its commands the course's from the goal confirmed last,
   and a course whose goal names no kit told so, with no `run` until it has
-  one; its image not yet in its folder but in `internal/image/files/` — code-server,
-  Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —,
-  under one tag and one volume of the cache by the learner's uid; the
-  description of its environment, HTML, in its folder's `image/`; the tasks
-  of the plan move the image into its folder.
+  one; its image in its folder's `image/`, wholly the kit's — code-server,
+  Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —, the
+  hosts of its build and the English names of its steps in its `kit.yaml`,
+  built by gradus for the learner's uid under a tag of the kit, with a
+  volume of the cache of the uid and the kit, a course's container from the
+  image of its kit, and a course of no kit with no container and no IDE;
+  the description of its environment, HTML, in its `image/` too. The tasks
+  of the plan bring the kit's container — what its `container` names —,
+  its example and the removal of old images.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows

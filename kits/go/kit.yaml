@@ -1,12 +1,15 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
-# page, and what the tutor is told of it before the goal. Five fields, each required, and no
-# other: id, the kit in its address — lowercase Latin letters, digits and hyphens, a letter
-# first, 64 at most —; name, one line; purpose, one line, and description, a few sentences,
-# each in both languages of the interface, en and ru (entry 24), whose words are the
-# interface's; and tutor, a few sentences in English, as the teacher's prompt is: what courses
-# the kit serves and the facts a goal rests on, so that the tutor can choose it in the draft of
-# the goal. No version and no list of programs or commands: the versions are the names of the
-# steps of the image's Dockerfile, the commands teacher.yaml.
+# page, what the tutor is told of it before the goal, and the card of the build of its image. Five
+# fields required: id, the kit in its address — lowercase Latin letters, digits and hyphens, a
+# letter first, 64 at most —; name, one line; purpose, one line, and description, a few sentences,
+# each in both languages of the interface, en and ru (entry 24), whose words are the interface's;
+# and tutor, a few sentences in English, as the teacher's prompt is: what courses the kit serves
+# and the facts a goal rests on, so that the tutor can choose it in the draft of the goal. Two
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; and steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again. No version and
+# no list of commands: the versions are the image's, the commands teacher.yaml.
 id: go
 name: Go
 purpose:
@@ -27,3 +30,20 @@ tutor: >-
   writes Go in an IDE in the browser, and a solution is checked by running it: its tests, the race
   detector, go vet. The course's container has Go's toolchain and no network, so a task builds
   with the standard library alone: no module of another is downloaded there.
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: Go, ru: Go}
+    hosts: [go.dev, dl.google.com]
+  - what: {en: "gopls, Delve", ru: "gopls, Delve"}
+    hosts: [proxy.golang.org, storage.googleapis.com, sum.golang.org]
+  - what: {en: Go extension, ru: Расширение Go}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+  - what: {en: gcc, ru: gcc}
+    hosts: [snapshot.debian.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  gcc 14.2.0 и libc6-dev 2.41: gcc 14.2.0 and libc6-dev 2.41
+  Расширение Go 0.58.0: Go extension 0.58.0
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user

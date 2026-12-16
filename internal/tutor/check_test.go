@@ -22,6 +22,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // courseContainers are the courses' containers as gradus's tools reach them in the test: a command
@@ -32,7 +33,7 @@ type courseContainers struct {
 	ran []string
 }
 
-func (c *courseContainers) Exec(_ context.Context, id, work, dir string, argv []string, _ time.Duration) (container.Result, error) {
+func (c *courseContainers) Exec(_ context.Context, id string, _ kits.Kit, work, dir string, argv []string, _ time.Duration) (container.Result, error) {
 	c.mu.Lock()
 	c.ran = append(c.ran, id+" "+dir+": "+strings.Join(argv, " "))
 	c.mu.Unlock()

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The states of the course's environment, as the screen draws them ("The lesson with the IDE" of
@@ -52,11 +53,16 @@ type State struct {
 	Error string `json:"error,omitempty"`
 }
 
-// Step is a step of the build: the k-th of N, by its name.
+// Step is a step of the build: the k-th of N, by its name — the mark the kit's Dockerfile gives it,
+// or else the instruction as BuildKit writes it (DECISIONS.md, entry 41).
 type Step struct {
 	N    int    `json:"n"`
 	Of   int    `json:"of"`
 	Name string `json:"name"`
+	// line is the instruction as the build's output writes it; staged says that BuildKit counted the
+	// step in a stage it named, of a Dockerfile of more than one.
+	line   string
+	staged bool
 }
 
 // tailLines is how many of the last lines of the build's output are kept; maxLine is how long a
@@ -66,12 +72,13 @@ const (
 	maxLine   = 4096
 )
 
-// The lines of the build's output that say where it is: BuildKit's `#<vertex> [k/N] <instruction>`
-// and `#<vertex> ERROR: …`, and the old builder's `Step k/N : <instruction>`.
+// The lines of the build's output that say where it is: BuildKit's `#<vertex> [k/N] <instruction>`,
+// `[<stage> k/N]` in a Dockerfile of more than one stage, and `#<vertex> ERROR: …`, and the old
+// builder's `Step k/N : <instruction>`.
 var (
-	buildkitStep  = regexp.MustCompile(`^#(\d+) \[(\d+)/(\d+)\] `)
+	buildkitStep  = regexp.MustCompile(`^#(\d+) \[(?:([^\] ]+) )?(\d+)/(\d+)\] (.*)$`)
 	buildkitError = regexp.MustCompile(`^#(\d+) ERROR`)
-	legacyStep    = regexp.MustCompile(`^Step (\d+)/(\d+) : `)
+	legacyStep    = regexp.MustCompile(`^Step (\d+)/(\d+) : (.*)$`)
 )
 
 // Config is what a Builder is made of.
@@ -81,19 +88,22 @@ type Config struct {
 	// UID and GID are the learner's, which the image is built for; negative, as on Windows, or
 	// root's, 0, there is no build.
 	UID, GID int
+	// Kit is the kit whose image is built.
+	Kit kits.Kit
 }
 
-// Builder builds the image of a course's container, one build at a time, and says what state the
-// course's environment is in. A build goes on whatever page asked for it, and ends when gradus
-// stops.
+// Builder builds the image of a kit, one build at a time, and says what state the environment of
+// the kit's courses is in. A build goes on whatever page asked for it, and ends when gradus stops.
 type Builder struct {
 	cli      docker.CLI
 	uid, gid int
+	kit      kits.Kit
 	tag      string
 	// broken is why there is no build on this system or of these files, if there is none.
 	broken error
-	names  []string
 	tarred []byte
+	// also is told whenever the state of the build changes, beside the watchers: the kits' Builders.
+	also func()
 
 	// ctx is gradus's: a build ends with it.
 	ctx context.Context
@@ -107,39 +117,39 @@ type Builder struct {
 
 // build is one run of `docker build`, under way or ended.
 type build struct {
-	startedAt time.Time
-	step      Step
-	vertices  map[string]int // BuildKit's vertex → its k
-	failedAt  int            // the k of the vertex that failed, 0 if none
-	tail      []string
-	running   bool
-	exitCode  *int
-	err       string
+	startedAt  time.Time
+	step       Step
+	vertices   map[string]Step // BuildKit's vertex → its step
+	failedStep *Step           // the step of the vertex that failed, nil if none
+	tail       []string
+	running    bool
+	exitCode   *int
+	err        string
 	// done is closed once the build has ended.
 	done chan struct{}
 }
 
-// NewBuilder is the builder of the image for the uid and gid of cfg, whose builds end when ctx does.
+// NewBuilder is the builder of the image of the kit of cfg for its uid and gid, whose builds end
+// when ctx does.
 func NewBuilder(ctx context.Context, cfg Config) *Builder {
-	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, ctx: ctx, watchers: map[chan struct{}]struct{}{}}
+	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, watchers: map[chan struct{}]struct{}{}}
 	b.broken = b.prepare()
 	return b
 }
 
-// prepare reads the embedded files: their tag for the uid, the names of their steps, the context.
+// prepare reads the kit's image: its tag for the uid, and the context of its build.
 func (b *Builder) prepare() error {
-	hash, err := Hash()
-	if err != nil {
+	var err error
+	if b.tag, err = Tag(b.uid, b.gid, b.kit.ID, Hash(b.kit)); err != nil {
 		return err
 	}
-	if b.tag, err = Tag(b.uid, b.gid, hash); err != nil {
-		return err
-	}
-	if b.names, err = StepNames(); err != nil {
-		return err
-	}
-	b.tarred, err = contextTar()
+	b.tarred, err = contextTar(b.kit)
 	return err
+}
+
+// Kit is the id of the kit whose image the builder builds.
+func (b *Builder) Kit() string {
+	return b.kit.ID
 }
 
 // Image is the name and tag of the image the builder builds, empty if it builds none.
@@ -162,13 +172,13 @@ func (b *Builder) State(ctx context.Context) State {
 	defer b.mu.Unlock()
 	// A build may have begun, or ended, while Docker was asked: its state is the newer.
 	if b.last != nil && b.last.running {
-		return b.last.state(b.tag, b.names)
+		return b.last.state(b.tag, b.kit.Image.Marks)
 	}
 	if !ready {
 		return state
 	}
 	if b.last != nil && b.last.failed() {
-		return b.last.state(b.tag, b.names)
+		return b.last.state(b.tag, b.kit.Image.Marks)
 	}
 	return State{State: NotBuilt, Image: b.tag}
 }
@@ -178,7 +188,7 @@ func (b *Builder) running() (State, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.last != nil && b.last.running {
-		return b.last.state(b.tag, b.names), true
+		return b.last.state(b.tag, b.kit.Image.Marks), true
 	}
 	return State{}, false
 }
@@ -218,17 +228,17 @@ func (b *Builder) Build(ctx context.Context) State {
 	if b.ctx.Err() != nil {
 		return State{State: Failed, Image: b.tag, Error: "gradus is stopping"}
 	}
-	run := &build{startedAt: time.Now().UTC(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	run := &build{startedAt: time.Now().UTC(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
 	b.mu.Lock()
 	b.last = run
-	state := run.state(b.tag, b.names)
+	state := run.state(b.tag, b.kit.Image.Marks)
 	b.mu.Unlock()
 	b.notify()
 	go b.run(run)
 	return state
 }
 
-// run runs `docker build` with the embedded files as its context on stdin, through BuildKit, its
+// run runs `docker build` with the files of the kit's image as its context on stdin, through BuildKit, its
 // output plain, for the learner's uid, keeping BuildKit's cache — no --no-cache —, so that a build
 // that failed goes on from the step it failed at; and the base as the digest pins it — no --pull.
 func (b *Builder) run(run *build) {
@@ -236,6 +246,7 @@ func (b *Builder) run(run *build) {
 		"build", "--progress=plain",
 		"--tag", b.tag,
 		"--label", Label,
+		"--label", KitLabel+"="+b.kit.ID,
 		"--build-arg", "LEARNER_UID="+strconv.Itoa(b.uid),
 		"--build-arg", "LEARNER_GID="+strconv.Itoa(b.gid),
 		"-")
@@ -282,16 +293,18 @@ func (b *Builder) run(run *build) {
 func (b *Builder) take(run *build, line string) {
 	b.mu.Lock()
 	if m := buildkitStep.FindStringSubmatch(line); m != nil {
-		k, _ := strconv.Atoi(m[2])
-		of, _ := strconv.Atoi(m[3])
-		run.vertices[m[1]] = k
-		run.step = Step{N: k, Of: of}
+		k, _ := strconv.Atoi(m[3])
+		of, _ := strconv.Atoi(m[4])
+		run.step = Step{N: k, Of: of, line: m[5], staged: m[2] != ""}
+		run.vertices[m[1]] = run.step
 	} else if m := legacyStep.FindStringSubmatch(line); m != nil {
 		k, _ := strconv.Atoi(m[1])
 		of, _ := strconv.Atoi(m[2])
-		run.step = Step{N: k, Of: of}
-	} else if m := buildkitError.FindStringSubmatch(line); m != nil && run.failedAt == 0 {
-		run.failedAt = run.vertices[m[1]]
+		run.step = Step{N: k, Of: of, line: m[3]}
+	} else if m := buildkitError.FindStringSubmatch(line); m != nil && run.failedStep == nil {
+		if step, found := run.vertices[m[1]]; found {
+			run.failedStep = &step
+		}
 	}
 	run.tail = append(run.tail, line)
 	if len(run.tail) > tailLines {
@@ -350,6 +363,25 @@ func lastError(tail []string, exitCode int) string {
 	return "docker build exited with " + strconv.Itoa(exitCode)
 }
 
+// shownStep is how much of an instruction a step with no mark is named by.
+const shownStep = 80
+
+// stepName is the name of the step: the mark the Dockerfile gives it, marks holding one for each
+// step BuildKit numbers — where BuildKit counts the steps of one stage, as many as there are marks,
+// and the step has one —; or else the instruction as the build's output writes it, cut short, as
+// BuildKit numbers the steps of a Dockerfile of more than one stage, or of a builder that counts
+// them otherwise (DECISIONS.md, entry 41).
+func stepName(step Step, marks []string) string {
+	if !step.staged && step.Of == len(marks) && step.N <= len(marks) && marks[step.N-1] != "" {
+		return marks[step.N-1]
+	}
+	name := strings.TrimSpace(step.line)
+	if runes := []rune(name); len(runes) > shownStep {
+		name = string(runes[:shownStep]) + "…"
+	}
+	return name
+}
+
 // failedProcess is BuildKit's word of a step's command that failed, the command quoted whole.
 var failedProcess = regexp.MustCompile(`process "(.*)" did not complete successfully`)
 
@@ -365,17 +397,15 @@ func shortenProcess(match string) string {
 }
 
 // state is the build as the screen takes it. Its step is the one it failed at, if BuildKit said
-// which, or the last it began.
-func (r *build) state(tag string, names []string) State {
+// which, or the last it began, named by its mark among marks (stepName).
+func (r *build) state(tag string, marks []string) State {
 	state := State{Image: tag, StartedAt: r.startedAt, Output: append([]string(nil), r.tail...)}
 	step := r.step
-	if r.failedAt > 0 {
-		step.N = r.failedAt
+	if r.failedStep != nil {
+		step = *r.failedStep
 	}
 	if step.N > 0 {
-		if step.Of == len(names) && step.N <= len(names) {
-			step.Name = names[step.N-1]
-		}
+		step.Name = stepName(step, marks)
 		state.Step = &step
 	}
 	switch {
@@ -413,6 +443,9 @@ func (b *Builder) notify() {
 		case changed <- struct{}{}:
 		default:
 		}
+	}
+	if b.also != nil {
+		b.also()
 	}
 }
 

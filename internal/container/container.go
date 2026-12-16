@@ -27,6 +27,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The states of a course's container, beside those of the image, package image's, which a course
@@ -55,9 +56,10 @@ const (
 // loaded again, or another page of the course opened, comes back well within it.
 const DefaultGrace = 60 * time.Second
 
-// The paths inside the image (internal/image/files): the home of its user coder, from the image's
-// passwd; the folder of code-server's socket and the socket; the course's workspace/; the cache of
-// the toolchain; and the Node of code-server, which runs the relay of the bridge.
+// The paths inside the image, those of the Go kit's, kits/go/image/, until a kit names its own (the
+// plan, RUN.md): the home of its user coder, from the image's passwd; the folder of code-server's
+// socket and the socket; the course's workspace/; the cache of the toolchain; and the Node of
+// code-server, which runs the relay of the bridge.
 const (
 	home      = "/home/coder"
 	socketDir = "/run/ide"
@@ -100,15 +102,21 @@ var ErrDeleted = errors.New("the course is deleted")
 // courseID is the shape of a course's id the names of containers are made of (package course).
 var courseID = regexp.MustCompile(`^[0-9a-z-]+$`)
 
-// Images is the image of a course's container, and its state: *image.Builder is it.
+// Images are the images of the kits, a course's container run from that of its kit (DECISIONS.md,
+// entry 41), and their states: *image.Builders is it.
 type Images interface {
-	// State is the state of the course's environment, Docker asked anew unless a build runs.
-	State(ctx context.Context) image.State
-	// Watch gives a channel that has a value when the state of the build changes, and its stop.
+	// State is the state of the kit's image, Docker asked anew unless a build runs.
+	State(ctx context.Context, kit string) image.State
+	// Watch gives a channel that has a value when the state of the build of any kit's image changes,
+	// and its stop.
 	Watch() (<-chan struct{}, func())
-	// Image is the name and tag of the image, empty if there is none on this system.
-	Image() string
+	// Image is the name and tag of the kit's image, empty if there is none on this system.
+	Image(kit string) string
 }
+
+// NoKit is the state of a course whose goal names no kit this gradus has: it has no container, and
+// its lessons no IDE (DECISIONS.md, entry 41).
+const NoKit = "no-kit"
 
 // Config is what a Manager is made of.
 type Config struct {
@@ -178,7 +186,9 @@ type course struct {
 
 // box is one container of a course, from its start to its removal.
 type box struct {
-	name  string
+	name string
+	// kit is the course's kit, whose image the container runs.
+	kit   kits.Kit
 	state image.State
 	// created is set once `docker run` has returned: the container may be there from then on.
 	created bool
@@ -307,9 +317,10 @@ func Name(uid int, id string) string {
 	return "gradus-course-" + strconv.Itoa(uid) + "-" + id
 }
 
-// State is the state of the course's container: starting, running or crashed; or, with no container,
-// the state of the image, as package image says it — built, when a start would start one.
-func (m *Manager) State(ctx context.Context, id string) image.State {
+// State is the state of the container of the course, whose kit is kit: starting, running or
+// crashed; or, with no container, the state of the kit's image, as package image says it — built,
+// when a start would start one —; or NoKit, for a course of no kit, the zero kit, which has none.
+func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.State {
 	m.mu.Lock()
 	if c, ok := m.courses[id]; ok && c.box != nil {
 		state := c.box.state
@@ -317,27 +328,34 @@ func (m *Manager) State(ctx context.Context, id string) image.State {
 		return state
 	}
 	m.mu.Unlock()
-	return m.images.State(ctx)
+	if kit.ID == "" {
+		return image.State{State: NoKit}
+	}
+	return m.images.State(ctx, kit.ID)
 }
 
-// Start starts the container of the course with the id, on its folder workspace, unless one starts
-// or runs already, and gives the state it leaves: starting, or the state of the one there. One that
-// crashed is started again. With no image built — Docker missing or refusing, the image not built
-// or building, no image on this system — nothing starts, and the state is the image's. Once gradus
-// stops, a start is ErrStopping.
-func (m *Manager) Start(ctx context.Context, id, folder string) (image.State, error) {
+// Start starts the container of the course with the id, whose kit is kit, from the kit's image, on
+// its folder workspace, unless one starts or runs already, and gives the state it leaves: starting,
+// or the state of the one there. One that crashed is started again. With no image built — Docker
+// missing or refusing, the image not built or building, no image on this system — nothing starts,
+// and the state is the image's; with no kit, the zero kit, nothing starts either, and the state is
+// NoKit. Once gradus stops, a start is ErrStopping.
+func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder string) (image.State, error) {
 	if !courseID.MatchString(id) {
 		return image.State{}, fmt.Errorf("%q is not the id of a course", id)
 	}
 	if state, ok, err := m.current(id); ok || err != nil {
 		return state, err
 	}
+	if kit.ID == "" {
+		return image.State{State: NoKit}, nil
+	}
 	// Docker is asked outside the lock: it may take its time.
-	state := m.images.State(ctx)
+	state := m.images.State(ctx, kit.ID)
 	if state.State != image.Built {
 		return state, nil
 	}
-	tag := m.images.Image()
+	tag := m.images.Image(kit.ID)
 	workspacePath, err := filepath.Abs(folder)
 	if err != nil {
 		return image.State{}, err
@@ -364,6 +382,7 @@ func (m *Manager) Start(ctx context.Context, id, folder string) (image.State, er
 	ctx, cancel := context.WithCancel(m.ctx)
 	b := &box{
 		name:   Name(m.uid, id),
+		kit:    kit,
 		state:  image.State{State: Starting, Image: tag, StartedAt: time.Now().UTC()},
 		ctx:    ctx,
 		cancel: cancel,
@@ -431,10 +450,10 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		err = os.MkdirAll(workspacePath, 0o755)
 	}
 	if err == nil {
-		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid))
+		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit.ID))
 	}
 	if err == nil {
-		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, tag, workspacePath)...)
+		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit.ID, tag, workspacePath)...)
 	}
 	m.mu.Lock()
 	b.created = true
@@ -475,7 +494,7 @@ func (m *Manager) docker(ctx context.Context, limit time.Duration, args ...strin
 // home and the folder of the socket the uid's alone, and /tmp with exec, where `go test` runs its
 // binaries; the course's workspace/ and the cache's volume mounted. Nothing of gradus's environment
 // is passed: docker run gives the container the image's, and no -e.
-func (m *Manager) runArgs(name, id, tag, workspacePath string) []string {
+func (m *Manager) runArgs(name, id, kit, tag, workspacePath string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
 	return []string{
@@ -492,7 +511,7 @@ func (m *Manager) runArgs(name, id, tag, workspacePath string) []string {
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
 		"--tmpfs", socketDir + ":rw,nosuid,nodev,size=1m" + theirs,
 		"--mount", mount("bind", workspacePath, workspace),
-		"--mount", mount("volume", image.CacheVolume(m.uid), cache),
+		"--mount", mount("volume", image.CacheVolume(m.uid, kit), cache),
 		tag,
 	}
 }

@@ -18,9 +18,9 @@ import { Markdown } from './Markdown';
 import { kitsPath } from './paths';
 import { pageTheme } from './theme';
 
-/** Reads the kit with the id, and the state of the image; by default from gradus's server. */
+/** Reads the kit with the id, and the state of its image; by default from gradus's server. */
 export type ReadKit = (id: string) => Promise<Kit>;
-export type ReadEnvironment = () => Promise<IDEState>;
+export type ReadEnvironment = (kit: string) => Promise<IDEState>;
 /** The address of the description of the kit's environment in HTML; by default gradus's. */
 export type EnvironmentAddress = (id: string) => string;
 
@@ -50,8 +50,9 @@ export function KitPage({
             (kit) => current && setState({ kind: 'ready', kit }),
             (error: unknown) => current && setState({ kind: error instanceof KitNotFound ? 'missing' : 'failed' }),
         );
-        // Built is the state built; any other, a build under way among them, is not (DECISIONS.md, entry 36).
-        readEnvironment().then(
+        // Built is the state of the kit's own image built; any other, a build under way among them, is
+        // not (DECISIONS.md, entries 36 and 41).
+        readEnvironment(id).then(
             (environment) => current && setImage(environment.state === 'built' ? 'built' : 'not-built'),
             () => {},
         );

@@ -1,23 +1,20 @@
-# The image of a course's container (DECISIONS.md, entry 35): code-server, the IDE of a lesson, with
-# the toolchain of the subject — Go, gopls, Delve, the Go extension, and gcc with libc6-dev for
-# `go test -race` —, built by gradus on the learner's machine, for the learner's uid, from this file
-# in the binary. Everything is pinned: the base by tag and digest, each download by its version and a
-# sha256, Debian's packages by exact versions from a snapshot of the archive, checked by apt's
-# signatures. A version is raised by hand, with its sums; Go and gopls are those of
-# .devcontainer/Dockerfile, and `just ci-lint` fails where they differ; Delve is this file's alone.
-# docs/QUALITY.md, "Versions".
+# The image of the Go kit's container (DECISIONS.md, entries 35 and 41), wholly the kit's: code-server,
+# the IDE of a lesson, with the toolchain of the subject — Go, gopls, Delve, the Go extension, and gcc
+# with libc6-dev for `go test -race` —, built by gradus on the learner's machine, for the learner's
+# uid, from this folder of the kit in the binary. Everything is pinned: the base by tag and digest,
+# each download by its version and a sha256, Debian's packages by exact versions from a snapshot of
+# the archive, checked by apt's signatures; `just ci-lint` checks the pins. A version is raised by
+# hand, with its sums, and with the description of the environment, README.html and README.ru.html,
+# which names it. docs/QUALITY.md, "Versions".
 #
 # One stage, so that BuildKit numbers its steps [k/N] in one run. Each step BuildKit numbers — FROM,
 # RUN, COPY — has a `# step: <name>` above it, the name the screen gives the step while the image
-# builds; package image reads them, and its test with Docker checks that they are BuildKit's steps.
-# Right under each name, `# layer: <id>` — system, toolchain, tools or ide — puts the step on its
-# layer of the diagram of the kit's page (DECISIONS.md, entry 36).
+# builds; kit.yaml names in English those named here in Russian.
 # The steps that change least and download most come first, and the build arguments of the
 # learner's uid last, so that a new uid, or a step that failed, builds again from there with the rest
 # from BuildKit's cache. No `# syntax=` line: no frontend of BuildKit is pulled.
 
 # step: code-server 4.149.1
-# layer: ide
 FROM codercom/code-server:4.149.1@sha256:1f1b0f56afa94fff5296af7e691b8590be72642c0723f9a9c4315c2906628baa
 
 USER root
@@ -28,7 +25,6 @@ USER root
 # set-uid root; the set-uid bits of the rest go in the last step. The base's entrypoint.sh, which runs
 # both, is not used.
 # step: Без Copilot, sudo и fixuid
-# layer: system
 RUN set -eu; \
     rm -rf /usr/lib/code-server/lib/vscode/extensions/copilot \
         /usr/lib/code-server/lib/vscode/node_modules/@microsoft/copilot-sdk-linux-*; \
@@ -46,7 +42,6 @@ ARG DEBIAN_SNAPSHOT=20261209T000000Z
 ARG GCC_VERSION=4:14.2.0-1
 ARG LIBC6_DEV_VERSION=2.41-12+deb13u6
 # step: gcc 14.2.0 и libc6-dev 2.41
-# layer: toolchain
 RUN set -eu; \
     libc6="$(dpkg-query -W -f '${Version}' libc6)"; \
     if [ "$libc6" != "$LIBC6_DEV_VERSION" ]; then \
@@ -80,13 +75,12 @@ RUN set -eu; \
     gcc --version
 
 # Go, the subject's toolchain, from go.dev's archive by version and sha256 for each architecture, as
-# go.dev/dl lists them: GO_VERSION and its sums are those of .devcontainer/Dockerfile.
+# go.dev/dl lists them.
 ARG TARGETARCH
 ARG GO_VERSION=1.27.5
 ARG GO_SHA256_AMD64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 ARG GO_SHA256_ARM64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 # step: Go 1.27.5
-# layer: toolchain
 RUN set -eu; \
     case "$TARGETARCH" in \
         amd64) sum="$GO_SHA256_AMD64" ;; \
@@ -106,11 +100,10 @@ ENV PATH="/usr/local/go/bin:${PATH}" \
     GOTOOLCHAIN=local
 
 # gopls, the language server of the Go extension, by `go install` at an exact version, which the Go
-# checksum database vouches for, with the Go above: GOPLS_VERSION is that of
-# .devcontainer/Dockerfile. What the step writes stays in one folder, removed in the same step.
+# checksum database vouches for, with the Go above. What the step writes stays in one folder,
+# removed in the same step.
 ARG GOPLS_VERSION=0.24.0
 # step: gopls 0.24.0
-# layer: tools
 RUN set -eu; \
     build="$(mktemp -d)"; \
     export GOPATH="$build" GOCACHE="$build/cache" XDG_CONFIG_HOME="$build/config"; \
@@ -125,7 +118,6 @@ RUN set -eu; \
 # learner's uid, which needs no capability (DECISIONS.md, entry 35).
 ARG DELVE_VERSION=1.27.2
 # step: Delve 1.27.2
-# layer: tools
 RUN set -eu; \
     build="$(mktemp -d)"; \
     export GOPATH="$build" GOCACHE="$build/cache" XDG_CONFIG_HOME="$build/config"; \
@@ -140,7 +132,6 @@ RUN set -eu; \
 ARG GOLANG_GO_VERSION=0.58.0
 ARG GOLANG_GO_SHA256=bc638d118041fe91c2b437c7bc478adac9e1b9525490ab39770f4bf10f58a78d
 # step: Расширение Go 0.58.0
-# layer: tools
 RUN set -eu; \
     work="$(mktemp -d)"; \
     curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
@@ -158,7 +149,6 @@ RUN set -eu; \
 # it reads and, read-only, does not write; and the script it starts by. COPY --chmod gives its mode
 # to the folder it makes too, which the next step gives its own.
 # step: Настройки code-server
-# layer: ide
 COPY --chmod=0644 settings.json config.yaml start.sh /etc/gradus-ide/
 
 # The learner: the base's user coder, and its group, take the learner's uid and gid, so that the
@@ -171,7 +161,6 @@ COPY --chmod=0644 settings.json config.yaml start.sh /etc/gradus-ide/
 ARG LEARNER_UID
 ARG LEARNER_GID
 # step: Пользователь ученика
-# layer: system
 RUN set -eu; \
     : "${LEARNER_UID:?the image is built with --build-arg LEARNER_UID}"; \
     : "${LEARNER_GID:?the image is built with --build-arg LEARNER_GID}"; \

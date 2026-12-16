@@ -209,10 +209,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		tu.Choose(p)
 		_, _ = fmt.Fprintln(stdout, "The settings changed. "+using)
 	})
-	// The image of a course's container is built by the learner's own Docker, for their uid, on
-	// their action alone (DECISIONS.md, entry 35); a build ends when gradus stops.
-	env := image.NewBuilder(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()})
-	// The container of a course runs from that image, started by the lesson's page or a command of
+	// The image of each kit's container is built by the learner's own Docker, for their uid, on their
+	// action alone (DECISIONS.md, entries 35 and 41); a build ends when gradus stops.
+	env := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()}, builtin)
+	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
 	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme})

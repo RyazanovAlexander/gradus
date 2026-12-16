@@ -881,6 +881,17 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         expect(within(area).queryByRole('button', { name: 'go test -race' })).toBeNull();
     });
 
+    it('has no IDE in a course whose goal names no kit: no area, no item of the menu, no link to a file', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 409, state: { state: 'no-kit' } }));
+        const s = await opened({ start, readRoute: async () => named, readPaths: async () => files });
+        await s.give({ kind: 'ide', ide: { state: 'no-kit' } });
+        await screen.findByRole('region', { name: 'Урок' });
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'IDE' })).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'Урок' })).queryByRole('link')).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+    });
+
     it('shows the file in the IDE: the main area turns to it, and the environment is asked by the path of the workspace', async () => {
         const showIn = vi.fn(async () => 'ide');
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });

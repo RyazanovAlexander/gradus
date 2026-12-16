@@ -19,18 +19,22 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // fakeIDE is the IDE of the courses with no Docker: the state of a course is what the test sets,
 // the image built for one it has not; a start gives the state the test chose, and the bridge is the
 // transport the test gives.
 type fakeIDE struct {
-	mu        sync.Mutex
-	states    map[string]image.State
-	onStart   image.State
-	startErr  error
-	started   []string // "id workspace"
+	mu       sync.Mutex
+	states   map[string]image.State
+	onStart  image.State
+	startErr error
+	started  []string // "id workspace"
+	// kits are the kits of the courses asked for, started, or run in, by their ids, "" for none.
+	kits      []string
 	pages     map[string]int
 	transport http.RoundTripper
 	watchers  map[chan struct{}]struct{}
@@ -76,18 +80,20 @@ func testIDE() *fakeIDE {
 	}
 }
 
-func (f *fakeIDE) State(_ context.Context, id string) image.State {
+func (f *fakeIDE) State(_ context.Context, id string, kit kits.Kit) image.State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.kits = append(f.kits, kit.ID)
 	if state, ok := f.states[id]; ok {
 		return state
 	}
 	return image.State{State: image.Built, Image: testImage}
 }
 
-func (f *fakeIDE) Start(_ context.Context, id, workspace string) (image.State, error) {
+func (f *fakeIDE) Start(_ context.Context, id string, kit kits.Kit, workspace string) (image.State, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.kits = append(f.kits, kit.ID)
 	f.started = append(f.started, id+" "+workspace)
 	return f.onStart, f.startErr
 }
@@ -135,9 +141,10 @@ func (f *fakeIDE) Wait(context.Context) error {
 	return f.waitErr
 }
 
-func (f *fakeIDE) Exec(_ context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error) {
+func (f *fakeIDE) Exec(_ context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.kits = append(f.kits, kit.ID)
 	f.ran = append(f.ran, fmt.Sprintf("%s %s %s %v: %s", id, workspace, dir, limit, strings.Join(argv, " ")))
 	return f.result, f.execErr
 }
@@ -215,18 +222,22 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/2026-12-10-120000-zzzz/ide"), http.StatusNotFound, &failure)
 }
 
+// The step of the build of the course's kit's image is named as the kit names it in the language of
+// the interface.
 func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
-	building := image.State{State: image.Building, Image: testImage, Step: &image.Step{N: 8, Of: 8, Name: "Пользователь ученика"}}
+	building := image.State{State: image.Building, Image: testImage, Step: &image.Step{N: 1, Of: 2, Name: "Костяшки"}}
+	kit := withTheKitOfTheTests(t)
 	for _, c := range []struct {
 		set  *fakeSettings
 		name string
-	}{{testSettings(), "The learner's user"}, {inRussian(), "Пользователь ученика"}} {
+	}{{testSettings(), "Beads"}, {inRussian(), "Костяшки"}} {
 		ide := testIDE()
 		tu := newTutor(t, context.Background(), &fake.Provider{})
 		created, err := tu.Store().Create("Go")
 		if err != nil {
 			t.Fatal(err)
 		}
+		writeGoal(t, tu.Store(), created.ID, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
 		handler := Handler(tu, testEnv(), ide, c.set)
 		ide.set(created.ID, building, 0)
 		ide.onStart = building
@@ -240,13 +251,13 @@ func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
 		if got.Step == nil || got.Step.Name != c.name {
 			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
 		}
-		states, stop := watchIDE(context.Background(), ide, created.ID, c.set.Language)
+		states, stop := watchIDE(context.Background(), ide, created.ID, func() kits.Kit { return kit }, c.set.Language)
 		if state := <-states; state.Step == nil || state.Step.Name != c.name {
 			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
 		}
 		stop()
 		// The stored state keeps the Dockerfile's name: the language names only what is sent.
-		if ide.State(context.Background(), created.ID).Step.Name != "Пользователь ученика" {
+		if ide.State(context.Background(), created.ID, kit).Step.Name != "Костяшки" {
 			t.Error("the state of the IDE was changed")
 		}
 	}
@@ -672,4 +683,55 @@ func (f *fakeIDE) Repaint() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.repainted++
+}
+
+// The IDE of a course is that of its kit, the kit of the goal confirmed last (DECISIONS.md, entry
+// 41): the state names the kit, whose image the lesson's page builds, and while the image is not
+// built, the hosts its build reaches, in the language of the interface; a course of no kit is asked
+// of no kit.
+func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
+	for _, c := range []struct {
+		set  *fakeSettings
+		what string
+	}{{testSettings(), "Beads"}, {inRussian(), "Костяшки"}} {
+		ide := testIDE()
+		tu := newTutor(t, context.Background(), &fake.Provider{})
+		handler := Handler(tu, testEnv(), ide, c.set)
+		none, err := tu.Store().Create("None")
+		if err != nil {
+			t.Fatal(err)
+		}
+		created, err := tu.Store().Create("Beads")
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeGoal(t, tu.Store(), created.ID, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
+		ide.set(created.ID, image.State{State: image.NotBuilt, Image: testImage}, 0)
+		ide.onStart = image.State{State: image.NotBuilt, Image: testImage}
+
+		var got ideState
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+created.ID+"/ide"), http.StatusOK, &got)
+		if got.Kit != kittest.ID || len(got.Hosts) != 1 || got.Hosts[0].What != c.what || !slices.Equal(got.Hosts[0].Hosts, []string{"beads.example"}) {
+			t.Errorf("in %s the state is %+v", c.set.Language(), got)
+		}
+		answer(t, postTo(t, handler, "/api/courses/"+created.ID+"/ide", `{}`, nil), http.StatusConflict, &got)
+		if got.Kit != kittest.ID || len(got.Hosts) != 1 {
+			t.Errorf("in %s the start is %+v", c.set.Language(), got)
+		}
+		var plain ideState
+		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+none.ID+"/ide"), http.StatusOK, &plain)
+		if plain.Kit != "" || plain.Hosts != nil {
+			t.Errorf("the state of a course of no kit is %+v", plain)
+		}
+		ide.mu.Lock()
+		asked := slices.Clone(ide.kits)
+		ide.mu.Unlock()
+		if !slices.Equal(asked, []string{kittest.ID, kittest.ID, ""}) {
+			t.Errorf("the IDE was asked of the kits %q", asked)
+		}
+	}
+	// Once the image is there, no host is listed: the card of the build is gone.
+	if got := stateOfIDE("x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
+		t.Errorf("the state built is %+v", got)
+	}
 }

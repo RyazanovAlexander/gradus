@@ -145,8 +145,8 @@ ci-build:
     node_modules/.bin/vite build
 
 # Fails on what the linters of .golangci.yml report and on code its formatters would rewrite, and
-# on a go.mod whose modules Dependabot does not raise; and on an image of a course whose Go or gopls
-# is not the dev container's, or whose base or downloads are not pinned.
+# on a go.mod whose modules Dependabot does not raise; and on the image of a kit whose base or
+# downloads are not pinned, or a kit that names no hosts of its build.
 # Lint the Go code and check its formatting.
 ci-lint:
     #!/usr/bin/env bash
@@ -158,40 +158,39 @@ ci-lint:
         echo "ci-lint: there is a go.mod, and .github/dependabot.yml has no package-ecosystem gomod: add it, for the directory /." >&2
         exit 1
     fi
-    # The image of a course's container takes Go and gopls at the versions of the dev container, with
-    # the same sums, and they are raised together: Dependabot sees neither Dockerfile's ARG. Its
-    # base is pinned by tag and digest, and each download by a sha256, for each architecture where
-    # the download is one.
-    course=internal/image/files/Dockerfile
-    dev=.devcontainer/Dockerfile
-    for name in GO_VERSION GO_SHA256_AMD64 GO_SHA256_ARM64 GOPLS_VERSION; do
-        want="$(sed -n "s/^ARG ${name}=//p" "$dev")"
-        got="$(sed -n "s/^ARG ${name}=//p" "$course")"
-        if [ -z "$want" ] || [ "$(printf '%s\n' "$want" | wc -l)" -ne 1 ]; then
-            echo "ci-lint: ${dev} must have ARG ${name}=<value> once." >&2
+    # The image of each kit of this repository pins what it takes (DECISIONS.md, entry 41, a rule of
+    # the repository, not of gradus's contract): each base by tag and digest, or scratch, the empty
+    # image; no syntax line, which pulls a frontend of BuildKit; each download by curl checked by its
+    # sha256. Its versions are the kit's own, raised by hand with their sums. Each kit names the hosts
+    # of its build in its kit.yaml, which the card of a build lists and `just proxy` checks by hand.
+    kits=0
+    for dockerfile in kits/*/image/Dockerfile; do
+        [ -e "$dockerfile" ] || continue
+        kits=$((kits + 1))
+        kit="${dockerfile%/image/Dockerfile}"
+        if ! grep -Eqi '^FROM[[:space:]]' "$dockerfile"; then
+            echo "ci-lint: ${dockerfile} has no FROM." >&2
             exit 1
         fi
-        if [ "$got" != "$want" ]; then
-            echo "ci-lint: ARG ${name} of ${course} is '${got}', and of ${dev} '${want}': the image of a course takes the dev container's, raise them together." >&2
+        if grep -Ei '^FROM[[:space:]]' "$dockerfile" | grep -Evq '^FROM[[:space:]]+([a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}|scratch)([[:space:]]+AS[[:space:]]+[A-Za-z0-9._-]+)?[[:space:]]*$'; then
+            echo "ci-lint: ${dockerfile} takes a base not by tag and digest: FROM <image>:<tag>@sha256:<digest>, or scratch." >&2
+            exit 1
+        fi
+        if grep -Eiq '^#[[:space:]]*syntax[[:space:]]*=' "$dockerfile"; then
+            echo "ci-lint: ${dockerfile} has a syntax line, which pulls a frontend of BuildKit at each build: remove it." >&2
+            exit 1
+        fi
+        if [ "$(grep -c 'curl ' "$dockerfile")" -ne "$(grep -c 'sha256sum --check --strict' "$dockerfile")" ]; then
+            echo "ci-lint: each download of ${dockerfile}, a curl, must be checked by its sha256: sha256sum --check --strict." >&2
+            exit 1
+        fi
+        if ! grep -q '^hosts:' "${kit}/kit.yaml"; then
+            echo "ci-lint: ${kit}/kit.yaml names no hosts of its build: add hosts, what is fetched and from which hosts." >&2
             exit 1
         fi
     done
-    if [ "$(grep -c '^FROM ' "$course")" -ne 1 ] || ! grep -Eq '^FROM [a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$' "$course"; then
-        echo "ci-lint: ${course} must have one FROM, its base by tag and digest: FROM <image>:<tag>@sha256:<digest>." >&2
-        exit 1
-    fi
-    if grep -Eiq '^#[[:space:]]*syntax[[:space:]]*=' "$course"; then
-        echo "ci-lint: ${course} has a syntax line, which pulls a frontend of BuildKit at each build: remove it." >&2
-        exit 1
-    fi
-    for name in GO_SHA256_AMD64 GO_SHA256_ARM64 GOLANG_GO_SHA256; do
-        if ! grep -Eq "^ARG ${name}=[0-9a-f]{64}$" "$course"; then
-            echo "ci-lint: ${course} must have ARG ${name}=<sha256>." >&2
-            exit 1
-        fi
-    done
-    if [ "$(grep -c 'curl ' "$course")" -ne "$(grep -c 'sha256sum --check --strict' "$course")" ]; then
-        echo "ci-lint: each download of ${course}, a curl, must be checked by its sha256: sha256sum --check --strict." >&2
+    if [ "$kits" -eq 0 ]; then
+        echo "ci-lint: no kit of kits/ has an image/Dockerfile." >&2
         exit 1
     fi
     golangci-lint config verify
@@ -366,13 +365,15 @@ ci-web-mockup:
     go build -o "$bin/gradus" ./cmd/gradus
     GRADUS="$bin/gradus" node --test 'tools/screens/test/*.test.mjs'
 
-# The image of a course's container (DECISIONS.md, entry 35), built from internal/image/files/ by
-# gradus's own Builder through the Docker of this machine — in the dev container its own, Docker in
-# Docker —, and a container of it run as a course's is: gcc and the race detector, no Copilot, no
-# set-uid program, the learner's uid; and the container of a course behind gradus's own server, as
-# gradus starts it: the bridge of /ide/ and its checks of Host and Origin, the boundary inside, the
-# model's commands run in it through gradus's API — the list, go test -race, the learner's files,
-# no network, the limit of time inside —, a crash, the grace and the stop. BuildKit keeps its cache,
+# The images of the kits (DECISIONS.md, entries 35 and 41), built from kits/<id>/image/ by gradus's
+# own Builder through the Docker of this machine — in the dev container its own, Docker in Docker
+# —: the kit of the tests', a file on scratch, with no program in it; and that of the kit the tests
+# of a course run in, the first whose list runs go test, and a container of it run as a course's is:
+# gcc and the race detector, no Copilot, no set-uid program, the learner's uid; and the container of
+# a course behind gradus's own server, as gradus starts it: the bridge of /ide/ and its checks of
+# Host and Origin, the boundary inside, the model's commands run in it through gradus's API — the
+# list, go test -race, the learner's files, no network, the limit of time inside —, a crash, the
+# grace and the stop. BuildKit keeps its cache,
 # so a build here after the first takes seconds; the first pulls the base and downloads everything,
 # a minute or two. The tests have the build tag docker, which ci-test leaves out. Without a Docker
 # that answers they cannot run, and the recipe fails, saying so, rather than passing with nothing

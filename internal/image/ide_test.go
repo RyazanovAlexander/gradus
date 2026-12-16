@@ -5,21 +5,24 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
-	"testing/fstest"
 
 	"github.com/RyazanovAlexander/gradus/internal/theme"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
+// withSettings is a kit whose image holds the settings of code-server given.
+func withSettings(settings string) kits.Kit {
+	return kits.Kit{ID: "beads", Image: kits.Image{Files: []kits.File{{Path: SettingsFile, Content: []byte(settings)}}}}
+}
+
 func TestTheIDEIsInTheThemeOfTheInterface(t *testing.T) {
-	own, err := readFile("settings.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dark, err := IDESettings(theme.Dark)
+	own := []byte(`{"telemetry.telemetryLevel": "off", "workbench.colorTheme": "Default Dark Modern", "workbench.tips.enabled": false}`)
+	kit := withSettings(string(own))
+	dark, err := IDESettings(kit, theme.Dark)
 	if err != nil || !bytes.Equal(dark, own) {
 		t.Errorf("the dark settings are not the image's own: %v", err)
 	}
-	light, err := IDESettings(theme.Light)
+	light, err := IDESettings(kit, theme.Light)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +44,19 @@ func TestTheIDEIsInTheThemeOfTheInterface(t *testing.T) {
 	}
 }
 
+// The settings of code-server a kit of the binary holds set the dark workbench once, as gradus
+// turns it.
+func TestTheSettingsOfTheKitsSetTheDarkWorkbench(t *testing.T) {
+	for _, kit := range kits.Builtin {
+		if _, found := kit.Image.File(SettingsFile); !found {
+			continue
+		}
+		if _, err := IDESettings(kit, theme.Light); err != nil {
+			t.Errorf("the kit %s: %v", kit.ID, err)
+		}
+	}
+}
+
 func mustJSON(t *testing.T, v any) []byte {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -51,20 +67,16 @@ func mustJSON(t *testing.T, v any) []byte {
 }
 
 func TestTheIDEHasNoThemeTheInterfaceDoesNotHave(t *testing.T) {
-	if _, err := IDESettings("sepia"); !errors.Is(err, theme.ErrUnknown) {
+	if _, err := IDESettings(withSettings(darkLine), "sepia"); !errors.Is(err, theme.ErrUnknown) {
 		t.Errorf("IDESettings says %v", err)
 	}
 }
 
 func TestSettingsThatDoNotSetTheDarkWorkbenchAreRefused(t *testing.T) {
-	saved := buildFiles
-	t.Cleanup(func() { buildFiles = saved })
-	buildFiles = fstest.MapFS{"settings.json": {Data: []byte(`{"workbench.colorTheme": "Monokai"}`)}}
-	if _, err := IDESettings(theme.Light); err == nil {
+	if _, err := IDESettings(withSettings(`{"workbench.colorTheme": "Monokai"}`), theme.Light); err == nil {
 		t.Error("settings with another theme were taken")
 	}
-	buildFiles = fstest.MapFS{}
-	if _, err := IDESettings(theme.Dark); err == nil {
-		t.Error("no settings were taken")
+	if _, err := IDESettings(kits.Kit{ID: "beads"}, theme.Dark); !errors.Is(err, ErrNoSettings) {
+		t.Errorf("no settings were taken: %v", err)
 	}
 }

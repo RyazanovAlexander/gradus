@@ -60,22 +60,25 @@ course's container, in gradus or, from `gradus mcp`, through gradus's own
 the package `kits` embeds and reads strictly, gradus knowing a kit only by
 that contract: `kit.yaml` describes it for «Наборы», in both languages,
 `kit.svg` is the picture of its tile, `prompt.md` the subject's part of the
-prompt, and `teacher.yaml` lists what the model may run; one kit is built
-today, `kits/go/`, and `internal/kittest` gives the tests a kit of their
-own. The model chooses a course's kit in `draft_goal`, from the list of the
-kits its prompt holds before the goal, and the course takes the prompt and
-the commands of the kit of the goal confirmed last; a course whose goal
-names no kit is told so, and has no `run` until it has one. Entry 41 adds to
-the folder an image wholly the kit's and an example, which the tasks of
-`RUN.md` bring.
+prompt, `teacher.yaml` lists what the model may run, and `image/` holds the
+image of its container, wholly the kit's, its `Dockerfile` among it, and
+the description of its environment; one kit is built today, `kits/go/`,
+and `internal/kittest` gives the tests a kit of their own, whose image has
+no program at all. The model chooses a course's kit in `draft_goal`, from
+the list of the kits its prompt holds before the goal, and the course takes
+the prompt, the commands and the image of the kit of the goal confirmed
+last; a course whose goal names no kit is told so, and has no `run`, no
+container and no IDE until it has one. Entry 41 adds to the folder an
+example, which a task of `RUN.md` brings.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
-program, and `internal/image` the image of a course's container (entry 35 of
-`docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
-script embedded in `internal/image/files/`, its tag by the learner's uid and
-the hash of those files, code-server's settings in the theme of the
-interface, and its build on the learner's action, whose state
-the server gives at `/api/environment`; `internal/container` the container
-of a course from that image — started by the lesson's page at
+program, and `internal/image` the image of each kit's container (entries 35
+and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
+kit's, with the learner's uid and gid as its arguments, its tag by the
+learner's uid, the kit and the hash of those files, the kit's settings of
+code-server in the theme of the interface, and its build on the learner's
+action, whose state the server gives at `/api/environment/{kit}`;
+`internal/container` the container of a course from the image of its kit
+— started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs, when the course is deleted and when gradus

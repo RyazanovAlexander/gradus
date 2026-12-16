@@ -31,7 +31,7 @@ func running(t *testing.T, codes ...string) *managed {
 	m := manager(t, time.Minute)
 	m.docker.write("exec.sh", showExec)
 	m.docker.write("codes", strings.Join(codes, "\n")+"\n")
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)

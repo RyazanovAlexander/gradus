@@ -23,6 +23,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
@@ -114,15 +115,31 @@ type fakeImages struct {
 	watchers map[chan struct{}]struct{}
 }
 
-const testTag = "gradus-course:1000-1000-0123456789ab"
+const testTag = "gradus-course:1000-1000-beads-0123456789ab"
 
-func (f *fakeImages) State(context.Context) image.State {
+// testKit is the kit of the courses of these tests: its image holds the settings of code-server,
+// whose theme gradus turns.
+var testKit = kits.Kit{ID: "beads", Image: kits.Image{Files: []kits.File{
+	{Path: "Dockerfile", Content: []byte("FROM x\n")},
+	{Path: image.SettingsFile, Content: []byte(`{"workbench.colorTheme": "` + image.DarkIDE + `", "telemetry.telemetryLevel": "off"}`)},
+}}}
+
+// State is the state of the image of the kit of these tests; any other kit's is not there.
+func (f *fakeImages) State(_ context.Context, kit string) image.State {
+	if kit != testKit.ID {
+		return image.State{State: image.Failed, Error: "gradus has no kit " + kit}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.state
 }
 
-func (f *fakeImages) Image() string { return testTag }
+func (f *fakeImages) Image(kit string) string {
+	if kit != testKit.ID {
+		return ""
+	}
+	return testTag
+}
 
 func (f *fakeImages) Watch() (<-chan struct{}, func()) {
 	changed := make(chan struct{}, 1)
@@ -211,7 +228,7 @@ func (m *managed) until(t *testing.T, want string) image.State {
 	defer stop()
 	deadline := time.After(5 * time.Second)
 	for {
-		state := m.State(context.Background(), testCourse)
+		state := m.State(context.Background(), testCourse, testKit)
 		if state.State == want {
 			return state
 		}
@@ -251,7 +268,7 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 	defer m.Hold(testCourse)()
 	folder := filepath.Join(t.TempDir(), "course, \"one\"", "workspace")
 
-	state, err := m.Start(context.Background(), testCourse, folder)
+	state, err := m.Start(context.Background(), testCourse, testKit, folder)
 	if err != nil || state.State != Starting || state.Image != testTag || state.StartedAt.IsZero() {
 		t.Fatalf("the start gave %+v, %v, want starting", state, err)
 	}
@@ -271,7 +288,7 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
 		"--tmpfs", "/run/ide:rw,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700",
 		"--mount", `type=bind,"source=` + strings.ReplaceAll(folder, `"`, `""`) + `",target=/workspace`,
-		"--mount", "type=volume,source=gradus-cache-1000,target=/cache",
+		"--mount", "type=volume,source=gradus-cache-1000-beads,target=/cache",
 		testTag,
 	}
 	if got := m.docker.lines("run-args"); !slices.Equal(got, want) {
@@ -281,7 +298,7 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		t.Errorf("the workspace is %v, %v, want a folder of 0755 made before the run", info, err)
 	}
 	calls := m.docker.lines("calls")
-	if !slices.Contains(calls, "volume create gradus-cache-1000") {
+	if !slices.Contains(calls, "volume create gradus-cache-1000-beads") {
 		t.Errorf("the volume of the cache was not created: %q", calls)
 	}
 	if m.Transport(testCourse) == nil {
@@ -289,7 +306,7 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 	}
 
 	// A second start starts nothing: the container runs.
-	if state, err := m.Start(context.Background(), testCourse, folder); err != nil || state.State != Running {
+	if state, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil || state.State != Running {
 		t.Errorf("a start of one running gave %+v, %v", state, err)
 	}
 	runs := 0
@@ -307,19 +324,43 @@ func TestNoContainerStartsWithoutTheImage(t *testing.T) {
 	m := manager(t, time.Minute)
 	for _, state := range []string{image.NoDocker, image.NoAccess, image.NotBuilt, image.Building, image.Failed} {
 		m.images.set(image.State{State: state, Image: testTag})
-		got, err := m.Start(context.Background(), testCourse, t.TempDir())
+		got, err := m.Start(context.Background(), testCourse, testKit, t.TempDir())
 		if err != nil || got.State != state {
 			t.Errorf("a start with the image %s gave %+v, %v, want that state", state, got, err)
 		}
-		if got := m.State(context.Background(), testCourse); got.State != state {
+		if got := m.State(context.Background(), testCourse, testKit); got.State != state {
 			t.Errorf("the course's state with the image %s is %+v", state, got)
 		}
 	}
 	if slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, "run ") }) {
 		t.Error("a container ran with no image")
 	}
-	if _, err := m.Start(context.Background(), "../x", t.TempDir()); err == nil {
+	if _, err := m.Start(context.Background(), "../x", testKit, t.TempDir()); err == nil {
 		t.Error("a course's id of another shape was taken")
+	}
+}
+
+// A course whose goal names no kit has no container, and its state says so; a course of a kit whose
+// image this gradus does not have starts none either, with the state of that image.
+func TestACourseOfNoKitHasNoContainer(t *testing.T) {
+	m := manager(t, time.Minute)
+	got, err := m.Start(context.Background(), testCourse, kits.Kit{}, t.TempDir())
+	if err != nil || got.State != NoKit {
+		t.Errorf("a start of no kit gave %+v, %v", got, err)
+	}
+	if got := m.State(context.Background(), testCourse, kits.Kit{}); got.State != NoKit {
+		t.Errorf("the state of a course of no kit is %+v", got)
+	}
+	if _, err := m.Exec(context.Background(), testCourse, kits.Kit{}, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); err == nil {
+		t.Error("a command of a course of no kit ran")
+	}
+	other := testKit
+	other.ID = "counters"
+	if got, err := m.Start(context.Background(), testCourse, other, t.TempDir()); err != nil || got.State != image.Failed {
+		t.Errorf("a start of a kit with no image gave %+v, %v", got, err)
+	}
+	if slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, "run ") }) {
+		t.Error("a container ran with no kit")
 	}
 }
 
@@ -333,7 +374,7 @@ func TestTheStateOfTheImageIsToldToACourseWithNoContainer(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a change of the image was not told")
 	}
-	if got := m.State(context.Background(), testCourse); got.State != image.Building {
+	if got := m.State(context.Background(), testCourse, testKit); got.State != image.Building {
 		t.Errorf("the course's state is %+v, want the image's", got)
 	}
 }
@@ -342,7 +383,7 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	folder := t.TempDir()
-	if _, err := m.Start(context.Background(), testCourse, folder); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -363,7 +404,7 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 	}
 
 	// The button that restarts the IDE starts it again.
-	if state, err := m.Start(context.Background(), testCourse, folder); err != nil || state.State != Starting {
+	if state, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil || state.State != Starting {
 		t.Fatalf("a start after the crash gave %+v, %v", state, err)
 	}
 	m.until(t, Running)
@@ -373,7 +414,7 @@ func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	m.docker.write("run-fails", "docker: Error response from daemon: Conflict.")
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)
@@ -391,7 +432,7 @@ func TestACodeServerThatDoesNotAnswerHasCrashed(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	m.code.down.Store(true)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)
@@ -407,7 +448,7 @@ func TestACodeServerThatDoesNotAnswerHasCrashed(t *testing.T) {
 func TestAContainerStopsOnceNoPageOfItsCourseIsOpen(t *testing.T) {
 	m := manager(t, 300*time.Millisecond)
 	release := m.Hold(testCourse)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -418,7 +459,7 @@ func TestAContainerStopsOnceNoPageOfItsCourseIsOpen(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	release = m.Hold(testCourse)
 	time.Sleep(400 * time.Millisecond)
-	if got := m.State(context.Background(), testCourse); got.State != Running {
+	if got := m.State(context.Background(), testCourse, testKit); got.State != Running {
 		t.Fatalf("with a page back the container is %+v, want running", got)
 	}
 	if removed := m.docker.lines("removed"); removed != nil {
@@ -436,7 +477,7 @@ func TestAContainerStopsOnceNoPageOfItsCourseIsOpen(t *testing.T) {
 	}
 
 	// A start after it waits for its removal, and starts it anew.
-	if state, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil || state.State != Starting {
+	if state, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil || state.State != Starting {
 		t.Fatalf("a start after the stop gave %+v, %v", state, err)
 	}
 	// With no page open it stops after the grace too.
@@ -447,7 +488,7 @@ func TestAContainerStopsOnceNoPageOfItsCourseIsOpen(t *testing.T) {
 func TestTheContainersStopWithGradus(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -458,7 +499,7 @@ func TestTheContainersStopWithGradus(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.removed(t, 1)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrStopping) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); !errors.Is(err, ErrStopping) {
 		t.Errorf("a start after gradus stopped gave %v, want ErrStopping", err)
 	}
 }
@@ -468,7 +509,7 @@ func TestTheContainersStopWithGradus(t *testing.T) {
 func TestNothingStartsOnceGradusStops(t *testing.T) {
 	m := manager(t, time.Minute)
 	m.quit()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrStopping) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); !errors.Is(err, ErrStopping) {
 		t.Errorf("a start once gradus stops gave %v, want ErrStopping", err)
 	}
 }
@@ -479,7 +520,7 @@ func TestAStopDuringTheRunRemovesTheContainer(t *testing.T) {
 	// docker run that takes its time: gradus stops while it runs.
 	slow := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    sleep 0.3\n", 1)
 	m.docker.script(slow)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -497,7 +538,7 @@ func TestAWaitThatEndsFirstSaysSo(t *testing.T) {
 	defer m.Hold(testCourse)()
 	// A removal that hangs: gradus stops, and the wait ends with its context.
 	hang := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) sleep 30; ", 1)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -581,7 +622,7 @@ func TestADaemonThatDoesNotAnswerIsNotWaitedForever(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the look for what a gradus before left waited for a daemon that does not answer")
 	}
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)
@@ -589,7 +630,7 @@ func TestADaemonThatDoesNotAnswerIsNotWaitedForever(t *testing.T) {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	// The button that restarts the IDE starts it again.
-	if state, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil || state.State != Starting {
+	if state, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil || state.State != Starting {
 		t.Errorf("a start after the crash gave %+v, %v", state, err)
 	}
 	m.until(t, Crashed)
@@ -599,7 +640,7 @@ func TestAContainerOfTheCourseFromAnotherGradusIsSaid(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	m.docker.write("run-fails", `docker: Error response from daemon: Conflict. The container name "/gradus-course-1000-`+testCourse+`" is already in use by container "0123".`)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	if crashed := m.until(t, Crashed); !strings.HasPrefix(crashed.Error, "the container of this course runs already, started by another gradus of this user") {
@@ -613,7 +654,7 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay.
 	stubborn := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    trap '' INT; sleep 30\n", 1)
 	m.docker.script(stubborn)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)
@@ -637,7 +678,7 @@ func TestACourseLeftIsForgotten(t *testing.T) {
 	m := manager(t, 100*time.Millisecond)
 	release := m.Hold(testCourse)
 	_, unwatch := m.Watch(testCourse)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -695,7 +736,7 @@ func TestADefaultGraceIsAMinute(t *testing.T) {
 func TestAnEndDockerDoesNotSayIsACrashToo(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -719,7 +760,7 @@ func TestTwoCrashesAtOnceEndTheContainerOnce(t *testing.T) {
 	m.docker.write("exit-"+Name(1000, testCourse), "1\n")
 	slowRun := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "    echo 0123abcd ;;", "    echo 1 > \"$dir/exit-$name\"; echo 0123abcd ;;", 1)
 	m.docker.script(slowRun)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)

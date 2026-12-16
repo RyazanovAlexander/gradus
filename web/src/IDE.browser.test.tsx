@@ -98,22 +98,21 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says what the environment is before it is built, how long, how much, and from where', () => {
-        renderIDE({ state: 'not-built' });
+        // The hosts are the kit's, as the server gives them in the words of the interface.
+        renderIDE({
+            state: 'not-built',
+            kit: 'beads',
+            hosts: [
+                { what: 'Костяшки', hosts: ['beads.example', 'cdn.beads.example'] },
+                { what: 'gcc', hosts: ['snapshot.debian.org'] },
+            ],
+        });
         expect(heading().textContent).toBe('Соберите среду курса');
         const terms = card()
             .getAllByRole('term')
             .map((term) => term.textContent);
-        expect(terms).toEqual([
-            'Сборка',
-            'Время',
-            'Загрузка',
-            'На диске',
-            'code-server',
-            'Go',
-            'gopls, Delve',
-            'Расширение Go',
-            'gcc',
-        ]);
+        expect(terms).toEqual(['Сборка', 'Время', 'Загрузка', 'На диске', 'Костяшки', 'gcc']);
+        expect(card().getByText('beads.example, cdn.beads.example')).not.toBeNull();
         const gcc = card().getByText('snapshot.debian.org');
         expect([getComputedStyle(gcc).fontSize, getComputedStyle(gcc).color]).toEqual(['12px', 'rgb(213, 218, 227)']);
         expect(card().getByText('около 2,4 ГБ')).not.toBeNull();
@@ -221,12 +220,13 @@ describe('IDE, its actions', () => {
     it('builds the image, and leaves the building to the stream', async () => {
         let answered: (started: Started) => void = () => {};
         const build = vi.fn<BuildEnvironment>(() => new Promise((resolve) => (answered = resolve)));
-        const { give } = renderIDE({ state: 'not-built' }, { build });
+        const { give } = renderIDE({ state: 'not-built', kit: 'beads' }, { build });
         const button = card().getByRole('button', { name: 'Собрать среду' });
         button.click();
         // A second press while the first is on its way asks nothing more.
         button.click();
-        expect(build).toHaveBeenCalledTimes(1);
+        // The image built is that of the course's kit, which the state names.
+        expect(build).toHaveBeenCalledExactlyOnceWith('beads');
         give({ state: 'building', step: { n: 2, of: 8, name: '' }, output: ['#6 [2/8] RUN rm'] });
         // The answer comes after the stream's later state: the stream's stays.
         await act(async () => answered({ status: 202, state: { state: 'building' } }));
@@ -238,6 +238,20 @@ describe('IDE, its actions', () => {
         renderIDE({ state: 'failed', output: ['ERROR'] }, { build });
         card().getByRole('button', { name: 'Собрать снова' }).click();
         await vi.waitFor(() => expect(heading().textContent).toBe('Нужен Docker'));
+    });
+
+    it('builds the image of the course’s kit again after an answer that names no kit', async () => {
+        // The server's answer to a build is the image's state alone, with no kit.
+        const build = vi.fn<BuildEnvironment>(async () => ({
+            status: 409,
+            state: { state: 'failed', error: 'gradus is stopping' },
+        }));
+        renderIDE({ state: 'failed', kit: 'beads', output: ['ERROR'] }, { build });
+        card().getByRole('button', { name: 'Собрать снова' }).click();
+        await vi.waitFor(() => expect(card().getByText('gradus is stopping')).not.toBeNull());
+        card().getByRole('button', { name: 'Собрать снова' }).click();
+        await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(2));
+        expect(build.mock.calls).toEqual([['beads'], ['beads']]);
     });
 
     it('starts a container that fell again, and says when the server cannot be reached', async () => {

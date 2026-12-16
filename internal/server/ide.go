@@ -17,16 +17,19 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // IDE is the IDE of a course's lessons (DECISIONS.md, entry 35): code-server in the course's
 // container, which the bridge of /ide/ reaches. *container.Manager is it.
 type IDE interface {
-	// State is the state of the course's container, or, while it has none, the image's.
-	State(ctx context.Context, id string) image.State
-	// Start starts the course's container on its folder of the workspace, unless one starts or runs,
-	// and gives the state it leaves; with no image built, the image's, and nothing starts.
-	Start(ctx context.Context, id, workspace string) (image.State, error)
+	// State is the state of the course's container, or, while it has none, the image's of its kit,
+	// or, with no kit, container.NoKit.
+	State(ctx context.Context, id string, kit kits.Kit) image.State
+	// Start starts the course's container from the image of its kit on its folder of the workspace,
+	// unless one starts or runs, and gives the state it leaves; with no image built, the image's, and
+	// nothing starts, nor with no kit.
+	Start(ctx context.Context, id string, kit kits.Kit, workspace string) (image.State, error)
 	// Watch gives a channel that has a value when the state of the course's IDE changes, and its
 	// stop.
 	Watch(id string) (<-chan struct{}, func())
@@ -36,8 +39,8 @@ type IDE interface {
 	// again; it waits for the removal until ctx ends.
 	Remove(ctx context.Context, id string) error
 	// Exec runs a command of the model in the course's container, on its folder of the workspace,
-	// started if it is not, in the folder dir of the workspace, for at most limit.
-	Exec(ctx context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
+	// started from its kit's image if it is not, in the folder dir of the workspace, for at most limit.
+	Exec(ctx context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
 	// Transport is the transport of the bridge to code-server in the course's container, nil while
 	// it neither starts nor runs.
 	Transport(id string) http.RoundTripper
@@ -58,21 +61,42 @@ const frameAncestors = "frame-ancestors 'self'"
 
 // ideState is the state of the course's IDE as the screen takes it: that of its container —
 // starting, running, crashed —, with the address of the iframe; or, with no container, the
-// image's, as GET /api/environment gives it — Docker missing or refusing, the image not built,
-// building with its step and its output, failed, or built, when a start would start the container;
-// the name of its step in the language of the interface.
+// image's of the course's kit, as GET /api/environment/{kit} gives it — Docker missing or refusing,
+// the image not built, building with its step and its output, failed, or built, when a start would
+// start the container —; or no-kit, for a course whose goal names no kit gradus has, which has no
+// IDE (DECISIONS.md, entry 41). The name of its step in the language of the interface; the course's
+// kit, whose image the lesson's page builds; and, while the image is not built, the hosts its build
+// reaches, which the card of the build lists, in that language too.
 type ideState struct {
 	image.State
-	Address string `json:"address,omitempty"`
+	Address string     `json:"address,omitempty"`
+	Kit     string     `json:"kit,omitempty"`
+	Hosts   []hostView `json:"hosts,omitempty"`
 }
 
-func stateOfIDE(id string, state image.State, lang string) ideState {
-	s := ideState{State: stateIn(state, lang)}
+// hostView is what a kit's build fetches and from which hosts, as the card of a build lists them.
+type hostView struct {
+	What  string   `json:"what"`
+	Hosts []string `json:"hosts"`
+}
+
+func stateOfIDE(id string, state image.State, kit kits.Kit, lang string) ideState {
+	s := ideState{State: stateIn(state, kit, lang), Kit: kit.ID}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
 		s.Address = idePrefix + id + "/"
+	case image.NotBuilt:
+		for _, host := range kit.Hosts {
+			s.Hosts = append(s.Hosts, hostView{What: host.What.In(lang), Hosts: host.Hosts})
+		}
 	}
 	return s
+}
+
+// kitOf is the kit of the course with the id, the zero kit if its goal names none gradus has.
+func kitOf(tu *tutor.Tutor, id string) (kits.Kit, error) {
+	kit, _, err := tu.Kit(id)
+	return kit, err
 }
 
 // routeIDE adds what the screen asks of a course's IDE: its state, and its start, in the language of
@@ -84,7 +108,12 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) 
 			fail(w, course.ErrNotFound)
 			return
 		}
-		writeJSON(w, http.StatusOK, stateOfIDE(id, ide.State(r.Context(), id), lang()))
+		kit, err := kitOf(tu, id)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, stateOfIDE(id, ide.State(r.Context(), id, kit), kit, lang()))
 	})
 	mux.HandleFunc("POST /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
 		startIDE(w, r, tu, ide, lang())
@@ -92,12 +121,13 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) 
 }
 
 // startIDE takes {}, the lesson's page that opens, or the button that restarts the IDE whose
-// container crashed, and starts the course's container unless one starts or runs: 202 and starting,
-// the container started or starting already; 200 and running; 409 with the image's state when there
-// is no image to start it from — Docker missing or refusing, the image not built, building or failed
-// —, and the page asks again once it is built; 503 once gradus stops. The body is JSON though it
-// says nothing, as for the request of the next lesson (askLesson): a page of another site cannot
-// send JSON without a preflight.
+// container crashed, and starts the course's container from the image of its kit unless one starts
+// or runs: 202 and starting, the container started or starting already; 200 and running; 409 with
+// the image's state when there is no image to start it from — Docker missing or refusing, the image
+// not built, building or failed —, and the page asks again once it is built, or with no-kit, for a
+// course whose goal names no kit; 503 once gradus stops. The body is JSON though it says nothing, as
+// for the request of the next lesson (askLesson): a page of another site cannot send JSON without
+// a preflight.
 func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, lang string) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
@@ -108,7 +138,12 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 		fail(w, course.ErrNotFound)
 		return
 	}
-	state, err := ide.Start(r.Context(), id, course.WorkspacePath(tu.Store().Folder(id)))
+	kit, err := kitOf(tu, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	state, err := ide.Start(r.Context(), id, kit, course.WorkspacePath(tu.Store().Folder(id)))
 	switch {
 	case errors.Is(err, container.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
@@ -124,7 +159,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case container.Running:
 		status = http.StatusOK
 	}
-	writeJSON(w, status, stateOfIDE(id, state, lang))
+	writeJSON(w, status, stateOfIDE(id, state, kit, lang))
 }
 
 // watchIDE gives the states of the course's IDE for its stream: the state when the stream comes,
@@ -132,8 +167,9 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 // state not twice, and the latest only, if the stream has not taken the one before. The state is
 // asked outside the stream's own loop: with no container, it asks Docker, which may take its time,
 // and the entries of the journal do not wait for it. It ends with ctx, or by stop, which waits for
-// it. The name of a step is in the language lang gives as each state is asked.
-func watchIDE(ctx context.Context, ide IDE, id string, lang func() string) (states <-chan ideState, stop func()) {
+// it. The name of a step is in the language lang gives as each state is asked, and the course's kit is
+// the one kitOf gives then.
+func watchIDE(ctx context.Context, ide IDE, id string, kitOf func() kits.Kit, lang func() string) (states <-chan ideState, stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	out := make(chan ideState, 1)
 	changed, unwatch := ide.Watch(id)
@@ -143,7 +179,8 @@ func watchIDE(ctx context.Context, ide IDE, id string, lang func() string) (stat
 		defer unwatch()
 		var last []byte
 		for {
-			state := stateOfIDE(id, ide.State(ctx, id), lang())
+			kit := kitOf()
+			state := stateOfIDE(id, ide.State(ctx, id, kit), kit, lang())
 			if ctx.Err() != nil {
 				return
 			}

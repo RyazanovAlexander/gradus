@@ -6138,7 +6138,17 @@ commands, and a course whose goal names no kit told so —; and the same day
 «Наборы» for any number of kits — the board's tiles from `kits/`, by the
 mockup's runtime, and the kit's own description of its environment on its
 page in place of the diagram, the Go kit's in HTML (below, "Decided in the
-task of «Наборы»") —; the tasks of the plan build the rest.
+task of «Наборы»") —; and the same day the kit's image — the Go kit's
+`Dockerfile`, its settings of code-server and its start script in its
+`image/`, without the marks `# layer:`, an image for each kit, built from
+its `image/` but the description, under a tag and a label of the kit,
+with a volume of the cache of the uid and the kit, `hosts` and `steps` of
+`kit.yaml`, the card of a build with the kit's hosts from the server, a
+step with no mark by BuildKit's line, the state and the build of
+`/api/environment/{kit}`, a course's container from the image of its
+kit, a course of no kit with no container and no IDE, and the pins of each
+kit checked by `ci-lint` —; the tasks of the plan build the rest: the
+kit's container, its example, and the removal of old images.
 
 **Decision.**
 
@@ -6234,7 +6244,9 @@ task of «Наборы»") —; the tasks of the plan build the rest.
   start: a kit of PostgreSQL starts its server, a kit of code-server its
   IDE. The model's commands run in it by `docker exec`, from the kit's list
   alone, with their limit of time. How a container lives whose image starts
-  nothing that lasts — a shell alone exits at once — is not decided here.
+  nothing that lasts — a shell alone exits at once —, and how the limit is
+  held where the image has no `timeout`: decided in the planning of the
+  task of the kit's image, below.
 - **`kit.yaml`** keeps the four fields of entry 36 — `id`, `name`,
   `purpose` and `description`, in both languages of the interface — and
   gains these, so that the rule "four fields and no other" becomes "these
@@ -6254,15 +6266,61 @@ task of «Наборы»") —; the tasks of the plan build the rest.
     so that the words of the interface do not change its files, its hash
     and its tag;
   - `container` — what gradus needs to run the image, each part optional:
-    the port of the web interface the learner works in, which the lesson
-    frames under `/ide/` of gradus's origin, as it frames code-server
-    today; the paths the container writes besides `/workspace` and `/tmp`,
-    each a tmpfs of the learner's uid; the path of the volume of the cache;
-    and whether the interface is code-server, which lets gradus show a
-    lesson's file in it and give it the theme of the interface (entry 35),
-    which a kit of another interface goes without. A kit with no web
-    interface has no IDE area in its lessons. The exact shape is the
-    task's that builds the image.
+    the web interface the learner works in, which the lesson frames under
+    `/ide/` of gradus's origin, as it frames code-server today, by the
+    kit's relay to it (below); the paths the container writes besides
+    `/workspace` and `/tmp`, each a tmpfs of the learner's uid; the path of
+    the volume of the cache; and whether the interface is code-server,
+    which lets gradus show a lesson's file in it and give it the theme of
+    the interface (entry 35), which a kit of another interface goes
+    without. A kit with no web interface has no IDE area in its lessons.
+    The exact shape is the task's that runs the kit's container.
+
+  Decided by the owner in the planning of the task of the kit's image, on
+  2026-12-16:
+  - **The task is four**, each of one review: the kit's image — its build,
+    its tag, its state —; the kit's container — `container` and what
+    follows below —; the kit's example and the test with Docker of every
+    kit; the old images and volume, after the tag of each has changed (the
+    row of the debt on old images, D18 of the plan).
+  - **The kit names its relay.** With no network, no port of the
+    container is reached from the machine, so a program inside joins
+    gradus to the web interface, as the Node of code-server's image does
+    today for its socket (entry 35, "the bridge"). That program is the
+    kit's: `container` names a command of its image whose standard input
+    and output it joins to its web interface, and gradus runs it by
+    `docker exec` for each connection. gradus needs no port; only a kit
+    with a web interface has a relay. Rejected: **a helper of gradus's
+    mounted into the container**, as Docker mounts its init — gradus
+    brings nothing into it, and the helper would be built for Linux of
+    each architecture beside gradus; **a socket in a folder of the
+    machine** mounted into the container — Docker Desktop on macOS passes
+    no socket through a mount.
+  - **The limit of time and the mode of files are held as the image
+    allows.** gradus asks the container for `timeout` and `sh`: with both,
+    a command runs as it does today, `timeout -s KILL` and `umask 022`.
+    Without them, the command runs as it is, and gradus holds its limit
+    from outside: once the limit has passed, it stops the course's
+    container, the command with it, and the next start starts it anew.
+    Its files are then written with Docker's umask, 0000, in a course's
+    folder of mode 0700, which no other user reaches. Nothing is required
+    of the image. Rejected: **`sh` and `timeout` required of a kit with
+    commands** — a kit of bash alone would have to bring coreutils;
+    **the limit always from outside** — a test caught in a deadlock would
+    restart the learner's IDE in every kit.
+  - **The start is the image's**, and no field: a container whose start
+    has ended has crashed, as today. gradus starts it with `--interactive`,
+    its standard input open, so that a shell as its start waits for input
+    and lasts. Rejected: **a field of the command** in `container` — it
+    says what the `CMD` of the kit's `Dockerfile` says already; **a command
+    of gradus's own** — it would need a program of gradus's inside.
+  - **Another kit stops the container**: a goal confirmed with a kit other
+    than the course's stops the course's container at once, and the next
+    start, by the lesson's page or a command, is from the new kit's image.
+    Rejected: the old container left until its grace ends — the new kit's
+    commands would run in the old kit's image.
+  - **A course with no kit has no container**, and its lessons no IDE
+    area, as a kit with no web interface.
 - **`teacher.yaml`** keeps `limit` and `commands` (entry 14), and gains
   `example`: a command, a list of arguments, which the kit's own list
   allows, and which passes, exiting 0, when it runs in the folder of
@@ -6485,18 +6543,15 @@ gradus trusts in a kit it did not ship, and how one is checked before it
 is built, are not designed yet; the contract of this entry is the one such
 a kit is read by.
 
-**Not decided here.** What becomes of the course's container when a later
-goal names another kit (for the task of the kit's image; its lessons, where
-the journal holds the kit, and what `run` and «Проверить» do while a
-course has no kit are decided above, 2026-12-16). How
-gradus enforces the limit of time and the mode of the files a command
-writes in an image that may have no `timeout` or no shell; how a container
-lives whose image starts nothing that lasts — gradus starting it by a
-command of its own, or a field of `container` —; the exact shape of
-`container` (for the task of the kit's image). How the page of a kit
-and its board, `Kit.dc.html`, draw a description of the kit's own in place
-of the diagram (for the task of «Наборы»; decided above, 2026-12-16). The
-removal of a kit's
-old images and volumes, and of the volume of the cache of one uid that
-this entry leaves unused, a row of the debt of the plan (`RUN.md`). A
-kit's own colours on its page (entry 36).
+**Not decided here.** The exact shape of `container` (for the task of the
+kit's container). What becomes of the course's container when a later goal
+names another kit; how gradus enforces the limit of time and the mode of
+the files a command writes in an image that may have no `timeout` or no
+shell; how a container lives whose image starts nothing that lasts: decided
+above, in the planning of the task of the kit's image, 2026-12-16. How the
+page of a kit and its board, `Kit.dc.html`, draw a description of the
+kit's own in place of the diagram (for the task of «Наборы»; decided
+above, 2026-12-16). The removal of a kit's old images and volumes, and of
+the volume of the cache of one uid that this entry leaves unused: a task
+of the plan (`RUN.md`), after the kit's example, and the row of its debt
+until then. A kit's own colours on its page (entry 36).

@@ -56,7 +56,7 @@ func (m *Manager) paint(b *box) {
 	if chosen == painted {
 		return
 	}
-	content, err := image.IDESettings(chosen)
+	content, err := image.IDESettings(b.kit, chosen)
 	if err != nil {
 		return
 	}

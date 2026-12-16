@@ -17,21 +17,49 @@ import (
 // Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41):
 // the kit in its address, the name of its tile and of its page, what it is for, one line, and its
 // description, a few sentences, these two in each language of the interface; and what the tutor
-// is told of it before the goal, so that it can choose it, a few sentences in English. Beside it,
-// in the kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt,
-// prompt.md; what the model may run, teacher.yaml; and the description of its environment, in the
-// folder of its image.
+// is told of it before the goal, so that it can choose it, a few sentences in English; and,
+// optional, the hosts the build of its image reaches, for the card of a build, and the names in
+// English of the steps its Dockerfile names in Russian. Beside it, in the kit's folder: the
+// picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
+// run, teacher.yaml; and the folder of its image, with the description of its environment.
 type Kit struct {
-	ID          string         `yaml:"id"`
-	Name        string         `yaml:"name"`
-	Purpose     language.Words `yaml:"purpose"`
-	Description language.Words `yaml:"description"`
-	Tutor       string         `yaml:"tutor"`
-	Picture     []byte         `yaml:"-"`
-	Prompt      string         `yaml:"-"`
-	Commands    List           `yaml:"-"`
-	Environment Environment    `yaml:"-"`
+	ID          string            `yaml:"id"`
+	Name        string            `yaml:"name"`
+	Purpose     language.Words    `yaml:"purpose"`
+	Description language.Words    `yaml:"description"`
+	Tutor       string            `yaml:"tutor"`
+	Hosts       []Host            `yaml:"hosts"`
+	Steps       map[string]string `yaml:"steps"`
+	Picture     []byte            `yaml:"-"`
+	Prompt      string            `yaml:"-"`
+	Commands    List              `yaml:"-"`
+	Environment Environment       `yaml:"-"`
+	Image       Image             `yaml:"-"`
 }
+
+// Host is what the build of a kit's image fetches from some hosts (DECISIONS.md, entries 35 and
+// 41): what it is, in each language of the interface, and the hosts, by their names.
+type Host struct {
+	What  language.Words `yaml:"what"`
+	Hosts []string       `yaml:"hosts"`
+}
+
+// StepIn is the name of a step of the kit's Dockerfile, as its mark names it, in the language of
+// the interface: in Russian as it is, in English by the kit's steps, or as it is where the kit
+// gives it no English name, as a name of programs and versions alone, the same in either language.
+func (k Kit) StepIn(name, lang string) string {
+	if lang == language.Russian {
+		return name
+	}
+	if english, found := k.Steps[name]; found {
+		return english
+	}
+	return name
+}
+
+// hostName is the rule of a host's name: lowercase Latin letters, digits and hyphens in labels
+// joined by dots.
+var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
 // svgSpace is the namespace of SVG, which every element of a kit's picture is in.
 const svgSpace = "http://www.w3.org/2000/svg"
@@ -150,8 +178,9 @@ var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // ReadKit reads a kit's description, strictly, as ReadList reads the list of commands: a field it
 // does not know, a field missing or empty — the purpose or the description in either language,
-// or what the tutor is told, among them —, an id of other characters, a name or a purpose of more than one line, or a second
-// document after the kit's fails it.
+// or what the tutor is told, among them —, an id of other characters, a name or a purpose of more
+// than one line, hosts that checkHosts refuses, a step with a name empty or of more than one line,
+// or a second document after the kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -182,5 +211,40 @@ func ReadKit(raw []byte) (Kit, error) {
 	if strings.ContainsAny(kit.Purpose.En, "\r\n") || strings.ContainsAny(kit.Purpose.Ru, "\r\n") {
 		return Kit{}, errors.New("the purpose is more than one line")
 	}
+	if err := checkHosts(kit.Hosts); err != nil {
+		return Kit{}, err
+	}
+	for name, english := range kit.Steps {
+		if line(name) == "" || line(english) == "" {
+			return Kit{}, fmt.Errorf("the step %q is named %q: each name is one line, not empty", name, english)
+		}
+	}
 	return kit, nil
+}
+
+// checkHosts checks the hosts of a kit's build: each what it is in both languages, one line each,
+// and at least one host, each a name of a host.
+func checkHosts(hosts []Host) error {
+	for i, host := range hosts {
+		if line(host.What.En) == "" || line(host.What.Ru) == "" {
+			return fmt.Errorf("the hosts %d: what is fetched is missing, empty or more than one line in a language", i+1)
+		}
+		if len(host.Hosts) == 0 {
+			return fmt.Errorf("the hosts %d, %s: there is no host", i+1, host.What.En)
+		}
+		for _, name := range host.Hosts {
+			if !hostName.MatchString(name) {
+				return fmt.Errorf("the hosts %d, %s: %q is not the name of a host", i+1, host.What.En, name)
+			}
+		}
+	}
+	return nil
+}
+
+// line is the text, trimmed, if it is one line, and "" if it is more.
+func line(text string) string {
+	if strings.ContainsAny(text, "\r\n") {
+		return ""
+	}
+	return strings.TrimSpace(text)
 }

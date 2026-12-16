@@ -284,6 +284,14 @@ describe('KitPage in the browser', () => {
         expect(within(none).getByRole('heading', { level: 2, name: 'Среда' })).toBeTruthy();
     });
 
+    it('reads the state of the image of the kit of the page', async () => {
+        const readEnvironment = vi.fn<ReadEnvironment>(async () => ({ state: 'built' }));
+        renderKit({ readEnvironment });
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        await within(environment).findByText('Образ собран на этой машине');
+        expect(readEnvironment).toHaveBeenCalledExactlyOnceWith('go');
+    });
+
     it('says the image is not built in any other state than built, with no check', async () => {
         for (const state of ['not-built', 'building', 'failed', 'no-docker', 'no-access']) {
             renderKit({ readEnvironment: async (): Promise<IDEState> => ({ state }) });

@@ -75,9 +75,9 @@ func Listen(port int) (net.Listener, error) {
 // at /, at the list of courses, /courses, at the page of each course, /courses/{id}, at its chat,
 // /courses/{id}/chat, at its lesson, /courses/{id}/lesson, at the page of the kits, /kits, and at
 // the page of each kit, /kits/{id}, at the page of the settings, /settings, the files the page loads
-// at /assets/ — and those of the interface on the courses, at /api/courses, on the course's
-// environment, at /api/environment, on the kits built into the binary, at /api/kits, and on the
-// learner's settings, at /api/settings; the pages the tutor wrote for its lessons, each at
+// at /assets/ — and those of the interface on the courses, at /api/courses, on the environment
+// of each kit, at /api/environment/{kit}, on the kits built into the binary, at /api/kits, and on
+// the learner's settings, at /api/settings; the pages the tutor wrote for its lessons, each at
 // /pages/{id}/{seq} with a policy of its own that sandboxes it; the IDE
 // of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
@@ -117,7 +117,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
 	routeCourses(mux, page, tu, ide, set.Language)
-	routeEnvironment(mux, env, set.Language)
+	routeEnvironment(mux, env, tu.Kits(), set.Language)
 	routeKits(mux, page, tu.Kits(), set.Language)
 	routeSettings(mux, page, set, ide)
 	routeIDE(mux, tu, ide, set.Language)

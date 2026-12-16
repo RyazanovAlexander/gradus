@@ -220,13 +220,13 @@ type fakeContainers struct {
 	result container.Result
 }
 
-func (f *fakeContainers) Exec(_ context.Context, id, work, dir string, argv []string, limit time.Duration) (container.Result, error) {
-	f.ran = append(f.ran, fmt.Sprintf("%s %s %s %v: %s", id, work, dir, limit, strings.Join(argv, " ")))
+func (f *fakeContainers) Exec(_ context.Context, id string, kit kits.Kit, work, dir string, argv []string, limit time.Duration) (container.Result, error) {
+	f.ran = append(f.ran, fmt.Sprintf("%s %s %s %s %v: %s", id, kit.ID, work, dir, limit, strings.Join(argv, " ")))
 	return f.result, nil
 }
 
 // In gradus itself run reaches the course's container through its containers: the course by its
-// id, its workspace/, the folder and the teacher's limit.
+// id, its kit, its workspace/, the folder and the kit's limit.
 func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 	store, id, call := newCourse(t, true)
 	folder := store.Folder(id)
@@ -242,7 +242,7 @@ func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 	if failed || !strings.HasSuffix(text, "abacus count . exited with code 1. Its output:\nFAIL\n") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
-	want := fmt.Sprintf("%s %s lesson %v: abacus count .", id, course.WorkspacePath(folder), 30*time.Second)
+	want := fmt.Sprintf("%s %s %s lesson %v: abacus count .", id, kittest.ID, course.WorkspacePath(folder), 30*time.Second)
 	if !slices.Equal(containers.ran, []string{want}) {
 		t.Errorf("the containers ran %q, want %q", containers.ran, want)
 	}

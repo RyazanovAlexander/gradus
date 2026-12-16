@@ -5,10 +5,11 @@
 // the goal, and the picture of its tile, kit.svg (entry 36); its part of the teacher's prompt,
 // prompt.md, added after the teacher's part for the route once the goal is confirmed (entry 9);
 // and what the model may run, teacher.yaml (entries 14 and 35); and the folder of its image,
-// image/, of which gradus reads, so far, the description of the kit's environment, in Markdown or
-// in HTML, in each language of the interface (entry 41). The image's Dockerfile and the kit's
-// example, which entry 41 adds to the folder too, are not read yet: the tasks of the plan bring
-// them, and until then a kit's folder that holds example/ fails as one that holds any other folder.
+// image/: the context of the build of the image, wholly the kit's, its Dockerfile among it, and the
+// description of the kit's environment, in Markdown or in HTML, in each language of the interface
+// (entry 41), which is no part of the context. The kit's example, which entry 41 adds to the folder
+// too, is not read yet: a task of the plan brings it, and until then a kit's folder that holds
+// example/ fails as one that holds any other folder.
 package kits
 
 import (
@@ -32,11 +33,12 @@ var Builtin = func() []Kit {
 	return kits
 }()
 
-// files are the folders of the kits. The pattern takes every file at the top of each folder, those
-// whose name starts with a dot among them, so that a file the contract does not name is read, and
-// fails, rather than left out unseen; it is also why this folder holds no other folder than kits.
+// files are the folders of the kits. The pattern takes every file of each folder, those whose name
+// starts with a dot or an underscore among them, so that a file the contract does not name is read,
+// and fails, rather than left out unseen, and no file of an image's context is left out of its build;
+// it is also why this folder holds no other folder than kits.
 //
-//go:embed */*
+//go:embed all:*/*
 var files embed.FS
 
 // The files of a kit's folder, each required, and no other.
@@ -51,7 +53,7 @@ const (
 var contract = []string{descriptionFile, pictureFile, promptFile, commandsFile}
 
 // imageFolder is the folder of a kit's image: the context of its build and, if the kit has one, the
-// description of its environment. It is the one folder a kit's folder may hold, and it may lack it.
+// description of its environment. It is the one folder a kit's folder holds, and it holds it.
 const imageFolder = "image"
 
 // Form is the form of the description of a kit's environment: none, Markdown or HTML.
@@ -83,9 +85,10 @@ type Environment struct {
 
 // Read reads the kits of a folder, fsys, strictly: each folder at its top is a kit, named by its
 // id, in the order of their ids. A file at its top, a kit's folder that holds a file the contract
-// does not name, a folder other than image/, or lacks a file the contract names, a folder whose
-// name is not its kit's id, a prompt that is blank, a description of the environment that
-// readEnvironment refuses, or a file of the kit that its own reading fails, fails it.
+// does not name, a folder other than image/, or lacks a file the contract names or image/, a
+// folder whose name is not its kit's id, a prompt that is blank, a description of the environment
+// that readEnvironment refuses, an image that readImage refuses, a step of kit.yaml its Dockerfile
+// does not name, or a file of the kit that its own reading fails, fails it.
 func Read(fsys fs.FS) ([]Kit, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -158,9 +161,18 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 		return Kit{}, fmt.Errorf("%s: %w", commandsFile, err)
 	}
 	kit.Picture, kit.Prompt, kit.Commands = raw[pictureFile], prompt, commands
-	if image {
-		if kit.Environment, err = readEnvironment(fsys, dir+"/"+imageFolder); err != nil {
-			return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+	if !image {
+		return Kit{}, fmt.Errorf("there is no folder %s", imageFolder)
+	}
+	if kit.Environment, err = readEnvironment(fsys, dir+"/"+imageFolder); err != nil {
+		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+	}
+	if kit.Image, err = readImage(fsys, dir+"/"+imageFolder); err != nil {
+		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+	}
+	for name := range kit.Steps {
+		if !slices.Contains(kit.Image.Marks, name) {
+			return Kit{}, fmt.Errorf("%s: the step %q is not one its %s names", descriptionFile, name, dockerfile)
 		}
 	}
 	return kit, nil

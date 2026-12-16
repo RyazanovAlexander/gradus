@@ -15,27 +15,15 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 import './theme.css';
 import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
-import { type Text, useText } from './i18n';
+import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
 import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, tailOf, viewOf } from './ide';
 
 /** Starts the IDE of the course with the id; by default on gradus's server. */
 export type StartIDE = (id: string) => Promise<Started>;
 
-/** Builds the image of the courses' containers; by default on gradus's server. */
-export type BuildEnvironment = () => Promise<Started>;
-
-/**
- * The hosts the build of the image downloads from, by what each gives (DECISIONS.md, entry 35), what
- * each gives in the words given.
- */
-const hostsOf = (t: Text): [string, string][] => [
-    ['code-server', 'registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com'],
-    ['Go', 'go.dev, dl.google.com'],
-    ['gopls, Delve', 'proxy.golang.org, storage.googleapis.com, sum.golang.org'],
-    [t.ide.goExtension, 'open-vsx.org, openvsx.eclipsecontent.org'],
-    ['gcc', 'snapshot.debian.org'],
-];
+/** Builds the image of the kit's containers; by default on gradus's server. */
+export type BuildEnvironment = (kit: string) => Promise<Started>;
 
 /** The path a show waits to open once the IDE runs, which a card of its state names. */
 const Waiting = createContext<string | null>(null);
@@ -113,7 +101,9 @@ function Area({
         }
     };
     const startContainer = press(() => start(id), t.ide.startFailed);
-    const buildImage = press(build, t.ide.buildFailed);
+    // The image of the course's kit, which its state names (DECISIONS.md, entry 41).
+    // An answer the card shows by itself is the image's alone, with no kit: the stream's names it.
+    const buildImage = press(() => build(shown?.kit ?? state?.kit ?? ''), t.ide.buildFailed);
 
     // Once each time the image is built — the screen came with it so, or a build ended —, whatever
     // the learner pressed meanwhile.
@@ -192,10 +182,10 @@ function Area({
                     <div className="ide-hosts">
                         <div className="ide-hosts-title">{t.ide.hosts}</div>
                         <dl className="ide-hosts-list">
-                            {hostsOf(t).map(([what, hosts]) => (
+                            {(shown.hosts ?? []).map(({ what, hosts }) => (
                                 <Fragment key={what}>
                                     <dt>{what}</dt>
-                                    <dd>{hosts}</dd>
+                                    <dd>{hosts.join(', ')}</dd>
                                 </Fragment>
                             ))}
                         </dl>

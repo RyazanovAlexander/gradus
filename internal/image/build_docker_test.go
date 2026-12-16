@@ -7,12 +7,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The tests with Docker build the image through gradus's own Builder on a machine whose daemon
@@ -35,13 +38,13 @@ func run(t *testing.T, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// buildFor builds the image for the uid and gid through a Builder, the image's tag taken off first,
-// so that the build runs, from BuildKit's cache where there is one, and gives the builder.
-func buildFor(t *testing.T, uid, gid int) *Builder {
+// buildFor builds the image of the kit for the uid and gid through a Builder, the image's tag taken
+// off first, so that the build runs, from BuildKit's cache where there is one, and gives the builder.
+func buildFor(t *testing.T, kit kits.Kit, uid, gid int) *Builder {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	t.Cleanup(cancel)
-	b := NewBuilder(ctx, Config{Docker: cli, UID: uid, GID: gid})
+	b := NewBuilder(ctx, Config{Docker: cli, UID: uid, GID: gid, Kit: kit})
 	if probe := cli.Probe(ctx); probe.Status != docker.OK {
 		t.Fatalf("Docker does not answer: %s, %s", probe.Status, probe.Detail)
 	}
@@ -75,21 +78,20 @@ func buildFor(t *testing.T, uid, gid int) *Builder {
 	}
 }
 
-func TestTheImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
+func TestTheGoKitsImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 	uid, gid := os.Getuid(), os.Getgid()
-	b := buildFor(t, uid, gid)
-	if label := run(t, "image", "inspect", "--format", `{{index .Config.Labels "io.gradus.image"}}`, b.Image()); label != "course" {
-		t.Errorf("the image's label is %q", label)
-	}
+	kit := goKit(t)
+	b := buildFor(t, kit, uid, gid)
+	labelled(t, b.Image(), kit.ID)
 
 	// BuildKit numbers the steps as the Dockerfile names them: built again, all from its cache, the
 	// build says every step, [k/N] with its instruction.
-	again := &build{startedAt: time.Now(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	again := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
 	b.run(again)
 	if again.failed() {
 		t.Fatalf("the build again failed: %s\n%s", again.err, strings.Join(again.tail, "\n"))
 	}
-	checkSteps(t, b.names, again.tail)
+	checkSteps(t, kit.Image.Marks, again.tail)
 
 	ctr := container(t, b.Image(), uid, gid)
 	// code-server, started by the image's own script, listens on its socket, the learner's alone.
@@ -137,7 +139,7 @@ func TestTheImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 
 func TestTheImageTakesAnotherUid(t *testing.T) {
 	// 20 is macOS's group staff, and dialout in Debian.
-	b := buildFor(t, 1234, 20)
+	b := buildFor(t, goKit(t), 1234, 20)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", b.Image()) })
 	ctr := container(t, b.Image(), 1234, 20)
 	if got := inside(t, ctr, "id -un; id -u; id -g; stat -c %u:%g /cache"); got != "coder\n1234\n20\n1234:20" {
@@ -145,24 +147,11 @@ func TestTheImageTakesAnotherUid(t *testing.T) {
 	}
 }
 
-// checkSteps checks that the steps BuildKit said, [k/N] and the instruction, are the steps of the
-// Dockerfile, in order, as many as it names.
-func checkSteps(t *testing.T, names []string, output []string) {
+// checkSteps checks that the steps BuildKit said, [k/N], are as many as the marks of the
+// Dockerfile count, each said: so a step is named by its mark.
+func checkSteps(t *testing.T, marks []string, output []string) {
 	t.Helper()
-	step := regexp.MustCompile(`^#\d+ \[(\d+)/(\d+)\] (\w+) `)
-	dockerfile, err := readFile("Dockerfile")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var instructions []string
-	for _, line := range strings.Split(string(dockerfile), "\n") {
-		if word, _, _ := strings.Cut(line, " "); numbered[word] {
-			instructions = append(instructions, word)
-		}
-	}
-	if len(instructions) != len(names) {
-		t.Fatalf("the Dockerfile has %d steps and %d names", len(instructions), len(names))
-	}
+	step := regexp.MustCompile(`^#\d+ \[(\d+)/(\d+)\] `)
 	seen := map[int]bool{}
 	for _, line := range output {
 		m := step.FindStringSubmatch(line)
@@ -171,13 +160,45 @@ func checkSteps(t *testing.T, names []string, output []string) {
 		}
 		k, _ := strconv.Atoi(m[1])
 		of, _ := strconv.Atoi(m[2])
-		if of != len(names) || k < 1 || k > of || m[3] != instructions[k-1] {
-			t.Errorf("BuildKit says %q, and the Dockerfile's step %d of %d is %s", line, k, len(names), instructions[min(max(k, 1), len(names))-1])
+		if of != len(marks) || k < 1 || k > of {
+			t.Errorf("BuildKit says %q, and the Dockerfile has %d steps", line, len(marks))
 		}
 		seen[k] = true
 	}
-	if len(seen) != len(names) {
-		t.Errorf("BuildKit said %d steps of %d:\n%s", len(seen), len(names), strings.Join(output, "\n"))
+	if len(seen) != len(marks) {
+		t.Errorf("BuildKit said %d steps of %d:\n%s", len(seen), len(marks), strings.Join(output, "\n"))
+	}
+}
+
+// labelled checks the labels of the image: gradus's, and its kit's.
+func labelled(t *testing.T, image, kit string) {
+	t.Helper()
+	if label := run(t, "image", "inspect", "--format", `{{index .Config.Labels "io.gradus.image"}} {{index .Config.Labels "io.gradus.kit"}}`, image); label != "course "+kit {
+		t.Errorf("the image's labels are %q", label)
+	}
+}
+
+// The image of a kit of which gradus requires nothing — the kit of the tests, a file on scratch,
+// no shell, no program — builds, labelled, its steps counted as its marks count them, and its tag
+// of the kit; an image another kit's builder holds is not taken for it.
+func TestTheImageOfAKitOfNoProgramBuilds(t *testing.T) {
+	at := slices.IndexFunc(kittest.Kits(t), func(kit kits.Kit) bool { return kit.ID == kittest.ID })
+	kit := kittest.Kits(t)[at]
+	uid, gid := os.Getuid(), os.Getgid()
+	b := buildFor(t, kit, uid, gid)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", b.Image()) })
+	labelled(t, b.Image(), kit.ID)
+	if !strings.Contains(b.Image(), "-"+kit.ID+"-") {
+		t.Errorf("the image is %s, of no kit", b.Image())
+	}
+	again := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	b.run(again)
+	if again.failed() {
+		t.Fatalf("the build again failed: %s\n%s", again.err, strings.Join(again.tail, "\n"))
+	}
+	checkSteps(t, kit.Image.Marks, again.tail)
+	if got := run(t, "image", "inspect", "--format", "{{.Config.WorkingDir}}", b.Image()); got != "/abacus" {
+		t.Errorf("the image's folder is %q", got)
 	}
 }
 

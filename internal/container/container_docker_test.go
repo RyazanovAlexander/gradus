@@ -43,13 +43,14 @@ import (
 
 var cli = docker.CLI{}
 
-// builtImage is the builder of the image for the learner, the image built, from BuildKit's cache if
-// it has it.
-func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builder {
+// builtImage are the builders of the images of the kits of the binary for the learner, the image of
+// the kit the tests run in (goKit) built, from BuildKit's cache if it has it.
+func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders {
 	t.Helper()
-	b := image.NewBuilder(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
+	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, kits.Builtin)
+	b := all.Of(goKit(t).ID)
 	if b.State(ctx).State == image.Built {
-		return b
+		return all
 	}
 	if got := b.Build(ctx); got.State != image.Building {
 		t.Fatalf("the build began as %+v", got)
@@ -60,7 +61,7 @@ func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builder 
 	for {
 		switch state := b.State(ctx); state.State {
 		case image.Built:
-			return b
+			return all
 		case image.Building:
 		default:
 			t.Fatalf("the build ended %s: %s\n%s", state.State, state.Error, strings.Join(state.Output, "\n"))
@@ -113,7 +114,7 @@ type gradus struct {
 	served  chan error
 }
 
-func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.Duration) *gradus {
+func startGradus(t *testing.T, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
@@ -237,7 +238,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Setenv(name, "dummy-of-the-test")
 	}
 	images := builtImage(t, context.Background(), uid, gid)
-	dockerOut(t, "image", "inspect", images.Image())
+	dockerOut(t, "image", "inspect", images.Image(goKit(t).ID))
 
 	// Containers a gradus before left: of this uid and a gradus that has ended, removed when gradus
 	// starts; of this uid and a gradus that runs — a process of the test's own —, or of another uid,
@@ -259,7 +260,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	for name, labels := range map[string][2]int{ours: {uid, ended.Process.Pid}, live: {uid, livingGradus.Process.Pid}, theirs: {uid + 1, ended.Process.Pid}} {
 		dockerOut(t, "create", "--name", name, "--label", container.Label,
 			"--label", container.UIDLabel+"="+strconv.Itoa(labels[0]), "--label", container.PIDLabel+"="+strconv.Itoa(labels[1]),
-			"--network", "none", "--entrypoint", "true", images.Image())
+			"--network", "none", "--entrypoint", "true", images.Image(goKit(t).ID))
 		t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	}
 
@@ -269,6 +270,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 
@@ -537,11 +539,11 @@ func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
 
 	// Past its limit, the command is killed inside the container, with the test binary it started.
 	closePage := g.page(t, id)
-	if _, err := g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-run=None", "./forever"}, time.Minute); err != nil {
+	if _, err := g.manager.Exec(context.Background(), id, goKit(t), work, "lesson", []string{"go", "test", "-count=1", "-run=None", "./forever"}, time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()
-	res, err = g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-timeout=1h", "./forever"}, 8*time.Second)
+	res, err = g.manager.Exec(context.Background(), id, goKit(t), work, "lesson", []string{"go", "test", "-count=1", "-timeout=1h", "./forever"}, 8*time.Second)
 	if took := time.Since(began); err != nil || !res.TimedOut || res.Code != 137 || took < 8*time.Second || took > 15*time.Second {
 		t.Errorf("a command past its limit: %+v, %v, after %v", res, err, took)
 	}
@@ -587,6 +589,7 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	work := course.WorkspacePath(g.store.Folder(id))
@@ -641,10 +644,9 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 	}
 }
 
-// chooseKit confirms in the course's journal a goal that names the kit whose commands the test
-// runs, go test among them: the image of internal/image is that kit's until each kit has an image
-// of its own (DECISIONS.md, entry 41). A course runs only the commands of its kit.
-func chooseKit(t *testing.T, store *course.Store, id string) {
+// goKit is the kit the tests run in: the first of the binary whose commands run go test, which the
+// tests run, and whose image runs code-server, which the bridge and the show of a file reach.
+func goKit(t *testing.T) kits.Kit {
 	t.Helper()
 	at := slices.IndexFunc(kits.Builtin, func(kit kits.Kit) bool {
 		return kit.Commands.Allow([]string{"go", "test", "-race", "."}) == nil
@@ -652,7 +654,15 @@ func chooseKit(t *testing.T, store *course.Store, id string) {
 	if at < 0 {
 		t.Fatal("no kit of the binary runs go test")
 	}
-	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": kits.Builtin[at].ID})
+	return kits.Builtin[at]
+}
+
+// chooseKit confirms in the course's journal a goal that names the kit the tests run in (goKit): a
+// course runs only the commands of its kit, in the container of its kit's image (DECISIONS.md, entry
+// 41).
+func chooseKit(t *testing.T, store *course.Store, id string) {
+	t.Helper()
+	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": goKit(t).ID})
 	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: draft})
 	if err != nil {
 		t.Fatal(err)

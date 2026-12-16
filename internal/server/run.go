@@ -58,7 +58,7 @@ func runCommand(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
-	res, err := ide.Exec(r.Context(), id, work, dir, in.Command, kit.Commands.Limit)
+	res, err := ide.Exec(r.Context(), id, kit, work, dir, in.Command, kit.Commands.Limit)
 	switch notReady := new(container.NotReadyError); {
 	case errors.Is(err, container.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())

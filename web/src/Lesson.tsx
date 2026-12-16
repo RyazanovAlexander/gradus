@@ -319,6 +319,14 @@ export function Lesson({
     );
     const waitingPath = waiting !== null && waiting.of === lessonSeq ? waiting.path : null;
     const ideRunning = conversation.ide?.state === 'running';
+    // A course whose goal names no kit gradus has has no container, and its lesson no IDE (DECISIONS.md,
+    // entry 41): no area of it, no item of the menu, and no code of the lesson a link to it.
+    const noIDE = conversation.ide?.state === 'no-kit';
+    useEffect(() => {
+        if (noIDE && main === 'ide') {
+            setMain('lesson');
+        }
+    }, [noIDE, main]);
     useEffect(() => {
         if (ideRunning && waitingPath !== null && lessonSeq !== null) {
             void showNow(waitingPath, lessonSeq);
@@ -329,7 +337,7 @@ export function Lesson({
     // Of one identity while what it rests on stays: the code of the lesson, hidden or not, is not drawn again.
     const links = useMemo<PathLinks>(
         () => ({
-            pathOf: (text) => pathOf(text, dir, paths),
+            pathOf: (text) => (noIDE ? null : pathOf(text, dir, paths)),
             // The IDE comes into the main area at once, its state's card while it does not run.
             show: (path) => {
                 if (lessonSeq === null) {
@@ -339,7 +347,7 @@ export function Lesson({
                 void showNow(path, lessonSeq);
             },
         }),
-        [dir, paths, lessonSeq, showNow],
+        [dir, paths, lessonSeq, showNow, noIDE],
     );
 
     const continueLesson = async () => {
@@ -410,14 +418,16 @@ export function Lesson({
                         >
                             <PageIcon />
                         </MenuButton>
-                        <MenuButton
-                            name="IDE"
-                            pressed={lesson !== null && main === 'ide'}
-                            disabled={lesson === null}
-                            onClick={() => setMain('ide')}
-                        >
-                            <CodeIcon />
-                        </MenuButton>
+                        {!noIDE && (
+                            <MenuButton
+                                name="IDE"
+                                pressed={lesson !== null && main === 'ide'}
+                                disabled={lesson === null}
+                                onClick={() => setMain('ide')}
+                            >
+                                <CodeIcon />
+                            </MenuButton>
+                        )}
                     </div>
                     <div className="lesson-menu-group">
                         <MenuButton
@@ -467,15 +477,17 @@ export function Lesson({
                         {lesson !== null ? (
                             <>
                                 {/* Hidden, not taken away, while the lesson is shown: the IDE is not loaded again. */}
-                                <div className="lesson-area" hidden={main !== 'ide'}>
-                                    <IDE
-                                        id={id}
-                                        state={conversation.ide}
-                                        start={startIDE}
-                                        build={build}
-                                        waiting={waitingPath}
-                                    />
-                                </div>
+                                {!noIDE && (
+                                    <div className="lesson-area" hidden={main !== 'ide'}>
+                                        <IDE
+                                            id={id}
+                                            state={conversation.ide}
+                                            start={startIDE}
+                                            build={build}
+                                            waiting={waitingPath}
+                                        />
+                                    </div>
+                                )}
                                 {/* Hidden too, not taken away: the page keeps the step it is at. */}
                                 {current !== null && (
                                     <section

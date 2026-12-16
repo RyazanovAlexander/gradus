@@ -54,10 +54,11 @@ type Set struct {
 	Kit     *kits.Kit
 }
 
-// Containers runs a command of the model in the container of the course with the id, on its
-// workspace/, in the folder dir of it, for at most limit: *container.Manager is it.
+// Containers runs a command of the model in the container of the course with the id, from its
+// kit's image, on its workspace/, in the folder dir of it, for at most limit: *container.Manager is
+// it.
 type Containers interface {
-	Exec(ctx context.Context, id, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
+	Exec(ctx context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
 }
 
 // Execution is how run reaches the course's container: in gradus itself, its Containers; in gradus
@@ -68,16 +69,16 @@ type Execution struct {
 	Gradus     string
 }
 
-// exec is how run of the course in the folder reaches its container, nil if it does not; in
-// gradus itself a command runs for at most limit, its kit's, and through gradus's API for the limit
-// gradus gives it.
-func (ex Execution) exec(folder string, limit time.Duration) workspace.Exec {
+// exec is how run of the course in the folder, of the kit, reaches its container, nil if it does
+// not; in gradus itself a command runs in the container of the kit's image for at most the kit's
+// limit, and through gradus's API in the container and for the limit gradus gives it.
+func (ex Execution) exec(folder string, kit kits.Kit) workspace.Exec {
 	id := filepath.Base(folder)
 	switch {
 	case ex.Containers != nil:
 		work := course.WorkspacePath(folder)
 		return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
-			return ex.Containers.Exec(ctx, id, work, dir, argv, limit)
+			return ex.Containers.Exec(ctx, id, kit, work, dir, argv, kit.Commands.Limit)
 		}
 	case ex.Gradus != "":
 		return Remote(ex.Gradus, id)
@@ -111,17 +112,17 @@ func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry) (
 		return Set{}, err
 	}
 	var kit *kits.Kit
-	var commands kits.List
+	var found kits.Kit
 	if id, ok := widgets.Kit(); ok {
-		if found, ok := kits.Find(all, id); ok {
-			kit, commands = &found, found.Commands
+		if found, ok = kits.Find(all, id); ok {
+			kit = &found
 		}
 	}
 	files := workspace.New(workspace.Env{
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
-		Exec:      ex.exec(folder, commands.Limit),
-		Commands:  commands,
+		Exec:      ex.exec(folder, found),
+		Commands:  found.Commands,
 	})
 	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
 	return Set{Tools: tools, Route: graph, Lessons: lessons, Kit: kit}, nil

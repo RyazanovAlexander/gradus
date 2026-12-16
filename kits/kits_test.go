@@ -85,6 +85,72 @@ func TestReadTheKitsOfAFolder(t *testing.T) {
 		!strings.Contains(kit.Environment.Text.Ru, "Счёты тестов") {
 		t.Errorf("the description of the environment is %+v", kit.Environment)
 	}
+	// The image: its context without the description, in the order of the paths; the marks of the
+	// steps BuildKit numbers — the FROM of scratch it does not —, the folder's none.
+	var paths []string
+	for _, file := range kit.Image.Files {
+		paths = append(paths, file.Path)
+	}
+	dockerfile, _ := fs.ReadFile(kittest.Folder(), "abacus/image/Dockerfile")
+	beads, found := kit.Image.File("beads.txt")
+	if !slices.Equal(paths, []string{"Dockerfile", "beads.txt"}) || !bytes.Equal(kit.Image.Dockerfile(), dockerfile) ||
+		!found || string(beads) != "10\n" {
+		t.Errorf("the image's files are %v", paths)
+	}
+	if _, found := kit.Image.File("README.md"); found {
+		t.Error("the description of the environment is a file of the image's context")
+	}
+	if !slices.Equal(kit.Image.Marks, []string{"Костяшки", ""}) {
+		t.Errorf("the marks are %q", kit.Image.Marks)
+	}
+	if len(kit.Hosts) != 1 || kit.Hosts[0].What.Ru != "Костяшки" || !slices.Equal(kit.Hosts[0].Hosts, []string{"beads.example"}) {
+		t.Errorf("the hosts are %+v", kit.Hosts)
+	}
+	if kit.StepIn("Костяшки", language.English) != "Beads" || kit.StepIn("Костяшки", language.Russian) != "Костяшки" ||
+		kit.StepIn("WORKDIR /abacus", language.English) != "WORKDIR /abacus" {
+		t.Errorf("the steps are %v", kit.Steps)
+	}
+}
+
+// The marks of a Dockerfile: one for each step BuildKit numbers, whatever the case of its
+// instruction and whatever space follows it, the lines of an instruction continued skipped, a comment
+// of another kind or an instruction BuildKit does not number between a mark and its step, and a FROM
+// of scratch, flags before it or not, not a step.
+func TestTheMarksOfADockerfile(t *testing.T) {
+	folder := fstest.MapFS{}
+	if err := fs.WalkDir(kittest.Folder(), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		raw, err := fs.ReadFile(kittest.Folder(), path)
+		folder[path] = &fstest.MapFile{Data: raw}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	folder["abacus/image/Dockerfile"] = &fstest.MapFile{Data: []byte(`# step: base
+from busybox:1@sha256:0
+ARG A=1
+# step: Костяшки
+# another comment
+ENV B=2
+RUN echo \
+    # step: not a mark, inside an instruction
+    two
+add x /x
+# step: the last
+Workdir	/w
+USER 1
+FROM --platform=linux/amd64 scratch AS empty
+COPY	--from=0 /x /x
+`)}
+	read, err := kits.Read(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"base", "Костяшки", "", "the last", ""}; !slices.Equal(read[0].Image.Marks, want) {
+		t.Errorf("the marks are %q, want %q", read[0].Image.Marks, want)
+	}
 }
 
 func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
@@ -126,7 +192,23 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 	with := func(path, data string) fstest.MapFS { return changed(map[string]string{path: data}) }
 	without := func(paths ...string) fstest.MapFS { return changed(nil, paths...) }
 	html := map[string]string{"abacus/image/README.html": "<p>x", "abacus/image/README.ru.html": "<p>x"}
-	// The description in HTML in place of Markdown, the image with no description, and no image.
+	raw, _ := fs.ReadFile(kittest.Folder(), "abacus/kit.yaml")
+	yaml := string(raw)
+	// edited is the folder with the kit's description edited: old replaced by new, once.
+	edited := func(old, new string) fstest.MapFS {
+		if !strings.Contains(yaml, old) {
+			t.Fatalf("the kit's description holds no %q", old)
+		}
+		return with("abacus/kit.yaml", strings.Replace(yaml, old, new, 1))
+	}
+	// image are the files of the folder of the image.
+	var image []string
+	for path := range good {
+		if strings.HasPrefix(path, "abacus/image/") {
+			image = append(image, path)
+		}
+	}
+	// The description in HTML in place of Markdown, and the image with no description.
 	for name, test := range map[string]struct {
 		folder fstest.MapFS
 		want   kits.Environment
@@ -135,8 +217,7 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 			changed(html, "abacus/image/README.md", "abacus/image/README.ru.md"),
 			kits.Environment{Form: kits.HTML, Text: language.Words{En: "<p>x", Ru: "<p>x"}},
 		},
-		"none":     {changed(map[string]string{"abacus/image/Dockerfile": "FROM x"}, "abacus/image/README.md", "abacus/image/README.ru.md"), kits.Environment{}},
-		"no image": {without("abacus/image/README.md", "abacus/image/README.ru.md"), kits.Environment{}},
+		"none": {without("abacus/image/README.md", "abacus/image/README.ru.md"), kits.Environment{}},
 	} {
 		read, err := kits.Read(test.folder)
 		if err != nil || read[0].Environment != test.want {
@@ -151,7 +232,17 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		"a file the contract lacks":     {with("abacus/notes.md", "x"), "the file notes.md is not one a kit holds"},
 		"a hidden file":                 {with("abacus/.DS_Store", "x"), "the file .DS_Store is not one a kit holds"},
 		"a folder in a kit":             {with("abacus/example/main.go", "x"), "the folder example is not one a kit holds"},
-		"a file named image":            {changed(map[string]string{"abacus/image": "x"}, "abacus/image/README.md", "abacus/image/README.ru.md"), "the file image is not one a kit holds"},
+		"a file named image":            {changed(map[string]string{"abacus/image": "x"}, image...), "the file image is not one a kit holds"},
+		"no image":                      {without(image...), "there is no folder image"},
+		"no Dockerfile":                 {without("abacus/image/Dockerfile"), "image: there is no Dockerfile"},
+		"a step the Dockerfile lacks":   {edited("Костяшки: Beads", "Счёт: Count"), `kit.yaml: the step "Счёт" is not one its Dockerfile names`},
+		"a step of no English name":     {edited("Костяшки: Beads", `Костяшки: ""`), `kit.yaml: the step "Костяшки" is named ""`},
+		"a host of no name":             {edited("[beads.example]", `["beads example"]`), `kit.yaml: the hosts 1, Beads: "beads example" is not the name of a host`},
+		"hosts with no host":            {edited("[beads.example]", "[]"), "kit.yaml: the hosts 1, Beads: there is no host"},
+		"hosts of no words":             {edited("ru: Костяшки}", `ru: ""}`), "kit.yaml: the hosts 1: what is fetched is missing"},
+		"two marks for a step":          {with("abacus/image/Dockerfile", "FROM scratch\n# step: a\n# step: b\nCOPY x /\n"), "image: Dockerfile: line 3 names a step, and line 2 named one with no instruction between"},
+		"a mark of no name":             {with("abacus/image/Dockerfile", "# step:\nFROM scratch\n"), "image: Dockerfile: line 1 names a step with no name"},
+		"a mark with no step":           {with("abacus/image/Dockerfile", "FROM scratch\nCOPY x /\n# step: a\nENV A=b\n"), "image: Dockerfile: line 3 names a step, and no instruction follows"},
 		"a description in one language": {without("abacus/image/README.ru.md"), "image: the description is in README.md or README.ru.md alone"},
 		"a description in two forms":    {changed(html), "image: the description is in Markdown and in HTML"},
 		"a blank description":           {with("abacus/image/README.ru.md", "\n "), "image: README.ru.md is blank"},
@@ -192,5 +283,42 @@ func TestTheKitsAreSaidToTheTutorAndFoundByTheirIDs(t *testing.T) {
 	}
 	if _, ok := kits.Find(all, "none"); ok {
 		t.Error("a kit of no id is found")
+	}
+}
+
+// A step of a kit of this repository named in Russian has its name in English in kit.yaml, so
+// that the card of a build speaks the language of the interface: a mark changed, a version raised,
+// its English name not, fails here; a step of a name of programs and versions alone is the same in
+// either language.
+func TestTheStepsOfTheKitsHaveTheirNamesInEnglish(t *testing.T) {
+	cyrillic := regexp.MustCompile(`\p{Cyrillic}`)
+	for _, kit := range kittest.Kits(t) {
+		for _, mark := range kit.Image.Marks {
+			if cyrillic.MatchString(mark) && cyrillic.MatchString(kit.StepIn(mark, language.English)) {
+				t.Errorf("the step %q of %s has no name in English", mark, kit.ID)
+			}
+		}
+	}
+}
+
+// The description of a kit's environment is written by hand, beside its image: a description of a
+// kit of this repository names each step its Dockerfile names, in each language, as the card of a
+// build does, so that a version raised in the Dockerfile and not in the description fails here
+// (DECISIONS.md, entry 41).
+func TestTheDescriptionsOfTheKitsNameTheStepsOfTheirImages(t *testing.T) {
+	for _, kit := range kits.Builtin {
+		if kit.Environment.Form == "" {
+			continue
+		}
+		for _, mark := range kit.Image.Marks {
+			if mark == "" {
+				continue
+			}
+			for lang, text := range map[string]string{language.Russian: kit.Environment.Text.Ru, language.English: kit.Environment.Text.En} {
+				if name := kit.StepIn(mark, lang); !strings.Contains(text, name) {
+					t.Errorf("the description of %s in %s does not name the step %q", kit.ID, lang, name)
+				}
+			}
+		}
 	}
 }

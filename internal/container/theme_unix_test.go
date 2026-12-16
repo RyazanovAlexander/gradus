@@ -39,7 +39,7 @@ func themed(t *testing.T) (*managed, *atomic.Value) {
 // settingsIn are the IDE's settings in the theme.
 func settingsIn(t *testing.T, chosen string) []byte {
 	t.Helper()
-	content, err := image.IDESettings(chosen)
+	content, err := image.IDESettings(testKit, chosen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestTheIDEOfALightInterfaceIsLightOnceItRuns(t *testing.T) {
 	m, chosen := themed(t)
 	chosen.Store(theme.Light)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, filepath.Join(t.TempDir(), "workspace")); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, filepath.Join(t.TempDir(), "workspace")); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -85,7 +85,7 @@ func TestTheIDEOfALightInterfaceIsLightOnceItRuns(t *testing.T) {
 func TestTheIDEOfADarkInterfaceKeepsTheImagesSettings(t *testing.T) {
 	m, _ := themed(t)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, filepath.Join(t.TempDir(), "workspace")); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, filepath.Join(t.TempDir(), "workspace")); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -99,7 +99,7 @@ func TestTheIDEOfADarkInterfaceKeepsTheImagesSettings(t *testing.T) {
 func TestAThemeChosenTurnsTheRunningIDEAtOnce(t *testing.T) {
 	m, chosen := themed(t)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, filepath.Join(t.TempDir(), "workspace")); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, filepath.Join(t.TempDir(), "workspace")); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -119,14 +119,14 @@ func TestAnIDEThatCannotBeWrittenRunsAndIsWrittenAtTheNextChange(t *testing.T) {
 	m.docker.write("exec.sh", "exit 1\n")
 	chosen.Store(theme.Light)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, filepath.Join(t.TempDir(), "workspace")); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, filepath.Join(t.TempDir(), "workspace")); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
 	m.docker.write("exec.sh", paintExec)
 	m.Repaint()
 	m.paintedUntil(t, theme.Light)
-	if got := m.State(context.Background(), testCourse); got.State != Running {
+	if got := m.State(context.Background(), testCourse, testKit); got.State != Running {
 		t.Errorf("the container is %+v", got)
 	}
 }

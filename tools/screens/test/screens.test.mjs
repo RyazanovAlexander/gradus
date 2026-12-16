@@ -54,6 +54,7 @@ import {
     answerTo,
     CHOSEN,
     DESIGN,
+    DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
     LEAKS,
@@ -359,10 +360,10 @@ test('the board of the lesson gives its workbench, and the boards of the build t
     assert.equal(building[0], '#5 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
     assert.ok(building.every((line) => !line.includes('&amp;')));
     assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
-    // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
-    // one the comparison draws on the board.
+    // The Dockerfile of the kit the boards draw has as many steps as the comparison says, and the Go its
+    // step names is the one the comparison draws on the board.
     const dockerfile = await fs.readFile(
-        path.resolve(import.meta.dirname, '../../../internal/image/files/Dockerfile'),
+        path.resolve(import.meta.dirname, `../../../kits/${DRAWN_KIT}/image/Dockerfile`),
         'utf8',
     );
     assert.equal(dockerfile.match(/^# step: /gm).length, BUILD_STEPS);

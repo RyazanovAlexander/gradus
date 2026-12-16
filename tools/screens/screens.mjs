@@ -877,15 +877,15 @@ export const LESSON = {
     ],
 };
 
-/** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
+/** The number of the steps of the build of the image of the kit the boards draw, kits/<DRAWN_KIT>/image/Dockerfile. */
 export const BUILD_STEPS = 9;
 
-/** The Go of gradus's Dockerfile, which its step names; the mockup's board names 1.27.4. */
+/** The Go of that Dockerfile, which its step names; the mockup's board names 1.27.4. */
 export const GO_VERSION = '1.27.5';
 
 /** Asks gradus at `url` for the build of the image and waits until its state satisfies `done`; returns that state. */
 async function built(url, done) {
-    const answer = await fetch(new URL('api/environment/build', url), {
+    const answer = await fetch(new URL(`api/environment/${DRAWN_KIT}/build`, url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -894,7 +894,7 @@ async function built(url, done) {
         throw new Error(`gradus answered the build with ${answer.status}: ${await answer.text()}`);
     }
     for (let tries = 0; tries < 200; tries++) {
-        const state = await (await fetch(new URL('api/environment', url))).json();
+        const state = await (await fetch(new URL(`api/environment/${DRAWN_KIT}`, url))).json();
         if (done(state)) {
             return state;
         }
@@ -965,7 +965,7 @@ export const NO_IMAGE = ideState({
  * as its output and goes on. gradus's page is drawn at the moment the board draws, a minute and three
  * seconds after the build began: its clock is set so.
  *
- * Its departure: the step names the Go of gradus's Dockerfile, GO_VERSION, not the board's.
+ * Its departure: the step names the Go of the kit's Dockerfile, GO_VERSION, not the board's.
  */
 export const BUILDING = ideState({
     name: 'the environment building',
@@ -982,7 +982,7 @@ export const BUILDING = ideState({
     },
     departures: [
         {
-            name: 'the Go of gradus’s Dockerfile',
+            name: 'the Go of the kit’s Dockerfile',
             step: async (page) => {
                 await page.getByText('Шаг 4 из 9: Go 1.27.4', { exact: true }).evaluate((element, version) => {
                     element.textContent = element.textContent.replace('1.27.4', version);

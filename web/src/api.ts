@@ -390,7 +390,9 @@ function isLesson(value: unknown): value is OpenLesson {
  * the container's — starting, running or crashed —, with the address of its iframe; and the name of
  * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
  * when it began and the last lines of its output; one that failed, and a container that crashed,
- * the code docker or the container exited with and what failed.
+ * the code docker or the container exited with and what failed. The course's kit, whose image it
+ * is (entry 41), absent for a course whose goal names none, whose state is no-kit; and, while the
+ * image is not built, what its build fetches from which hosts.
  */
 export type IDEState = {
     state: string;
@@ -401,13 +403,24 @@ export type IDEState = {
     exitCode?: number;
     error?: string;
     address?: string;
+    kit?: string;
+    hosts?: BuildHosts[];
 };
+
+/**
+ * What the build of a kit's image fetches and from which hosts (DECISIONS.md, entries 35 and 41), in the
+ * words of the interface: the course's IDE gives them while its kit's image is not built.
+ */
+export type BuildHosts = { what: string; hosts: string[] };
 
 function isIDEState(value: unknown): value is IDEState {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { state, image, step, startedAt, output, exitCode, error, address } = value as Record<string, unknown>;
+    const { state, image, step, startedAt, output, exitCode, error, address, kit, hosts } = value as Record<
+        string,
+        unknown
+    >;
     return (
         typeof state === 'string' &&
         (image === undefined || typeof image === 'string') &&
@@ -416,8 +429,18 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
-        (address === undefined || typeof address === 'string')
+        (address === undefined || typeof address === 'string') &&
+        (kit === undefined || typeof kit === 'string') &&
+        (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts)))
     );
+}
+
+function isBuildHosts(value: unknown): value is BuildHosts {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { what, hosts } = value as Record<string, unknown>;
+    return typeof what === 'string' && isStrings(hosts);
 }
 
 function isStep(value: unknown): value is IDEState['step'] {
@@ -445,20 +468,20 @@ export async function startIDE(id: string): Promise<Started> {
 }
 
 /**
- * Builds the image of the courses' containers — the learner's action, from the lesson's page —, or
- * builds it again after a build that failed.
+ * Builds the image of the kit's containers (DECISIONS.md, entry 41) — the learner's action, from the
+ * lesson's page of a course of the kit —, or builds it again after a build that failed.
  */
-export async function buildEnvironment(): Promise<Started> {
-    return started(await postEmpty('/api/environment/build'));
+export async function buildEnvironment(kit: string): Promise<Started> {
+    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/build`));
 }
 
 /**
- * Reads the state of the image of the courses' containers (DECISIONS.md, entry 35) — Docker missing
- * or refusing, the image not built, building, built or failed —, as the page of a kit shows it
- * (entry 36).
+ * Reads the state of the image of the kit's containers (DECISIONS.md, entries 35 and 41) — Docker
+ * missing or refusing, the image not built, building, built or failed —, as the page of the kit
+ * shows it (entry 36).
  */
-export async function getEnvironment(): Promise<IDEState> {
-    const response = await fetch('/api/environment');
+export async function getEnvironment(kit: string): Promise<IDEState> {
+    const response = await fetch(`/api/environment/${encodeURIComponent(kit)}`);
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isIDEState(body)) {
         return body;

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // What follows runs a fake docker: a shell script with no daemon. Its daemon answers unless the
@@ -84,7 +85,7 @@ func gated(before, after string, code int) string {
 func newBuilder(t *testing.T, f *fakeDocker) (*Builder, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	b := NewBuilder(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000})
+	b := NewBuilder(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Kit: fixture})
 	t.Cleanup(func() {
 		cancel()
 		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
@@ -116,6 +117,22 @@ func is(name string) func(State) bool {
 	return func(s State) bool { return s.State == name }
 }
 
+// fixture is the kit of these tests: an image of nine steps, as BuildKit counts those of stepLines,
+// each named by its mark but the second, which has none.
+var fixture = kits.Kit{ID: "beads", Image: kits.Image{
+	Files: []kits.File{{Path: "Dockerfile", Content: []byte("FROM x\n")}, {Path: "conf/start.sh", Content: []byte("#!/bin/sh\n")}},
+	Marks: []string{"code-server 4.149.1", "", "gcc 14.2.0 и libc6-dev 2.41", "Go 1.27.5", "gopls 0.24.0", "Delve 1.27.2",
+		"Расширение Go 0.58.0", "Настройки code-server", "Пользователь ученика"},
+}}
+
+// shown is the step as the screen takes it, in JSON.
+func shown(step *Step) Step {
+	if step == nil {
+		return Step{}
+	}
+	return Step{N: step.N, Of: step.Of, Name: step.Name}
+}
+
 const stepLines = `#1 [internal] load build definition from Dockerfile
 #1 DONE 0.0s
 #4 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b
@@ -132,7 +149,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 	changed, stop := b.Watch()
 	defer stop()
 
-	if got := b.State(context.Background()); got.State != NotBuilt || got.Image != b.Image() || !strings.HasPrefix(b.Image(), "gradus-course:1000-1000-") {
+	if got := b.State(context.Background()); got.State != NotBuilt || got.Image != b.Image() || !strings.HasPrefix(b.Image(), "gradus-course:1000-1000-beads-") {
 		t.Fatalf("before the build the state is %+v", got)
 	}
 	if f.builds() != 0 {
@@ -149,7 +166,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 		t.Fatal("the start of the build was not told to the watcher")
 	}
 	got := until(t, b, func(s State) bool { return s.Step != nil && s.Step.N == 3 && len(s.Output) == 8 })
-	if want := (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}); *got.Step != want {
+	if want := (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}); shown(got.Step) != want {
 		t.Errorf("the step is %+v, want %+v", *got.Step, want)
 	}
 	if got.State != Building || got.Output[0] != "#1 [internal] load build definition from Dockerfile" || got.Output[7] != "#7 0.512 Get:1 http://snapshot.debian.org/archive/debian/20261209T000000Z trixie InRelease" {
@@ -176,7 +193,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 	// How it was built: through BuildKit, its output plain, for the uid, with the cache kept and the
 	// base not pulled again, the context on stdin.
 	args := strings.Split(strings.TrimSpace(f.read("args")), "\n")
-	want := []string{"build", "--progress=plain", "--tag", b.Image(), "--label", "io.gradus.image=course",
+	want := []string{"build", "--progress=plain", "--tag", b.Image(), "--label", "io.gradus.image=course", "--label", "io.gradus.kit=beads",
 		"--build-arg", "LEARNER_UID=1000", "--build-arg", "LEARNER_GID=1000", "-"}
 	if !slices.Equal(args, want) {
 		t.Errorf("docker was run with %q, want %q", args, want)
@@ -196,7 +213,7 @@ func TestTheImageIsBuiltOnTheLearnersActionAndItsStepsAreSeen(t *testing.T) {
 		}
 		names = append(names, header.Name)
 	}
-	if !slices.Equal(names, []string{"Dockerfile", "config.yaml", "settings.json", "start.sh"}) {
+	if !slices.Equal(names, []string{"Dockerfile", "conf/start.sh"}) {
 		t.Errorf("the context held %q", names)
 	}
 }
@@ -215,7 +232,7 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get up
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	failed := until(t, b, is(Failed))
-	if failed.Step == nil || *failed.Step != (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}) {
+	if failed.Step == nil || shown(failed.Step) != (Step{N: 3, Of: 9, Name: "gcc 14.2.0 и libc6-dev 2.41"}) {
 		t.Errorf("the build failed at %+v, want the step of gcc", failed.Step)
 	}
 	if failed.ExitCode == nil || *failed.ExitCode != 1 {
@@ -268,7 +285,7 @@ func TestDockerMissingOrRefusingBuildsNothing(t *testing.T) {
 	}
 
 	t.Setenv("PATH", t.TempDir())
-	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000})
+	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000, Kit: fixture})
 	if got := b.Build(context.Background()); got.State != NoDocker || got.Error != docker.ErrNotFound.Error() {
 		t.Errorf("with no docker a build gave %+v", got)
 	}
@@ -301,7 +318,7 @@ func TestAnImageThatCannotBeLookedForIsNoDocker(t *testing.T) {
 
 func TestNoBuildWithNoUid(t *testing.T) {
 	f := newFakeDocker(t)
-	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: -1, GID: -1})
+	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: -1, GID: -1, Kit: fixture})
 	for _, got := range []State{b.State(context.Background()), b.Build(context.Background())} {
 		if got.State != Failed || !strings.Contains(got.Error, "no uid and gid") || got.ExitCode != nil {
 			t.Errorf("the state is %+v", got)
@@ -337,24 +354,80 @@ func TestTheOldBuildersStepsAreSeen(t *testing.T) {
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
 	got := until(t, b, func(s State) bool { return s.Step != nil })
-	if *got.Step != (Step{N: 4, Of: 9, Name: "Go 1.27.5"}) {
+	if shown(got.Step) != (Step{N: 4, Of: 9, Name: "Go 1.27.5"}) {
 		t.Errorf("the step is %+v", *got.Step)
 	}
 	f.write("go", "")
 	until(t, b, is(Built))
 }
 
-func TestAStepOfAnotherDockerfileHasNoName(t *testing.T) {
-	f := newFakeDocker(t)
-	f.write("build.sh", gated("#5 [2/3] RUN x", "", 0))
-	b, _ := newBuilder(t, f)
-	b.Build(context.Background())
-	got := until(t, b, func(s State) bool { return s.Step != nil })
-	if *got.Step != (Step{N: 2, Of: 3}) {
-		t.Errorf("the step is %+v", *got.Step)
+// A step the marks do not name — one with no mark, one of a count other than the marks', one of a
+// stage BuildKit names — is named by its instruction, as BuildKit writes it, cut short.
+func TestAStepWithNoMarkIsNamedByItsInstruction(t *testing.T) {
+	long := "RUN " + strings.Repeat("x", 100)
+	for line, want := range map[string]Step{
+		"#6 [2/9] RUN set -eu; rm -rf copilot": {N: 2, Of: 9, Name: "RUN set -eu; rm -rf copilot"},
+		"#5 [2/3] RUN x":                       {N: 2, Of: 3, Name: "RUN x"},
+		"#5 [build 3/9] COPY a /a":             {N: 3, Of: 9, Name: "COPY a /a"},
+		"#5 [4/8] " + long:                     {N: 4, Of: 8, Name: long[:80] + "…"},
+		"Step 5/7 : WORKDIR /w":                {N: 5, Of: 7, Name: "WORKDIR /w"},
+	} {
+		f := newFakeDocker(t)
+		f.write("build.sh", gated(line, "", 0))
+		b, _ := newBuilder(t, f)
+		b.Build(context.Background())
+		got := until(t, b, func(s State) bool { return s.Step != nil })
+		if shown(got.Step) != want {
+			t.Errorf("%s: the step is %+v, want %+v", line, shown(got.Step), want)
+		}
+		f.write("go", "")
+		until(t, b, is(Built))
 	}
+}
+
+// The builders of the kits: each kit's image by its own builder, a kit there is none of failed, and
+// a watch told of a change of any kit's build.
+func TestTheKitsHaveABuilderEach(t *testing.T) {
+	f := newFakeDocker(t)
+	other := fixture
+	other.ID = "counters"
+	ctx, cancel := context.WithCancel(context.Background())
+	bs := NewBuilders(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000}, []kits.Kit{fixture, other})
+	t.Cleanup(func() {
+		cancel()
+		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stop()
+		if err := bs.Wait(waiting); err != nil {
+			t.Error(err)
+		}
+	})
+	if bs.Of("beads").Kit() != "beads" || bs.Of("counters").Kit() != "counters" || bs.Of("none") != nil {
+		t.Fatal("the builders are not one for each kit")
+	}
+	if !strings.Contains(bs.Image("counters"), "-counters-") || bs.Image("beads") == bs.Image("counters") || bs.Image("none") != "" {
+		t.Errorf("the images are %q and %q", bs.Image("beads"), bs.Image("counters"))
+	}
+	if got := bs.State(ctx, "beads"); got.State != NotBuilt || got.Image != bs.Image("beads") {
+		t.Errorf("the state of beads is %+v", got)
+	}
+	for _, got := range []State{bs.State(ctx, "none"), bs.Build(ctx, "none")} {
+		if got.State != Failed || got.Error != "gradus has no kit none" {
+			t.Errorf("the state of no kit is %+v", got)
+		}
+	}
+	changed, stop := bs.Watch()
+	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
+	if got := bs.Build(ctx, "counters"); got.State != Building {
+		t.Errorf("the build of counters began as %+v", got)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Error("the build of a kit was not told to the watcher of the kits")
+	}
+	stop()
 	f.write("go", "")
-	until(t, b, is(Built))
+	until(t, bs.Of("counters"), is(Built))
 }
 
 func TestTheBuildEndsWithGradus(t *testing.T) {
@@ -407,28 +480,28 @@ func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
 	// docker answers the probe, and is gone when the build starts.
 	b.cli.Binary = filepath.Join(t.TempDir(), "gone")
 	b.starting.Lock()
-	run := &build{startedAt: time.Now(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	run := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
 	b.mu.Lock()
 	b.last = run
 	b.mu.Unlock()
 	b.starting.Unlock()
 	b.run(run)
-	got := run.state(b.tag, b.names)
+	got := run.state(b.tag, b.kit.Image.Marks)
 	if got.State != Failed || !strings.Contains(got.Error, "start docker build") || got.ExitCode != nil {
 		t.Errorf("the state is %+v", got)
 	}
 
 	t.Setenv("PATH", t.TempDir())
 	b.cli.Binary = ""
-	run = &build{startedAt: time.Now(), vertices: map[string]int{}, running: true, done: make(chan struct{})}
+	run = &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
 	b.run(run)
-	if got := run.state(b.tag, b.names); got.State != Failed || got.Error != docker.ErrNotFound.Error() {
+	if got := run.state(b.tag, b.kit.Image.Marks); got.State != Failed || got.Error != docker.ErrNotFound.Error() {
 		t.Errorf("the state is %+v", got)
 	}
 }
 
 func TestAWatchStops(t *testing.T) {
-	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000})
+	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000, Kit: fixture})
 	changed, stop := b.Watch()
 	stop()
 	b.notify()
@@ -516,7 +589,7 @@ func (f *fakeDocker) exists(name string) bool {
 
 func TestNoBuildForRoot(t *testing.T) {
 	f := newFakeDocker(t)
-	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: 0, GID: 0})
+	b := NewBuilder(context.Background(), Config{Docker: f.cli, UID: 0, GID: 0, Kit: fixture})
 	for _, got := range []State{b.State(context.Background()), b.Build(context.Background())} {
 		if got.State != Failed || !strings.Contains(got.Error, "start gradus as your own user") {
 			t.Errorf("the state for root is %+v", got)

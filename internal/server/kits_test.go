@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
-	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
@@ -296,34 +295,5 @@ func TestThePageOfAKitThatIsNotThereIsNotFound(t *testing.T) {
 	}
 	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID); response.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST /kits/%s: %d, want 405", kit.ID, response.StatusCode)
-	}
-}
-
-// The description of a kit's environment is written by hand, and the image of every kit is still
-// the one Dockerfile embedded in internal/image: until it leaves for its kit's folder, a
-// description that names the image's steps names each, in each language, as the build's card does,
-// so that a version raised in the Dockerfile and not in the description fails here (DECISIONS.md,
-// entry 41).
-func TestTheDescriptionsOfTheKitsNameTheStepsOfTheImage(t *testing.T) {
-	steps, err := image.StepNames()
-	if err != nil {
-		t.Fatal(err)
-	}
-	described := 0
-	for _, kit := range kits.Builtin {
-		if kit.Environment.Form == "" {
-			continue
-		}
-		described++
-		for _, step := range steps {
-			for lang, text := range map[string]string{language.Russian: kit.Environment.Text.Ru, language.English: kit.Environment.Text.En} {
-				if name := image.StepIn(step, lang); !strings.Contains(text, name) {
-					t.Errorf("the description of %s in %s does not name the step %q", kit.ID, lang, name)
-				}
-			}
-		}
-	}
-	if described == 0 {
-		t.Skip("no kit of the binary has a description")
 	}
 }

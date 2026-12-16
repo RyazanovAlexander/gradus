@@ -220,9 +220,9 @@ jobs:
           docker build --target devcontainer --tag gradus-devcontainer .devcontainer
           date --utc > "$RUNNER_TEMP/devcontainer-built"
 
-  # The image of a course's container (DECISIONS.md, entry 35), built by gradus's own Builder with
-  # the runner's Docker, a container of it checked, and the container of a course run behind
-  # gradus's own server, with its bridge: `just ci-image`'s command, the tests of the build tag
+  # The images of the kits (DECISIONS.md, entries 35 and 41), built by gradus's own Builder with the
+  # runner's Docker, a container of the kit the tests of a course run in checked, and the container
+  # of a course run behind gradus's own server, with its bridge: `just ci-image`'s command, the tests of the build tag
   # docker. The job Checks runs in the toolchain stage, which has no Docker. The build pulls the base
   # and downloads Go, gopls, the Go extension and Debian's gcc, a few minutes, so it runs once for
   # each content of what the image is built from, of the packages that build it, run its container
@@ -244,7 +244,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/image-built
-          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/**', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/**', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
 
       # The Go the tests run with: go.dev's archive by the ARG GO_VERSION of
       # .devcontainer/Dockerfile, checked against its ARG GO_SHA256_AMD64 — the runner is X64 —,

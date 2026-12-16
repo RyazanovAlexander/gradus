@@ -334,7 +334,6 @@ export const en = {
             diskValue: 'about 2.4 GB',
         },
         hosts: 'Where it is downloaded from',
-        goExtension: 'Go extension',
         hostsNote:
             'Everything is of exact versions and checked by checksums and signatures. Only programs are downloaded; your data goes nowhere.',
         build: 'Build the environment',

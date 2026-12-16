@@ -544,7 +544,7 @@ describe('startIDE and buildEnvironment', () => {
     it('post {} and give the status and the state the server left', async () => {
         for (const [act, path] of [
             [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
-            [() => buildEnvironment(), '/api/environment/build'],
+            [() => buildEnvironment('a/b'), '/api/environment/a%2Fb/build'],
         ] as const) {
             const fetch = answer(202, building);
             await expect(act()).resolves.toEqual({ status: 202, state: building });
@@ -555,6 +555,14 @@ describe('startIDE and buildEnvironment', () => {
             });
             answer(200, { state: 'running', address: '/ide/x/' });
             await expect(act()).resolves.toEqual({ status: 200, state: { state: 'running', address: '/ide/x/' } });
+            // The image of the course's kit not built: the kit and what its build fetches from where.
+            const notBuilt = {
+                state: 'not-built',
+                kit: 'go',
+                hosts: [{ what: 'Go', hosts: ['go.dev', 'dl.google.com'] }],
+            };
+            answer(409, notBuilt);
+            await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
             // No image to start a container from, or Docker missing: the state of the image.
             answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
             await expect(act()).resolves.toEqual({
@@ -573,6 +581,10 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'building', step: null },
             { state: 'building', startedAt: 5 },
             { state: 'building', output: [1] },
+            { state: 'not-built', kit: 1 },
+            { state: 'not-built', hosts: [{ what: 'Go' }] },
+            { state: 'not-built', hosts: [{ what: 1, hosts: [] }] },
+            { state: 'not-built', hosts: {} },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
@@ -583,7 +595,7 @@ describe('startIDE and buildEnvironment', () => {
         answer(503, { error: 'gradus is stopping' });
         await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
         answer(500, 'oops');
-        await expect(buildEnvironment()).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        await expect(buildEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
         answer(404, { error: 'there is no course x' });
         await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
     });
@@ -685,17 +697,17 @@ describe('getKit', () => {
 });
 
 describe('getEnvironment', () => {
-    it('reads the state of the image', async () => {
+    it("reads the state of the kit's image", async () => {
         const fetch = answer(200, { state: 'built', image: 'gradus-course:1000-1000-0' });
-        await expect(getEnvironment()).resolves.toEqual({ state: 'built', image: 'gradus-course:1000-1000-0' });
-        expect(fetch).toHaveBeenCalledWith('/api/environment');
+        await expect(getEnvironment('go')).resolves.toEqual({ state: 'built', image: 'gradus-course:1000-1000-0' });
+        expect(fetch).toHaveBeenCalledWith('/api/environment/go');
     });
 
     it('fails with what the server said, or on an answer that is not a state', async () => {
         answer(500, { error: 'down' });
-        await expect(getEnvironment()).rejects.toMatchObject({ status: 500, message: 'down' });
+        await expect(getEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
-        await expect(getEnvironment()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        await expect(getEnvironment('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
     });
 });
 

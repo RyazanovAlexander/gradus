@@ -921,9 +921,9 @@ the description are the kit's own, `kits/go/kit.yaml`, and these are what
 it is to hold.
 
 The board draws the image built. Not built — any other state of
-`/api/environment`, a build under way among them — the chip reads «Образ
-ещё не собран», with no mark, and the page is otherwise the same: the
-sentence on where the image is built already says how. No board draws it:
+`/api/environment/{kit}` of the page's kit, a build under way among them —
+the chip reads «Образ ещё не собран», with no mark, and the page is otherwise
+the same: the sentence on where the image is built already says how. No board draws it:
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
 
@@ -949,8 +949,8 @@ overturned:
   dressed by the page in the theme and the colours of the interface, again
   when the theme changes. A kit with none has the heading, the chip and the
   sentence alone.
-- While the state of the image is read, and when `/api/environment` cannot be
-  read, the chip is not there: neither built nor not built is known.
+- While the state of the image is read, and when `/api/environment/{kit}`
+  cannot be read, the chip is not there: neither built nor not built is known.
 - The limit is said in minutes when it is whole minutes, else in seconds, in
   the form that follows «не больше»: «не больше 2 минут», «не больше 1
   минуты», «не больше 90 секунд».
