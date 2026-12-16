@@ -5,8 +5,8 @@
 // it writes no setting of the IDE, nothing under .vscode/ and no *.code-workspace, which code-server
 // reads and may act on. read_file reads anywhere in the workspace; neither follows a link, and
 // neither leaves the workspace. These two run in gradus itself, so their check of the path is the
-// boundary. run runs a command of the teacher's list, teacher.yaml, in a folder of the workspace,
-// with a limit of time, in the course's container (package container), which is its boundary: the
+// boundary. run runs a command of the list of the course's kit, its teacher.yaml, in a folder of
+// the workspace, with a limit of time, in the course's container (package container), which is its boundary: the
 // tools are given how to reach it, Exec. Its result carries an id, random, which a verdict names to
 // rest on the run.
 //
@@ -29,7 +29,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The names of the tools.
@@ -64,8 +64,8 @@ type Env struct {
 	Lesson func() string
 	// Exec runs run's commands in the course's container; nil, and run is refused.
 	Exec Exec
-	// Commands is what run may run; the teacher's, teacher.Commands.
-	Commands teacher.List
+	// Commands is what run may run: the list of the course's kit.
+	Commands kits.List
 }
 
 // Run is a run of a command in the course's container: its id, the folder it ran in, relative to
@@ -141,7 +141,7 @@ const readDescription = "Read a text file of the course's workspace: its path, c
 	"The result is its content."
 
 // runDescription says what run takes: the commands of the list.
-func runDescription(commands teacher.List) string {
+func runDescription(commands kits.List) string {
 	return "Run a command in a folder of the course's workspace, in the course's container: no network, nothing written " +
 		"outside the workspace, the toolchain's caches and the container's temporary folders. command is a list of arguments, " +
 		"not a line of a shell, and only the teacher's commands run: " +
@@ -290,7 +290,7 @@ func (s *State) run(ctx context.Context, in RunInput) (string, error) {
 // absolute: a command of the list, in a folder of the workspace, counted from it, through no link.
 // It gives the folder cleaned, with slashes. gradus checks it where the command comes to it, so
 // gradus's own API checks a command of gradus mcp again.
-func CheckRun(workspace string, commands teacher.List, in RunInput) (string, error) {
+func CheckRun(workspace string, commands kits.List, in RunInput) (string, error) {
 	if err := commands.Allow(in.Command); err != nil {
 		return "", err
 	}

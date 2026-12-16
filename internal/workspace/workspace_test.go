@@ -14,7 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // course is a course's folder with a workspace and a folder outside it, and the state of a call on
@@ -69,7 +69,7 @@ func newCourse(t *testing.T, lesson string) course {
 			t.Fatal(err)
 		}
 	}
-	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Exec: c.container.exec, Commands: teacher.Commands})
+	c.state = New(Env{Workspace: c.workspace, Lesson: func() string { return lesson }, Exec: c.container.exec, Commands: kits.Only().Commands})
 	c.tools = map[string]provider.Tool{}
 	for _, tool := range c.state.Tools() {
 		c.tools[tool.Name] = tool
@@ -396,7 +396,7 @@ func TestCheckRun(t *testing.T) {
 	if err := os.Symlink(c.outside, filepath.Join(c.workspace, "out")); err != nil {
 		t.Fatal(err)
 	}
-	if dir, err := CheckRun(c.workspace, teacher.Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "lesson-1/./sub/.."}); err != nil || dir != "lesson-1" {
+	if dir, err := CheckRun(c.workspace, kits.Only().Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "lesson-1/./sub/.."}); err != nil || dir != "lesson-1" {
 		t.Errorf("CheckRun = %q, %v", dir, err)
 	}
 	for _, in := range []RunInput{
@@ -405,11 +405,11 @@ func TestCheckRun(t *testing.T) {
 		{Command: []string{"go", "vet", "."}, Dir: "out"},
 		{Command: []string{"go", "vet", "."}, Dir: "none"},
 	} {
-		if _, err := CheckRun(c.workspace, teacher.Commands, in); err == nil {
+		if _, err := CheckRun(c.workspace, kits.Only().Commands, in); err == nil {
 			t.Errorf("CheckRun took %+v", in)
 		}
 	}
-	if _, err := CheckRun(filepath.Join(c.outside, "none"), teacher.Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "."}); err == nil ||
+	if _, err := CheckRun(filepath.Join(c.outside, "none"), kits.Only().Commands, RunInput{Command: []string{"go", "vet", "."}, Dir: "."}); err == nil ||
 		!strings.Contains(err.Error(), "the workspace is empty") {
 		t.Errorf("with no workspace: %v", err)
 	}

@@ -1,0 +1,14 @@
+# A kit of the tests, of no subject gradus ships: it goes the way a kit of kits/ goes, so that the
+# tests prove gradus knows a kit only by the contract of its folder (DECISIONS.md, entry 41).
+id: abacus
+name: Abacus
+purpose:
+  en: "Mental arithmetic on an abacus: a kit of the tests."
+  ru: "Устный счёт на счётах: набор тестов."
+description:
+  en: >-
+    A kit that only the tests of gradus have. Its commands count beads and check a sum. It has
+    no image of its own.
+  ru: >-
+    Набор, который есть только у тестов gradus. Его команды считают костяшки и проверяют сумму.
+    Своего образа у него нет.

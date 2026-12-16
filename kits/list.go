@@ -1,8 +1,7 @@
-package teacher
+package kits
 
 import (
 	"bytes"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -14,21 +13,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Commands is the teacher's list of what the model may run, teacher.yaml (DECISIONS.md, entries 14
-// and 35): read once, as the prompt is; a list that cannot be read is a fault of gradus, found by
-// its first test.
-var Commands = func() List {
-	list, err := ReadList(rawCommands)
-	if err != nil {
-		panic(fmt.Sprintf("teacher.yaml: %v", err))
-	}
-	return list
-}()
-
-//go:embed teacher.yaml
-var rawCommands []byte
-
-// List is what the model may run, and for how long at most.
+// List is what the model may run, and for how long at most: a kit's teacher.yaml (DECISIONS.md,
+// entries 14 and 35).
 type List struct {
 	Limit    time.Duration `yaml:"limit"`
 	Commands []Command     `yaml:"commands"`

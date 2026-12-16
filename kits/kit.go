@@ -1,8 +1,7 @@
-package teacher
+package kits
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -15,41 +14,19 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
-// Kits are the kits built into the binary, as the page of kits shows them (DECISIONS.md, entry
-// 36): one today, Go, whose description is kit.yaml and whose picture is kit.svg. Read once, as the
-// list of commands is; a description or a picture that cannot be read is a fault of gradus, found by
-// its first test.
-var Kits = func() []Kit {
-	kit, err := ReadKit(rawKit)
-	if err != nil {
-		panic(fmt.Sprintf("kit.yaml: %v", err))
-	}
-	if err := ReadPicture(rawPicture); err != nil {
-		panic(fmt.Sprintf("kit.svg: %v", err))
-	}
-	kit.Picture = rawPicture
-	return []Kit{kit}
-}()
-
-//go:embed kit.yaml
-var rawKit []byte
-
-// rawPicture is the picture of the kit Go, drawn for gradus: the word Go, bold, in the blue of the
-// language, in the system's font as the rest of the interface is.
-//
-//go:embed kit.svg
-var rawPicture []byte
-
-// Kit is a kit's description: the kit in its address, the name of its tile and of its page, what
-// it is for, one line, and its description, a few sentences, these two in each language of the
-// interface; and the picture of its tile, an SVG file of its own beside the description. It holds
-// no version and no command: those are the image's and teacher.yaml's.
+// Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entry 36): the kit in
+// its address, the name of its tile and of its page, what it is for, one line, and its
+// description, a few sentences, these two in each language of the interface. Beside it, in the
+// kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; and
+// what the model may run, teacher.yaml.
 type Kit struct {
 	ID          string         `yaml:"id"`
 	Name        string         `yaml:"name"`
 	Purpose     language.Words `yaml:"purpose"`
 	Description language.Words `yaml:"description"`
 	Picture     []byte         `yaml:"-"`
+	Prompt      string         `yaml:"-"`
+	Commands    List           `yaml:"-"`
 }
 
 // svgSpace is the namespace of SVG, which every element of a kit's picture is in.

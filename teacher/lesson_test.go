@@ -1,4 +1,5 @@
-// An external test package: package lesson reaches teacher through package workspace.
+// An external test package: it reads the teacher's prompts beside the packages of the tools they
+// name and the prompts of the kits.
 package teacher_test
 
 import (
@@ -14,6 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -110,7 +112,11 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 // limits of a call of entry 27 —, not by a line of the prompt.
 func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	for name, text := range map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "go.md": teacher.Go} {
+	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route}
+	for _, kit := range kits.Builtin {
+		texts["kits/"+kit.ID+"/prompt.md"] = kit.Prompt
+	}
+	for name, text := range texts {
 		for _, found := range prohibition.FindAllString(strings.Join(strings.Fields(text), " "), -1) {
 			t.Errorf("%s says %q, a prohibition", name, found)
 		}

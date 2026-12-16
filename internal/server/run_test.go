@@ -15,7 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // withLesson is withCourse with a folder lesson in the course's workspace/, and the path of the run
@@ -42,7 +42,7 @@ func TestACommandOfGradusMCPRunsInTheCoursesContainer(t *testing.T) {
 	if got != ide.result {
 		t.Errorf("the answer is %+v, want %+v", got, ide.result)
 	}
-	want := fmt.Sprintf("%s %s lesson %v: go test -race .", id, course.WorkspacePath(store.Folder(id)), teacher.Commands.Limit)
+	want := fmt.Sprintf("%s %s lesson %v: go test -race .", id, course.WorkspacePath(store.Folder(id)), kits.Only().Commands.Limit)
 	if !slices.Equal(ide.ran, []string{want}) {
 		t.Errorf("the container ran %q, want %q", ide.ran, want)
 	}

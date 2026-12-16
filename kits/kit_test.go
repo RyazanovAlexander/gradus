@@ -1,26 +1,12 @@
-package teacher
+package kits
 
 import (
-	"bytes"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
-
-func TestTheKitIsRead(t *testing.T) {
-	if len(Kits) != 1 {
-		t.Fatalf("the kits: %+v", Kits)
-	}
-	kit := Kits[0]
-	if kit.ID != "go" || kit.Name != "Go" || kit.Purpose.En == "" || !strings.Contains(kit.Description.En, ". ") || !strings.Contains(kit.Description.Ru, ". ") {
-		t.Errorf("the kit: %+v", kit)
-	}
-	if !bytes.Equal(kit.Picture, rawPicture) || !bytes.Contains(kit.Picture, []byte(">Go</text>")) {
-		t.Errorf("the kit's picture is %s, want kit.svg", kit.Picture)
-	}
-}
 
 func TestReadPicture(t *testing.T) {
 	const open = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">`

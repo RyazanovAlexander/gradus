@@ -244,7 +244,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/image-built
-          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/**', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
 
       # The Go the tests run with: go.dev's archive by the ARG GO_VERSION of
       # .devcontainer/Dockerfile, checked against its ARG GO_SHA256_AMD64 — the runner is X64 —,

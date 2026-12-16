@@ -54,13 +54,15 @@ address;
 `read_file` and `run` on the course's `workspace/`, and the snapshot of a
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
-`/api/courses/{id}/run`; `teacher/teacher.yaml` lists what the model may
-run, and `teacher/kit.yaml` describes the one kit built today for
-«Наборы», in both languages, and
-`teacher/kit.svg` is the picture of its tile. Entry 41 makes a kit a folder
-`kits/<id>/` of its own — description, picture, prompt, commands, an image
-wholly its own, an example —, which gradus knows only by that contract;
-the tasks of `RUN.md` move today's kit there.
+`/api/courses/{id}/run`. A kit is a folder `kits/<id>/` (entry 41), which
+the package `kits` embeds and reads strictly, gradus knowing a kit only by
+that contract: `kit.yaml` describes it for «Наборы», in both languages,
+`kit.svg` is the picture of its tile, `prompt.md` the subject's part of the
+prompt, and `teacher.yaml` lists what the model may run; one kit is built
+today, `kits/go/`, which every course takes until a course records its own,
+and `internal/kittest` gives the tests a kit of their own. Entry 41 adds to
+the folder an image wholly the kit's and an example, which the tasks of
+`RUN.md` bring.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of a course's container (entry 35 of
 `docs/DECISIONS.md`) — its Dockerfile, code-server's settings and its start
@@ -81,7 +83,7 @@ calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
 journal, shortened by its lessons on a long course, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
-and the subject's `teacher/go.md` once the goal is confirmed, embedded into
+and the course's kit's `prompt.md` once the goal is confirmed, embedded into
 the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds, its words in English and in Russian in `web/src/text/`; for now it

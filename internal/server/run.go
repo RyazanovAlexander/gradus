@@ -9,7 +9,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // routeRun adds gradus's own way to run a command of the model in a course's container, for gradus
@@ -40,13 +40,13 @@ func runCommand(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE
 		return
 	}
 	work := course.WorkspacePath(tu.Store().Folder(id))
-	dir, err := workspace.CheckRun(work, teacher.Commands, in)
+	dir, err := workspace.CheckRun(work, kits.Only().Commands, in)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
-	res, err := ide.Exec(r.Context(), id, work, dir, in.Command, teacher.Commands.Limit)
+	res, err := ide.Exec(r.Context(), id, work, dir, in.Command, kits.Only().Commands.Limit)
 	switch notReady := new(container.NotReadyError); {
 	case errors.Is(err, container.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())

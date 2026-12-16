@@ -1,4 +1,4 @@
-package teacher
+package kits
 
 import (
 	"strings"
@@ -6,16 +6,29 @@ import (
 	"time"
 )
 
-func TestTheListIsRead(t *testing.T) {
-	if Commands.Limit != 2*time.Minute || len(Commands.Commands) == 0 {
-		t.Fatalf("the list: %+v", Commands)
-	}
-	if err := Commands.Allow([]string{"go", "test", "-race", "./..."}); err != nil {
-		t.Errorf("go test -race is refused: %v", err)
-	}
-}
+// commands is a list of a toolchain's commands, as a kit's teacher.yaml holds them.
+const commands = `limit: 2m
+commands:
+  - run: [go, test]
+    flags: [-race, -v, -run=, -count=]
+    paths: true
+  - run: [go, vet]
+    paths: true
+  - run: [go, run]
+    flags: [-race]
+    paths: true
+  - run: [gofmt, -l]
+    paths: true
+`
 
 func TestAllow(t *testing.T) {
+	list, err := ReadList([]byte(commands))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.Limit != 2*time.Minute || len(list.Commands) != 4 {
+		t.Fatalf("the list: %+v", list)
+	}
 	for _, argv := range [][]string{
 		{"go", "test"},
 		{"go", "test", "-race", "-count=10", "-run=TestX", "."},
@@ -24,7 +37,7 @@ func TestAllow(t *testing.T) {
 		{"go", "run", "-race", "."},
 		{"gofmt", "-l", "main.go"},
 	} {
-		if err := Commands.Allow(argv); err != nil {
+		if err := list.Allow(argv); err != nil {
 			t.Errorf("%q: %v", argv, err)
 		}
 	}
@@ -47,7 +60,7 @@ func TestAllow(t *testing.T) {
 		"go test sub/../../x":            "inside the folder",
 		"go vet -race .":                 "takes no flag",
 	} {
-		err := Commands.Allow(strings.Fields(argv))
+		err := list.Allow(strings.Fields(argv))
 		if err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%q: got %v, want %q", argv, err, why)
 		}

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // kitTile is a tile of the page of kits (DECISIONS.md, entry 36); GET /api/kits gives them all:
@@ -21,8 +21,8 @@ type kitTile struct {
 
 // kitPage is a kit as GET /api/kits/{id} gives it, its page: its description, from the kit's file;
 // the steps of its image, in order, each its name, the versions among them, and the layer of the
-// diagram it lies on, from the Dockerfile in the binary; and what the tutor may run, from
-// teacher.yaml — each command with the flags that may follow it, [] for none, and whether paths
+// diagram it lies on, from the Dockerfile in the binary; and what the tutor may run, from the
+// kit's teacher.yaml — each command with the flags that may follow it, [] for none, and whether paths
 // may follow them — and for how long at most, in whole seconds, a fraction of one rounded up:
 //
 //	{"id": "go", "name": "Go", "purpose": "…", "description": "…",
@@ -45,7 +45,7 @@ type kitStep struct {
 	Layer string `json:"layer"`
 }
 
-// kitCommand is a command of teacher.yaml as a kit's page gives it.
+// kitCommand is a command of a kit's teacher.yaml as the kit's page gives it.
 type kitCommand struct {
 	Run   []string `json:"run"`
 	Flags []string `json:"flags"`
@@ -55,6 +55,10 @@ type kitCommand struct {
 // layeredSteps are the steps of the image's Dockerfile, with their layers; a variable, so that a
 // test can give a Dockerfile that has none.
 var layeredSteps = image.LayeredSteps
+
+// registry are the kits the server gives, those of the binary (DECISIONS.md, entry 41); a
+// variable, so that a test can give the kit of its own beside them.
+var registry = kits.Builtin
 
 // routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
 // of: their tiles, a kit by its id — their words in the language of the interface, lang — and the
@@ -73,8 +77,8 @@ func routeKits(mux *http.ServeMux, page page, lang func() string) {
 		page(w, r)
 	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
-		tiles := make([]kitTile, 0, len(teacher.Kits))
-		for _, kit := range teacher.Kits {
+		tiles := make([]kitTile, 0, len(registry))
+		for _, kit := range registry {
 			tiles = append(tiles, tileOf(kit, lang()))
 		}
 		writeJSON(w, http.StatusOK, tiles)
@@ -101,18 +105,18 @@ func routeKits(mux *http.ServeMux, page page, lang func() string) {
 }
 
 // kitOf is the kit built into the binary with the id, if there is one.
-func kitOf(id string) (teacher.Kit, bool) {
-	for _, kit := range teacher.Kits {
+func kitOf(id string) (kits.Kit, bool) {
+	for _, kit := range registry {
 		if kit.ID == id {
 			return kit, true
 		}
 	}
-	return teacher.Kit{}, false
+	return kits.Kit{}, false
 }
 
 // serveKit writes the page of the kit in the language of the interface, or 500 if the Dockerfile in
 // the binary names no steps.
-func serveKit(w http.ResponseWriter, kit teacher.Kit, lang string) {
+func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 	layered, err := layeredSteps()
 	if err != nil {
 		log.Printf("gradus: the steps of the image: %v", err)
@@ -123,8 +127,8 @@ func serveKit(w http.ResponseWriter, kit teacher.Kit, lang string) {
 	for i, step := range layered {
 		steps[i] = kitStep{Name: image.StepIn(step.Name, lang), Layer: step.Layer}
 	}
-	commands := make([]kitCommand, 0, len(teacher.Commands.Commands))
-	for _, command := range teacher.Commands.Commands {
+	commands := make([]kitCommand, 0, len(kit.Commands.Commands))
+	for _, command := range kit.Commands.Commands {
 		flags := command.Flags
 		if flags == nil {
 			flags = []string{}
@@ -136,7 +140,7 @@ func serveKit(w http.ResponseWriter, kit teacher.Kit, lang string) {
 		Description:  kit.Description.In(lang),
 		Steps:        steps,
 		Commands:     commands,
-		LimitSeconds: wholeSeconds(teacher.Commands.Limit),
+		LimitSeconds: wholeSeconds(kit.Commands.Limit),
 	})
 }
 
@@ -147,6 +151,6 @@ func wholeSeconds(d time.Duration) int {
 }
 
 // tileOf is the tile of the kit in the language of the interface.
-func tileOf(kit teacher.Kit, lang string) kitTile {
+func tileOf(kit kits.Kit, lang string) kitTile {
 	return kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)}
 }

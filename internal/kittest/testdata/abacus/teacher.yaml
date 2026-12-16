@@ -1,0 +1,9 @@
+# What the model may run in a course of the kit of the tests: commands of no real toolchain, with a
+# limit of their own, so that a test tells them from those of any other kit.
+limit: 30s
+commands:
+  - run: [abacus, count]
+    paths: true
+  - run: [abacus, check]
+    flags: [-strict]
+    paths: true

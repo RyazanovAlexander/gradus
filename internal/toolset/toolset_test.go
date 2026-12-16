@@ -25,7 +25,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 const goal = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
@@ -234,7 +234,7 @@ func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 	if failed || !strings.HasSuffix(text, "go vet . exited with code 1. Its output:\nFAIL\n") {
 		t.Errorf("run = %q, %v", text, failed)
 	}
-	want := fmt.Sprintf("%s %s lesson %v: go vet .", id, course.WorkspacePath(folder), teacher.Commands.Limit)
+	want := fmt.Sprintf("%s %s lesson %v: go vet .", id, course.WorkspacePath(folder), kits.Only().Commands.Limit)
 	if !slices.Equal(containers.ran, []string{want}) {
 		t.Errorf("the containers ran %q, want %q", containers.ran, want)
 	}

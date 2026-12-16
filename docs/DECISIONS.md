@@ -6050,8 +6050,10 @@ the model at the learner's request, later. The rest is the agent's. The
 owner read it and accepted it the same day. It amends entries 9, 14, 23,
 24, 27, 29, 32, 35 and 36, and decides "What is
 open", 8, of [draft/mockup/README.md](../draft/mockup/README.md): the
-registry of kits and how the model chooses one. Not built yet: the tasks of
-the plan build it.
+registry of kits and how the model chooses one. Built in part, on
+2026-12-16: the registry, package `kits`, and the Go kit's folder
+`kits/go/` but for its image and its example, with a kit of the tests'
+own; the tasks of the plan build the rest.
 
 **Decision.**
 
@@ -6061,8 +6063,8 @@ the plan build it.
   - `kit.yaml` — its description, below;
   - `kit.svg` — the picture of its tile, read as entry 36 reads it;
   - `prompt.md` — the subject's part of the teacher's prompt, added after
-    `teacher/route.md` once the goal is confirmed, as `teacher/go.md` is
-    today (entry 9);
+    `teacher/route.md` once the goal is confirmed, as `teacher/go.md` was
+    until 2026-12-16 (entry 9);
   - `teacher.yaml` — what the model may run, below;
   - `image/` — the image of the kit's container: its `Dockerfile` and the
     files it copies, the context of its build, and, if the kit has one, the

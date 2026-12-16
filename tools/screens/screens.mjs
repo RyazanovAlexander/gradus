@@ -1482,8 +1482,8 @@ const kitsPanel = {
 
 /**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
- * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml,
- * and its picture, teacher/kit.svg, which the board holds in its markup. No departure.
+ * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, kits/go/kit.yaml,
+ * and its picture, kits/go/kit.svg, which the board holds in its markup. No departure.
  */
 export const KITS = {
     name: '«Наборы»',
@@ -1515,7 +1515,7 @@ const kitReady = async (page) => {
  * The page of the kit «Go», draft/mockup/Kit.dc.html, against gradus's at /kits/go (DECISIONS.md,
  * entry 36), with the image built — the docker of the comparison says so —: its words from its file,
  * the steps of its image from gradus's Dockerfile and what the tutor may run from
- * teacher/teacher.yaml, as the board draws them by hand. No departure.
+ * kits/go/teacher.yaml, as the board draws them by hand. No departure.
  */
 export const KIT = {
     name: 'the kit «Go»',

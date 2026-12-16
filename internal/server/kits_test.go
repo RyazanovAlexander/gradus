@@ -13,28 +13,53 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/language"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
 const jsonType = "application/json; charset=utf-8"
 
+// withTheKitOfTheTests gives the server the kits of the binary and the kit of the tests, and the
+// kit of the tests: what the server gives of a kit it takes from the registry, and knows no kit by
+// its name (DECISIONS.md, entry 41).
+func withTheKitOfTheTests(t *testing.T) kits.Kit {
+	t.Helper()
+	saved := registry
+	t.Cleanup(func() { registry = saved })
+	registry = kittest.Kits(t)
+	i := slices.IndexFunc(registry, func(kit kits.Kit) bool { return kit.ID == kittest.ID })
+	return registry[i]
+}
+
 func TestTheKitsAreTheirTiles(t *testing.T) {
-	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
-	want := `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.En + `"}]` + "\n"
-	if string(body) != want {
-		t.Errorf("the tiles are %s, want %s", body, want)
+	withTheKitOfTheTests(t)
+	for lang, handler := range map[string]http.Handler{language.English: nil, language.Russian: settingsHandler(t, inRussian())} {
+		var tiles []kitTile
+		for _, kit := range registry {
+			tiles = append(tiles, kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)})
+		}
+		want, err := json.Marshal(tiles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits")
+		if handler != nil {
+			response = getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/kits")
+		}
+		if body := served(t, response, jsonType); string(body) != string(want)+"\n" {
+			t.Errorf("the tiles in %s are %s, want %s", lang, body, want)
+		}
 	}
-	body = served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType)
-	want = `[{"id":"go","name":"Go","purpose":"` + teacher.Kits[0].Purpose.Ru + `"}]` + "\n"
-	if string(body) != want {
-		t.Errorf("the tiles in Russian are %s, want %s", body, want)
+	if len(registry) < 2 {
+		t.Errorf("the tiles are of %d kits, want those of the binary and the test's", len(registry))
 	}
 }
 
 func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
-	body := served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
+	kit := withTheKitOfTheTests(t)
+	body := served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
 	var page struct {
 		Purpose, Description string
 		Steps                []struct{ Name string }
@@ -42,7 +67,6 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 	if err := json.Unmarshal(body, &page); err != nil {
 		t.Fatal(err)
 	}
-	kit := teacher.Kits[0]
 	if page.Purpose != kit.Purpose.Ru || page.Description != kit.Description.Ru {
 		t.Errorf("the kit is %+v, want %+v and %+v", page, kit.Purpose, kit.Description)
 	}
@@ -57,8 +81,17 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 	}
 }
 
+// Each kit's page is its own description and its own commands, from its folder.
 func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
-	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go"), jsonType)
+	withTheKitOfTheTests(t)
+	for _, kit := range registry {
+		testAKitsPage(t, kit)
+	}
+}
+
+func testAKitsPage(t *testing.T, kit kits.Kit) {
+	t.Helper()
+	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
 	var page struct {
 		ID, Name, Purpose, Description string
 		Steps                          []struct{ Name, Layer string }
@@ -71,8 +104,7 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	if err := json.Unmarshal(body, &page); err != nil {
 		t.Fatal(err)
 	}
-	kit := teacher.Kits[0]
-	if page.ID != "go" || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
+	if page.ID != kit.ID || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
 	}
 	// The steps, the versions among them, and their layers are the Dockerfile's, read from it, the
@@ -92,16 +124,16 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	if !strings.Contains(string(body), `"steps":[{"name":"code-server 4.149.1","layer":"ide"},`) {
 		t.Errorf("a step is not given as its name and its layer: %s", body)
 	}
-	if page.LimitSeconds != int(teacher.Commands.Limit.Seconds()) || page.LimitSeconds != 120 {
-		t.Errorf("the limit is %d seconds, want teacher.yaml's", page.LimitSeconds)
+	if page.LimitSeconds != wholeSeconds(kit.Commands.Limit) {
+		t.Errorf("the limit of %s is %d seconds, want its teacher.yaml's, %v", kit.ID, page.LimitSeconds, kit.Commands.Limit)
 	}
-	if len(page.Commands) != len(teacher.Commands.Commands) {
-		t.Fatalf("the commands are %+v, want teacher.yaml's", page.Commands)
+	if len(page.Commands) != len(kit.Commands.Commands) {
+		t.Fatalf("the commands of %s are %+v, want its teacher.yaml's", kit.ID, page.Commands)
 	}
-	for i, command := range teacher.Commands.Commands {
+	for i, command := range kit.Commands.Commands {
 		got := page.Commands[i]
 		if !slices.Equal(got.Run, command.Run) || !slices.Equal(got.Flags, command.Flags) || got.Paths != command.Paths {
-			t.Errorf("the command %d is %+v, want %+v", i, got, command)
+			t.Errorf("the command %d of %s is %+v, want %+v", i, kit.ID, got, command)
 		}
 	}
 	// A command with no flag gives an empty list of them, not null; the page holds no state of the
@@ -110,8 +142,8 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	if err := json.Unmarshal(body, &raw); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw["commands"]), `{"run":["go","vet"],"flags":[],"paths":true}`) {
-		t.Errorf("go vet is not given with no flag: %s", raw["commands"])
+	if strings.Contains(string(raw["commands"]), `"flags":null`) {
+		t.Errorf("a command of %s is given with null for no flag: %s", kit.ID, raw["commands"])
 	}
 	keys := make([]string, 0, len(raw))
 	for key := range raw {
@@ -123,18 +155,32 @@ func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
 	}
 }
 
-func TestTheKitsPictureIsItsFile(t *testing.T) {
-	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go/picture"), "image/svg+xml")
-	if !bytes.Equal(body, teacher.Kits[0].Picture) || !bytes.HasPrefix(body, []byte("<svg ")) {
-		t.Errorf("the picture is %s, want the kit's", body)
+// The kit of the tests, whose commands are none of another kit's, is given with its own.
+func TestTheKitOfTheTestsIsGivenWithItsOwnCommands(t *testing.T) {
+	kit := withTheKitOfTheTests(t)
+	body := string(served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType))
+	want := `"commands":[{"run":["abacus","count"],"flags":[],"paths":true},{"run":["abacus","check"],"flags":["-strict"],"paths":true}],"limitSeconds":30}`
+	if !strings.HasSuffix(body, want+"\n") {
+		t.Errorf("the kit of the tests is %s, want it to end %s", body, want)
 	}
-	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/api/kits/go/picture"); response.StatusCode != http.StatusMethodNotAllowed {
-		t.Errorf("POST the picture: %d, want 405", response.StatusCode)
+}
+
+func TestTheKitsPictureIsItsFile(t *testing.T) {
+	withTheKitOfTheTests(t)
+	for _, kit := range registry {
+		body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID+"/picture"), "image/svg+xml")
+		if !bytes.Equal(body, kit.Picture) || !bytes.HasPrefix(body, []byte("<svg ")) {
+			t.Errorf("the picture of %s is %s, want the kit's", kit.ID, body)
+		}
+		if response := get(t, http.MethodPost, "127.0.0.1:8158", "/api/kits/"+kit.ID+"/picture"); response.StatusCode != http.StatusMethodNotAllowed {
+			t.Errorf("POST the picture of %s: %d, want 405", kit.ID, response.StatusCode)
+		}
 	}
 }
 
 func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
-	for _, path := range []string{"/api/kits/nope", "/api/kits/Go", "/api/kits/go%2Fx", "/api/kits/nope/picture", "/api/kits/go%2Fx/picture"} {
+	kit := withTheKitOfTheTests(t)
+	for _, path := range []string{"/api/kits/nope", "/api/kits/Abacus", "/api/kits/" + kit.ID + "%2Fx", "/api/kits/nope/picture", "/api/kits/" + kit.ID + "%2Fx/picture"} {
 		response := get(t, http.MethodGet, "127.0.0.1:8158", path)
 		body, _ := io.ReadAll(response.Body)
 		if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), `"error":"there is no kit `) {
@@ -147,10 +193,11 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 }
 
 func TestAKitWithNoStepsIsAFaultOfGradus(t *testing.T) {
+	kit := withTheKitOfTheTests(t)
 	saved := layeredSteps
 	t.Cleanup(func() { layeredSteps = saved })
 	layeredSteps = func() ([]image.LayeredStep, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
-	response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go")
+	response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID)
 	body, _ := io.ReadAll(response.Body)
 	if response.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), "the steps of the image: line 1") {
 		t.Errorf("%d %s, want 500", response.StatusCode, body)
@@ -170,11 +217,16 @@ func TestTheLimitIsInWholeSecondsRoundedUp(t *testing.T) {
 }
 
 func TestThePagesOfTheKitsAreThePageOfTheBuild(t *testing.T) {
+	withTheKitOfTheTests(t)
 	want, err := fs.ReadFile(web.Dist(), "index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/kits", "/kits/go"} {
+	paths := []string{"/kits"}
+	for _, kit := range registry {
+		paths = append(paths, "/kits/"+kit.ID)
+	}
+	for _, path := range paths {
 		if body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", path), "text/html; charset=utf-8"); !bytes.Equal(body, want) {
 			t.Errorf("%s is not the page of the build:\n%s", path, body)
 		}
@@ -182,12 +234,13 @@ func TestThePagesOfTheKitsAreThePageOfTheBuild(t *testing.T) {
 }
 
 func TestThePageOfAKitThatIsNotThereIsNotFound(t *testing.T) {
-	for _, path := range []string{"/kits/nope", "/kits/Go", "/kits/go%2Fx", "/kits/go/x", "/kits/"} {
+	kit := withTheKitOfTheTests(t)
+	for _, path := range []string{"/kits/nope", "/kits/Abacus", "/kits/" + kit.ID + "%2Fx", "/kits/" + kit.ID + "/x", "/kits/"} {
 		if response := get(t, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
 			t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
 		}
 	}
-	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/go"); response.StatusCode != http.StatusMethodNotAllowed {
-		t.Errorf("POST /kits/go: %d, want 405", response.StatusCode)
+	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST /kits/%s: %d, want 405", kit.ID, response.StatusCode)
 	}
 }

@@ -885,7 +885,7 @@ own there, and no course is open. From the top:
 - «Что запускает тьютор», a card: «Тьютор запускает в контейнере курса
   только эти команды, с этими флагами. Другую команду или другой флаг gradus
   не запустит.»; a block drawn as a terminal, a line for each command of
-  `teacher/teacher.yaml` — `$`, its words, its flags in brackets in the
+  `kits/go/teacher.yaml` — `$`, its words, its flags in brackets in the
   list's order, a flag that takes a value as `[-run=…]`, and `[пути…]` —:
   `go test` with its fourteen flags, `go vet`, `go build [-race]`, `go run
   [-race]`, `gofmt -l`; under them «# каждая — в контейнере курса, без
@@ -897,7 +897,7 @@ The versions, the steps and the commands are those of the binary as the
 boards were drawn: the page is to take them from the Dockerfile's steps and
 from `teacher.yaml` (entry 36), and the board follows them by hand. The
 words of the tile's line and of the description are the kit's own,
-`teacher/kit.yaml`, and these are what it is to hold.
+`kits/go/kit.yaml`, and these are what it is to hold.
 
 The board draws the image built. Not built — any other state of
 `/api/environment`, a build under way among them — the chip reads «Образ
@@ -913,10 +913,10 @@ overturned:
   not there is not found, 404, as the page of a course that is not there: the
   server answers so before the interface is loaded.
 - The tiles are a list, each a link to its kit's page, drawn as the board's
-  tile. The picture is the kit's file `teacher/kit.svg`, which gradus gives at
+  tile. The picture is the kit's file `kits/go/kit.svg`, which gradus gives at
   `/api/kits/{id}/picture` and the board holds in its markup. The name, what
-  the kit is for and its description are its file's, `teacher/kit.yaml`; the steps, the Dockerfile's; the commands and their
-  limit, `teacher/teacher.yaml`'s. The other words — the line under the title
+  the kit is for and its description are its file's, `kits/go/kit.yaml`; the steps, the Dockerfile's; the commands and their
+  limit, `kits/go/teacher.yaml`'s. The other words — the line under the title
   of «Наборы», the sentence under «Среда», the frames and the layers of its
   diagram, the line over the commands and the note under them — are the
   interface's, as the boards write them; but the name of the toolchain's

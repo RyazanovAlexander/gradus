@@ -49,9 +49,9 @@ verdict on any of its tasks was, else `judged`. The learner may skip the current
 lesson of no `steps`, which closes it; a lesson with a task skipped gives its node no verdict, and
 what a skip means for the node is yours.
 
-A mechanism better seen in motion than in one picture — goroutines moving between the queues of
-the scheduler, a goroutine parked on a channel and woken, two goroutines interleaving their steps —
-you may show on a page of the open lesson with `show_page`: a title, and one whole HTML document of
+A mechanism better seen in motion than in one picture — an algorithm stepping through its data, a
+request crossing the layers of a system, two processes taking turns at a shared resource — you may
+show on a page of the open lesson with `show_page`: a title, and one whole HTML document of
 your own, with its SVG or canvas, its style and its script inline. The learner opens it in an area
 of the lesson as wide as the IDE, and from its card in the chat; a simple picture is a block of svg
 in your words. The page runs in a sandbox: nothing outside it loads — no script, style, font or

@@ -21,6 +21,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -350,7 +351,7 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 			return provider.Request{}, err
 		}
 		open, _ := set.Lessons.Open()
-		req.System += "\n\n" + teacher.Route + "\n\n" + teacher.Go
+		req.System += "\n\n" + teacher.Route + "\n\n" + kits.Only().Prompt
 		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 	}

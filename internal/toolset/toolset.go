@@ -40,7 +40,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // Set is the tools of a call, and the route and the lessons they work on: nil until the goal is
@@ -73,7 +73,7 @@ func (ex Execution) exec(folder string) workspace.Exec {
 	case ex.Containers != nil:
 		work := course.WorkspacePath(folder)
 		return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
-			return ex.Containers.Exec(ctx, id, work, dir, argv, teacher.Commands.Limit)
+			return ex.Containers.Exec(ctx, id, work, dir, argv, kits.Only().Commands.Limit)
 		}
 	case ex.Gradus != "":
 		return Remote(ex.Gradus, id)
@@ -108,7 +108,7 @@ func For(folder string, ex Execution, entries []journal.Entry) (Set, error) {
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
 		Exec:      ex.exec(folder),
-		Commands:  teacher.Commands,
+		Commands:  kits.Only().Commands,
 	})
 	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
 	return Set{Tools: tools, Route: graph, Lessons: lessons}, nil

@@ -163,8 +163,8 @@ default, or through an API (entry 27 of the decision log).
         |                             ^                        |
         |  append                     |  reads                 |  executes: docker
         v                             |                        v  exec in the container
-4 · Disk: state/ and workspace/ in the folder of each course; teacher/ in the binary
-    state/                       teacher/                  workspace/, mounted into
+4 · Disk: state/ and workspace/ in the folder of each course; teacher/, kits/ in the binary
+    state/                       teacher/, kits/<id>/      workspace/, mounted into
     journal.jsonl; projections   prompt.md, teacher.yaml   the container, no network:
     rebuilt from it in memory                              a folder for each lesson;
                                                            go test -race, go vet
@@ -442,9 +442,11 @@ The agent loop is the only place where the model runs.
   `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
   and the commands and the limit of `teacher.yaml`; the interface shows
   them at `/kits` and `/kits/{id}`, with the state of the image from
-  `/api/environment`. **Built today**, before entry 41: one kit, its
-  description and picture beside `teacher.yaml` in `teacher/`, its subject's
-  part `teacher/go.md`, its image `internal/image/files/` — code-server,
+  `/api/environment`. **Built today**: the package `kits` reads the
+  folders of `kits/`, each by `kit.yaml`, `kit.svg`, `prompt.md` and
+  `teacher.yaml`, and the tests add a kit of their own; one kit,
+  `kits/go/`, which every course takes until a course records its own; its
+  image not yet in its folder but in `internal/image/files/` — code-server,
   Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —,
   under one tag and one volume of the cache by the learner's uid, and its
   page's diagram of the image's layers drawn by gradus from the marks of
@@ -588,7 +590,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
-| Teacher | `prompt.md` and `teacher.yaml`, read by `go.yaml.in/yaml/v3` | — |
+| Teacher | `teacher/prompt.md` and `route.md`; a kit's folder `kits/<id>/`, its `kit.yaml` and `teacher.yaml` read by `go.yaml.in/yaml/v3` | — |
 
 ## Development environment
 
