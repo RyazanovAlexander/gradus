@@ -121,23 +121,20 @@ export type KitTile = { id: string; name: string; purpose: string };
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
 
 /**
- * The layers of the diagram of a kit's environment a step of its image lies on (DECISIONS.md, entry
- * 36), from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+ * The description of a kit's environment, the kit's own (DECISIONS.md, entry 41): Markdown, whose
+ * text the page draws as the chat draws the tutor's words, or HTML, a document of the kit's that the
+ * page frames from kitEnvironment.
  */
-export const kitLayers = ['system', 'toolchain', 'tools', 'ide'] as const;
-
-export type KitLayer = (typeof kitLayers)[number];
-
-/** A step of a kit's image: its name, the version among it, and the layer it lies on. */
-export type KitStep = { name: string; layer: KitLayer };
+export type KitEnvironment = { form: 'markdown'; text: string } | { form: 'html' };
 
 /**
- * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the steps of its
- * image in order, the commands the tutor may run and their limit of time, in seconds.
+ * A kit as its page shows it (DECISIONS.md, entries 36 and 41): its tile, its description, the
+ * description of its environment, null for a kit with none, the commands the tutor may run and
+ * their limit of time, in seconds.
  */
 export type Kit = KitTile & {
     description: string;
-    steps: KitStep[];
+    environment: KitEnvironment | null;
     commands: KitCommand[];
     limitSeconds: number;
 };
@@ -147,6 +144,9 @@ export class KitNotFound extends Error {}
 
 /** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
 export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
+
+/** The address of the description of the kit's environment in HTML, in the language of the interface. */
+export const kitEnvironment = (id: string) => `/kits/${encodeURIComponent(id)}/environment`;
 
 /** Reads the kits built into gradus, in the order the server gives them. */
 export async function listKits(): Promise<KitTile[]> {
@@ -185,23 +185,22 @@ function isKit(value: unknown): value is Kit {
     if (!isKitTile(value)) {
         return false;
     }
-    const { description, steps, commands, limitSeconds } = value as Record<string, unknown>;
+    const { description, environment, commands, limitSeconds } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
-        Array.isArray(steps) &&
-        steps.every(isKitStep) &&
+        (environment === null || isKitEnvironment(environment)) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
         typeof limitSeconds === 'number'
     );
 }
 
-function isKitStep(value: unknown): value is KitStep {
+function isKitEnvironment(value: unknown): value is KitEnvironment {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { name, layer } = value as Record<string, unknown>;
-    return typeof name === 'string' && kitLayers.some((known) => known === layer);
+    const { form, text } = value as Record<string, unknown>;
+    return (form === 'markdown' && typeof text === 'string') || form === 'html';
 }
 
 function isKitCommand(value: unknown): value is KitCommand {

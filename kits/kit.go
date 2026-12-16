@@ -19,7 +19,8 @@ import (
 // description, a few sentences, these two in each language of the interface; and what the tutor
 // is told of it before the goal, so that it can choose it, a few sentences in English. Beside it,
 // in the kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt,
-// prompt.md; and what the model may run, teacher.yaml.
+// prompt.md; what the model may run, teacher.yaml; and the description of its environment, in the
+// folder of its image.
 type Kit struct {
 	ID          string         `yaml:"id"`
 	Name        string         `yaml:"name"`
@@ -29,6 +30,7 @@ type Kit struct {
 	Picture     []byte         `yaml:"-"`
 	Prompt      string         `yaml:"-"`
 	Commands    List           `yaml:"-"`
+	Environment Environment    `yaml:"-"`
 }
 
 // svgSpace is the namespace of SVG, which every element of a kit's picture is in.

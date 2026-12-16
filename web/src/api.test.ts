@@ -20,6 +20,7 @@ import {
     getRoute,
     getSettings,
     KitNotFound,
+    kitEnvironment,
     kitPicture,
     listCourses,
     listKits,
@@ -615,10 +616,7 @@ describe('getKit', () => {
         name: 'Go',
         purpose: 'Курсы по Go',
         description: 'Набор для курсов по Go.',
-        steps: [
-            { name: 'Go 1.27.5', layer: 'toolchain' },
-            { name: 'gopls 0.24.0', layer: 'tools' },
-        ],
+        environment: { form: 'html' },
         commands: [
             { run: ['go', 'test'], flags: ['-race'], paths: true },
             { run: ['go', 'vet'], flags: [], paths: true },
@@ -629,6 +627,18 @@ describe('getKit', () => {
     it('gives the address of the picture of a kit, its id escaped into one segment', () => {
         expect(kitPicture('go')).toBe('/api/kits/go/picture');
         expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+    });
+
+    it("gives the address of the description of a kit's environment, its id escaped into one segment", () => {
+        expect(kitEnvironment('go')).toBe('/kits/go/environment');
+        expect(kitEnvironment('../x')).toBe('/kits/..%2Fx/environment');
+    });
+
+    it('reads a kit with its environment in Markdown, or with none', async () => {
+        for (const environment of [{ form: 'markdown', text: 'Счёты.' }, null]) {
+            answer(200, { ...kit, environment });
+            await expect(getKit('go')).resolves.toEqual({ ...kit, environment });
+        }
     });
 
     it('reads the kit by its id', async () => {
@@ -645,10 +655,10 @@ describe('getKit', () => {
         expect(fetch).toHaveBeenCalledWith('/api/kits/..%2Fx');
         answer(404, 'not found');
         await expect(getKit('x')).rejects.toMatchObject({ message: 'there is no such kit' });
-        answer(500, { error: 'the steps of the image: line 1' });
+        answer(500, { error: 'down' });
         const failure = getKit('go');
         await expect(failure).rejects.toBeInstanceOf(ServerError);
-        await expect(failure).rejects.toMatchObject({ status: 500, message: 'the steps of the image: line 1' });
+        await expect(failure).rejects.toMatchObject({ status: 500, message: 'down' });
     });
 
     it('takes no answer of another shape', async () => {
@@ -656,12 +666,11 @@ describe('getKit', () => {
             [kit],
             { ...kit, name: 1 },
             { ...kit, description: null },
-            { ...kit, steps: [1] },
-            { ...kit, steps: ['Go 1.27.5'] },
-            { ...kit, steps: [null] },
-            { ...kit, steps: [{ name: 1, layer: 'ide' }] },
-            { ...kit, steps: [{ name: 'Go 1.27.5', layer: 'kernel' }] },
-            { ...kit, steps: [{ name: 'Go 1.27.5' }] },
+            { ...kit, environment: undefined },
+            { ...kit, environment: 'html' },
+            { ...kit, environment: { form: 'pdf' } },
+            { ...kit, environment: { form: 'markdown' } },
+            { ...kit, environment: { form: 'markdown', text: 1 } },
             { ...kit, commands: {} },
             { ...kit, commands: [null] },
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },

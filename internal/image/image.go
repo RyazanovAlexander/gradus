@@ -170,12 +170,15 @@ const (
 	layerPrefix = "# layer:"
 )
 
-// Layers are the layers of the diagram of a kit's page a step may lie on (DECISIONS.md, entry 36),
-// from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+// Layers are the layers a step may be marked with (DECISIONS.md, entry 36), from the bottom: the
+// system, the subject's toolchain, the tools of its language, the IDE. The page of a kit drew its
+// diagram from them; since entry 41 it shows the kit's own description, and the marks are only
+// checked, kept in the Dockerfile so that its hash, and the learner's image, do not change for them
+// until the Dockerfile leaves for its kit's folder.
 var Layers = []string{"system", "toolchain", "tools", "ide"}
 
-// LayeredStep is a step of the embedded Dockerfile as a kit's page shows it: its name, the version among
-// it, and the layer it lies on.
+// LayeredStep is a step of the embedded Dockerfile: its name, the version among it, which the card
+// of a build shows, and the layer it is marked with.
 type LayeredStep struct {
 	Name  string
 	Layer string

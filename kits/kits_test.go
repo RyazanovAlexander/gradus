@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
@@ -78,6 +79,12 @@ func TestReadTheKitsOfAFolder(t *testing.T) {
 	if kit.Commands.Limit != 30*time.Second || kit.Commands.String() != "abacus count and paths; abacus check with -strict and paths" {
 		t.Errorf("the commands are %+v", kit.Commands)
 	}
+	english, _ := fs.ReadFile(kittest.Folder(), "abacus/image/README.md")
+	russian, _ := fs.ReadFile(kittest.Folder(), "abacus/image/README.ru.md")
+	if kit.Environment != (kits.Environment{Form: kits.Markdown, Text: language.Words{En: string(english), Ru: string(russian)}}) ||
+		!strings.Contains(kit.Environment.Text.Ru, "Счёты тестов") {
+		t.Errorf("the description of the environment is %+v", kit.Environment)
+	}
 }
 
 func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
@@ -102,34 +109,59 @@ func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 		}
 		return folder
 	}
-	with := func(path, data string) fstest.MapFS {
+	// changed is the good folder with the files of set written and those of gone taken out.
+	changed := func(set map[string]string, gone ...string) fstest.MapFS {
 		folder := fstest.MapFS{}
 		for name, file := range good {
 			folder[name] = file
 		}
-		folder[path] = &fstest.MapFile{Data: []byte(data)}
+		for path, data := range set {
+			folder[path] = &fstest.MapFile{Data: []byte(data)}
+		}
+		for _, path := range gone {
+			delete(folder, path)
+		}
 		return folder
 	}
-	without := func(path string) fstest.MapFS {
-		folder := with(path, "")
-		delete(folder, path)
-		return folder
+	with := func(path, data string) fstest.MapFS { return changed(map[string]string{path: data}) }
+	without := func(paths ...string) fstest.MapFS { return changed(nil, paths...) }
+	html := map[string]string{"abacus/image/README.html": "<p>x", "abacus/image/README.ru.html": "<p>x"}
+	// The description in HTML in place of Markdown, the image with no description, and no image.
+	for name, test := range map[string]struct {
+		folder fstest.MapFS
+		want   kits.Environment
+	}{
+		"in HTML": {
+			changed(html, "abacus/image/README.md", "abacus/image/README.ru.md"),
+			kits.Environment{Form: kits.HTML, Text: language.Words{En: "<p>x", Ru: "<p>x"}},
+		},
+		"none":     {changed(map[string]string{"abacus/image/Dockerfile": "FROM x"}, "abacus/image/README.md", "abacus/image/README.ru.md"), kits.Environment{}},
+		"no image": {without("abacus/image/README.md", "abacus/image/README.ru.md"), kits.Environment{}},
+	} {
+		read, err := kits.Read(test.folder)
+		if err != nil || read[0].Environment != test.want {
+			t.Errorf("%s: got %+v, %v; want %+v", name, read, err, test.want)
+		}
 	}
 	for name, test := range map[string]struct {
 		folder fstest.MapFS
 		why    string
 	}{
-		"a file among the folders":   {with("README.md", "x"), "README.md is a file among the folders"},
-		"a file the contract lacks":  {with("abacus/notes.md", "x"), "the file notes.md is not one a kit holds"},
-		"a hidden file":              {with("abacus/.DS_Store", "x"), "the file .DS_Store is not one a kit holds"},
-		"a folder in a kit":          {with("abacus/image/Dockerfile", "FROM x"), "the folder image is not one a kit holds"},
-		"no prompt":                  {without("abacus/prompt.md"), "there is no prompt.md"},
-		"no picture":                 {without("abacus/kit.svg"), "there is no kit.svg"},
-		"a folder not named its id":  {moved("abacus/", "beads/"), `the id is "abacus", not the name of its folder`},
-		"a blank prompt":             {with("abacus/prompt.md", " \n"), "prompt.md: the prompt is blank"},
-		"a description that fails":   {with("abacus/kit.yaml", "id: abacus\n"), "kit.yaml: the field name is missing or empty"},
-		"a picture that fails":       {with("abacus/kit.svg", "<svg/>"), "kit.svg: the element svg is not in the namespace of SVG"},
-		"a list of commands failing": {with("abacus/teacher.yaml", "limit: 1m\n"), "teacher.yaml: there is no command"},
+		"a file among the folders":      {with("README.md", "x"), "README.md is a file among the folders"},
+		"a file the contract lacks":     {with("abacus/notes.md", "x"), "the file notes.md is not one a kit holds"},
+		"a hidden file":                 {with("abacus/.DS_Store", "x"), "the file .DS_Store is not one a kit holds"},
+		"a folder in a kit":             {with("abacus/example/main.go", "x"), "the folder example is not one a kit holds"},
+		"a file named image":            {changed(map[string]string{"abacus/image": "x"}, "abacus/image/README.md", "abacus/image/README.ru.md"), "the file image is not one a kit holds"},
+		"a description in one language": {without("abacus/image/README.ru.md"), "image: the description is in README.md or README.ru.md alone"},
+		"a description in two forms":    {changed(html), "image: the description is in Markdown and in HTML"},
+		"a blank description":           {with("abacus/image/README.ru.md", "\n "), "image: README.ru.md is blank"},
+		"no prompt":                     {without("abacus/prompt.md"), "there is no prompt.md"},
+		"no picture":                    {without("abacus/kit.svg"), "there is no kit.svg"},
+		"a folder not named its id":     {moved("abacus/", "beads/"), `the id is "abacus", not the name of its folder`},
+		"a blank prompt":                {with("abacus/prompt.md", " \n"), "prompt.md: the prompt is blank"},
+		"a description that fails":      {with("abacus/kit.yaml", "id: abacus\n"), "kit.yaml: the field name is missing or empty"},
+		"a picture that fails":          {with("abacus/kit.svg", "<svg/>"), "kit.svg: the element svg is not in the namespace of SVG"},
+		"a list of commands failing":    {with("abacus/teacher.yaml", "limit: 1m\n"), "teacher.yaml: there is no command"},
 	} {
 		if _, err := kits.Read(test.folder); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)

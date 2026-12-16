@@ -278,18 +278,22 @@ The agent loop is the only place where the model runs.
   interface (entry 24), English or Russian; and under that a card of its
   theme (entry 24), dark or light, which the IDE of the lesson (entry 35)
   and the code in the chat take too.
-- **«Наборы»** (entry 36 of the decision log): the kits built into the
-  binary at `/kits`, a tile for each — its picture, its name and what it is
-  for —, the whole tile a link to the kit's page at `/kits/{id}`: its
-  description, its environment — whether the image is built on this
-  machine, by `/api/environment` when the page opens, and the image's
-  steps with their versions, drawn as a diagram of layers in the frames of
-  the machine, Docker and the course's container, the IDE its top layer —,
-  and what the tutor may run, with its limit of time, as a terminal's
-  synopsis. Both only show: no course is created, no kit
-  chosen and no image built there. A kit that is not there is not found,
-  404, as a course that is not there. Built as the mockup's boards draw it,
-  with no departure (entry 26).
+- **«Наборы»** (entries 36 and 41 of the decision log): the kits built into
+  the binary at `/kits`, a tile for each, in the order of their ids — its
+  picture, its name and what it is for —, the whole tile a link to the kit's
+  page at `/kits/{id}`: its description, its environment — whether the
+  image is built on this machine, by `/api/environment` when the page
+  opens, by the heading, and the kit's own description of its environment,
+  from its `image/`: Markdown drawn as the chat draws the tutor's words,
+  or HTML in a frame with no script, dressed by the page in the theme and
+  the colours of the interface; the Go kit's is HTML, the diagram of layers
+  in the frames of the machine, Docker and the course's container —, and
+  what the tutor may run, with its limit of time, as a terminal's synopsis.
+  Both only show: no course is created, no kit chosen and no image built
+  there. A kit that is not there is not found, 404, as a course that is not
+  there. Built as the mockup's boards draw it, the board of the kits taking
+  its tiles from `kits/`, the board of a kit's diagram framed for the
+  comparison (entry 26).
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -451,9 +455,9 @@ The agent loop is the only place where the model runs.
   and a course whose goal names no kit told so, with no `run` until it has
   one; its image not yet in its folder but in `internal/image/files/` — code-server,
   Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —,
-  under one tag and one volume of the cache by the learner's uid, and its
-  page's diagram of the image's layers drawn by gradus from the marks of
-  the Dockerfile; the tasks of the plan move it into its folder.
+  under one tag and one volume of the cache by the learner's uid; the
+  description of its environment, HTML, in its folder's `image/`; the tasks
+  of the plan move the image into its folder.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows

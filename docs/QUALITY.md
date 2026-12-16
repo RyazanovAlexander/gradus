@@ -111,8 +111,10 @@ it, as of the mockup's runtime. Why it is so is entry 26 of
 
 **The mockup's runtime.** `tools/mockup/` is a server and a runtime, in
 JavaScript with no package, that draw the interface mockup of `draft/mockup/`
-in a browser (`just mockup`); `mockup-test` needs neither the packages nor the
-build. CodeQL reads it with the interface; Codecov sees no coverage of it, as
+in a browser (`just mockup`), and a program in Go, `tools/mockup/kits`, which
+gives the board of the kits the kits of `kits/` as gradus reads them (entry 41)
+and whose tests are Go's; `mockup-test` needs neither the packages nor the
+build, but Go, which runs that program. CodeQL reads it with the interface; Codecov sees no coverage of it, as
 Node's test runner writes none here. Why it is gradus's own is entry 23 of
 [DECISIONS.md](DECISIONS.md).
 

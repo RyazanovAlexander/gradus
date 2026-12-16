@@ -2,19 +2,23 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"io/fs"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/language"
+	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/web"
 )
@@ -62,27 +66,19 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 	body := served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
 	var page struct {
 		Purpose, Description string
-		Steps                []struct{ Name string }
+		Environment          struct{ Form, Text string }
 	}
 	if err := json.Unmarshal(body, &page); err != nil {
 		t.Fatal(err)
 	}
-	if page.Purpose != kit.Purpose.Ru || page.Description != kit.Description.Ru {
-		t.Errorf("the kit is %+v, want %+v and %+v", page, kit.Purpose, kit.Description)
-	}
-	steps, err := image.LayeredSteps()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i, step := range steps {
-		if page.Steps[i].Name != step.Name {
-			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i].Name, step.Name)
-		}
+	if page.Purpose != kit.Purpose.Ru || page.Description != kit.Description.Ru ||
+		page.Environment.Form != string(kits.Markdown) || page.Environment.Text != kit.Environment.Text.Ru {
+		t.Errorf("the kit is %+v, want %+v, %+v and %+v", page, kit.Purpose, kit.Description, kit.Environment)
 	}
 }
 
 // Each kit's page is its own description and its own commands, from its folder.
-func TestAKitIsItsDescriptionItsStepsAndItsCommands(t *testing.T) {
+func TestAKitIsItsDescriptionItsEnvironmentAndItsCommands(t *testing.T) {
 	withTheKitOfTheTests(t)
 	for _, kit := range kittest.Kits(t) {
 		testAKitsPage(t, kit)
@@ -94,7 +90,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	body := served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
 	var page struct {
 		ID, Name, Purpose, Description string
-		Steps                          []struct{ Name, Layer string }
+		Environment                    *struct{ Form, Text string }
 		Commands                       []struct {
 			Run, Flags []string
 			Paths      bool
@@ -107,22 +103,22 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	if page.ID != kit.ID || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
 	}
-	// The steps, the versions among them, and their layers are the Dockerfile's, read from it, the
-	// names in English: no second list.
-	steps, err := image.LayeredSteps()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(page.Steps) != len(steps) {
-		t.Fatalf("the steps are %q, want the Dockerfile's %q", page.Steps, steps)
-	}
-	for i, step := range steps {
-		if page.Steps[i].Name != image.StepIn(step.Name, language.English) || page.Steps[i].Layer != step.Layer {
-			t.Errorf("the step %d is %q, want the Dockerfile's %q", i, page.Steps[i], step)
+	// The description of the environment is the kit's own: none, its text in Markdown, or, in HTML,
+	// its form alone, the page framing the document.
+	switch environment := page.Environment; kit.Environment.Form {
+	case "":
+		if environment != nil {
+			t.Errorf("the environment of %s, which has none, is %+v", kit.ID, environment)
 		}
-	}
-	if !strings.Contains(string(body), `"steps":[{"name":"code-server 4.149.1","layer":"ide"},`) {
-		t.Errorf("a step is not given as its name and its layer: %s", body)
+	case kits.Markdown:
+		if environment == nil || environment.Form != "markdown" || environment.Text != kit.Environment.Text.En {
+			t.Errorf("the environment of %s is %+v, want its Markdown", kit.ID, environment)
+		}
+	case kits.HTML:
+		if environment == nil || environment.Form != "html" || environment.Text != "" ||
+			!strings.Contains(string(body), `"environment":{"form":"html"}`) {
+			t.Errorf("the environment of %s is %+v, want its form alone", kit.ID, environment)
+		}
 	}
 	if page.LimitSeconds != wholeSeconds(kit.Commands.Limit) {
 		t.Errorf("the limit of %s is %d seconds, want its teacher.yaml's, %v", kit.ID, page.LimitSeconds, kit.Commands.Limit)
@@ -150,7 +146,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	if want := []string{"commands", "description", "id", "limitSeconds", "name", "purpose", "steps"}; !slices.Equal(keys, want) {
+	if want := []string{"commands", "description", "environment", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
 		t.Errorf("the kit has the fields %q, want %q", keys, want)
 	}
 }
@@ -192,15 +188,73 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 	}
 }
 
-func TestAKitWithNoStepsIsAFaultOfGradus(t *testing.T) {
+// withKit is gradus's handler whose tutor has the one kit, kit, with the settings set.
+func withKit(t *testing.T, kit kits.Kit, set *fakeSettings) http.Handler {
+	t.Helper()
+	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, []kits.Kit{kit})
+	return Handler(tu, testEnv(), testIDE(), set)
+}
+
+// A kit with no description of its environment is given with null for it.
+func TestAKitWithNoEnvironmentIsGivenWithNone(t *testing.T) {
 	kit := withTheKitOfTheTests(t)
-	saved := layeredSteps
-	t.Cleanup(func() { layeredSteps = saved })
-	layeredSteps = func() ([]image.LayeredStep, error) { return nil, errors.New("line 1, FROM, is a step with no name") }
-	response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID)
-	body, _ := io.ReadAll(response.Body)
-	if response.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), "the steps of the image: line 1") {
-		t.Errorf("%d %s, want 500", response.StatusCode, body)
+	kit.Environment = kits.Environment{}
+	body := served(t, getFrom(t, withKit(t, kit, testSettings()), http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
+	if !strings.Contains(string(body), `"environment":null`) {
+		t.Errorf("the kit is %s, want its environment null", body)
+	}
+}
+
+// The description of a kit's environment in HTML is the kit's document, in the language of the
+// interface, under a policy of its own: no script runs in it, nothing outside it loads, and only
+// gradus's own pages frame it (DECISIONS.md, entry 41).
+func TestTheDescriptionOfAnEnvironmentInHTMLIsSandboxed(t *testing.T) {
+	kit := withTheKitOfTheTests(t)
+	kit.Environment = kits.Environment{Form: kits.HTML, Text: language.Words{En: "<!doctype html><p>beads", Ru: "<!doctype html><p>костяшки"}}
+	for set, want := range map[*fakeSettings]string{testSettings(): "<!doctype html><p>beads", inRussian(): "<!doctype html><p>костяшки"} {
+		handler := withKit(t, kit, set)
+		response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/kits/"+kit.ID+"/environment")
+		body, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode != http.StatusOK || string(body) != want {
+			t.Errorf("the description is %d %s, %v; want %s", response.StatusCode, body, err, want)
+		}
+		for header, value := range map[string]string{
+			"Content-Type":            "text/html; charset=utf-8",
+			"Content-Security-Policy": environmentPolicy,
+			"X-Frame-Options":         "SAMEORIGIN",
+			"X-Content-Type-Options":  "nosniff",
+			"Referrer-Policy":         "no-referrer",
+			"Cache-Control":           "no-store",
+		} {
+			if got := response.Header.Get(header); got != value {
+				t.Errorf("%s is %q, want %q", header, got, value)
+			}
+		}
+		page := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType)
+		if !strings.Contains(string(page), `"environment":{"form":"html"}`) {
+			t.Errorf("the kit is %s, want its environment's form alone", page)
+		}
+	}
+	for _, policy := range []string{"sandbox allow-same-origin;", "default-src 'none'", "frame-ancestors 'self'"} {
+		if !strings.Contains(environmentPolicy, policy) {
+			t.Errorf("the policy %q does not hold %q", environmentPolicy, policy)
+		}
+	}
+	if strings.Contains(environmentPolicy, "script") {
+		t.Errorf("the policy %q allows a script", environmentPolicy)
+	}
+}
+
+// Only a kit there, with a description in HTML, has a document of it: a kit in Markdown has none.
+func TestTheDescriptionOfAnEnvironmentThatIsNotThereIsNotFound(t *testing.T) {
+	kit := withTheKitOfTheTests(t)
+	for _, path := range []string{"/kits/" + kit.ID + "/environment", "/kits/nope/environment"} {
+		if response := get(t, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
+		}
+	}
+	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID+"/environment"); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST the environment: %d, want 405", response.StatusCode)
 	}
 }
 
@@ -242,5 +296,34 @@ func TestThePageOfAKitThatIsNotThereIsNotFound(t *testing.T) {
 	}
 	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID); response.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST /kits/%s: %d, want 405", kit.ID, response.StatusCode)
+	}
+}
+
+// The description of a kit's environment is written by hand, and the image of every kit is still
+// the one Dockerfile embedded in internal/image: until it leaves for its kit's folder, a
+// description that names the image's steps names each, in each language, as the build's card does,
+// so that a version raised in the Dockerfile and not in the description fails here (DECISIONS.md,
+// entry 41).
+func TestTheDescriptionsOfTheKitsNameTheStepsOfTheImage(t *testing.T) {
+	steps, err := image.StepNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	described := 0
+	for _, kit := range kits.Builtin {
+		if kit.Environment.Form == "" {
+			continue
+		}
+		described++
+		for _, step := range steps {
+			for lang, text := range map[string]string{language.Russian: kit.Environment.Text.Ru, language.English: kit.Environment.Text.En} {
+				if name := image.StepIn(step, lang); !strings.Contains(text, name) {
+					t.Errorf("the description of %s in %s does not name the step %q", kit.ID, lang, name)
+				}
+			}
+		}
+	}
+	if described == 0 {
+		t.Skip("no kit of the binary has a description")
 	}
 }

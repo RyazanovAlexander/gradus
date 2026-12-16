@@ -615,7 +615,12 @@ own.
 **Amended by entry 41** (2026-12-16): the runtime also reads the kits of
 the repository, `kits/*/kit.yaml` and `kit.svg`, and gives the board of
 «Наборы» its tiles from them, the board holding the markup of one tile. The
-board stops being a drawing alone.
+board stops being a drawing alone. Built the same day: the server of the
+mockup gives the kits at `/kits.js`, read by a program in Go of its own,
+`tools/mockup/kits`, on gradus's package `kits` — the reason above against
+Go, a first `go.mod` for a draft, no longer holds, and Go is in the dev
+container and in the image of CI —; and the runtime draws a list by one tag
+more, `<sc-for>`.
 
 ## 24. The interface is an SPA: React, Vite and TypeScript, built into the binary — Accepted
 
@@ -1655,6 +1660,14 @@ the build draw, so the departure of the eight steps is gone. The board of
 the build fills its bar by three ninths, not by 33 %, as gradus does; the
 step names the Go of gradus's Dockerfile, 1.27.5, the one departure left of
 the build.
+
+**Amended by entry 41** (2026-12-16): «Наборы» is compared with as many tiles
+as `kits/` has, the board drawing them from the kits' files, and the
+comparison names no kit but the one `Kit.dc.html` draws. The page of that
+kit has one departure: the board's diagram of the environment put into a
+frame of its own, as gradus frames the kit's description, since an edge drawn
+in a frame differs by a shade from one drawn on the page (entry 41,
+"Decided in the task of «Наборы»").
 
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
@@ -5663,7 +5676,9 @@ registry and how the model chooses a kit: the kits are folders
 kit's own description of its environment, Markdown or HTML, in place of the
 diagram «Среда» drawn from the marks of the `Dockerfile`, with the state of
 the image beside it; the commands keep their synopsis; the board of
-«Наборы» takes its tiles from the kits' files.
+«Наборы» takes its tiles from the kits' files. Built on 2026-12-16: the
+state of the image by the heading «Среда», the Go kit's diagram its own
+HTML, `kits/go/image/README.html` and `README.ru.html`, as it was drawn.
 
 ## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
 
@@ -6119,8 +6134,11 @@ registry of kits and how the model chooses one. Built in part, on
 own; and the same day the course's kit — `tutor` of `kit.yaml`, the list
 of the kits in the prompt before the goal, `kit` of `draft_goal`, the line
 «Набор» of the card, the course's kit's part of the prompt and its
-commands, and a course whose goal names no kit told so —; the tasks of the
-plan build the rest.
+commands, and a course whose goal names no kit told so —; and the same day
+«Наборы» for any number of kits — the board's tiles from `kits/`, by the
+mockup's runtime, and the kit's own description of its environment on its
+page in place of the diagram, the Go kit's in HTML (below, "Decided in the
+task of «Наборы»") —; the tasks of the plan build the rest.
 
 **Decision.**
 
@@ -6188,7 +6206,7 @@ plan build the rest.
     nothing outside it loads and no script runs, unlike a lesson's page,
     which runs its own; with no script, the frame may be of the
     interface's origin, so that the page measures the document and gives
-    the frame its height. How, exactly, is for the task of «Наборы». gradus
+    the frame its height. How, exactly, is for the task of «Наборы» (decided below, 2026-12-16). gradus
     gives it the theme of the interface — dark or light —
     and the interface's colours as CSS variables, so that the description
     draws in both themes and narrows with the window, as the diagram does
@@ -6336,6 +6354,49 @@ plan build the rest.
   a kit, `Kit.dc.html`, stays drawn by hand, and the comparison of the
   screens compares it with the page of the kit it draws (above, the one
   exception).
+
+  Decided in the task of «Наборы», on 2026-12-16 — by the owner, where the
+  state of the image goes and how the runtime reads the kits; the rest by
+  the agent:
+  - **The state of the image goes to the right of the heading «Среда»**,
+    in the card's head, as a chip by a frame's name was drawn; under the
+    heading, gradus's sentence on where the image is built; under it, the
+    kit's description, wholly the kit's. A kit with none has the heading,
+    the chip and the sentence alone.
+  - **The mockup's runtime reads the kits by Go**: a program of its own,
+    `tools/mockup/kits`, prints the kits built into gradus — package
+    `kits`, its strict reading, the order of the ids — as JSON, and the
+    server of the mockup runs it for each request of `/kits.js`, which
+    gives the board `DC_KITS`: each kit's id, name, what it is for in both
+    languages, and its picture as an address of `data:`. One reader of
+    `kit.yaml`, not a second in JavaScript, which could part from gradus's.
+    The runtime draws a list by one tag more, `<sc-for each="{{ path }}"
+    as="name">`, its content once for each item; every tile of the board
+    leads to `Kit.dc.html`, the one page of a kit drawn.
+  - **The description in HTML** is served at `/kits/{id}/environment`, in
+    the language of the interface, under a policy of its own — `sandbox
+    allow-same-origin`, `default-src 'none'`, its style inline, pictures
+    and fonts of `data:` alone, no base, no form, framed by gradus's pages
+    alone —, and framed by the kit's page with the same sandbox. No script
+    runs in it; the page, of the same origin, dresses it once it is loaded:
+    the theme as `data-theme` on its root, and every custom property of
+    the interface's root with its colour scheme, so that the frame stays as
+    clear as the card; again whenever the theme changes. The page gives the
+    frame the height of the document, whenever that changes, and the
+    document does not scroll. `/api/kits/{id}` names the form, and gives
+    the text of a description in Markdown, which the page draws as the chat
+    draws the tutor's words; the steps of the image leave it.
+  - **The colours of the Go kit's layers are its description's**, in both
+    themes, by `data-theme`: they leave the interface's `theme.css`, as a
+    layer is the kit's word now.
+  - **The comparison frames the board's diagram**: a browser draws a
+    frame's document on a layer of its own, put at a whole pixel, and the
+    edge of a shape drawn there differs by a shade from one drawn on the
+    page, so that no page drawn in place equals a frame to the pixel. A
+    step of the comparison puts the board's diagram, as the board draws it,
+    into a frame of its own before the snapshot: the kit's document and the
+    board's drawing are then compared to the pixel, as the rest of the
+    page.
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
     the plan;
@@ -6434,7 +6495,8 @@ lives whose image starts nothing that lasts — gradus starting it by a
 command of its own, or a field of `container` —; the exact shape of
 `container` (for the task of the kit's image). How the page of a kit
 and its board, `Kit.dc.html`, draw a description of the kit's own in place
-of the diagram (for the task of «Наборы»). The removal of a kit's
+of the diagram (for the task of «Наборы»; decided above, 2026-12-16). The
+removal of a kit's
 old images and volumes, and of the volume of the cache of one uid that
 this entry leaves unused, a row of the debt of the plan (`RUN.md`). A
 kit's own colours on its page (entry 36).

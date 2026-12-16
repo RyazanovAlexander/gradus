@@ -13,7 +13,9 @@ courses — a deletion interrupts the call of the model, removes the
 course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits built into the binary at `/api/kits` and their pages at `/kits`, and
+kits built into the binary at `/api/kits` and their pages at `/kits`, with
+the description of a kit's environment in HTML at `/kits/{id}/environment`,
+sandboxed by a policy of its own, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
 IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
@@ -115,14 +117,16 @@ the lesson is a link that shows the file in the IDE;
 each card with a menu «…» whose one item deletes the course after a
 dialog, as the same menu does on the course's page and in its chat; and
 «Наборы», the tiles of the kits built into the binary, and the page of a
-kit, with its environment drawn as a diagram of layers — the frames of the
-machine, Docker and the course's container, the steps of its image on
-their layers — and whether its image is built, and what the tutor may run
-as a synopsis; and «Настройки», at the bottom of the rail, with the card of
+kit, with whether its image is built and the kit's own description of its
+environment, from its `image/` — Markdown drawn as the tutor's words, or
+HTML in a frame with no script, dressed in the theme and the colours of the
+interface, as the Go kit's diagram of layers is —, and what the tutor may
+run as a synopsis; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
 and the cards of the language and of the theme of the interface, dark or
 light, whose colours are `web/src/theme.css`'s.
-`tools/mockup/` holds the runtime that opens the mockup, with its tests;
+`tools/mockup/` holds the runtime that opens the mockup, with its tests, and
+the program in Go that gives the board of the kits the kits of `kits/`;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
 with the license texts kept for packages that ship none;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the

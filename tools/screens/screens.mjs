@@ -1471,13 +1471,26 @@ FINISH_LIST.departures = [
     ),
 ];
 
-/** The page of the kits of the gradus at `url`, and the page of its kit «Go». */
+/**
+ * The page of the kits of the gradus at `url`, and the page of the one kit the board Kit.dc.html
+ * draws, the one kit the comparison names (DECISIONS.md, entry 41).
+ */
 const kits = (url) => new URL('kits', url).href;
 const kitGo = (url) => new URL(`kits/${DRAWN_KIT}`, url).href;
 
-/** Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. */
+/**
+ * Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. A
+ * picture the board loads lazily, as the tiles of the kits, is loaded now, wherever it lies.
+ */
 const picturesDrawn = async (page) => {
-    await page.locator('main img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+    await page.locator('main img').evaluateAll((images) =>
+        Promise.all(
+            images.map((image) => {
+                image.loading = 'eager';
+                return image.decode();
+            }),
+        ),
+    );
 };
 
 /** The panel opened on a page of the kits, its pictures drawn again. */
@@ -1490,9 +1503,25 @@ const kitsPanel = {
 };
 
 /**
+ * The number of the kits a page of the kits draws: the board's, those the mockup's runtime gives it
+ * from kits/, DC_KITS; gradus's, those its server gives.
+ */
+const kitsDrawn = (page) =>
+    page.evaluate(async () => {
+        if (!location.pathname.endsWith('.dc.html')) {
+            return (await (await fetch('/api/kits')).json()).length;
+        }
+        if (!Array.isArray(globalThis.DC_KITS)) {
+            throw new Error('the board has no kits: /kits.js of the mockup could not give them');
+        }
+        return globalThis.DC_KITS.length;
+    });
+
+/**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
- * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, kits/go/kit.yaml,
- * and its picture, kits/go/kit.svg, which the board holds in its markup. No departure.
+ * at /kits (DECISIONS.md, entries 36 and 41): a tile for each kit of kits/, the words of its
+ * kit.yaml and its picture, kit.svg, which the board's tile reads from what the mockup's runtime
+ * gives it. No kit is named. No departure.
  */
 export const KITS = {
     name: '«Наборы»',
@@ -1500,9 +1529,13 @@ export const KITS = {
     viewport: { width: 1440, height: 900 },
     ready: async (page) => {
         await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
-        await page.getByRole('heading', { level: 2, name: 'Go' }).waitFor();
-        // The picture of the tile, gradus's from its server and the board's in its markup, drawn.
-        await page.locator('main img').first().waitFor();
+        const count = await kitsDrawn(page);
+        await page.waitForFunction((n) => document.querySelectorAll('main h2').length === n && n > 0, count);
+        // The pictures of the tiles, gradus's from its server and the board's from the runtime, drawn.
+        await page
+            .locator('main img')
+            .nth(count - 1)
+            .waitFor();
         await picturesDrawn(page);
     },
     prepare: async (_browser, url) => kits(url),
@@ -1514,17 +1547,56 @@ export const KITS = {
     ],
 };
 
-/** Waits for the page of the kit «Go»: its name, and the state of the image in its chip. */
+/**
+ * Waits for the page of the kit «Go»: its name, the state of the image in its chip, and, in gradus,
+ * the kit's description of its environment, framed, loaded and dressed in the theme.
+ */
 const kitReady = async (page) => {
     await page.getByRole('heading', { level: 1, name: 'Go' }).waitFor();
     await page.getByText(/^Образ (собран на этой машине|ещё не собран)$/).waitFor();
+    await page.waitForFunction(() =>
+        [...document.querySelectorAll('main iframe')].every(
+            (frame) => frame.style.visibility !== 'hidden' && frame.contentDocument?.readyState === 'complete',
+        ),
+    );
 };
+
+/** The panel opened on the page of a kit, the board's diagram framed again once it is drawn anew. */
+const kitPanel = { ...kitsPanel, redraws: true };
+
+/**
+ * The board's diagram of the environment framed, as gradus frames the kit's description of it
+ * (DECISIONS.md, entry 41): a browser draws what is in a frame on a layer of its own, put at a whole
+ * pixel, and an edge of a shape it draws there differs by a shade from one drawn on the page, where
+ * the board draws the diagram. Framed, the board's diagram is drawn as the kit's document is, and the
+ * two are compared to the pixel; the diagram is the board's, as it draws it, in the board's colours
+ * and font.
+ */
+const framedDiagram = (seen) => ({
+    name: 'the diagram of the environment in a frame, as gradus frames the kit’s description',
+    seen,
+    step: async (page) => {
+        await page.getByRole('region', { name: 'Среда набора' }).evaluate(async (card) => {
+            const diagram = card.querySelector(':scope > p').nextElementSibling;
+            const frame = document.createElement('iframe');
+            frame.setAttribute(
+                'style',
+                `display: block; width: 100%; height: ${diagram.getBoundingClientRect().height}px; border: 0`,
+            );
+            frame.srcdoc = `<!doctype html><html style="overflow: hidden"><body style="margin: 0; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">${diagram.outerHTML}</body></html>`;
+            const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+            diagram.replaceWith(frame);
+            await loaded;
+        });
+    },
+});
 
 /**
  * The page of the kit «Go», draft/mockup/Kit.dc.html, against gradus's at /kits/go (DECISIONS.md,
- * entry 36), with the image built — the docker of the comparison says so —: its words from its file,
- * the steps of its image from gradus's Dockerfile and what the tutor may run from
- * kits/go/teacher.yaml, as the board draws them by hand. No departure.
+ * entries 36 and 41), with the image built — the docker of the comparison says so —: its words from
+ * its file, the description of its environment, the kit's own kits/go/image/README.ru.html in
+ * gradus's frame, and what the tutor may run from kits/go/teacher.yaml, as the board draws them by
+ * hand. Its departure: the board's diagram framed, as gradus frames the kit's document.
  */
 export const KIT = {
     name: 'the kit «Go»',
@@ -1532,15 +1604,16 @@ export const KIT = {
     viewport: { width: 1440, height: 1440 },
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
-    departures: [],
-    states: [{ name: 'the kit', act: async () => {} }, kitsPanel],
+    departures: [framedDiagram('the kit')],
+    states: [{ name: 'the kit', act: async () => {} }, kitPanel],
 };
 
 /**
  * The page of the kit «Go» with the image not built, against draft/mockup/Kit.dc.html, which draws
  * it built: gradus started again with its docker in `not-built` (FAKE_DOCKER). No board draws this
  * state, which the mockup's README says in words: the chip reads that the image is not built yet,
- * with no mark, and the diagram is otherwise the same — the state's step of the mockup draws it so.
+ * with no mark, and the page is otherwise the same — the state's step of the mockup draws it so. Its
+ * departure is that of the page with the image built.
  */
 export const KIT_NOT_BUILT = {
     name: 'the kit «Go», its image not built',
@@ -1549,7 +1622,7 @@ export const KIT_NOT_BUILT = {
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
     reset: (gradus) => gradus.restart('not-built'),
-    departures: [],
+    departures: [framedDiagram('the image not built')],
     states: [
         {
             name: 'the image not built',

@@ -4,17 +4,22 @@
 // tutor is told of it before the goal, when the tutor chooses the course's kit in the draft of
 // the goal, and the picture of its tile, kit.svg (entry 36); its part of the teacher's prompt,
 // prompt.md, added after the teacher's part for the route once the goal is confirmed (entry 9);
-// and what the model may run, teacher.yaml (entries 14 and 35). The image of a kit and its example, which entry 41 adds to the
-// folder, are not in it yet: the tasks of the plan bring them, and until then a folder that holds
-// them fails as one that holds any other file.
+// and what the model may run, teacher.yaml (entries 14 and 35); and the folder of its image,
+// image/, of which gradus reads, so far, the description of the kit's environment, in Markdown or
+// in HTML, in each language of the interface (entry 41). The image's Dockerfile and the kit's
+// example, which entry 41 adds to the folder too, are not read yet: the tasks of the plan bring
+// them, and until then a kit's folder that holds example/ fails as one that holds any other folder.
 package kits
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 // Builtin are the kits built into the binary, in the order of their ids: read once, as the
@@ -45,10 +50,42 @@ const (
 // contract are the names of the files of a kit's folder.
 var contract = []string{descriptionFile, pictureFile, promptFile, commandsFile}
 
+// imageFolder is the folder of a kit's image: the context of its build and, if the kit has one, the
+// description of its environment. It is the one folder a kit's folder may hold, and it may lack it.
+const imageFolder = "image"
+
+// Form is the form of the description of a kit's environment: none, Markdown or HTML.
+type Form string
+
+const (
+	// Markdown is drawn as the chat draws the tutor's words.
+	Markdown Form = "markdown"
+	// HTML is one whole document, shown in a frame of its own in a sandbox.
+	HTML Form = "html"
+)
+
+// forms are the files of each form of the description, English first, then Russian.
+var forms = []struct {
+	form  Form
+	files [2]string
+}{
+	{Markdown, [2]string{"README.md", "README.ru.md"}},
+	{HTML, [2]string{"README.html", "README.ru.html"}},
+}
+
+// Environment is the description of a kit's environment (DECISIONS.md, entry 41), the kit's own,
+// which the kit's page shows: its form, none when the kit has no description, and its text in each
+// language of the interface.
+type Environment struct {
+	Form Form
+	Text language.Words
+}
+
 // Read reads the kits of a folder, fsys, strictly: each folder at its top is a kit, named by its
 // id, in the order of their ids. A file at its top, a kit's folder that holds a file the contract
-// does not name, a folder, or lacks one it names, a folder whose name is not its kit's id, a
-// prompt that is blank, or a file of the kit that its own reading fails, fails it.
+// does not name, a folder other than image/, or lacks a file the contract names, a folder whose
+// name is not its kit's id, a prompt that is blank, a description of the environment that
+// readEnvironment refuses, or a file of the kit that its own reading fails, fails it.
 func Read(fsys fs.FS) ([]Kit, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -74,12 +111,17 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 	if err != nil {
 		return Kit{}, err
 	}
-	names := make([]string, len(entries))
-	for i, entry := range entries {
+	names := make([]string, 0, len(entries))
+	image := false
+	for _, entry := range entries {
 		if entry.IsDir() {
-			return Kit{}, fmt.Errorf("the folder %s is not one a kit holds", entry.Name())
+			if entry.Name() != imageFolder {
+				return Kit{}, fmt.Errorf("the folder %s is not one a kit holds", entry.Name())
+			}
+			image = true
+			continue
 		}
-		names[i] = entry.Name()
+		names = append(names, entry.Name())
 	}
 	for _, name := range names {
 		if !slices.Contains(contract, name) {
@@ -116,7 +158,48 @@ func readKit(fsys fs.FS, dir string) (Kit, error) {
 		return Kit{}, fmt.Errorf("%s: %w", commandsFile, err)
 	}
 	kit.Picture, kit.Prompt, kit.Commands = raw[pictureFile], prompt, commands
+	if image {
+		if kit.Environment, err = readEnvironment(fsys, dir+"/"+imageFolder); err != nil {
+			return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+		}
+	}
 	return kit, nil
+}
+
+// readEnvironment reads the description of a kit's environment from the folder of its image, dir:
+// README.md and README.ru.md, or README.html and README.ru.html, or neither (DECISIONS.md, entry
+// 41). A description in both forms, one in a language and not in the other, or a file that is
+// blank fails it. The folder's other files are the context of the image's build, which this does not
+// read.
+func readEnvironment(fsys fs.FS, dir string) (Environment, error) {
+	found := Environment{}
+	for _, form := range forms {
+		var text [2]string
+		present := 0
+		for i, name := range form.files {
+			raw, err := fs.ReadFile(fsys, dir+"/"+name)
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+				continue
+			case err != nil:
+				return Environment{}, err
+			case strings.TrimSpace(string(raw)) == "":
+				return Environment{}, fmt.Errorf("%s is blank", name)
+			}
+			text[i] = string(raw)
+			present++
+		}
+		switch {
+		case present == 0:
+			continue
+		case present == 1:
+			return Environment{}, fmt.Errorf("the description is in %s or %s alone, not in both", form.files[0], form.files[1])
+		case found.Form != "":
+			return Environment{}, fmt.Errorf("the description is in Markdown and in HTML, not in one of the two")
+		}
+		found = Environment{Form: form.form, Text: language.Words{En: text[0], Ru: text[1]}}
+	}
+	return found, nil
 }
 
 // IDs are the ids of the kits ks, in their order: the values the draft of the goal may name.

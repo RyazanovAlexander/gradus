@@ -53,8 +53,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
-| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus, with one kit, whose tile opens it |
-| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment as a diagram of layers with the steps of its image, what the tutor may run as a synopsis |
+| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit |
+| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -90,7 +90,10 @@ The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 and `Kit.dc.html`, the page of an open kit, a board of its own, which
 `canvas.json` took under «Каталог наборов». The new board is made of the
 published screens' markup — the rail, the panel, the way back of the
-course's page, the cards, the chips. See "«Наборы»".
+course's page, the cards, the chips. See "«Наборы»". On 2026-12-16, by entry
+41, the tile of `Kits.dc.html` became one the runtime repeats for each kit
+of `kits/`, and the chip of the image in `Kit.dc.html` moved from Docker's
+frame to the heading «Среда».
 
 The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
 by entry 39: not a screen, but the six places where the learner waits for
@@ -145,13 +148,17 @@ How it is made:
 - [serve.mjs](../../tools/mockup/serve.mjs) listens on 127.0.0.1 alone, takes
   no package and serves the screens, `canvas.json` and nothing else. At
   `/support.js`, the script every screen names in its head, it gives gradus's
-  runtime.
+  runtime. At `/kits.js`, which `Kits.dc.html` names in its head, it gives
+  the kits of the repository, `kits/`, as `DC_KITS`, read by Go as gradus
+  reads them ([tools/mockup/kits](../../tools/mockup/kits/main.go), entry 41).
 - [runtime.js](../../tools/mockup/runtime.js) does what these files use of
   the canvas's runtime and nothing more: `{{ path }}` in text and attributes,
   the handlers `on…="{{ handler }}"`, `<sc-if>`, `<helmet>`, and the class
-  `Component` with its state and `renderVals`. Another tag `sc-*` or `dc-*`
-  is an error shown in the page, so that a newer file is not drawn silently
-  wrong.
+  `Component` with its state and `renderVals`; and one tag the canvas's runtime
+  is not known to have, gradus's own, `<sc-for each="{{ path }}" as="name">`,
+  which draws its content for each item of a list, as the tiles of the kits.
+  Another tag `sc-*` or `dc-*` is an error shown in the page, so that a newer
+  file is not drawn silently wrong.
 - A screen's fonts are the one thing a browser takes from the network; without
   it the next font of each list is used.
 
@@ -845,7 +852,12 @@ says what a kit is — «Набор — готовая среда для пре�
 line, neither cut nor wrapped, by the owner's remark of 2026-12-14: wider than
 the column of the tiles, it reaches past its right edge as far as the page's,
 and only a window narrower than that wraps it —, and the
-kits as tiles. There is one, «Go»: its picture over it — the word «Go»,
+kits as tiles, as many as `kits/` holds, in the order of their ids, as
+many in a row as the column holds at 300 pixels or more each, one in a row
+on a narrow screen. The board holds the markup of one tile, which the
+mockup's runtime repeats for each kit of `kits/`, from its `kit.yaml` and
+`kit.svg` (entry 41), each tile leading to `Kit.dc.html`, the one page of
+a kit drawn. Today there is one, «Go»: its picture over it — the word «Go»,
 bold, in the blue of the language, `#00ADD8`, which the owner chose on
 2026-12-13 in place of the id, `go`, large, drawn first (entry 36) —, its
 name and what it is for, «Курсы по Go: решения тьютор проверяет
@@ -865,15 +877,18 @@ own there, and no course is open. From the top:
   конкурентности и модели памяти. Код уроков вы пишете в IDE в браузере, а
   тьютор проверяет решения запуском: тестами, детектором гонок, go vet. И
   IDE, и проверки работают в контейнере курса на этой машине, без сети.»;
-- «Среда», a card with a diagram of the environment's layers, which the
-  owner chose on 2026-12-13 from drawings at the page's size, in place of
-  the cards «Среда» and «IDE» first drawn (entry 36). Under the heading,
-  «Образ контейнера курса gradus собирает на этой машине — один раз для
-  всех курсов набора, на странице урока, по вашему действию.» Then, from the
-  top: «Браузер, страница урока», with an arrow down into the frames; «Эта
-  машина», a dashed frame; in it «Docker», a frame of the cards' fill, with
-  the state of the image in a chip by its name, drawn built — «Образ собран
-  на этой машине», with the mark of a check —; in it «Контейнер курса», a
+- «Среда», a card with the state of the image to the right of its heading,
+  in a chip, drawn built — «Образ собран на этой машине», with the mark of a
+  check —, which the owner placed there on 2026-12-16 (entry 41); under the
+  heading, «Образ контейнера курса gradus собирает на этой машине — один раз
+  для всех курсов набора, на странице урока, по вашему действию.» Under it,
+  the kit's own description of its environment (entry 41): the Go kit's is
+  a diagram of the environment's layers, which the owner chose on
+  2026-12-13 from drawings at the page's size, in place of the cards «Среда»
+  and «IDE» first drawn (entry 36), and which the kit holds as HTML,
+  `kits/go/image/README.ru.html`. From the top: «Браузер, страница урока»,
+  with an arrow down into the frames; «Эта машина», a dashed frame; in it
+  «Docker», a frame of the cards' fill; in it «Контейнер курса», a
   frame in the accent, with «без сети», «только чтение» and «без прав root»
   by its name, each with an icon; in it the layers, each a band of a colour
   of its own, its icon and name on the left and its steps as blocks on the
@@ -884,8 +899,9 @@ own there, and no course is open. From the top:
   under the layers, in the container, «/workspace ← workspace/ курса» and
   «/cache ← кэш Go»; under Docker, in the machine's frame, «gradus» and
   «workspace/ курса». Every block on a layer is a step's name: the versions
-  are drawn once, and the layer of a step is the Dockerfile's `# layer:`
-  under its `# step:`;
+  are drawn once. The words of the diagram, its layers, their colours in
+  both themes and its versions are the kit's description's, not the
+  interface's;
 - «Что запускает тьютор», a card: «Тьютор запускает в контейнере курса
   только эти команды, с этими флагами. Другую команду или другой флаг gradus
   не запустит.»; a block drawn as a terminal, a line for each command of
@@ -897,15 +913,16 @@ own there, and no course is open. From the top:
   block «[ ] — можно не писать», «=… — со значением: -count=1», «пути —
   папки, файлы и пакеты внутри папки, где запущена команда».
 
-The versions, the steps and the commands are those of the binary as the
-boards were drawn: the page is to take them from the Dockerfile's steps and
-from `teacher.yaml` (entry 36), and the board follows them by hand. The
-words of the tile's line and of the description are the kit's own,
-`kits/go/kit.yaml`, and these are what it is to hold.
+The commands are those of the binary as the boards were drawn: the page
+takes them from `teacher.yaml` (entry 36), and the board follows them by
+hand. The diagram is the kit's description, `kits/go/image/README.ru.html`,
+which the board follows by hand too. The words of the tile's line and of
+the description are the kit's own, `kits/go/kit.yaml`, and these are what
+it is to hold.
 
 The board draws the image built. Not built — any other state of
 `/api/environment`, a build under way among them — the chip reads «Образ
-ещё не собран», with no mark, and the diagram is otherwise the same: the
+ещё не собран», with no mark, and the page is otherwise the same: the
 sentence on where the image is built already says how. No board draws it:
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
@@ -918,16 +935,20 @@ overturned:
   server answers so before the interface is loaded.
 - The tiles are a list, each a link to its kit's page, drawn as the board's
   tile. The picture is the kit's file `kits/go/kit.svg`, which gradus gives at
-  `/api/kits/{id}/picture` and the board holds in its markup. The name, what
-  the kit is for and its description are its file's, `kits/go/kit.yaml`; the steps, the Dockerfile's; the commands and their
-  limit, `kits/go/teacher.yaml`'s. The other words — the line under the title
-  of «Наборы», the sentence under «Среда», the frames and the layers of its
-  diagram, the line over the commands and the note under them — are the
-  interface's, as the boards write them; but the name of the toolchain's
-  layer, and of its cache, «кэш Go», is the kit's name.
-- A layer of the diagram with no step of the Dockerfile on it is not drawn.
-  The layer of a step is the line `# layer: <id>` right under its `# step:`,
-  one of `system`, `toolchain`, `tools` and `ide`.
+  `/api/kits/{id}/picture` and the board takes from the mockup's runtime. The name, what
+  the kit is for and its description are its file's, `kits/go/kit.yaml`; the
+  description of its environment, its `image/README.ru.html` — `README.html`
+  in English —; the commands and their limit, `kits/go/teacher.yaml`'s. The
+  other words — the line under the title of «Наборы», the heading «Среда»,
+  the chip and the sentence under it, the line over the commands and the
+  note under them — are the interface's, as the boards write them.
+- The kit's description of its environment, since 2026-12-16 (entry 41):
+  in Markdown, `README.md` and `README.ru.md`, drawn as the chat draws the
+  tutor's words; in HTML, `README.html` and `README.ru.html`, in a frame of
+  its own with no script, as wide as the card and as tall as the document,
+  dressed by the page in the theme and the colours of the interface, again
+  when the theme changes. A kit with none has the heading, the chip and the
+  sentence alone.
 - While the state of the image is read, and when `/api/environment` cannot be
   read, the chip is not there: neither built nor not built is known.
 - The limit is said in minutes when it is whole minutes, else in seconds, in
@@ -940,11 +961,14 @@ overturned:
   Обновите страницу.», and a kit, «Не удалось открыть набор. Обновите
   страницу.», as «Мои курсы» and a course's page do. No board draws them.
 
-The comparison of the screens: «Наборы» — the kits, the tooltip of
-«Наборы», the panel open — and the page of the kit «Go» — the image built,
-the page and the panel open; the image not built, the board's chip drawn by
-a step of the mockup's in the words above, since no board draws it. Neither
-has a departure. The departures of the other screens that drew «Наборы» on
+The comparison of the screens: «Наборы» — the kits, as many as `kits/`
+holds, the tooltip of «Наборы», the panel open, with no departure — and the
+page of the kit «Go» — the image built, the page and the panel open; the
+image not built, the board's chip drawn by a step of the mockup's in the
+words above, since no board draws it. The page of the kit has one
+departure since 2026-12-16: the board's diagram put into a frame of its own
+before the snapshot, as gradus frames the kit's description, since an edge
+drawn in a frame differs by a shade from one drawn on the page (entry 41). The departures of the other screens that drew «Наборы» on
 the rail and in the panel in the secondary colour, and with no highlight
 under the pointer, while it had no screen, are gone with them.
 
@@ -1376,6 +1400,9 @@ entry 7 holds.
      «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
      tiles from the kits' files, and the page of a kit shows the kit's own
      description of its environment. Kits the learner writes are deferred.
+   - Built on 2026-12-16: the board's tiles from `kits/`, by the mockup's
+     runtime, and the kit's description of its environment on its page,
+     the Go kit's in HTML, with the state of the image by «Среда».
    - Built on 2026-12-16: the field `kit` of `draft_goal`, the list of the
      kits in the prompt before the goal, the line «Набор» of «Цель курса»
      by the kit's name, and the course's kit — its part of the prompt and

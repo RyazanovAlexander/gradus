@@ -330,7 +330,8 @@ ci-web-vuln:
 mockup *args:
     node {{ quote(justfile_directory() / "tools/mockup/serve.mjs") }} "$@"
 
-# Node's own test runner: the mockup's runtime takes no package, so its tests need no build.
+# Node's own test runner: the mockup's runtime takes no package, so its tests need no build; the
+# kits it gives the board of the kits are read by Go, go run of tools/mockup/kits.
 # Run the tests of the mockup's server and runtime.
 mockup-test:
     #!/usr/bin/env bash

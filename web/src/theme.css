@@ -42,12 +42,6 @@
     /* A command and the output of a build. */
     --console: #0b0d10;
     --console-text: #d5dae3;
-    /* The layers of a kit's image and the blocks of their steps. */
-    --layer-ide: #262c37;
-    --layer-tools: #133c48;
-    --layer-toolchain: #0f3440;
-    --layer-system: #2a2740;
-    --layer-block: rgba(255, 255, 255, 0.06);
     /* The code: the IDE's editor and its tokens, and the action that copies a block. */
     --code-ground: #1f1f1f;
     --code-text: #cccccc;
@@ -105,11 +99,6 @@
     --quiet: #9aa2ac;
     --console: #f1f3f6;
     --console-text: #2b3138;
-    --layer-ide: #e8ebf0;
-    --layer-tools: #d9eef4;
-    --layer-toolchain: #cfe8ef;
-    --layer-system: #e6e3f3;
-    --layer-block: rgba(255, 255, 255, 0.7);
     --code-ground: #ffffff;
     --code-text: #3b3b3b;
     --code-keyword: #0000ff;

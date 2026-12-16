@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-
+import { readKits } from '../../mockup/serve.mjs';
 import {
     BUILD_FAILED,
     BUILD_STEPS,
@@ -183,6 +183,47 @@ test('offline aborts a request to another origin, another port of 127.0.0.1 too'
     assert.equal(await fetched(new URL('canvas.json', mockup.url).href), 200);
     assert.equal(await fetched(new URL('canvas.json', other.url).href), 'aborted');
     assert.equal(await fetched('https://fonts.googleapis.com/css2?family=Inter'), 'aborted');
+});
+
+// The board of the kits draws a tile for each kit the mockup's runtime gives it (DECISIONS.md, entry
+// 41): those of kits/ and a second one, invented here, with no change of the board.
+test('the board of the kits draws a tile for each kit, an invented one too', async (t) => {
+    const real = await readKits();
+    const invented = {
+        id: 'abacus',
+        name: 'Счёты',
+        purpose: { en: 'Beads.', ru: 'Устный счёт на счётах.' },
+        picture: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#8db8ff"/></svg>').toString('base64')}`,
+    };
+    const kits = [invented, ...JSON.parse(real)];
+    const mockup = await serveMockup({ kits: async () => JSON.stringify(kits) });
+    t.after(() => mockup.close());
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    const board = await context.newPage();
+    await offline(board, mockup.url);
+    await board.goto(new URL(KITS.mockup, mockup.url).href);
+    await KITS.ready(board);
+    const tiles = await board.locator('main a').evaluateAll((links) =>
+        links.map((link) => ({
+            href: link.getAttribute('href'),
+            name: link.querySelector('h2').textContent,
+            purpose: link.querySelector('h2').nextElementSibling.textContent,
+            picture: link.querySelector('img').getAttribute('src'),
+            drawn: link.querySelector('img').naturalWidth > 0,
+        })),
+    );
+    assert.deepEqual(
+        tiles,
+        kits.map((kit) => ({
+            href: 'Kit.dc.html',
+            name: kit.name,
+            purpose: kit.purpose.ru,
+            picture: kit.picture,
+            drawn: true,
+        })),
+    );
+    assert.ok(tiles.length >= 2);
 });
 
 test('startGradus passes the flags after its port', async (t) => {
@@ -420,6 +461,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 5);
+    assert.equal(steps(KIT.departures).length, 1);
+    assert.equal(steps(KIT_NOT_BUILT.departures).length, 1);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -773,7 +816,7 @@ test('with gradus', withGradus, async (t) => {
             await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
         );
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
-        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-block { padding-left: 13px; }' }));
+        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });

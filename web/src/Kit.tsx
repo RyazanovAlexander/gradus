@@ -1,42 +1,28 @@
 // The page of a kit built into gradus, as the interface mockup draws it in draft/mockup/Kit.dc.html
-// (DECISIONS.md, entry 36): the way back to the kits, the kit's name, what it is for and its
-// description, from the kit's file; its environment, a diagram of layers — this machine, Docker with
-// the state of the image of the courses' containers, built or not, as gradus says when the page
-// opens, with no action that builds it, and the course's container, in which the image's layers
-// hold the steps of the image, in order, the versions among them —; and what the tutor may run, a
-// synopsis of each command with the flags it takes and whether paths may follow them, and their
-// limit of time. The words the kit's data does not hold — the frames, the layers, what the synopsis
-// means — are the board's.
-import { type ReactNode, useEffect, useState } from 'react';
+// (DECISIONS.md, entries 36 and 41): the way back to the kits, the kit's name, what it is for and
+// its description, from the kit's file; its environment — the state of the image of the courses'
+// containers, built or not, as gradus says when the page opens, with no action that builds it, by
+// the heading, and the kit's own description of its environment, if it has one, drawn as the chat
+// draws the tutor's words when it is Markdown, framed when it is HTML —; and what the tutor may run,
+// a synopsis of each command with the flags it takes and whether paths may follow them, and their
+// limit of time. The words the kit's data does not hold — the headings, the sentence on the image,
+// what the synopsis means — are the board's.
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import './theme.css';
 import './kits.css';
-import { getEnvironment, getKit, type IDEState, type Kit, type KitCommand, type KitLayer, KitNotFound } from './api';
-import { type Text, useText } from './i18n';
-import {
-    BackIcon,
-    CheckIcon,
-    KitArrowDownIcon,
-    KitBrowserIcon,
-    KitCacheIcon,
-    KitContainerIcon,
-    KitDockerIcon,
-    KitFolderIcon,
-    KitGradusIcon,
-    KitIDEIcon,
-    KitLockIcon,
-    KitMachineIcon,
-    KitNoNetworkIcon,
-    KitShieldIcon,
-    KitSystemIcon,
-    KitToolchainIcon,
-    KitToolsIcon,
-} from './icons';
+import { getEnvironment, getKit, type IDEState, type Kit, type KitCommand, KitNotFound, kitEnvironment } from './api';
+import { type Text, useLanguage, useText } from './i18n';
+import { BackIcon, CheckIcon } from './icons';
+import { Markdown } from './Markdown';
 import { kitsPath } from './paths';
+import { pageTheme } from './theme';
 
 /** Reads the kit with the id, and the state of the image; by default from gradus's server. */
 export type ReadKit = (id: string) => Promise<Kit>;
 export type ReadEnvironment = () => Promise<IDEState>;
+/** The address of the description of the kit's environment in HTML; by default gradus's. */
+export type EnvironmentAddress = (id: string) => string;
 
 type State = { kind: 'loading' } | { kind: 'ready'; kit: Kit } | { kind: 'missing' } | { kind: 'failed' };
 
@@ -47,10 +33,12 @@ export function KitPage({
     id,
     readKit = getKit,
     readEnvironment = getEnvironment,
+    environmentAddress = kitEnvironment,
 }: {
     id: string;
     readKit?: ReadKit;
     readEnvironment?: ReadEnvironment;
+    environmentAddress?: EnvironmentAddress;
 }) {
     const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
@@ -93,32 +81,51 @@ export function KitPage({
                         </p>
                     )}
                 </div>
-                {state.kind === 'ready' && <KitBody kit={state.kit} image={image} />}
+                {state.kind === 'ready' && (
+                    <KitBody kit={state.kit} image={image} environmentAddress={environmentAddress} />
+                )}
             </div>
         </main>
     );
 }
 
-/**
- * The layers of the diagram from the top, each with its icon and its name, in the words given: the
- * toolchain's is the kit's own name.
- */
-const layersOf = (t: Text): { layer: KitLayer; icon: ReactNode; name: (kit: Kit) => string }[] => [
-    { layer: 'ide', icon: <KitIDEIcon />, name: () => 'IDE' },
-    { layer: 'tools', icon: <KitToolsIcon />, name: () => t.kit.tools },
-    { layer: 'toolchain', icon: <KitToolchainIcon />, name: (kit) => kit.name },
-    { layer: 'system', icon: <KitSystemIcon />, name: () => t.kit.system },
-];
-
-function KitBody({ kit, image }: { kit: Kit; image: Image }) {
+function KitBody({
+    kit,
+    image,
+    environmentAddress,
+}: {
+    kit: Kit;
+    image: Image;
+    environmentAddress: EnvironmentAddress;
+}) {
     const t = useText();
+    const { language } = useLanguage();
     return (
         <>
             <p className="kit-description">{kit.description}</p>
             <section aria-label={t.kit.environmentLabel} className="kit-card">
-                <h2 className="kit-card-title">{t.kit.environment}</h2>
+                <div className="kit-card-head">
+                    <h2 className="kit-card-title">{t.kit.environment}</h2>
+                    {image === 'built' && (
+                        <span className="kit-chip">
+                            <CheckIcon />
+                            <span>{t.kit.built}</span>
+                        </span>
+                    )}
+                    {image === 'not-built' && (
+                        <span className="kit-chip">
+                            <span>{t.kit.notBuilt}</span>
+                        </span>
+                    )}
+                </div>
                 <p>{t.kit.environmentLine}</p>
-                <Diagram kit={kit} image={image} />
+                {kit.environment?.form === 'markdown' && (
+                    <Markdown text={kit.environment.text} className="kit-environment" />
+                )}
+                {/* A frame of its own for each kit and language: the document is in the language of the interface. */}
+                {kit.environment?.form === 'html' && (
+                    <EnvironmentFrame key={`${kit.id} ${language}`} src={environmentAddress(kit.id)} />
+                )}
             </section>
             <section aria-label={t.kit.runsLabel} className="kit-card">
                 <h2 className="kit-card-title">{t.kit.runs}</h2>
@@ -146,113 +153,101 @@ function KitBody({ kit, image }: { kit: Kit; image: Image }) {
 }
 
 /**
- * The diagram of the environment: the browser over the frames of this machine, of Docker, with the
- * state of the image, and of the course's container, in which the layers that hold a step lie from
- * the top, each step on its layer in the Dockerfile's order; what is mounted under the layers, and
- * gradus and the course's folder under Docker.
+ * Gives the document of a kit's description the theme of the interface (DECISIONS.md, entry 41): the
+ * theme as data-theme on its root, and every colour of the interface, the custom properties of the
+ * page's root, with its colour scheme, as a style at the end of its head, so that the frame stays as
+ * clear as the card under it. It never scrolls: the frame is as tall as it. The document runs no
+ * script; the page, of the same origin, dresses it.
  */
-function Diagram({ kit, image }: { kit: Kit; image: Image }) {
+export function dress(document: Document): void {
+    const look = getComputedStyle(window.document.documentElement);
+    const declarations = [`color-scheme: ${look.colorScheme || 'normal'}`, 'overflow: hidden'];
+    for (const name of Array.from(look)) {
+        if (name.startsWith('--')) {
+            declarations.push(`${name}: ${look.getPropertyValue(name).trim()}`);
+        }
+    }
+    document.documentElement.dataset.theme = pageTheme();
+    let style = document.getElementById(dressing);
+    if (!style) {
+        style = document.createElement('style');
+        style.id = dressing;
+        (document.head ?? document.documentElement).appendChild(style);
+    }
+    // In a layer of its own, under the kit's own styles: a variable the kit names as the interface
+    // does is the kit's.
+    style.textContent = `@layer gradus { :root { ${declarations.join('; ')}; } }`;
+}
+
+/** The id of the style dress puts into the document of a kit's description. */
+const dressing = 'gradus-theme';
+
+/**
+ * The description of a kit's environment in HTML: the kit's own document, in a frame of the
+ * interface's origin that runs no script, its policy the server's. Once it is loaded the page dresses
+ * it in the theme, again whenever the theme changes, and gives the frame the height of the document,
+ * whenever that changes — the window narrowed, say —; until then the frame is not seen.
+ */
+function EnvironmentFrame({ src }: { src: string }) {
     const t = useText();
+    const frame = useRef<HTMLIFrameElement>(null);
+    const [height, setHeight] = useState<number | null>(null);
+
+    useEffect(() => {
+        const iframe = frame.current;
+        if (!iframe) {
+            return;
+        }
+        let sizing: ResizeObserver | undefined;
+        let ready = false;
+        const loaded = () => {
+            const document = iframe.contentDocument;
+            if (!document) {
+                // Not the kit's document — a page of the browser's own, of another origin —: nothing
+                // to dress or to show, and the frame takes no room.
+                setHeight(0);
+                return;
+            }
+            ready = true;
+            dress(document);
+            const root = document.documentElement;
+            // The document resized — by the width of the window, say —, the frame takes its height.
+            const measure = () => setHeight(root.getBoundingClientRect().height);
+            sizing?.disconnect();
+            sizing = new ResizeObserver(measure);
+            sizing.observe(root);
+            measure();
+        };
+        // The theme changes in place, on <html data-theme> of the page.
+        const theming = new MutationObserver(() => {
+            if (ready && iframe.contentDocument) {
+                dress(iframe.contentDocument);
+            }
+        });
+        theming.observe(window.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        iframe.addEventListener('load', loaded);
+        // The document may have loaded before this ran.
+        const document = iframe.contentDocument;
+        if (document?.readyState === 'complete' && document.URL !== 'about:blank') {
+            loaded();
+        }
+        return () => {
+            iframe.removeEventListener('load', loaded);
+            theming.disconnect();
+            sizing?.disconnect();
+        };
+    }, []);
+
     return (
-        <div className="kit-diagram">
-            <div className="kit-browser">
-                <span className="kit-actor">
-                    <KitBrowserIcon />
-                    {t.kit.browser}
-                </span>
-                <KitArrowDownIcon />
-            </div>
-            <div className="kit-frame kit-machine">
-                <div className="kit-frame-head">
-                    <span className="kit-frame-name">
-                        <KitMachineIcon />
-                        {t.kit.machine}
-                    </span>
-                </div>
-                <div className="kit-frame kit-docker">
-                    <div className="kit-frame-head">
-                        <span className="kit-frame-name">
-                            <KitDockerIcon />
-                            Docker
-                        </span>
-                        {image === 'built' && (
-                            <span className="kit-chip">
-                                <CheckIcon />
-                                <span>{t.kit.built}</span>
-                            </span>
-                        )}
-                        {image === 'not-built' && (
-                            <span className="kit-chip">
-                                <span>{t.kit.notBuilt}</span>
-                            </span>
-                        )}
-                    </div>
-                    <div className="kit-frame kit-container">
-                        <div className="kit-frame-head">
-                            <span className="kit-frame-name">
-                                <KitContainerIcon />
-                                {t.kit.container}
-                            </span>
-                            <span className="kit-guard">
-                                <KitNoNetworkIcon />
-                                {t.kit.noNetwork}
-                            </span>
-                            <span className="kit-guard">
-                                <KitLockIcon />
-                                {t.kit.readOnly}
-                            </span>
-                            <span className="kit-guard">
-                                <KitShieldIcon />
-                                {t.kit.noRoot}
-                            </span>
-                        </div>
-                        <ul aria-label={t.kit.layers} className="kit-layers">
-                            {layersOf(t).map(({ layer, icon, name }) => {
-                                const steps = kit.steps.filter((step) => step.layer === layer);
-                                return (
-                                    steps.length > 0 && (
-                                        <li key={layer} className={`kit-layer kit-layer-${layer}`}>
-                                            <span className="kit-layer-name">
-                                                {icon}
-                                                {name(kit)}
-                                            </span>
-                                            <ul className="kit-blocks">
-                                                {steps.map((step, i) => (
-                                                    // biome-ignore lint/suspicious/noArrayIndexKey: the steps are in the Dockerfile's order, and two may share a name
-                                                    <li key={i} className="kit-block">
-                                                        {step.name}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </li>
-                                    )
-                                );
-                            })}
-                        </ul>
-                        <div className="kit-frame-foot">
-                            <span className="kit-block kit-dim">
-                                <KitFolderIcon />
-                                {t.kit.workspaceMount}
-                            </span>
-                            <span className="kit-block kit-dim">
-                                <KitCacheIcon />
-                                {t.kit.cacheMount(kit.name)}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-                <div className="kit-frame-foot">
-                    <span className="kit-block">
-                        <KitGradusIcon />
-                        gradus
-                    </span>
-                    <span className="kit-block">
-                        <KitFolderIcon />
-                        {t.kit.workspace}
-                    </span>
-                </div>
-            </div>
-        </div>
+        <iframe
+            ref={frame}
+            className="kit-environment-frame"
+            title={t.kit.environmentFrame}
+            src={src}
+            sandbox="allow-same-origin"
+            referrerPolicy="no-referrer"
+            style={height === null ? { visibility: 'hidden' } : { height }}
+        />
     );
 }
 

@@ -174,7 +174,15 @@
     margin: 0;
 }
 
-/* The state of the image, by the name of Docker. */
+/* The heading of a card, and the state of the image to the right of it. */
+.kit-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+
+/* The state of the image, by the heading of the environment. */
 .kit-chip {
     display: inline-flex;
     align-items: center;
@@ -195,168 +203,15 @@
     stroke-linejoin: round;
 }
 
-/* The diagram of the environment: the browser over the frames, the layers in the container. */
-.kit-diagram {
-    display: flex;
-    flex-direction: column;
-}
-
-.kit-browser {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding-bottom: 6px;
-}
-
-.kit-browser > .icon {
-    stroke: var(--outline);
-}
-
-.kit-actor {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 18px;
-    border: 1px solid var(--border);
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.kit-frame {
-    min-width: 0;
-    padding: 10px 12px 12px;
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.kit-machine {
-    border: 1px dashed var(--outline);
-}
-
-.kit-docker {
-    background: var(--field);
-    border: 1px solid var(--border);
-}
-
-.kit-container {
-    border: 1.5px solid var(--accent);
-    background: rgba(242, 184, 102, 0.03);
-}
-
-.kit-frame-head {
-    min-height: 28px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
-}
-
-.kit-frame-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-}
-
-/* What bounds the container: no network, a root read only, no rights of root. */
-.kit-guard {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--text-secondary);
-}
-
-.icon.kit-accent {
-    stroke: var(--accent-text);
-}
-
-.icon.kit-blue {
-    stroke: #00add8;
-}
-
-.kit-layers,
-.kit-blocks {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-}
-
-.kit-layers {
-    flex-direction: column;
-    gap: 8px;
-}
-
-/* A layer: its name on the left, its steps as blocks; each layer in a colour of its own. */
-.kit-layer {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-}
-
-.kit-layer-ide {
-    background: var(--layer-ide);
-}
-
-.kit-layer-tools {
-    background: var(--layer-tools);
-}
-
-.kit-layer-toolchain {
-    background: var(--layer-toolchain);
-}
-
-.kit-layer-system {
-    background: var(--layer-system);
-}
-
-.kit-layer-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 600;
-}
-
-.kit-blocks {
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.kit-block {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: var(--layer-block);
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.kit-dim {
-    color: var(--text-secondary);
-}
-
-.kit-frame-foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-/* On a narrow screen a layer's blocks go under its name. */
-@media (max-width: 640px) {
-    .kit-layer {
-        grid-template-columns: minmax(0, 1fr);
-    }
+/*
+ * The kit's own description of its environment (DECISIONS.md, entry 41): Markdown drawn as the chat
+ * draws the tutor's words, or a document of the kit's in a frame as wide as the card and as tall as
+ * the document, with no edge and no ground of its own.
+ */
+.kit-environment-frame {
+    display: block;
+    width: 100%;
+    border: 0;
 }
 
 /* What the tutor may run, as a terminal prints it; the block scrolls sideways within itself. */
