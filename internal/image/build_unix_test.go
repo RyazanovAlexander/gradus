@@ -23,7 +23,10 @@ import (
 // What follows runs a fake docker: a shell script with no daemon. Its daemon answers unless the
 // file no-daemon is in its folder; it holds the image once the file built is there; and its build
 // writes down its arguments, its environment and its context, then runs build.sh of the folder,
-// which the test writes.
+// which the test writes. Its list of images is the file images; a container was made of each image
+// of the file used, a line of the image and the container's name apart by a tab; it refuses to
+// remove an image of the file rm-refuses, a line of the image and its words; and it writes down in
+// calls each command that lists or removes.
 
 type fakeDocker struct {
 	t   *testing.T
@@ -41,7 +44,26 @@ version)
     if [ -f "$dir/no-daemon" ]; then cat "$dir/no-daemon" >&2; exit 1; fi
     echo 29.10.1 ;;
 image)
-    if [ -f "$dir/built" ]; then echo sha256:0123; else echo "Error response from daemon: No such image: $5" >&2; exit 1; fi ;;
+    case "$2" in
+    ls)
+        echo "$*" >> "$dir/calls"
+        if [ -f "$dir/ls-fails" ]; then cat "$dir/ls-fails" >&2; exit 1; fi
+        cat "$dir/images" 2>/dev/null || true ;;
+    rm)
+        echo "$*" >> "$dir/calls"
+        if [ -f "$dir/rm-waits" ]; then touch "$dir/removing"; while :; do sleep 0.02; done; fi
+        refused=$(awk -F '\t' -v ref="$3" '$1 == ref { print $2 }' "$dir/rm-refuses" 2>/dev/null)
+        if [ -n "$refused" ]; then printf '%%b\n' "$refused" >&2; exit 1; fi ;;
+    *)
+        if [ -f "$dir/built" ]; then echo sha256:0123; else echo "Error response from daemon: No such image: $5" >&2; exit 1; fi ;;
+    esac ;;
+container)
+    echo "$*" >> "$dir/calls"
+    if [ -f "$dir/containers-fail" ]; then cat "$dir/containers-fail" >&2; exit 1; fi
+    awk -F '\t' -v ref="${5#ancestor=}" '$1 == ref { print $2 }' "$dir/used" 2>/dev/null || true ;;
+volume)
+    echo "$*" >> "$dir/calls"
+    if [ -f "$dir/volume-refuses" ]; then cat "$dir/volume-refuses" >&2; exit 1; fi ;;
 build)
     echo build >> "$dir/builds"
     printf '%%s\n' "$@" > "$dir/args"
@@ -86,6 +108,7 @@ func newBuilder(t *testing.T, f *fakeDocker) (*Builder, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	b := NewBuilder(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Kit: fixture})
+	b.logf = t.Logf
 	t.Cleanup(func() {
 		cancel()
 		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)

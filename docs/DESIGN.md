@@ -477,7 +477,10 @@ The agent loop is the only place where the model runs.
   with the kit's facts of its `build`; its example, a module of Go with a
   test that `go test -race` passes, and the test with Docker of every kit,
   the kit of the tests among them, whose image has one program of its own
-  and no shell. A task of the plan brings the removal of old images.
+  and no shell; after a build that ended well, the removal of the kit's
+  images of earlier versions for the uid, of those of no kit and of the
+  volume of the cache of one uid, by their tags, an image a container was
+  made of kept, said in gradus's log.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows

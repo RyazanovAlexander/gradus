@@ -79,7 +79,9 @@ and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
 kit's, with the learner's uid and gid as its arguments, its tag by the
 learner's uid, the kit and the hash of those files, the kit's settings of
 code-server in the theme of the interface, and its build on the learner's
-action, whose state the server gives at `/api/environment/{kit}`;
+action, whose state the server gives at `/api/environment/{kit}`, and
+which, once it ends well, removes the kit's images of earlier versions,
+an image a container was made of kept, and says so in gradus's log;
 `internal/container` the container of a course from the image of its kit,
 with what the kit's `container` names, of which gradus requires nothing
 — started by the lesson's page at

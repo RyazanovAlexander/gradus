@@ -6157,8 +6157,11 @@ container") —; and the same day the kit's example — `example` of
 `teacher.yaml`, the Go kit's `example/`, not embedded into the binary, a
 kit of no command read, the kit of the tests with a program of its own,
 and the test with Docker of every kit (below, "Decided in the task of the
-kit's example") —; the task of the plan builds the rest: the removal of
-old images.
+kit's example") —; and the same day the removal of old images — after a
+build that ended well, the kit's images of earlier versions for the uid,
+those of no kit and the volume of one uid, by their tags, an image a
+container was made of kept, in gradus's log (below, "Decided in the task
+of the old images").
 
 **Decision.**
 
@@ -6573,6 +6576,55 @@ old images.
     container. A kit of no command is checked by its image built and its
     container started. Neither the recipe nor CI names a kit.
 
+  Decided in the task of the old images, on 2026-12-16 — by the agent,
+  within what the planning of the task of the kit's image gave it:
+  - **When.** Once a build of a kit's image ends with the image in
+    Docker, and only then: a build that failed, or left Docker no image,
+    removes nothing, since the earlier image may be the only one the
+    learner has. A course's container is started from the image of its
+    kit's current tag alone, so an earlier one is of no use to this
+    gradus. The build is done, for gradus's stop, once the removal is.
+    A gradus of another version that runs beside this one — a second
+    binary, a stand — loses its image unless a container of it is there,
+    and builds it again on the learner's action: accepted, since the
+    learner runs one gradus (entry 8).
+  - **What.** The images of gradus's name, `gradus-course`, and label,
+    `io.gradus.image=course`, whose tag is `<uid>-<gid>-<kit>-<hash>` of
+    the learner's uid, any gid, the kit built and another hash — the
+    image of the same files for another gid of the uid is of this version,
+    and stays —; those of
+    the uid whose tag names no kit, `<uid>-<gid>-<hash>`, which gradus
+    built before this entry, of no kit's label; and the volume of the
+    cache of one uid, `gradus-cache-<uid>`, which preceded a volume for
+    each kit. A kit's id begins with a letter and the hash is last, so
+    the tags of no kit and of another kit never pass for the kit's. The
+    kit's own volume, `gradus-cache-<uid>-<kit>`, stays: it is of no
+    version, and its cache serves the next.
+  - **How.** An image is removed by its tag, `docker image rm <tag>`,
+    never by its id and never forced: a tag of another name on the same
+    image — one the learner gave it — keeps the image, and a tag of
+    another repository is never looked at, though its image carries
+    gradus's label. An image any container was made of, running or
+    stopped (`docker container ls --all --filter ancestor=`), is kept
+    whole, with its tags; whether one is, if Docker does not say, keeps
+    it too; and Docker itself refuses to remove the last tag of an image
+    a container uses. A volume a container uses Docker refuses to remove.
+    What is gone already is no news: two kits' builders may both reach
+    the images of no kit.
+  - **Said in gradus's log**, a line for each image and for the volume
+    removed or kept, with why it was kept: no screen draws it, and the
+    mockup has no place for it. A removal gradus's stop cuts short says
+    nothing, and nothing is removed after it.
+  - Rejected: **`docker builder prune`** for BuildKit's cache of the
+    earlier builds — the cache is the daemon's, shared with the learner's
+    own builds, which it would remove as well, and BuildKit collects its
+    own garbage; **a removal at gradus's start** — every start of a
+    version that builds nothing, its images there, would remove another
+    version's, and a build is the moment a version is known to have its
+    own image; **`docker image prune --all --filter label=…`** — it removes
+    every image of the label no container uses, of every uid and every
+    kit, the image of each kit's current tag among them.
+
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
     the plan;
@@ -6669,7 +6721,8 @@ shell; how a container lives whose image starts nothing that lasts: decided
 above, in the planning of the task of the kit's image, 2026-12-16. How the
 page of a kit and its board, `Kit.dc.html`, draw a description of the
 kit's own in place of the diagram (for the task of «Наборы»; decided
-above, 2026-12-16). The removal of a kit's old images and volumes, and of
-the volume of the cache of one uid that this entry leaves unused: a task
-of the plan (`RUN.md`), after the kit's example, and the row of its debt
-until then. A kit's own colours on its page (entry 36).
+above, 2026-12-16). The removal of a kit's old images, and of the volume
+of the cache of one uid that this entry leaves unused: decided above, in
+the task of the old images, 2026-12-16. The images and the volume of a kit
+the binary no longer has, which no build of it removes: a row of the debt
+(`RUN.md`). A kit's own colours on its page (entry 36).

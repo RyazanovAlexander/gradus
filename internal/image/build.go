@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -102,6 +103,8 @@ type Builder struct {
 	// broken is why there is no build on this system or of these files, if there is none.
 	broken error
 	tarred []byte
+	// logf is gradus's log, where the builder says what it removed of earlier versions.
+	logf func(format string, args ...any)
 
 	// ctx is gradus's: a build ends with it.
 	ctx context.Context
@@ -123,14 +126,14 @@ type build struct {
 	running    bool
 	exitCode   *int
 	err        string
-	// done is closed once the build has ended.
+	// done is closed once the build has ended, and what it removed of earlier versions with it.
 	done chan struct{}
 }
 
 // NewBuilder is the builder of the image of the kit of cfg for its uid and gid, whose builds end
 // when ctx does.
 func NewBuilder(ctx context.Context, cfg Config) *Builder {
-	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, watchers: map[chan struct{}]struct{}{}}
+	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, logf: log.Printf, watchers: map[chan struct{}]struct{}{}}
 	b.broken = b.prepare()
 	return b
 }
@@ -238,8 +241,11 @@ func (b *Builder) Build(ctx context.Context) State {
 
 // run runs `docker build` with the files of the kit's image as its context on stdin, through BuildKit, its
 // output plain, for the learner's uid, keeping BuildKit's cache — no --no-cache —, so that a build
-// that failed goes on from the step it failed at; and the base as the digest pins it — no --pull.
+// that failed goes on from the step it failed at; and the base as the digest pins it — no --pull. A
+// build that ended with the image in Docker removes what earlier versions left (prune) before it is
+// done, so that gradus, stopping, waits for that too.
 func (b *Builder) run(run *build) {
+	defer close(run.done)
 	cmd, err := b.cli.Command(b.ctx, []string{"DOCKER_BUILDKIT=1"},
 		"build", "--progress=plain",
 		"--tag", b.tag,
@@ -276,7 +282,11 @@ func (b *Builder) run(run *build) {
 		// to load it, and --load is a flag the older docker build, BuildKit's without buildx, does
 		// not take. So the build is the image Docker holds after it, whatever the builder.
 		code := 0
-		b.end(run, &code, b.loaded())
+		missing := b.loaded()
+		b.end(run, &code, missing)
+		if missing == "" {
+			b.prune()
+		}
 	case b.ctx.Err() != nil:
 		b.end(run, nil, "the build was stopped: gradus stopped")
 	case errors.As(err, &exit):
@@ -322,7 +332,6 @@ func (b *Builder) end(run *build, exitCode *int, err string) {
 	if exitCode != nil && *exitCode != 0 {
 		run.err = lastError(run.tail, *exitCode)
 	}
-	close(run.done)
 	b.mu.Unlock()
 	b.notify()
 }

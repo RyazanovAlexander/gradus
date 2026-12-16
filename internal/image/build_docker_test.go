@@ -288,3 +288,59 @@ func insideErr(ctr, command string, options ...string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
+
+// child builds an image of its own from the image, with a label that tells it apart, under the
+// tag, and removes the tag once the test ends.
+func child(t *testing.T, image, tag string) {
+	t.Helper()
+	cmd, err := cli.Command(context.Background(), []string{"DOCKER_BUILDKIT=1"}, "build", "--quiet", "--tag", tag, "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdin = strings.NewReader("FROM " + image + "\nLABEL io.gradus.test=" + tag + "\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the image %s: %v\n%s", tag, err, out)
+	}
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", tag) })
+}
+
+// A build that ended well removes the tags of the kit's earlier versions for the learner (entry
+// 41), and leaves a tag of another name on the same image, with the image, and an image a container
+// was made of.
+func TestABuildRemovesTheKitsEarlierImages(t *testing.T) {
+	at := slices.IndexFunc(kittest.Kits(t), func(kit kits.Kit) bool { return kit.ID == kittest.ID })
+	kit := kittest.Kits(t)[at]
+	uid, gid := os.Getuid(), os.Getgid()
+	b := buildFor(t, kit, uid, gid)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", b.Image()) })
+	// The first build removes what it finds of earlier versions: the images below come after.
+	if err := b.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	earlier := Repository + ":" + strconv.Itoa(uid) + "-" + strconv.Itoa(gid) + "-" + kit.ID + "-000000000000"
+	used := Repository + ":" + strconv.Itoa(uid) + "-" + strconv.Itoa(gid) + "-" + kit.ID + "-111111111111"
+	foreign := "gradus-test-keep:" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	child(t, b.Image(), earlier)
+	child(t, b.Image(), used)
+	run(t, "tag", earlier, foreign)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", foreign) })
+	ctr := run(t, "create", "--network", "none", used, "abacus", "count", ".")
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "-f", ctr) })
+
+	b = buildFor(t, kit, uid, gid)
+	waiting, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := b.Wait(waiting); err != nil {
+		t.Fatal(err)
+	}
+	for image, want := range map[string]bool{earlier: false, used: true, foreign: true, b.Image(): true} {
+		if exists, err := cli.ImageExists(context.Background(), image); err != nil {
+			t.Fatal(err)
+		} else if exists != want {
+			t.Errorf("the image %s is there: %v, want %v", image, exists, want)
+		}
+	}
+	if label := run(t, "image", "inspect", "--format", `{{index .Config.Labels "io.gradus.test"}}`, foreign); label != earlier {
+		t.Errorf("the image of the tag of another name is that of %q", label)
+	}
+}
