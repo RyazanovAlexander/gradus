@@ -1,0 +1,13 @@
+[
+  {
+    "key": "ctrl+enter",
+    "command": "runCommands",
+    "args": {
+      "commands": [
+        "workbench.action.files.save",
+        { "command": "workbench.action.terminal.sendSequence", "args": { "text": "psql --file='${file}'\u000D" } }
+      ]
+    },
+    "when": "editorTextFocus && editorLangId == 'sql'"
+  }
+]

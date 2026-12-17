@@ -1,0 +1,20 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the kit, each a start of
+# a list of arguments, the flags that may follow it, and whether paths may follow those, inside the
+# folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and is given as
+# --flag=value. psql is the one command, and it runs SQL on the course's server: the files of the
+# lesson by --file, in one session and in their order, or a statement by --command. It takes no
+# path: what would follow its flags is the name of a database and of a user, which the image's
+# environment gives it, as it gives the learner's psql, with ON_ERROR_STOP, by which a script that
+# fails exits 3. No --no-psqlrc, which would drop it. The values of the flags are not checked: a
+# --file= may name any file of the container. Each command runs in the course's container, with its
+# limit of time enforced inside it; the list bounds which program starts, and psql, as `python` or
+# `go run` in other kits, runs what it is given in turn — `\!` runs a shell, and the superuser's
+# COPY ... TO PROGRAM a program —, so the container is what bounds what runs reaches: no network,
+# a read-only root, the course's workspace/ and the cluster, the learner's, made anew at each start.
+limit: 1m
+commands:
+  - run: [psql]
+    flags: [--file=, --command=, --set=, --variable=, --dbname=, --single-transaction, --csv, --tuples-only, --no-align, --expanded, --quiet, --echo-queries, --echo-errors, --echo-all, --pset=, --field-separator=]
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [psql, --file=schema.sql, --file=query.sql]

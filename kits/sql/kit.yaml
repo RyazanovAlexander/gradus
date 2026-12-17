@@ -1,0 +1,86 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Five fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; and tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
+# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
+# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
+# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
+# image again; build, the facts of the card of a build, each in both languages: what the
+# environment holds, how long the build takes, how much it downloads, how much it takes on the
+# disk; and container, what gradus needs to run the image: the relay to its web interface, a
+# command of the image whose standard input and output gradus joins to it, and, for code-server,
+# the path of its user's settings.json, which gradus writes in the theme of the interface; the
+# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
+# the path of the volume of the cache. No version and no list of commands: the versions are the
+# image's, the commands teacher.yaml.
+id: sql
+name: SQL
+purpose:
+  en: "Practise SQL on a live PostgreSQL database: from SELECT and JOIN to window functions, indexes and EXPLAIN, with psql."
+  ru: "Тренировать SQL на живой базе PostgreSQL: от SELECT и JOIN до оконных функций, индексов и EXPLAIN — в psql."
+description:
+  en: >-
+    A kit for practising SQL on PostgreSQL 19: queries from SELECT, JOIN and grouping to subqueries,
+    common table expressions and window functions, the design of tables and their constraints,
+    indexes and plans of queries, and transactions. You write each query in a file of the lesson,
+    in an IDE in the browser, and run it with psql in its terminal against the lesson's own
+    database, and the tutor checks it by running it on the same database. The IDE and the server
+    of the database run in the course's container on this machine, with no network.
+  ru: >-
+    Набор для тренировки SQL на PostgreSQL 19: запросы от SELECT, JOIN и группировки до
+    подзапросов, обобщённых табличных выражений и оконных функций, устройство таблиц и их
+    ограничений, индексы и планы запросов, транзакции. Каждый запрос вы пишете в файле урока, в IDE
+    в браузере, и выполняете через psql в её терминале на базе урока, а тьютор проверяет его,
+    выполняя на той же базе. IDE и сервер базы работают в контейнере курса на этой машине, без сети.
+tutor: >-
+  Courses of SQL on PostgreSQL 19: querying — SELECT, filters, JOIN, grouping and aggregates,
+  subqueries, common table expressions, window functions —, changing data, designing tables with
+  their keys and constraints, indexes and the plans of queries by EXPLAIN, and transactions and
+  their isolation. A PostgreSQL server runs in the course's container, with a database of the
+  learner's that a lesson fills from its own files; the learner writes queries in files of the
+  lesson, in an IDE in the browser, and runs them with psql in its terminal, and the tutor runs them
+  with psql on the same server. The server holds the extensions of PostgreSQL's contrib, and nothing
+  else: no PostGIS. The course's container has no network.
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: PostgreSQL, ru: PostgreSQL}
+    hosts: [www.postgresql.org, apt-archive.postgresql.org]
+  - what: {en: "PostgreSQL's libraries from Debian", ru: "Библиотеки PostgreSQL из Debian"}
+    hosts: [snapshot.debian.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  Настройки code-server и psql: code-server and psql settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and a PostgreSQL server: code-server,
+      in whose terminal you run a lesson’s queries with psql, and PostgreSQL 19, whose database is
+      made anew each time the container starts and filled by the lesson’s own files.
+    ru: >-
+      Среда курса — контейнер с IDE и сервером PostgreSQL: code-server, в терминале которого вы
+      выполняете запросы урока через psql, и PostgreSQL 19, чья база создаётся заново при каждом
+      старте контейнера и заполняется файлами самого урока.
+  time: {en: about a minute on a fast network, ru: около минуты при быстрой сети}
+  download: {en: about 450 MB, ru: около 450 МБ}
+  disk: {en: about 1.8 GB, ru: "около 1,8 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens. The home, the folders of
+# both sockets and the cluster of the database are the container's tmpfs: the cluster is made anew
+# at each start, and nothing of it outlives the container. No volume of a cache: nothing of the kit
+# keeps one.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide, /run/postgresql, /var/lib/postgresql]

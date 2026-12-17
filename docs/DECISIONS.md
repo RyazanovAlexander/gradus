@@ -6167,7 +6167,9 @@ of the old images"). Amended on 2026-12-17, by the owner, in the task of
 the TypeScript kit: the tile of «Наборы» shows no name (below, "Decided in
 the task of the TypeScript kit"). Built on 2026-12-17: the System Design
 kit, the first with no toolchain, whose one command only reads (below,
-"Decided in the task of the System Design kit").
+"Decided in the task of the System Design kit"); and the SQL kit, the
+first with a service of its own, a server of PostgreSQL (below, "Decided
+in the task of the SQL kit").
 
 **Decision.**
 
@@ -6675,6 +6677,63 @@ kit, the first with no toolchain, whose one command only reads (below,
     long.
   - **The name is the subject's**, «System Design», not the tool's, and
     the picture a sketch of blocks and an arrow over the name.
+
+  Decided in the task of the SQL kit, on 2026-12-17 — by the owner, the
+  learner's interface, where the data lives, the name, the version, the
+  base of the image and the picture; the rest by the agent:
+  - **The interface is code-server and psql in its terminal**: a lesson's
+    queries are files `*.sql` of its folder, which the IDE highlights as
+    SQL with no extension and «Проверить» hands in as any file of a
+    lesson; the learner runs them by psql in the IDE's terminal, or by
+    Ctrl+Enter in the file, a key of the kit's settings. Rejected: **an
+    extension of databases in the IDE** — SQLTools installs its driver of
+    PostgreSQL from npm on its first use, which the container's network
+    does not allow, and the others of Open VSX are long unmaintained;
+    **a web client of the database**, such as pgweb, as the kit's
+    interface — its queries are no files of `workspace/`, which the tutor
+    and «Проверить» read.
+  - **The cluster is on a tmpfs, made anew at each start** of the
+    container by the kit's start, as the learner's uid, reached by its
+    socket alone; a lesson brings the database to its start by its own
+    files, which the tutor runs before the learner's query. One database,
+    the learner's, for the course; a schema or a database of a lesson's
+    own is the tutor's choice, which the prompt says can be. The start
+    ends once the server or the IDE ends, so that a fallen server is a
+    fallen container. Rejected: **the cluster in `workspace/`**, kept
+    between the starts — a folder of the server's files in the IDE and in
+    the snapshot of a lesson, and a check that rests on what the learner
+    did to the database before.
+  - **The base is code-server's image, PostgreSQL by its own packages**:
+    PGDG's packages of version 19.0 for Debian 13, those the official
+    image of PostgreSQL installs, by their exact versions from
+    `apt-archive.postgresql.org`, which keeps every version, its key by a
+    sha256, and what they need of Debian from its snapshot, as the Go kit
+    takes gcc. Rejected: **the official image of PostgreSQL as the base,
+    code-server copied from its image** by `COPY --from=` — BuildKit then
+    counts the steps in a stage it names, and the card of a build names
+    them by BuildKit's line, not by the marks `# step:` (entry 41, "The
+    card of a build"); `ci-lint` checks the pin of a `FROM` alone, not of
+    a `COPY --from=`.
+  - **psql is the one command**, by its long flags with their values and
+    no path, its database and user from the image's environment, and
+    `ON_ERROR_STOP` from the image's file of psql's settings, so that a
+    file that fails exits with 3, not 0; `--no-psqlrc`, which would drop
+    it, is not on the list. The values of its flags are not checked, and
+    psql runs what it is given — a shell by `\!`, a program by the
+    superuser's `COPY … TO PROGRAM` —, as `python` and `go run` do in
+    their kits: the container bounds what a run reaches, not the list.
+    The server ends the query of a psql that has gone, killed at the
+    limit, waits for a lock 20 seconds, ends a transaction idle 5
+    minutes, keeps its WAL small and its shared memory of parallel
+    queries in the cluster, for the tmpfs and Docker's 64 MB of
+    `/dev/shm`. A run of psql runs SQL and checks it; one that
+    only describes the database, `\d`, is a run of psql all the same, and
+    a verdict that names it is marked `executed`, as the prompt says (the
+    row of the debt on reading commands, D29 of the plan, stays as it
+    was: no command of the kit only reads).
+  - **The name is the subject's**, «SQL», PostgreSQL 19.0 in its
+    description, and the picture a cylinder of a database beside the
+    name, in PostgreSQL's blue, with no elephant, PostgreSQL's mark.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
