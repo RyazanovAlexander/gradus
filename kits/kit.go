@@ -18,18 +18,20 @@ import (
 // Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41):
 // the kit in its address, the name of its page and the text of its tile's picture, what it is for,
 // one line, under that picture, and its description, a few sentences, these two in each language
-// of the interface; and what the tutor is told of it before the goal, so that it can choose it, a
-// few sentences in English; and, optional, the hosts the build of its image reaches and the facts
-// of its build, for the card of a build, the names in English of the steps its Dockerfile names in
-// Russian, and what gradus needs to run its image, its container (container.go). Beside it, in the
-// kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what
-// the model may run, teacher.yaml; the folder of its image, with the description of its
-// environment; and, in the repository's folder alone, not in the binary, its example.
+// of the interface; its categories, one or more, by which the page of kits filters its tiles; and
+// what the tutor is told of it before the goal, so that it can choose it, a few sentences in
+// English; and, optional, the hosts the build of its image reaches and the facts of its build, for
+// the card of a build, the names in English of the steps its Dockerfile names in Russian, and what
+// gradus needs to run its image, its container (container.go). Beside it, in the kit's folder: the
+// picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
+// run, teacher.yaml; the folder of its image, with the description of its environment; and, in the
+// repository's folder alone, not in the binary, its example.
 type Kit struct {
 	ID          string            `yaml:"id"`
 	Name        string            `yaml:"name"`
 	Purpose     language.Words    `yaml:"purpose"`
 	Description language.Words    `yaml:"description"`
+	Categories  []Category        `yaml:"categories"`
 	Tutor       string            `yaml:"tutor"`
 	Hosts       []Host            `yaml:"hosts"`
 	Steps       map[string]string `yaml:"steps"`
@@ -43,6 +45,15 @@ type Kit struct {
 	// Example are the files of the kit's example/, a lesson, which Commands.Example passes; nil
 	// for a kit of the binary, which embeds no example.
 	Example fs.FS `yaml:"-"`
+}
+
+// Category is a category of kits (DECISIONS.md, entry 41): its key, by which the categories of two
+// kits are one and the page of kits names the one it shows in its address, and its name, one line
+// in each language of the interface. gradus knows no category by its name: the filter of the page
+// of kits is built from the categories of the kits.
+type Category struct {
+	ID   string         `yaml:"id"`
+	Name language.Words `yaml:"name"`
 }
 
 // Host is what the build of a kit's image fetches from some hosts (DECISIONS.md, entries 35 and
@@ -187,9 +198,9 @@ var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 // ReadKit reads a kit's description, strictly, as ReadList reads the list of commands: a field it
 // does not know, a field missing or empty — the purpose or the description in either language,
 // or what the tutor is told, among them —, an id of other characters, a name or a purpose of more
-// than one line, hosts that checkHosts refuses, a step with a name empty or of more than one line,
-// facts of the build that checkBuild refuses, a container that checkContainer refuses, or a second
-// document after the kit's fails it.
+// than one line, categories that checkCategories refuses, hosts that checkHosts refuses, a step
+// with a name empty or of more than one line, facts of the build that checkBuild refuses, a
+// container that checkContainer refuses, or a second document after the kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -220,6 +231,9 @@ func ReadKit(raw []byte) (Kit, error) {
 	if strings.ContainsAny(kit.Purpose.En, "\r\n") || strings.ContainsAny(kit.Purpose.Ru, "\r\n") {
 		return Kit{}, errors.New("the purpose is more than one line")
 	}
+	if err := checkCategories(kit.Categories); err != nil {
+		return Kit{}, err
+	}
 	if err := checkHosts(kit.Hosts); err != nil {
 		return Kit{}, err
 	}
@@ -235,6 +249,28 @@ func ReadKit(raw []byte) (Kit, error) {
 		return Kit{}, fmt.Errorf("the container: %w", err)
 	}
 	return kit, nil
+}
+
+// checkCategories checks the categories of a kit: at least one, each with a key of the rule of a
+// kit's id and a name of one line in both languages, and no key twice.
+func checkCategories(categories []Category) error {
+	if len(categories) == 0 {
+		return errors.New("the field categories is missing or empty")
+	}
+	seen := map[string]bool{}
+	for i, category := range categories {
+		if !kitID.MatchString(category.ID) {
+			return fmt.Errorf("the category %d: the id %q is not lowercase Latin letters, digits and hyphens, a letter first, 64 at most", i+1, category.ID)
+		}
+		if line(category.Name.En) == "" || line(category.Name.Ru) == "" {
+			return fmt.Errorf("the category %s: its name is missing, empty or more than one line in a language", category.ID)
+		}
+		if seen[category.ID] {
+			return fmt.Errorf("the category %s is named twice", category.ID)
+		}
+		seen[category.ID] = true
+	}
+	return nil
 }
 
 // checkHosts checks the hosts of a kit's build: each what it is in both languages, one line each,

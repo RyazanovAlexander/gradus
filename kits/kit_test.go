@@ -59,10 +59,15 @@ func TestReadPicture(t *testing.T) {
 
 func TestReadKit(t *testing.T) {
 	const p, o = "purpose:\n  en: p\n  ru: п\n", "description:\n  en: d\n  ru: о\n"
-	const d = o + "tutor: t\n"
+	const c = "categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\n"
+	const d = o + c + "tutor: t\n"
 	good := "id: go-2\nname: Go\npurpose:\n  en: The Go language.\n  ru: Язык Go.\n" +
 		"description:\n  en: >-\n    One sentence.\n    And a second.\n  ru: >-\n    Одно предложение.\n    И второе.\n" +
+		"categories:\n  - id: languages\n    name: {en: Programming languages, ru: Языки программирования}\n" +
+		"  - id: concurrency-2\n    name:\n      en: Concurrency\n      ru: Конкурентность\n" +
 		"tutor: >-\n    Courses on Go.\n    The container has no network.\n"
+	// kitWith is a kit whose categories are those given, in YAML.
+	kitWith := func(categories string) string { return "id: go\nname: Go\n" + p + o + categories + "tutor: t\n" }
 	kit, err := ReadKit([]byte(good))
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +77,11 @@ func TestReadKit(t *testing.T) {
 		Name:        "Go",
 		Purpose:     language.Words{En: "The Go language.", Ru: "Язык Go."},
 		Description: language.Words{En: "One sentence. And a second.", Ru: "Одно предложение. И второе."},
-		Tutor:       "Courses on Go. The container has no network.",
+		Categories: []Category{
+			{ID: "languages", Name: language.Words{En: "Programming languages", Ru: "Языки программирования"}},
+			{ID: "concurrency-2", Name: language.Words{En: "Concurrency", Ru: "Конкурентность"}},
+		},
+		Tutor: "Courses on Go. The container has no network.",
 	}
 	if !reflect.DeepEqual(kit, want) {
 		t.Errorf("the kit is %+v, want %+v", kit, want)
@@ -100,10 +109,25 @@ func TestReadKit(t *testing.T) {
 		"name of two lines":      {"id: go\nname: \"Go\\nGo\"\n" + p + d, "name is more than one line"},
 		"purpose of two lines":   {"id: go\nname: Go\npurpose:\n  en: p\n  ru: |\n    п\n    р\n" + d, "purpose is more than one line"},
 		"a list for a name":      {"id: go\nname: [Go]\n" + p + d, "cannot unmarshal"},
-		"not yaml":               {"id: [\n", "yaml"},
-		"nothing":                {"", "EOF"},
-		"two documents":          {good + "---\nid: rust\n", "more than one document"},
-		"a document of rubbish":  {good + "---\n[\n", "more than one document"},
+		"no categories":          {kitWith(""), "categories is missing or empty"},
+		"no category":            {kitWith("categories: []\n"), "categories is missing or empty"},
+		"a category of a string": {kitWith("categories: languages\n"), "cannot unmarshal"},
+		"a category of no id":    {kitWith("categories:\n  - name: {en: L, ru: Я}\n"), `the category 1: the id ""`},
+		"a category of capitals": {kitWith("categories:\n  - id: Lang\n    name: {en: L, ru: Я}\n"), `the id "Lang" is not lowercase`},
+		"a category of no name":  {kitWith("categories:\n  - id: lang\n"), "the category lang: its name is missing"},
+		"a category in English":  {kitWith("categories:\n  - id: lang\n    name: {en: L}\n"), "the category lang: its name is missing"},
+		"a category blank":       {kitWith("categories:\n  - id: lang\n    name: {en: L, ru: ' '}\n"), "the category lang: its name is missing"},
+		"a category of two lines": {
+			kitWith("categories:\n  - id: lang\n    name: {en: \"L\\nM\", ru: Я}\n"), "the category lang: its name is missing, empty or more than one line",
+		},
+		"a category's unknown field": {kitWith("categories:\n  - id: lang\n    name: {en: L, ru: Я}\n    colour: red\n"), "field colour not found"},
+		"a category twice": {
+			kitWith("categories:\n  - id: lang\n    name: {en: L, ru: Я}\n  - id: lang\n    name: {en: M, ru: М}\n"), "the category lang is named twice",
+		},
+		"not yaml":              {"id: [\n", "yaml"},
+		"nothing":               {"", "EOF"},
+		"two documents":         {good + "---\nid: rust\n", "more than one document"},
+		"a document of rubbish": {good + "---\n[\n", "more than one document"},
 	} {
 		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)
@@ -112,7 +136,8 @@ func TestReadKit(t *testing.T) {
 }
 
 func TestReadKitContainerAndBuild(t *testing.T) {
-	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\ntutor: t\n"
+	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\n" +
+		"categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\ntutor: t\n"
 	good := kit + "build:\n  contents:\n    en: >-\n      What it holds.\n      In two lines.\n    ru: Что в ней.\n" +
 		"  disk: {en: about 1 GB, ru: около 1 ГБ}\n" +
 		"container:\n  relay: [socat, STDIO, 'UNIX-CONNECT:/run/ide/ide.sock']\n" +

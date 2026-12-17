@@ -75,6 +75,8 @@ export const en = {
         line: 'A kit is a ready environment for a subject: its tools, its IDE and the tutor’s settings. The tutor builds a course for your goal on top of a kit.',
         failed: 'Could not load the kits. Reload the page.',
         list: 'Kits',
+        categories: 'Categories of the kits',
+        all: 'All',
     },
     kit: {
         back: 'Kits',

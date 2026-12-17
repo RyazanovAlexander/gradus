@@ -33,10 +33,10 @@ func Folder() fs.FS {
 }
 
 // Kits are the kits of the binary and the kit of the tests, in the order of their ids, as the
-// registry gives them.
+// registry gives them, a category they share named alike.
 func Kits(t testing.TB) []kits.Kit {
 	t.Helper()
-	return sorted(kits.Builtin, own(t))
+	return sorted(t, kits.Builtin, own(t))
 }
 
 // Examples are the kits of the repository, read from its folder kits/ each with its example, which
@@ -51,7 +51,7 @@ func Examples(t testing.TB) []kits.Kit {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return sorted(repository, own(t))
+	return sorted(t, repository, own(t))
 }
 
 // own is the kit of the tests, read from its folder.
@@ -64,10 +64,15 @@ func own(t testing.TB) []kits.Kit {
 	return read
 }
 
-// sorted are the kits of both lists in the order of their ids.
-func sorted(a, b []kits.Kit) []kits.Kit {
+// sorted are the kits of both lists in the order of their ids; a category both name differently
+// fails the test, as it fails the registry.
+func sorted(t testing.TB, a, b []kits.Kit) []kits.Kit {
+	t.Helper()
 	all := append(slices.Clone(a), b...)
 	slices.SortFunc(all, func(a, b kits.Kit) int { return strings.Compare(a.ID, b.ID) })
+	if err := kits.CheckCategories(all); err != nil {
+		t.Fatal(err)
+	}
 	return all
 }
 

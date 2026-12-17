@@ -53,7 +53,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
-| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit |
+| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
@@ -872,7 +872,9 @@ finish's screen was built"), each to be reread and overturned:
 
 Drawn by entry 36 of [docs/DECISIONS.md](../../docs/DECISIONS.md): «Наборы»
 only shows the kits built into the binary, and creates, chooses, builds and
-launches nothing. Neither board has a button.
+launches nothing. Neither board has a button of an action: the buttons of
+«Наборы» only filter its tiles (entry 41, "Decided in the task of the
+kits' categories").
 
 **«Наборы»**, `Kits.dc.html`, at `/kits`. «Наборы» is lit on the rail and in
 the panel, as «Мои курсы» is on the list of courses. The title, a line that
@@ -897,6 +899,29 @@ to the kit's page, `Kit.dc.html`. The
 button «Новый курс на этом наборе» and the chips of what the kit held, «go
 test с детектором гонок», «go vet» and «IDE в браузере», are gone: the
 model chooses the kit, and what the kit holds is its page's.
+
+**The filter by category**, drawn on 2026-12-17 by the owner's choice of
+four looks drawn in Claude Artifacts (entry 41, "Decided in the task of the
+kits' categories"). Between the line under the title and the tiles, a row
+of buttons, each rounded, its edge in the colour of the edges, its number
+of kits beside its name in the secondary colour: «Все» and the number of
+all the kits, then a button for each category the kits name — the
+categories of `kit.yaml`, which the mockup's runtime gives the board as it
+gives the tiles —, the category of the most kits first, then by name. The
+one shown is filled with the colour of the text, its words in the colour of
+the page; «Все» on the board's opening. A button pressed shows the kits of
+its category alone, a kit of two categories under both. Over what a kit is
+for, its tile has its categories, each a mark of the secondary colour in a
+rounded edge of the outline's colour, one colour whatever the category: the
+board names no category. Rejected: the tiles in sections by category, a
+list of the categories to the left of the tiles, and a field of search with
+a list of the categories.
+
+**Built since**, on 2026-12-17, by the agent: the address of «Наборы» names
+the category shown, `/kits?category=` and its key, replaced at each button
+pressed, so that the browser's back from a kit returns to it, as does the
+way back of a kit's page, «Наборы», when the learner came from «Наборы»;
+an address of a category no kit names shows them all.
 
 **An open kit**, `Kit.dc.html`, at `/kits/go`. «Наборы» is lit on the rail
 alone, as «Мои курсы» is on a course's page: the panel lights no item of its

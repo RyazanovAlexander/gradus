@@ -14,6 +14,7 @@ import './kits.css';
 import { getEnvironment, getKit, type IDEState, type Kit, type KitCommand, KitNotFound, kitEnvironment } from './api';
 import { type Text, useLanguage, useText } from './i18n';
 import { BackIcon, CheckIcon } from './icons';
+import { kitsBack } from './kitCategories';
 import { Markdown } from './Markdown';
 import { kitsPath } from './paths';
 import { pageTheme } from './theme';
@@ -43,6 +44,10 @@ export function KitPage({
     const t = useText();
     const [state, setState] = useState<State>({ kind: 'loading' });
     const [image, setImage] = useState<Image>(null);
+    // The way back keeps the category the page of kits showed, which its address names.
+    const [back] = useState(() =>
+        typeof window === 'undefined' ? kitsPath : kitsBack(document.referrer, window.location.origin),
+    );
 
     useEffect(() => {
         let current = true;
@@ -65,7 +70,7 @@ export function KitPage({
         <main className="kit">
             <div className="kit-column">
                 <div className="kit-head">
-                    <a className="kit-back" href={kitsPath}>
+                    <a className="kit-back" href={back}>
                         <BackIcon />
                         <span>{t.kit.back}</span>
                     </a>

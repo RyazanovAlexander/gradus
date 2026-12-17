@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -35,6 +36,13 @@ func TestTheTilesAreTheKits(t *testing.T) {
 		}
 		if got.ID != kit.ID || got.Name != kit.Name || got.Purpose.En != kit.Purpose.En || got.Purpose.Ru != kit.Purpose.Ru {
 			t.Errorf("the tile %d is %+v, want %s", i, got, kit.ID)
+		}
+		var categories []category
+		for _, c := range kit.Categories {
+			categories = append(categories, category{ID: c.ID, Name: words{En: c.Name.En, Ru: c.Name.Ru}})
+		}
+		if !reflect.DeepEqual(got.Categories, categories) || len(categories) == 0 {
+			t.Errorf("the categories of %s are %+v, want %+v", kit.ID, got.Categories, categories)
 		}
 	}
 }

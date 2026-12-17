@@ -1,9 +1,11 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
 # page, what the tutor is told of it before the goal, the card of the build of its image, and what
-# gradus needs to run the image. Five fields required: id, the kit in its address — lowercase Latin
+# gradus needs to run the image. Six fields required: id, the kit in its address — lowercase Latin
 # letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
 # description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
-# words are the interface's; and tutor, a few sentences in English, as the teacher's prompt is:
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; and tutor, a few sentences in English, as the teacher's prompt is:
 # what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
 # draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
 # which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
@@ -36,6 +38,9 @@ description:
     ограничений, индексы и планы запросов, транзакции. Каждый запрос вы пишете в файле урока, в IDE
     в браузере, и выполняете через psql в её терминале на базе урока, а тьютор проверяет его,
     выполняя на той же базе. IDE и сервер базы работают в контейнере курса на этой машине, без сети.
+categories:
+  - id: databases
+    name: {en: Databases, ru: Базы данных}
 tutor: >-
   Courses of SQL on PostgreSQL 19: querying — SELECT, filters, JOIN, grouping and aggregates,
   subqueries, common table expressions, window functions —, changing data, designing tables with

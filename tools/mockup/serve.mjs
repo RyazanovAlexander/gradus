@@ -90,7 +90,8 @@ ${items}
 `;
 }
 
-// The kits of the repository as JSON, a list of { id, name, purpose: { en, ru }, picture }, by Go:
+// The kits of the repository as JSON, a list of { id, name, purpose: { en, ru }, categories: [{ id,
+// name: { en, ru } }], picture }, by Go:
 // read anew at each request, since the files change while the mockup is worked on; requests that
 // come while it is read share the one reading.
 let reading = null;

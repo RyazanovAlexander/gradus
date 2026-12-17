@@ -73,6 +73,62 @@
     color: var(--text-secondary);
 }
 
+/*
+ * The filter of the kits by their categories: all of them, then a button for each category, each
+ * with the number of its kits; the one shown is filled with the colour of the text.
+ */
+.kits-filter {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.kits-filter-button {
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.kits-filter-button:hover {
+    background: var(--hover);
+}
+
+.kits-filter-button[aria-pressed="true"] {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--page);
+}
+
+.kits-filter-button:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.kits-filter-count {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.kits-filter-button[aria-pressed="true"] .kits-filter-count {
+    color: inherit;
+    opacity: 0.7;
+}
+
 .kits-grid {
     margin: 0;
     padding: 0;
@@ -118,6 +174,23 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+/* The kit's categories over what it is for, each a mark of one colour, whatever the category. */
+.kits-tile-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kits-tile-category {
+    padding: 1px 8px;
+    border: 1px solid var(--outline);
+    border-radius: 10px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
 }
 
 .kit-card-title {

@@ -12,6 +12,12 @@ description:
   ru: >-
     Набор, который есть только у тестов gradus. Его команды считают костяшки и проверяют сумму.
     В его образе только костяшки и одна программа: ни оболочки, ни IDE.
+# Two categories, the first one of the kits of the binary, named as they name it.
+categories:
+  - id: languages
+    name: {en: Programming languages, ru: Языки программирования}
+  - id: arithmetic
+    name: {en: Arithmetic, ru: Арифметика}
 tutor: >-
   Courses on mental arithmetic on an abacus. A sum is checked by counting its beads.
 hosts:

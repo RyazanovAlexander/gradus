@@ -114,8 +114,14 @@ function isListed(value: unknown): value is ListedCourse {
     );
 }
 
-/** A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name — the text of its picture — and what it is for. */
-export type KitTile = { id: string; name: string; purpose: string };
+/** A category of kits (DECISIONS.md, entry 41): its key, the same in every kit that names it, and its name. */
+export type KitCategory = { id: string; name: string };
+
+/**
+ * A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name —
+ * the text of its picture —, what it is for, and its categories, one or more, in the kit's order.
+ */
+export type KitTile = { id: string; name: string; purpose: string; categories: KitCategory[] };
 
 /** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
@@ -177,8 +183,22 @@ function isKitTile(value: unknown): value is KitTile {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { id, name, purpose } = value as Record<string, unknown>;
-    return typeof id === 'string' && typeof name === 'string' && typeof purpose === 'string';
+    const { id, name, purpose, categories } = value as Record<string, unknown>;
+    return (
+        typeof id === 'string' &&
+        typeof name === 'string' &&
+        typeof purpose === 'string' &&
+        Array.isArray(categories) &&
+        categories.every(isKitCategory)
+    );
+}
+
+function isKitCategory(value: unknown): value is KitCategory {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, name } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string';
 }
 
 function isKit(value: unknown): value is Kit {

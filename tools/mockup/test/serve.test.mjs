@@ -46,8 +46,8 @@ async function fixture(t) {
 
 // The kits of a fixture: the board draws a tile for each.
 const KITS = [
-    { id: 'abacus', name: 'Abacus', purpose: { en: 'Beads.', ru: 'Счёты.' }, picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
-    { id: 'go', name: 'Go', purpose: { en: 'Go.', ru: 'Курсы по Go.' }, picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    { id: 'abacus', name: 'Abacus', purpose: { en: 'Beads.', ru: 'Счёты.' }, categories: [{ id: 'arithmetic', name: { en: 'Arithmetic', ru: 'Арифметика' } }], picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    { id: 'go', name: 'Go', purpose: { en: 'Go.', ru: 'Курсы по Go.' }, categories: [{ id: 'languages', name: { en: 'Programming languages', ru: 'Языки программирования' } }], picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
 ];
 
 // The value a script of kits gives DC_KITS, run as a browser runs it.
@@ -117,6 +117,7 @@ test('readKits reads the kits of the repository by Go', async () => {
     for (const kit of kits) {
         assert.match(kit.id, /^[a-z][a-z0-9-]*$/);
         assert.ok(kit.name && kit.purpose.en && kit.purpose.ru, kit.id);
+        assert.ok(kit.categories.length > 0 && kit.categories.every((c) => c.id && c.name.en && c.name.ru), kit.id);
         assert.match(kit.picture, /^data:image\/svg\+xml;base64,/, kit.id);
     }
     assert.deepEqual(

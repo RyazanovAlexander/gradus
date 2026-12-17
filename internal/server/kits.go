@@ -8,13 +8,23 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// kitTile is a tile of the page of kits (DECISIONS.md, entry 36); GET /api/kits gives them all:
+// kitTile is a tile of the page of kits (DECISIONS.md, entries 36 and 41), with the kit's
+// categories, in the order the kit names them, by which the page filters its tiles; GET /api/kits
+// gives them all:
 //
-//	[{"id": "go", "name": "Go", "purpose": "…"}]
+//	[{"id": "go", "name": "Go", "purpose": "…",
+//	  "categories": [{"id": "languages", "name": "Programming languages"}]}]
 type kitTile struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Purpose string `json:"purpose"`
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
+	Purpose    string        `json:"purpose"`
+	Categories []kitCategory `json:"categories"`
+}
+
+// kitCategory is a category of a kit in the language of the interface: its key and its name.
+type kitCategory struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // kitPage is a kit as GET /api/kits/{id} gives it, its page: its description, from the kit's file;
@@ -24,7 +34,7 @@ type kitTile struct {
 // with the flags that may follow it, [] for none, and whether paths may follow them — and for how
 // long at most, in whole seconds, a fraction of one rounded up:
 //
-//	{"id": "go", "name": "Go", "purpose": "…", "description": "…",
+//	{"id": "go", "name": "Go", "purpose": "…", "categories": […], "description": "…",
 //	 "environment": {"form": "html"},
 //	 "commands": [{"run": ["go", "test"], "flags": ["-race", …], "paths": true}, …],
 //	 "limitSeconds": 120}
@@ -153,5 +163,9 @@ func wholeSeconds(d time.Duration) int {
 
 // tileOf is the tile of the kit in the language of the interface.
 func tileOf(kit kits.Kit, lang string) kitTile {
-	return kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)}
+	categories := make([]kitCategory, 0, len(kit.Categories))
+	for _, category := range kit.Categories {
+		categories = append(categories, kitCategory{ID: category.ID, Name: category.Name.In(lang)})
+	}
+	return kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang), Categories: categories}
 }

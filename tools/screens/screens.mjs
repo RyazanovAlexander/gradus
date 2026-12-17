@@ -1557,6 +1557,23 @@ export const KITS = {
     departures: [],
     states: [
         { name: 'the kits', act: async () => {} },
+        {
+            // The last button of the filter, a category of the fewest kits, pressed and still under
+            // the pointer: its kits alone. It names no category.
+            name: 'a category of the filter pressed',
+            act: async (page) => {
+                const buttons = page.getByRole('group', { name: 'Категории наборов' }).getByRole('button');
+                const last = buttons.last();
+                await last.click();
+                await page.waitForFunction(
+                    () =>
+                        document
+                            .querySelector('[aria-label="Категории наборов"] button:last-child')
+                            ?.getAttribute('aria-pressed') === 'true',
+                );
+                await picturesDrawn(page);
+            },
+        },
         { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
         kitsPanel,
     ],

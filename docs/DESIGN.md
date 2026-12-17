@@ -428,8 +428,10 @@ The agent loop is the only place where the model runs.
   binary but its example, and gradus knows only its contract, no kit by its
   name (entry 41):
   - `kit.yaml` — its id, name, purpose and description, for «Наборы», in
-    both languages of the interface (entry 36); `tutor`, what the tutor is
-    told of it before the goal, so that it can choose it; and, optional,
+    both languages of the interface (entry 36); `categories`, one or more,
+    each its key and its name in both languages, by which «Наборы» filters
+    its tiles; `tutor`, what the tutor is told of it before the goal, so
+    that it can choose it; and, optional,
     `hosts`, the hosts its build reaches, `steps`, the names of its steps in
     English, `build`, the facts of its build for the card of a build — what
     the environment holds, its time, its download, its place on the disk —,

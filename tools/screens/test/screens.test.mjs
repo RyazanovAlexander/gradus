@@ -196,6 +196,7 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
         id: 'abacus',
         name: 'Счёты',
         purpose: { en: 'Beads.', ru: 'Устный счёт на счётах.' },
+        categories: [{ id: 'arithmetic', name: { en: 'Arithmetic', ru: 'Арифметика' } }],
         picture: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#8db8ff"/></svg>').toString('base64')}`,
     };
     const kits = [invented, ...JSON.parse(real)];
@@ -213,7 +214,8 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
             // No name of its own: the picture writes it, and its text is the name.
             heading: link.querySelector('h2'),
             name: link.querySelector('img').getAttribute('alt'),
-            purpose: link.textContent.trim(),
+            categories: [...link.querySelectorAll('span')].map((each) => each.textContent),
+            purpose: link.querySelector('div:last-child > div:last-child').textContent,
             picture: link.querySelector('img').getAttribute('src'),
             drawn: link.querySelector('img').naturalWidth > 0,
         })),
@@ -224,12 +226,17 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
             href: 'Kit.dc.html',
             heading: null,
             name: kit.name,
+            categories: kit.categories.map((each) => each.name.ru),
             purpose: kit.purpose.ru,
             picture: kit.picture,
             drawn: true,
         })),
     );
     assert.ok(tiles.length >= 2);
+    // The filter has a button for the invented kit's category too, by its name and its one kit.
+    const filter = await board.getByRole('group', { name: 'Категории наборов' }).getByRole('button').allTextContents();
+    assert.equal(filter[0], `Все${kits.length}`);
+    assert.ok(filter.includes('Арифметика1'), filter.join(', '));
 });
 
 test('startGradus passes the flags after its port', async (t) => {

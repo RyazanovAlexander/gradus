@@ -602,7 +602,14 @@ describe('startIDE and buildEnvironment', () => {
 });
 
 describe('listKits', () => {
-    const tiles = [{ id: 'go', name: 'Go', purpose: 'Курсы по Go' }];
+    const tiles = [
+        {
+            id: 'go',
+            name: 'Go',
+            purpose: 'Курсы по Go',
+            categories: [{ id: 'languages', name: 'Языки программирования' }],
+        },
+    ];
 
     it('reads the kits in the order the server gives them', async () => {
         const fetch = answer(200, tiles);
@@ -613,7 +620,16 @@ describe('listKits', () => {
     it('fails with what the server said, or on an answer that is not a list of kits', async () => {
         answer(500, { error: 'down' });
         await expect(listKits()).rejects.toMatchObject({ status: 500, message: 'down' });
-        for (const body of [tiles[0], [{ id: 'go', name: 'Go' }], [{ id: 1, name: 'Go', purpose: '' }], [null]]) {
+        for (const body of [
+            tiles[0],
+            [{ id: 'go', name: 'Go' }],
+            [{ id: 1, name: 'Go', purpose: '' }],
+            [{ id: 'go', name: 'Go', purpose: '' }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: 'languages' }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: [null] }],
+            [null],
+        ]) {
             answer(200, body);
             await expect(listKits()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
         }
@@ -627,6 +643,7 @@ describe('getKit', () => {
         id: 'go',
         name: 'Go',
         purpose: 'Курсы по Go',
+        categories: [{ id: 'languages', name: 'Языки программирования' }],
         description: 'Набор для курсов по Go.',
         environment: { form: 'html' },
         commands: [

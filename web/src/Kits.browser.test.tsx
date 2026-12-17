@@ -40,6 +40,7 @@ const tile: KitTile = {
     id: 'go',
     name: 'Go',
     purpose: 'Изучать Go: от синтаксиса до горутин, каналов и модели памяти — с тестами и детектором гонок.',
+    categories: [{ id: 'languages', name: 'Языки программирования' }],
 };
 
 const kit: Kit = {
@@ -111,7 +112,15 @@ const frameDrawn = async () => {
 
 describe('Kits in the browser', () => {
     it('shows what a kit is and a tile for each kit, the whole tile a link to its page', async () => {
-        const other: KitTile = { id: 'rust-1', name: 'Rust', purpose: 'Изучать Rust.' };
+        const other: KitTile = {
+            id: 'rust-1',
+            name: 'Rust',
+            purpose: 'Изучать Rust.',
+            categories: [
+                { id: 'languages', name: 'Языки программирования' },
+                { id: 'systems', name: 'Системное программирование' },
+            ],
+        };
         renderKits(async () => [tile, other]);
         expect(screen.getByRole('heading', { level: 1, name: 'Наборы' }).checkVisibility()).toBe(true);
         const line = screen.getByText(
@@ -123,12 +132,17 @@ describe('Kits in the browser', () => {
         const list = await screen.findByRole('list', { name: 'Наборы' });
         const tiles = within(list).getAllByRole('link');
         expect(tiles.map((each) => each.getAttribute('href'))).toEqual(['/kits/go', '/kits/rust-1']);
-        // A tile says what the kit is for, and no name over it: its picture names the kit, and its
-        // text, the kit's name, is the name of the link with what the kit is for.
-        expect(tiles.map((each) => each.textContent)).toEqual([tile.purpose, 'Изучать Rust.']);
+        // A tile says the kit's categories and what it is for, and no name over them: its picture
+        // names the kit, and its text, the kit's name, is the name of the link with the rest.
+        expect(tiles.map((each) => each.textContent)).toEqual([
+            `Языки программирования${tile.purpose}`,
+            'Языки программированияСистемное программированиеИзучать Rust.',
+        ]);
         expect(tiles.map((each) => each.querySelector('h2'))).toEqual([null, null]);
-        expect(screen.getByRole('link', { name: `Go ${tile.purpose}` })).toBe(tiles[0]);
-        expect(screen.getByRole('link', { name: 'Rust Изучать Rust.' })).toBe(tiles[1]);
+        expect(screen.getByRole('link', { name: `Go Языки программирования ${tile.purpose}` })).toBe(tiles[0]);
+        expect(
+            screen.getByRole('link', { name: 'Rust Языки программирования Системное программирование Изучать Rust.' }),
+        ).toBe(tiles[1]);
         // Over what it is for, the kit's picture from the server, each kit its own.
         const pictures = tiles.map((each) => each.querySelector('img'));
         expect(pictures.map((each) => each?.getAttribute('src'))).toEqual([
@@ -136,8 +150,9 @@ describe('Kits in the browser', () => {
             '/api/kits/rust-1/picture',
         ]);
         expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['Go', 'Rust']);
-        // The page only shows the kits: no button, and no link but the tiles in it.
-        expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
+        // The page only shows the kits: no button but those of the filter, and no link but the tiles.
+        const filter = screen.getByRole('group', { name: 'Категории наборов' });
+        expect(within(screen.getByRole('main')).getAllByRole('button')).toEqual(within(filter).getAllByRole('button'));
         expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
     });
 
@@ -160,6 +175,103 @@ describe('Kits in the browser', () => {
         expect(getComputedStyle(picture).maxHeight).toBe('100%');
         expect(getComputedStyle(within(link).getByText(tile.purpose)).color).toBe(secondaryColour);
         expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
+    });
+
+    describe('the filter by category', () => {
+        const languages = { id: 'languages', name: 'Языки программирования' };
+        const mathematics = { id: 'mathematics', name: 'Математика' };
+        const databases = { id: 'databases', name: 'Базы данных' };
+        const kitsOfFour: KitTile[] = [
+            tile,
+            { id: 'lean', name: 'Lean', purpose: 'Доказательства на Lean.', categories: [languages, mathematics] },
+            { id: 'math', name: 'Math', purpose: 'Задачи по математике.', categories: [mathematics] },
+            { id: 'sql', name: 'SQL', purpose: 'Запросы SQL.', categories: [databases] },
+        ];
+        const start = window.location.href;
+        afterEach(() => window.history.replaceState(null, '', start));
+
+        const filterButtons = async () =>
+            within(await screen.findByRole('group', { name: 'Категории наборов' })).getAllByRole('button');
+        const shown = () =>
+            within(screen.getByRole('list', { name: 'Наборы' }))
+                .getAllByRole('link')
+                .map((each) => each.getAttribute('href'));
+        const pressed = (buttons: HTMLElement[]) =>
+            buttons.filter((each) => each.getAttribute('aria-pressed') === 'true');
+
+        it('has «Все» and a button for each category, most kits first, then by name, each with its number of kits', async () => {
+            renderKits(async () => kitsOfFour);
+            const buttons = await filterButtons();
+            expect(buttons.map((each) => each.textContent)).toEqual([
+                'Все4',
+                'Математика2',
+                'Языки программирования2',
+                'Базы данных1',
+            ]);
+            expect(pressed(buttons)).toEqual([buttons[0]]);
+            expect(shown()).toEqual(['/kits/go', '/kits/lean', '/kits/math', '/kits/sql']);
+        });
+
+        it('shows the kits of the category pressed, a kit of two in both, and names it in the address', async () => {
+            renderKits(async () => kitsOfFour);
+            const [all, mathematicsButton, languagesButton] = await filterButtons();
+            mathematicsButton?.click();
+            await vi.waitFor(() => expect(shown()).toEqual(['/kits/lean', '/kits/math']));
+            expect(pressed(await filterButtons())).toEqual([mathematicsButton]);
+            expect(window.location.pathname + window.location.search).toBe('/kits?category=mathematics');
+            const entries = window.history.length;
+            languagesButton?.click();
+            await vi.waitFor(() => expect(shown()).toEqual(['/kits/go', '/kits/lean']));
+            expect(window.location.search).toBe('?category=languages');
+            // The address is replaced, not added to: the browser's back leaves the page of kits.
+            expect(window.history.length).toBe(entries);
+            all?.click();
+            await vi.waitFor(() => expect(shown()).toHaveLength(4));
+            expect(window.location.pathname + window.location.search).toBe('/kits');
+        });
+
+        it('opens on the category its address names, and on all of them for one no kit names', async () => {
+            window.history.replaceState(null, '', '/kits?category=databases');
+            renderKits(async () => kitsOfFour);
+            let buttons = await filterButtons();
+            expect(pressed(buttons).map((each) => each.textContent)).toEqual(['Базы данных1']);
+            expect(shown()).toEqual(['/kits/sql']);
+            cleanup();
+            window.history.replaceState(null, '', '/kits?category=cooking');
+            renderKits(async () => kitsOfFour);
+            buttons = await filterButtons();
+            expect(pressed(buttons)).toEqual([buttons[0]]);
+            expect(shown()).toHaveLength(4);
+        });
+
+        it('is drawn as the board draws it: a row of rounded buttons, the one shown filled with the colour of the text', async () => {
+            renderKits(async () => kitsOfFour);
+            const [all, other] = await filterButtons();
+            const on = getComputedStyle(all as HTMLElement);
+            expect(on.backgroundColor).toBe(textColour);
+            expect(on.color).toBe('rgb(15, 17, 20)');
+            expect(on.borderRadius).toBe('18px');
+            expect((all as HTMLElement).getBoundingClientRect().height).toBe(36);
+            const off = getComputedStyle(other as HTMLElement);
+            expect(off.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+            expect(off.color).toBe(textColour);
+            expect(
+                getComputedStyle((other as HTMLElement).querySelector('.kits-filter-count') as HTMLElement).color,
+            ).toBe(secondaryColour);
+            // A category on a tile is a mark of one colour, whatever the category.
+            const marks = [...document.querySelectorAll<HTMLElement>('.kits-tile-category')];
+            expect(marks.map((each) => each.textContent)).toEqual([
+                'Языки программирования',
+                'Языки программирования',
+                'Математика',
+                'Математика',
+                'Базы данных',
+            ]);
+            expect(new Set(marks.map((each) => getComputedStyle(each).color))).toEqual(new Set([secondaryColour]));
+            expect(new Set(marks.map((each) => getComputedStyle(each).borderColor))).toEqual(
+                new Set(['rgb(74, 82, 94)']),
+            );
+        });
     });
 
     it('says so when the kits cannot be read', async () => {
@@ -401,8 +513,19 @@ describe('KitPage in the browser', () => {
 
     it('is drawn in English on a page given in English, the kits and a kit', async () => {
         inEnglish();
-        renderKits(async () => [{ ...tile, purpose: 'Go courses: the tutor checks your solutions by running them.' }]);
+        renderKits(async () => [
+            {
+                ...tile,
+                purpose: 'Go courses: the tutor checks your solutions by running them.',
+                categories: [{ id: 'languages', name: 'Programming languages' }],
+            },
+        ]);
         await screen.findByRole('list', { name: 'Kits' });
+        expect(
+            within(screen.getByRole('group', { name: 'Categories of the kits' }))
+                .getAllByRole('button')
+                .map((each) => each.textContent),
+        ).toEqual(['All1', 'Programming languages1']);
         expect(screen.getByRole('heading', { level: 1, name: 'Kits' })).not.toBeNull();
         expect(document.querySelector('.kits-line')?.textContent).toBe(
             'A kit is a ready environment for a subject: its tools, its IDE and the tutor’s settings. The tutor builds a course for your goal on top of a kit.',

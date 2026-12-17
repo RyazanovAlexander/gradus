@@ -130,7 +130,8 @@ the lesson is a link that shows the file in the IDE;
 «Мои курсы», the list of the courses, and with none what a course is,
 each card with a menu «…» whose one item deletes the course after a
 dialog, as the same menu does on the course's page and in its chat; and
-«Наборы», the tiles of the kits built into the binary, and the page of a
+«Наборы», the tiles of the kits built into the binary, filtered by their
+categories, the filter in the page's address, and the page of a
 kit, with whether its image is built and the kit's own description of its
 environment, from its `image/` — Markdown drawn as the tutor's words, or
 HTML in a frame with no script, dressed in the theme and the colours of the

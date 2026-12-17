@@ -350,7 +350,9 @@ describe('the cards of the widgets', () => {
 
 describe('«Цель курса»', () => {
     it('names its kit by its name, or by its id while the name is not known', async () => {
-        const readKits = vi.fn<ReadKits>(async () => [{ id: 'abacus', name: 'Abacus', purpose: 'Устный счёт' }]);
+        const readKits = vi.fn<ReadKits>(async () => [
+            { id: 'abacus', name: 'Abacus', purpose: 'Устный счёт', categories: [] },
+        ]);
         await showing(
             [
                 ...tool(4, 2, 'draft_goal', { ...goal('Устный счёт'), kit: 'abacus' }),

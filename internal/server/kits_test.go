@@ -41,7 +41,11 @@ func TestTheKitsAreTheirTiles(t *testing.T) {
 	for lang, handler := range map[string]http.Handler{language.English: nil, language.Russian: settingsHandler(t, inRussian())} {
 		var tiles []kitTile
 		for _, kit := range kittest.Kits(t) {
-			tiles = append(tiles, kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang)})
+			var categories []kitCategory
+			for _, category := range kit.Categories {
+				categories = append(categories, kitCategory{ID: category.ID, Name: category.Name.In(lang)})
+			}
+			tiles = append(tiles, kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang), Categories: categories})
 		}
 		want, err := json.Marshal(tiles)
 		if err != nil {
@@ -57,6 +61,12 @@ func TestTheKitsAreTheirTiles(t *testing.T) {
 	}
 	if len(kittest.Kits(t)) < 2 {
 		t.Errorf("the tiles are of %d kits, want those of the binary and the test's", len(kittest.Kits(t)))
+	}
+	// The kit of the tests, of two categories, gives them in its order, each by its key and its name.
+	body := string(served(t, getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType))
+	want := `"categories":[{"id":"languages","name":"Языки программирования"},{"id":"arithmetic","name":"Арифметика"}]`
+	if !strings.Contains(body, `"id":"abacus",`) || !strings.Contains(body, want) {
+		t.Errorf("the tiles are %s, want the kit of the tests with %s", body, want)
 	}
 }
 
@@ -145,7 +155,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	if want := []string{"commands", "description", "environment", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
+	if want := []string{"categories", "commands", "description", "environment", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
 		t.Errorf("the kit has the fields %q, want %q", keys, want)
 	}
 }

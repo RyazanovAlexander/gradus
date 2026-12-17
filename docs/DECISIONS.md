@@ -5484,7 +5484,9 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   `GCC_VERSION` and `LIBC6_DEV_VERSION`, so that the page shows them too.
 - **A tile** shows the kit's name and what it is for, and the whole tile
   opens the kit (since 2026-12-17, entry 41: its picture, which writes its
-  name, and what it is for, with no name under the picture).
+  name, and what it is for, with no name under the picture; and, the same
+  day, over what it is for, the kit's categories, by which «Наборы»
+  filters its tiles).
 - **An open kit is a page of its own, at `/kits/{id}`**, as a course's page
   is at `/courses/{id}`. It shows:
   - the kit's name, what it is for and its description, from its file;
@@ -6187,7 +6189,9 @@ those of no kit and the volume of one uid, by their tags, an image a
 container was made of kept, in gradus's log (below, "Decided in the task
 of the old images"). Amended on 2026-12-17, by the owner, in the task of
 the TypeScript kit: the tile of «Наборы» shows no name (below, "Decided in
-the task of the TypeScript kit"). Built on 2026-12-17: the System Design
+the task of the TypeScript kit"); and in the task of the kits' categories:
+`categories` of `kit.yaml` and the filter of «Наборы» by them (below,
+"Decided in the task of the kits' categories"). Built on 2026-12-17: the System Design
 kit, the first with no toolchain, whose one command only reads (below,
 "Decided in the task of the System Design kit"); and the SQL kit, the
 first with a service of its own, a server of PostgreSQL (below, "Decided
@@ -6295,6 +6299,9 @@ in the task of the SQL kit").
   `purpose` and `description`, in both languages of the interface — and
   gains these, so that the rule "four fields and no other" becomes "these
   and no other":
+  - `categories` — required, one or more: the kit's categories, each its
+    key and its name in both languages, by which «Наборы» filters its
+    tiles (below, "Decided in the task of the kits' categories");
   - `tutor` — what the tutor is told of the kit before the goal, so that
     it can choose it: what courses it serves, and the facts a goal rests
     on, such as that a task uses the standard library alone, since the
@@ -6756,6 +6763,58 @@ in the task of the SQL kit").
   - **The name is the subject's**, «SQL», PostgreSQL 19.0 in its
     description, and the picture a cylinder of a database beside the
     name, in PostgreSQL's blue, with no elephant, PostgreSQL's mark.
+
+  Decided in the task of the kits' categories, on 2026-12-17 — by the
+  owner, the look, how many categories a kit has, how a category is named,
+  the order of the filter, where the page keeps it and the colour of a
+  category; the rest by the agent:
+  - **A filter over the tiles**: a row of buttons between the line under
+    the title of «Наборы» and the tiles — «Все», with the number of all
+    the kits, then a button for each category with the number of its kits
+    —, and over what a kit is for, on its tile, its categories as marks.
+    The owner chose it from four looks drawn in Claude Artifacts. Rejected:
+    **the tiles in sections by category** — a kit of two categories would
+    stand twice, and a section of one kit is a heading over one tile;
+    **a list of the categories to the left of the tiles** — a column taken
+    from the tiles for a handful of words; **a field of search with a list
+    of the categories** — a search among a dozen kits finds nothing a
+    glance does not.
+  - **One or more categories**: `categories` of `kit.yaml` is a list, of at
+    least one, and a kit of two is under both buttons, so that the number
+    of «Все» may be less than the sum of the others. Lean is a language of
+    programming and of proofs alike. Rejected: **one category for each
+    kit** — Lean would be missing from one of the two.
+  - **A category is a key and a name**: each `{id, name: {en, ru}}`, the
+    key of the rule of a kit's id, the name one line in each language of
+    the interface, no key twice in a kit. The key makes two kits' categories
+    one, and names the category shown in the address of «Наборы»; a key
+    that two kits name with different names, or a name, in either
+    language, of two keys, fails the registry, as any fault of a kit does,
+    so that the filter names a category once. gradus
+    knows no category by its name: the filter is built from the kits'.
+    Rejected: **a name alone, two kits' categories one by its English
+    words** — a word changed in one kit would part them silently, and the
+    address would hold words of the interface; **a list of the categories
+    in gradus**, with their translations — gradus would know the subjects
+    of its kits, which entry 41 keeps out of it.
+  - **The order of the filter**: after «Все», the category of the most kits
+    first, then by its name in the language of the interface. Rejected:
+    **by name alone** — the category of most kits would stand anywhere;
+    **an order of the kits'** — a field more in each `kit.yaml` that no kit
+    alone can set.
+  - **The filter is kept in the address**: `/kits?category=` and the key,
+    replaced, not added, at each button pressed, so that the browser's back
+    from a kit returns to the kits of the category, and a link holds it; so
+    does the way back of a kit's page, «Наборы», to the page of kits the
+    learner came from, of gradus's origin. An address of a key no kit
+    names shows them all. Rejected: **nothing
+    kept**, «Все» at each return; **in the settings** — a choice of a page,
+    not of the learner's gradus.
+  - **One colour for every category**: the mark of a category is the
+    secondary colour of the text in an edge of the outline's colour,
+    whatever the category, and `kit.yaml` holds no colour. Rejected: **a
+    colour of each category, the kit's**, for each theme — a field more,
+    and two kits of one category would have to agree on it too.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

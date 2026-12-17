@@ -66,11 +66,21 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 <h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">Наборы</h1>
 <div style="width: max-content; max-width: min(100cqw, calc(50cqw + 520px)); color: #A3ABB6">Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.</div>
 </div>
+<div role="group" aria-label="Категории наборов" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for each="{{ filters }}" as="filter">
+<button type="button" aria-pressed="{{ filter.pressed }}" onClick="{{ filter.pick }}" onMouseEnter="{{ filter.enter }}" onMouseLeave="{{ off }}" style="box-sizing: border-box; min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid {{ filter.border }}; border-radius: 18px; background: {{ filter.ground }}; color: {{ filter.colour }}; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer">{{ filter.name }}<span style="color: {{ filter.countColour }}; opacity: {{ filter.countOpacity }}; font-variant-numeric: tabular-nums">{{ filter.count }}</span></button>
+</sc-for>
+</div>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px">
 <sc-for each="{{ kits }}" as="kit">
 <a href="Kit.dc.html" style="border-radius: 16px; overflow: hidden; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; color: #ECEEF1; text-decoration: none">
 <div style="height: 150px; display: flex; align-items: center; justify-content: center; background: #23272E"><img alt="{{ kit.name }}" loading="lazy" src="{{ kit.picture }}" style="display: block; max-width: 100%; max-height: 100%"></div>
 <div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for each="{{ kit.categories }}" as="category">
+<span style="padding: 1px 8px; border: 1px solid #4A525E; border-radius: 10px; color: #A3ABB6; font-size: 12px; line-height: 18px; font-weight: 600">{{ category.name.ru }}</span>
+</sc-for>
+</div>
 <div style="color: #A3ABB6">{{ kit.purpose.ru }}</div>
 </div>
 </a>
@@ -81,14 +91,40 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
-state = { open: false, tip: null };
+state = { open: false, tip: null, category: null };
 renderVals() {
 const s = this.state;
 const hover = '#23272E';
 const on = (k) => () => this.setState({ tip: k });
 const bg = (k) => (s.tip === k ? hover : 'transparent');
+// The filter, from the kits' own categories: all of them, then each category once, most kits
+// first, then by its name; the one shown filled with the colour of the text.
+const all = globalThis.DC_KITS || [];
+const found = new Map();
+for (const kit of all) {
+for (const c of kit.categories) {
+const was = found.get(c.id);
+found.set(c.id, { id: c.id, name: c.name.ru, count: (was ? was.count : 0) + 1 });
+}
+}
+const categories = [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+const button = (id, name, count) => {
+const pressed = s.category === id;
+const tip = 'filter:' + id;
 return {
-kits: globalThis.DC_KITS,
+name, count, pressed: String(pressed),
+pick: () => this.setState({ category: id }),
+enter: on(tip),
+ground: pressed ? '#ECEEF1' : s.tip === tip ? hover : 'transparent',
+border: pressed ? '#ECEEF1' : '#2F353E',
+colour: pressed ? '#0F1114' : '#ECEEF1',
+countColour: pressed ? 'inherit' : '#A3ABB6',
+countOpacity: pressed ? 0.7 : 1
+};
+};
+return {
+filters: [button(null, 'Все', all.length), ...categories.map((c) => button(c.id, c.name, c.count))],
+kits: s.category === null ? all : all.filter((kit) => kit.categories.some((c) => c.id === s.category)),
 railOpen: !s.open,
 sideOpen: s.open,
 toggle: () => this.setState({ open: !this.state.open, tip: null }),

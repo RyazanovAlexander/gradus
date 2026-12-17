@@ -133,7 +133,39 @@ func read(fsys fs.FS, examples bool, own func(string) bool) ([]Kit, error) {
 		}
 		kits = append(kits, kit)
 	}
+	if err := CheckCategories(kits); err != nil {
+		return nil, err
+	}
 	return kits, nil
+}
+
+// CheckCategories checks that a category is one across the kits ks: a key two kits name has the
+// same name, in each language, in both, and a name, in either language, is that of one key, so
+// that the filter of the page of kits names each category once.
+func CheckCategories(ks []Kit) error {
+	type named struct {
+		kit  string
+		name language.Words
+	}
+	first := map[string]named{}
+	keyOf := map[string]string{}
+	for _, kit := range ks {
+		for _, category := range kit.Categories {
+			was, found := first[category.ID]
+			if found && was.name != category.Name {
+				return fmt.Errorf("the category %s is named %q, %q by the kit %s and %q, %q by the kit %s", category.ID,
+					was.name.En, was.name.Ru, was.kit, category.Name.En, category.Name.Ru, kit.ID)
+			}
+			first[category.ID] = named{kit.ID, category.Name}
+			for _, name := range []string{"en:" + category.Name.En, "ru:" + category.Name.Ru} {
+				if key, found := keyOf[name]; found && key != category.ID {
+					return fmt.Errorf("the name %q is of the categories %s and %s", name[len("en:"):], key, category.ID)
+				}
+				keyOf[name] = category.ID
+			}
+		}
+	}
+	return nil
 }
 
 // readKit reads the kit of the folder dir of fsys, with its example or with none.

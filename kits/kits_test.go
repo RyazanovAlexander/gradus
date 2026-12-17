@@ -198,6 +198,56 @@ COPY	--from=0 /x /x
 	}
 }
 
+// A category two kits name is one: the same name in both, in each language, or the registry fails.
+func TestACategoryIsNamedAlikeByEveryKit(t *testing.T) {
+	raw, err := fs.ReadFile(kittest.Folder(), "abacus/kit.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// twins is the folder of the kit of the tests and of its copy, beads, whose description is
+	// edited: old replaced by new.
+	twins := func(old, new string) fstest.MapFS {
+		yaml := strings.Replace(string(raw), "id: abacus", "id: beads", 1)
+		if !strings.Contains(yaml, old) {
+			t.Fatalf("the kit's description holds no %q", old)
+		}
+		folder := fstest.MapFS{}
+		if err := fs.WalkDir(kittest.Folder(), ".", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			data, err := fs.ReadFile(kittest.Folder(), path)
+			folder[path] = &fstest.MapFile{Data: data}
+			folder[strings.Replace(path, "abacus/", "beads/", 1)] = &fstest.MapFile{Data: data}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		folder["beads/kit.yaml"] = &fstest.MapFile{Data: []byte(strings.Replace(yaml, old, new, 1))}
+		return folder
+	}
+	read, err := kits.Read(twins("id: arithmetic\n    name: {en: Arithmetic, ru: Арифметика}", "id: counting\n    name: {en: Counting, ru: Счёт}"))
+	if err != nil || len(read) != 2 || read[1].Categories[1].ID != "counting" {
+		t.Fatalf("two kits of a category alike and one apart: %+v, %v", read, err)
+	}
+	for name, test := range map[string]struct{ old, new, why string }{
+		"in Russian":         {"ru: Арифметика", "ru: Счёт", `the category arithmetic is named "Arithmetic", "Арифметика" by the kit abacus and "Arithmetic", "Счёт" by the kit beads`},
+		"in English":         {"en: Arithmetic", "en: Counting", `the category arithmetic is named "Arithmetic", "Арифметика" by the kit abacus and "Counting", "Арифметика" by the kit beads`},
+		"a name of two keys": {"id: arithmetic", "id: counting", `the name "Arithmetic" is of the categories arithmetic and counting`},
+		"a Russian name of two keys": {
+			"id: arithmetic\n    name: {en: Arithmetic,", "id: counting\n    name: {en: Counting,", `the name "Арифметика" is of the categories arithmetic and counting`,
+		},
+	} {
+		if _, err := kits.Read(twins(test.old, test.new)); err == nil || err.Error() != test.why {
+			t.Errorf("%s: got %v, want %q", name, err, test.why)
+		}
+	}
+	// The kits of the binary and the kit of the tests are checked together, as the tests take them.
+	if err := kits.CheckCategories(kittest.Kits(t)); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestReadTheKitsOfAFolderStrictly(t *testing.T) {
 	good := fstest.MapFS{}
 	if err := fs.WalkDir(kittest.Folder(), ".", func(path string, entry fs.DirEntry, err error) error {
