@@ -1,0 +1,24 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as --flag=value. For Lake, the paths of `lake build` are the targets it builds, a module
+# of the project by its name among them; those of `lake env lean` a file of Lean and, after it, the
+# arguments of its `main`, which --run runs; those of `lake exe` the program of the project and its
+# arguments. No flag that names another file of Lake's configuration, a directory of packages or an
+# option of Lean. Each command runs in the course's container, with its limit of time enforced
+# inside it; the list bounds which program runs, the container what that program reaches, and what
+# Lake runs in turn: a project's lakefile.lean, which is Lean, the programs it builds, as `go test`
+# runs a package's tests.
+limit: 2m
+commands:
+  - run: [lake, build]
+    flags: [--wfail, -q, --quiet]
+    paths: true
+  - run: [lake, env, lean]
+    flags: [--run]
+    paths: true
+  - run: [lake, exe]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [lake, build, --wfail]

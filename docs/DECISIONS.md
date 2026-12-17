@@ -6195,7 +6195,9 @@ the task of the TypeScript kit"); and in the task of the kits' categories:
 kit, the first with no toolchain, whose one command only reads (below,
 "Decided in the task of the System Design kit"); and the SQL kit, the
 first with a service of its own, a server of PostgreSQL (below, "Decided
-in the task of the SQL kit").
+in the task of the SQL kit"); and the Lean kit, the first with a library
+built beforehand, Mathlib, pinned by its commit and its cache by one
+sha256 (below, "Decided in the task of the Lean kit").
 
 **Decision.**
 
@@ -6815,6 +6817,55 @@ in the task of the SQL kit").
     whatever the category, and `kit.yaml` holds no colour. Rejected: **a
     colour of each category, the kit's**, for each theme — a field more,
     and two kits of one category would have to agree on it too.
+
+  Decided in the task of the Lean kit, on 2026-12-17 — by the owner,
+  Mathlib in the image and the picture; the rest by the agent, by
+  measure:
+  - **Mathlib is in the image, built**: Mathlib v4.37.0, of the version
+    of the kit's Lean 4.37.0, in `/opt/mathlib`, its cache of built
+    files fetched at the build by Mathlib's own tool, and a project that
+    imports the whole of it built once there as root, so that every file
+    Lake keeps beside Mathlib's is written in the image and none at a
+    lesson, when the root is read-only. A lesson's project of Lake takes
+    it by a `require` of its path and finds its eight dependencies by a
+    `packagesDir` of the image's, both of which the prompt gives; the
+    image's environment keeps Mathlib's hook from fetching the cache for
+    a new project and has git trust its repositories, root's. The image
+    is about 16 GB on the disk, Mathlib 7.5 GB of it. Rejected: **Lean's
+    core alone**, the smaller image, which teaches no mathematics beyond
+    the natural numbers and lists; **Mathlib built from its sources at
+    the build**, an hour or two on the learner's machine; **Mathlib by
+    `LEAN_PATH`**, which `lake env lean` sees and `lake build` does not;
+    **a `require` with no `packagesDir`**, by which Lake clones the
+    dependencies from GitHub into the lesson's folder, which the
+    container's network does not allow.
+  - **Mathlib is pinned by its commit, its dependencies by those of its
+    manifest, and its cache by one sha256** — a form of pin the rule
+    "Exact versions only" does not name, since Mathlib is a repository of
+    git and a cache of files, not one archive: the build clones Mathlib's
+    tag and fails where it is not the commit written beside it, Lake
+    checks out the commits of Mathlib's `lake-manifest.json`, and the
+    build fails where the sha256 of the list of the sha256 of the cache's
+    9211 files is not the one written beside it. Mathlib's tool does not
+    check what it fetches; its files of a commit are those its CI built
+    once, the same for amd64 and arm64, which two fetches confirmed.
+  - **No elan**: Lean's archive of the release, by version and sha256,
+    its programs linked into `/usr/local/bin`, since code-server's
+    extension host takes its PATH from a login shell. The Lean 4
+    extension, which without elan tries to install it from the network
+    and starts no server, runs with `lean4.showSetupWarnings` off and
+    starts Lake's server with the Lean of the image; it is installed with
+    no gallery, so that the server of TOML its pack names, of no version,
+    is not fetched.
+  - **A lesson's builds are in `/tmp`**, by the `buildDir` of its
+    lakefile, as cargo's are in the Rust kit: the snapshot «Проверить»
+    hands in walks the lesson's folder whole, and Lake's `.lake/build`,
+    first in it and of files of text, would crowd out the learner's.
+  - **A file that imports Mathlib starts with `module`**, as Mathlib's
+    own do: otherwise each import warns, and `lake build --wfail`, the
+    check that every proof is whole, fails on it.
+  - **The name is the subject's**, «Lean», and the picture the word in a
+    green of its own on the board, with no mark of Lean's, «L∃∀N».
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

@@ -1,0 +1,99 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Six fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; and tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
+# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
+# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
+# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
+# image again; build, the facts of the card of a build, each in both languages: what the
+# environment holds, how long the build takes, how much it downloads, how much it takes on the
+# disk; and container, what gradus needs to run the image: the relay to its web interface, a
+# command of the image whose standard input and output gradus joins to it, and, for code-server,
+# the path of its user's settings.json, which gradus writes in the theme of the interface; the
+# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
+# the path of the volume of the cache. No version and no list of commands: the versions are the
+# image's, the commands teacher.yaml.
+id: lean
+name: Lean
+purpose:
+  en: "Learn Lean 4: definitions, theorems and their proofs by tactics, with the goals of a proof in the IDE."
+  ru: "Изучать Lean 4: определения, теоремы и их доказательства тактиками — с целями доказательства в IDE."
+description:
+  en: >-
+    A kit for courses on Lean 4, a programming language and a prover of theorems: functional
+    programming in Lean, logic and proofs by tactics, and mathematics with Mathlib, its library,
+    which the environment holds built. You write the definitions and the proofs of the lessons in
+    an IDE in the browser, which shows the goals of a proof as you go, and the tutor checks your
+    solutions by building them: a proof Lean accepts is correct. Both the IDE and the checks run in
+    the course's container on this machine, with no network.
+  ru: >-
+    Набор для курсов по Lean 4 — языку программирования и системе доказательства теорем:
+    функциональное программирование на Lean, логика и доказательства тактиками, математика с
+    Mathlib, его библиотекой, которая в среде уже собрана. Определения и доказательства уроков вы
+    пишете в IDE в браузере, которая по ходу показывает цели доказательства, а тьютор проверяет
+    решения сборкой: доказательство, которое Lean принял, верно. И IDE, и проверки работают в
+    контейнере курса на этой машине, без сети.
+categories:
+  - id: languages
+    name: {en: Programming languages, ru: Языки программирования}
+  - id: mathematics
+    name: {en: Mathematics, ru: Математика}
+tutor: >-
+  Courses on Lean 4, both the language and the prover: functional programming in Lean, logic and
+  proofs by tactics, inductive types and induction, and mathematics formalized with Mathlib — from
+  natural numbers and algebra to analysis and topology. The learner writes Lean in an IDE in the
+  browser, which shows the goals of a proof at the cursor, and a solution is checked by building it
+  with Lake: a proof Lean accepts is correct. The course's container has Lean's toolchain and
+  Mathlib built, at the version of its toolchain, and no network, so that a task builds with the
+  core of Lean and Mathlib alone.
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: zstd, ru: zstd}
+    hosts: [snapshot.debian.org]
+  - what: {en: Lean, ru: Lean}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: Mathlib, ru: Mathlib}
+    hosts: [github.com, cache.mathlib.org]
+  - what: {en: Lean 4 extension, ru: Расширение Lean 4}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  Расширение Lean 4 0.0.246: Lean 4 extension 0.0.246
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of Lean: code-server,
+      Lean 4 with Lake, Mathlib built with its dependencies, and the Lean 4 extension, whose
+      infoview shows the goals of a proof. In it you write the lesson’s proofs, and in it the tutor
+      builds them.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами Lean: code-server, Lean 4 с Lake, собранная
+      Mathlib с её зависимостями и расширение Lean 4, чей infoview показывает цели доказательства.
+      В нём вы пишете доказательства урока, и в нём тьютор их собирает.
+  time: {en: 8–10 minutes on a fast network, ru: 8–10 минут при быстрой сети}
+  download: {en: about 1.5 GB, ru: "около 1,5 ГБ"}
+  disk: {en: about 16 GB, ru: около 16 ГБ}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and the caches of the tools, by the image's environment,
+# the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

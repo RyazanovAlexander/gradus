@@ -235,6 +235,12 @@ build in its `kit.yaml`, and `ci-lint` checks that rule for each kit; it no
 longer holds the image's Go and gopls to the dev container's, whose Go
 builds gradus, and the tests of `internal/image` no longer read the versions
 in the names of the steps.
+The Lean kit's Mathlib is neither a download of one archive nor a
+package of a registry, but a repository of git and a cache of the files its
+CI built: its build pins Mathlib by its commit, which it checks, its
+dependencies by the commits of Mathlib's manifest, which Lake checks out,
+and the cache by one sha256 of the list of its files' sha256 (entry 41,
+"Decided in the task of the Lean kit").
 gradus itself requires nothing of a kit's image: the rule is the
 repository's.
 

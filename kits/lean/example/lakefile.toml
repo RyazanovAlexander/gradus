@@ -1,0 +1,11 @@
+name = "example"
+defaultTargets = ["Example"]
+buildDir = "/tmp/lake/example"
+packagesDir = "/opt/mathlib/.lake/packages"
+
+[[lean_lib]]
+name = "Example"
+
+[[require]]
+name = "mathlib"
+path = "/opt/mathlib"
