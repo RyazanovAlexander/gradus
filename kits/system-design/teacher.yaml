@@ -1,0 +1,15 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the kit, each a start of
+# a list of arguments, the flags that may follow it, and whether paths may follow those, inside the
+# folder it runs in. Anything else is refused. A design is not run: the one command reads a drawing
+# of the lesson, *.excalidraw, and prints it as text — its shapes with their labels, the arrows
+# between them, its frames and free texts —, shorter than the drawing's JSON and with no bound of
+# the size of a file that read_file has; it checks nothing, and judging the design is the tutor's.
+# It runs in the course's container, with its limit of time enforced inside it; the list bounds which
+# program runs, the container what that program reaches.
+limit: 30s
+commands:
+  - run: [excalidraw-outline]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [excalidraw-outline, design.excalidraw]

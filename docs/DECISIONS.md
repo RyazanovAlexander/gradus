@@ -6165,7 +6165,9 @@ those of no kit and the volume of one uid, by their tags, an image a
 container was made of kept, in gradus's log (below, "Decided in the task
 of the old images"). Amended on 2026-12-17, by the owner, in the task of
 the TypeScript kit: the tile of «Наборы» shows no name (below, "Decided in
-the task of the TypeScript kit").
+the task of the TypeScript kit"). Built on 2026-12-17: the System Design
+kit, the first with no toolchain, whose one command only reads (below,
+"Decided in the task of the System Design kit").
 
 **Decision.**
 
@@ -6647,6 +6649,32 @@ the task of the TypeScript kit").
   - Rejected: **the name kept and the picture made smaller** — the word
     would still stand twice on a tile; **the name in place of the
     picture** — the pictures were chosen by the owner (entry 36).
+
+  Decided in the task of the System Design kit, on 2026-12-17 — by the
+  owner, where the learner draws, the command, the name and the picture;
+  the rest by the agent:
+  - **A kit with no toolchain is code-server and an extension**: the
+    learner draws in Excalidraw's own extension for VS Code, from Open
+    VSX, which opens a file `*.excalidraw` of the lesson in the IDE, so
+    that a drawing is a file of `workspace/`, which the show of a file
+    and the theme of the interface reach as in any kit of code-server.
+    The extension runs in the learner's browser, its editor and fonts
+    served from the extension's folder through code-server: a lesson
+    reaches no host. Rejected: **Excalidraw's own web application as the
+    kit's interface** — it keeps a drawing in the browser, and a file of
+    `workspace/` would need a server of the kit's own to save it.
+  - **A command that reads**: `excalidraw-outline`, a script of the kit on
+    code-server's Node, prints a drawing as text — its shapes with their
+    labels, the arrows between them, its frames —, since a drawing of a
+    few dozen shapes is past the 64 KB `read_file` reads, and its JSON
+    some twenty times longer than the text. Its run checks nothing, which
+    the kit's prompt says, with the mark gradus gives a verdict that names
+    the run. Rejected: **no command**, the tutor reading the JSON alone —
+    the design of an interview would not fit `read_file`; **the bound of
+    `read_file` raised** — a change of code for one kit, and the JSON as
+    long.
+  - **The name is the subject's**, «System Design», not the tool's, and
+    the picture a sketch of blocks and an arrow over the name.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

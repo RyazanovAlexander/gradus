@@ -1,0 +1,83 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Five fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; and tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
+# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
+# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
+# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
+# image again; build, the facts of the card of a build, each in both languages: what the
+# environment holds, how long the build takes, how much it downloads, how much it takes on the
+# disk; and container, what gradus needs to run the image: the relay to its web interface, a
+# command of the image whose standard input and output gradus joins to it, and, for code-server,
+# the path of its user's settings.json, which gradus writes in the theme of the interface; the
+# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
+# the path of the volume of the cache. No version and no list of commands: the versions are the
+# image's, the commands teacher.yaml.
+id: system-design
+name: System Design
+purpose:
+  en: "Prepare for a system design interview: requirements, estimates, components and trade-offs, drawn in Excalidraw."
+  ru: "Готовиться к интервью по проектированию систем: требования, оценки, компоненты и компромиссы — схемой в Excalidraw."
+description:
+  en: >-
+    A kit for preparing for a system design interview: the requirements of a system, estimates of
+    its load and storage, its components, data, bottlenecks and the trade-offs between them. You
+    draw the design in Excalidraw, in an IDE in the browser, and write its notes beside it, and the
+    tutor reads the diagram and the notes, asks as an interviewer would, and goes through the
+    design with you. The IDE runs in the course's container on this machine, with no network.
+  ru: >-
+    Набор для подготовки к интервью по проектированию систем: требования к системе, оценки
+    нагрузки и объёма данных, компоненты, данные, узкие места и компромиссы между ними. Схему вы
+    рисуете в Excalidraw, в IDE в браузере, и рядом пишете заметки, а тьютор читает схему и
+    заметки, задаёт вопросы, как на интервью, и разбирает решение вместе с вами. IDE работает в
+    контейнере курса на этой машине, без сети.
+tutor: >-
+  Courses that prepare for a system design interview: gathering the requirements of a system,
+  estimating its load, storage and bandwidth, choosing its components — load balancers, services,
+  caches, databases, queues, storage of objects, a CDN —, its data model and API, finding its
+  bottlenecks and weighing the trade-offs of scale, consistency and availability. The learner draws
+  the design in Excalidraw, in an IDE in the browser, as a file of the lesson, and writes the
+  requirements and the estimates in Markdown beside it. Nothing of a design runs: the tutor reads
+  the drawing, as text by the kit's command, and the notes, and judges them. The course's container
+  has no network.
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: Excalidraw's extension, ru: Расширение Excalidraw}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  Выписка схемы: The outline of a drawing
+  Проверка выписки: The outline checked
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and Excalidraw: code-server, in which
+      Excalidraw’s extension opens the lesson’s drawing, and a command that prints a drawing as
+      text for the tutor. In it you draw the design and write its notes.
+    ru: >-
+      Среда курса — контейнер с IDE и Excalidraw: code-server, в котором расширение Excalidraw
+      открывает схему урока, и команда, которая печатает схему текстом для тьютора. В нём вы
+      рисуете решение и пишете к нему заметки.
+  time: {en: under a minute on a fast network, ru: меньше минуты при быстрой сети}
+  download: {en: about 450 MB, ru: около 450 МБ}
+  disk: {en: about 1.6 GB, ru: "около 1,6 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs. No volume of a cache: nothing of the kit keeps one.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
