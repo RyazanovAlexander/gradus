@@ -495,6 +495,9 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
     return { text: '', calls: [] };
 }
 
+/** What opens a text of gradus's own joined to a message of the learner's, as gradus joins it. */
+const GRADUS = '\n\n[gradus]\n';
+
 /**
  * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
  * as a stream of the format's chunks. A request of no stream, with no turn of the learner, or past
@@ -503,7 +506,9 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
  * The turns are counted by the server, for each course by its request, the first message `user`:
  * a call that begins on a turn of the learner is the next one. A long course gives its older lessons
  * in short (DECISIONS.md, entry 33), without their checks and asks for a lesson, so the messages of
- * a call no longer count the learner's turns.
+ * a call no longer count the learner's turns. A text of gradus's in the same message — today's
+ * date, which ends the last message of a call, and the route — is not the course's: the first
+ * message is read up to it.
  */
 export function createTutor() {
     const counted = new Map();
@@ -526,7 +531,9 @@ export function createTutor() {
         const messages = Array.isArray(body?.messages) ? body.messages : [];
         // A request with no turn of the learner is none of a course's.
         const first = messages.find((m) => m?.role === 'user');
-        const course = JSON.stringify(first?.content ?? null);
+        const course = JSON.stringify(
+            typeof first?.content === 'string' ? first.content.split(GRADUS)[0] : (first?.content ?? null),
+        );
         const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
         const turn = answerTo(messages, turns);
         if (body?.stream !== true || turn === undefined) {

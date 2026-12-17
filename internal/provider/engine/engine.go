@@ -44,18 +44,49 @@ type promptResult struct {
 	Failed bool   `json:"failed"`
 }
 
+// conversationFormat says how the conversation is given to an engine, before its first turn.
+const conversationFormat = "The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when: " +
+	"a text; a call of a tool the tutor made, with its id; or gradus's result of the call with that id. " +
+	"A text of gradus, the program that runs you, is not the learner's: it says what the course is as it stands."
+
+// System is the system prompt an engine is given in its file: the request's, then, when the
+// request has turns that stay the same until another lesson opens, those turns, oldest first. An
+// engine's cache holds its system prompt from one call to the next, and nothing after it: Claude
+// Code marks for its cache the system prompt and the end of the last message, and only a mark
+// writes the cache (entries 27 and 33). The rest of the conversation is Prompt's. toolName is the
+// name the engine gives the model a tool of gradus by.
+func System(req provider.Request, toolName func(string) string) string {
+	if req.Settled == 0 {
+		return req.System
+	}
+	var b strings.Builder
+	b.WriteString(req.System)
+	b.WriteString("\n\n" + conversationFormat + " Its turns before the current lesson are here; the rest follow in the message.\n\n")
+	writeTurns(&b, req.Turns[:req.Settled], toolName)
+	return b.String()
+}
+
 // Prompt is the conversation as an engine takes it, one text on its stdin, since it keeps no
-// session: today's date, then each turn, oldest first, with who said it and when — the texts, the
-// calls of tools and their results, under gradus's ids. toolName is the name the engine gives the
-// model a tool of gradus by.
+// session: each turn System did not give, oldest first, with who said it and when — the texts, the
+// calls of tools and their results, under gradus's ids —, then today's date, last, so that all
+// before it is the same from one call to the next. toolName is the name the engine gives the model
+// a tool of gradus by.
 func Prompt(req provider.Request, toolName func(string) string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Today is %s.\n\n", req.Now.Format("Monday, 2006-01-02"))
-	b.WriteString("The conversation so far, oldest first: one turn on each line, as JSON, with who said it and when: " +
-		"a text; a call of a tool the tutor made, with its id; or gradus's result of the call with that id. " +
-		"A text of gradus, the program that runs you, is not the learner's: it says what the course is as it stands. " +
-		"Write the tutor's next turn.\n\n")
-	for _, turn := range req.Turns {
+	if req.Settled == 0 {
+		b.WriteString(conversationFormat + "\n\n")
+	} else {
+		b.WriteString("The conversation goes on from the system prompt, one turn on each line, as there.\n\n")
+	}
+	writeTurns(&b, req.Turns[req.Settled:], toolName)
+	fmt.Fprintf(&b, "\nToday is %s. Write the tutor's next turn.\n", req.Now.Format("Monday, 2006-01-02"))
+	return b.String()
+}
+
+// writeTurns writes each turn as a line of JSON: who said it and when, and its text, its call of a
+// tool or its result.
+func writeTurns(b *strings.Builder, turns []provider.Turn, toolName func(string) string) {
+	for _, turn := range turns {
 		line := promptTurn{By: turn.By, At: turn.At.Format(provider.TimeLayout), Text: turn.Text}
 		switch {
 		case turn.Tool != nil:
@@ -67,7 +98,6 @@ func Prompt(req provider.Request, toolName func(string) string) string {
 		b.Write(out)
 		b.WriteByte('\n')
 	}
-	return b.String()
 }
 
 // Env is an engine's environment: the variables of environ that are set and that passed names, or

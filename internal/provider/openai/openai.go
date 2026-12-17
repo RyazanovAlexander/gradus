@@ -132,7 +132,7 @@ var _ api.Format = (*conversation)(nil)
 // conversation is the request's context in the format's messages and tools.
 func (a *API) conversation(req provider.Request) *conversation {
 	c := &conversation{api: a, messages: []chatMessage{{Role: "system", Content: api.System(req)}}}
-	history := api.Conversation(req.Turns)
+	history := api.Conversation(api.Dated(req))
 	c.ids = api.Taken(history)
 	for _, m := range history {
 		c.messages = append(c.messages, messages(m)...)

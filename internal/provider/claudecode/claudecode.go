@@ -142,7 +142,7 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 	if err := os.Mkdir(work, 0o700); err != nil {
 		return fmt.Errorf("make the folder of Claude Code's call: %w", err)
 	}
-	if err := os.WriteFile(system, []byte(req.System), 0o600); err != nil {
+	if err := os.WriteFile(system, []byte(systemPrompt(req)), 0o600); err != nil {
 		return fmt.Errorf("write the system prompt of Claude Code's call: %w", err)
 	}
 	tools := names(req.Tools)
@@ -263,10 +263,21 @@ func names(tools []provider.Tool) []string {
 	return out
 }
 
-// prompt is the conversation as Claude Code takes it on its stdin, each tool by the name the model
-// knows it by, mcp__gradus__<tool>.
+// prompt is the conversation as Claude Code takes it on its stdin, after the turns its system
+// prompt holds, each tool by the name the model knows it by, mcp__gradus__<tool>.
 func prompt(req provider.Request) string {
-	return engine.Prompt(req, func(name string) string { return toolPrefix + name })
+	return engine.Prompt(req, modelName)
+}
+
+// systemPrompt is the system prompt of the file Claude Code reads, with the turns that stay the same
+// until another lesson opens, which its cache holds from one call to the next.
+func systemPrompt(req provider.Request) string {
+	return engine.System(req, modelName)
+}
+
+// modelName is the name the model knows a tool of gradus by.
+func modelName(name string) string {
+	return toolPrefix + name
 }
 
 // read takes the stream line by line until its result, until it ends without one, or until a

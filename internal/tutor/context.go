@@ -171,6 +171,10 @@ func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) 
 // and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, that
 // the goal names no kit, so that the tutor drafts it again with one.
 //
+// The turns before the current lesson's first entry are settled: they stay the same, byte for byte,
+// in every call until another lesson opens, and a provider puts them where its cache holds them;
+// before the first lesson none are (entry 33).
+//
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none; a call left out is left out with its result.
@@ -221,8 +225,14 @@ func request(folder string, ex toolset.Execution, all []kits.Kit, entries []jour
 			}
 		}
 	}
+	// The turns before the current lesson are the same in every call until another lesson opens: a
+	// provider puts them where its cache holds them (DECISIONS.md, entry 33).
+	settling := len(lessons) > 0
 	legend := true
 	for _, entry := range entries {
+		if settling && entry.Seq >= lessons[len(lessons)-1].Seq {
+			req.Settled, settling = len(req.Turns), false
+		}
 		t, i := lessons.of(entry.Seq)
 		if t == lined && entry.Seq == lessons[i].Seq {
 			paths, more := files.of(i, results)

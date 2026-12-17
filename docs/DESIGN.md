@@ -376,7 +376,15 @@ The agent loop is the only place where the model runs.
   the learner confirmed, are given whole in every lesson. What the model
   and gradus write is held to 150 thousand characters for a course of 30
   lessons, and each lesson more adds at most 1,000; the learner's words are
-  not counted in it.
+  not counted in it. The context goes from what does not change to what
+  does, so that the provider's cache holds its head from one call to the
+  next (entry 33, amended on 2026-12-17): the system prompt; the turns
+  before the current lesson, the same in every call until another lesson
+  opens; the current lesson; the route and today's date last. An engine
+  gets the first two in its system prompt's file, the only part its cache
+  keeps between calls, and the rest on stdin; Anthropic's own API is sent
+  marks of the cache on the system prompt, the end of the turns before the
+  lesson and the last message.
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only
@@ -721,7 +729,9 @@ off; a done task moves to an archive under `docs/plan/`.
    the count of lessons, the current lesson whole, the three before it
    without their raw evidence, each older one as a line, within a bound of
    gradus's own; the journal itself does not change. A summary of a lesson
-   written by the model, and the size of a call in tokens, are not decided.
+   written by the model is not decided; the size of a call in tokens is in
+   the journal since entry 42, and the head of the context, up to the
+   current lesson, is read from the provider's cache since 2026-12-17.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first

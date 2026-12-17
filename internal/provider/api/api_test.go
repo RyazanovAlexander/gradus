@@ -210,10 +210,10 @@ func TestAFailureWithAResponseIsAFailure(t *testing.T) {
 	}
 }
 
-func TestTheSystemPromptSaysTheDateAndTheTimes(t *testing.T) {
+func TestTheSystemPromptSaysTheTimesAndNotTheDate(t *testing.T) {
 	now := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
 	got := System(provider.Request{System: "You are the tutor.", Now: now})
-	want := "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."
+	want := "You are the tutor.\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."
 	if got != want {
 		t.Errorf("the system prompt is %q", got)
 	}
@@ -348,5 +348,51 @@ func TestATextOfGradusIsTheUsersAndSaysItIsGradus(t *testing.T) {
 	}
 	if got := Conversation(turns); !reflect.DeepEqual(got, want) {
 		t.Errorf("the messages are\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestTheDateIsTheLastTurn(t *testing.T) {
+	now := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+	req := provider.Request{Turns: []provider.Turn{{By: provider.Learner, At: now, Text: "hi"}}, Now: now}
+	got := Dated(req)
+	if len(got) != 2 || got[0] != req.Turns[0] || got[1] != (provider.Turn{By: provider.Gradus, At: now, Text: "Today is Tuesday, 2026-12-08."}) {
+		t.Errorf("the turns dated are %+v", got)
+	}
+	if len(req.Turns) != 1 {
+		t.Errorf("the request's turns became %+v", req.Turns)
+	}
+}
+
+func TestTheSettledMessagesAreThoseOfTheSettledTurnsAlone(t *testing.T) {
+	at := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+	learner := provider.Turn{By: provider.Learner, At: at, Text: "a"}
+	tutor := provider.Turn{By: provider.Tutor, At: at, Text: "b"}
+	call := provider.Turn{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t1", Name: "start_lesson", Input: json.RawMessage(`{}`)}}
+	result := provider.Turn{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t1", Text: "open"}}
+	route := provider.Turn{By: provider.Gradus, At: at, Text: "route"}
+	for _, c := range []struct {
+		name  string
+		turns []provider.Turn
+		n     int
+		want  int
+	}{
+		{"none", []provider.Turn{learner, route}, 0, 0},
+		// The learner's message, then the tutor's: the boundary is between two messages.
+		{"between messages", []provider.Turn{learner, tutor, learner, route}, 2, 2},
+		// The tutor's text and its call of a tool are one message: the boundary inside it moves to the
+		// message before.
+		{"inside a message", []provider.Turn{learner, tutor, call, result, route}, 2, 1},
+		{"after a result", []provider.Turn{learner, call, result, tutor, route}, 3, 3},
+	} {
+		got := Settled(c.turns, c.n)
+		if got != c.want {
+			t.Errorf("%s: %d messages are settled, want %d", c.name, got, c.want)
+		}
+		// Those messages are the same as the settled turns make alone, and so the same in every call
+		// that settles the same turns.
+		alone, all := Conversation(c.turns[:c.n]), Conversation(c.turns)
+		if got > 0 && !reflect.DeepEqual(alone[:got], all[:got]) {
+			t.Errorf("%s: the settled messages %+v differ from those of the settled turns alone %+v", c.name, all[:got], alone[:got])
+		}
 	}
 }

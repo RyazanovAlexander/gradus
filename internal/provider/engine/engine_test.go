@@ -23,7 +23,6 @@ func TestThePromptNamesEachToolAsTheEngineDoes(t *testing.T) {
 	}
 	got := Prompt(req, func(name string) string { return "ns." + name })
 	for _, want := range []string{
-		"Today is Tuesday, 2026-12-08.\n",
 		`{"by":"learner","at":"2026-12-08 15:30 +00:00","text":"hi"}` + "\n",
 		`{"by":"tutor","at":"2026-12-08 15:30 +00:00","tool":{"id":"t2","name":"ns.ask_text","input":{"title":"T"}}}` + "\n",
 		`{"by":"gradus","at":"2026-12-08 15:30 +00:00","result":{"id":"t2","text":"shown","failed":false}}` + "\n",
@@ -31,6 +30,44 @@ func TestThePromptNamesEachToolAsTheEngineDoes(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt\n%s\nlacks\n%s", got, want)
 		}
+	}
+	// The date is the prompt's last line, so that all before it is the same from one call to the next.
+	if want := "\nToday is Tuesday, 2026-12-08. Write the tutor's next turn.\n"; !strings.HasSuffix(got, want) || strings.Count(got, "Today is") != 1 {
+		t.Errorf("prompt\n%s\ndoes not end with\n%s", got, want)
+	}
+	if System(req, nil) != "s" {
+		t.Errorf("the system prompt of a request with no settled turns is %q, not the request's", System(req, nil))
+	}
+}
+
+func TestTheSettledTurnsGoToTheSystemPromptAndTheRestToThePrompt(t *testing.T) {
+	at := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
+	turns := []provider.Turn{
+		{By: provider.Learner, At: at, Text: "hi"},
+		{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t2", Name: "start_lesson", Input: []byte(`{"node":"a"}`)}},
+		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t2", Text: "open"}},
+		{By: provider.Gradus, At: at.Add(time.Hour), Text: "The route"},
+	}
+	name := func(name string) string { return "ns." + name }
+	req := provider.Request{System: "You are the tutor.", Now: at, Turns: turns, Settled: 1}
+	system, prompt := System(req, name), Prompt(req, name)
+	learner := `{"by":"learner","at":"2026-12-08 15:30 +00:00","text":"hi"}` + "\n"
+	if !strings.HasPrefix(system, "You are the tutor.\n\n") || !strings.HasSuffix(system, "\n\n"+learner) {
+		t.Errorf("system prompt\n%s\nis not the request's, then the settled turn", system)
+	}
+	if strings.Contains(prompt, learner) || !strings.Contains(prompt, `"name":"ns.start_lesson"`) || !strings.Contains(prompt, `"text":"The route"`) {
+		t.Errorf("prompt\n%s\ngives a settled turn, or not the rest", prompt)
+	}
+	if strings.Contains(system, "Today is") || strings.Contains(system, "2026-12-08 16:30") {
+		t.Errorf("system prompt\n%s\nholds what changes from one call to the next", system)
+	}
+	// The next call of the same lesson: a turn more, another time; the system prompt is the same,
+	// byte for byte, which is what the engine's cache holds.
+	later := req
+	later.Now = at.Add(24 * time.Hour)
+	later.Turns = append(append(slices.Clone(turns[:3]), provider.Turn{By: provider.Learner, At: at.Add(2 * time.Hour), Text: "again"}), provider.Turn{By: provider.Gradus, At: at.Add(24 * time.Hour), Text: "The route, later"})
+	if got := System(later, name); got != system {
+		t.Errorf("the system prompt of the next call\n%s\nis not the same as\n%s", got, system)
 	}
 }
 

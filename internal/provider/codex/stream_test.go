@@ -51,8 +51,13 @@ func request() provider.Request {
 	at := time.Date(2026, 12, 8, 15, 30, 0, 0, time.UTC)
 	return provider.Request{
 		System: "You are a tutor.",
-		Turns:  []provider.Turn{{By: provider.Learner, At: at, Text: "Хочу понять конкурентность в Go."}},
-		Now:    at,
+		// The learner's request is settled: the system prompt gives it, and stdin the rest.
+		Turns: []provider.Turn{
+			{By: provider.Learner, At: at, Text: "Хочу понять конкурентность в Go."},
+			{By: provider.Gradus, At: at, Text: "The route: none yet."},
+		},
+		Settled: 1,
+		Now:     at,
 	}
 }
 

@@ -56,15 +56,21 @@ type Turn struct {
 // Request is the context of a call: the system prompt, the conversation in order, now, which
 // gives the model today's date, and the tools the model may call.
 //
+// Settled is how many turns at the head of Turns stay the same, byte for byte, in every call until
+// another lesson opens: those before the current lesson (entry 33). A provider puts them where its
+// cache holds them from one call to the next — an engine in its system prompt, Anthropic's
+// messages under a mark of the cache — and the rest, then today's date, after them; 0 is none.
+//
 // Server is what an engine adds to the command of gradus's MCP server for this call: what the
 // server needs to build the same tools in its own process — the course's folder and the call
 // (entry 32). An API's loop runs the tools in gradus, and passes it over.
 type Request struct {
-	System string
-	Turns  []Turn
-	Now    time.Time
-	Tools  []Tool
-	Server []string
+	System  string
+	Turns   []Turn
+	Settled int
+	Now     time.Time
+	Tools   []Tool
+	Server  []string
 }
 
 // Tool is a tool of gradus the model may call, described once by JSON Schema (entry 27): its name,
@@ -91,6 +97,10 @@ func (r Request) Check() error {
 		return errors.New("a call has a turn to answer")
 	case r.Now.IsZero():
 		return errors.New("a call has the time it is made")
+	case r.Settled < 0:
+		return errors.New("a call settles a count of its turns, not a negative one")
+	case r.Settled >= len(r.Turns):
+		return errors.New("a call settles fewer turns than it has: the last is what it answers")
 	}
 	return nil
 }

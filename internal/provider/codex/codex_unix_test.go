@@ -148,7 +148,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 	if want := e.args(f, nil, nil); !slices.Equal(args, want) {
 		t.Errorf("arguments\n%q\nwant\n%q", args, want)
 	}
-	if system := readOut(t, out, "system"); system != request().System {
+	if system := readOut(t, out, "system"); system != systemPrompt(request()) || !strings.Contains(system, "Хочу понять") {
 		t.Errorf("system prompt %q", system)
 	}
 	if got := readOut(t, out, "catalog"); got != string(catalog(model)) {

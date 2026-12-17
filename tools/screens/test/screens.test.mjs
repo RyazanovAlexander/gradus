@@ -678,7 +678,12 @@ test('the tutor counts the turns of the learner of each course, not the messages
         body: JSON.stringify({ model: 'x', messages: [user('Go')] }),
     });
     assert.equal(refused.status, 400);
-    assert.equal(await ask([user('Go')]), TURNS[0].text);
+    // The first call ends its only message with today's date, a text of gradus's; the next calls do not:
+    // the course is the same.
+    assert.equal(
+        await ask([user('Go\n\n[gradus]\n2026-12-08 15:30 +00:00\nToday is Tuesday, 2026-12-08.')]),
+        TURNS[0].text,
+    );
     // Another course begins at its first turn.
     assert.equal(await ask([user('Профилирование')]), TURNS[0].text);
     // A long course gives its older lessons in short, with fewer messages of the learner: the turn

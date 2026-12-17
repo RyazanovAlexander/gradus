@@ -178,7 +178,7 @@ func TestTheHistoryHoldsTheCallsAndTheirResults(t *testing.T) {
 			map[string]any{"id": "t3", "type": "function", "function": map[string]any{"name": widget.Text, "arguments": "{}"}},
 		}},
 		{"role": "tool", "tool_call_id": "t3", "content": "Nothing is shown."},
-		{"role": "user", "content": "2026-12-08 15:30 +00:00\nАу?"},
+		{"role": "user", "content": "2026-12-08 15:30 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the messages are\n%v\nwant\n%v", got, want)

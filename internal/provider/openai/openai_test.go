@@ -97,8 +97,8 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 		t.Errorf("with no key the request has Authorization %q", auth)
 	}
 	body := chatRequest{Model: "qwen3:8b", Stream: true, StreamOptions: &streamOptions{IncludeUsage: true}, Messages: []chatMessage{
-		{Role: "system", Content: "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."},
-		{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?"},
+		{Role: "system", Content: "You are the tutor.\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."},
+		{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."},
 	}}
 	if !reflect.DeepEqual(r.body, body) {
 		t.Errorf("the body is\n%+v\nwant\n%+v", r.body, body)

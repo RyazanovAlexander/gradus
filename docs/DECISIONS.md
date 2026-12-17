@@ -2171,6 +2171,14 @@ reaches are its kit's, those its `kit.yaml` names for a kit of this
 repository; gradus has none of its own, since the base of the image is the
 kit's too. While a course works its container has no network.
 
+**Amended by entry 33** (2026-12-17, the cache between calls): an engine's
+file of the system prompt holds, after the teacher's, the turns before the
+current lesson, in the lines of JSON of stdin, since it is the only part
+Claude Code's cache keeps from one call to the next; stdin holds the rest
+and ends with today's date. An API's system prompt no longer closes with
+the date: a text of gradus's ends the last message with it. Anthropic's
+own API is sent marks of the cache.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -3926,6 +3934,7 @@ third: the text is Russian, code and JSON.
   reports them.
 - **Caching the prompt** in the adapter of Anthropic's messages: an API's
   loop sends the whole context on each of its turns (`run/DEBT.md`).
+  Decided since, on 2026-12-17, by the cache between calls below.
 - A way for the model to read what the journal holds and the workspace no
   longer does — an earlier attempt, the output of a run.
 
@@ -4015,6 +4024,95 @@ says it.
 current lesson too, its title kept, a mark of gradus's with the bytes it
 held in its place: a page is up to 64 KiB, which the model wrote and need
 not read again; to change it, it sends it again.
+
+**Amended on 2026-12-17, by the cache between calls**, planned by the owner
+after a measurement on the live gradus: on the 4th lesson of the owner's
+course the learner wrote «привет», and the call wrote 94,869 tokens to
+Claude Code's cache and read 111,827, its context 274 KB of conversation
+and 11 KB of system prompt. The call before, 78 seconds earlier, had
+written 103 thousand: the cache did not outlive a call. The engine was
+given the whole conversation as one message on stdin, «Today is …» first
+and the route last, and Anthropic's cache matches only up to a mark a
+request set, so from one call to the next only the system prompt and the
+tools, about 8.5 thousand tokens, were read.
+
+**The probe**, on Claude Code 2.1.331 with gradus's flags, a synthetic
+conversation of about 30 thousand tokens, two or three calls in a row:
+
+| How the conversation is given | The first call writes | Each next call reads / writes |
+|---|---|---|
+| All on stdin, one text, as before | 29,364 | 0 / 30,247 |
+| The turns before the lesson in `--system-prompt-file`, the lesson and the tail on stdin | 30,779 | 28,515 / 3,684, then 28,515 / 5,118 |
+| `--input-format stream-json`, one message of three blocks: before the lesson, the lesson, the tail | 30,472 | 0 / 31,883, then 0 / 33,284 |
+| `--input-format stream-json`, the conversation and the tail as two messages | 30,449 | 0 / 31,855 — and each message is a turn of the model of its own |
+
+Claude Code sets its marks itself: on the system prompt and on the end of
+the last message; only a mark writes the cache, and its time is an hour.
+So its system prompt is the only part that one call leaves for the next.
+In a call with no tools Claude Code also sends the whole of stdin to a
+model of its own, Haiku, with no cache (29,655 tokens in the first row);
+the owner's calls, with tools, showed none.
+
+**Decision.**
+
+- **The context goes from what does not change to what does**: the system
+  prompt; the turns before the current lesson — the opening, the older
+  lessons' lines and the three lessons shortened, all the same, byte for
+  byte, in every call until another lesson opens —; the current lesson;
+  last, the route as it stands and today's date. The request says how many
+  of its turns are settled so; before the first lesson none are.
+- **The boundary is the current lesson's first entry**, the call of
+  `start_lesson` that opened it, not the end of the previous call: on Claude
+  Code a moving boundary would change the system prompt, and so the whole
+  of the cache, in every call.
+- **An engine** — Claude Code and Codex alike — gets the settled turns in
+  its file of the system prompt, after the teacher's, in the same lines of
+  JSON as on stdin, and stdin the rest of the turns, then today's date and
+  «Write the tutor's next turn». Codex reads that file as the model's
+  instructions, the head of what it sends; OpenAI's cache matches the head
+  of the text, so the same order serves it. Codex is not probed: the owner
+  has no ChatGPT plan (entry 27). The turns stay lines of JSON, said as the
+  conversation, in the system prompt as on stdin: a text of a turn — a run's
+  output, a file read — cannot pass for the teacher's words or for another
+  turn there either.
+- **Anthropic's messages**, to Anthropic's own API — the base URL by
+  default —, carry three marks of the cache, `cache_control` ephemeral, of
+  the four the format allows: on the system prompt, sent as one block; on the last message made of the settled turns alone — when
+  the turn after them is of the same role and joins that message, on the
+  message before —; and on the last message of each request of the call's
+  loop, so that its next request reads all before it. The messages a call
+  keeps carry none; each request marks its own. A local runtime of the
+  format, at another base URL, is sent the system prompt as a text and no
+  mark, as before: it keeps no cache of the kind and may refuse a field it
+  does not know. The marks are checked against a fake only (`run/DEBT.md`,
+  D9).
+- **Today's date** leaves the head: an engine's stdin ends with it; an
+  API's system prompt no longer has it, and a text of gradus's at the end of
+  the last message says it. The OpenAI-compatible format sends no mark: a
+  runtime with a cache of its own matches the head of the text, which no
+  longer changes with the day.
+- **The tokens of a lesson** (entry 42) are counted as before. The first
+  call after a lesson opens writes the settled turns to the cache, once a
+  lesson; the next calls read them.
+
+**Measured after**, on a copy of the owner's course on gradus with this
+order, two short messages in the chat of the same lesson: the first, the
+first call of the new order, wrote 105,518 and read 208,375; the second
+wrote **15,010** and read 90,213 — the 4th lesson's turns, about 26 KB,
+are written again in each call, and grow with the lesson. Against 94,869
+before. Writes of a few thousand tokens would need the lesson's own
+turns read from the cache, which the probe shows Claude Code
+cannot do across calls.
+
+**Rejected.**
+
+- **The end of the previous call as the boundary**: it changes the system
+  prompt of every call on an engine, and with it the whole cache.
+- **The conversation as several messages or blocks of `stream-json`**: the
+  probe above; each message is a turn of the model, and a block is not
+  marked.
+- **The engine's saved session**, `--resume`: the context of every call is
+  put together from the journal (entries 27 and 29).
 
 ## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
 

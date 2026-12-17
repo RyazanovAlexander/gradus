@@ -27,12 +27,12 @@ type Message struct {
 // is not the learner's.
 const gradusLine = "[gradus]"
 
-// System is the system prompt of a call: the request's, then today's date and how the time of
-// each turn of the learner is given, since an API keeps no clock of the learner's (entry 29), and
-// how a text of gradus's own is told from the learner's.
+// System is the system prompt of a call: the request's, then how the time of each turn of the
+// learner is given, since an API keeps no clock of the learner's (entry 29), and how a text of
+// gradus's own is told from the learner's. Today's date is not in it but last in the conversation,
+// Dated's, so that the system prompt is the same from one day to the next.
 func System(req provider.Request) string {
-	return req.System + "\n\nToday is " + req.Now.Format("Monday, 2006-01-02") +
-		". Each message of the learner opens with a line of the time it was written. A text that opens with a line " +
+	return req.System + "\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line " +
 		gradusLine + " is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."
 }
 
@@ -51,19 +51,7 @@ func System(req provider.Request) string {
 func Conversation(turns []provider.Turn) []Message {
 	var messages []Message
 	for _, turn := range turns {
-		var m Message
-		switch {
-		case turn.Tool != nil:
-			m = Message{Role: Assistant, Calls: []Call{{ID: turn.Tool.ID, Name: turn.Tool.Name, Input: provider.Object(turn.Tool.Input)}}}
-		case turn.Result != nil:
-			m = Message{Role: User, Results: []provider.ToolResult{*turn.Result}}
-		case turn.By == provider.Learner:
-			m = Message{Role: User, Text: turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
-		case turn.By == provider.Gradus:
-			m = Message{Role: User, Text: gradusLine + "\n" + turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
-		default:
-			m = Message{Role: Assistant, Text: turn.Text}
-		}
+		m := messageOf(turn)
 		n := len(messages)
 		if n == 0 || messages[n-1].Role != m.Role {
 			messages = append(messages, m)
@@ -81,4 +69,41 @@ func Conversation(turns []provider.Turn) []Message {
 		last.Results = append(last.Results, m.Results...)
 	}
 	return messages
+}
+
+// messageOf is a turn as a message of its own, before turns of one role in a row are joined.
+func messageOf(turn provider.Turn) Message {
+	switch {
+	case turn.Tool != nil:
+		return Message{Role: Assistant, Calls: []Call{{ID: turn.Tool.ID, Name: turn.Tool.Name, Input: provider.Object(turn.Tool.Input)}}}
+	case turn.Result != nil:
+		return Message{Role: User, Results: []provider.ToolResult{*turn.Result}}
+	case turn.By == provider.Learner:
+		return Message{Role: User, Text: turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
+	case turn.By == provider.Gradus:
+		return Message{Role: User, Text: gradusLine + "\n" + turn.At.Format(provider.TimeLayout) + "\n" + turn.Text}
+	}
+	return Message{Role: Assistant, Text: turn.Text}
+}
+
+// Dated is the turns of the request, then today's date as a text of gradus's own, at the request's
+// time: last, so that all before it is the same from one call to the next, and a new day changes
+// nothing a provider's cache holds.
+func Dated(req provider.Request) []provider.Turn {
+	date := provider.Turn{By: provider.Gradus, At: req.Now, Text: "Today is " + req.Now.Format("Monday, 2006-01-02") + "."}
+	return append(append(make([]provider.Turn, 0, len(req.Turns)+1), req.Turns...), date)
+}
+
+// Settled is how many of the messages Conversation makes of the turns are made of their first n
+// alone, and so stay the same while those turns do: the messages of those turns, but the last of
+// them when the turn after the n is of its role, and joins it.
+func Settled(turns []provider.Turn, n int) int {
+	if n <= 0 {
+		return 0
+	}
+	k := len(Conversation(turns[:n]))
+	if n < len(turns) && messageOf(turns[n]).Role == messageOf(turns[n-1]).Role {
+		k--
+	}
+	return k
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 )
 
 // The streams of testdata/: answer.sse as Anthropic's API writes one — a block of thinking whose
@@ -79,7 +80,7 @@ func call(t *testing.T, a *API) ([]provider.Event, error) {
 
 func TestAnAnswerIsStreamed(t *testing.T) {
 	server, got := serve(t, http.StatusOK, fixture(t, "answer.sse"))
-	events, err := call(t, New(Config{BaseURL: server.URL, Model: "claude-opus-5-5", Key: "sk-ant-test"}))
+	events, err := call(t, asAnthropic(New(Config{BaseURL: server.URL, Model: "claude-opus-5-5", Key: "sk-ant-test"})))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,13 +106,18 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 	if auth, ok := r.header["Authorization"]; ok {
 		t.Errorf("the key is sent in Authorization too: %q", auth)
 	}
-	body := messagesRequest{
+	// The system prompt and the last message, which ends with today's date, are marked for the cache.
+	body := decoded(t, messagesRequest{
 		Model:     "claude-opus-5-5",
 		MaxTokens: 16000,
-		System:    "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands.",
-		Messages:  []message{{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?"}},
-		Stream:    true,
-	}
+		System:    []textBlock{{Type: "text", Text: "You are the tutor.\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands.", Cache: marked}},
+		Messages: []message{{Role: "user", Content: []any{textBlock{
+			Type:  "text",
+			Text:  "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08.",
+			Cache: marked,
+		}}}},
+		Stream: true,
+	})
 	if !reflect.DeepEqual(r.body, body) {
 		t.Errorf("the body is\n%+v\nwant\n%+v", r.body, body)
 	}
@@ -128,6 +134,10 @@ func TestALocalRuntimeIsCalledWithNoKey(t *testing.T) {
 	r := <-got
 	if _, ok := r.header["X-Api-Key"]; ok || r.path != "/v1/messages" {
 		t.Errorf("with no key the request is %s with %v", r.path, r.header)
+	}
+	// A runtime is sent its system prompt as a text, and no mark of the cache.
+	if r.body.System != api.System(request) || !reflect.DeepEqual(r.body.Messages, []message{{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."}}) {
+		t.Errorf("a runtime is sent %+v", r.body)
 	}
 }
 
@@ -326,5 +336,51 @@ func TestTheTokensOfAStreamCutOffAreGivenStill(t *testing.T) {
 	}
 	if last := events[len(events)-1]; last != (provider.Usage{Input: 40000, Output: 1}) {
 		t.Errorf("the events end with %#v, want the tokens message_start gave", last)
+	}
+}
+
+// decoded is a body as the server reads it back.
+func decoded(t *testing.T, body messagesRequest) messagesRequest {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out messagesRequest
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestAMarkGoesOnTheLastBlockThatTakesOne(t *testing.T) {
+	call := toolUseBlock{Type: "tool_use", ID: "t1", Name: "run", Input: json.RawMessage(`{}`)}
+	got := mark(message{Role: "assistant", Content: []any{textBlock{Type: "text", Text: "a"}, call}})
+	call.Cache = marked
+	if want := (message{Role: "assistant", Content: []any{textBlock{Type: "text", Text: "a"}, call}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("marked %+v, want %+v", got, want)
+	}
+	// Thinking takes no mark, and nothing is left to mark.
+	thinking := message{Role: "assistant", Content: []any{thinkingBlock{Type: "thinking", Thinking: "hm"}}}
+	if got := mark(thinking); !reflect.DeepEqual(got, thinking) {
+		t.Errorf("thinking marked: %+v", got)
+	}
+	if empty := (message{Role: "user", Content: []any{}}); !reflect.DeepEqual(mark(empty), empty) {
+		t.Errorf("an empty message marked: %+v", mark(empty))
+	}
+}
+
+// asAnthropic is the adapter as it is to Anthropic's own API, with the marks of the cache, though
+// its base URL is a test's server.
+func asAnthropic(a *API) *API {
+	a.cached = true
+	return a
+}
+
+func TestOnlyAnthropicsOwnAPIIsSentTheMarksOfTheCache(t *testing.T) {
+	for base, want := range map[string]bool{"": true, DefaultBaseURL: true, DefaultBaseURL + "/": true, "http://localhost:11434": false} {
+		if got := New(Config{BaseURL: base}).cached; got != want {
+			t.Errorf("the base URL %q marks the cache: %v", base, got)
+		}
 	}
 }
