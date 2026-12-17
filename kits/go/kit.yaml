@@ -20,8 +20,8 @@
 id: go
 name: Go
 purpose:
-  en: "Go courses: the tutor checks your solutions by running them, not by eye."
-  ru: "Курсы по Go: решения тьютор проверяет запуском, а не на глаз."
+  en: "Learn Go: from its syntax to goroutines, channels and the memory model, with tests and the race detector."
+  ru: "Изучать Go: от синтаксиса до горутин, каналов и модели памяти — с тестами и детектором гонок."
 description:
   en: >-
     A kit for courses on the Go language, from the basics to concurrency and the memory model.

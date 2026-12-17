@@ -280,8 +280,9 @@ The agent loop is the only place where the model runs.
   and the code in the chat take too.
 - **«Наборы»** (entries 36 and 41 of the decision log): the kits built into
   the binary at `/kits`, a tile for each, in the order of their ids — its
-  picture, its name and what it is for —, the whole tile a link to the kit's
-  page at `/kits/{id}`: its description, its environment — whether the
+  picture, which writes its name, and what it is for, with no name under
+  the picture (entry 41) —, the whole tile a link to the kit's page at
+  `/kits/{id}`: its description, its environment — whether the
   image is built on this machine, by `/api/environment/{id}` when the page
   opens, by the heading, and the kit's own description of its environment,
   from its `image/`: Markdown drawn as the chat draws the tutor's words,

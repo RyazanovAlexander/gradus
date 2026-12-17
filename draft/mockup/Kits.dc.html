@@ -69,9 +69,8 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px">
 <sc-for each="{{ kits }}" as="kit">
 <a href="Kit.dc.html" style="border-radius: 16px; overflow: hidden; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; color: #ECEEF1; text-decoration: none">
-<div aria-hidden="true" style="height: 150px; display: flex; align-items: center; justify-content: center; background: #23272E"><img alt="" loading="lazy" src="{{ kit.picture }}" style="display: block; max-width: 100%; max-height: 100%"></div>
+<div style="height: 150px; display: flex; align-items: center; justify-content: center; background: #23272E"><img alt="{{ kit.name }}" loading="lazy" src="{{ kit.picture }}" style="display: block; max-width: 100%; max-height: 100%"></div>
 <div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px">
-<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">{{ kit.name }}</h2>
 <div style="color: #A3ABB6">{{ kit.purpose.ru }}</div>
 </div>
 </a>

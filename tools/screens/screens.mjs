@@ -1530,12 +1530,9 @@ export const KITS = {
     ready: async (page) => {
         await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
         const count = await kitsDrawn(page);
-        await page.waitForFunction((n) => document.querySelectorAll('main h2').length === n && n > 0, count);
-        // The pictures of the tiles, gradus's from its server and the board's from the runtime, drawn.
-        await page
-            .locator('main img')
-            .nth(count - 1)
-            .waitFor();
+        // A tile for each kit, its picture over what the kit is for, with no name of its own; the
+        // pictures, gradus's from its server and the board's from the runtime, drawn.
+        await page.waitForFunction((n) => document.querySelectorAll('main a img').length === n && n > 0, count);
         await picturesDrawn(page);
     },
     prepare: async (_browser, url) => kits(url),

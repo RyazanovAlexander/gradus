@@ -20,8 +20,8 @@
 id: python
 name: Python
 purpose:
-  en: "Python courses: the tutor checks your solutions by running them, not by eye."
-  ru: "Курсы по Python: решения тьютор проверяет запуском, а не на глаз."
+  en: "Learn Python: from its basics to generators, type hints and asyncio, with pytest and basedpyright."
+  ru: "Изучать Python: от основ до генераторов, аннотаций типов и asyncio — с pytest и basedpyright."
 description:
   en: >-
     A kit for courses on the Python language, from the basics to classes, generators, type hints,

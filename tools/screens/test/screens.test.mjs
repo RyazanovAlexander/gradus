@@ -208,8 +208,10 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
     const tiles = await board.locator('main a').evaluateAll((links) =>
         links.map((link) => ({
             href: link.getAttribute('href'),
-            name: link.querySelector('h2').textContent,
-            purpose: link.querySelector('h2').nextElementSibling.textContent,
+            // No name of its own: the picture writes it, and its text is the name.
+            heading: link.querySelector('h2'),
+            name: link.querySelector('img').getAttribute('alt'),
+            purpose: link.textContent.trim(),
             picture: link.querySelector('img').getAttribute('src'),
             drawn: link.querySelector('img').naturalWidth > 0,
         })),
@@ -218,6 +220,7 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
         tiles,
         kits.map((kit) => ({
             href: 'Kit.dc.html',
+            heading: null,
             name: kit.name,
             purpose: kit.purpose.ru,
             picture: kit.picture,

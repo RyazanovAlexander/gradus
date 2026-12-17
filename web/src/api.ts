@@ -114,7 +114,7 @@ function isListed(value: unknown): value is ListedCourse {
     );
 }
 
-/** A kit built into gradus as its tile gives it (DECISIONS.md, entry 36): its id, its name and what it is for. */
+/** A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name — the text of its picture — and what it is for. */
 export type KitTile = { id: string; name: string; purpose: string };
 
 /** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */

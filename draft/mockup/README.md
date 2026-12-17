@@ -93,7 +93,9 @@ published screens' markup — the rail, the panel, the way back of the
 course's page, the cards, the chips. See "«Наборы»". On 2026-12-16, by entry
 41, the tile of `Kits.dc.html` became one the runtime repeats for each kit
 of `kits/`, and the chip of the image in `Kit.dc.html` moved from Docker's
-frame to the heading «Среда».
+frame to the heading «Среда». On 2026-12-17, by the owner's word, the tile
+lost the kit's name, which its picture already writes, and its line says
+what the kit is for in place of the line every kit repeated.
 
 The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
 by entry 39: not a screen, but the six places where the learner waits for
@@ -857,12 +859,14 @@ many in a row as the column holds at 300 pixels or more each, one in a row
 on a narrow screen. The board holds the markup of one tile, which the
 mockup's runtime repeats for each kit of `kits/`, from its `kit.yaml` and
 `kit.svg` (entry 41), each tile leading to `Kit.dc.html`, the one page of
-a kit drawn. Today there is one, «Go»: its picture over it — the word «Go»,
-bold, in the blue of the language, `#00ADD8`, which the owner chose on
-2026-12-13 in place of the id, `go`, large, drawn first (entry 36) —, its
-name and what it is for, «Курсы по Go: решения тьютор проверяет
-запуском, а не на глаз.» The whole tile is a link to the kit's page,
-`Kit.dc.html`. The
+a kit drawn. Each tile is its picture — for «Go» the word «Go», bold, in
+the blue of the language, `#00ADD8`, which the owner chose on 2026-12-13 in
+place of the id, `go`, large, drawn first (entry 36) — and under it what
+the kit is for, «Изучать Go: от синтаксиса до горутин, каналов и модели
+памяти — с тестами и детектором гонок.», with no name between them: the
+picture writes the name, and the picture's text, the kit's name, is what a
+reader of the screen hears (the owner, 2026-12-17). The whole tile is a link
+to the kit's page, `Kit.dc.html`. The
 button «Новый курс на этом наборе» and the chips of what the kit held, «go
 test с детектором гонок», «go vet» and «IDE в браузере», are gone: the
 model chooses the kit, and what the kit holds is its page's.
@@ -1193,6 +1197,11 @@ kit's container of the points above, with the core in it, stays rejected.
   kit's picture, not its id; the picture of «Go» is the word «Go», bold,
   in the blue of the language, chosen from drawings on the tile itself.
   `Kits.dc.html` draws it; the kit's page shows none.
+- Decided on 2026-12-17, by the owner, entry 41 of
+  [docs/DECISIONS.md](../../docs/DECISIONS.md): the tile shows no name
+  under its picture, which writes it, and its line says what the kit is
+  for, a line of each kit's own, not «Курсы по Go: решения тьютор
+  проверяет запуском, а не на глаз.» repeated by every kit.
 - Decided on 2026-12-13, entry 32 of
   [docs/DECISIONS.md](../../docs/DECISIONS.md): the graph of the course's
   page by lines — a node a row, its title whole, the tracks between the

@@ -5440,7 +5440,8 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   - `id` — the kit in its address, `go`: lowercase Latin letters, digits and
     hyphens, a letter first;
   - `name` — the name of its tile and of its page, «Go»;
-  - `purpose` — what it is for, one line, on its tile and under its name;
+  - `purpose` — what it is for, one line, on its tile and under its name
+    (since 2026-12-17, entry 41: under its picture, with no name on the tile);
   - `description` — its description, a few sentences, on its page.
 
   It is read strictly, as `teacher.ReadList` reads `teacher.yaml`: a field
@@ -5460,7 +5461,8 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   `gcc 14.2.0 и libc6-dev 2.41` today, held by the same test to
   `GCC_VERSION` and `LIBC6_DEV_VERSION`, so that the page shows them too.
 - **A tile** shows the kit's name and what it is for, and the whole tile
-  opens the kit.
+  opens the kit (since 2026-12-17, entry 41: its picture, which writes its
+  name, and what it is for, with no name under the picture).
 - **An open kit is a page of its own, at `/kits/{id}`**, as a course's page
   is at `/courses/{id}`. It shows:
   - the kit's name, what it is for and its description, from its file;
@@ -6161,7 +6163,9 @@ kit's example") —; and the same day the removal of old images — after a
 build that ended well, the kit's images of earlier versions for the uid,
 those of no kit and the volume of one uid, by their tags, an image a
 container was made of kept, in gradus's log (below, "Decided in the task
-of the old images").
+of the old images"). Amended on 2026-12-17, by the owner, in the task of
+the TypeScript kit: the tile of «Наборы» shows no name (below, "Decided in
+the task of the TypeScript kit").
 
 **Decision.**
 
@@ -6624,6 +6628,25 @@ of the old images").
     own image; **`docker image prune --all --filter label=…`** — it removes
     every image of the label no container uses, of every uid and every
     kit, the image of each kit's current tag among them.
+
+  Decided in the task of the TypeScript kit, on 2026-12-17 — by the owner:
+  - **A tile of «Наборы» shows no name**: its picture writes the kit's
+    name already, and the name under it said it twice. The tile is the
+    picture and, under it, `purpose`; the picture's text is the kit's
+    `name`, so that the link of the tile is named by the kit and what it is
+    for. `name` stays a field of `kit.yaml`: the heading of the kit's page,
+    the picture's text and the list of the kits the tutor is told. The
+    picture of a kit of this repository writes `name` in a `<text>` of its
+    own, which a test of `kits` holds: a rule of the repository, not of the
+    contract, which reads a picture of any drawing.
+  - **`purpose` says what the kit is for**, a line of each kit's own — what
+    a learner takes it to learn and with what —, not one line every kit
+    repeats with its name changed, as «Курсы по Go: решения тьютор
+    проверяет запуском, а не на глаз.» was. Entry 36's «what it is for, on
+    its tile and under its name» becomes «on its tile, under its picture».
+  - Rejected: **the name kept and the picture made smaller** — the word
+    would still stand twice on a tile; **the name in place of the
+    picture** — the pictures were chosen by the owner (entry 36).
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

@@ -16,15 +16,15 @@ import (
 )
 
 // Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41):
-// the kit in its address, the name of its tile and of its page, what it is for, one line, and its
-// description, a few sentences, these two in each language of the interface; and what the tutor
-// is told of it before the goal, so that it can choose it, a few sentences in English; and,
-// optional, the hosts the build of its image reaches and the facts of its build, for the card of a
-// build, the names in English of the steps its Dockerfile names in Russian, and what gradus needs to
-// run its image, its container (container.go). Beside it, in the kit's folder: the
-// picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
-// run, teacher.yaml; the folder of its image, with the description of its environment; and, in the
-// repository's folder alone, not in the binary, its example.
+// the kit in its address, the name of its page and the text of its tile's picture, what it is for,
+// one line, under that picture, and its description, a few sentences, these two in each language
+// of the interface; and what the tutor is told of it before the goal, so that it can choose it, a
+// few sentences in English; and, optional, the hosts the build of its image reaches and the facts
+// of its build, for the card of a build, the names in English of the steps its Dockerfile names in
+// Russian, and what gradus needs to run its image, its container (container.go). Beside it, in the
+// kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what
+// the model may run, teacher.yaml; the folder of its image, with the description of its
+// environment; and, in the repository's folder alone, not in the binary, its example.
 type Kit struct {
 	ID          string            `yaml:"id"`
 	Name        string            `yaml:"name"`

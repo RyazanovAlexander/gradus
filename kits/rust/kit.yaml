@@ -20,8 +20,8 @@
 id: rust
 name: Rust
 purpose:
-  en: "Rust courses: the tutor checks your solutions by running them, not by eye."
-  ru: "Курсы по Rust: решения тьютор проверяет запуском, а не на глаз."
+  en: "Learn Rust: ownership, borrowing, traits and threads, with the compiler’s hints and clippy."
+  ru: "Изучать Rust: владение, заимствование, типажи и потоки — с подсказками компилятора и clippy."
 description:
   en: >-
     A kit for courses on the Rust language, from the basics to ownership, borrowing, traits and

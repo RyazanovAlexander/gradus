@@ -1,8 +1,8 @@
 // The kits built into gradus, as the interface mockup draws them in draft/mockup/Kits.dc.html
-// (DECISIONS.md, entry 36): the title, what a kit is, and a tile for each kit — its picture, which
-// the server gives from the kit's own file, its name and what it is for —, the whole tile a link to
-// the kit's page. The page only shows the kits: it creates no course and chooses no kit, which the
-// model chooses.
+// (DECISIONS.md, entries 36 and 41): the title, what a kit is, and a tile for each kit — its picture,
+// which the server gives from the kit's own file and which names the kit, the kit's name its text,
+// and what it is for, with no name over it —, the whole tile a link to the kit's page. The page
+// only shows the kits: it creates no course and chooses no kit, which the model chooses.
 import { useEffect, useState } from 'react';
 
 import './theme.css';
@@ -48,11 +48,10 @@ export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
                         {state.kits.map((kit) => (
                             <li key={kit.id}>
                                 <a className="kits-tile" href={kitPath(kit.id)}>
-                                    <div aria-hidden="true" className="kits-tile-art">
-                                        <img alt="" src={kitPicture(kit.id)} />
+                                    <div className="kits-tile-art">
+                                        <img alt={kit.name} src={kitPicture(kit.id)} />
                                     </div>
                                     <div className="kits-tile-text">
-                                        <h2 className="kits-tile-name">{kit.name}</h2>
                                         <div className="kits-tile-purpose">{kit.purpose}</div>
                                     </div>
                                 </a>

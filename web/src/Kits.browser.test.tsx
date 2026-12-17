@@ -39,7 +39,7 @@ const accentColour = 'rgb(242, 184, 102)';
 const tile: KitTile = {
     id: 'go',
     name: 'Go',
-    purpose: 'Курсы по Go: решения тьютор проверяет запуском, а не на глаз.',
+    purpose: 'Изучать Go: от синтаксиса до горутин, каналов и модели памяти — с тестами и детектором гонок.',
 };
 
 const kit: Kit = {
@@ -111,7 +111,7 @@ const frameDrawn = async () => {
 
 describe('Kits in the browser', () => {
     it('shows what a kit is and a tile for each kit, the whole tile a link to its page', async () => {
-        const other: KitTile = { id: 'rust-1', name: 'Rust', purpose: 'Курсы по Rust.' };
+        const other: KitTile = { id: 'rust-1', name: 'Rust', purpose: 'Изучать Rust.' };
         renderKits(async () => [tile, other]);
         expect(screen.getByRole('heading', { level: 1, name: 'Наборы' }).checkVisibility()).toBe(true);
         const line = screen.getByText(
@@ -123,25 +123,27 @@ describe('Kits in the browser', () => {
         const list = await screen.findByRole('list', { name: 'Наборы' });
         const tiles = within(list).getAllByRole('link');
         expect(tiles.map((each) => each.getAttribute('href'))).toEqual(['/kits/go', '/kits/rust-1']);
-        expect(tiles.map((each) => each.textContent)).toEqual([`Go${tile.purpose}`, 'RustКурсы по Rust.']);
-        expect(within(tiles[0] as HTMLElement).getByRole('heading', { level: 2, name: 'Go' })).toBeTruthy();
-        // Over the name, the kit's picture from the server, each kit its own; drawn, not read: the
-        // name says it.
+        // A tile says what the kit is for, and no name over it: its picture names the kit, and its
+        // text, the kit's name, is the name of the link with what the kit is for.
+        expect(tiles.map((each) => each.textContent)).toEqual([tile.purpose, 'Изучать Rust.']);
+        expect(tiles.map((each) => each.querySelector('h2'))).toEqual([null, null]);
+        expect(screen.getByRole('link', { name: `Go ${tile.purpose}` })).toBe(tiles[0]);
+        expect(screen.getByRole('link', { name: 'Rust Изучать Rust.' })).toBe(tiles[1]);
+        // Over what it is for, the kit's picture from the server, each kit its own.
         const pictures = tiles.map((each) => each.querySelector('img'));
         expect(pictures.map((each) => each?.getAttribute('src'))).toEqual([
             '/api/kits/go/picture',
             '/api/kits/rust-1/picture',
         ]);
-        expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['', '']);
-        expect(pictures[0]?.parentElement?.getAttribute('aria-hidden')).toBe('true');
+        expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['Go', 'Rust']);
         // The page only shows the kits: no button, and no link but the tiles in it.
         expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
         expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
     });
 
-    it('draws a tile as the board does: the picture in the middle of its field over the name, the purpose secondary', async () => {
+    it('draws a tile as the board does: the picture in the middle of its field over what the kit is for, secondary', async () => {
         renderKits();
-        const link = await screen.findByRole('link', { name: /Курсы по Go/ });
+        const link = await screen.findByRole('link', { name: /Изучать Go/ });
         const look = getComputedStyle(link);
         expect(look.backgroundColor).toBe(surfaceColour);
         expect(look.borderRadius).toBe('16px');

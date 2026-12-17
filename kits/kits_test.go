@@ -2,6 +2,9 @@ package kits_test
 
 import (
 	"bytes"
+	"encoding/xml"
+	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -348,6 +351,40 @@ func TestTheKitsAreSaidToTheTutorAndFoundByTheirIDs(t *testing.T) {
 	}
 	if _, ok := kits.Find(all, "none"); ok {
 		t.Error("a kit of no id is found")
+	}
+}
+
+// The tile of «Наборы» shows no name under its picture, which writes it (DECISIONS.md, entry 41):
+// the picture of a kit of this repository writes the kit's name in a text of its own, so that a
+// picture of no name, or of another, fails here. A rule of the repository's kits, not of the
+// contract, which reads a picture of any drawing.
+func TestThePictureOfAKitWritesItsName(t *testing.T) {
+	for _, kit := range kits.Builtin {
+		decoder := xml.NewDecoder(bytes.NewReader(kit.Picture))
+		var texts []string
+		inText := false
+		for {
+			token, err := decoder.Token()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				t.Fatalf("the picture of %s: %v", kit.ID, err)
+			}
+			switch token := token.(type) {
+			case xml.StartElement:
+				inText = token.Name.Local == "text"
+			case xml.EndElement:
+				inText = false
+			case xml.CharData:
+				if inText {
+					texts = append(texts, strings.TrimSpace(string(token)))
+				}
+			}
+		}
+		if !slices.Contains(texts, kit.Name) {
+			t.Errorf("the picture of %s writes %q, not its name %q", kit.ID, texts, kit.Name)
+		}
 	}
 }
 
