@@ -525,6 +525,33 @@ describe('Lesson in the browser', () => {
         ).toBe(turn);
     });
 
+    it('keeps the window still while the tutor writes in a long chat beside the lesson', async () => {
+        const s = await opened();
+        // In sight as the answer comes, so that the column follows its end.
+        const aside = await showChat();
+        // Taller than the column, so that the column scrolls in its own box.
+        const long = ['Длинный ответ.', ...Array.from({ length: 60 }, (_, i) => `Строка ${i + 1}.`)].join('\n\n');
+        await s.entries(
+            entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+            entry(12, 'call.message', { call: 11, text: long }, 'model'),
+            entry(13, 'call.ended', { call: 11, outcome: 'answered' }),
+        );
+        await within(aside).findByText('Длинный ответ.');
+        // The next call runs: the dots stand at the end of the column, their words for a screen
+        // reader beside them.
+        await s.entries(entry(14, 'call.started', { cause: 13, provider: 'openai' }));
+        const writing = await within(aside).findByRole('status');
+        const box = aside.querySelector('.chat-messages') as HTMLElement;
+        expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+        expect(box.contains(writing)).toBe(true);
+        // Nothing of the column reaches past the window's bottom edge: the window has nothing to scroll.
+        await vi.waitFor(() => expect(within(writing).getByText('Тьютор пишет…')).not.toBeNull());
+        const root = document.scrollingElement as HTMLElement;
+        expect(root.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+        // The column follows its end, the dots in sight.
+        await vi.waitFor(() => expect(box.scrollTop + box.clientHeight).toBeCloseTo(box.scrollHeight, 0));
+    });
+
     it('closes the actions of the tasks while a message of the chat is on its way', async () => {
         const send = vi.fn(() => new Promise<Entry>(() => {}));
         await opened({ send });
