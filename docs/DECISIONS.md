@@ -42,8 +42,10 @@ the teacher's prompt, which states facts, and lets the tutor write in the
 lesson's files. Entry 40, accepted on 2026-12-15, gives a lesson's tasks one at a
 time and checks each apart. Entry 41, accepted on 2026-12-16, makes a kit a
 folder `kits/<id>/` with an image wholly its own, which the model chooses
-in the goal, and decides the registry of kits. Still in question: entry 8,
-for the clone of a repository.
+in the goal, and decides the registry of kits. Entry 42, accepted on
+2026-12-17, writes the tokens of a call into the journal and shows those a
+lesson took in its top line. Still in question: entry 8, for the clone of a
+repository.
 
 ---
 
@@ -2349,7 +2351,9 @@ fills in the frame of the call that entry 27 sets.
     "detail"}` — the model and the engine's version once the provider said
     them; the outcome one of `answered`, `not-found`, `not-signed-in`,
     `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
-    `failed`; and, for one but `answered`, what the provider said.
+    `failed`; and, for one but `answered`, what the provider said. Since
+    entry 42, `usage` too: the tokens the call took, as the provider
+    reported them.
 
   A call of a tool will be `call.tool`, the model's, under the `seq` of its
   call, and its result and the answer to its widget will name its own
@@ -3915,7 +3919,9 @@ third: the text is Russian, code and JSON.
   the probe of a long course shows the tutor forgetting its older lessons.
 - **The size of a call in tokens**, as the provider counts them, in
   `call.ended`: not recorded; the probe of a long course measures the
-  context by a script over the journal.
+  context by a script over the journal. Decided since by entry 42, on
+  2026-12-17: `call.ended` holds the tokens of the call as the provider
+  reports them.
 - **Caching the prompt** in the adapter of Anthropic's messages: an API's
   loop sends the whole context on each of its turns (`run/DEBT.md`).
 - A way for the model to read what the journal holds and the workspace no
@@ -6852,3 +6858,102 @@ of the cache of one uid that this entry leaves unused: decided above, in
 the task of the old images, 2026-12-16. The images and the volume of a kit
 the binary no longer has, which no build of it removes: a row of the debt
 (`RUN.md`). A kit's own colours on its page (entry 36).
+
+## 42. The tokens of a call are in the journal, and the lesson shows those it took — Accepted
+
+Decided by the owner on 2026-12-17, by a remark on the live gradus: the
+learner sees nowhere what a lesson costs. Four places were drawn in Claude
+Artifacts on the lesson's screen; the owner chose the top line of the
+lesson, beside the menu of its areas, with what the number is made of
+under the pointer, and answered, in the planning of the task, what is
+counted, which calls are the lesson's, what is shown with no count, and
+that this entry is written. It amends entries 29 and 30, the data of
+`call.ended`, and decides what entry 33 left open on the size of a call.
+
+**Decision.**
+
+- **Each provider reports the tokens of a call**, as an event of its own,
+  `Usage`, of four counts: the input that no cache held, the input read
+  from the provider's cache, the input written to it, and the output, its
+  thinking among it. An API adapter gives one for each request of its loop,
+  from the response, even one whose stream is cut off: Anthropic's `usage`
+  of `message_start`, taken over by `message_delta`'s; the
+  OpenAI-compatible format's last chunk, which gradus asks for by
+  `stream_options.include_usage`, its input holding
+  `prompt_tokens_details.cached_tokens` — a server that refuses the field
+  is asked again without it, and from then on not asked. An engine gives
+  what it says at the call's end: Claude Code the tokens of each model in
+  its result, `modelUsage`, added up — it may call a model of its own
+  besides the one it names —, or its `usage` where a version gives no
+  such list; Codex the `usage` of `turn.completed`, its input holding the
+  cache read and written. A call an engine did not end — gradus stopped
+  it, or the engine fell — has no count. A provider that says nothing
+  gives nothing.
+- **The journal keeps them with the call**: `call.ended` gains `usage`,
+  `{"input", "output", "cache_read", "cache_write"}`, the events of the
+  call added up, however the call ended; with none reported there is no
+  field. The journal is only appended to (entry 37): no entry is written
+  for the tokens alone, and none is changed.
+- **The tokens of a lesson are a projection** of the journal, read with
+  the route: those of the call that opened the open lesson, and of every
+  call after it — the lesson is open as the journal ends, so it has been
+  since —, each by what called it: the learner's check, «Проверить»; the
+  learner's skip, «Пропустить»; and the chat, a message or the answer to a
+  widget. A call before the lesson is not the lesson's; one under way is
+  not counted until it ends.
+- **What is counted**: the input not read from the cache, the input
+  written to it and the output. The cache read, an order larger with
+  Claude Code, which reads its own prompt from it on every call, is shown
+  apart, not added.
+- **Where**: in the lesson's top line, before the menu of its areas, an
+  outlined pill as high as the menu's groups — a mark of a token, the
+  number short, in the language of the interface («8,7 тыс.», "8.7K"), and,
+  once the lesson has two calls counted, what the latest added («+3,1
+  тыс.»). Under the pointer, or with the focus, a tip under it: the call
+  that opened the lesson, the chat with the number of its answers, the
+  checks with theirs, the skips when there were any, and in all, each
+  exact; under them the cache read, «не в сумме», and how many calls the
+  provider reported no tokens of, when there were any.
+- **It grows with no reload**: the route is read again as each call ends,
+  as the stream of the course says it (entry 29), and brings the number.
+- **With no count**: while no call of the lesson was counted — a lesson
+  of an earlier gradus, a provider that reports none — there is no number;
+  with some counted, the number is theirs and the tip says how many calls
+  had no count.
+- **The mockup**: `Lesson.dc.html` and the seven boards of the IDE's
+  states draw the pill; `Lesson.dc.html` its tip under the pointer. The
+  tutor of the comparison of the screens reports the tokens of each of its
+  answers, so that gradus draws the number the boards do.
+
+**Why.**
+
+- The owner's remark: a learner who pays for the model by the token, or
+  by a share of a subscription, wants to see what a lesson costs, and
+  which part of it — the tutor's own words, the questions, the checks.
+- The journal is the source of truth (entry 28): the number of a lesson,
+  as any state, is rebuilt from it, and an earlier lesson's could be
+  rebuilt the same way.
+- Without the cache read the number is the work the call did; with it, a
+  call of Claude Code that says one word counts tens of thousands. Shown
+  apart, it lets the learner put the two together and find the provider's
+  count.
+
+**Rejected.**
+
+- **The line over the chat's field, beside the share of the
+  subscription**: one more line of small words where the learner writes;
+  the owner's choice.
+- **A card on the tab of the tasks**, with a bar of the calls: out of sight
+  while the chat or the IDE is in front.
+- **A mark under each turn of the tutor**: many numbers where one is asked
+  for, and none for the lesson.
+- **The cache read in the number**: the number would be ten times the work
+  of the call, and scare (the owner's choice).
+- **A dash for a lesson with no count**: it says nothing the absence does
+  not.
+- **An entry of its own for the tokens**: they are part of how the call
+  ended, and `call.ended` holds it.
+
+**Not done.** Money, prices and a forecast of what a lesson will cost; a
+limit that stops a lesson. The tokens of a closed lesson, of a whole
+course, or of a call under way.

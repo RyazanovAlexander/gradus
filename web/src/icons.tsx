@@ -164,6 +164,16 @@ export function PanelIcon() {
     );
 }
 
+/** A hexagon with a star in it, a token: the tokens the lesson took. */
+export function TokensIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-tokens" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M10 2.5 L16.5 6.25 V13.75 L10 17.5 L3.5 13.75 V6.25 Z" />
+            <path d="M10 6.5 V13.5 M7 8.25 L13 11.75 M13 8.25 L7 11.75" />
+        </svg>
+    );
+}
+
 /** A tick on amber: a step of the lesson's task that the tutor's verdict marks done. */
 export function StepDoneIcon() {
     return (

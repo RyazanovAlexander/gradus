@@ -68,6 +68,7 @@ func TestAnAnswerIsStreamedAndEnds(t *testing.T) {
 		provider.Quota{Status: "allowed", Windows: []provider.Window{
 			{Name: "seven_day", Used: 0.41, ResetsAt: time.Unix(1797166800, 0)},
 		}},
+		provider.Usage{Input: 2, Output: 6, CacheWrite: 619},
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Errorf("events\n%#v\nwant\n%#v", events, want)
@@ -450,5 +451,38 @@ func TestTheDefaults(t *testing.T) {
 	e := New(Config{})
 	if e.binary != "claude" || e.timeout != DefaultTimeout || e.maxTurns != DefaultMaxTurns || e.environ == nil || e.Name() != Name {
 		t.Errorf("defaults %+v", e)
+	}
+}
+
+func TestTheTokensOfTheCallAreThoseOfEachModelAdded(t *testing.T) {
+	answer := fixture(t, "answer.jsonl")
+	last := len(answer) - 1
+	result := answer[last]
+	cases := map[string]struct {
+		result string
+		want   []provider.Event
+	}{
+		"each model, the usage in all passed over": {
+			strings.Replace(result, `"usage":`, `"modelUsage":{"claude-opus-5-5":{"inputTokens":10,"outputTokens":20,"cacheReadInputTokens":3000,"cacheCreationInputTokens":400},`+
+				`"claude-haiku-5-5":{"inputTokens":1,"outputTokens":2,"cacheReadInputTokens":30,"cacheCreationInputTokens":4}},"usage":`, 1),
+			[]provider.Event{provider.Usage{Input: 11, Output: 22, CacheRead: 3030, CacheWrite: 404}},
+		},
+		"the usage in all": {result, []provider.Event{provider.Usage{Input: 2, Output: 6, CacheWrite: 619}}},
+		"none":             {strings.Replace(result, `"usage":`, `"no_usage":`, 1), nil},
+	}
+	for name, c := range cases {
+		events, s, stopped := run(append(slices.Clone(answer[:last]), c.result))
+		if stopped != nil || s.err != nil {
+			t.Fatalf("%s: stopped %v, error %v", name, stopped, s.err)
+		}
+		var got []provider.Event
+		for _, e := range events {
+			if _, ok := e.(provider.Usage); ok {
+				got = append(got, e)
+			}
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: usage %#v, want %#v", name, got, c.want)
+		}
 	}
 }

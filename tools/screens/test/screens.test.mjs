@@ -52,6 +52,7 @@ import {
     ANSWER_TO_SCALE,
     ANSWERS,
     answerTo,
+    CACHED,
     CHOSEN,
     DESIGN,
     DRAWN_KIT,
@@ -69,6 +70,7 @@ import {
     serveTutor,
     TOPICS,
     TURNS,
+    usageOf,
     VERDICT_WORDS,
 } from '../tutor.mjs';
 
@@ -490,6 +492,18 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
     }
 });
 
+test('a request takes more tokens the more messages it holds, and the more words and calls its turn has', () => {
+    const turn = { text: 'Раз два три.', calls: [{ name: 'run', input: {} }] };
+    const few = usageOf([{ role: 'user', content: 'a' }], turn);
+    assert.deepEqual(few, {
+        prompt_tokens: CACHED + 317,
+        completion_tokens: 60 + 27 + 45,
+        prompt_tokens_details: { cached_tokens: CACHED },
+    });
+    assert.equal(usageOf([{}, {}], turn).prompt_tokens, few.prompt_tokens + 17);
+    assert.equal(usageOf([{}], { text: '', calls: [] }).completion_tokens, 60);
+});
+
 test('pieces cut a text into its words, each with the spaces after it', () => {
     assert.deepEqual(pieces('Вот как  я\nпонял.'), ['Вот ', 'как  ', 'я\n', 'понял.']);
     assert.deepEqual(pieces(''), []);
@@ -501,8 +515,13 @@ test('pieces cut a text into its words, each with the spaces after it', () => {
 test("the tutor streams its words and calls of tools on the learner's turn as the OpenAI-compatible format does", async (t) => {
     const tutor = await serveTutor();
     t.after(() => tutor.close());
+    // A stream is asked for with its tokens, as gradus asks for it.
     const ask = (body, url = `${tutor.baseURL}/chat/completions`) =>
-        fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body.stream ? { ...body, stream_options: { include_usage: true } } : body),
+        });
     const user = (text) => ({ role: 'user', content: text });
     // The chunks of a stream, read to its end.
     const read = async (response) => {
@@ -512,7 +531,12 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         assert.ok(events.every((event) => event.startsWith('data: ')));
         const data = events.map((event) => event.slice('data: '.length));
         assert.equal(data.at(-1), '[DONE]');
-        const read = data.slice(0, -1).map((each) => JSON.parse(each));
+        // The tokens of the request come last, in a chunk of no choice, as they were asked for.
+        const { choices, usage } = JSON.parse(data.at(-2));
+        assert.deepEqual(choices, []);
+        assert.equal(usage.prompt_tokens_details.cached_tokens, CACHED);
+        assert.ok(usage.prompt_tokens > CACHED && usage.completion_tokens > 0);
+        const read = data.slice(0, -2).map((each) => JSON.parse(each));
         assert.ok(read.every((chunk) => chunk.model === MODEL && chunk.choices[0].index === 0));
         assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
         return read.map((chunk) => chunk.choices[0]);
@@ -582,6 +606,12 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
     assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`, { method: 'POST', body: '{' })).status, 400);
     assert.equal((await ask({}, `${tutor.baseURL}/models`)).status, 404);
+    // A stream not asked for with its tokens gives none.
+    const plain = await fetch(`${tutor.baseURL}/chat/completions`, {
+        method: 'POST',
+        body: JSON.stringify({ messages: [{ role: 'system', content: 'S' }, user('turn 0')], stream: true }),
+    });
+    assert.ok(!(await plain.text()).includes('"usage"'));
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
 });
 

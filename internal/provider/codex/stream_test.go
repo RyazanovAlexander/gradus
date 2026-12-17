@@ -61,7 +61,7 @@ func TestAnAnswerIsTheModelsMessage(t *testing.T) {
 	if stopped != nil || !s.ended || s.err != nil {
 		t.Fatalf("stopped %v, ended %v, error %v", stopped, s.ended, s.err)
 	}
-	if want := []provider.Event{started, provider.Message{Text: "Hello from the mock."}}; !reflect.DeepEqual(events, want) {
+	if want := []provider.Event{started, provider.Message{Text: "Hello from the mock."}, provider.Usage{Input: 1, Output: 1}}; !reflect.DeepEqual(events, want) {
 		t.Errorf("events %#v, want %#v", events, want)
 	}
 }
@@ -76,6 +76,7 @@ func TestACallOfAToolIsItsUseAndItsResult(t *testing.T) {
 		provider.ToolUse{ID: "item_0", Name: "ask_text", Input: json.RawMessage(`{"title":"What do you know about Go?"}`)},
 		provider.ToolResult{ID: "item_0", Text: "The field is shown to the learner. Their answer comes as a later turn of theirs."},
 		provider.Message{Text: "Hello from the mock."},
+		provider.Usage{Input: 2, Output: 2},
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Errorf("events %#v\nwant %#v", events, want)
@@ -84,7 +85,7 @@ func TestACallOfAToolIsItsUseAndItsResult(t *testing.T) {
 
 func TestARefusedInputIsAFailedResult(t *testing.T) {
 	events, _, _ := run(widgets, fixture(t, "refused.jsonl"))
-	if len(events) != 4 || events[2] != (provider.ToolResult{ID: "item_0", Text: `Nothing is shown: the input has no "subject".`, Failed: true}) {
+	if len(events) != 5 || events[2] != (provider.ToolResult{ID: "item_0", Text: `Nothing is shown: the input has no "subject".`, Failed: true}) {
 		t.Errorf("events %#v", events)
 	}
 }
@@ -128,7 +129,7 @@ func TestCodexsToolsOfResourcesAreAllowedAndNotGraduss(t *testing.T) {
 	if stopped != nil || s.err != nil {
 		t.Fatalf("stopped %v, error %v", stopped, s.err)
 	}
-	if want := []provider.Event{started, provider.Message{Text: "Hello from the mock."}}; !reflect.DeepEqual(events, want) {
+	if want := []provider.Event{started, provider.Message{Text: "Hello from the mock."}, provider.Usage{Input: 2, Output: 2}}; !reflect.DeepEqual(events, want) {
 		t.Errorf("events %#v", events)
 	}
 	if len(s.calls) != 2 {
@@ -328,6 +329,22 @@ func TestTheVersionIsHeldToTheOneProbed(t *testing.T) {
 	for _, v := range []string{LeastVersion, "0.174.1-alpha.1", "0.180.1", "1.0.0"} {
 		if err := checkVersion(v); err != nil {
 			t.Errorf("%s: %v", v, err)
+		}
+	}
+}
+
+func TestTheTokensOfATurnAreThoseCodexGives(t *testing.T) {
+	// Codex counts the input as OpenAI does, those read from the cache and those written to it among
+	// them; gradus keeps the input apart from both.
+	end := `{"type":"turn.completed","usage":{"input_tokens":12000,"cached_input_tokens":9000,"cache_write_input_tokens":500,"output_tokens":300,"reasoning_output_tokens":100}}`
+	events, _, _ := run(nil, []string{`{"type":"thread.started"}`, end})
+	if last := events[len(events)-1]; last != (provider.Usage{Input: 2500, Output: 300, CacheRead: 9000, CacheWrite: 500}) {
+		t.Errorf("usage %#v", last)
+	}
+	events, _, _ = run(nil, []string{`{"type":"thread.started"}`, `{"type":"turn.completed"}`})
+	for _, e := range events {
+		if _, ok := e.(provider.Usage); ok {
+			t.Errorf("a turn with no usage gave %#v", e)
 		}
 	}
 }

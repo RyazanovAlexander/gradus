@@ -418,6 +418,24 @@ export const MESSAGE = 'Пишу сервисы на Go, но детектор �
 /** The name of the model the tutor says it is. */
 export const MODEL = 'mockup';
 
+/**
+ * The tokens a request takes, as the stream's last chunk says them (DECISIONS.md, entry 42): the
+ * input, CACHED of it read from the cache, which grows with the messages, and the output, which grows
+ * with the words and the calls of the turn. gradus counts the input not read from the cache and the
+ * output; the header of the lesson's boards draws what they add up to.
+ */
+export function usageOf(messages, { text, calls }) {
+    const fresh = 300 + 17 * messages.length;
+    return {
+        prompt_tokens: CACHED + fresh,
+        completion_tokens: 60 + 9 * pieces(text).length + 45 * calls.length,
+        prompt_tokens_details: { cached_tokens: CACHED },
+    };
+}
+
+/** The tokens of each request read from the cache: the system prompt and the tools. */
+export const CACHED = 2400;
+
 /** The pieces an answer is streamed in: its words, each with the space after it. */
 export function pieces(text) {
     return text.match(/\S+\s*/g) ?? [];
@@ -525,6 +543,10 @@ export function createTutor() {
         // The ids of the calls are of the turn and of its step: a step after results is another message.
         for (const each of chunks(turn, `${turns}_${messages.length}`)) {
             send(each);
+        }
+        // The tokens of the request, in a chunk of no choice, as OpenAI gives them when asked.
+        if (body.stream_options?.include_usage === true) {
+            send({ model: MODEL, choices: [], usage: usageOf(messages, turn) });
         }
         send('[DONE]');
         response.end();

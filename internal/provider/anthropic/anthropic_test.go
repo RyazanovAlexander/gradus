@@ -87,6 +87,8 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 		provider.Started{Model: "claude-opus-5-5"},
 		provider.Delta{Text: "Привет"},
 		provider.Delta{Text: "! Зачем вам Go?"},
+		// The tokens of the turn: message_start's, its output taken over by message_delta's.
+		provider.Usage{Input: 52, Output: 24, CacheRead: 4000, CacheWrite: 300},
 		provider.Message{Text: "Привет! Зачем вам Go?"},
 	}
 	if !reflect.DeepEqual(events, want) {
@@ -118,7 +120,8 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 func TestALocalRuntimeIsCalledWithNoKey(t *testing.T) {
 	server, got := serve(t, http.StatusOK, fixture(t, "local.sse"))
 	events, err := call(t, New(Config{BaseURL: server.URL + "/", Model: "qwen3:8b"}))
-	want := []provider.Event{provider.Started{Model: "qwen3:8b"}, provider.Delta{Text: "Hi"}, provider.Message{Text: "Hi"}}
+	// A runtime may give the input only in message_delta.
+	want := []provider.Event{provider.Started{Model: "qwen3:8b"}, provider.Delta{Text: "Hi"}, provider.Usage{Input: 40, Output: 2}, provider.Message{Text: "Hi"}}
 	if err != nil || !reflect.DeepEqual(events, want) {
 		t.Errorf("events %#v, %v", events, err)
 	}
@@ -311,5 +314,17 @@ func TestAnErrorInTheStreamIsCut(t *testing.T) {
 	var failed *provider.FailedError
 	if !errors.As(err, &failed) || len(failed.Detail) > 1100 || !strings.HasSuffix(failed.Detail, "…") {
 		t.Errorf("a long error is %d bytes: %.60q", len(failed.Detail), failed.Detail)
+	}
+}
+
+func TestTheTokensOfAStreamCutOffAreGivenStill(t *testing.T) {
+	stream := "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"m\",\"usage\":{\"input_tokens\":40000,\"output_tokens\":1}}}\n\n"
+	server, _ := serve(t, http.StatusOK, stream)
+	events, err := call(t, New(Config{BaseURL: server.URL, Model: "m", Key: "k"}))
+	if err == nil {
+		t.Fatal("a stream cut off before its end answered")
+	}
+	if last := events[len(events)-1]; last != (provider.Usage{Input: 40000, Output: 1}) {
+		t.Errorf("the events end with %#v, want the tokens message_start gave", last)
 	}
 }

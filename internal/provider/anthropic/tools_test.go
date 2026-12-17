@@ -92,11 +92,14 @@ func TestTheModelCallsToolsAndIsGivenItsTurnBack(t *testing.T) {
 	want := []provider.Event{
 		provider.Started{Model: "claude-opus-5-5"},
 		provider.Delta{Text: "Оцените темы."},
+		// Each request of the call gives its own tokens.
+		provider.Usage{Input: 1200, Output: 90},
 		provider.Message{Text: "Оцените темы."},
 		provider.ToolUse{ID: "toolu_01Scale", Name: widget.Scale, Input: scale},
 		provider.ToolResult{ID: "toolu_01Scale", Text: "The scale is shown to the learner. Their answer comes as a later turn of theirs."},
 		provider.ToolUse{ID: "toolu_02Replies", Name: widget.Replies, Input: json.RawMessage(`{"replies": ["Начнём"]}`)},
 		provider.ToolResult{ID: "toolu_02Replies", Text: "The replies are shown over the learner's field."},
+		provider.Usage{Input: 1400, Output: 3},
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Errorf("events\n%#v\nwant\n%#v", events, want)

@@ -80,6 +80,8 @@ func TestTheModelCallsToolsAndIsGivenTheirResults(t *testing.T) {
 		provider.Started{Model: "gpt-5.1-2026-11-13"},
 		provider.Delta{Text: "Оцените"},
 		provider.Delta{Text: " темы."},
+		// Each request of the call gives its own tokens.
+		provider.Usage{Input: 900, Output: 60},
 		provider.Message{Text: "Оцените темы."},
 		provider.ToolUse{ID: "call_scale", Name: widget.Scale, Input: scale},
 		provider.ToolResult{ID: "call_scale", Text: "The scale is shown to the learner. Their answer comes as a later turn of theirs."},

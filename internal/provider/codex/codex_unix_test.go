@@ -131,7 +131,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 2 || events[0] != (provider.Started{Model: model, Version: "0.174.0"}) || events[1] != (provider.Message{Text: "Hello from the mock."}) {
+	if len(events) != 3 || events[0] != (provider.Started{Model: model, Version: "0.174.0"}) || events[1] != (provider.Message{Text: "Hello from the mock."}) {
 		t.Errorf("events %v", events)
 	}
 
@@ -185,7 +185,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 4 {
+	if len(events) != 5 {
 		t.Errorf("events %v", events)
 	}
 	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,default_tools_approval_mode="approve",tool_timeout_sec=300,` +
@@ -228,7 +228,7 @@ func TestTheEndOfTheTurnEndsTheCall(t *testing.T) {
 	binary, _ := stub(t, probed, signedIn, cat(t, "answer.jsonl")+"; sleep 30 & sleep 30")
 	began := time.Now()
 	events, err := call(newEngine(binary), context.Background(), request())
-	if err != nil || len(events) != 2 {
+	if err != nil || len(events) != 3 {
 		t.Errorf("events %v, error %v", events, err)
 	}
 	if took := time.Since(began); took > 3*time.Second {

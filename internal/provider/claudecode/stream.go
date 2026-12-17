@@ -72,9 +72,25 @@ type line struct {
 		} `json:"unifiedWindows"`
 	} `json:"rate_limit_info"`
 
-	// result
-	IsError bool   `json:"is_error"`
-	Result  string `json:"result"`
+	// result: the tokens of the whole call, by the model — Claude Code may call another than the
+	// one it names, for a task of its own —, or, from a version that gives no such list, in all.
+	IsError    bool                  `json:"is_error"`
+	Result     string                `json:"result"`
+	ModelUsage map[string]modelUsage `json:"modelUsage"`
+	Usage      *struct {
+		Input      int64 `json:"input_tokens"`
+		Output     int64 `json:"output_tokens"`
+		CacheRead  int64 `json:"cache_read_input_tokens"`
+		CacheWrite int64 `json:"cache_creation_input_tokens"`
+	} `json:"usage"`
+}
+
+// modelUsage is the tokens a model took in a call, as the result gives them.
+type modelUsage struct {
+	Input      int64 `json:"inputTokens"`
+	Output     int64 `json:"outputTokens"`
+	CacheRead  int64 `json:"cacheReadInputTokens"`
+	CacheWrite int64 `json:"cacheCreationInputTokens"`
 }
 
 type named struct {
@@ -261,9 +277,12 @@ func resultText(content json.RawMessage) string {
 	return strings.Join(parts, "\n")
 }
 
-// result is the end of the call, as Claude Code says it went.
+// result is the end of the call, as Claude Code says it went, and the tokens it took, if it says them.
 func (s *stream) result(l line) {
 	s.ended = true
+	if usage, ok := usageOf(l); ok {
+		s.emit(usage)
+	}
 	switch {
 	case l.Subtype == "error_max_turns":
 		s.fail(provider.ErrTurns)
@@ -397,4 +416,21 @@ func checkVersion(version string) error {
 // "2.1.331 (Claude Code)".
 func parseVersion(version string) ([]int, bool) {
 	return engine.ParseVersion(version)
+}
+
+// usageOf is the tokens of the call a result gives: those of each model it lists, added, or else
+// its usage in all; none if it gives neither.
+func usageOf(l line) (provider.Usage, bool) {
+	if len(l.ModelUsage) > 0 {
+		var all provider.Usage
+		for _, m := range l.ModelUsage {
+			all = all.Add(provider.Usage{Input: m.Input, Output: m.Output, CacheRead: m.CacheRead, CacheWrite: m.CacheWrite})
+		}
+		return all, true
+	}
+	if l.Usage != nil {
+		u := l.Usage
+		return provider.Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}, true
+	}
+	return provider.Usage{}, false
 }

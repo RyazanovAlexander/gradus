@@ -115,7 +115,9 @@ replies, sends the learner's messages and answers, confirms the course's goal
 and its finish, and hands a lesson in with «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
-finish its card; the lesson, in three areas a menu of icons opens: the
+finish its card; the lesson, in three areas a menu of icons opens, the
+tokens it took beside the menu, as the journal's ends of its calls hold
+them: the
 lesson's theory, or its page in a frame of that sandbox, which a card of the
 chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or

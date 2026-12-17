@@ -238,6 +238,9 @@ The agent loop is the only place where the model runs.
   hidden (entry 40) —, and under them, always
   in sight, «Проверить» and «Пропустить», which call the LLM — and the
   course's one chat from the lesson on, where a question is a message.
+  Beside the menu, the tokens the lesson took, and under the pointer what
+  they are made of: its opening, its chat, its checks and its skips, the
+  cache read apart (entry 42).
   Code of the tutor's text that names a file of the lesson, `NOTES.md`, is a
   link there, dotted at rest, which turns the main area to the IDE and shows
   the file in it, through a layer of gradus that does not name the IDE
@@ -323,7 +326,9 @@ The agent loop is the only place where the model runs.
   streams updates over SSE, renders the state files. A course's stream
   gives the entries of its journal, the call under way when the page came,
   the pieces of the message the model is writing and the share of the
-  subscription; one call runs in a course at a
+  subscription; a call's end holds the tokens it took, as the provider
+  reports them, and the route the tokens of the open lesson, a projection
+  of the journal (entry 42); one call runs in a course at a
   time, in gradus's own context, so a tab closed does not end it (entry 29
   of the decision log).
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"

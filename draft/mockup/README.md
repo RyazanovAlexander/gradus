@@ -538,7 +538,18 @@ the owner's remark of 2026-12-13 (entry 35, "Decided since by the owner, on
 «Страница» and «IDE», a group that chooses the main area — «Страница» since
 the owner's decision of 2026-12-14 (entry 35, "by the page of a lesson") —;
 «Задачи» and «Чат», a group that opens the panel on its tab; and the switch of
-the panel, alone. A pressed icon is light. The screen is held to the window,
+the panel, alone. A pressed icon is light. Before the menu, since the owner's
+choice of 2026-12-17 (entry 42), **the tokens the lesson took**: an outlined
+pill as high as the menu's groups, a token's mark in amber, «8,7 тыс.» and,
+in secondary text, «+3,1 тыс.», what the latest call added. Under the
+pointer, or with the focus, the pill is filled and its tip opens under it,
+its right edge at the pill's, a panel as the menu of a course is: «Открытие
+урока» 2 721, «Чат, 1 ответ» 3 137, «Проверки, 1» 2 811, «Всего» 8 669 over
+a line, and under them «Из кэша прочитано 14 400, не в сумме». The board's
+script keeps whether the tip is open; the boards of the IDE's states draw
+the pill alone. The numbers are those the tutor of the comparison of the
+screens reports for the lesson's opening, its first check and the
+question. The screen is held to the window,
 1440 × 944, and is in **three areas**:
 
 - **the main area**: the IDE — code-server's workbench, or a state of the

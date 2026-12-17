@@ -182,6 +182,12 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 	}
 	defer func() { _ = resp.Body.Close() }()
 	s := &stream{emit: emit, model: a.Model, key: a.Key, at: map[int]*part{}}
+	// The tokens an event gave are given however the stream ends: the provider counted them.
+	defer func() {
+		if s.counted {
+			emit(s.usage)
+		}
+	}()
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true
@@ -212,13 +218,15 @@ var errDone = errors.New("the stream is done")
 
 // event is an event of the stream, as far as gradus reads it: its type; the model that answers,
 // in message_start; the block that starts, in content_block_start; a piece of a block, in
-// content_block_delta; why it ended, in message_delta.
+// content_block_delta; why it ended, in message_delta; and the tokens of the turn, in both.
 type event struct {
 	Type    string `json:"type"`
 	Message struct {
 		Model string `json:"model"`
+		Usage *usage `json:"usage"`
 	} `json:"message"`
-	Index        int `json:"index"`
+	Usage        *usage `json:"usage"`
+	Index        int    `json:"index"`
 	ContentBlock struct {
 		Type      string          `json:"type"`
 		Text      string          `json:"text"`
@@ -237,6 +245,31 @@ type event struct {
 		PartialJSON string `json:"partial_json"`
 		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
+}
+
+// usage is the tokens of a turn as an event gives them: message_start the input and the output so
+// far, message_delta the output in all and, from a runtime or a later version, the rest too. A
+// field an event does not give is nil, and leaves what an earlier one gave.
+type usage struct {
+	Input      *int64 `json:"input_tokens"`
+	Output     *int64 `json:"output_tokens"`
+	CacheRead  *int64 `json:"cache_read_input_tokens"`
+	CacheWrite *int64 `json:"cache_creation_input_tokens"`
+}
+
+// count takes the fields of the tokens the event gives over those given before.
+func (s *stream) count(u *usage) {
+	if u == nil {
+		return
+	}
+	s.counted = true
+	for _, f := range []struct{ to, from *int64 }{
+		{&s.usage.Input, u.Input}, {&s.usage.Output, u.Output}, {&s.usage.CacheRead, u.CacheRead}, {&s.usage.CacheWrite, u.CacheWrite},
+	} {
+		if f.from != nil {
+			*f.to = *f.from
+		}
+	}
 }
 
 // read is the events gradus reads; it passes over the others.
@@ -265,6 +298,9 @@ type stream struct {
 	at      map[int]*part
 	reason  string
 	done    bool
+	// usage is the tokens of the turn so far, and counted says that an event gave them.
+	usage   provider.Usage
+	counted bool
 }
 
 // take is an event of the stream, by the name its "event" line gives it, or by its type if it
@@ -296,6 +332,7 @@ func (s *stream) take(name, data string) error {
 		if e.Message.Model != "" {
 			s.model = e.Message.Model
 		}
+		s.count(e.Message.Usage)
 		s.start()
 	case "content_block_start":
 		s.open(e)
@@ -305,6 +342,7 @@ func (s *stream) take(name, data string) error {
 		if e.Delta.StopReason != "" {
 			s.reason = e.Delta.StopReason
 		}
+		s.count(e.Usage)
 	case "message_stop":
 		return errDone
 	}

@@ -240,7 +240,8 @@ export type RouteNode = {
  * node, the line that names its task, its folder in the workspace, its theory and task, the steps
  * of its task if it has them — its tasks, given one at a time (entry 40) —, the whole path of its
  * folder on the learner's machine, a mark for each task, done by a verdict and skipped, its current
- * task by its number from 1, and its pages, in their order.
+ * task by its number from 1, its pages, in their order, and the tokens it took so far (entry 42), none
+ * from a server that gives none.
  */
 export type OpenLesson = {
     seq: number;
@@ -255,6 +256,25 @@ export type OpenLesson = {
     skipped?: boolean[];
     step?: number;
     pages?: LessonPage[];
+    tokens?: LessonTokens;
+};
+
+/** The calls of a kind a lesson took whose tokens the provider reported, and their tokens added up. */
+export type TokensPart = { calls: number; tokens: number };
+
+/**
+ * The tokens the open lesson took (DECISIONS.md, entry 42): the call that opened it, the calls of its
+ * chat, of its checks and of its skips; the tokens read from the cache, which none of them counts;
+ * those of the latest call counted; and how many calls ended with no tokens reported.
+ */
+export type LessonTokens = {
+    opening: TokensPart;
+    chat: TokensPart;
+    checks: TokensPart;
+    skips: TokensPart;
+    cache_read: number;
+    last: number;
+    unknown: number;
 };
 
 /**

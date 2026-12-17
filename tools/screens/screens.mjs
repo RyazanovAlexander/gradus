@@ -768,7 +768,8 @@ const lessonPage = async (browser, url) => {
  * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
  * iframe is the board's drawing of code-server's workbench, which the docker of the comparison
  * gives through gradus's bridge in place of the live IDE (workbench). Its states are those of the
- * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the lesson's
+ * menu of icons: the IDE and the tasks, as the page opens; the tip of the lesson's tokens, beside the
+ * menu, under the pointer; the chat; the lesson's text; the lesson's
  * page, which the tutor showed with its answer, the board's own drawing of it in gradus's frame
  * (tutor.mjs, PAGE); the panel hidden.
  *
@@ -830,6 +831,16 @@ export const LESSON = {
     ],
     states: [
         { name: 'the lesson', act: async () => {} },
+        {
+            // The tokens the lesson took, under the pointer: what the number is made of (DECISIONS.md,
+            // entry 42). The tutor of the comparison reports the tokens of each request (tutor.mjs).
+            name: 'the tip of the lesson’s tokens',
+            act: async (page) => {
+                await page.getByRole('button', { name: /^Токены урока/ }).hover();
+                await page.getByRole('tooltip').waitFor();
+            },
+            redraws: true,
+        },
         {
             name: 'the chat',
             act: async (page) => {

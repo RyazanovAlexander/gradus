@@ -1,7 +1,7 @@
 // The lesson's screen, as the interface mockup draws it in draft/mockup/Lesson.dc.html and the boards
 // of its states (DECISIONS.md, entry 35, the lesson in three areas the owner decided on 2026-12-13):
 // the top line — the way back to the course's page, the course's name, the title of the lesson's
-// node and the menu of the screen, icons with no words —; the main area, which is the lesson — its
+// node, the tokens the lesson took (Tokens.tsx) and the menu of the screen, icons with no words —; the main area, which is the lesson — its
 // theory, drawn by its Markdown, and the tutor's words that opened it —, or the lesson's page, the
 // tutor's own HTML in a frame of gradus's sandbox (DECISIONS.md, entry 24, "the page of a lesson"),
 // or the IDE, code-server of the course's container, or the card of its state in its place
@@ -72,6 +72,7 @@ import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
 import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
+import { LessonTokens } from './Tokens';
 import { WaitingLesson } from './Waiting';
 
 /** What the main area shows: the lesson's theory, its page, or the IDE. */
@@ -418,6 +419,7 @@ export function Lesson({
                     {node !== null && <div className="lesson-course">{name}</div>}
                     <h1 className="lesson-title">{node ?? name}</h1>
                 </div>
+                {lesson?.tokens !== undefined && <LessonTokens tokens={lesson.tokens} />}
                 <nav className="lesson-menu" aria-label={t.lesson.areas}>
                     <div className="lesson-menu-group">
                         <MenuButton

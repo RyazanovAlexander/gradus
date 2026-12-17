@@ -95,7 +95,8 @@ func (r Request) Check() error {
 	return nil
 }
 
-// Event is what a call gives while it runs: Started, Delta, Message, ToolUse, ToolResult or Quota.
+// Event is what a call gives while it runs: Started, Delta, Message, ToolUse, ToolResult, Quota or
+// Usage.
 type Event interface {
 	event()
 }
@@ -161,12 +162,37 @@ type Window struct {
 	ResetsAt time.Time
 }
 
+// Usage is the tokens a part of the call took, as the provider reports them (DECISIONS.md, entry
+// 42): Input, those of the context the model read that no cache held; CacheRead, those it read from
+// the provider's cache; CacheWrite, those it put into the cache; and Output, those the model wrote,
+// its thinking among them. A call may give several, one for each request of an API or each turn of
+// an engine: they add up. A provider that reports none gives none.
+type Usage struct {
+	Input      int64 `json:"input"`
+	Output     int64 `json:"output"`
+	CacheRead  int64 `json:"cache_read"`
+	CacheWrite int64 `json:"cache_write"`
+}
+
+// Add is the two usages together.
+func (u Usage) Add(v Usage) Usage {
+	return Usage{Input: u.Input + v.Input, Output: u.Output + v.Output, CacheRead: u.CacheRead + v.CacheRead, CacheWrite: u.CacheWrite + v.CacheWrite}
+}
+
+// Counted is the tokens the learner is shown: the input, the cache written and the output; the
+// cache read, an order larger on an engine that reads its own prompt from it, is shown apart
+// (entry 42).
+func (u Usage) Counted() int64 {
+	return u.Input + u.CacheWrite + u.Output
+}
+
 func (Started) event()    {}
 func (Delta) event()      {}
 func (Message) event()    {}
 func (ToolUse) event()    {}
 func (ToolResult) event() {}
 func (Quota) event()      {}
+func (Usage) event()      {}
 
 // The errors a call ends with, besides those below with details and ctx's own.
 var (

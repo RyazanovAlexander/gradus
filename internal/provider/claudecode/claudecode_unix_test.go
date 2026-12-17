@@ -112,7 +112,7 @@ func TestACallRunsClaudeCodeLockedInAFolderOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 4 || events[1] != (provider.Delta{Text: "Привет!"}) {
+	if len(events) != 5 || events[1] != (provider.Delta{Text: "Привет!"}) {
 		t.Errorf("events %v", events)
 	}
 
@@ -154,7 +154,7 @@ func TestTheResultEndsTheCall(t *testing.T) {
 	binary, _ := stub(t, "exit 1", catFixture(t, "answer.jsonl")+"; sleep 30 & sleep 30")
 	began := time.Now()
 	events, err := call(newEngine(binary), context.Background())
-	if err != nil || len(events) != 4 {
+	if err != nil || len(events) != 5 {
 		t.Errorf("events %v, error %v", events, err)
 	}
 	if took := time.Since(began); took > 3*time.Second {

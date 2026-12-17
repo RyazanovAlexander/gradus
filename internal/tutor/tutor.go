@@ -62,13 +62,16 @@ type CallMessage struct {
 }
 
 // CallEnded is the data of TypeCallEnded: the call's seq, the model and the version of the engine
-// if the provider said them, the outcome, and for one but OutcomeAnswered what the provider said.
+// if the provider said them, the outcome, for one but OutcomeAnswered what the provider said, and
+// the tokens the call took, if the provider reported them (DECISIONS.md, entry 42): what it
+// reported, added up, however the call ended.
 type CallEnded struct {
-	Call    int64   `json:"call"`
-	Model   string  `json:"model,omitempty"`
-	Version string  `json:"version,omitempty"`
-	Outcome Outcome `json:"outcome"`
-	Detail  string  `json:"detail,omitempty"`
+	Call    int64           `json:"call"`
+	Model   string          `json:"model,omitempty"`
+	Version string          `json:"version,omitempty"`
+	Outcome Outcome         `json:"outcome"`
+	Detail  string          `json:"detail,omitempty"`
+	Usage   *provider.Usage `json:"usage,omitempty"`
 }
 
 // The errors of Create, Send and Watch, besides those of course.Store.
@@ -531,6 +534,8 @@ type running struct {
 	// tools are the seqs of the call's calls of tools by the ids the provider gave them, until
 	// their results are written.
 	tools map[string]int64
+	// usage is the tokens the provider reported so far, added up; nil while it has reported none.
+	usage *provider.Usage
 }
 
 func (c *running) do() error {
@@ -618,6 +623,12 @@ func (c *running) take(event provider.Event) {
 		}
 	case provider.Quota:
 		t.share(e)
+	case provider.Usage:
+		all := e
+		if c.usage != nil {
+			all = c.usage.Add(e)
+		}
+		c.usage = &all
 	}
 }
 
@@ -655,7 +666,7 @@ func (c *running) end(err error) {
 		return
 	}
 	outcome := outcomeOf(t.ctx, err)
-	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome}
+	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome, Usage: c.usage}
 	if outcome != OutcomeAnswered {
 		ended.Detail = err.Error()
 		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice())

@@ -12,6 +12,7 @@ import {
     type Course,
     CourseNotFound,
     type Entry,
+    type LessonTokens,
     NotShown,
     type OpenLesson,
     type Route,
@@ -1414,5 +1415,114 @@ describe('Lesson and the deletion of the course', () => {
         expect(leave).not.toHaveBeenCalled();
         await s.give({ kind: 'deleted' });
         expect(leave).toHaveBeenCalledWith('/courses');
+    });
+});
+
+describe('Lesson in the browser, the tokens of the lesson', () => {
+    const part = (calls: number, tokens: number) => ({ calls, tokens });
+    const none = {
+        opening: part(0, 0),
+        chat: part(0, 0),
+        checks: part(0, 0),
+        skips: part(0, 0),
+        cache_read: 0,
+        last: 0,
+        unknown: 0,
+    };
+    const opened6840 = { ...none, opening: part(1, 6840), cache_read: 50000, last: 6840 };
+    const withTokens = (tokens: LessonTokens): Route => ({ ...withLesson, lesson: { ...lesson, tokens } });
+    const count = () => screen.getByRole('button', { name: /^Токены урока/ });
+
+    it('shows the tokens the lesson took beside the menu, and grows them as each call ends', async () => {
+        let route = withTokens(opened6840);
+        const s = await opened({ readRoute: async () => route });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toBe('Токены урока: 6\u00a0840'));
+        // Short, in the language of the interface; the latest call's part shows once there are two.
+        expect(count().textContent).toBe('6,8\u00a0тыс.');
+        // Before the menu of the areas, in the top line.
+        const head = screen.getByRole('banner');
+        const menu = within(head).getByRole('navigation', { name: 'Области урока' });
+        expect(count().compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // A part of no call is named with no count, and has a dash.
+        const tip = document.getElementById(count().getAttribute('aria-describedby') ?? '');
+        expect([...(tip?.children ?? [])].slice(2, 6).map((cell) => cell.textContent)).toEqual([
+            'Чат',
+            '—',
+            'Проверки',
+            '—',
+        ]);
+
+        route = withTokens({ ...opened6840, checks: part(1, 9405), cache_read: 120000, last: 9405 });
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8, step: 0, files: [] }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.message', { call: 12, text: 'Верно.' }, 'model'),
+            entry(14, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toBe('Токены урока: 16\u00a0245'));
+        expect(count().textContent).toBe('16,2\u00a0тыс.+9,4\u00a0тыс.');
+    });
+
+    it('says under the pointer what the number is made of, and the cache apart', async () => {
+        const tokens = {
+            opening: part(1, 6840),
+            chat: part(4, 12105),
+            checks: part(3, 29269),
+            skips: part(1, 730),
+            cache_read: 180000,
+            last: 730,
+            unknown: 2,
+        };
+        await opened({ readRoute: async () => withTokens(tokens) });
+        const tip = await vi.waitFor(() => {
+            const id = count().getAttribute('aria-describedby');
+            const found = id === null ? null : document.getElementById(id);
+            expect(found).not.toBeNull();
+            return found as HTMLElement;
+        });
+        expect(tip.hidden).toBe(true);
+        await userEvent.hover(count());
+        expect(tip.hidden).toBe(false);
+        expect(tip.getAttribute('role')).toBe('tooltip');
+        const rows = [...tip.children].map((cell) => cell.textContent);
+        expect(rows).toEqual([
+            'Открытие урока',
+            '6\u00a0840',
+            'Чат, 4 ответа',
+            '12\u00a0105',
+            'Проверки, 3',
+            '29\u00a0269',
+            'Пропуски, 1',
+            '730',
+            'Всего',
+            '48\u00a0944',
+            'Из кэша прочитано 180\u00a0000, не в сумме',
+            'Без счёта: 2 вызова',
+        ]);
+        await userEvent.unhover(count());
+        expect(tip.hidden).toBe(true);
+        // The focus shows it too, and Escape hides it.
+        count().focus();
+        await vi.waitFor(() => expect(tip.hidden).toBe(false));
+        await userEvent.keyboard('{Escape}');
+        expect(tip.hidden).toBe(true);
+        count().blur();
+        // A tap, or a click, shows it and leaves it shown: the pointer comes, then the focus.
+        await userEvent.click(count());
+        expect(tip.hidden).toBe(false);
+    });
+
+    it('shows no number while no call of the lesson was counted', async () => {
+        await opened({ readRoute: async () => withTokens({ ...none, unknown: 3 }) });
+        await screen.findByRole('region', { name: 'IDE урока' });
+        expect(screen.queryByRole('button', { name: /^Токены урока/ })).toBeNull();
+    });
+
+    it('draws the number in English as English writes it', async () => {
+        inEnglish();
+        await opened({ readRoute: async () => withTokens({ ...opened6840, chat: part(1, 1100), last: 1100 }) });
+        const english = await screen.findByRole('button', { name: /^The lesson’s tokens/ });
+        expect(english.getAttribute('aria-label')).toBe('The lesson’s tokens: 7,940');
+        expect(english.textContent).toBe('7.9K+1.1K');
     });
 });
