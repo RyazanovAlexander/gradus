@@ -618,6 +618,11 @@ export function turnsOf(state: Conversation): number {
     return state.items.filter((item) => item.kind === 'turn').length;
 }
 
+/** The seq of the turn of the tutor after the first n, which turnsOf counts; null if there is none. */
+export function turnAfter(state: Conversation, n: number): number | null {
+    return state.items.filter((item) => item.kind === 'turn').at(n)?.seq ?? null;
+}
+
 /**
  * The course's name that its goal gives (DECISIONS.md, entry 28): the subject of the draft confirmed
  * last or, while none is, of the latest draft; null before the first draft.

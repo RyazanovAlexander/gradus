@@ -472,6 +472,59 @@ describe('Lesson in the browser', () => {
         expect(screen.queryByRole('button', { name: /новых ответов/ })).toBeNull();
     });
 
+    it('marks where the turns that came while the chat was out of sight begin, until it is out of sight again', async () => {
+        const s = await opened();
+        // Taller than the column, so that the column scrolls to the mark.
+        const long = ['И ещё одно.', ...Array.from({ length: 40 }, (_, i) => `Строка ${i + 1}.`)].join('\n\n');
+        // A turn of the tutor's own, after the one that opened the lesson, while the tasks are in sight.
+        await s.entries(
+            entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+            entry(12, 'call.message', { call: 11, text: long }, 'model'),
+            entry(13, 'call.ended', { call: 11, outcome: 'answered' }),
+        );
+        await screen.findByRole('button', { name: 'Чат, новых ответов: 1' });
+        const aside = await showChat();
+        const mark = aside.querySelector('.chat-new') as HTMLElement;
+        expect(mark.textContent).toBe('Новое');
+        // Brought to the top of the column's own box, where the learner reads on from; the window stays.
+        const box = aside.querySelector('.chat-messages') as HTMLElement;
+        await vi.waitFor(() =>
+            expect(mark.getBoundingClientRect().top).toBeCloseTo(box.getBoundingClientRect().top, 0),
+        );
+        expect(window.scrollY).toBe(0);
+        const turn = within(aside).getByText('И ещё одно.').closest('.chat-turn') as HTMLElement;
+        expect(mark.nextElementSibling).toBe(turn);
+        expect(mark.previousElementSibling?.textContent).toContain('Добавил в маршрут узел');
+        // The mark parts the two turns in place of the line.
+        expect(getComputedStyle(turn).borderTopStyle).toBe('none');
+        expect([getComputedStyle(mark).color, getComputedStyle(mark, '::before').borderTopColor]).toEqual([
+            'rgb(242, 184, 102)',
+            'rgb(242, 184, 102)',
+        ]);
+        // A turn that comes while the chat is in sight is seen as it comes: the mark stays where it was.
+        await s.entries(
+            entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+            entry(15, 'call.message', { call: 14, text: 'И последнее.' }, 'model'),
+            entry(16, 'call.ended', { call: 14, outcome: 'answered' }),
+        );
+        await within(aside).findByText('И последнее.');
+        expect(aside.querySelectorAll('.chat-new')).toHaveLength(1);
+        expect(aside.querySelector('.chat-new')?.nextElementSibling).toBe(turn);
+        // Out of sight and back with nothing new: no mark.
+        within(panel() as HTMLElement)
+            .getByRole('tab', { name: /Задачи/ })
+            .click();
+        await vi.waitFor(() => expect(chat()).toBeNull());
+        await showChat();
+        expect(document.querySelector('.chat-new')).toBeNull();
+        // The turn is the element it was, with the mark or without it: nothing in it is drawn anew.
+        expect(
+            within(chat() as HTMLElement)
+                .getByText('И ещё одно.')
+                .closest('.chat-turn'),
+        ).toBe(turn);
+    });
+
     it('closes the actions of the tasks while a message of the chat is on its way', async () => {
         const send = vi.fn(() => new Promise<Entry>(() => {}));
         await opened({ send });

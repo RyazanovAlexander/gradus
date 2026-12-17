@@ -220,6 +220,34 @@ describe('Chat in the browser', () => {
         expect(s.watch).toHaveBeenCalledWith(course.id, expect.any(Function));
     });
 
+    it('parts two turns of the tutor with no message of the learner between them by a line', async () => {
+        const s = await opened();
+        await s.entries(
+            ...answered,
+            entry(5, 'lesson.asked', {}, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            entry(7, 'call.message', { call: 6, text: 'Урок открыт.' }, 'model'),
+            entry(8, 'call.ended', { call: 6, model: 'm', outcome: 'answered' }),
+            entry(9, 'message.sent', { text: 'Почему так?' }, 'learner'),
+            entry(10, 'call.started', { cause: 9, provider: 'openai' }),
+            entry(11, 'call.message', { call: 10, text: 'Потому что.' }, 'model'),
+            entry(12, 'call.ended', { call: 10, model: 'm', outcome: 'answered' }),
+        );
+        await s.give({ kind: 'call', call: 0 });
+        const turnOf = (text: string) => screen.getByText(text).closest('.chat-turn') as HTMLElement;
+        const line = (text: string) => {
+            const look = getComputedStyle(turnOf(text));
+            return [look.borderTopWidth, look.borderTopStyle, look.borderTopColor, look.paddingTop];
+        };
+        // After the learner's request and after their question: no line.
+        expect(line(first)).toEqual(['0px', 'none', 'rgb(236, 238, 241)', '0px']);
+        expect(line('Потому что.')).toEqual(['0px', 'none', 'rgb(236, 238, 241)', '0px']);
+        // After the tutor's own turn, the lesson asked for being no message: a line of the borders.
+        expect(line('Урок открыт.')).toEqual(['1px', 'solid', 'rgb(47, 53, 62)', '24px']);
+        // Nothing marks what is new on the chat's own page.
+        expect(document.querySelector('.chat-new')).toBeNull();
+    });
+
     it('draws the tutor’s text by its Markdown, its HTML as text, and the learner’s as text', async () => {
         const s = await opened();
         const text = 'Начните с **list**: `go tool pprof`.\n\n- один\n- два\n\n<b>вторая</b> строка';

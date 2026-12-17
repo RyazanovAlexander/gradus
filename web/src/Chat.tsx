@@ -340,7 +340,9 @@ export function Chat({
  * an entry of the learner's written beside the column — a solution handed in from there —, 0 while
  * it is on its way, which keeps the field closed as the column's own do. `onWaiting` is told whether
  * a turn of the learner's is on its way, so that what stands beside the column closes as its own
- * cards do.
+ * cards do. `fresh` are the seqs of the first and of the last of the tutor's turns that came while the
+ * column was out of sight, before the first of which that draws something a line says where they
+ * begin; null, none.
  */
 export function ChatColumn({
     id,
@@ -361,6 +363,7 @@ export function ChatColumn({
     waitsFor = null,
     onWaiting,
     showPage,
+    fresh = null,
     readKits = listKits,
     children,
 }: {
@@ -382,6 +385,7 @@ export function ChatColumn({
     waitsFor?: number | null;
     onWaiting?: (waiting: boolean) => void;
     showPage?: (seq: number) => void;
+    fresh?: { from: number; to: number } | null;
     readKits?: ReadKits;
     children?: ReactNode;
 }) {
@@ -514,6 +518,8 @@ export function ChatColumn({
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        // The learner's own message and what answers it are followed, wherever they had scrolled to.
+        following.current = true;
         void post(message, true);
     };
 
@@ -606,28 +612,62 @@ export function ChatColumn({
         );
     };
 
+    // The mark of what is new is brought to the top of the column as it appears, so that the learner
+    // reads on from where the new turns begin, not from the end: the column's own box beside the
+    // lesson, the one place that marks what is new, and nothing else.
+    const mark = useRef<HTMLParagraphElement>(null);
+    const freshFrom = fresh?.from ?? null;
+    const freshTo = fresh?.to ?? null;
+    useEffect(() => {
+        const line = mark.current;
+        const box = list.current;
+        if (freshFrom !== null && freshTo !== null && line !== null && box !== null) {
+            box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        }
+    }, [freshFrom, freshTo]);
+
+    const draw = (item: Item) => {
+        switch (item.kind) {
+            case 'learner':
+                return (
+                    <div key={item.seq} className="chat-learner">
+                        {item.text}
+                    </div>
+                );
+            case 'turn':
+                return turn(item);
+            case 'outcome':
+                return (
+                    <div key={item.seq} className="chat-outcome">
+                        <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
+                        {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
+                    </div>
+                );
+        }
+        return null;
+    };
+    // The line of what is new stands before the first of the fresh turns that draws something, a
+    // sibling of its own, so that the turn stays the element it was with or without it; with none
+    // drawn, there is no line.
+    let marked = fresh === null;
     const items = (
         <>
             {children}
-            {conversation.items.slice(from).map((item) => {
-                switch (item.kind) {
-                    case 'learner':
-                        return (
-                            <div key={item.seq} className="chat-learner">
-                                {item.text}
-                            </div>
-                        );
-                    case 'turn':
-                        return turn(item);
-                    case 'outcome':
-                        return (
-                            <div key={item.seq} className="chat-outcome">
-                                <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
-                                {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
-                            </div>
-                        );
+            {conversation.items.slice(from).flatMap((item) => {
+                const drawn = draw(item);
+                if (drawn === null) {
+                    return [];
                 }
-                return null;
+                if (marked || fresh === null || item.kind !== 'turn' || item.seq < fresh.from || item.seq > fresh.to) {
+                    return [drawn];
+                }
+                marked = true;
+                return [
+                    <p key="fresh" ref={mark} className="chat-new">
+                        {t.chat.fresh}
+                    </p>,
+                    drawn,
+                ];
             })}
             {writing !== null && writingAlone ? (
                 <div className="chat-turn">

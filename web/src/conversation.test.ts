@@ -27,6 +27,8 @@ import {
     readRun,
     reduce,
     runsOf,
+    turnAfter,
+    turnsOf,
     verdictFolder,
     verdictTask,
 } from './conversation';
@@ -565,6 +567,19 @@ describe('the lessons', () => {
         expect(fromLesson(asked, null)).toBe(asked.items.length);
         expect(fromLesson(run(answered), null)).toBe(0);
         expect(fromLesson(run(answered), 3)).toBe(0);
+    });
+
+    it('count the tutor’s turns, and give the one after the first n', () => {
+        const state = run([
+            ...answered,
+            entry(5, 'message.sent', { text: 'Почему?' }, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            entry(7, 'call.message', { call: 6, text: 'Потому что.' }, 'model'),
+            entry(8, 'call.ended', { call: 6, model: 'm', outcome: 'answered' }),
+        ]);
+        expect(turnsOf(state)).toBe(2);
+        // The learner’s message between them is no turn of the tutor.
+        expect([turnAfter(state, 0), turnAfter(state, 1), turnAfter(state, 2)]).toEqual([3, 7, null]);
     });
 });
 

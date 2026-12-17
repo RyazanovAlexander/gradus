@@ -377,6 +377,22 @@ radius and ground, a block of code with a `<span>` of each token's colour
 and no icon, which a block at rest does not show. The boards of the lesson draw
 it: their theory holds a block of Go and a block of the shell.
 
+Since 2026-12-17, by the owner's remark on a lesson's chat, two turns of
+the tutor with no message of the learner between them — the words that
+opened a lesson and the verdict of «Проверить» after them — are parted by
+a line of the colour of the borders, the second turn as far under it as
+the items of the column are apart: 14 pixels beside the lesson, 24 on the
+chat's page. The boards of the lesson draw it between the words on the
+node «sync.Cond» and the first check. On the chat's page gradus parts the
+scale and the tutor's answer to it, which the board leaves out and the
+comparison of the screens lays over it: the line makes the conversation
+taller, and the board's `$preview`, the window of the comparison, grows by
+it, from 1440 × 1382 to 1440 × 1407. In the chat beside the lesson, once
+it is in sight again, a line «Новое» in amber stands before the first turn
+that came while it was out of sight — those its icon counted —, the
+column scrolled to bring it to its top, and goes when the chat is out of
+sight; no board draws it.
+
 ### The course's page — `CourseHome.dc.html`
 
 - The link «Мои курсы», the course's name and its goal.

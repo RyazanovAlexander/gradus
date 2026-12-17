@@ -220,7 +220,7 @@ async function converse(page, url) {
 export const CHAT = {
     name: 'the chat',
     mockup: 'Main.dc.html',
-    viewport: { width: 1440, height: 1382 },
+    viewport: { width: 1440, height: 1407 },
     // The mockup's title, or gradus's once the conversation is all there and the field open.
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
@@ -252,6 +252,8 @@ export const CHAT = {
     },
     departures: [
         {
+            // A turn of its own after the scale's, parted from it by a line, as gradus parts two turns
+            // of the tutor with no message of the learner between them.
             name: 'the tutor’s answer to the scale, which the mockup leaves out',
             seen: 'the conversation',
             step: async (page, answer) => {
@@ -260,6 +262,7 @@ export const CHAT = {
                     .first()
                     .evaluate((scale, text) => {
                         const said = document.createElement('div');
+                        said.style.cssText = 'padding-top: 24px; border-top: 1px solid #2F353E';
                         said.textContent = text;
                         scale.parentElement.after(said);
                     }, answer);
@@ -1238,6 +1241,10 @@ const shortLesson = (seen) => ({
                 );
                 const second = main.lastElementChild;
                 learner.after(turn);
+                // The proposal's turn comes after the lesson's with no message of the learner between
+                // them: a line parts them, as in gradus.
+                second.style.paddingTop = '24px';
+                second.style.borderTop = '1px solid #2F353E';
 
                 const verdict = element('section', `${card}; gap: 8px`);
                 const runs = element(

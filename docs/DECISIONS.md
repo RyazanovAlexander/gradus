@@ -2552,6 +2552,19 @@ is. The card of the goal draws the line «Набор», by the kit's name, which
 was not drawn while there were no kits. Until the goal is confirmed, the
 prompt holds the list of the kits.
 
+**Amended on 2026-12-17**, by the owner's remark on a lesson's chat: two
+turns of the tutor with no message of the learner between them — the words
+that opened a lesson and the verdict of «Проверить» after them — read as
+one, so a line of the colour of the borders parts them, on the chat's page
+and beside the lesson; a turn after a message of the learner's, or after
+what a call that ended with no answer says, has none. Beside the lesson,
+the line «Новое» of entry 35 stands in its place before the turns that came
+while the chat was out of sight. Rejected: **a frame or a ground for each
+turn** — the tutor's words are plain text on the left, as the board draws
+them; **the learner's action drawn between them**, such as «Проверить» as a
+message — the learner did not write it, and the verdict's card names the
+check already.
+
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
 Decided by the owner on 2026-12-08, when the first course was built: what
@@ -5165,7 +5178,10 @@ The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
   always in sight however long the conversation, «Проверить», «Пропустить»
   and «N из M шагов». The chat: the course's chat from the lesson on, with
   no card of the open lesson, whose tasks are the other tab; its icon counts
-  the tutor's turns that came while it was out of sight.
+  the tutor's turns that came while it was out of sight. Amended on
+  2026-12-17, by the owner's remark: once it is in sight again, a line
+  «Новое» stands before the first of those turns, until the chat is out of
+  sight again.
 - **«Проверить» is in the tasks alone**: with the panel hidden, the learner
   opens it by «Задачи».
 - Amended by entry 40 (2026-12-15): the tab of the tasks shows the lesson's tasks one

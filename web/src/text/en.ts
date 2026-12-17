@@ -122,6 +122,7 @@ export const en = {
         tooLong: 'The message is too long: shorten it.',
         sendFailed: 'Could not send the message. Try again.',
         writing: 'The tutor is writing…',
+        fresh: 'New',
         lost: 'The connection to gradus is lost. Reload the page.',
         fieldLabel: 'A message to the tutor',
         placeholder: 'Write to the tutor',

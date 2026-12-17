@@ -62,7 +62,7 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf, openingWords, pageOf, turnsOf } from './conversation';
+import { fromLesson, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
@@ -264,6 +264,22 @@ export function Lesson({
         }
     }, [conversation.live, seen, chatInSight, turns]);
     const unread = seen === null || chatInSight ? 0 : Math.max(0, turns - seen);
+    // The turns that came while the chat was out of sight, which it marks as new once it is in sight
+    // again, until it is out of sight again (by the owner's remark of 2026-12-17): the count of those
+    // seen before them, and the last entry when the chat came into sight, so that a turn that comes
+    // while it is in sight is no new one; null, nothing new. Taken as the sight changes, before the
+    // effect above counts the new ones as seen.
+    const [sightWas, setSightWas] = useState(chatInSight);
+    const [newSince, setNewSince] = useState<{ after: number; last: number } | null>(null);
+    if (chatInSight !== sightWas) {
+        setSightWas(chatInSight);
+        setNewSince(chatInSight && seen !== null && turns > seen ? { after: seen, last: conversation.last } : null);
+    }
+    const freshFrom = newSince === null ? null : turnAfter(conversation, newSince.after);
+    const fresh = useMemo(
+        () => (freshFrom === null || newSince === null ? null : { from: freshFrom, to: newSince.last }),
+        [freshFrom, newSince],
+    );
 
     // The paths of the lesson's files (DECISIONS.md, entry 35, decided on 2026-12-14): the paths the
     // course's environment shows, read while a lesson is open — again after the entries of the
@@ -659,6 +675,7 @@ export function Lesson({
                                 waitsFor={handing}
                                 onWaiting={setChatWaiting}
                                 showPage={showPage}
+                                fresh={fresh}
                                 side
                             >
                                 {from > 0 && (
