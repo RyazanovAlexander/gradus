@@ -1,0 +1,86 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Five fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; and tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
+# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
+# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
+# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
+# image again; build, the facts of the card of a build, each in both languages: what the
+# environment holds, how long the build takes, how much it downloads, how much it takes on the
+# disk; and container, what gradus needs to run the image: the relay to its web interface, a
+# command of the image whose standard input and output gradus joins to it, and, for code-server,
+# the path of its user's settings.json, which gradus writes in the theme of the interface; the
+# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
+# the path of the volume of the cache. No version and no list of commands: the versions are the
+# image's, the commands teacher.yaml.
+id: python
+name: Python
+purpose:
+  en: "Python courses: the tutor checks your solutions by running them, not by eye."
+  ru: "Курсы по Python: решения тьютор проверяет запуском, а не на глаз."
+description:
+  en: >-
+    A kit for courses on the Python language, from the basics to classes, generators, type hints,
+    tests, threads and asyncio. You write the code of the lessons in an IDE in the browser, and the
+    tutor checks your solutions by running them: with pytest, basedpyright and Ruff. Both the IDE and
+    the checks run in the course's container on this machine, with no network.
+  ru: >-
+    Набор для курсов по языку Python — от основ до классов, генераторов, аннотаций типов, тестов,
+    потоков и asyncio. Код уроков вы пишете в IDE в браузере, а тьютор проверяет решения запуском:
+    pytest, basedpyright и Ruff. И IDE, и проверки работают в контейнере курса на этой машине, без
+    сети.
+tutor: >-
+  Courses on the Python language, from its basics to classes, generators, type hints, testing,
+  threads and asyncio. The learner writes Python in an IDE in the browser, and a solution is checked
+  by running it: its tests with pytest, its types with basedpyright, its style with Ruff. The
+  course's container has Python, pytest and no network, so a task runs with the standard library and
+  pytest alone: no package of PyPI is installed there.
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: Python, ru: Python}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: pytest and basedpyright, ru: pytest и basedpyright}
+    hosts: [files.pythonhosted.org]
+  - what: {en: "The extensions of basedpyright, Python, debugpy and Ruff", ru: "Расширения basedpyright, Python, debugpy и Ruff"}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  pytest 9.2.0 и basedpyright 1.40.2: pytest 9.2.0 and basedpyright 1.40.2
+  Расширение basedpyright 1.40.2: basedpyright extension 1.40.2
+  Расширения Python 2026.14.0 и debugpy 2026.6.0: Python 2026.14.0 and debugpy 2026.6.0 extensions
+  Расширение Ruff 2026.100.0: Ruff extension 2026.100.0
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of Python: code-server,
+      Python with pip, pytest, basedpyright, which checks types, Ruff, which lints and formats, and
+      the debugger debugpy. In it you write the lesson’s code, and in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами Python: code-server, Python с pip, pytest,
+      basedpyright, который проверяет типы, Ruff, который проверяет стиль и форматирует, и отладчик
+      debugpy. В нём вы пишете код урока, и в нём тьютор запускает проверки.
+  time: {en: 2–3 minutes on a fast network, ru: 2–3 минуты при быстрой сети}
+  download: {en: about 500 MB, ru: около 500 МБ}
+  disk: {en: about 2.1 GB, ru: "около 2,1 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and what a tool keeps by XDG, by the image's environment,
+# the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

@@ -1,0 +1,31 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as -flag=value or --flag=value. A command is the first of the list its start matches, so
+# `python -m pytest` comes before `python`, which takes no -m and no -c: the paths of `python` are a
+# script and its arguments, those of pytest files, folders and the ids of tests,
+# `test_x.py::test_name`. No flag that loads a plugin, sets an option of the configuration or fixes
+# the learner's files, and `ruff check` starts with --no-fix, so that a configuration of Ruff in the
+# lesson's folder or above it that asks for fixes does not rewrite them either. Each command runs in the course's container, with its limit of time enforced
+# inside it; the list bounds which program runs, the container what that program reaches, and what
+# it runs in turn: the lesson's tests and its conftest.py, as `go test` runs a package's tests.
+limit: 2m
+commands:
+  - run: [python, -m, pytest]
+    flags: [-q, -v, -vv, -x, -s, -l, --tb=, -k=, -m=, -r=, -W=, --maxfail=, --durations=, --co, --collect-only, --doctest-modules]
+    paths: true
+  - run: [basedpyright]
+    flags: [--warnings, --level=, --outputjson]
+    paths: true
+  - run: [ruff, check, --no-fix]
+    flags: [-q, --statistics, --select=, --extend-select=, --ignore=, --output-format=]
+    paths: true
+  - run: [ruff, format, --check]
+    flags: [--diff]
+    paths: true
+  - run: [python]
+    flags: [-u, -O, -Werror, -Xdev]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [python, -m, pytest, -q]
