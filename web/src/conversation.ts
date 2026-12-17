@@ -7,7 +7,7 @@
 // message the model is writing, whether a call is under way, the last share of the learner's
 // subscription, and the last state of the course's IDE (entry 35). The screen draws it; this file
 // holds no look.
-import type { Entry, IDEState, Quota, StreamEvent } from './api';
+import type { Entry, IDEState, Quota, Window as QuotaWindow, StreamEvent } from './api';
 import type { Text } from './i18n';
 import {
     type Answer,
@@ -712,22 +712,44 @@ function resets(at: Date, now: Date, say: Text['conversation']): string {
     return say.resetsOn(new Intl.DateTimeFormat(say.locale, { day: 'numeric', month: 'short' }).format(at), time);
 }
 
+/** One window of the subscription as its tip says it: its name, the share used, and when it resets, null for no time said. */
+export type ShareWindow = { name: string; share: string; resets: string | null };
+
 /**
- * The line of the share of the subscription's windows that is used (DECISIONS.md, entry 27), in the
- * words given: each window with its share and when it resets, and whether the subscription refuses
- * calls now. Null when there is nothing to say. A window the screen has no name for keeps its own.
+ * The share of the subscription as the pill beside the lesson's tokens draws it: the number, the
+ * share of the window nearest its limit; the windows, that one first, the others in the order given;
+ * whether the subscription refuses calls now; and what a screen reader says of it.
  */
-export function quotaLine(quota: Quota, say: Text['conversation'], now: Date = new Date()): string | null {
-    const windows = quota.windows.map((w) => {
-        const name = Object.hasOwn(say.windows, w.name) ? say.windows[w.name] : w.name;
-        const share = `${name} — ${Math.round(w.used * 100)} %`;
+export type Share = { number: string; windows: ShareWindow[]; exhausted: boolean; label: string };
+
+/**
+ * The share of the subscription's windows that is used (DECISIONS.md, entries 27 and 42), in the
+ * words given. Null when there is nothing to say: no window, and calls not refused. A window the
+ * screen has no name for keeps its own.
+ */
+export function shareOf(quota: Quota, say: Text['conversation'], now: Date = new Date()): Share | null {
+    const percent = new Intl.NumberFormat(say.locale, { style: 'percent', maximumFractionDigits: 0 });
+    const exhausted = quota.status === 'rejected';
+    const nearest = quota.windows.reduce<QuotaWindow | null>(
+        (best, w) => (best === null || w.used > best.used ? w : best),
+        null,
+    );
+    const ordered = nearest === null ? [] : [nearest, ...quota.windows.filter((w) => w !== nearest)];
+    const windows = ordered.map((w): ShareWindow => {
         const at = w.resetsAt === undefined ? null : new Date(w.resetsAt);
-        return at === null || Number.isNaN(at.getTime()) ? share : `${share}, ${resets(at, now, say)}`;
+        return {
+            name: Object.hasOwn(say.windows, w.name) ? (say.windows[w.name] as string) : w.name,
+            share: percent.format(w.used),
+            resets: at === null || Number.isNaN(at.getTime()) ? null : resets(at, now, say),
+        };
     });
-    if (quota.status === 'rejected') {
-        windows.push(say.exhausted);
+    const limit = say.exhausted.toLocaleLowerCase(say.locale);
+    const first = windows[0];
+    if (first === undefined) {
+        return exhausted ? { number: say.limit, windows, exhausted, label: say.share(limit) } : null;
     }
-    return windows.length === 0 ? null : say.subscription(windows.join('; '));
+    const said = `${first.name.toLocaleLowerCase(say.locale)} — ${first.share}`;
+    return { number: first.share, windows, exhausted, label: say.share(exhausted ? `${said}, ${limit}` : said) };
 }
 
 /** What the result of a verdict kept begins with, before the folder of its lesson as a string of JSON (internal/lesson). */

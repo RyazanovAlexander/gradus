@@ -742,11 +742,45 @@ const lessonReady = (main) => async (page) => {
         await tasks.locator('button[aria-disabled="false"]').first().waitFor();
         await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
         await tasks.locator('button.md-path', { hasText: 'counter.go' }).waitFor();
+        await page.getByRole('button', { name: /; Подписка: неделя/ }).waitFor();
         const chat = page.locator('section[aria-label="Чат с тьютором"]');
         await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
         await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
         await chat.locator('textarea[aria-disabled="false"]').waitFor({ state: 'attached' });
     }
+};
+
+/**
+ * The share of the subscription the boards of the lesson draw (DECISIONS.md, entry 42, amended on
+ * 2026-12-17): the week's window nearest its limit, and the five hours'. Only Claude Code reports a
+ * share (entry 27), and the gradus of the comparison calls its tutor through an API: the page's
+ * stream of the course is given it in the browser, as gradus's stream gives it, an event `quota` as
+ * the stream opens. It resets as the board says at the moment of LESSON's clock, in UTC.
+ */
+const QUOTA = {
+    status: 'allowed',
+    windows: [
+        { name: 'five_hour', used: 0.41, resetsAt: '2026-12-17T14:00:00Z' },
+        { name: 'seven_day', used: 0.93, resetsAt: '2026-12-20T07:00:00Z' },
+    ],
+};
+
+/** The script laid into gradus's page before its own (shoot): each stream of a course gives `quota` as it opens. */
+export const QUOTA_STREAM = {
+    script: (quota) => {
+        const Native = window.EventSource;
+        window.EventSource = class extends Native {
+            constructor(url, init) {
+                super(url, init);
+                if (/^\/api\/courses\/[^/]+\/events$/.test(new URL(url, location.href).pathname)) {
+                    this.addEventListener('open', () =>
+                        this.dispatchEvent(new MessageEvent('quota', { data: JSON.stringify(quota) })),
+                    );
+                }
+            }
+        };
+    },
+    arg: QUOTA,
 };
 
 /** The conversation of the chat, the route, then the lesson asked for and the question asked: the lesson's page. */
@@ -782,6 +816,10 @@ export const LESSON = {
     name: 'the lesson',
     mockup: 'Lesson.dc.html',
     viewport: { width: 1440, height: 944 },
+    // The moment of the board's tip of the share: the five hours' window resets today, the week's on 20 December.
+    clock: Date.parse('2026-12-17T10:00:00Z'),
+    timezone: 'UTC',
+    init: QUOTA_STREAM,
     ready: lessonReady(async (page) => {
         await page.frameLocator('iframe[title="IDE урока"]').getByText('EXPLORER', { exact: true }).waitFor();
     }),
@@ -945,6 +983,7 @@ function ideState({ name, mockup, mode, title, after, ready, departures = [] }) 
         },
         departures: [...lessonDepartures(seen), ...departures.map((departure) => ({ ...departure, seen }))],
         states: [{ name: seen, act: async () => {} }],
+        init: QUOTA_STREAM,
     };
     return screen;
 }
@@ -1990,6 +2029,10 @@ export async function shoot(browser, url, screen, state, { style, steps = [], mo
         // gradus's page of a screen with a clock of its own is drawn at that moment: the moment the board draws.
         if (!mockup && screen.clock !== undefined) {
             await context.clock.setFixedTime(screen.clock);
+        }
+        // What gradus's page is given that its own gradus cannot give it: the share of the subscription (QUOTA_STREAM).
+        if (!mockup && screen.init !== undefined) {
+            await context.addInitScript(screen.init.script, screen.init.arg);
         }
         const page = await context.newPage();
         await offline(page, url);

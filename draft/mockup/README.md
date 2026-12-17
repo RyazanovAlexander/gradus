@@ -541,15 +541,25 @@ the owner's decision of 2026-12-14 (entry 35, "by the page of a lesson") —;
 the panel, alone. A pressed icon is light. Before the menu, since the owner's
 choice of 2026-12-17 (entry 42), **the tokens the lesson took**: an outlined
 pill as high as the menu's groups, a token's mark in amber, «8,7 тыс.» and,
-in secondary text, «+3,1 тыс.», what the latest call added. Under the
+in secondary text, «+3,1 тыс.», what the latest call added; then, since the
+owner's choice of the same day (entry 42, amended), past a thin line, **the
+share of the subscription** Claude Code reports: a gauge in amber and «93
+%», the share of the window nearest its limit. Under the
 pointer, or with the focus, the pill is filled and its tip opens under it,
 its right edge at the pill's, a panel as the menu of a course is: «Открытие
 урока» 2 721, «Чат, 1 ответ» 3 137, «Проверки, 1» 2 811, «Всего» 8 669 over
-a line, and under them «Из кэша прочитано 14 400, не в сумме». The board's
+a line, and under them «Из кэша прочитано 14 400, не в сумме»; under one
+more line «Подписка», «Неделя» 93 % with «Сброс 20 дек. в 07:00» under it,
+and «5 часов» 41 % with «Сброс в 14:00». The board's
 script keeps whether the tip is open; the boards of the IDE's states draw
-the pill alone. The numbers are those the tutor of the comparison of the
+the pill alone. The tokens are those the tutor of the comparison of the
 screens reports for the lesson's opening, its first check and the
-question. The screen is held to the window,
+question; the share, which no API reports, the comparison gives the
+lesson's stream itself, in the browser, at the moment of the board. In
+gradus the course's chat has the share alone, the same pill 44 px high,
+in its header before the link to the route; the boards of the chat are
+drawn with a provider that reports no share, and have none. The line of
+the share over the chat's field is gone. The screen is held to the window,
 1440 × 944, and is in **three areas**:
 
 - **the main area**: the IDE — code-server's workbench, or a state of the

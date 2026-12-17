@@ -1,0 +1,139 @@
+/*
+ * The tokens of the lesson (Tokens.tsx), before the menu and as high as its groups: the number in an
+ * outlined pill, and its tip under it, its right edge at the pill's, a panel as the menu of a course
+ * is.
+ */
+.lesson-tokens {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+}
+
+.lesson-tokens-count {
+    box-sizing: border-box;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.lesson-tokens-shown {
+    background: var(--hover);
+}
+
+.icon.icon-tokens {
+    color: var(--accent-text);
+}
+
+.lesson-tokens-last {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.lesson-tokens-tip {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 3;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 280px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--hover);
+    border: 1px solid var(--menu-edge);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 24px;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.lesson-tokens-tip[hidden] {
+    display: none;
+}
+
+.lesson-tokens-label {
+    color: var(--text-secondary);
+}
+
+.lesson-tokens-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.lesson-tokens-sum {
+    padding-top: 6px;
+    border-top: 1px solid var(--menu-edge);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.lesson-tokens-note {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+/*
+ * The share of the subscription (DECISIONS.md, entry 42, amended on 2026-12-17): the pill's second
+ * part past a thin line, a gauge in amber and the share; in the tip, under a line, its heading and
+ * each window, when it resets under it. A limit reached is in the colour of an error.
+ */
+.lesson-tokens-line {
+    width: 1px;
+    align-self: stretch;
+    margin: 12px 4px;
+    background: var(--border);
+}
+
+.lesson-tokens-share {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.icon.icon-share {
+    color: var(--accent-text);
+}
+
+.lesson-tokens-out,
+.lesson-tokens-out .icon.icon-share {
+    color: var(--danger);
+}
+
+.lesson-tokens-head {
+    grid-column: 1 / -1;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.lesson-tokens-split {
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--menu-edge);
+}
+
+.lesson-tokens-window {
+    display: contents;
+}
+
+.lesson-tokens-reset {
+    grid-column: 1 / -1;
+    margin-top: -4px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}

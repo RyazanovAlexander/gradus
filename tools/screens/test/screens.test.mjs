@@ -34,6 +34,7 @@ import {
     offline,
     outputOf,
     PAGE,
+    QUOTA_STREAM,
     record,
     SCREENS,
     SETTINGS,
@@ -894,4 +895,29 @@ test('the text of a board’s markup has no tag, not even one that taking out ot
     assert.equal(textOf('<b>Шаг</b> 4 &lt;из&gt; 8 &amp; &quot;Go&quot;'), 'Шаг 4 <из> 8 & "Go"');
     assert.equal(textOf('<scr<b>ipt>x</scr<i>ipt>'), 'x');
     assert.equal(textOf('a < b'), 'a < b');
+});
+
+test('the stream of a course gives the share of the subscription as it opens, and no other stream does', async () => {
+    const saved = { window: globalThis.window, location: globalThis.location };
+    class Source extends EventTarget {}
+    globalThis.window = { EventSource: Source };
+    globalThis.location = { href: 'http://127.0.0.1:8158/courses/c/lesson' };
+    try {
+        QUOTA_STREAM.script(QUOTA_STREAM.arg);
+        const given = (url) => {
+            const source = new globalThis.window.EventSource(url);
+            const seen = [];
+            source.addEventListener('quota', (event) => seen.push(JSON.parse(event.data)));
+            source.dispatchEvent(new Event('open'));
+            return seen;
+        };
+        assert.deepEqual(given('/api/courses/2026-12-17-x/events'), [QUOTA_STREAM.arg]);
+        assert.deepEqual(given('http://127.0.0.1:8158/api/courses/c/events'), [QUOTA_STREAM.arg]);
+        assert.deepEqual(given('/api/courses/c/events/more'), []);
+        assert.deepEqual(given('/api/environment/go'), []);
+        assert.ok(QUOTA_STREAM.arg.windows.some((w) => w.name === 'seven_day' && w.used === 0.93));
+    } finally {
+        globalThis.window = saved.window;
+        globalThis.location = saved.location;
+    }
 });

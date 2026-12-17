@@ -1749,8 +1749,10 @@ quoted, the candidates and the probe this entry rests on.
   `CLAUDE_CODE_OAUTH_TOKEN` or the output of `claude setup-token`. The
   learner signs in to the unmodified engine by its vendor's own flow.
 - **The share of the subscription's window** that Claude Code reports in its
-  stream (`rate_limit_event`) is shown to the learner in the course's chat: a
-  departure from the mockup, which has no place for it.
+  stream (`rate_limit_event`) is shown to the learner beside the lesson's
+  tokens, in the lesson's top line, and in the header of the course's chat:
+  the share of the window nearest its limit, and under the pointer each
+  window with its reset (entry 42, amended on 2026-12-17).
 - **The frame of the call contract**, which every provider has to carry:
   gradus's tools are described once, by JSON Schema; the context is put
   together by gradus from the journal for every call, since no engine keeps
@@ -7067,3 +7069,30 @@ that this entry is written. It amends entries 29 and 30, the data of
 **Not done.** Money, prices and a forecast of what a lesson will cost; a
 limit that stops a lesson. The tokens of a closed lesson, of a whole
 course, or of a call under way.
+
+**Amended by the owner on 2026-12-17: the share of the subscription in the
+pill.** The owner's remark on the live gradus: the line «Подписка: неделя —
+93 %, сброс 20 дек. в 07:00» over the chat's field held a line all the time
+and looked foreign. Three forms were drawn in Claude Artifacts, in the size
+and the colours of the real top line, in both themes; the owner chose one.
+
+- **The pill has two parts**: the tokens, then, past a thin line, a mark
+  of a gauge and the share of the subscription used, as Claude Code
+  reports it (entry 27) — the window nearest its limit, the largest share.
+  The tip is one: the tokens' rows, then, under a line, «Подписка» and
+  each window, that window first, its share and when it resets.
+- **A limit reached** — the subscription refuses calls — draws the share
+  and its mark in the colour of an error, and the tip says «Лимит
+  исчерпан»; there are no thresholds of colour.
+- **Either part stands alone**: a provider that reports no share has the
+  tokens alone, as before; with the share and no tokens counted, the pill
+  is the share alone.
+- **The course's chat**, which has no top line of a lesson, has the same
+  pill of the share alone in its header, before the link to the route, 44
+  px high, as the menu of the course is.
+- The line over the chat's field is gone.
+
+**Rejected** (the owner's choice): a pill of its own for the share beside
+the tokens' — two pills, wider; a ring of the share, its outline the gauge
+— a form of its own, its number small; both windows' shares in the pill —
+one number is asked for; the line over the chat's field, as it was.

@@ -117,7 +117,8 @@ of a course with a route, its goal, the block of its lesson with «Продол�
 урок», the graph of its route, with what is known of each node, and at the
 finish its card; the lesson, in three areas a menu of icons opens, the
 tokens it took beside the menu, as the journal's ends of its calls hold
-them: the
+them, and the share of the subscription Claude Code reports, as in the
+chat's header: the
 lesson's theory, or its page in a frame of that sandbox, which a card of the
 chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or

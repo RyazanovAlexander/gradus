@@ -18,8 +18,9 @@
 //
 // Where gradus departs from the mockup by the owner's decision: the button that sends is muted
 // while the field is empty or closed, as the start screen's button that starts the course is; the
-// share of the subscription is a line over the field, which the mockup has no place for (entry 27).
-// Once the course has a route, a link to the route in the header leads to the course's page, which
+// share of the subscription is a pill in the header, the one beside the lesson's tokens with the
+// share alone (Tokens.tsx, entries 27 and 42), which the mockup's chat, drawn with a provider that
+// reports none, has not. Once the course has a route, a link to the route in the header leads to the course's page, which
 // the chat opens by itself when the call that built the first route ends (entry 32).
 // At the header's end stands the menu of the course's actions, which deletes the course (entry 37), as
 // on its card of the list, for a course whose goal is not confirmed too, which opens its chat alone;
@@ -72,7 +73,6 @@ import {
     nameOf,
     pageOf,
     proposalOf,
-    quotaLine,
     reduce,
     runsOf,
 } from './conversation';
@@ -82,6 +82,7 @@ import { SendIcon, SendSmallIcon } from './icons';
 import type { ReadKits } from './Kits';
 import { Markdown } from './Markdown';
 import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import { LessonTokens } from './Tokens';
 import { WaitingDots } from './Waiting';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
@@ -289,6 +290,7 @@ export function Chat({
         <div className="chat">
             <header className="chat-head">
                 <h1 className="chat-title">{title}</h1>
+                <LessonTokens tokens={null} quota={conversation.quota} />
                 {routed && (
                     <a className="chat-route" href={coursePath(id)}>
                         {t.chat.route}
@@ -562,7 +564,6 @@ export function ChatColumn({
         setAmended((n) => n + 1);
     };
 
-    const quota = conversation.quota === null ? null : quotaLine(conversation.quota, t.conversation);
     const replies = conversation.replies?.texts ?? [];
     const writing = conversation.writing !== null && conversation.writing.text !== '' ? conversation.writing : null;
     const last = conversation.items.at(-1);
@@ -712,7 +713,6 @@ export function ChatColumn({
                             ))}
                         </div>
                     )}
-                    {quota !== null && <p className="chat-quota">{quota}</p>}
                     <form className="chat-field" onSubmit={submit}>
                         <label htmlFor={field} className="visually-hidden">
                             {t.chat.fieldLabel}

@@ -174,6 +174,17 @@ export function TokensIcon() {
     );
 }
 
+/** A gauge, its needle near the end: the share of the subscription used. */
+export function ShareIcon() {
+    return (
+        <svg aria-hidden="true" className="icon icon-share" width="20" height="20" viewBox="0 0 20 20">
+            <path d="M5.4 15.6 A6.5 6.5 0 1 1 14.6 15.6" />
+            <path d="M10 11 L13.2 7.6" />
+            <circle cx="10" cy="11" r="0.6" />
+        </svg>
+    );
+}
+
 /** A tick on amber: a step of the lesson's task that the tutor's verdict marks done. */
 export function StepDoneIcon() {
     return (

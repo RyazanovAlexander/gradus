@@ -27,6 +27,7 @@ import { Lesson } from './Lesson';
 import { inEnglish, noRussianWords } from './languages.setup';
 import css from './lesson.css?raw';
 import type { Store } from './store';
+import tokensCss from './tokens.css?raw';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -716,7 +717,9 @@ describe('Lesson in the browser', () => {
     });
 
     it('takes nothing from another address in its styles, and loads no font', () => {
-        expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+        for (const sheet of [css, tokensCss]) {
+            expect(sheet).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+        }
     });
 });
 
@@ -1524,5 +1527,81 @@ describe('Lesson in the browser, the tokens of the lesson', () => {
         const english = await screen.findByRole('button', { name: /^The lesson’s tokens/ });
         expect(english.getAttribute('aria-label')).toBe('The lesson’s tokens: 7,940');
         expect(english.textContent).toBe('7.9K+1.1K');
+    });
+
+    // The share of the subscription, which only Claude Code reports, is the pill's second part
+    // (DECISIONS.md, entry 42, amended on 2026-12-17).
+    const week = new Date(2026, 11, 20, 7, 0);
+    const quota = {
+        status: 'allowed',
+        windows: [
+            { name: 'five_hour', used: 0.41 },
+            { name: 'seven_day', used: 0.93, resetsAt: week.toISOString() },
+        ],
+    };
+
+    it('shows the share of the subscription past a line in the tokens’ pill, the window nearest its limit', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota });
+        await vi.waitFor(() =>
+            expect(count().getAttribute('aria-label')).toBe('Токены урока: 6 840; Подписка: неделя — 93 %'),
+        );
+        expect(count().textContent).toBe('6,8 тыс.93 %');
+        const line = count().querySelector('.lesson-tokens-line') as HTMLElement;
+        expect(line.getBoundingClientRect().width).toBe(1);
+        const share = count().querySelector('.lesson-tokens-share') as HTMLElement;
+        expect(line.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(count().getBoundingClientRect().height).toBe(48);
+        // One line in the top line, no line of the share over the chat's field.
+        expect(screen.getAllByRole('button', { name: /Подписка/ })).toHaveLength(1);
+        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+    });
+
+    it('says the windows and their reset in the same tip, under the tokens, by the pointer and by the focus', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toMatch(/Подписка/));
+        const tip = document.getElementById(count().getAttribute('aria-describedby') ?? '') as HTMLElement;
+        await userEvent.hover(count());
+        expect(tip.hidden).toBe(false);
+        const said = (tip.textContent ?? '').slice((tip.textContent ?? '').indexOf('Подписка'));
+        const resets = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(week);
+        const today = week.toDateString() === new Date().toDateString();
+        expect(said).toBe(`ПодпискаНеделя93 %${today ? 'Сброс в 07:00' : `Сброс ${resets} в 07:00`}5 часов41 %`);
+        const head = tip.querySelector('.lesson-tokens-head') as HTMLElement;
+        expect(getComputedStyle(head).borderTopWidth).toBe('1px');
+        await userEvent.unhover(count());
+        expect(tip.hidden).toBe(true);
+        count().focus();
+        await vi.waitFor(() => expect(tip.hidden).toBe(false));
+    });
+
+    it('shows the share alone while no call of the lesson was counted, and none once a provider says none', async () => {
+        const s = await opened({ readRoute: async () => withTokens(none) });
+        await screen.findByRole('region', { name: 'IDE урока' });
+        await s.give({ kind: 'quota', quota });
+        const pill = await screen.findByRole('button', { name: 'Подписка: неделя — 93 %' });
+        expect(pill.textContent).toBe('93 %');
+        expect(pill.querySelector('.lesson-tokens-line')).toBeNull();
+        await userEvent.hover(pill);
+        const tip = screen.getByRole('tooltip');
+        expect(tip.firstElementChild?.textContent).toBe('Подписка');
+        expect(getComputedStyle(tip.firstElementChild as HTMLElement).borderTopWidth).toBe('0px');
+        await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [] } });
+        expect(screen.queryByRole('button', { name: /Подписка/ })).toBeNull();
+    });
+
+    it('draws a limit reached in the colour of an error, and says so in the tip', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota: { status: 'rejected', windows: [{ name: 'five_hour', used: 1 }] } });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toMatch(/лимит исчерпан$/));
+        const share = count().querySelector('.lesson-tokens-share') as HTMLElement;
+        expect(getComputedStyle(share).color).toBe('rgb(255, 155, 143)');
+        expect(getComputedStyle(share.querySelector('svg') as SVGElement).color).toBe('rgb(255, 155, 143)');
+        await userEvent.hover(count());
+        expect(screen.getByRole('tooltip').lastElementChild?.textContent).toBe('Лимит исчерпан');
     });
 });

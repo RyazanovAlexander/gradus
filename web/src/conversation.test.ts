@@ -23,10 +23,10 @@ import {
     pageFolder,
     pageOf,
     proposalOf,
-    quotaLine,
     readRun,
     reduce,
     runsOf,
+    shareOf,
     turnAfter,
     turnsOf,
     verdictFolder,
@@ -396,57 +396,91 @@ describe('advice', () => {
     });
 });
 
-describe('quotaLine', () => {
+describe('shareOf', () => {
     const now = new Date(2026, 11, 8, 15, 30);
+    const nb = ' ';
 
-    it('says each window by its name, with its share and when it resets', () => {
-        const line = quotaLine(
+    it('gives the window nearest its limit first, then the others in their order, each with when it resets', () => {
+        const share = shareOf(
             {
                 status: 'allowed',
                 windows: [
                     { name: 'five_hour', used: 0.424, resetsAt: new Date(2026, 11, 8, 18, 0).toISOString() },
-                    { name: 'seven_day', used: 0.1, resetsAt: new Date(2026, 11, 12, 9, 5).toISOString() },
-                    { name: 'seven_day_opus', used: 1 },
+                    { name: 'seven_day', used: 0.93, resetsAt: new Date(2026, 11, 12, 9, 5).toISOString() },
+                    { name: 'seven_day_opus', used: 0.1 },
                 ],
             },
             ru,
             now,
         );
-        expect(line).toBe(
-            'Подписка: 5 часов — 42 %, сброс в 18:00; неделя — 10 %, сброс 12 дек. в 09:05; seven_day_opus — 100 %',
+        expect(share).toEqual({
+            number: `93${nb}%`,
+            windows: [
+                { name: 'Неделя', share: `93${nb}%`, resets: 'Сброс 12 дек. в 09:05' },
+                { name: '5 часов', share: `42${nb}%`, resets: 'Сброс в 18:00' },
+                { name: 'seven_day_opus', share: `10${nb}%`, resets: null },
+            ],
+            exhausted: false,
+            label: `Подписка: неделя — 93${nb}%`,
+        });
+    });
+
+    it('keeps the first of two windows as near their limit', () => {
+        const share = shareOf(
+            {
+                status: 'allowed',
+                windows: [
+                    { name: 'five_hour', used: 0.5 },
+                    { name: 'seven_day', used: 0.5 },
+                ],
+            },
+            ru,
+            now,
         );
+        expect(share?.windows.map((w) => w.name)).toEqual(['5 часов', 'Неделя']);
     });
 
     it('says that the subscription refuses calls, and nothing when it has nothing to say', () => {
-        expect(quotaLine({ status: 'rejected', windows: [] }, ru, now)).toBe('Подписка: лимит исчерпан');
-        expect(quotaLine({ status: 'allowed', windows: [] }, ru, now)).toBeNull();
+        expect(shareOf({ status: 'rejected', windows: [] }, ru, now)).toEqual({
+            number: 'лимит',
+            windows: [],
+            exhausted: true,
+            label: 'Подписка: лимит исчерпан',
+        });
+        expect(shareOf({ status: 'allowed', windows: [] }, ru, now)).toBeNull();
         expect(
-            quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: 'никогда' }] }, ru, now),
-        ).toBe('Подписка: 5 часов — 50 %');
+            shareOf({ status: 'allowed', windows: [{ name: 'five_hour', used: 0.5, resetsAt: 'никогда' }] }, ru, now)
+                ?.windows,
+        ).toEqual([{ name: '5 часов', share: `50${nb}%`, resets: null }]);
     });
 
     it('takes the time of now by default', () => {
-        expect(quotaLine({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] }, ru)).toBe(
-            'Подписка: 5 часов — 0 %',
-        );
+        expect(shareOf({ status: 'allowed', windows: [{ name: 'five_hour', used: 0 }] }, ru)?.number).toBe(`0${nb}%`);
     });
 
     it('says the windows in English', () => {
-        const line = quotaLine(
+        const share = shareOf(
             {
                 status: 'rejected',
                 windows: [
                     { name: 'five_hour', used: 0.424, resetsAt: new Date(2026, 11, 8, 18, 0).toISOString() },
-                    { name: 'seven_day', used: 0.1, resetsAt: new Date(2026, 11, 12, 9, 5).toISOString() },
-                    { name: 'constructor', used: 1 },
+                    { name: 'seven_day', used: 1, resetsAt: new Date(2026, 11, 12, 9, 5).toISOString() },
+                    { name: 'constructor', used: 0.1 },
                 ],
             },
             en,
             now,
         );
-        expect(line).toBe(
-            'Subscription: 5 hours — 42 %, resets at 18:00; week — 10 %, resets 12 Dec at 09:05; constructor — 100 %; limit reached',
-        );
+        expect(share).toEqual({
+            number: '100%',
+            windows: [
+                { name: 'Week', share: '100%', resets: 'Resets 12 Dec at 09:05' },
+                { name: '5 hours', share: '42%', resets: 'Resets at 18:00' },
+                { name: 'constructor', share: '10%', resets: null },
+            ],
+            exhausted: true,
+            label: 'Subscription: week — 100%, limit reached',
+        });
     });
 });
 
