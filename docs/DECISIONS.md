@@ -44,7 +44,11 @@ time and checks each apart. Entry 41, accepted on 2026-12-16, makes a kit a
 folder `kits/<id>/` with an image wholly its own, which the model chooses
 in the goal, and decides the registry of kits. Entry 42, accepted on
 2026-12-17, writes the tokens of a call into the journal and shows those a
-lesson took in its top line. Still in question: entry 8, for the clone of a
+lesson took in its top line. Entry 43, accepted on 2026-12-20, bounds the
+context of a long course whatever its length: the tutor's memory of the
+course and its summaries of the lessons, a search of the journal, and one
+lesson shortened before the current one, in place of entry 33's three and a
+line for every older lesson. Still in question: entry 8, for the clone of a
 repository.
 
 ---
@@ -3763,7 +3767,7 @@ another kit uses what its container holds, as its prompt says. The
 commands are the course's kit's, and a course of a kit with no command has
 no `run`, its verdicts judged.
 
-## 33. The context of a long course and the date of a node — Accepted
+## 33. The context of a long course and the date of a node — Accepted; amended by entry 43
 
 Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
 owner's behalf on 2026-12-09; awaits the owner's reading. It decides how a
@@ -3848,7 +3852,9 @@ third: the text is Russian, code and JSON.
   too. Decided by the orchestrator on the owner's behalf on 2026-12-09, when
   it was built; awaits the owner's reading.
 - **The learner's words are given whole in every lesson**, in their order:
-  the messages and the answers to the widgets.
+  the messages and the answers to the widgets. Replaced by entry 43, on
+  2026-12-20: they are given in the lessons the context gives, and the
+  search finds the older ones.
 - **The bound** is gradus's own, the same for every provider, on what the
   model and gradus write: a course of 30 lessons is given in about 150
   thousand characters of context at most, and each lesson past them adds
@@ -3927,6 +3933,8 @@ third: the text is Russian, code and JSON.
   beside the runs, the verdict and a change of the route; it needs a line
   of the prompt; and only a probe would tell whether it helps. Return when
   the probe of a long course shows the tutor forgetting its older lessons.
+  Decided since by entry 43, on 2026-12-20: a field of `start_lesson`,
+  `previous`, the summary of the lesson the new one follows.
 - **The size of a call in tokens**, as the provider counts them, in
   `call.ended`: not recorded; the probe of a long course measures the
   context by a script over the journal. Decided since by entry 42, on
@@ -4113,6 +4121,15 @@ cannot do across calls.
   marked.
 - **The engine's saved session**, `--resume`: the context of every call is
   put together from the journal (entries 27 and 29).
+
+**Amended by entry 43**, on 2026-12-20: the context no longer grows with the
+length of the course. The settled turns are the system prompt, the opening,
+the goal confirmed last when no lesson given holds it, the course's memory
+as it stood at the current lesson's first entry, ten lessons as lines with
+the tutor's summaries and the learner's words, and one lesson shortened
+before the current one, in place of three; a lesson older than these is not
+given, and a search of the journal finds it. The bound and its test are
+entry 43's.
 
 ## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
 
@@ -7198,3 +7215,250 @@ and the colours of the real top line, in both themes; the owner chose one.
 the tokens' — two pills, wider; a ring of the share, its outline the gauge
 — a form of its own, its number small; both windows' shares in the pill —
 one number is asked for; the line over the chat's field, as it was.
+
+## 43. The memory of a long course: the tutor's notes, its summaries of lessons and a search of the journal — Accepted
+
+Decided by the owner on 2026-12-17, when the context of a long course was
+planned, and on 2026-12-20, when this entry was planned: the tutor keeps
+the course's memory and a summary of each lesson by its own tools, the
+learner's words older than a few lessons leave the context for a search
+of the journal, the summary is a field of `start_lesson`, one lesson
+before the current one is given shortened, the memory holds 8,000
+characters, and the route is left open. It amends entry 33: the context
+of a call no longer grows with the length of the course.
+
+**Measured**, in characters, on the owner's course of 2026-12-15 on Go,
+eight lessons, by the journal: a lesson's tutor's words are 15 to 45
+thousand, the learner's 0.03 to 2.4 thousand, the snapshots of
+«Проверить» 25 to 104 thousand, the files of `write_file` 4 to 32
+thousand; the opening, before the first lesson, about 10 thousand. As
+entry 33 gives it, three lessons shortened before the current one are 60
+to 150 thousand, the tutor's words most of it: on the 4th lesson the call
+held 274 KB of conversation, about 100 thousand tokens, and entry 33's
+estimate of 150 thousand characters for 30 lessons was passed at the
+fourth. Past the three, a line of 300 to 700 characters a lesson and the
+learner's words whole grow with no bound: 0.3 to 0.7 million characters
+of lines at 1,000 lessons.
+
+How others keep a long conversation, searched on 2026-12-17: a small
+working window in the context, what is past compressed, the rest outside
+and read on request. Anthropic's "Effective context engineering for AI
+agents": the old history compressed and the agent's notes outside the
+context. Letta (MemGPT): blocks of memory the agent edits by a tool and
+that are always in the context, the whole conversation outside with a
+search, the old compressed into a summary. AI tutors (CoLearn,
+Intelli-Code, LOOM, MERIT): an explicit model of the learner — what is
+mastered, the mistakes that stay —, not a log of the sessions. HiMem and
+TiMem: a session folded into a summary, the summaries into knowledge.
+
+**Decision.**
+
+- **The context goes from what does not change to what does**, as the
+  cache between calls of entry 33 orders it. Settled — the same, byte for
+  byte, in every call until another lesson opens, in an engine's file of
+  the system prompt:
+  1. the system prompt: the teacher's, the route's and the kit's parts;
+  2. the course's opening, whole, as entry 33 gives it: it never changes;
+  3. the goal confirmed last before the current lesson, when it was
+     confirmed in a lesson the context gives no more: its `draft_goal`,
+     its result and its confirmation, whole, after the opening. A goal
+     confirmed earlier and outside the lessons given is not given: the
+     route leads to the last one, and the search finds the others.
+     Which goal this is, as every part of the settled turns, is read from
+     the journal as it stood at the current lesson's first entry. A draft
+     confirmed later — the learner confirms, in the current lesson, a
+     draft whose call lies in a lesson given as a line or not at all —
+     changes no settled turn: the turn of its confirmation, in the
+     current lesson, gives the draft's text with it, as the confirmation
+     of a finish proposed in an older lesson gives the proposal's words
+     (entry 34). Found by the review of this entry: as entry 33 gives the
+     context, such a confirmation brings the draft into the settled turns
+     in the middle of a lesson, and they are written to the cache again;
+  4. **the course's memory**, as the journal held it at the current
+     lesson's first entry;
+  5. the lessons given as lines: the ten before the previous one, each
+     as entry 33's line of an older lesson, with the tutor's summary of it
+     in the line, and after it the learner's messages and answers in it.
+     Before them a text of gradus's says how many lessons before them are
+     not given and that the search finds them;
+  6. the previous lesson, the one before the current lesson, shortened as
+     entry 33 shortens a lesson: its raw evidence left out, the tutor's
+     words and the other calls whole.
+
+  Then, as before: the current lesson, whole; last, the route as it
+  stands, the open lesson, the finish, the kit and today's date. The
+  boundary of the settled turns stays the current lesson's first entry.
+  The opening stands before the memory because it never changes, and a
+  cache that matches the head of a text, as OpenAI's does, keeps more of
+  it so; for Claude Code the settled part is one block, whatever its
+  order.
+- **A lesson older than the eleven before the current one is not given**:
+  neither its line nor the learner's words in it. The route, with the
+  last verdict on each node and its date, the memory and the summaries
+  say what was learnt; the search finds the rest.
+- **The course's memory** is the tutor's notes on the course, written by
+  a tool of its own, `remember`: a key the model chooses and a text; a
+  key set again takes the new text, an empty text removes the key. What
+  the notes hold — who the learner is, what they asked for, the mistakes
+  that stay, what was promised — and how they are keyed is the model's
+  (entry 3). Each note is a call of the tool in the journal; the memory
+  as it stands is a projection of the journal, as the route is, and no
+  entry of a new type is written; the journal is only appended to. The
+  tool is given from the opening on, the chat's tools beside it.
+- **Its bound is 8,000 characters**, of all the notes' keys and texts
+  together. A note that would pass it is refused, and the refusal says
+  how many characters the memory holds, the bound, and the size of each
+  note. The result of a note set says, as facts: how many characters of
+  the 8,000 the memory holds, in how many notes, when it was changed
+  before this, and that from the next lesson's opening on the memory is
+  given at the head of the context with this change. The tool's
+  description states what the memory is and where it is given, not what
+  to keep in it.
+- **Where the memory stands, and when a change reaches it.** The memory
+  is given among the settled turns, as it stood at the current lesson's
+  first entry, one note a line, as JSON, with its key, its text and the
+  time it was set; once a lesson opened — before the first lesson the
+  whole conversation is the current one, and its calls of `remember`
+  are in it. A note set in the middle of a lesson is seen at once: its
+  call, with its input and its result, is one of the current lesson's
+  turns, which every call writes to the cache anyway. The memory among
+  the settled turns takes it in when the next lesson opens, when the
+  settled turns change and are written to the cache in any case. So a
+  change of the memory costs no write of the settled turns: on the
+  owner's course such a write is about 100 thousand tokens. A note set
+  in the same call before the `start_lesson` that opens the next lesson
+  is in the memory of that lesson; one set after it, in its turns.
+- **The summary of a lesson** is a field of `start_lesson`, `previous`:
+  the tutor's summary of the lesson the new one follows, 2,000
+  characters at most, by the schema. It is written when that lesson
+  stops being the current one, while the context still gives it whole,
+  however it closed — right, skipped, replaced by this one, closed by a
+  change of the route —, and it takes no call of the 8 of entry 27. The
+  projection of the lessons gives it to the lesson it summarises, and
+  that lesson's line holds it, `summary`. A lesson with none — the model
+  wrote none, or the course began before this entry — has its line of
+  gradus's alone, as entry 33 gives it. The last lesson of a course needs
+  none: it is the current one. In the previous lesson, given shortened,
+  the `previous` of its own `start_lesson` is left out, a mark of
+  gradus's in its place: the line of the lesson it summarises holds it.
+- **The search of the journal** is a tool that only reads,
+  `search_journal`, given with `remember`, on the whole journal, in one
+  of three ways:
+  - by a text: a substring, its case ignored, in the learner's words,
+    the tutor's words and the inputs of the calls of tools; up to 20
+    matches, the newest first, each with its lesson, its entry, its
+    time, who wrote it and 150 characters on each side; 6,000 characters
+    at most, and how many matches more there are;
+  - by a node: the lessons of the node, the newest first, up to 20, each
+    as its line with its summary;
+  - a lesson whole: as a shortened lesson gives it — its raw evidence
+    left out, the tutor's words, the learner's and the calls whole —, in
+    pages of 20,000 characters, `page` naming one.
+
+  Its result is given whole in the current lesson; in the previous one,
+  shortened, a mark of gradus's takes its place, as it does for
+  `read_file`. The output of an old run and the text of an old file are
+  raw evidence, which the search does not give: the workspace holds the
+  files, and the old outputs stay where entry 33, "Not decided here",
+  leaves them.
+- **The learner's words** — their messages and answers to the widgets —
+  are given in the current lesson, in the previous one and in the ten
+  given as lines, in their order. Older ones are not given; the search
+  finds them, and a wish said once and for good the tutor keeps in the
+  memory. This replaces entry 33's "The learner's words are given whole
+  in every lesson".
+- **A course begun before this entry** has no memory and no summary.
+  Its first call after the update gets the layers above: its lines with
+  no `summary`, and in the place of the memory a text of gradus's that
+  says, as a fact, that the memory holds no note and that the search
+  finds the learner's words of the lessons not given. Its lessons past
+  the eleven are not given, as any course's are.
+- **The bound** holds what is given whatever the course's length: the
+  context of a call, but for the current lesson and the route — the
+  current lesson grows with itself, not with the course, and the route is
+  left open below —, is 100,000 characters at most, the learner's words
+  counted in it now that their lessons are bounded. Held by a test of
+  `internal/tutor` on a synthetic course of lessons the size of entry
+  33's probe, its memory full, each lesson summarised to the full 2,000,
+  the learner's messages of a usual size, the route of 30 nodes: the
+  course of 12 lessons, of 100 and of 1,000 is each within the bound, and
+  that of 1,000 is given in at most 2,000 characters more than that of
+  12 — the ids of the lessons are longer. The exact number is set when it
+  is built, as entry 33's was. By estimate, not measured: on the owner's
+  course, its heaviest lesson the previous one, about 125 thousand — the
+  system prompt and the tools 15, the opening 10, the memory 8, ten lines
+  with their summaries and the learner's words 37, the previous lesson up
+  to 55 —, the same at the 12th lesson and at the 1,000th.
+
+**Why.**
+
+- The memory by its own tool and the summary in `start_lesson`: a wish
+  of the learner, or a mistake that stays, is said in the middle of a
+  lesson, so the memory takes a call when it is said; the summary has
+  one moment, when its lesson stops being the current one, and
+  `start_lesson` is that moment, whatever closed the lesson.
+- Notes by keys rather than one text: a change of the memory is the
+  note changed, not up to 8,000 characters written again by the model at
+  each change, slowly and paid as output; the keys are the model's own.
+- The memory at the head of the settled turns, as of the lesson's
+  opening: the head is read from the cache by every call of the lesson,
+  and changes only when another lesson opens. Rebuilt on each call it
+  would change the settled turns with each note, and Claude Code, which
+  keeps only its system prompt from one call to the next (entry 33), would
+  write them all again.
+- One lesson shortened, not three: the next lesson builds on the one
+  before, whose explanations stay at hand; past it, the tutor's own
+  summary says what it taught, at 2,000 characters against 15 to 45
+  thousand of its words.
+- Ten lines with summaries, then none: what was learnt long ago the
+  route says, with its verdicts and their dates (entry 11); a line for
+  every lesson is the growth this entry removes.
+- The learner's words in the window and the memory: they are «со слов»
+  (entry 29), and a wish said once holds for the course; the memory keeps
+  it, and the search finds what the memory did not.
+- The search by text, by node and by lesson: the three ways the tutor
+  looks back — a word the learner said, what was done on a topic, a
+  lesson as it went —, in the journal gradus already reads, with no new
+  dependency.
+
+**Rejected.**
+
+- **The whole journal in the context**: entry 33, "Measured".
+- **The learner's words whole in every lesson**, as entry 33 gave them:
+  they grow with the course, without a bound.
+- **The memory rebuilt into the settled turns on every call**: each note
+  set in the middle of a lesson would write the settled turns to the
+  cache again, about 100 thousand tokens on the owner's 4th lesson.
+- **The memory in the tail, after the current lesson**: always up to
+  date, but written to the cache by every call, about 2.7 thousand
+  tokens at its bound, and a change is seen at once in the lesson's turns
+  anyway.
+- **The memory as one text, written whole by each change**: up to 8,000
+  characters of the model's output for one note.
+- **The summary as a field of `give_verdict`**: a lesson skipped,
+  replaced or closed by a change of the route has none (entry 33).
+- **The summary by a tool of its own**: one more call of the 8 of entry
+  27, at a moment the model may pass over.
+- **The summaries as notes of the memory**: they would share its bound,
+  and stand at its head rather than at their lessons.
+- **Three lessons shortened, as entry 33 gave them, or none**: three are
+  60 to 150 thousand characters of the tutor's words; none leaves the
+  next lesson with only a summary of the one it builds on.
+- **A call of the model of its own to compress the course**: a new
+  trigger of a call (entry 7).
+- **A vector database for the search**: a new dependency, for a journal
+  a substring search reads.
+
+**Not decided here.**
+
+- **The route of a long course** is given whole, as entry 32 gives it: a
+  node is 150 to 250 characters, and a route of hundreds of nodes is up to
+  100 thousand. It grows with the graph the model builds, not with the
+  count of lessons, so the bound leaves it out. Return when a course's
+  route passes about 30,000 characters: nodes long mastered could be
+  given shorter (`docs/DESIGN.md`, "Open questions").
+- **The growth within one lesson**: each «Проверить» of the current
+  lesson is given with its snapshot whole; the owner's 3rd lesson held
+  104 thousand characters of snapshots, its 4th, the current one of the
+  call the cache between calls measured, 55 thousand. It does not grow
+  with the course (`docs/DESIGN.md`, "Open questions").

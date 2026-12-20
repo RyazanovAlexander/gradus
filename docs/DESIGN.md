@@ -364,23 +364,30 @@ The agent loop is the only place where the model runs.
   folder that «Проверить» recorded, within its bounds (entries 32 and 33).
   Once the course has lessons, the journal is given shortened, always and
   by the count of lessons of the projection of the lessons, the same for
-  every provider, while the journal itself does not change (entry 33): the
-  course's opening and the current lesson whole; the three lessons before
-  it without their raw evidence — a snapshot by paths and sizes, the files
-  written and read and the output of runs left out, each said by a mark of
-  gradus's, the theory and the task left out —; each older lesson as one
-  line of gradus's — its node, title, folder and the paths of its files,
-  verdicts with their marks and dates, how it closed, its changes of the
-  route by their keys and reasons —, followed by the learner's messages
-  and answers in the lesson. The learner's words, and a draft of the goal
-  the learner confirmed, are given whole in every lesson. What the model
-  and gradus write is held to 150 thousand characters for a course of 30
-  lessons, and each lesson more adds at most 1,000; the learner's words are
-  not counted in it. The context goes from what does not change to what
+  every provider, while the journal itself does not change (entries 33 and
+  43), and it does not grow with the length of the course: the course's
+  opening and the current lesson whole; the lesson before the current one
+  without its raw evidence — a snapshot by paths and sizes, the files
+  written and read, the output of runs and the results of the search left
+  out, each said by a mark of gradus's, the theory and the task left out
+  —; the ten lessons before it each as one line of gradus's — its node,
+  title, folder and the paths of its files, verdicts with their marks and
+  dates, how it closed, its changes of the route by their keys and
+  reasons, and the tutor's summary of it, written in the `start_lesson`
+  that followed it —, followed by the learner's messages and answers in
+  the lesson; an older lesson is not given, and `search_journal` finds
+  it. Before the lessons, the course's memory, the tutor's notes kept by
+  `remember`, 8,000 characters at most, as it stood when the current
+  lesson opened: a note set in the lesson is seen as its call among the
+  lesson's turns, and in the memory from the next lesson on. The goal
+  confirmed last is given whole wherever it is. All but the current
+  lesson and the route is held to 100 thousand characters, the learner's
+  words counted, whatever the course's length (entry 43). The context goes from what does not change to what
   does, so that the provider's cache holds its head from one call to the
   next (entry 33, amended on 2026-12-17): the system prompt; the turns
-  before the current lesson, the same in every call until another lesson
-  opens; the current lesson; the route and today's date last. An engine
+  before the current lesson — the opening, the goal, the memory, the
+  lines and the lesson shortened —, the same in every call until another
+  lesson opens; the current lesson; the route and today's date last. An engine
   gets the first two in its system prompt's file, the only part its cache
   keeps between calls, and the rest on stdin; Anthropic's own API is sent
   marks of the cache on the system prompt, the end of the turns before the
@@ -421,7 +428,11 @@ The agent loop is the only place where the model runs.
   comes with the next call. The chat's tools — `ask_scale`, `ask_choice`,
   `ask_text`, `offer_replies` and `draft_goal` —, their schemas and the
   entries they make are in entry 29; those of the route and the lesson, in
-  entry 32; that of the finish, in entry 34.
+  entry 32; that of the finish, in entry 34. The course's memory is the
+  tutor's notes, by key, set by `remember` from the opening on, and the
+  summary of a lesson a field of the `start_lesson` that follows it,
+  `previous`; `search_journal` only reads the journal — by a text, by a
+  node, or a lesson whole (entry 43).
 
 ### Layer 4 · Disk
 
@@ -531,7 +542,7 @@ The agent loop is the only place where the model runs.
   deleted. A task uses what the container holds, as the kit's prompt says:
   the commands download nothing (entry 32).
 
-## State **(decided by entries 28, 32, 33 and 34, except the intermediate runs)**
+## State **(decided by entries 28, 32, 33, 34 and 43, except the intermediate runs)**
 
 - **The journal is the source of truth**, one for each course, only appended
   to (entry 28 of the decision log). It stores raw evidence: the learner's
@@ -578,6 +589,10 @@ The agent loop is the only place where the model runs.
   none until its result is written. This is data, not a rule: the model has
   no sense of time, and without the date it cannot decide whether something
   needs revisiting.
+- **The course's memory and the summaries of its lessons are projections of
+  the journal** (entry 43): each note is a call of `remember`, and each
+  summary the field `previous` of a call of `start_lesson`; no entry of a
+  new type is written.
 - **The finish is a projection of the journal too** (entry 34): the model's
   proposal is a call of the tool `propose_finish`, the learner's
   confirmation the entry `finish.confirmed`, and the course is at its finish
@@ -728,10 +743,19 @@ off; a done task moves to an archive under `docs/plan/`.
    model's context is cut was decided on 2026-12-09, entry 33: always and by
    the count of lessons, the current lesson whole, the three before it
    without their raw evidence, each older one as a line, within a bound of
-   gradus's own; the journal itself does not change. A summary of a lesson
-   written by the model is not decided; the size of a call in tokens is in
-   the journal since entry 42, and the head of the context, up to the
-   current lesson, is read from the provider's cache since 2026-12-17.
+   gradus's own; the journal itself does not change. The size of a call in
+   tokens is in the journal since entry 42, and the head of the context, up
+   to the current lesson, is read from the provider's cache since
+   2026-12-17. Since 2026-12-20, entry 43, the context does not grow with
+   the course: one lesson shortened before the current one, ten as lines
+   with the tutor's summaries, none older, the tutor's memory of the course
+   at the head, and a search of the journal for the rest. Open with it: the
+   route of a long course, given whole, which grows with the graph the
+   model builds, a node 150 to 250 characters — to return to when a
+   course's route passes about 30,000 characters, by giving nodes long
+   mastered shorter —; and the growth within one lesson, each «Проверить»
+   of the current lesson given with its snapshot whole, 25 to 104 thousand
+   characters in a lesson of the owner's course.
 6. **iPad.** Conflicts with "no server" for subjects that need a toolchain.
    Deferred.
 7. **What the interface mockup leaves open.** The start screen is the first
