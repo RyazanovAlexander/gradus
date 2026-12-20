@@ -1214,7 +1214,10 @@ Rejected:
 Decided on 2026-12-07, for what the first screen to be built needs: the
 start screen of the interface mockup, `Start.dc.html` of `draft/mockup/`.
 The frame and the request were agreed with the mockup on 2026-12-06; the
-first screen was chosen when its building was planned.
+first screen was chosen when its building was planned. Amended on
+2026-12-20 by entry 41, "Decided in the task of the examples of courses":
+the start screen takes a request in its address, `/?request=`, from an
+example of a kit's page, and puts it into its field.
 
 **Decision.**
 
@@ -5560,7 +5563,10 @@ settled by the plan's own recommendations, on the owner's leave. The owner
 read it and accepted it the same day. It amends entry 8 for the
 catalogue of kits, and decides the button «Новый курс на этом наборе» that
 entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
-"What is open", 1).
+"What is open", 1). Amended on 2026-12-20 by entry 41, "Decided in the
+task of the examples of courses": a kit's page has examples of courses,
+each opening the start screen with its request in the field; still no
+button of «Наборы» creates a course.
 
 **Decision.**
 
@@ -6324,6 +6330,10 @@ mathematics, a solution in Markdown with formulas, and whose tutor checks
 a computation by SymPy (below, "Decided in the task of the mathematics
 kit"); and the LLM kit, the first with models in its image, served
 from the container's start (below, "Decided in the task of the LLM kit").
+Amended on 2026-12-20, by the owner, in the task of the examples of
+courses: `examples` of `kit.yaml` and the section of a kit's page that
+shows them, each opening the start screen with its request in the field
+(below, "Decided in the task of the examples of courses").
 
 **Decision.**
 
@@ -6455,6 +6465,9 @@ from the container's start (below, "Decided in the task of the LLM kit").
     without. A kit with no web interface has no IDE area in its lessons.
     The exact shape is the task's that runs the kit's container (below,
     "Decided in the task of the kit's container").
+  - `examples` — required, one to three: examples of courses on the kit,
+    each a request a course may start from, for the kit's page (below,
+    "Decided in the task of the examples of courses").
 
   Decided by the owner in the planning of the task of the kit's image, on
   2026-12-16:
@@ -7121,6 +7134,70 @@ from the container's start (below, "Decided in the task of the LLM kit").
     drawn by lines beside the word, in a magenta of its own on the board,
     #C8429B. The owner chose it from four drawn in Claude Artifacts, among
     «LLM» alone, arcs of attention over tokens and a bubble of a chat.
+
+  Decided in the task of the examples of courses, on 2026-12-20 — by the
+  owner, on 2026-12-17, the look, where the section stands and what its
+  action does; the rest by the agent:
+  - **A section of cards, «Курсы с этим набором»**, on the kit's page
+    after its description and before «Среда», the first thing the learner
+    does with a kit: a heading, a line — «Примеры запросов. Тьютор уточнит
+    цель в чате и составит маршрут под вас.» — and a card for each example,
+    three in a row on a wide page and one on a narrow one, each with its
+    level, its title, its request in full, its topics and «Начать курс».
+    The owner chose it from four looks drawn in Claude Artifacts. Rejected:
+    **rows, as the examples of the start screen** — a title and the
+    request, nothing of what the course covers; **the learner's messages
+    as bubbles of the chat**; **the start of the conversation**, the
+    request and the tutor's first answer in tabs — an answer written for
+    the page would promise one the model does not give.
+  - **«Начать курс» opens the start screen with the request in its
+    field**, the focus there and the caret at its end, as an example of
+    the start screen puts its own: the learner may edit it and starts the
+    course themselves, by the start screen's own action. No course is
+    created from the kit's page, which still creates nothing (entry 36).
+    Rejected: **a course created at once** — the learner could not edit
+    the request, and the page of a kit would create a course, which entry
+    36 rules out.
+  - **The request goes in the start screen's address**, `/?request=` and
+    the text; the start screen, once it has put it into the field, replaces
+    its address by `/`, so that the browser's back from it returns to the
+    kit's page, and a reload opens the field empty. The start screen takes
+    the request only when the browser's referrer is a kit's page of
+    gradus's origin, so that a link of another site cannot put words into
+    the field for one press to send to the tutor (found by the review of
+    the task). The action is a link, which a learner may open in a tab of
+    its own. Rejected: **the state of
+    the browser's history** — every page of gradus is loaded whole, and a
+    state set before the load is not the new page's; **the storage of the
+    session** — a state no address shows, which a second tab would not see.
+  - **`examples` of `kit.yaml`**: a list of one to three, each with
+    `title`, its short name, `level`, `request` and `topics`, a list of
+    one or more; each word of them `{en, ru}`, in both languages of the
+    interface, one line each; no other field. A kit with none, an example
+    missing a field or a language, a word of more than one line, or more
+    than three examples fails the registry, as any fault of a kit does.
+    Three is what a row of the page holds, and a kit of this repository
+    has three. Rejected: **examples optional** — the page of a kit with
+    none would have no way to a course, and every kit, a learner's too,
+    can say what courses it serves; **more than three** — a second row, a
+    catalogue of courses the page is not.
+  - **The level is the kit's own words**, not a key of a list gradus
+    translates: «С нуля», «Средний», «К интервью» — what a level is
+    differs by subject, and gradus knows none, as it knows no category by
+    its name. **The topics stay**, as the owner's look holds them: they
+    say what a course covers before its request is read.
+  - **The tutor is told nothing of the example.** The model chooses the
+    kit by the request, as it does by any (entry 29); a request of an
+    example names its subject, so that it leads to its kit, and the
+    learner may change it before it is sent. The examples are words for
+    the learner alone, no part of `tutor` or of the prompt, which keeps
+    the tutor's context as it was. Rejected: **a hint of the kit sent with
+    the request** — a request the learner edited into another subject
+    would carry a kit it no longer names.
+  - **`/api/kits/{id}`, the page of a kit, gives its examples** in the
+    language of the interface; the tiles of `/api/kits`, which show none,
+    do not. The quotes around a request are the interface's, «…» in
+    Russian and “…” in English, not the kit's.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

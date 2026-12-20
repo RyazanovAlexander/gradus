@@ -646,6 +646,14 @@ describe('getKit', () => {
         categories: [{ id: 'languages', name: 'Языки программирования' }],
         description: 'Набор для курсов по Go.',
         environment: { form: 'html' },
+        examples: [
+            {
+                title: 'Конкурентность в Go',
+                level: 'До продвинутого',
+                request: 'Составь мне курс по конкурентности в Go.',
+                topics: ['горутины', 'каналы'],
+            },
+        ],
         commands: [
             { run: ['go', 'test'], flags: ['-race'], paths: true },
             { run: ['go', 'vet'], flags: [], paths: true },
@@ -700,6 +708,12 @@ describe('getKit', () => {
             { ...kit, environment: { form: 'pdf' } },
             { ...kit, environment: { form: 'markdown' } },
             { ...kit, environment: { form: 'markdown', text: 1 } },
+            { ...kit, examples: undefined },
+            { ...kit, examples: [null] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 1, topics: [] }] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 'R', topics: 't' }] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 'R', topics: [1] }] },
+            { ...kit, examples: [{ title: 'T', request: 'R', topics: [] }] },
             { ...kit, commands: {} },
             { ...kit, commands: [null] },
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },

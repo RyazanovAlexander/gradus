@@ -76,6 +76,7 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 	var page struct {
 		Purpose, Description string
 		Environment          struct{ Form, Text string }
+		Examples             []kitExample
 	}
 	if err := json.Unmarshal(body, &page); err != nil {
 		t.Fatal(err)
@@ -84,6 +85,58 @@ func TestAKitIsInTheLanguageOfTheInterface(t *testing.T) {
 		page.Environment.Form != string(kits.Markdown) || page.Environment.Text != kit.Environment.Text.Ru {
 		t.Errorf("the kit is %+v, want %+v, %+v and %+v", page, kit.Purpose, kit.Description, kit.Environment)
 	}
+	if want := examplesIn(kit, language.Russian); len(page.Examples) != 1 || !slices.EqualFunc(page.Examples, want, sameExample) {
+		t.Errorf("the examples are %+v, want %+v", page.Examples, want)
+	}
+}
+
+// The examples of a kit of the binary are given in the language of the interface, each word of
+// them: the Go kit's first, as its kit.yaml writes it.
+func TestTheExamplesOfAKitAreInTheLanguageOfTheInterface(t *testing.T) {
+	for lang, want := range map[string]kitExample{
+		language.English: {
+			Title: "Concurrency in Go", Level: "To advanced",
+			Request: "Make me a course on concurrency in Go, from the basics to an advanced level.",
+			Topics:  []string{"goroutines", "channels", "data races", "context"},
+		},
+		language.Russian: {
+			Title: "Конкурентность в Go", Level: "До продвинутого",
+			Request: "Составь мне курс по конкурентности в Go от азов до продвинутого уровня.",
+			Topics:  []string{"горутины", "каналы", "гонки", "контекст"},
+		},
+	} {
+		response := get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/go")
+		if lang == language.Russian {
+			response = getFrom(t, settingsHandler(t, inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/kits/go")
+		}
+		var page struct{ Examples []kitExample }
+		if err := json.Unmarshal(served(t, response, jsonType), &page); err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Examples) != 3 || !sameExample(page.Examples[0], want) {
+			t.Errorf("the examples of Go in %s are %+v, want the first %+v", lang, page.Examples, want)
+		}
+	}
+}
+
+// examplesIn are the examples of courses on the kit as its page gives them in the language.
+func examplesIn(kit kits.Kit, lang string) []kitExample {
+	examples := make([]kitExample, 0, len(kit.Examples))
+	for _, example := range kit.Examples {
+		var topics []string
+		for _, topic := range example.Topics {
+			topics = append(topics, topic.In(lang))
+		}
+		examples = append(examples, kitExample{
+			Title: example.Title.In(lang), Level: example.Level.In(lang), Request: example.Request.In(lang), Topics: topics,
+		})
+	}
+	return examples
+}
+
+// sameExample is whether two examples of courses are the same.
+func sameExample(a, b kitExample) bool {
+	return a.Title == b.Title && a.Level == b.Level && a.Request == b.Request && slices.Equal(a.Topics, b.Topics)
 }
 
 // Each kit's page is its own description and its own commands, from its folder.
@@ -100,6 +153,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	var page struct {
 		ID, Name, Purpose, Description string
 		Environment                    *struct{ Form, Text string }
+		Examples                       []kitExample
 		Commands                       []struct {
 			Run, Flags []string
 			Paths      bool
@@ -129,6 +183,10 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 			t.Errorf("the environment of %s is %+v, want its form alone", kit.ID, environment)
 		}
 	}
+	// The examples of courses are the kit's, in its order, in the language of the interface.
+	if want := examplesIn(kit, language.English); !slices.EqualFunc(page.Examples, want, sameExample) {
+		t.Errorf("the examples of %s are %+v, want %+v", kit.ID, page.Examples, want)
+	}
 	if page.LimitSeconds != wholeSeconds(kit.Commands.Limit) {
 		t.Errorf("the limit of %s is %d seconds, want its teacher.yaml's, %v", kit.ID, page.LimitSeconds, kit.Commands.Limit)
 	}
@@ -155,7 +213,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	if want := []string{"categories", "commands", "description", "environment", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
+	if want := []string{"categories", "commands", "description", "environment", "examples", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
 		t.Errorf("the kit has the fields %q, want %q", keys, want)
 	}
 }

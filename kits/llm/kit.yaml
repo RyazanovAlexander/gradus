@@ -1,24 +1,26 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
 # page, what the tutor is told of it before the goal, the card of the build of its image, and what
-# gradus needs to run the image. Six fields required: id, the kit in its address — lowercase Latin
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
 # letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
 # description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
 # words are the interface's; categories, one or more, by which the page of kits filters its tiles,
 # each its key, of the rule of the id, and its name, one line in both languages, which every kit
-# that names the key names alike; and tutor, a few sentences in English, as the teacher's prompt is:
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
 # what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
-# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
-# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
-# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
-# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
-# image again; build, the facts of the card of a build, each in both languages: what the
-# environment holds, how long the build takes, how much it downloads, how much it takes on the
-# disk; and container, what gradus needs to run the image: the relay to its web interface, a
-# command of the image whose standard input and output gradus joins to it, and, for code-server,
-# the path of its user's settings.json, which gradus writes in the theme of the interface; the
-# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
-# the path of the volume of the cache. No version and no list of commands: the versions are the
-# image's, the commands teacher.yaml.
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Four
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache. No version and
+# no list of commands: the versions are the image's, the commands teacher.yaml.
 id: llm
 name: LLM
 purpose:
@@ -55,6 +57,34 @@ tutor: >-
   both knowing many languages. Code is checked by its tests with pytest. The course's container has
   no network and no external API: the models of the image are the only ones a lesson reaches, and
   Qwen3-0.6B is far weaker than the models behind the APIs.
+examples:
+  - title: {en: "A small GPT of your own", ru: "Свой маленький GPT"}
+    level: {en: "Knowing Python", ru: "Знаю Python"}
+    request:
+      en: "I want to understand how large language models work inside: write a tokenizer, attention and a small GPT, and train it."
+      ru: "Хочу понять, как устроены большие языковые модели изнутри: написать токенизатор, attention и маленький GPT и обучить его."
+    topics:
+      - {en: "tokenizer", ru: "токенизатор"}
+      - {en: "attention", ru: "attention"}
+      - {en: "training", ru: "обучение"}
+  - title: {en: "An application on an LLM", ru: "Приложение на LLM"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to build applications on language models: structured output, calls of tools and search over documents (RAG)."
+      ru: "Научи меня строить приложения на языковых моделях: структурированный вывод, вызов инструментов и поиск по документам (RAG)."
+    topics:
+      - {en: "structured output", ru: "структурированный вывод"}
+      - {en: "tools", ru: "инструменты"}
+      - {en: "RAG", ru: "RAG"}
+  - title: {en: "Evaluations of an LLM", ru: "Эвалы для LLM"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "I want to learn to evaluate the answers of a language model: evals, metrics and comparing prompts."
+      ru: "Хочу научиться оценивать ответы языковой модели: эвалы, метрики и сравнение промптов."
+    topics:
+      - {en: "evals", ru: "эвалы"}
+      - {en: "metrics", ru: "метрики"}
+      - {en: "prompts", ru: "промпты"}
 hosts:
   - what: {en: code-server, ru: code-server}
     hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]

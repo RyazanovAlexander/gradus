@@ -1,24 +1,26 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
 # page, what the tutor is told of it before the goal, the card of the build of its image, and what
-# gradus needs to run the image. Six fields required: id, the kit in its address — lowercase Latin
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
 # letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
 # description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
 # words are the interface's; categories, one or more, by which the page of kits filters its tiles,
 # each its key, of the rule of the id, and its name, one line in both languages, which every kit
-# that names the key names alike; and tutor, a few sentences in English, as the teacher's prompt is:
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
 # what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
-# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
-# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
-# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
-# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
-# image again; build, the facts of the card of a build, each in both languages: what the
-# environment holds, how long the build takes, how much it downloads, how much it takes on the
-# disk; and container, what gradus needs to run the image: the relay to its web interface, a
-# command of the image whose standard input and output gradus joins to it, and, for code-server,
-# the path of its user's settings.json, which gradus writes in the theme of the interface; the
-# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
-# the path of the volume of the cache. No version and no list of commands: the versions are the
-# image's, the commands teacher.yaml.
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Four
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache. No version and
+# no list of commands: the versions are the image's, the commands teacher.yaml.
 id: typescript
 name: TypeScript
 purpose:
@@ -47,6 +49,34 @@ tutor: >-
   container has Node, tsc and the types of Node's API, and no network, so a task runs with Node's
   standard library alone: no package of npm is installed there, and no framework, bundler or
   browser.
+examples:
+  - title: {en: "From JavaScript to TypeScript", ru: "С JavaScript на TypeScript"}
+    level: {en: "Knowing JavaScript", ru: "Знаю JavaScript"}
+    request:
+      en: "I write JavaScript and want to move to TypeScript: types, interfaces and narrowing."
+      ru: "Я пишу на JavaScript и хочу перейти на TypeScript: типы, интерфейсы и сужение типов."
+    topics:
+      - {en: "types", ru: "типы"}
+      - {en: "interfaces", ru: "интерфейсы"}
+      - {en: "narrowing", ru: "сужение"}
+  - title: {en: "Asynchronous code on Node", ru: "Асинхронный код на Node"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "I want to understand asynchronous TypeScript on Node: promises, async/await and the event loop."
+      ru: "Хочу разобраться с асинхронным кодом на TypeScript в Node: промисы, async/await и цикл событий."
+    topics:
+      - {en: "promises", ru: "промисы"}
+      - {en: "async/await", ru: "async/await"}
+      - {en: "the event loop", ru: "цикл событий"}
+  - title: {en: "Advanced types", ru: "Продвинутые типы"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "Teach me the advanced types of TypeScript: generics, conditional and mapped types."
+      ru: "Научи меня продвинутым типам TypeScript: дженерики, условные и сопоставленные типы."
+    topics:
+      - {en: "generics", ru: "дженерики"}
+      - {en: "conditional types", ru: "условные типы"}
+      - {en: "mapped types", ru: "сопоставленные типы"}
 hosts:
   - what: {en: code-server, ru: code-server}
     hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]

@@ -134,13 +134,20 @@ export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
 export type KitEnvironment = { form: 'markdown'; text: string } | { form: 'html' };
 
 /**
+ * An example of a course on a kit (DECISIONS.md, entry 41): its title, its level, in the kit's own
+ * words, the request a course may start from and its topics, in the language of the interface.
+ */
+export type KitExample = { title: string; level: string; request: string; topics: string[] };
+
+/**
  * A kit as its page shows it (DECISIONS.md, entries 36 and 41): its tile, its description, the
- * description of its environment, null for a kit with none, the commands the tutor may run and
- * their limit of time, in seconds.
+ * description of its environment, null for a kit with none, its examples of courses, the commands
+ * the tutor may run and their limit of time, in seconds.
  */
 export type Kit = KitTile & {
     description: string;
     environment: KitEnvironment | null;
+    examples: KitExample[];
     commands: KitCommand[];
     limitSeconds: number;
 };
@@ -205,13 +212,29 @@ function isKit(value: unknown): value is Kit {
     if (!isKitTile(value)) {
         return false;
     }
-    const { description, environment, commands, limitSeconds } = value as Record<string, unknown>;
+    const { description, environment, examples, commands, limitSeconds } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
         (environment === null || isKitEnvironment(environment)) &&
+        Array.isArray(examples) &&
+        examples.every(isKitExample) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
         typeof limitSeconds === 'number'
+    );
+}
+
+function isKitExample(value: unknown): value is KitExample {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { title, level, request, topics } = value as Record<string, unknown>;
+    return (
+        typeof title === 'string' &&
+        typeof level === 'string' &&
+        typeof request === 'string' &&
+        Array.isArray(topics) &&
+        topics.every((topic) => typeof topic === 'string')
     );
 }
 

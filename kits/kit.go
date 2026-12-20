@@ -15,17 +15,17 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
-// Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41):
-// the kit in its address, the name of its page and the text of its tile's picture, what it is for,
-// one line, under that picture, and its description, a few sentences, these two in each language
-// of the interface; its categories, one or more, by which the page of kits filters its tiles; and
-// what the tutor is told of it before the goal, so that it can choose it, a few sentences in
-// English; and, optional, the hosts the build of its image reaches and the facts of its build, for
-// the card of a build, the names in English of the steps its Dockerfile names in Russian, and what
-// gradus needs to run its image, its container (container.go). Beside it, in the kit's folder: the
-// picture of its tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may
-// run, teacher.yaml; the folder of its image, with the description of its environment; and, in the
-// repository's folder alone, not in the binary, its example.
+// Kit is a kit as gradus knows it. Its description, kit.yaml (DECISIONS.md, entries 36 and 41): the
+// kit in its address, the name of its page and the text of its tile's picture, what it is for, one
+// line, under that picture, and its description, a few sentences, these two in each language of the
+// interface; its categories, one or more, by which the page of kits filters its tiles; what the
+// tutor is told of it before the goal, so that it can choose it, a few sentences in English; its
+// examples of courses, for its page; and, optional, the hosts the build of its image reaches and
+// the facts of its build, for the card of a build, the names in English of the steps its Dockerfile
+// names in Russian, and what gradus needs to run its image, its container (container.go). Beside
+// it, in the kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt,
+// prompt.md; what the model may run, teacher.yaml; the folder of its image, with the description of
+// its environment; and, in the repository's folder alone, not in the binary, its example.
 type Kit struct {
 	ID          string            `yaml:"id"`
 	Name        string            `yaml:"name"`
@@ -33,6 +33,7 @@ type Kit struct {
 	Description language.Words    `yaml:"description"`
 	Categories  []Category        `yaml:"categories"`
 	Tutor       string            `yaml:"tutor"`
+	Examples    []Example         `yaml:"examples"`
 	Hosts       []Host            `yaml:"hosts"`
 	Steps       map[string]string `yaml:"steps"`
 	Build       Build             `yaml:"build"`
@@ -55,6 +56,21 @@ type Category struct {
 	ID   string         `yaml:"id"`
 	Name language.Words `yaml:"name"`
 }
+
+// Example is an example of a course on a kit (DECISIONS.md, entry 41): its title, a short name; its
+// level, in the kit's own words, since what a level is differs by subject; the request a course may
+// start from, which the kit's page puts into the field of the start screen; and its topics, one or
+// more — each in both languages of the interface, one line. They are words for the learner alone:
+// the tutor is told none of them, and chooses the kit by the request, as by any.
+type Example struct {
+	Title   language.Words   `yaml:"title"`
+	Level   language.Words   `yaml:"level"`
+	Request language.Words   `yaml:"request"`
+	Topics  []language.Words `yaml:"topics"`
+}
+
+// maxExamples is the most examples a kit has: as many as a row of its page holds.
+const maxExamples = 3
 
 // Host is what the build of a kit's image fetches from some hosts (DECISIONS.md, entries 35 and
 // 41): what it is, in each language of the interface, and the hosts, by their names.
@@ -196,11 +212,12 @@ func outsideURL(value string) bool {
 var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // ReadKit reads a kit's description, strictly, as ReadList reads the list of commands: a field it
-// does not know, a field missing or empty — the purpose or the description in either language,
-// or what the tutor is told, among them —, an id of other characters, a name or a purpose of more
-// than one line, categories that checkCategories refuses, hosts that checkHosts refuses, a step
-// with a name empty or of more than one line, facts of the build that checkBuild refuses, a
-// container that checkContainer refuses, or a second document after the kit's fails it.
+// does not know, a field missing or empty — the purpose or the description in either language, or
+// what the tutor is told, among them —, an id of other characters, a name or a purpose of more than
+// one line, categories that checkCategories refuses, examples that checkExamples refuses, hosts
+// that checkHosts refuses, a step with a name empty or of more than one line, facts of the build
+// that checkBuild refuses, a container that checkContainer refuses, or a second document after the
+// kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	decoder.KnownFields(true)
@@ -232,6 +249,9 @@ func ReadKit(raw []byte) (Kit, error) {
 		return Kit{}, errors.New("the purpose is more than one line")
 	}
 	if err := checkCategories(kit.Categories); err != nil {
+		return Kit{}, err
+	}
+	if err := checkExamples(kit.Examples); err != nil {
 		return Kit{}, err
 	}
 	if err := checkHosts(kit.Hosts); err != nil {
@@ -269,6 +289,34 @@ func checkCategories(categories []Category) error {
 			return fmt.Errorf("the category %s is named twice", category.ID)
 		}
 		seen[category.ID] = true
+	}
+	return nil
+}
+
+// checkExamples checks the examples of courses on a kit: one to maxExamples, each with its title,
+// its level, its request and at least one topic, every word of them one line in both languages.
+func checkExamples(examples []Example) error {
+	if len(examples) == 0 {
+		return errors.New("the field examples is missing or empty")
+	}
+	if len(examples) > maxExamples {
+		return fmt.Errorf("the kit has %d examples, more than %d", len(examples), maxExamples)
+	}
+	for i, example := range examples {
+		if len(example.Topics) == 0 {
+			return fmt.Errorf("the example %d: the field topics is missing or empty", i+1)
+		}
+		names := []string{"title", "level", "request"}
+		words := []language.Words{example.Title, example.Level, example.Request}
+		for j, topic := range example.Topics {
+			names = append(names, fmt.Sprintf("topic %d", j+1))
+			words = append(words, topic)
+		}
+		for j, word := range words {
+			if line(word.En) == "" || line(word.Ru) == "" {
+				return fmt.Errorf("the example %d: its %s is missing, empty or more than one line in a language", i+1, names[j])
+			}
+		}
 	}
 	return nil
 }

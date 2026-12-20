@@ -453,6 +453,37 @@ func TestTheStepsOfTheKitsHaveTheirNamesInEnglish(t *testing.T) {
 	}
 }
 
+// A kit of this repository has three examples of courses, as many as a row of its page holds, and
+// the request of each names the kit, so that the tutor, which is told none of them, can choose it by
+// the request alone (DECISIONS.md, entry 41): its name, or, for a kit whose name is not the
+// subject's words, a word of its own.
+func TestTheKitsOfTheRepositoryHaveThreeExamples(t *testing.T) {
+	// The patterns of the words that name a kit whose name a request does not say as it is. A name
+	// is a word of its own, in its own case: Go is not the "go" of "algorithms", Lean not "clean".
+	named := map[string]map[string]string{
+		"sql":           {language.English: `\bSQL\b|PostgreSQL`, language.Russian: `\bSQL\b|PostgreSQL`},
+		"math":          {language.English: `(?i)\b(calculus|algebra|probability)`, language.Russian: `(?i)анализ|алгебр|вероятност`},
+		"llm":           {language.English: `(?i)\blanguage model`, language.Russian: `(?i)языков`},
+		"system-design": {language.English: `(?i)\bsystem design\b`, language.Russian: `(?i)проектировани. систем`},
+	}
+	for _, kit := range kits.Builtin {
+		if len(kit.Examples) != 3 {
+			t.Errorf("%s has %d examples of courses, want 3", kit.ID, len(kit.Examples))
+		}
+		for i, example := range kit.Examples {
+			for _, lang := range []string{language.English, language.Russian} {
+				words := `\b` + regexp.QuoteMeta(kit.Name) + `\b`
+				if own, found := named[kit.ID]; found {
+					words = own[lang]
+				}
+				if !regexp.MustCompile(words).MatchString(example.Request.In(lang)) {
+					t.Errorf("the request %d of %s in %s names neither %q nor %s: %q", i+1, kit.ID, lang, kit.Name, words, example.Request.In(lang))
+				}
+			}
+		}
+	}
+}
+
 // The description of a kit's environment is written by hand, beside its image: a description of a
 // kit of this repository names each step its Dockerfile names, in each language, as the card of a
 // build does, so that a version raised in the Dockerfile and not in the description fails here

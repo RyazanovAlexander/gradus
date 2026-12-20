@@ -54,7 +54,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit |
-| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
+| `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its examples of courses, each with «Начать курс», its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -266,6 +266,15 @@ The rail, and in the centre of the page:
 - three examples: «Конкурентность в Go», «Go с нуля: написать свой
   HTTP-сервис», «Профилирование и ускорение кода на Go». A click puts the
   full text of the request in the field.
+
+In gradus the start screen also opens with a request in its field, the focus
+there and the caret at its end, when «Начать курс» of an example of a course
+on a kit's page brings it, `/?request=` and its text — from a kit's page of
+gradus's origin alone, by the browser's referrer; it then replaces its
+address by `/`, so that a reload opens the field empty and the browser's back
+returns to the kit (entry 41, "Decided in the task of the examples of
+courses"). No board draws it: the field is the board's with a request in it,
+as an example puts one.
 
 ### «Мои курсы», with no course — `Courses.dc.html`
 
@@ -886,7 +895,9 @@ Drawn by entry 36 of [docs/DECISIONS.md](../../docs/DECISIONS.md): «Набор�
 only shows the kits built into the binary, and creates, chooses, builds and
 launches nothing. Neither board has a button of an action: the buttons of
 «Наборы» only filter its tiles (entry 41, "Decided in the task of the
-kits' categories").
+kits' categories"), and «Начать курс» of an example of a course on a kit
+only opens the start screen with its request (entry 41, "Decided in the
+task of the examples of courses").
 
 **«Наборы»**, `Kits.dc.html`, at `/kits`. «Наборы» is lit on the rail and in
 the panel, as «Мои курсы» is on the list of courses. The title, a line that
@@ -945,6 +956,23 @@ own there, and no course is open. From the top:
   конкурентности и модели памяти. Код уроков вы пишете в IDE в браузере, а
   тьютор проверяет решения запуском: тестами, детектором гонок, go vet. И
   IDE, и проверки работают в контейнере курса на этой машине, без сети.»;
+- «Курсы с этим набором», a card, drawn on 2026-12-20 by the owner's
+  choice of 2026-12-17 of four looks drawn in Claude Artifacts (entry 41,
+  "Decided in the task of the examples of courses"): under the heading
+  «Примеры запросов. Тьютор уточнит цель в чате и составит маршрут под
+  вас.», and the kit's examples of courses, its `examples`, three cards in
+  a row, each of the page's ground in an edge of the edges' colour: its
+  level in capitals, in the colour of what the tutor added on its ground,
+  «До продвинутого», «С нуля», «Средний»; its title, «Конкурентность в
+  Go», «Go с нуля: свой HTTP-сервис», «Быстрый код на Go»; its request in
+  full, in quotes, in the secondary colour, taking the room left so that
+  the actions of the row stand on one line; its topics, each in a rounded
+  edge; and «Начать курс», amber, a link to `Start.dc.html`. In gradus the
+  link opens the start screen with the request in its field, the focus
+  there and the caret at its end, for the learner to edit and send; no
+  course is created from the page. Rejected: rows, as the examples of the
+  start screen; the learner's messages as bubbles of the chat; the start
+  of the conversation, the request and the tutor's first answer in tabs;
 - «Среда», a card with the state of the image to the right of its heading,
   in a chip, drawn built — «Образ собран на этой машине», with the mark of a
   check —, which the owner placed there on 2026-12-16 (entry 41); under the
@@ -1004,12 +1032,15 @@ overturned:
 - The tiles are a list, each a link to its kit's page, drawn as the board's
   tile. The picture is the kit's file `kits/go/kit.svg`, which gradus gives at
   `/api/kits/{id}/picture` and the board takes from the mockup's runtime. The name, what
-  the kit is for and its description are its file's, `kits/go/kit.yaml`; the
+  the kit is for, its description and its examples of courses are its
+  file's, `kits/go/kit.yaml`, which the board follows by hand; the
   description of its environment, its `image/README.ru.html` — `README.html`
   in English —; the commands and their limit, `kits/go/teacher.yaml`'s. The
-  other words — the line under the title of «Наборы», the heading «Среда»,
-  the chip and the sentence under it, the line over the commands and the
-  note under them — are the interface's, as the boards write them.
+  other words — the line under the title of «Наборы», the heading of the
+  examples and its line, «Начать курс» and the quotes of a request, the
+  heading «Среда», the chip and the sentence under it, the line over the
+  commands and the note under them — are the interface's, as the boards
+  write them.
 - The kit's description of its environment, since 2026-12-16 (entry 41):
   in Markdown, `README.md` and `README.ru.md`, drawn as the chat draws the
   tutor's words; in HTML, `README.html` and `README.ru.html`, in a frame of
@@ -1405,6 +1436,12 @@ entry 7 holds.
      `Kit.dc.html`, a board of its own ("«Наборы»").
    - Built on 2026-12-13, with no departure and with the choices
      "«Наборы»" lists under "Built since".
+   - Drawn and built on 2026-12-20, by entry 41, "Decided in the task of
+     the examples of courses": the page of a kit has the kit's examples of
+     courses, and the action of each, «Начать курс», opens the start screen
+     with its request in the field, `/?request=`, which the learner edits
+     and sends there. A button that creates a course at once on the kit
+     stays out: the model chooses the kit by the request.
 2. **Speed or proof.** Put off by the owner, decided since by entry 34:
    entry 22 of
    [docs/DECISIONS.md](../../docs/DECISIONS.md). The node's state «со слов»

@@ -285,7 +285,10 @@ The agent loop is the only place where the model runs.
   the binary at `/kits`, a tile for each, in the order of their ids — its
   picture, which writes its name, and what it is for, with no name under
   the picture (entry 41) —, the whole tile a link to the kit's page at
-  `/kits/{id}`: its description, its environment — whether the
+  `/kits/{id}`: its description, examples of courses on it — cards of a
+  level, a title, a request and its topics, each with «Начать курс», which
+  opens the start screen with the request in its field, for the learner
+  to edit and send —, its environment — whether the
   image is built on this machine, by `/api/environment/{id}` when the page
   opens, by the heading, and the kit's own description of its environment,
   from its `image/`: Markdown drawn as the chat draws the tutor's words,
@@ -450,7 +453,9 @@ The agent loop is the only place where the model runs.
     both languages of the interface (entry 36); `categories`, one or more,
     each its key and its name in both languages, by which «Наборы» filters
     its tiles; `tutor`, what the tutor is told of it before the goal, so
-    that it can choose it; and, optional,
+    that it can choose it; `examples`, one to three examples of courses
+    on it, for its page, each a title, a level, a request and topics, in
+    both languages; and, optional,
     `hosts`, the hosts its build reaches, `steps`, the names of its steps in
     English, `build`, the facts of its build for the card of a build — what
     the environment holds, its time, its download, its place on the disk —,

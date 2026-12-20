@@ -114,6 +114,12 @@ export const ru: Text = {
         notBuilt: 'Образ ещё не собран',
         pathsArgument: '[пути…]',
         eachRuns: (limit) => `# каждая — в контейнере курса, без сети, ${limit}`,
+        courses: 'Курсы с этим набором',
+        coursesLine: 'Примеры запросов. Тьютор уточнит цель в чате и составит маршрут под вас.',
+        examples: 'Примеры курсов',
+        topics: 'Темы',
+        start: 'Начать курс',
+        quoted: (request) => `«${request}»`,
     },
     code: {
         showInIDE: 'Показать в IDE',

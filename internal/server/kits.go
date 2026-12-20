@@ -30,12 +30,14 @@ type kitCategory struct {
 // kitPage is a kit as GET /api/kits/{id} gives it, its page: its description, from the kit's file;
 // the description of its environment, the kit's own (DECISIONS.md, entry 41) — null for a kit
 // with none, its text for Markdown, and for HTML its form alone, the page framing
-// /kits/{id}/environment —; and what the tutor may run, from the kit's teacher.yaml — each command
+// /kits/{id}/environment —; its examples of courses, each its title, its level, its request and its
+// topics; and what the tutor may run, from the kit's teacher.yaml — each command
 // with the flags that may follow it, [] for none, and whether paths may follow them — and for how
 // long at most, in whole seconds, a fraction of one rounded up:
 //
 //	{"id": "go", "name": "Go", "purpose": "…", "categories": […], "description": "…",
 //	 "environment": {"form": "html"},
+//	 "examples": [{"title": "…", "level": "…", "request": "…", "topics": ["…", …]}, …],
 //	 "commands": [{"run": ["go", "test"], "flags": ["-race", …], "paths": true}, …],
 //	 "limitSeconds": 120}
 //
@@ -44,8 +46,18 @@ type kitPage struct {
 	kitTile
 	Description  string          `json:"description"`
 	Environment  *kitEnvironment `json:"environment"`
+	Examples     []kitExample    `json:"examples"`
 	Commands     []kitCommand    `json:"commands"`
 	LimitSeconds int             `json:"limitSeconds"`
+}
+
+// kitExample is an example of a course on a kit (DECISIONS.md, entry 41) in the language of the
+// interface: its title, its level, the request the start screen takes, and its topics.
+type kitExample struct {
+	Title   string   `json:"title"`
+	Level   string   `json:"level"`
+	Request string   `json:"request"`
+	Topics  []string `json:"topics"`
 }
 
 // kitEnvironment is the description of a kit's environment as its page gives it: its form, and its
@@ -146,10 +158,21 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 		}
 		commands = append(commands, kitCommand{Run: command.Run, Flags: flags, Paths: command.Paths})
 	}
+	examples := make([]kitExample, 0, len(kit.Examples))
+	for _, example := range kit.Examples {
+		topics := make([]string, 0, len(example.Topics))
+		for _, topic := range example.Topics {
+			topics = append(topics, topic.In(lang))
+		}
+		examples = append(examples, kitExample{
+			Title: example.Title.In(lang), Level: example.Level.In(lang), Request: example.Request.In(lang), Topics: topics,
+		})
+	}
 	writeJSON(w, http.StatusOK, kitPage{
 		kitTile:      tileOf(kit, lang),
 		Description:  kit.Description.In(lang),
 		Environment:  environment,
+		Examples:     examples,
 		Commands:     commands,
 		LimitSeconds: wholeSeconds(kit.Commands.Limit),
 	})

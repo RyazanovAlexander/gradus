@@ -20,6 +20,15 @@ categories:
     name: {en: Arithmetic, ru: Арифметика}
 tutor: >-
   Courses on mental arithmetic on an abacus. A sum is checked by counting its beads.
+# One example of a course, the fewest a kit has.
+examples:
+  - title: {en: "Sums on an abacus", ru: "Суммы на счётах"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "Teach me to add on an abacus."
+      ru: "Научи меня складывать на счётах."
+    topics:
+      - {en: "beads", ru: "костяшки"}
 hosts:
   - what: {en: Go to build abacus, ru: Go для сборки abacus}
     hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]

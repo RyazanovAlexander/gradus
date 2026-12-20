@@ -27,13 +27,19 @@ afterEach(async () => {
 // a page caught.
 const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
 
-function renderSending(answer: () => Promise<Response> = async () => Response.json(course, { status: 201 })) {
+// The page a test's learner came from: a kit's page of this origin, which brings a request.
+const fromKit = () => `${window.location.origin}/kits/go`;
+
+function renderSending(
+    answer: () => Promise<Response> = async () => Response.json(course, { status: 201 }),
+    cameFrom = fromKit(),
+) {
     const fetch = vi.fn((_url: string, _init: { method: string; body: string }) => answer());
     vi.stubGlobal('fetch', fetch);
     const open = vi.fn();
     const rendered = render(
         <Frame>
-            <Start open={open} />
+            <Start open={open} cameFrom={cameFrom} />
         </Frame>,
     );
     return { ...rendered, fetch, open };
@@ -247,6 +253,76 @@ describe('Start in the browser', () => {
         for (const element of order) {
             await userEvent.tab();
             expect(document.activeElement).toBe(element);
+        }
+    });
+
+    describe('with a request in its address, from an example of a course on a kit', () => {
+        const request = 'Хочу выучить Go с нуля и написать свой HTTP-сервис & тесты к нему.';
+        let before = '';
+        beforeEach(() => {
+            before = window.location.href;
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${window.location.pathname}?request=${encodeURIComponent(request)}`,
+            );
+        });
+        afterEach(() => {
+            window.history.replaceState(window.history.state, '', before);
+        });
+
+        it('opens with the request in the field, the focus there and the caret at its end, and sends nothing', async () => {
+            const { fetch, open } = renderSending();
+            expect(field().value).toBe(request);
+            expect(document.activeElement).toBe(field());
+            expect([field().selectionStart, field().selectionEnd]).toEqual([request.length, request.length]);
+            expect(send().getAttribute('aria-disabled')).toBe('false');
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(fetch).not.toHaveBeenCalled();
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('forgets the request in its address, so that a reload opens the field empty', () => {
+            const path = window.location.pathname;
+            renderStart();
+            expect(window.location.search).toBe('');
+            expect(window.location.pathname).toBe(path);
+        });
+
+        it('takes no request from a page that is not a kit of gradus, and keeps the address as it is', () => {
+            for (const cameFrom of [
+                '',
+                'https://example.com/kits/go',
+                `${window.location.origin}/courses`,
+                `${window.location.origin}/kits`,
+                'not an address',
+            ]) {
+                renderSending(undefined, cameFrom);
+                expect(field().value, cameFrom).toBe('');
+                expect(document.activeElement, cameFrom).toBe(document.body);
+                expect(window.location.search, cameFrom).toBe(`?request=${encodeURIComponent(request)}`);
+                cleanup();
+            }
+        });
+
+        it('lets the learner edit the request and starts the course with it by «Начать курс»', async () => {
+            const { fetch, open } = renderSending();
+            await userEvent.keyboard(' На Go 1.27.');
+            await userEvent.click(send());
+            await vi.waitFor(() => expect(open).toHaveBeenCalledWith(`/courses/${course.id}/chat`));
+            expect(JSON.parse(fetch.mock.calls[0]?.[1].body ?? '')).toEqual({ request: `${request} На Go 1.27.` });
+        });
+    });
+
+    it('opens with the field empty when its address asks for a blank request', () => {
+        const before = window.location.href;
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}?request=%20%20`);
+        try {
+            renderStart();
+            expect(field().value).toBe('');
+            expect(document.activeElement).toBe(document.body);
+        } finally {
+            window.history.replaceState(window.history.state, '', before);
         }
     });
 

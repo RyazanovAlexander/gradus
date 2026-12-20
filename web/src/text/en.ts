@@ -103,6 +103,12 @@ export const en = {
         notBuilt: 'The image is not built yet',
         pathsArgument: '[paths…]',
         eachRuns: (limit: string) => `# each in the course’s container, with no network, ${limit}`,
+        courses: 'Courses with this kit',
+        coursesLine: 'Examples of requests. The tutor will clarify the goal in the chat and build a route for you.',
+        examples: 'Examples of courses',
+        topics: 'Topics',
+        start: 'Start the course',
+        quoted: (request: string) => `“${request}”`,
     },
     code: {
         showInIDE: 'Show in the IDE',

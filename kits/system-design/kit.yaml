@@ -1,24 +1,26 @@
 # The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
 # page, what the tutor is told of it before the goal, the card of the build of its image, and what
-# gradus needs to run the image. Six fields required: id, the kit in its address — lowercase Latin
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
 # letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
 # description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
 # words are the interface's; categories, one or more, by which the page of kits filters its tiles,
 # each its key, of the rule of the id, and its name, one line in both languages, which every kit
-# that names the key names alike; and tutor, a few sentences in English, as the teacher's prompt is:
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
 # what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
-# draft of the goal. Four optional, and no other: hosts, what the build of image/ fetches and from
-# which hosts, which the card of a build lists and `just proxy` checks by hand — a kit of this
-# repository has them, which `just ci-lint` checks —; steps, the names in English of the steps
-# image/Dockerfile names in Russian, beside the image, so that a word of the interface builds no
-# image again; build, the facts of the card of a build, each in both languages: what the
-# environment holds, how long the build takes, how much it downloads, how much it takes on the
-# disk; and container, what gradus needs to run the image: the relay to its web interface, a
-# command of the image whose standard input and output gradus joins to it, and, for code-server,
-# the path of its user's settings.json, which gradus writes in the theme of the interface; the
-# paths the container writes besides /workspace and /tmp, each a tmpfs of the learner's uid; and
-# the path of the volume of the cache. No version and no list of commands: the versions are the
-# image's, the commands teacher.yaml.
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Four
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache. No version and
+# no list of commands: the versions are the image's, the commands teacher.yaml.
 id: system-design
 name: System Design
 purpose:
@@ -49,6 +51,35 @@ tutor: >-
   requirements and the estimates in Markdown beside it. Nothing of a design runs: the tutor reads
   the drawing, as text by the kit's command, and the notes, and judges them. The course's container
   has no network.
+examples:
+  - title: {en: "An interview in a month", ru: "Интервью через месяц"}
+    level: {en: "For an interview", ru: "К интервью"}
+    request:
+      en: "I have a system design interview in a month. Go through the classic tasks with me: a URL shortener, a news feed and a chat."
+      ru: "Через месяц интервью по проектированию систем. Разбери со мной классические задачи: сокращатель ссылок, ленту новостей и чат."
+    topics:
+      - {en: "requirements", ru: "требования"}
+      - {en: "estimates", ru: "оценки"}
+      - {en: "the diagram", ru: "схема"}
+      - {en: "bottlenecks", ru: "узкие места"}
+  - title: {en: "Back-of-the-envelope estimates", ru: "Оценки на салфетке"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "Teach me to estimate load and data quickly for a system design interview: requests per second, storage, network."
+      ru: "Научи меня быстро оценивать нагрузку и объём данных для интервью по проектированию систем: запросы в секунду, хранилище, сеть."
+    topics:
+      - {en: "requests per second", ru: "запросы в секунду"}
+      - {en: "storage", ru: "хранилище"}
+      - {en: "network", ru: "сеть"}
+  - title: {en: "Data and trade-offs", ru: "Данные и компромиссы"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "I want to understand how to choose storage, sharding and replication in system design, and to explain the trade-offs as at an interview."
+      ru: "Хочу понять, как в проектировании систем выбирать хранилище, шардирование и репликацию и объяснять компромиссы, как на интервью."
+    topics:
+      - {en: "storage", ru: "хранилища"}
+      - {en: "sharding", ru: "шардирование"}
+      - {en: "replication", ru: "репликация"}
 hosts:
   - what: {en: code-server, ru: code-server}
     hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]

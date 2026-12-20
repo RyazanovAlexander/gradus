@@ -57,17 +57,26 @@ func TestReadPicture(t *testing.T) {
 	}
 }
 
+// oneExample is the field examples of a kit, in YAML, with one example.
+const oneExample = "examples:\n  - title: {en: T, ru: Т}\n    level: {en: L, ru: У}\n    request: {en: R, ru: З}\n" +
+	"    topics: [{en: t, ru: т}]\n"
+
 func TestReadKit(t *testing.T) {
 	const p, o = "purpose:\n  en: p\n  ru: п\n", "description:\n  en: d\n  ru: о\n"
 	const c = "categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\n"
-	const d = o + c + "tutor: t\n"
+	const d = o + c + "tutor: t\n" + oneExample
 	good := "id: go-2\nname: Go\npurpose:\n  en: The Go language.\n  ru: Язык Go.\n" +
 		"description:\n  en: >-\n    One sentence.\n    And a second.\n  ru: >-\n    Одно предложение.\n    И второе.\n" +
 		"categories:\n  - id: languages\n    name: {en: Programming languages, ru: Языки программирования}\n" +
 		"  - id: concurrency-2\n    name:\n      en: Concurrency\n      ru: Конкурентность\n" +
-		"tutor: >-\n    Courses on Go.\n    The container has no network.\n"
+		"tutor: >-\n    Courses on Go.\n    The container has no network.\n" +
+		"examples:\n  - title: {en: \"Go: from scratch\", ru: Go с нуля}\n    level: {en: From scratch, ru: С нуля}\n" +
+		"    request:\n      en: >-\n        Teach me Go\n        from scratch.\n      ru: Научи меня Go с нуля.\n" +
+		"    topics:\n      - {en: syntax, ru: синтаксис}\n      - {en: tests, ru: тесты}\n"
 	// kitWith is a kit whose categories are those given, in YAML.
-	kitWith := func(categories string) string { return "id: go\nname: Go\n" + p + o + categories + "tutor: t\n" }
+	kitWith := func(categories string) string {
+		return "id: go\nname: Go\n" + p + o + categories + "tutor: t\n" + oneExample
+	}
 	kit, err := ReadKit([]byte(good))
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +91,12 @@ func TestReadKit(t *testing.T) {
 			{ID: "concurrency-2", Name: language.Words{En: "Concurrency", Ru: "Конкурентность"}},
 		},
 		Tutor: "Courses on Go. The container has no network.",
+		Examples: []Example{{
+			Title:   language.Words{En: "Go: from scratch", Ru: "Go с нуля"},
+			Level:   language.Words{En: "From scratch", Ru: "С нуля"},
+			Request: language.Words{En: "Teach me Go from scratch.", Ru: "Научи меня Go с нуля."},
+			Topics:  []language.Words{{En: "syntax", Ru: "синтаксис"}, {En: "tests", Ru: "тесты"}},
+		}},
 	}
 	if !reflect.DeepEqual(kit, want) {
 		t.Errorf("the kit is %+v, want %+v", kit, want)
@@ -135,9 +150,61 @@ func TestReadKit(t *testing.T) {
 	}
 }
 
-func TestReadKitContainerAndBuild(t *testing.T) {
+func TestReadKitExamples(t *testing.T) {
 	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\n" +
 		"categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\ntutor: t\n"
+	// example is one example, in YAML, with the request given.
+	example := func(request string) string {
+		return "  - title: {en: T, ru: Т}\n    level: {en: L, ru: У}\n    request: " + request + "\n    topics: [{en: t, ru: т}]\n"
+	}
+	three := "examples:\n" + example("{en: A, ru: А}") + example("{en: B, ru: Б}") + example("{en: C, ru: В}")
+	read, err := ReadKit([]byte(kit + three))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{read.Examples[0].Request.Ru, read.Examples[1].Request.Ru, read.Examples[2].Request.Ru}; !reflect.DeepEqual(got, []string{"А", "Б", "В"}) {
+		t.Errorf("the requests are %q, want those of kit.yaml in its order", got)
+	}
+	for name, test := range map[string]struct{ raw, why string }{
+		"no examples":                {kit, "the field examples is missing or empty"},
+		"no example":                 {kit + "examples: []\n", "the field examples is missing or empty"},
+		"examples of a string":       {kit + "examples: Go\n", "cannot unmarshal"},
+		"four examples":              {kit + three + example("{en: D, ru: Г}"), "the kit has 4 examples, more than 3"},
+		"a request in English alone": {kit + "examples:\n" + example("{en: R}"), "the example 1: its request is missing"},
+		"a request in Russian alone": {kit + "examples:\n" + example("{ru: З}"), "the example 1: its request is missing"},
+		"a request of a string":      {kit + "examples:\n" + example("R"), "cannot unmarshal"},
+		"a request of two lines": {
+			kit + "examples:\n" + example("{en: \"R\\nS\", ru: З}"), "the example 1: its request is missing, empty or more than one line",
+		},
+		"a blank title": {
+			kit + "examples:\n  - title: {en: ' ', ru: Т}\n    level: {en: L, ru: У}\n    request: {en: R, ru: З}\n    topics: [{en: t, ru: т}]\n",
+			"the example 1: its title is missing",
+		},
+		"no level": {
+			kit + "examples:\n  - title: {en: T, ru: Т}\n    request: {en: R, ru: З}\n    topics: [{en: t, ru: т}]\n",
+			"the example 1: its level is missing",
+		},
+		"no topics": {
+			kit + "examples:\n  - title: {en: T, ru: Т}\n    level: {en: L, ru: У}\n    request: {en: R, ru: З}\n",
+			"the example 1: the field topics is missing or empty",
+		},
+		"a topic in English alone": {
+			kit + "examples:\n" + example("{en: A, ru: А}") +
+				"  - title: {en: T, ru: Т}\n    level: {en: L, ru: У}\n    request: {en: R, ru: З}\n    topics: [{en: t, ru: т}, {en: u}]\n",
+			"the example 2: its topic 2 is missing",
+		},
+		"an unknown field": {kit + "examples:\n" + example("{en: R, ru: З}") + "    kit: go\n", "field kit not found"},
+		"a word in German": {kit + "examples:\n" + example("{en: R, ru: З, de: R}"), "field de not found"},
+	} {
+		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
+			t.Errorf("%s: got %v, want %q", name, err, test.why)
+		}
+	}
+}
+
+func TestReadKitContainerAndBuild(t *testing.T) {
+	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\n" +
+		"categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\ntutor: t\n" + oneExample
 	good := kit + "build:\n  contents:\n    en: >-\n      What it holds.\n      In two lines.\n    ru: Что в ней.\n" +
 		"  disk: {en: about 1 GB, ru: около 1 ГБ}\n" +
 		"container:\n  relay: [socat, STDIO, 'UNIX-CONNECT:/run/ide/ide.sock']\n" +

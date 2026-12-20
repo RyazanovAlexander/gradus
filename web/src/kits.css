@@ -350,3 +350,97 @@
     font-size: 13px;
     color: var(--text);
 }
+
+/*
+ * The examples of courses on the kit (DECISIONS.md, entry 41): a card for each, three in a row on a
+ * wide page, one on a narrow one, each its level, its title, its request, its topics and the action
+ * that opens the start screen with the request.
+ */
+.kit-examples {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.kit-example {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--page);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+/* The level, the kit's own words, in the colour of what the tutor added. */
+.kit-example-level {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--added-ground);
+    color: var(--added);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.kit-example-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+}
+
+/* The request takes the room left, so that the actions of a row stand on one line. */
+.kit-card .kit-example-request {
+    flex-grow: 1;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-example-topics {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kit-example-topics li {
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.kit-example-start {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.kit-example-start:hover {
+    background: var(--accent-hover);
+}
+
+.kit-example-start:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}

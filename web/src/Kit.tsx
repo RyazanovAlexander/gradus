@@ -1,13 +1,15 @@
 // The page of a kit built into gradus, as the interface mockup draws it in draft/mockup/Kit.dc.html
 // (DECISIONS.md, entries 36 and 41): the way back to the kits, the kit's name, what it is for and
-// its description, from the kit's file; its environment — the state of the image of the courses'
-// containers, built or not, as gradus says when the page opens, with no action that builds it, by
-// the heading, and the kit's own description of its environment, if it has one, drawn as the chat
-// draws the tutor's words when it is Markdown, framed when it is HTML —; and what the tutor may run,
-// a synopsis of each command with the flags it takes and whether paths may follow them, and their
-// limit of time. The words the kit's data does not hold — the headings, the sentence on the image,
-// what the synopsis means — are the board's.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+// its description, from the kit's file; its examples of courses, a card for each, whose action
+// opens the start screen with its request in the field, to edit and send — it creates no course —;
+// its environment — the state of the image of the courses' containers, built or not, as gradus says
+// when the page opens, with no action that builds it, by the heading, and the kit's own description
+// of its environment, if it has one, drawn as the chat draws the tutor's words when it is Markdown,
+// framed when it is HTML —; and what the tutor may run, a synopsis of each command with the flags
+// it takes and whether paths may follow them, and their limit of time. The words the kit's data
+// does not hold — the headings, the quotes of a request, the sentence on the image, what the
+// synopsis means — are the board's.
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import './theme.css';
 import './kits.css';
@@ -16,7 +18,7 @@ import { type Text, useLanguage, useText } from './i18n';
 import { BackIcon, CheckIcon } from './icons';
 import { kitsBack } from './kitCategories';
 import { Markdown } from './Markdown';
-import { kitsPath } from './paths';
+import { kitsPath, startPath } from './paths';
 import { pageTheme } from './theme';
 
 /** Reads the kit with the id, and the state of its image; by default from gradus's server. */
@@ -109,6 +111,7 @@ function KitBody({
     return (
         <>
             <p className="kit-description">{kit.description}</p>
+            {kit.examples.length > 0 && <Examples kit={kit} />}
             <section aria-label={t.kit.environmentLabel} className="kit-card">
                 <div className="kit-card-head">
                     <h2 className="kit-card-title">{t.kit.environment}</h2>
@@ -158,6 +161,47 @@ function KitBody({
                 </section>
             )}
         </>
+    );
+}
+
+/**
+ * The examples of courses on the kit, a card for each: its level, its title, its request, its topics,
+ * and the link that opens the start screen with the request in its field, which a reader of the
+ * screen hears with the title of its course.
+ */
+function Examples({ kit }: { kit: Kit }) {
+    const t = useText();
+    const id = useId();
+    return (
+        <section aria-label={t.kit.courses} className="kit-card">
+            <h2 className="kit-card-title">{t.kit.courses}</h2>
+            <p>{t.kit.coursesLine}</p>
+            <ul aria-label={t.kit.examples} className="kit-examples">
+                {kit.examples.map((example, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the examples are in kit.yaml's order, and two may share their words
+                    <li key={i} className="kit-example">
+                        <span className="kit-example-level">{example.level}</span>
+                        <h3 id={`${id}-${i}`} className="kit-example-title">
+                            {example.title}
+                        </h3>
+                        <p className="kit-example-request">{t.kit.quoted(example.request)}</p>
+                        <ul aria-label={t.kit.topics} className="kit-example-topics">
+                            {example.topics.map((topic, j) => (
+                                // biome-ignore lint/suspicious/noArrayIndexKey: the topics are in kit.yaml's order, and may repeat
+                                <li key={j}>{topic}</li>
+                            ))}
+                        </ul>
+                        <a
+                            className="kit-example-start"
+                            href={startPath(example.request)}
+                            aria-describedby={`${id}-${i}`}
+                        >
+                            {t.kit.start}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 
