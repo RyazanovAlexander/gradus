@@ -478,3 +478,35 @@ func TestTheDescriptionsOfTheKitsNameTheStepsOfTheirImages(t *testing.T) {
 // dockerHub are the hosts of Docker Hub, which the build of the image of the kit of the tests
 // reaches for Go's image.
 var dockerHub = []string{"registry-1.docker.io", "auth.docker.io", "production.cloudfront.docker.com"}
+
+// A kit of this repository whose start gives code-server a folder of extensions has a manifest
+// there: its Dockerfile installs an extension, whose install writes it, or writes it, `[]` for a kit
+// of none. code-server cannot write it on the container's read-only root, and without it runs its
+// own extensions in the browser, which has none of their code: the preview of Markdown does not
+// open (DECISIONS.md, entry 41, "Decided in the task of the mathematics kit"). A rule of the
+// repository, not of the contract, which requires nothing of an image.
+func TestAKitsFolderOfExtensionsHasItsManifest(t *testing.T) {
+	folder := regexp.MustCompile(`--extensions-dir[ =](\S+)`)
+	for _, kit := range kits.Builtin {
+		start, err := os.ReadFile(filepath.Join(kit.ID, "image", "start.sh"))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := folder.FindSubmatch(start)
+		if named == nil {
+			continue
+		}
+		dockerfile, err := os.ReadFile(filepath.Join(kit.ID, "image", "Dockerfile"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(dockerfile)
+		manifest := string(named[1]) + "/extensions.json"
+		if !strings.Contains(text, "--install-extension") && !strings.Contains(text, "> "+manifest) {
+			t.Errorf("the image of %s gives code-server the folder of extensions %s with no manifest: write %s, [] for no extension", kit.ID, named[1], manifest)
+		}
+	}
+}

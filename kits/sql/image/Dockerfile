@@ -101,8 +101,10 @@ COPY --chmod=0644 settings.json keybindings.json config.yaml psqlrc start.sh /et
 # and the server need, the cluster being the uid's. -o: a gid such as macOS's 20 is taken in Debian
 # already. /run/ide is the folder of code-server's socket, /run/postgresql of the server's, and
 # /var/lib/postgresql of its cluster, each the uid's — the container mounts a tmpfs of the uid
-# on each, which takes nothing of the folder below. The folder of extensions is empty: the IDE has
-# none but its own. Last, no program of the image keeps a set-uid or set-gid bit.
+# on each, which takes nothing of the folder below. The folder of extensions holds a manifest of
+# none, root's: the IDE has no extension but its own, and code-server, which cannot write the
+# manifest on the read-only root, would otherwise run its own in the browser, which has none of their
+# code. Last, no program of the image keeps a set-uid or set-gid bit.
 ARG LEARNER_UID
 ARG LEARNER_GID
 # step: Пользователь ученика
@@ -113,6 +115,8 @@ RUN set -eu; \
     usermod -o -u "$LEARNER_UID" -g "$LEARNER_GID" coder; \
     chown -R "$LEARNER_UID:$LEARNER_GID" /home/coder; \
     mkdir -p /run/ide /run/postgresql /var/lib/postgresql /workspace /usr/lib/gradus-ide/extensions; \
+    printf '[]\n' > /usr/lib/gradus-ide/extensions/extensions.json; \
+    chmod 0644 /usr/lib/gradus-ide/extensions/extensions.json; \
     chown "$LEARNER_UID:$LEARNER_GID" /run/ide /run/postgresql /var/lib/postgresql; \
     chmod 0700 /run/ide /run/postgresql /var/lib/postgresql; \
     chmod 0755 /etc/gradus-ide /etc/gradus-ide/start.sh; \
