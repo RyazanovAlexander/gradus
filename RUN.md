@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T111**, raised here by whoever
+was not done. The next free one: of a task — **T112**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -253,6 +253,7 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
 | [x] | T108 | Кэш контекста между вызовами | агент | да | — |
 | [ ] | T109 | Решение: память длинного курса | агент, читаю я | да | T108 |
 | [ ] | T110 | Память курса, изложения уроков и поиск по журналу | агент | да | T109 |
+| [x] | T111 | Урок: значка «Страница» нет, пока у урока нет страницы | агент | — | — |
 
 **Почему такой порядок.**
 
@@ -305,6 +306,9 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
   них. Сначала кэш (T108): быстрый выигрыш без изменений в обучении и
   порядок частей контекста, на который ложится память. Потом решение
   (T109): оно меняет запись 33. Потом код (T110).
+- Значок «Страница» (T111) добавлен владельцем 2026-12-20, по замечанию
+  к живому gradus, и сделан сразу: правка меню урока, от наборов и
+  контекста не зависит.
 
 ## Задачи
 

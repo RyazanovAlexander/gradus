@@ -7,8 +7,9 @@
 // or the IDE, code-server of the course's container, or the card of its state in its place
 // (IDE.tsx); and on the right the lesson's panel, which hides, with two tabs: the lesson's tasks
 // (Tasks.tsx), whose actions hand the solution in and skip the lesson, and the course's chat, from
-// the lesson on. The menu's first three icons choose the main area — the page's muted while the
-// lesson has none —, the next two open the panel on their tab, and the last hides and shows the
+// the lesson on. The menu's first group chooses the main area — the page's icon there only while
+// the lesson has a page, the IDE's only while the course has its area —, the next two icons open
+// the panel on their tab, and the last hides and shows the
 // panel; the chat's icon counts the tutor's turns that came while the chat was out of sight. The
 // page shown is the one the learner chose, or else the one made last; a page that comes chooses
 // itself, but does not take the main area from what the learner looks at, and the card of a page
@@ -430,14 +431,12 @@ export function Lesson({
                         >
                             <LessonIcon />
                         </MenuButton>
-                        <MenuButton
-                            name={t.lesson.page}
-                            pressed={lesson !== null && current !== null && main === 'page'}
-                            disabled={lesson === null || current === null}
-                            onClick={() => setMain('page')}
-                        >
-                            <PageIcon />
-                        </MenuButton>
+                        {/* No page in the lesson, no item of the menu for it (DECISIONS.md, entry 35). */}
+                        {lesson !== null && current !== null && (
+                            <MenuButton name={t.lesson.page} pressed={main === 'page'} onClick={() => setMain('page')}>
+                                <PageIcon />
+                            </MenuButton>
+                        )}
                         {!noIDE && (
                             <MenuButton
                                 name="IDE"

@@ -206,14 +206,12 @@ describe('Lesson in the browser', () => {
         const buttons = within(nav).getAllByRole('button');
         expect(buttons.map((button) => [button.getAttribute('aria-label'), button.title, button.textContent])).toEqual([
             ['Урок', 'Урок', ''],
-            ['Страница', 'Страница', ''],
             ['IDE', 'IDE', ''],
             ['Задачи', 'Задачи', ''],
             ['Чат', 'Чат', ''],
             ['Скрыть панель', 'Скрыть панель', ''],
         ]);
         expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
-            'false',
             'false',
             'true',
             'true',
@@ -1218,18 +1216,36 @@ describe('Lesson in the browser, the lesson’s page', () => {
         }),
     ];
 
-    it('mutes the page’s icon while the lesson has none', async () => {
-        await opened();
+    it('leaves the page’s icon out of the menu while the lesson has none, and adds it as one comes', async () => {
+        let route = withLesson;
+        const s = await opened({ readRoute: async () => route });
         await vi.waitFor(() => expect(menu('IDE').getAttribute('aria-pressed')).toBe('true'));
-        expect(menu('Страница').getAttribute('aria-disabled')).toBe('true');
-        menu('Страница').click();
-        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
+        const group = () =>
+            within(screen.getByRole('navigation', { name: 'Области урока' }))
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label'))
+                .slice(0, 3);
+        expect(group()).toEqual(['Урок', 'IDE', 'Задачи']);
+        expect(screen.queryByRole('button', { name: 'Страница' })).toBeNull();
         expect(pageArea()).toBeNull();
+        // The tutor shows a page; the route, read again as the call ends, lists it.
+        route = withPages({ seq: 34, title: 'Канал' });
+        await s.entries(
+            entry(31, 'course.message', { text: 'Покажите канал' }, 'learner'),
+            entry(32, 'call.started', { cause: 31, provider: 'openai' }),
+            ...shownPage(32, 34, 'Канал'),
+            entry(36, 'call.ended', { call: 32, outcome: 'answered' }),
+        );
+        await screen.findByRole('button', { name: 'Страница' });
+        expect(group()).toEqual(['Урок', 'Страница', 'IDE']);
+        expect(menu('Страница').getAttribute('aria-disabled')).toBe('false');
+        // A page that comes does not take the area from the IDE the learner works in.
+        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('shows the page in a frame of gradus’s sandbox, edge to edge under its title', async () => {
         await opened({ readRoute: async () => withPages({ seq: 30, title: 'Две горутины и счётчик' }) });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         // It does not take the main area from the IDE, which the screen opens on.
         expect(pageArea()?.hidden).toBe(true);
         menu('Страница').click();
@@ -1261,7 +1277,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
             readRoute: async () => withPages({ seq: 40, title: 'Канал' }, { seq: 30, title: 'Две горутины' }),
             page: null,
         });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Страница').click();
         const choice = await screen.findByRole('group', { name: 'Страницы урока' });
         const chips = within(choice).getAllByRole('button');
@@ -1278,7 +1294,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
     it('chooses a page that comes, and leaves the learner in the area they look at', async () => {
         let route = withPages({ seq: 30, title: 'Две горутины' });
         const s = await opened({ readRoute: async () => route });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Страница').click();
         await vi.waitFor(() => expect(frame()?.getAttribute('src')).toBe(`/pages/${course.id}/30`));
         menu('IDE').click();
@@ -1326,7 +1342,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
             entry(42, 'call.ended', { call: 32, outcome: 'answered' }),
         );
         await s.give({ kind: 'call', call: 0 });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         const column = await showChat();
         const cards = await within(column).findAllByRole('region', { name: 'Страница урока' });
         within(cards[0] as HTMLElement)
@@ -1346,7 +1362,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
         await opened({
             readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory, pages: [{ seq: 30, title: 'А' }] } }),
         });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
         area.scrollTop = 300;

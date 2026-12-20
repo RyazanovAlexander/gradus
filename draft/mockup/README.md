@@ -536,7 +536,9 @@ course's page, the course's name, the lesson's name — and on its right, since
 the owner's remark of 2026-12-13 (entry 35, "Decided since by the owner, on
 2026-12-13"), a **menu of icons** with no words, in place of «Чат»: «Урок»,
 «Страница» and «IDE», a group that chooses the main area — «Страница» since
-the owner's decision of 2026-12-14 (entry 35, "by the page of a lesson") —;
+the owner's decision of 2026-12-14 (entry 35, "by the page of a lesson"),
+and only while the lesson has a page, by the owner's remark of 2026-12-20:
+the boards' lesson has one —;
 «Задачи» and «Чат», a group that opens the panel on its tab; and the switch of
 the panel, alone. A pressed icon is light. Before the menu, since the owner's
 choice of 2026-12-17 (entry 42), **the tokens the lesson took**: an outlined

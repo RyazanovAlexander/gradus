@@ -5429,7 +5429,11 @@ the page of a lesson"). The main area has a third view, the lesson's page.
 The variants the owner saw: https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
 
 - **The menu**: the group that chooses the main area is «Урок», «Страница»
-  and «IDE». «Страница» is muted while the open lesson has no page.
+  and «IDE». «Страница» is in the menu only while the open lesson has a
+  page, as «IDE» is only while the course has its area: amended by the
+  owner on 2026-12-20, by a remark on the live gradus. Rejected: **the icon
+  muted while the lesson has no page**, as it was until then — an icon
+  that does nothing and says nothing of why.
 - **The area** is the page's frame, edge to edge, under a line of its own:
   the page's title and, with more than one page in the lesson, the choice
   of the page by its title, the last one made chosen when it comes. The IDE
