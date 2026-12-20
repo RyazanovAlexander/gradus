@@ -6318,7 +6318,11 @@ kit, the first with no toolchain, whose one command only reads (below,
 first with a service of its own, a server of PostgreSQL (below, "Decided
 in the task of the SQL kit"); and the Lean kit, the first with a library
 built beforehand, Mathlib, pinned by its commit and its cache by one
-sha256 (below, "Decided in the task of the Lean kit").
+sha256 (below, "Decided in the task of the Lean kit"). Built on
+2026-12-20: the mathematics kit, the first whose learner writes
+mathematics, a solution in Markdown with formulas, and whose tutor checks
+a computation by SymPy (below, "Decided in the task of the mathematics
+kit").
 
 **Decision.**
 
@@ -6987,6 +6991,61 @@ sha256 (below, "Decided in the task of the Lean kit").
     check that every proof is whole, fails on it.
   - **The name is the subject's**, «Lean», and the picture the word in a
     green of its own on the board, with no mark of Lean's, «L∃∀N».
+
+  Decided in the task of the mathematics kit, on 2026-12-20 — by the
+  owner, the courses, where the learner writes, the tools, the formulas in
+  gradus, the name and the picture; the rest by the agent:
+  - **The courses are mathematics on paper**, from school to the first
+    years of university: algebra, geometry and trigonometry; calculus,
+    linear algebra, probability and statistics, discrete mathematics and
+    number theory, at the level the tutor takes from the goal. A proof is
+    read by the tutor; a proof a machine checks is the Lean kit's, which
+    the kit's `tutor` says, so that the tutor chooses between the two.
+  - **The learner writes in code-server, in Markdown with formulas**: a
+    solution is a file `.md` of the lesson, its formulas in LaTeX, `$…$`
+    and `$$…$$`, which the preview of code-server's own extension of
+    Markdown draws by KaTeX, its script and fonts in the extension's folder:
+    a lesson reaches no host. The tutor reads the file by `read_file`, and
+    the show of a file and the theme are code-server's, as in any kit of it.
+    Rejected: **JupyterLab as the kit's interface** — a notebook is JSON
+    with its outputs, past the 64 KB `read_file` reads after a few graphs,
+    and a kit of another interface has no show of a file and no theme;
+    **Jupyter's extension in code-server** — heavy, its work with no
+    network unproved, and the same JSON.
+  - **The tools are Python, SymPy, NumPy and matplotlib**, and the commands
+    `python -m pytest` and `python`, as the Python kit's: the tutor checks a
+    computation or an answer in symbols by a script or a test, and reads
+    the reasoning; matplotlib draws a graph into a file of the lesson, by
+    Agg, which the IDE and the preview of Markdown show. The base and the
+    steps up to Python, Python with them, are the Python kit's, word for
+    word, so that BuildKit's cache serves both images; the wheels by version
+    and sha256, one of each architecture where the wheel is built, from
+    PyPI. Rejected: **SymPy alone** — no numbers to compare and no graph;
+    **no command**, every verdict judged — a computation the tutor could
+    check would be checked by eye.
+  - **The formulas in gradus wait**: the chat and the theory of a lesson
+    draw Markdown with no formulas (entry 24), and the kit changes no code
+    of gradus. Its `prompt.md` says so, as a fact: a formula there is
+    written in Unicode, a derivation lies in a file of the lesson or on a
+    page of the lesson, where the browser draws MathML with no script.
+    Formulas drawn in the chat are a row of the debt (D32 of the plan).
+    Rejected: **a task before the kit** that draws `$…$` in the chat by
+    KaTeX or Temml, a dependency more in the binary, the kit waiting for it.
+  - **A kit of no extension keeps a manifest of none**: the folder of
+    extensions the kit's start names holds `extensions.json` of `[]`,
+    written in the image. Without it code-server, which cannot write the
+    manifest on the read-only root, finds no extension on its side and runs
+    its own extensions in the browser, which has none of their code: the
+    preview of Markdown, the kit's whole interface of formulas, did not
+    open, which the probe of the kit found. The TypeScript kit, of no
+    extension of its own either, writes the same manifest already; the
+    SQL kit, of none, had an empty folder, and takes the manifest in a
+    fix of its own the same day; the other kits install extensions, which
+    writes it.
+  - **The name is «Math»**, one word in both languages, and the picture a
+    sum, ∑, drawn by lines beside the word, in an orange of its own on the
+    board, #E0701F. The owner chose it from five drawn in Claude
+    Artifacts, among «Math» alone, a graph over «Math» and «Mathematics».
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
