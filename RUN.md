@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T121**, raised here by whoever
+was not done. The next free one: of a task — **T122**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -265,6 +265,7 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
 | [ ] | T119 | Ослабленная граница контейнера набора | агент | да | T118 |
 | [ ] | T117 | Набор по изучению компьютерных сетей | я + агент | да | T104, T106, T119 |
 | [ ] | T120 | Набор по реализации своего компилятора | я + агент | да | T91, T104, T106 |
+| [x] | T121 | Иконка вкладки браузера | агент | — | — |
 
 **Почему такой порядок.**
 
@@ -353,6 +354,9 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
   категорией и примерами курсов. От других новых наборов не зависит, но
   если язык его реализации — C или C++, удобнее брать его после T115 и
   T116 и повторить их тулчейн.
+- Иконка вкладки браузера (T121) добавлена владельцем 2026-12-20, по
+  замечанию к живому gradus, и сделана сразу: правка страницы интерфейса,
+  от наборов не зависит.
 
 ## Задачи
 

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 3.5 21 21">
+<title>gradus</title>
+<!-- The icon of the browser's tab: the three steps of the icon of gradus on the rail
+     (web/src/icons.tsx), cut close to them. The browser draws the tab in its own scheme, not in
+     the theme of the interface, so the steps take the amber text of the theme that scheme is. The
+     light look is in the path's own attributes: a browser that holds the icon to the policy of
+     gradus's answers, which allows no inline style, still draws the steps, in light amber. -->
+<style>
+@media (prefers-color-scheme: dark) { path { stroke: #f2b866; } }
+</style>
+<path d="M3 20 H9 V14 H15 V8 H21" fill="none" stroke="#a5620c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -225,7 +225,9 @@ icons and no text (the lesson's page has none since the owner's remark of
 
 - the application's icon, three amber steps. Under the pointer or the
   keyboard focus it becomes the icon of a panel, with the tooltip «Открыть
-  панель», and a click opens the panel;
+  панель», and a click opens the panel; the same steps are the icon of
+  the browser's tab, amber as the accent of the browser's own scheme, by
+  the owner's remark of 2026-12-20;
 - «Мои курсы»;
 - «Наборы»;
 - «Настройки», a gear, apart at the bottom of the rail, by the owner's remark
