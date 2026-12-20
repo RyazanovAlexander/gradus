@@ -6322,7 +6322,8 @@ sha256 (below, "Decided in the task of the Lean kit"). Built on
 2026-12-20: the mathematics kit, the first whose learner writes
 mathematics, a solution in Markdown with formulas, and whose tutor checks
 a computation by SymPy (below, "Decided in the task of the mathematics
-kit").
+kit"); and the LLM kit, the first with models in its image, served
+from the container's start (below, "Decided in the task of the LLM kit").
 
 **Decision.**
 
@@ -7046,6 +7047,80 @@ kit").
     sum, ∑, drawn by lines beside the word, in an orange of its own on the
     board, #E0701F. The owner chose it from five drawn in Claude
     Artifacts, among «Math» alone, a graph over «Math» and «Mathematics».
+
+  Decided in the task of the LLM kit, on 2026-12-17 and 2026-12-20 — by
+  the owner, the courses, the models, the tools of Python, the corpus and
+  the picture; the rest by the agent:
+  - **The courses are large language models from both sides**: from the
+    inside, a tokenizer, attention and a small GPT the learner writes and
+    trains; from the outside, an application on a model — structured
+    output, calls of tools, retrieval by embeddings, evaluations. The tutor
+    chooses the depth and the share of each by the learner's goal.
+    Rejected: **the inside alone** and **the application alone**. A course
+    of OpenAI's or Anthropic's API called by the learner's code is not
+    possible: the container has no network and no key (entry 35, the rule
+    of secrets in AGENTS.md).
+  - **The models lie in the image and run in the container**: llama.cpp's
+    llama-server, of its build for the CPU from its release on GitHub,
+    serves Qwen3-0.6B, quantized to 8 bits by Qwen, and
+    nomic-embed-text-v2-moe, quantized to 4 bits by nomic-ai, both of many
+    languages and under Apache-2.0, each from Hugging Face by the commit of
+    its repository and a sha256, each by an API like OpenAI's on the
+    container's loopback, on a port of its own. `start.sh` starts both
+    before code-server and the IDE once both answer, as the SQL kit starts
+    its server of the database, so that gradus, which runs a command once
+    the IDE answers, runs none before the models are loaded; but it waits
+    40 seconds at most, since gradus takes a container whose IDE has not
+    answered in a minute for fallen: a model slower than that loads on
+    behind the IDE, answering 503 meanwhile. A model that falls ends the
+    container. Thinking is off on the server, and a request turns it on by
+    the template's `enable_thinking`, which the server's switch does not
+    override, as measured. The image needs of Debian libgomp1 alone,
+    by its version from a snapshot, as the Go kit takes gcc. Rejected:
+    **SmolLM2-360M**, faster, of English alone and weaker in JSON and
+    tools; **a quantization of 4 bits** of Qwen3-0.6B, by a third party;
+    **English models of embeddings**, lighter, for a learner who writes
+    Russian; **Qwen3-Embedding-0.6B**, of 639 MB; **a model started by a
+    command of the model** — the tutor's run would wait for its load;
+    **llama.cpp built in the image** from its sources — minutes of a
+    compiler for what its release gives.
+  - **The tools are the Python kit's, with NumPy, PyTorch for the CPU,
+    matplotlib and the client openai with pydantic**, the base and the steps
+    up to Ruff's extension the Python kit's, word for word. PyTorch's wheel
+    is the build for the CPU from PyTorch's own index, download.pytorch.org:
+    PyPI's wheel for Linux is the build for CUDA, which needs gigabytes of
+    NVIDIA's libraries. The image's environment gives OPENAI_BASE_URL, which
+    the client takes by default; the key is a word the learner's code
+    passes, which llama-server does not check, not a variable of the
+    image. The limit of a command is the longest gradus allows, 4 minutes,
+    for a model trained on the CPU. Rejected: **NumPy alone and the
+    standard library's HTTP** — a GPT trained by a backward pass written
+    by hand, and no client a learner meets again; **Jupyter's extension
+    and ipykernel** — a notebook the tutor runs by no command, as the
+    mathematics kit found.
+  - **The corpus is Tiny Shakespeare**, about a megabyte, in the public
+    domain, from the repository char-rnn by its commit and a sha256.
+  - **Measured on 2026-12-20**, on a CPU of 10 cores and 20 threads: the
+    image 5.4 GB
+    on the disk, about 1.8 GB to download, two minutes to build with no
+    cache but the base's; both models loaded in a second; Qwen3-0.6B about
+    90 tokens a second; the two servers about 1.4 GB of memory while the
+    container runs; a step of training of a GPT of 0.8 million parameters
+    about 50 ms. At temperature 0 the same request gets the same answer
+    whatever the number of threads of llama-server, and a run of PyTorch
+    with a seed the same loss whatever the number of its threads; arm64 is
+    not measured. The first import of PyTorch in a new container compiles
+    its modules into the tmpfs, 2.2 seconds where a later one takes 0.9,
+    since the container reads compiled modules from /tmp alone, as the
+    Python kit's. The build reaches Hugging Face's CDN by a host of a
+    region, us.aws.cdn.hf.co here, which `hosts` names as `just proxy`
+    found it; whether a build elsewhere reaches another is open (D33 of
+    the plan).
+  - **The name is «LLM»**, the category a new one, «Artificial
+    intelligence», `ai`, and the picture three layers of a transformer
+    drawn by lines beside the word, in a magenta of its own on the board,
+    #C8429B. The owner chose it from four drawn in Claude Artifacts, among
+    «LLM» alone, arcs of attention over tokens and a bubble of a chat.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
