@@ -77,6 +77,8 @@ const description = "Open a lesson on a node of the course's route. The learner 
 	"the learner works in it in the IDE beside the chat; write the files of the task into it with write_file, one call " +
 	"each; the learner sees a file in the IDE from when it is written. A folder that is there already, or holds or lies inside an earlier lesson's folder, is refused. One lesson is " +
 	"open at a time: a new one replaces the open one, and a change of the route that removes its node closes it. " +
+	"previous is your summary of the lesson this one follows, however it closed, 2000 characters at most: once that " +
+	"lesson is no longer the one before the current lesson, gradus gives it in short, as a line that holds the summary. " +
 	"The result says whether the lesson is open, and if not, why."
 
 //go:embed start_lesson.json
@@ -117,12 +119,13 @@ type Lesson struct {
 
 // input is the input of the tool.
 type input struct {
-	Node   string   `json:"node"`
-	Title  string   `json:"title"`
-	Dir    string   `json:"dir"`
-	Theory string   `json:"theory"`
-	Task   string   `json:"task"`
-	Steps  []string `json:"steps"`
+	Node     string   `json:"node"`
+	Title    string   `json:"title"`
+	Dir      string   `json:"dir"`
+	Theory   string   `json:"theory"`
+	Task     string   `json:"task"`
+	Previous string   `json:"previous"`
+	Steps    []string `json:"steps"`
 }
 
 // read checks the input against the schema and reads it.
@@ -150,14 +153,19 @@ const (
 // closed — empty while it is open. removed says that a change of the route removed its node while
 // nothing else had closed it: the lesson is closed so once nothing else closes it before the next
 // lesson is opened, or the journal ends, as the projection, which knows the route as the journal
-// leaves it alone, keeps it. node are the verdicts its node took from it, in order.
+// leaves it alone, keeps it. node are the verdicts its node took from it, in order. Summary is the
+// tutor's summary of it, the previous of the start_lesson that opened the lesson after it (entry
+// 43), empty when that one gave none or no lesson follows it; previous is the summary its own
+// start_lesson gave of the lesson before it.
 type Opened struct {
 	Lesson
 	Verdicts []Given
 	Progress
-	Closed  string
-	removed bool
-	node    []route.Verdict
+	Closed   string
+	Summary  string
+	removed  bool
+	node     []route.Verdict
+	previous string
 }
 
 // Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
@@ -261,7 +269,7 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 			return
 		}
 		lesson := Lesson{Seq: seq, Node: in.Node, Title: in.Title, Dir: clean(in.Dir), Theory: in.Theory, Task: in.Task, Steps: in.Steps}
-		opened := Opened{Lesson: lesson, Progress: progressOf(len(in.Steps)), removed: l.removed[in.Node]}
+		opened := Opened{Lesson: lesson, Progress: progressOf(len(in.Steps)), removed: l.removed[in.Node], previous: in.Previous}
 		i := len(l.history)
 		if l.last == nil || seq > l.last.Seq {
 			l.close(l.ended())
@@ -376,7 +384,8 @@ func (l *Lessons) ended() string {
 
 // All are the lessons of the journal Read read, with their history, in the order of the calls
 // that opened them, which is where each begins in the journal. The one left open, if any, is the last
-// one and the open one; a lesson the call under way opens is not among them.
+// one and the open one; a lesson the call under way opens is not among them. Each but the last has
+// the summary the lesson after it gave of it, if it gave one.
 func (l *Lessons) All() []Opened {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -392,6 +401,9 @@ func (l *Lessons) All() []Opened {
 		out[i] = h
 	}
 	slices.SortStableFunc(out, func(a, b Opened) int { return cmp.Compare(a.Seq, b.Seq) })
+	for i := 1; i < len(out); i++ {
+		out[i-1].Summary = out[i].previous
+	}
 	return out
 }
 

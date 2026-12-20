@@ -46,8 +46,10 @@ lesson and the verdicts as a projection of the journal —, `internal/finish`
 the finish — `propose_finish`, the finish confirmed, which calls no model, and
 the finish as a projection of the journal —, `internal/pages` the page of a
 lesson — `show_page`, the tutor's own HTML for a mechanism in motion, and the
-pages of the lessons as a projection of the journal —, all checked against
-their JSON Schema by `internal/schema`;
+pages of the lessons as a projection of the journal —, `internal/memory` the
+course's memory — `remember`, the tutor's notes by key, and the memory as a
+projection of the journal —, all checked against their JSON Schema by
+`internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's own
@@ -98,7 +100,9 @@ socket of code-server's CLI, all by `docker exec`.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed and on a
 lesson asked for, checked or skipped, with the context put together from the
-journal, shortened by its lessons on a long course, and writes the call into it; its
+journal, bounded by its lessons on a long course, with the course's memory and
+the tutor's summaries of its lessons, gives `search_journal`, which reads the
+journal and tells a lesson as that context does, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
 and the course's kit's `prompt.md` once the goal is confirmed, embedded into
 the binary. The interface is an

@@ -158,8 +158,11 @@ func TestCheckAnswerRefusesAnAnswerThatDoesNotFit(t *testing.T) {
 }
 
 func TestSayConfirmedNamesTheDraft(t *testing.T) {
-	if got := SayConfirmed(15); got != "Confirmed the draft of the goal t15." {
+	if got := SayConfirmed(15, nil); got != "Confirmed the draft of the goal t15." {
 		t.Errorf("SayConfirmed(15) = %q", got)
+	}
+	if got := SayConfirmed(15, json.RawMessage(`{"subject":"Go"}`)); got != "Confirmed the draft of the goal t15. The draft, whose call is not given here, was:\n{\"subject\":\"Go\"}" {
+		t.Errorf("SayConfirmed of a draft not given = %q", got)
 	}
 }
 

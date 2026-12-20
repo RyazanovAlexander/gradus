@@ -422,16 +422,29 @@ export const MODEL = 'mockup';
  * The tokens a request takes, as the stream's last chunk says them (DECISIONS.md, entry 42): the
  * input, CACHED of it read from the cache, which grows with the messages, and the output, which grows
  * with the words and the calls of the turn. gradus counts the input not read from the cache and the
- * output; the header of the lesson's boards draws what they add up to.
+ * output; the header of the lesson's boards draws what they add up to. Once a lesson was asked for,
+ * the messages before it count as BEFORE, whatever they are: how gradus gives the lessons before the
+ * current one changes with its decisions (DECISIONS.md, entries 33 and 43), and the boards' numbers
+ * stay those the mockup draws.
  */
 export function usageOf(messages, { text, calls }) {
-    const fresh = 300 + 17 * messages.length;
+    const asked = messages.findLastIndex((m) => typeof m?.content === 'string' && m.content.includes(ASKED));
+    const fresh = 300 + 17 * (asked < 0 ? messages.length : BEFORE + messages.length - asked);
     return {
         prompt_tokens: CACHED + fresh,
         completion_tokens: 60 + 9 * pieces(text).length + 45 * calls.length,
         prompt_tokens_details: { cached_tokens: CACHED },
     };
 }
+
+/** How gradus tells the learner's ask for the next lesson, which opens the messages of the lesson. */
+const ASKED = 'Asked for the next lesson';
+
+/**
+ * The messages before the lesson of the boards, as gradus gave them when the mockup's tokens were
+ * drawn: its two lessons before it shortened, as entry 33 gave them.
+ */
+const BEFORE = 44;
 
 /** The tokens of each request read from the cache: the system prompt and the tools. */
 export const CACHED = 2400;

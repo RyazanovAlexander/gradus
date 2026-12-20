@@ -18,6 +18,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
@@ -167,6 +168,7 @@ func chat() []string {
 	for _, tool := range widget.Tools([]string{kittest.ID}) {
 		names = append(names, tool.Name)
 	}
+	names = append(names, memory.Name, tutor.SearchName)
 	slices.Sort(names)
 	return names
 }
@@ -178,6 +180,13 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	}
 	if text, failed := s.call("ask_text", `{"title":"Что вы писали на Go?"}`); failed || !strings.HasPrefix(text, "The field is shown") {
 		t.Errorf("the call gave %q, %v", text, failed)
+	}
+	// The memory and the search of the journal from the opening on.
+	if text, failed := s.call(memory.Name, `{"key":"ученик","text":"Пишет на Go"}`); failed || !strings.HasPrefix(text, `The note "ученик" is set.`) {
+		t.Errorf("remember gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(tutor.SearchName, `{"node":"a"}`); failed || text != `No lesson was opened on the node "a".` {
+		t.Errorf("search_journal gave %q, %v", text, failed)
 	}
 	s.end()
 }

@@ -481,3 +481,36 @@ func TestAllIsInTheOrderOfTheCalls(t *testing.T) {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
 }
+
+// summarising is the input of start_lesson on the node, in the folder, with the summary of the lesson
+// before it.
+func summarising(node, dir, previous string) json.RawMessage {
+	var in map[string]any
+	_ = json.Unmarshal(start(node, dir), &in)
+	in["previous"] = previous
+	raw, _ := json.Marshal(in)
+	return raw
+}
+
+func TestALessonHasTheSummaryTheNextOneGaveOfIt(t *testing.T) {
+	entries := journalOf(t,
+		buildRoute,
+		call{Name, start("memory", "a"), false}, // 4: summarised by the next
+		call{Name, summarising("sync", "b", "Урок a: гонка найдена"), false}, // 6: summarised by none
+		call{Name, start("memory", "c"), false},                              // 8: refused below, so no lesson
+		call{Name, summarising("sync", "d", strings.Repeat("я", 2001)), false},
+		call{Name, summarising("sync", "e", "Урок c, которого нет"), true},
+		call{Name, summarising("memory", "f", "Урок c"), false}, // 14: the last, summarised by none
+	)
+	var got []string
+	for _, o := range project(t, entries).All() {
+		got = append(got, o.Dir+":"+o.Summary)
+	}
+	if want := []string{"a:Урок a: гонка найдена", "b:", "c:Урок c", "f:"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the summaries are %q, want %q", got, want)
+	}
+	l := &Lessons{graph: graph(t)}
+	if text, failed := l.Tool(t.TempDir()).Run(context.Background(), summarising("sync", "g", strings.Repeat("я", 2001))); !failed || !strings.Contains(text, "previous is longer than 2000") {
+		t.Errorf("a summary past its bound gives %q, %v", text, failed)
+	}
+}

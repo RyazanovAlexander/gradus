@@ -21,6 +21,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -74,13 +75,22 @@ func names(tools []provider.Tool) []string {
 }
 
 func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
-	chat := names(widget.Tools([]string{kittest.ID}))
+	// The chat's, the memory's and those the caller adds, given the set as the call has it.
+	chat := append(names(widget.Tools([]string{kittest.ID})), memory.Name, "more")
+	var given []Set
+	more := func(entries []journal.Entry, set Set) []provider.Tool {
+		if len(entries) == 0 {
+			t.Error("the tools added are given no journal")
+		}
+		given = append(given, set)
+		return []provider.Tool{{Name: "more"}}
+	}
 	store, id, _ := newCourse(t, false)
 	entries, err := store.Entries(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
+	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries, more)
 	if err != nil || !slices.Equal(names(set.Tools), chat) || set.Route != nil {
 		t.Errorf("For before the goal is confirmed = %v, %v, %v", names(set.Tools), set.Route, err)
 	}
@@ -90,9 +100,12 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err = For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
+	set, err = For(store.Folder(id), Execution{}, kittest.Kits(t), entries, more)
 	if err != nil || !slices.Equal(names(set.Tools), append(chat, route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)) || set.Route == nil {
 		t.Errorf("For once the goal is confirmed = %v, %v", names(set.Tools), err)
+	}
+	if len(given) != 2 || given[0].Route != nil || given[1].Route != set.Route || given[1].Lessons != set.Lessons {
+		t.Errorf("the tools added are given the sets %+v", given)
 	}
 }
 
@@ -111,7 +124,7 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), started.Seq, Execution{}, kittest.Kits(t))
+	tools, err := Load(store.Folder(id), started.Seq, Execution{}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,19 +156,19 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(store.Folder(id), call, Execution{}, kittest.Kits(t))
-	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+8 {
+	tools, err := Load(store.Folder(id), call, Execution{}, kittest.Kits(t), nil)
+	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+9 {
 		t.Errorf("Load = %v, %v", names(tools), err)
 	}
 	// Up to an earlier entry, before the goal was confirmed.
-	tools, err = Load(store.Folder(id), call-2, Execution{}, kittest.Kits(t))
-	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID})) {
+	tools, err = Load(store.Folder(id), call-2, Execution{}, kittest.Kits(t), nil)
+	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+1 {
 		t.Errorf("Load before the confirmation = %v, %v", names(tools), err)
 	}
-	if _, err := Load(store.Folder(id), call+1, Execution{}, kittest.Kits(t)); err == nil {
+	if _, err := Load(store.Folder(id), call+1, Execution{}, kittest.Kits(t), nil); err == nil {
 		t.Error("Load of a call past the journal's end")
 	}
-	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1, Execution{}, kittest.Kits(t)); err == nil {
+	if _, err := Load(filepath.Join(t.TempDir(), "none"), 1, Execution{}, kittest.Kits(t), nil); err == nil {
 		t.Error("Load of no course")
 	}
 }
@@ -167,7 +180,7 @@ func TestForFailsOnAJournalItCannotTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries[3].Data = json.RawMessage(`{"tool":99}`)
-	if _, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries); err == nil {
+	if _, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries, nil); err == nil {
 		t.Error("For took a result of no call")
 	}
 }
@@ -234,7 +247,7 @@ func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	containers := &fakeContainers{result: container.Result{Code: 1, Output: "FAIL\n"}}
-	tools, err := Load(folder, call, Execution{Containers: containers, Gradus: "http://127.0.0.1:1"}, kittest.Kits(t))
+	tools, err := Load(folder, call, Execution{Containers: containers, Gradus: "http://127.0.0.1:1"}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +282,7 @@ func TestRunInTheMCPServerAsksGradus(t *testing.T) {
 		answer(w, status, body)
 	}))
 	defer gradus.Close()
-	tools, err := Load(folder, call, Execution{Gradus: gradus.URL}, kittest.Kits(t))
+	tools, err := Load(folder, call, Execution{Gradus: gradus.URL}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +342,7 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "lesson", "main.go"), []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tools, err := Load(folder, call, Execution{}, kittest.Kits(t))
+	tools, err := Load(folder, call, Execution{}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +382,7 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	appendCall(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"},{"node":"b","title":"B"}]}`)
 
-	tools, err := Load(folder, started(), Execution{}, kittest.Kits(t))
+	tools, err := Load(folder, started(), Execution{}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +405,7 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 
 	// The lesson in the journal, before the next call.
 	appendCall(lesson.Name, open)
-	tools, err = Load(folder, started(), Execution{}, kittest.Kits(t))
+	tools, err = Load(folder, started(), Execution{}, kittest.Kits(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,7 +446,7 @@ func TestRunRunsTheCommandsOfTheCoursesKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries)
+	set, err := For(store.Folder(id), Execution{}, kittest.Kits(t), entries, nil)
 	if err != nil || set.Kit == nil || set.Kit.ID != kittest.ID {
 		t.Fatalf("the course's kit is %v, %v", set.Kit, err)
 	}
@@ -452,7 +465,7 @@ func TestRunRunsTheCommandsOfTheCoursesKit(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The binary's kits alone: the kit of the tests is not among them.
-		set, err := For(store.Folder(id), Execution{}, kits.Builtin, entries)
+		set, err := For(store.Folder(id), Execution{}, kits.Builtin, entries, nil)
 		if err != nil || set.Kit != nil || set.Route == nil || slices.Contains(names(set.Tools), workspace.RunName) {
 			t.Errorf("%s: the course's kit is %v, its tools %v, %v", name, set.Kit, names(set.Tools), err)
 		}

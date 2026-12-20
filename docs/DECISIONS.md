@@ -7462,3 +7462,65 @@ TiMem: a session folded into a summary, the summaries into knowledge.
   104 thousand characters of snapshots, its 4th, the current one of the
   call the cache between calls measured, 55 thousand. It does not grow
   with the course (`docs/DESIGN.md`, "Open questions").
+
+**Decided since by the agent on the owner's behalf, on 2026-12-20, when it
+was built; awaits the owner's reading:**
+
+- **The bound, measured** by the test the entry names, its lessons' paths
+  about 90 characters long: the context but the current lesson and the
+  route — the system prompt, the tools and the settled turns — is 81.0
+  thousand characters at 12 lessons, 78.5 thousand at 100 and 80.1
+  thousand at 1,000, while the journal of 1,000 lessons holds 67 million
+  bytes. The bound stays 100,000 and the growth 2,000: the lessons the
+  test closes otherwise — skipped, replaced, closed by the route — weigh
+  more than the longer ids, and the course of 1,000 is given in 0.9
+  thousand less than that of 12.
+- **`remember`**: a key of 100 characters at most, not blank; a text of
+  8,000 at most, which may be empty. An empty text for a key the memory
+  does not hold is refused, as a note past the bound is, and the refusal
+  says what the memory holds. The notes are in the order they were set, a
+  key set again last, each with the time of its result's entry.
+- **The memory and the goal of the settled turns** are read from the
+  entries before the current lesson's first entry — the memory from the
+  calls of `remember` before it, wherever their results lie, since an
+  engine may write the results of one message's calls after them all —:
+  a draft of the goal in a lesson given as a line is given there when
+  that part of the journal holds its confirmation. The goal after the opening is given when the
+  confirmation of the goal confirmed last then lies in a lesson not given:
+  its draft with its result, unless the opening holds it, then the
+  confirmation. Any confirmation the context gives of a draft whose call
+  it does not give — in the current lesson, or in a lesson given as a line
+  of a draft in a lesson not given — gives the draft's input with it, as
+  the confirmation of a finish gives the proposal's words.
+- **The text before the lines** that counts the lessons not given opens
+  the first line's legend, the same turn. An entry of a lesson not given
+  is read all the same: one gradus cannot read fails the call, as it does
+  wherever it lies.
+- **The search**: one of `text`, `node` and `lesson` a call, `page` only
+  with `lesson`, the schema's own; JSON Schema's `integer` with
+  `minimum` is now among the keywords gradus reads, for `page`. By a text,
+  one match an entry, its first place, each a line of JSON; the learner's
+  answers are read in the words of their widget, the inputs of the calls
+  without the content of `write_file` and the `html` of `show_page`, and
+  the search's own calls are not read. By a node, the lessons' lines as
+  the context gives them, the current lesson's among them. A lesson, one
+  turn a line of JSON, a page ending between two turns, a turn longer than
+  a page cut at its end with a mark of gradus's.
+- **Where the search lives**: in `internal/tutor`, beside the context, since
+  it tells a lesson and its line as the context does; `internal/toolset`
+  takes the tools a caller adds and gives them after `remember`, in gradus
+  and in `gradus mcp` alike.
+- **The probe**, on Claude Code with gradus's flags, a course of seven
+  lessons on Go through gradus's HTTP API, a wish of the learner or a
+  mistake in most of them. The tutor kept the wishes by `remember` when
+  they were said — examples on bank accounts, steps of two or three lines
+  — and followed them in the lessons after; it kept a mistake made twice,
+  `wg.Add` inside the goroutine, once it found the first by
+  `search_journal`, a lesson whole, and wrote in the sixth lesson's steps
+  to call `wg.Add` before `go` and run `go vet`. Asked in the seventh what
+  it remembered, it named both wishes, that mistake, and the self-deadlock
+  on a `Mutex` of the second lesson, given then as a line with its
+  summary. It wrote `previous` from the third lesson on, not when it
+  opened the second. The settled turns were 6.6 to 19.3 thousand
+  characters, the system prompt 12.5 and the tools 13.6 thousand, against
+  274 KB of conversation on the owner's 4th lesson before.

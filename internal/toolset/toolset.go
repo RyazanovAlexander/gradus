@@ -1,6 +1,7 @@
 // Package toolset is the tools of a call of the model (DECISIONS.md, entry 32): which the call has,
-// and the state they share, built from the course's journal. Until the course's goal is confirmed
-// they are the chat's; once it is, change_route too, on the route as the journal leaves it,
+// and the state they share, built from the course's journal. From the opening on they are the
+// chat's, remember, on the course's memory (entry 43), and those the caller adds, More; once the
+// course's goal is confirmed, change_route too, on the route as the journal leaves it,
 // start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
 // the call, show_page, the page of the open lesson (entry 24), propose_finish, on the route (entry
 // 34), and the tools of execution, write_file, read_file and run, on the course's workspace/, run's
@@ -35,6 +36,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
@@ -52,6 +54,20 @@ type Set struct {
 	Route   *route.Graph
 	Lessons *lesson.Lessons
 	Kit     *kits.Kit
+}
+
+// More are the tools a caller adds to those of a call, built on the same journal and on the set, whose
+// route and lessons are nil until the goal is confirmed: the tutor's search of the journal, which
+// tells a lesson as the context of a call tells it (package tutor). They follow remember. A nil More
+// adds none.
+type More func(entries []journal.Entry, set Set) []provider.Tool
+
+// of are the tools more adds.
+func (more More) of(entries []journal.Entry, set Set) []provider.Tool {
+	if more == nil {
+		return nil
+	}
+	return more(entries, set)
 }
 
 // Containers runs a command of the model in the container of the course with the id, from its
@@ -87,21 +103,26 @@ func (ex Execution) exec(folder string, kit kits.Kit) workspace.Exec {
 }
 
 // For are the tools of a call on the course in the folder, whose journal holds the entries, up to
-// the call's start: the chat's, and once the goal is confirmed change_route on the route the
-// journal leaves, start_lesson on the lessons it holds, give_verdict on the open lesson and the runs
-// of the call, show_page on the open lesson, propose_finish on the route, and write_file, read_file
-// and run on the course's workspace/, whose work ends with the context each is run in, the call's.
-// write_file writes in the folder of the lesson open when it writes. The draft of the goal names one
-// of the kits, all, and run runs the commands of the course's kit, its list and its limit: with no
-// kit, as with a kit of no command, the call has no run (DECISIONS.md, entry 41).
-func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry) (Set, error) {
+// the call's start: the chat's, remember on the memory the journal leaves, those more adds, and
+// once the goal is confirmed change_route on the route the journal leaves, start_lesson on the
+// lessons it holds, give_verdict on the open lesson and the runs of the call, show_page on the open
+// lesson, propose_finish on the route, and write_file, read_file and run on the course's workspace/,
+// whose work ends with the context each is run in, the call's. write_file writes in the folder of the
+// lesson open when it writes. The draft of the goal names one of the kits, all, and run runs the
+// commands of the course's kit, its list and its limit: with no kit, as with a kit of no command, the
+// call has no run (DECISIONS.md, entry 41).
+func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry, more More) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
 		return Set{}, err
 	}
-	tools := widget.Tools(kits.IDs(all))
+	notes, err := memory.Read(entries)
+	if err != nil {
+		return Set{}, err
+	}
+	tools := append(widget.Tools(kits.IDs(all)), notes.Tool())
 	if !widgets.Confirmed() {
-		return Set{Tools: tools}, nil
+		return Set{Tools: append(tools, more.of(entries, Set{})...)}, nil
 	}
 	graph, err := route.Read(entries)
 	if err != nil {
@@ -124,8 +145,10 @@ func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry) (
 		Exec:      ex.exec(folder, found),
 		Commands:  found.Commands,
 	})
-	tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
-	return Set{Tools: tools, Route: graph, Lessons: lessons, Kit: kit}, nil
+	set := Set{Route: graph, Lessons: lessons, Kit: kit}
+	tools = append(tools, more.of(entries, set)...)
+	set.Tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
+	return set, nil
 }
 
 // The flags of gradus's MCP server: the course's folder, the seq of the call's start, and gradus's
@@ -178,12 +201,12 @@ func loopback(address string) bool {
 
 // Load are the tools of the call numbered call on the course in the folder: its journal read up to
 // the call's start, and nothing after it, which gradus may be writing while it is read; the kits,
-// all, are those of the binary.
-func Load(folder string, call int64, ex Execution, all []kits.Kit) ([]provider.Tool, error) {
+// all, are those of the binary, and more adds its own, as For has them.
+func Load(folder string, call int64, ex Execution, all []kits.Kit, more More) ([]provider.Tool, error) {
 	entries, err := journal.ReadThrough(course.JournalPath(folder), call)
 	if err != nil {
 		return nil, err
 	}
-	set, err := For(folder, ex, all, entries)
+	set, err := For(folder, ex, all, entries, more)
 	return set.Tools, err
 }

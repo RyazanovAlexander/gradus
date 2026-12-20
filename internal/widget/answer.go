@@ -68,9 +68,13 @@ func Say(tool int64, name string, input, answer json.RawMessage) string {
 }
 
 // SayConfirmed is the goal of the draft numbered tool confirmed, as the learner's turn gives it to
-// the model.
-func SayConfirmed(tool int64) string {
-	return "Confirmed the draft of the goal " + ID(tool) + "."
+// the model; with the draft's input, when its call is not given beside it (entry 43), that input too.
+func SayConfirmed(tool int64, draft json.RawMessage) string {
+	said := "Confirmed the draft of the goal " + ID(tool) + "."
+	if len(draft) > 0 {
+		said += " The draft, whose call is not given here, was:\n" + string(draft)
+	}
+	return said
 }
 
 // read checks the answer and returns it as it is kept, and the words of it.

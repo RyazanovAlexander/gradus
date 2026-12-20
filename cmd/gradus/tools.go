@@ -9,6 +9,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/toolserver"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
@@ -33,7 +34,7 @@ func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, std
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitUsage
 	}
-	tools, err := toolset.Load(folder, call, toolset.Execution{Gradus: gradus}, builtin)
+	tools, err := toolset.Load(folder, call, toolset.Execution{Gradus: gradus}, builtin, tutor.Recall)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError
