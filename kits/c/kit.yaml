@@ -52,7 +52,8 @@ tutor: >-
   checked by running it: built by GCC 16 and Clang 23 with warnings, its tests of Unity run by make,
   under AddressSanitizer and UndefinedBehaviorSanitizer, and Valgrind. The course's container has
   glibc and no network, so a task uses the C standard library and POSIX alone: no other library is
-  downloaded there. ThreadSanitizer does not run in the container.
+  downloaded there. ThreadSanitizer finds data races between threads of POSIX, pthread_create, and
+  stops a program whose threads thrd_create of <threads.h> starts, which it does not follow.
 examples:
   - title: {en: "C from scratch", ru: "C с нуля"}
     level: {en: "From scratch", ru: "С нуля"}
@@ -115,7 +116,9 @@ build:
   disk: {en: about 3.9 GB, ru: "около 3,9 ГБ"}
 # The relay is the Node of code-server's image, with a script of a few lines that joins its
 # standard input and output to code-server's socket, which start.sh opens; the home and the folder
-# of the socket are the container's tmpfs. No volume of a cache: nothing of the kit keeps one.
+# of the socket are the container's tmpfs. No volume of a cache: nothing of the kit keeps one. The
+# boundary widened by aslr (DECISIONS.md, entry 44): ThreadSanitizer and MemorySanitizer start a
+# program again with its addresses not randomized, and gdb starts the program it debugs so.
 container:
   relay:
     - /usr/lib/code-server/lib/node
@@ -126,3 +129,4 @@ container:
   codeServer:
     settings: /home/coder/data/User/settings.json
   tmpfs: [/home/coder, /run/ide]
+  widen: [aslr]

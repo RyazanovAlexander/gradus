@@ -32,7 +32,7 @@
             "license": "Apache-2.0",
             "path": "internal/container/seccomp/default.json",
             "file": "tools/licenses/texts/moby-profiles.txt",
-            "reason": "Docker's default profile of seccomp, byte for byte, which gradus embeds and extends by one rule for a kit that widens its container's boundary by namespaces (DECISIONS.md, entry 44). It is a file of Docker's repository of profiles, not a Go module: go-licenses does not see it. The text is that repository's LICENSE at the same commit; the repository has no NOTICE."
+            "reason": "Docker's default profile of seccomp, byte for byte, which gradus embeds and extends by its rules for a kit that widens its container's boundary by namespaces or aslr (DECISIONS.md, entry 44). It is a file of Docker's repository of profiles, not a Go module: go-licenses does not see it. The text is that repository's LICENSE at the same commit; the repository has no NOTICE."
         }
     ]
 }

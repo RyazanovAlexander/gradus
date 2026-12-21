@@ -345,24 +345,27 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 }
 
 // TestAContainerWidensWhatItsKitNames: a kit that widens its boundary (entry 44) adds to docker run
-// gradus's profile of seccomp for namespaces, from a file of its own that docker reads while it runs
-// and that is gone once it has returned, and /dev/net/tun for tun; each name its flag alone, and
+// gradus's profile of seccomp for namespaces and aslr, with the rules of the names it has, from a
+// file of its own that docker reads while it runs and that is gone once it has returned, and
+// /dev/net/tun for tun; each name its flag alone, and
 // every other flag as for a kit that widens nothing, which TestAContainerIsStartedAsTheDecisionSays
 // holds to the flags of before.
 func TestAContainerWidensWhatItsKitNames(t *testing.T) {
-	profile, err := namespacesProfile()
-	if err != nil {
-		t.Fatal(err)
-	}
 	for name, test := range map[string]struct {
 		widen        []kits.Widening
 		seccomp, tun bool
 	}{
 		"namespaces":          {[]kits.Widening{kits.Namespaces}, true, false},
 		"namespaces and tun":  {[]kits.Widening{kits.Namespaces, kits.TUN}, true, true},
+		"aslr":                {[]kits.Widening{kits.ASLR}, true, false},
+		"all three":           {[]kits.Widening{kits.ASLR, kits.TUN, kits.Namespaces}, true, true},
 		"an empty list of it": {[]kits.Widening{}, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			profile, err := seccompProfile(kits.Container{Widen: test.widen})
+			if err != nil {
+				t.Fatal(err)
+			}
 			m := manager(t, time.Minute)
 			defer m.Hold(testCourse)()
 			kit := testKit
@@ -404,7 +407,7 @@ func TestAContainerWidensWhatItsKitNames(t *testing.T) {
 				t.Errorf("docker run after the widening is %q", rest)
 			}
 			if !test.seccomp && slices.ContainsFunc(got, func(arg string) bool { return strings.HasPrefix(arg, "seccomp=") }) {
-				t.Errorf("a kit of no namespaces has a profile of seccomp: %q", got)
+				t.Errorf("a kit of neither namespaces nor aslr has a profile of seccomp: %q", got)
 			}
 		})
 	}
@@ -439,7 +442,7 @@ func TestAProfileNotWrittenIsACrash(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	kit := testKit
-	kit.Container.Widen = []kits.Widening{kits.Namespaces}
+	kit.Container.Widen = []kits.Widening{kits.ASLR}
 	if _, err := m.Start(context.Background(), testCourse, kit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}

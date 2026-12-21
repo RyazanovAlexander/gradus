@@ -560,7 +560,7 @@ describe('startIDE and buildEnvironment', () => {
                 state: 'not-built',
                 kit: 'go',
                 hosts: [{ what: 'Go', hosts: ['go.dev', 'dl.google.com'] }],
-                widen: ['namespaces', 'tun'],
+                widen: ['namespaces', 'tun', 'aslr'],
             };
             answer(409, notBuilt);
             await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
@@ -588,6 +588,7 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'not-built', hosts: {} },
             { state: 'not-built', widen: 'tun' },
             { state: 'not-built', widen: ['NET_ADMIN'] },
+            { state: 'not-built', widen: ['ASLR'] },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
@@ -683,8 +684,8 @@ describe('getKit', () => {
     });
 
     it('reads a kit that widens the boundary of its container, by the names gradus knows', async () => {
-        answer(200, { ...kit, widen: ['namespaces', 'tun'] });
-        await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun'] });
+        answer(200, { ...kit, widen: ['namespaces', 'tun', 'aslr'] });
+        await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun', 'aslr'] });
     });
 
     it('reads the kit by its id', async () => {

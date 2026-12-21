@@ -16,11 +16,14 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// TestAKitWidensItsBoundary starts, as gradus starts them, two containers of the kit of the tests
-// that widens its boundary by namespaces and tun (testdata/tunnel, DECISIONS.md, entry 44): one of
-// the kit as it is, one of the same kit and image with no widening. With none, the learner's uid
-// cannot make a user namespace, Docker's own profile of seccomp refusing it, and the container has
-// no /dev/net/tun. With both, the container runs with gradus's profile and the device, and,
+// TestAKitWidensItsBoundary starts, as gradus starts them, three containers of the kit of the tests
+// that widens its boundary by namespaces, tun and aslr (testdata/tunnel, DECISIONS.md, entry 44):
+// one of the kit as it is, one of the same kit and image with no widening, one with aslr alone.
+// With none, the learner's uid can neither make a user namespace nor turn off the randomization
+// of its addresses, Docker's own profile of seccomp refusing both, and the container has no
+// /dev/net/tun. With aslr alone, a process turns the randomization off, and makes no namespace.
+// With all three, the container runs with gradus's profile and the device, a process turns the
+// randomization off and no other flag of personality on, and,
 // unless the machine's AppArmor keeps user namespaces from a container — measured and said in the
 // log, the rest skipped —, the kit's example makes a network of its own there, with veth and TUN.
 func TestAKitWidensItsBoundary(t *testing.T) {
@@ -30,11 +33,13 @@ func TestAKitWidensItsBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	kit, found := kits.Find(read, "tunnel")
-	if !found || !kit.Container.Widens(kits.Namespaces) || !kit.Container.Widens(kits.TUN) {
+	if !found || !kit.Container.Widens(kits.Namespaces) || !kit.Container.Widens(kits.TUN) || !kit.Container.Widens(kits.ASLR) {
 		t.Fatalf("the kit of the tests that widens its boundary is %+v, %v", kit.Container, found)
 	}
 	narrow := kit
 	narrow.Container.Widen = nil
+	aslr := kit
+	aslr.Container.Widen = []kits.Widening{kits.ASLR}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, []kits.Kit{kit})
@@ -83,10 +88,11 @@ func TestAKitWidensItsBoundary(t *testing.T) {
 	}
 	wide := start("widen-tunnel", kit, work)
 	closed := start("narrow-tunnel", narrow, t.TempDir())
+	randomized := start("aslr-tunnel", aslr, t.TempDir())
 
-	// The flags: gradus's profile, with its rule, and the device, beside the boundary of before.
+	// The flags: gradus's profile, with its rules, and the device, beside the boundary of before.
 	flags := dockerOut(t, "inspect", "--format", "{{json .HostConfig.SecurityOpt}} {{json .HostConfig.Devices}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.CapDrop}}", wide)
-	for _, want := range []string{"no-new-privileges", "seccomp=", `[\"clone\",\"setns\",\"unshare\"]`, "/dev/net/tun", " none true ", `["ALL"]`} {
+	for _, want := range []string{"no-new-privileges", "seccomp=", `[\"clone\",\"setns\",\"unshare\"]`, `\"value\":262144`, "/dev/net/tun", " none true ", `["ALL"]`} {
 		if !strings.Contains(flags, want) {
 			t.Errorf("the widened container has no %s: %.300s…", want, flags)
 		}
@@ -101,11 +107,31 @@ func TestAKitWidensItsBoundary(t *testing.T) {
 	} else {
 		t.Logf("with no widening, unshare -Urn is refused: %s", out)
 	}
+	if out, err := probe(closed, "setarch -R true"); err == nil {
+		t.Errorf("a process turns off its randomization in a container of no widening: %s", out)
+	}
 	if out, err := probe(closed, "test -e /dev/net/tun"); err == nil {
 		t.Errorf("a container of no widening has /dev/net/tun: %s", out)
 	}
 
-	// With both, the learner's uid makes a user namespace — unless the machine's AppArmor refuses it,
+	// With aslr, alone or not, a process turns the randomization of its addresses off, for itself and
+	// its children, and no other flag of personality on: READ_IMPLIES_EXEC, ADDR_COMPAT_LAYOUT,
+	// MMAP_PAGE_ZERO. With aslr alone, no namespace.
+	for _, name := range []string{wide, randomized} {
+		if out, err := probe(name, "setarch -R sh -c 'cat /proc/self/personality'"); err != nil || out != "00040000" {
+			t.Errorf("in %s, a process with its randomization off has the personality %q, %v", name, out, err)
+		}
+		for _, flag := range []string{"-X", "-L", "-Z", "-RX"} {
+			if out, err := probe(name, "setarch "+flag+" true"); err == nil {
+				t.Errorf("in %s, setarch %s works: %s", name, flag, out)
+			}
+		}
+	}
+	if out, err := probe(randomized, "unshare -Urn true"); err == nil {
+		t.Errorf("unshare -Urn works in a container widened by aslr alone: %s", out)
+	}
+
+	// With namespaces, the learner's uid makes a user namespace — unless the machine's AppArmor refuses it,
 	// which entry 44 leaves to this measure.
 	if out, err := probe(wide, "unshare -Urn true"); err != nil {
 		restricted, _ := probe(wide, "cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns")

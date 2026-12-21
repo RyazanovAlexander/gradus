@@ -156,13 +156,14 @@ export type Kit = KitTile & {
 
 /**
  * A name of gradus's short list by which a kit widens the boundary of its container (DECISIONS.md,
- * entry 44): namespaces, networks of the learner's own inside it; tun, TUN and TAP devices in them.
- * The interface says each in gradus's own words.
+ * entry 44): namespaces, networks of the learner's own inside it; tun, TUN and TAP devices in them;
+ * aslr, the randomization of a program's addresses turned off by the program itself. The interface
+ * says each in gradus's own words.
  */
-export type Widening = 'namespaces' | 'tun';
+export type Widening = 'namespaces' | 'tun' | 'aslr';
 
 function isWidening(value: unknown): value is Widening {
-    return value === 'namespaces' || value === 'tun';
+    return value === 'namespaces' || value === 'tun' || value === 'aslr';
 }
 
 /** The server has no kit with the id. */

@@ -32,5 +32,5 @@ commands:
     paths: true
 # The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
 # lesson, in a container of the kit: its tests built by gcc and by clang, each with AddressSanitizer
-# and UndefinedBehaviorSanitizer, and run.
+# and UndefinedBehaviorSanitizer and then with ThreadSanitizer, and run.
 example: [make, check]

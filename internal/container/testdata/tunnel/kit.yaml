@@ -1,5 +1,5 @@
 # A kit of the tests of the container, of no subject gradus ships: the one that widens its
-# boundary (DECISIONS.md, entry 44) by both names of gradus's short list, read and built as a kit of
+# boundary (DECISIONS.md, entry 44) by every name of gradus's short list, read and built as a kit of
 # kits/ is, so that the test with Docker starts its container as gradus starts one and proves what
 # the widening opens, and that the same image with no widening has the boundary of entries 35 and
 # 41. Its image is Debian's, with iproute2; no web interface.
@@ -35,6 +35,6 @@ hosts:
     hosts: [snapshot.debian.org]
 steps:
   Утилиты сети: Network utilities
-# No relay, so no IDE; and both names of the short list, tun beside the namespaces it needs.
+# No relay, so no IDE; and every name of the short list, tun beside the namespaces it needs.
 container:
-  widen: [namespaces, tun]
+  widen: [namespaces, tun, aslr]

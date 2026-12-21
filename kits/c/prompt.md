@@ -15,12 +15,17 @@ make's own default `CC` is `cc`; a variable given on its command line, as `make 
 wins over the `Makefile`'s.
 AddressSanitizer, with its leak checker, and UndefinedBehaviorSanitizer work with both compilers
 (`-fsanitize=address,undefined`), and `gcc -fanalyzer` reports what GCC's static analyzer finds.
-ThreadSanitizer and MemorySanitizer stop at a program's start in this container: they start it
-again with address randomization off, which the container's seccomp refuses. Valgrind 3.27.1 has
-Memcheck, and Helgrind and DRD (`--tool=helgrind`, `--tool=drd`), which find a data race between
-threads that no lock orders; on threads ordered by atomics alone, acquire and release, they report
-races that are none. Valgrind runs a program built with no sanitizer: one built with
-AddressSanitizer stops at its start under it.
+ThreadSanitizer (`-fsanitize=thread`, both compilers) reports a data race between threads of POSIX,
+`pthread_create`, with the two accesses and their stacks, and exits with 66; where a lock or
+atomics of acquire and release order the threads, it reports none. It does not follow a thread that
+`thrd_create` of `<threads.h>` starts: a program that starts one stops under it with a SEGV in its
+runtime, so a lesson checked by it makes its threads by `pthread_create`. MemorySanitizer
+(`-fsanitize=memory`) is Clang's alone and reports a read of memory nothing has written. Both
+start a program once more with address randomization off, which the container allows, as gdb does
+for the program it debugs. Valgrind 3.27.1 has Memcheck, and Helgrind and DRD (`--tool=helgrind`,
+`--tool=drd`), which find a data race between threads that no lock orders; on threads ordered by
+atomics alone, acquire and release, they report races that are none. Valgrind runs a program built
+with no sanitizer: one built with AddressSanitizer stops at its start under it.
 clang-tidy and clangd read a lesson's flags from a `compile_flags.txt` in its folder, a flag a line;
 with none, clang-tidy takes them from `--extra-arg=` and says it found no compilation database.
 clang-tidy 23 runs the checks `--checks=` names, as `--checks=clang-analyzer-*,bugprone-*`, and

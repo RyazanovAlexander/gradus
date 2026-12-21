@@ -32,7 +32,6 @@
   "clangd.arguments": ["--header-insertion=never"],
   "[c]": { "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd" },
   "lldb.suppressUpdateNotifications": true,
-  "lldb.launch.initCommands": ["settings set target.disable-aslr false"],
   "launch": {
     "version": "0.2.0",
     "configurations": [

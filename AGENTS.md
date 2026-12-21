@@ -232,7 +232,8 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   (`docs/DECISIONS.md`, entries 35 and 41). Every course's container has a
   limit of processes and of memory, with no swap (entry 44). A kit widens
   its boundary only by a name of gradus's short list, which its `kit.yaml`
-  gives — user namespaces of the learner's own by gradus's profile of
+  gives — user namespaces of the learner's own and the randomization of
+  a process's addresses turned off by itself, by gradus's profile of
   seccomp, a TUN device — (entry 44), never by a capability or by a
   network. The boundary is gradus's, by the flags
   the container starts with, never a part of the kit's image, which is

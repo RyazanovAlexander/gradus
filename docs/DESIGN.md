@@ -409,9 +409,11 @@ The agent loop is the only place where the model runs.
   (entry 35 of the decision log), at most 4,096 processes and three
   quarters of the memory Docker has, with no swap (entry 44). A kit
   widens it only by a name of gradus's short list in its `kit.yaml`
-  (entry 44) — user namespaces of the learner's own, by gradus's profile
-  of seccomp, Docker's with one rule more, where a network of their own is
-  theirs, and a TUN device —, never by a capability or a network; the
+  (entry 44) — user namespaces of the learner's own, where a network of
+  their own is theirs, and the randomization of a process's addresses
+  turned off by itself, as ThreadSanitizer and gdb do, by gradus's profile
+  of seccomp, Docker's with the rules of those names more, and a TUN
+  device —, never by a capability or a network; the
   kit's page and the card of its build say so in gradus's words. `write_file` refuses paths under
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
   on. A command starts the course's container if it does not run, and holds
@@ -667,7 +669,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
-| Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. **Decided and built, entry 44:** a limit of processes and memory for every course's container, and a kit that widens the boundary only by a name of gradus's short list — user namespaces of the learner's own, by gradus's profile of seccomp, and a TUN device. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
+| Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. **Decided and built, entry 44:** a limit of processes and memory for every course's container, and a kit that widens the boundary only by a name of gradus's short list — user namespaces of the learner's own and the randomization of a process's addresses turned off by itself, by gradus's profile of seccomp, and a TUN device. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
 | Teacher | `teacher/prompt.md` and `route.md`; a kit's folder `kits/<id>/`, its `kit.yaml` and `teacher.yaml` read by `go.yaml.in/yaml/v3` | — |
 

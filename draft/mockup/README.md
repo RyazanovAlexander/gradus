@@ -1031,7 +1031,9 @@ on where the image is built, gradus's own line for each name — for
 `namespaces` «Внутри контейнера можно создавать свои сети: интерфейсы,
 мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у
 контейнера по-прежнему нет.», for `tun` «Внутри своих сетей можно создавать
-устройства TUN и TAP.» —, and so has the card of the build of its image, by
+устройства TUN и TAP.», for `aslr` «Программа внутри контейнера может
+отключить у себя случайное размещение адресов в памяти, ASLR, — так
+работают ThreadSanitizer, MemorySanitizer и отладчик gdb.» —, and so has the card of the build of its image, by
 gradus's words on the boundary. The board draws the Go kit, which widens
 nothing, and no board draws such a line; its look is the code's task, in
 the secondary colour of the sentence above it.

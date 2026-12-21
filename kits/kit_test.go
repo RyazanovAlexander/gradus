@@ -279,6 +279,8 @@ func TestReadKitWiden(t *testing.T) {
 		"namespaces":      {kit + "container:\n  widen: [namespaces]\n", []Widening{Namespaces}},
 		"both":            {kit + "container:\n  widen: [namespaces, tun]\n", []Widening{Namespaces, TUN}},
 		"tun named first": {kit + "container:\n  widen: [tun, namespaces]\n", []Widening{TUN, Namespaces}},
+		"aslr alone":      {kit + "container:\n  widen: [aslr]\n", []Widening{ASLR}},
+		"all three":       {kit + "container:\n  widen: [aslr, tun, namespaces]\n", []Widening{ASLR, TUN, Namespaces}},
 	} {
 		read, err := ReadKit([]byte(test.raw))
 		if err != nil {
@@ -308,6 +310,9 @@ func TestReadKitWiden(t *testing.T) {
 		"an unknown name":         {kit + "container:\n  widen: [network]\n", `widen names "network", which gradus does not know`},
 		"a capability":            {kit + "container:\n  widen: [namespaces, NET_ADMIN]\n", `"NET_ADMIN", which gradus does not know`},
 		"a name twice":            {kit + "container:\n  widen: [namespaces, namespaces]\n", `widen names "namespaces" twice`},
+		"aslr twice":              {kit + "container:\n  widen: [aslr, namespaces, aslr]\n", `widen names "aslr" twice`},
+		"tun beside aslr alone":   {kit + "container:\n  widen: [aslr, tun]\n", `"tun" without "namespaces"`},
+		"a value of personality":  {kit + "container:\n  widen: [ADDR_NO_RANDOMIZE]\n", "which gradus does not know"},
 		"tun without namespaces":  {kit + "container:\n  widen: [tun]\n", `"tun" without "namespaces"`},
 		"a word, not a list":      {kit + "container:\n  widen: namespaces\n", "cannot unmarshal"},
 		"a name of another case":  {kit + "container:\n  widen: [Namespaces]\n", "which gradus does not know"},

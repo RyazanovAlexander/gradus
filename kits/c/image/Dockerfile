@@ -188,9 +188,9 @@ RUN set -eu; \
 
 # gdb, the GNU debugger, from its sources at sourceware.org by version and sha256 — the archive GNU
 # signs, its signature checked once by hand when the sum was written —, built by GCC above into
-# /usr/local, gdb alone of what the archive holds, with no Python, which the base does not have. Its
-# file of commands for every user turns off the step that would start a program with no address
-# randomization: the boundary's seccomp refuses it, and gdb would warn of it at each start.
+# /usr/local, gdb alone of what the archive holds, with no Python, which the base does not have. It
+# starts the program it debugs with no address randomization, as it does by default: the kit's
+# boundary allows it, widened by aslr in kit.yaml.
 ARG GDB_VERSION=17.2
 ARG GDB_SHA256=1c036c0d72e4b3d1fb5c94c88632add6f9d76f4d7c4d2ea793c12a9f19a3228c
 # step: gdb 17.2
@@ -203,14 +203,11 @@ RUN set -eu; \
     mkdir "$work/build"; \
     cd "$work/build"; \
     "$work/gdb-${GDB_VERSION}/configure" --prefix=/usr/local --disable-nls --without-python \
-        --with-expat --disable-sim --disable-gdbserver --disable-werror \
-        --with-system-gdbinit=/etc/gdb/gdbinit; \
+        --with-expat --disable-sim --disable-gdbserver --disable-werror; \
     make -j"$(nproc)" all-gdb; \
     make install-strip-gdb; \
     cd /; \
     rm -rf "$work"; \
-    mkdir -p /etc/gdb; \
-    printf '%s\n' 'set disable-randomization off' > /etc/gdb/gdbinit; \
     gdb --version | grep -q "^GNU gdb (GDB) ${GDB_VERSION}\$"
 
 # Valgrind, from its sources at sourceware.org by version and sha256, built into /usr/local:

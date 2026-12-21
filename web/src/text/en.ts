@@ -117,6 +117,7 @@ export const en = {
         namespaces:
             'Inside the container you can make networks of your own: interfaces, bridges, delays and losses, traffic capture, filter rules. The container still has no network to the outside.',
         tun: 'Inside your networks you can make TUN and TAP devices.',
+        aslr: 'A program inside the container can turn off the randomization of its own addresses in memory, ASLR, as ThreadSanitizer, MemorySanitizer and the gdb debugger do.',
     },
     code: {
         showInIDE: 'Show in the IDE',

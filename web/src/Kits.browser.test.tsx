@@ -459,20 +459,25 @@ describe('KitPage in the browser', () => {
     });
 
     it('says what a wider boundary opens in gradus’s words, under the sentence on the image, and nothing for a kit of none', async () => {
-        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun'] }) });
+        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun', 'aslr'] }) });
         const environment = await screen.findByRole('region', { name: 'Среда набора' });
         const line = within(environment).getByText(/^Образ контейнера курса gradus собирает/);
         const namespaces = within(environment).getByText(
             'Внутри контейнера можно создавать свои сети: интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у контейнера по-прежнему нет.',
         );
         const tun = within(environment).getByText('Внутри своих сетей можно создавать устройства TUN и TAP.');
+        const aslr = within(environment).getByText(
+            'Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.',
+        );
         expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(line.getBoundingClientRect().bottom);
         expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
+        expect(aslr.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
         cleanup();
         renderKit();
         const plain = await screen.findByRole('region', { name: 'Среда набора' });
         await within(plain).findByText(/^Образ контейнера курса gradus собирает/);
         expect(within(plain).queryByText(/Внутри/)).toBeNull();
+        expect(within(plain).queryByText(/ASLR/)).toBeNull();
     });
 
     it('frames a description in HTML under the sentence, as wide as the card, as tall as its document, with no edge', async () => {

@@ -2,8 +2,9 @@
 // course, from the image of its kit, which package image builds and of which gradus requires
 // nothing; with no network, as the learner's uid, with no capability, no new privileges and a
 // read-only root, a limit of processes and of memory with no swap (entry 44), widened only by what
-// its kit names of gradus's short list — namespaces of the learner's own, by gradus's profile of
-// seccomp, and a TUN device (entry 44) —, its standard input open; the course's workspace/ mounted, and /tmp and the paths
+// its kit names of gradus's short list — namespaces of the learner's own and the randomization of
+// a process's addresses turned off by itself, by gradus's profile of seccomp, and a TUN device
+// (entry 44) —, its standard input open; the course's workspace/ mounted, and /tmp and the paths
 // the kit names on a tmpfs, its volume of the cache where it names one, and nothing of the learner's
 // home or environment. The start is the image's own. It starts one on the word of the lesson's page
 // or of a command of the model, stops it once no page of the course is open and no command runs,
@@ -510,12 +511,12 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 }
 
 // create runs `docker run` of the course's container, its arguments runArgs; for a kit that widens
-// its boundary by namespaces, with gradus's profile of seccomp written into a file of its own for it
-// and removed once docker has returned (writeProfile).
+// its boundary by namespaces or aslr, with gradus's profile of seccomp written into a file of its own
+// for it and removed once docker has returned (writeProfile).
 func (m *Manager) create(b *box, id, tag, workspacePath string, memory int64) error {
 	var profile string
-	if b.kit.Container.Widens(kits.Namespaces) {
-		written, remove, err := writeProfile()
+	if seccompProfiled(b.kit.Container) {
+		written, remove, err := writeProfile(b.kit.Container)
 		if err != nil {
 			return err
 		}
@@ -584,9 +585,10 @@ func memoryLimit(total int64) int64 {
 // limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
 // on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
 // volume of the cache where the kit names its path. What the kit widens its boundary by, and nothing
-// else, is added (entry 44): namespaces, the profile of seccomp of gradus's at the path profile in
-// place of Docker's default; tun, the device /dev/net/tun. The start is the image's own. Nothing of
-// gradus's environment is passed: docker run gives the container the image's, and no -e.
+// else, is added (entry 44): namespaces and aslr, the profile of seccomp of gradus's at the path
+// profile in place of Docker's default, with the rules of each; tun, the device /dev/net/tun. The
+// start is the image's own. Nothing of gradus's environment is passed: docker run gives the
+// container the image's, and no -e.
 func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64, profile string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
@@ -605,7 +607,7 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 		"--memory-swap", strconv.FormatInt(memory, 10),
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
 	}
-	if kit.Container.Widens(kits.Namespaces) {
+	if seccompProfiled(kit.Container) {
 		args = append(args, "--security-opt", "seccomp="+profile)
 	}
 	if kit.Container.Widens(kits.TUN) {

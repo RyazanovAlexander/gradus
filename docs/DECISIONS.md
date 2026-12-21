@@ -5553,7 +5553,8 @@ interface — code-server, another, or none —, the show of a file and the
 theme of the IDE only where it is code-server.
 
 **Amended by entry 44** (2026-12-21): a kit may widen the boundary by a
-name of gradus's short list — user namespaces of the learner's own, by a
+name of gradus's short list — user namespaces of the learner's own and
+the randomization of a process's addresses turned off by itself, by a
 profile of seccomp of gradus's, and a TUN device —, with no capability and
 still no network; and every course's container has a limit of 4,096
 processes and of three quarters of the memory Docker has, with no swap.
@@ -6359,6 +6360,9 @@ limits of processes and memory of every course's container. Built on
 2026-12-21: the C kit, the first with two compilers, one of them built
 from its sources in the image, and the first whose tool the boundary
 stops, ThreadSanitizer (below, "Decided in the task of the C kit").
+Amended on 2026-12-21 by entry 44, "Decided in the task of
+ThreadSanitizer": the C kit widens its boundary by `aslr`, and its
+ThreadSanitizer, MemorySanitizer and debuggers work.
 
 **Decision.**
 
@@ -7514,7 +7518,10 @@ stops, ThreadSanitizer (below, "Decided in the task of the C kit").
     running the program named as the open file; gdb 17.2 from its signed
     sources, with no Python, which the base does not have, and its
     address randomization left on, which the boundary's seccomp would
-    refuse. Rejected: **CodeLLDB alone**; **gdb in the IDE** by Native
+    refuse. Amended by entry 44, "Decided in the task of ThreadSanitizer":
+    the kit widens its boundary by `aslr`, and gdb and CodeLLDB start a
+    program with no randomization, as by default, the settings that kept
+    it on removed. Rejected: **CodeLLDB alone**; **gdb in the IDE** by Native
     Debug.
   - **ThreadSanitizer and MemorySanitizer do not run in the container**,
     measured: they start the program again with `personality`'s
@@ -7528,6 +7535,12 @@ stops, ThreadSanitizer (below, "Decided in the task of the C kit").
     The kit's `prompt.md` and `tutor` say so as facts,
     and the boundary is not widened for this kit (the owner's): a name of
     gradus's short list for it is a task of its own, after this one.
+    Amended by entry 44, "Decided in the task of ThreadSanitizer": `aslr`
+    of `widen`, so that both start, measured, with both compilers;
+    ThreadSanitizer does not follow a thread of `thrd_create`, and a
+    program of such threads stops under it, with no seccomp at all too:
+    the kit's `prompt.md` and `tutor` say so, and its example runs its
+    tests under ThreadSanitizer too.
     Valgrind needs glibc's symbols, which Debian ships stripped: the
     image adds `libc6-dbg` of the base's version.
   - **The IDE is code-server** with the clangd extension 0.6.0 from Open
@@ -7551,7 +7564,11 @@ stops, ThreadSanitizer (below, "Decided in the task of the C kit").
     them. On 4 threads of the same machine, those of CI's stock runner,
     the builds from sources took 13½ minutes — GCC 9½, gdb 3, Valgrind
     ¾ —, inside the 30 minutes of the test of a kit in CI: the kit is
-    checked by CI, with no `ci: false`.
+    checked by CI, with no `ci: false`. In CI, its first run on the
+    commit of the kit, 2026-12-21: the job Kit image 26 minutes, its
+    tests with Docker 25 of their 30, the image of the kit the tests of
+    gradus's code run in built among them — the kit fits, with 5 minutes
+    to spare, not 16.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
@@ -8106,6 +8123,9 @@ agent's, by measure. It amends entries 35 and 41: the boundary of the
 course's container is no longer the same for every kit, and it has limits
 of processes and memory it did not have. It decides the row of the debt on
 the container's limits (D34 of the plan); the code is a task of its own.
+Amended on 2026-12-21, in the task of ThreadSanitizer: `aslr`, a name
+more, by which a process turns off the randomization of its own addresses
+(below, "Decided in the task of ThreadSanitizer").
 
 **Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
 Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
@@ -8211,6 +8231,9 @@ which count threads, and memory, anonymous apart from the cache of files:
     of its own — is the kit's.
   - `tun` — gradus passes the container `/dev/net/tun`, by `--device`,
     so that a TUN or a TAP may be made in a network of the learner's own.
+  - `aslr` — gradus's profile of seccomp allows `personality` with
+    `ADDR_NO_RANDOMIZE`, so that a process turns off the randomization of
+    its own addresses (below, "Decided in the task of ThreadSanitizer").
 - **The profile is gradus's file**, embedded in the binary beside the
   container's code, never the kit's: the boundary stays gradus's, and
   none of it is in the image (entry 41). A test holds the file to Docker's
@@ -8246,10 +8269,12 @@ which count threads, and memory, anonymous apart from the cache of files:
   interface — `namespaces` «Внутри контейнера можно создавать свои сети:
   интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра.
   Сети наружу у контейнера по-прежнему нет.», `tun` «Внутри своих сетей
-  можно создавать устройства TUN и TAP.». The kit says more of it in its
-  own description and prompt, as it says the rest of its image. The board
-  `Kit.dc.html` draws the Go kit, which widens nothing, and does not
-  change.
+  можно создавать устройства TUN и TAP.», `aslr` «Программа внутри
+  контейнера может отключить у себя случайное размещение адресов в памяти,
+  ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.».
+  The kit says more of it in its own description and prompt, as it says
+  the rest of its image. The board `Kit.dc.html` draws the Go kit, which
+  widens nothing, and does not change.
 
 **Why.**
 
@@ -8383,3 +8408,121 @@ owner left it:
   refusal — the test writes so in its log and skips the network of the
   learner's own; the flags, the profile and the refusal with no `widen` it
   checks everywhere.
+
+**Decided in the task of ThreadSanitizer**, on 2026-12-21 — by the agent,
+as the task of the plan set it (T125), the owner's to reread: `aslr`, a
+name of the short list more, for the C kit first, and the C++ kit and the
+kit of the hardware's concurrency after it.
+
+- **Measured on 2026-12-21**, in the dev container — the machine's Linux
+  7.2.15, x86-64, `kernel.randomize_va_space` 2 and `vm.mmap_rnd_bits` 32,
+  the most x86-64 allows, read as root of a container; Docker 29.10.1 in
+  Docker, no AppArmor —, in the C kit's container with the course's flags,
+  the learner's uid, one profile of seccomp at a time:
+  - **Why the sanitizers stop.** ThreadSanitizer of GCC 16.2 and of
+    Clang 23.1.8 and Clang's MemorySanitizer check, at a program's start,
+    that the addresses the kernel gave it leave room for their shadow
+    memory; at 32 bits of randomization they often do not, and the
+    sanitizer starts the program again by `personality` with
+    `ADDR_NO_RANDOMIZE` added, PER_LINUX in a container, so 0x40000.
+    Docker's profile allows `personality` with 0, 8, 0x20000, 0x20008 and
+    0xffffffff alone, and refuses it: «encountered an incompatible memory
+    layout but was unable to disable ASLR». Not always: of 200 starts of
+    one program, ThreadSanitizer of GCC started 17, of Clang 29, and
+    MemorySanitizer 114, the layout falling right by chance — a check by
+    ThreadSanitizer with Docker's profile fails at random, not at once.
+    Built with `-no-pie`, 17 and 14 of 50: the libraries are placed at
+    random all the same.
+  - **With one rule more**, `personality` with 0x40000: ThreadSanitizer of
+    both compilers starts every time, reports the data race of two threads
+    of `pthread_create` on one counter, exit code 66, and nothing where
+    atomics of acquire and release order a producer and a consumer;
+    MemorySanitizer reports a read of memory nothing has written; the C
+    kit's example passes under ThreadSanitizer with both compilers, and
+    under MemorySanitizer with Clang, its Unity built by GCC with none.
+    GCC 16 does not warn of `atomic_thread_fence` under ThreadSanitizer,
+    at `-O0`, `-O1` or `-O2` with `-Werror`. The same as
+    `--security-opt seccomp=unconfined`, measured side by side.
+  - **What else the flag gives**: `setarch -R`, the same addresses at each
+    start, `/proc/self/personality` 00040000, kept by a child and through
+    `exec`, and with the four rules below `setarch linux32 -R` and
+    `--uname-2.6 -R`, 00040008, 00060000 and 00060008; gdb's default,
+    which starts the program it debugs so — with Docker's profile it warns,
+    «Error disabling address space randomization», and runs it randomized —,
+    and LLDB's, which CodeLLDB starts — with Docker's profile it does not
+    start the program, «personality set failed» —, both working with the
+    rule, the address of a local the same in two runs.
+    `setarch -X` (READ_IMPLIES_EXEC), `-L` (ADDR_COMPAT_LAYOUT),
+    `-Z` (MMAP_PAGE_ZERO), `-B`, `-3`, `-F`, `-S` and `-RX` stay refused.
+  - **Not of the boundary**: ThreadSanitizer of either compiler does not
+    follow a thread that `thrd_create` of `<threads.h>` starts — neither
+    runtime has an interceptor of it, by `nm` —, and a program of such
+    threads stops under it with a SEGV in the runtime, with no profile of
+    seccomp at all too. A program of `pthread_create` is checked.
+  - **Less randomization of the machine**, `vm.mmap_rnd_bits` 28: not
+    measured. It is a setting of the machine's kernel, one for all its
+    processes, which a container cannot read but as root, nor write, and
+    gradus does not change; ThreadSanitizer's own words, in its runtime,
+    say it is the way it prefers: «reducing ASLR entropy is preferable».
+- **Decision**:
+  - **`aslr`** of `widen`, a name of gradus's short list: the container
+    starts with gradus's profile of seccomp, Docker's with four rules more
+    — `personality` with `ADDR_NO_RANDOMIZE` added to each value Docker's
+    own rules allow but the question 0xffffffff: 0x40000, 0x40008,
+    0x60000 and 0x60008, each equal, as Docker's rules are written. A
+    process turns off the randomization of its own addresses and its
+    children's; no other flag of `personality` is opened. `aslr` needs no
+    other name; with `namespaces`, the profile has the rules of both, in
+    the order of the list.
+  - **The profile is one**: `namespaces`, `aslr` or both start the
+    container with gradus's profile, written and removed as for
+    `namespaces` (above, "Where the profile is written"); a test holds it
+    to Docker's file and the rules of the names given, and the values of
+    Docker's rules of `personality` to those the rules are written for.
+  - **The words** for the learner, on the kit's page and on the card of
+    its build: «Программа внутри контейнера может отключить у себя
+    случайное размещение адресов в памяти, ASLR, — так работают
+    ThreadSanitizer, MemorySanitizer и отладчик gdb.», «A program inside
+    the container can turn off the randomization of its own addresses in
+    memory, ASLR, as ThreadSanitizer, MemorySanitizer and the gdb
+    debugger do.».
+  - **The C kit names it**, `widen: [aslr]`; its example runs its tests
+    under ThreadSanitizer too, with both compilers, so that the kit's check
+    in CI shows the widening at work; its gdb and CodeLLDB start a program
+    as they do by default, with no randomization, the settings that turned
+    it on again removed (entry 41, "Decided in the task of the C kit").
+- **Why**:
+  - **The flag widens nothing but the process's own layout**: it is a bit
+    of the process, kept by its children, which opens no call of the
+    kernel the container did not have — `personality` is open already, for
+    other values. The kernel drops it at the `exec` of a set-uid program,
+    and `no-new-privileges` makes none such anyway; it reaches no other
+    process, and the kernel's own randomization stays.
+  - **What it costs**: a program of the container that runs with it has
+    its addresses known in advance, so a fault of its memory is easier to
+    turn into a run of code of the attacker's; but what reaches a program
+    of the course's container is the learner's and the model's, with no
+    network, and the program is the learner's own.
+  - **A name of the short list**, not the profile of every container: a
+    kit asks for what its tools need, as `namespaces` (above, "A short
+    list gradus knows"), and a kit that names nothing keeps the boundary
+    of entries 35 and 41.
+- **Rejected**:
+  - **`personality` with no condition**: it opens READ_IMPLIES_EXEC,
+    which makes every readable page executable, MMAP_PAGE_ZERO and the
+    domains of other systems, which Docker keeps from a container.
+  - **0x40000 alone**: a process of PER_LINUX32 or UNAME26, which Docker
+    allows, could not turn the randomization off; the four values are
+    Docker's own with the flag added.
+  - **Less randomization of the machine**: the learner's machine whole,
+    every program on it, for the tools of a course; and gradus does not
+    change the machine's kernel.
+  - **`--security-opt seccomp=unconfined`** for a kit of the sanitizers:
+    every call the filter keeps from a container, for one flag.
+  - **Valgrind's Helgrind and DRD in place of ThreadSanitizer**: measured
+    in the C kit's task, they report races that are none where atomics of
+    acquire and release order the threads.
+  - **A shim that turns `thrd_create` into `pthread_create`** for
+    ThreadSanitizer: a library of the kit's that a lesson would link and
+    the learner would not see; a lesson checked by it makes its threads by
+    `pthread_create`, as the kit's prompt says.
