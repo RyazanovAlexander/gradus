@@ -1,0 +1,31 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the kit, each a start of
+# a list of arguments, the flags that may follow it, and whether paths may follow those, inside the
+# folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and is given as
+# --flag=value. bats takes its flags with no value alone: it reads a value as the next argument, not
+# after "=". bats runs the tests of a file or of the .bats files of a folder; ShellCheck lints
+# scripts and shfmt shows how it would format them, never writing them, with no -w; bash and sh run
+# a script of the lesson, the paths after it its arguments, each relative and inside the folder.
+# Each command runs in the course's container, with its limit of time enforced inside it; the list
+# bounds which program starts, and bash, as `python` in another kit, runs what the script holds in
+# turn, so the container is what bounds what a run reaches: no network, a read-only root, the
+# course's workspace/ and the container's /tmp.
+limit: 1m
+commands:
+  - run: [bats]
+    flags: [--tap, --pretty, --timing, --count, --trace, --recursive, --print-output-on-failure, --show-output-of-passing-tests, --verbose-run]
+    paths: true
+  - run: [shellcheck]
+    flags: [--severity=, --shell=, --enable=, --include=, --exclude=, --format=, --external-sources, --check-sourced, --source-path=, --norc, --extended-analysis=]
+    paths: true
+  - run: [shfmt]
+    flags: [--diff, -d, --list, -l, --simplify, -s, --posix, -p, --indent=, -i=, --language-dialect=, -ln=, -bn, -ci, -sr, -kp, -bl, -fn]
+    paths: true
+  - run: [bash]
+    flags: [-n, -x, -e, -u, -v]
+    paths: true
+  - run: [sh]
+    flags: [-n, -x, -e, -u, -v]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [bats, .]

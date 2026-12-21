@@ -1,0 +1,131 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: linux
+name: Linux
+purpose:
+  en: "Learn Linux from the command line: bash and its scripts, files and permissions, processes and signals, pipes and text utilities."
+  ru: "Освоить Linux из командной строки: bash и его скрипты, файлы и права, процессы и сигналы, конвейеры и текстовые утилиты."
+description:
+  en: >-
+    A kit for learning Linux from the command line: the shell bash and its scripts, files, folders
+    and their permissions, processes and signals, standard streams, redirections and pipes, and the
+    text utilities from grep and sed to awk and jq. You work in the terminal of an IDE in the
+    browser and write scripts in the lesson's files, and the tutor checks them by running them,
+    with bats tests and ShellCheck. The IDE runs in the course's container on this machine, with no
+    network and no root: the administration of a system — packages, services, users, the network —
+    is not in this kit.
+  ru: >-
+    Набор для изучения Linux из командной строки: оболочка bash и её скрипты, файлы, папки и их
+    права, процессы и сигналы, стандартные потоки, перенаправления и конвейеры, текстовые утилиты
+    от grep и sed до awk и jq. Вы работаете в терминале IDE в браузере и пишете скрипты в файлах
+    урока, а тьютор проверяет их запуском — тестами bats и ShellCheck. IDE работает в контейнере
+    курса на этой машине, без сети и без прав root: администрирования системы — пакетов, служб,
+    пользователей, сети — в этом наборе нет.
+categories:
+  - id: os
+    name: {en: Operating systems, ru: Операционные системы}
+tutor: >-
+  Courses of Linux from the command line: the shell bash and its scripts, files, folders and their
+  permissions, processes, jobs and signals, standard streams, redirections and pipes, the text
+  utilities — grep, sed, awk, sort, cut, find, xargs, jq —, archives, and the manual. The learner
+  works in the terminal of an IDE in the browser, in the course's container, Debian 13, and writes
+  scripts in the lesson's files, which the tutor checks by running them, with bats tests,
+  ShellCheck and shfmt. The learner is an ordinary user there, with no root and no sudo, on a
+  read-only root, and the container has no network, no package manager that installs, no systemd
+  and no other users: the administration of a system — packages, services, users and groups, the
+  network, disks and mounts — cannot be shown in this kit.
+examples:
+  - title: {en: "The command line from scratch", ru: "Командная строка с нуля"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "I want to learn to work in the Linux terminal from scratch: files and folders, permissions, pipes and grep."
+      ru: "Хочу с нуля научиться работать в терминале Linux: файлы и папки, права, конвейеры и grep."
+    topics:
+      - {en: "files", ru: "файлы"}
+      - {en: "permissions", ru: "права"}
+      - {en: "pipes", ru: "конвейеры"}
+  - title: {en: "Bash scripts", ru: "Скрипты на bash"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to write reliable bash scripts for Linux: arguments, conditions, loops, functions and tests with bats."
+      ru: "Научи меня писать надёжные скрипты на bash для Linux: аргументы, условия, циклы, функции и тесты на bats."
+    topics:
+      - {en: "bash", ru: "bash"}
+      - {en: "ShellCheck", ru: "ShellCheck"}
+      - {en: "bats", ru: "bats"}
+  - title: {en: "Processes and signals", ru: "Процессы и сигналы"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "I want to understand processes in Linux: fork and exec, jobs, signals and trap, file descriptors and /proc."
+      ru: "Хочу разобраться в процессах Linux: fork и exec, задания, сигналы и trap, файловые дескрипторы и /proc."
+    topics:
+      - {en: "processes", ru: "процессы"}
+      - {en: "signals", ru: "сигналы"}
+      - {en: "/proc", ru: "/proc"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: "Utilities of Debian", ru: "Утилиты Debian"}
+    hosts: [snapshot.debian.org]
+  - what: {en: "ShellCheck, shfmt and bats", ru: "ShellCheck, shfmt и bats"}
+    hosts: [github.com, release-assets.githubusercontent.com, codeload.github.com]
+  - what: {en: Bash IDE extension, ru: Расширение Bash IDE}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  Утилиты Debian 13: Debian 13 utilities
+  ShellCheck 0.12.0, shfmt 3.15.0 и bats 1.14.0: ShellCheck 0.12.0, shfmt 3.15.0 and bats 1.14.0
+  Расширение Bash IDE 1.43.2: Bash IDE extension 1.43.2
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of the command line:
+      code-server, whose terminal runs bash, Debian 13 with its utilities and manual, ShellCheck,
+      shfmt and bats, which test scripts. In it you work in the terminal and write the lesson’s
+      scripts, and in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами командной строки: code-server с терминалом
+      bash, Debian 13 с его утилитами и man-страницами, ShellCheck, shfmt и bats, который
+      тестирует скрипты. В нём вы работаете в терминале и пишете скрипты урока, и в нём тьютор
+      запускает проверки.
+  time: {en: 1–2 minutes on a fast network, ru: 1–2 минуты при быстрой сети}
+  download: {en: about 500 MB, ru: около 500 МБ}
+  disk: {en: about 1.8 GB, ru: "около 1,8 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs. No volume of a cache: nothing of the kit keeps one.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]

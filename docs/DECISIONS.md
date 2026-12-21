@@ -6342,7 +6342,10 @@ Amended on 2026-12-21, by the owner, in the task of the kits in CI: CI
 checks gradus's code on the kit of the tests and the kit its tests run
 in, and each other kit only when its folder changes, on a runner of its
 own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
-"Decided in the task of the kits in CI").
+"Decided in the task of the kits in CI"). Built on 2026-12-21: the Linux
+kit, the first whose subject is the system of its own container, which
+the boundary cuts, and says so (below, "Decided in the task of the Linux
+kit").
 
 **Decision.**
 
@@ -7373,6 +7376,78 @@ own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
     stock runner every other check runs on.
   - **`just check` of every kit always**: on a branch of one kit it builds
     every other, and a kit of `ci: false` with no cache takes hours.
+
+  Decided in the task of the Linux kit, on 2026-12-21 — by the owner, the
+  courses and what the kit says of the boundary, the interface, the tools
+  that check, the utilities, the picture, the category and the limit of
+  processes; the rest by the agent, by measure:
+  - **The courses are Linux from the command line**: the shell bash and
+    its scripts, files and their permissions, processes and signals,
+    streams, redirections and pipes, and the text utilities. The
+    boundary — no network, no capability, `no-new-privileges`, a
+    read-only root, the learner's uid — leaves out the administration of
+    a system: packages, services, users and groups, the network, disks
+    and mounts. The kit's `tutor` and `prompt.md` say so, as a fact, so
+    that a goal does not promise it. Measured with the boundary's flags:
+    modes, links, FIFOs, signals and `trap`, `/proc`, `strace` of a
+    command it starts and ACLs on the tmpfs work; `chown`, a write under
+    `/etc`, a read of `/etc/shadow`, `strace -p` of a process already
+    running, which Yama allows only to a descendant or to a capability,
+    and a program run from the home, a tmpfs of the kit, which gradus
+    mounts with no `exec`, do not; the kit's `prompt.md` says each. A
+    lesson's live system — files with their modes, a log, processes — is
+    made by a script of the lesson, in its folder or in `/tmp`. Rejected: **a
+    widened boundary for the kit**, root or capabilities — a decision of
+    its own (the task after this one), not this kit's.
+  - **The interface is code-server and its terminal**, bash, as the SQL
+    kit's and the Python kit's: a lesson's scripts are files of
+    `workspace/`, the show of a file and the theme are code-server's;
+    the shell's files of `/etc/skel` are copied into the home at each
+    start, under the tmpfs that hides them, for a prompt with the user
+    and the folder; Ctrl+Enter in a `.sh` runs `bash` on it in the
+    terminal, in the file's folder, in a `.bats` `bats`, the terminal
+    shown and the editor focused again. Rejected: **a web terminal alone**,
+    ttyd — a lighter image and nearer the bare system, but a file edited
+    in nano or vim alone, no show of a lesson's file and no theme of the
+    interface, which are code-server's.
+  - **The checks are bats, ShellCheck, shfmt and the shell**: bats-core
+    1.14.0 with bats-support, bats-assert and bats-file, in
+    `BATS_LIB_PATH`, ShellCheck 0.12.0 and shfmt 3.15.0, each from its
+    author's releases on GitHub by version and sha256; the commands
+    `bats`, `shellcheck`, `shfmt` with no `-w`, and `bash` and `sh` on a
+    script of the lesson. bats reads a flag's value as the next argument,
+    not after "=", which the list of commands alone allows, so its flags
+    on the list take no value. Bash IDE, from Open VSX, runs the same
+    ShellCheck and shfmt in the IDE. Rejected: **bats and ShellCheck
+    with no formatter**; **bash alone**, a test of the tutor's own in
+    each lesson.
+  - **The utilities are Debian's**, of the base's Debian 13 — bash 5.2.37
+    among them, the one a distribution gives — and those added from the
+    snapshot of Debian's archive by their exact versions, as the Go kit
+    takes gcc: file, strace, lsof, jq, tree, bc, gawk, tmux, vim, rsync,
+    the archivers, inotify-tools, acl, and the manual's sections 2, 3, 5
+    and 7, which the base lacks, its section 1 being there; the index of
+    the manual built in the image for `man -k`. A Linux distribution is
+    the vendor of its own utilities, so the rule of a toolchain fresh
+    from its vendor's site holds. Rejected: **bash 5.3 built from GNU's
+    sources** — the newest bash, not the one a learner meets.
+  - **No limit of processes**: a course's container has none, of any
+    kit, and a fork bomb in it reaches the learner's machine; the
+    learner's processes, of the IDE's uid, can kill code-server. The
+    kit's `prompt.md` says so, as a fact; a limit for every kit is a row
+    of the debt (D34 of the plan) and a question of the decision on a
+    kit that widens its boundary.
+  - **The name is «Linux»**, the category a new one, «Operating
+    systems», `os`, and the picture the frame of a terminal with its
+    prompt `>_` beside the word, in a green of its own on the board,
+    #3DA35D, with no Tux, the mark of Linux's mascot. The owner chose
+    it from five drawn in Claude Artifacts, among a `$` before the word,
+    the word in a monospace with a cursor and a pipe of three blocks.
+  - **Measured on 2026-12-21**: the image 1.76 GB on the disk, about
+    35 MB downloaded over the base's, 72 seconds to build with the base
+    in Docker; its build reaches snapshot.debian.org, github.com,
+    release-assets.githubusercontent.com, codeload.github.com, open-vsx.org
+    and openvsx.eclipsecontent.org, as `just proxy` found them.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
