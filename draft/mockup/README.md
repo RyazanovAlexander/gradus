@@ -1025,6 +1025,17 @@ the same: the sentence on where the image is built already says how. No board dr
 the state is one chip, not a frame of its own as a state of the lesson's IDE
 is.
 
+A kit whose `kit.yaml` widens the boundary of its container (entry 44, a
+name of gradus's short list in `widen`) has, in «Среда», under the sentence
+on where the image is built, gradus's own line for each name — for
+`namespaces` «Внутри контейнера можно создавать свои сети: интерфейсы,
+мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у
+контейнера по-прежнему нет.», for `tun` «Внутри своих сетей можно создавать
+устройства TUN и TAP.» —, and so has the card of the build of its image, by
+gradus's words on the boundary. The board draws the Go kit, which widens
+nothing, and no board draws such a line; its look is the code's task, in
+the secondary colour of the sentence above it.
+
 **Built since**, on 2026-12-13, by the agent, each to be reread and
 overturned:
 

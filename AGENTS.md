@@ -225,7 +225,12 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   limit of time held as the image allows — inside it by `timeout` where the
   image has `timeout` and `sh`, else by stopping the container once the
   limit has passed —; with no container it does not run
-  (`docs/DECISIONS.md`, entries 35 and 41). The boundary is gradus's, by the flags
+  (`docs/DECISIONS.md`, entries 35 and 41). Entry 44 decides, and the
+  code does not hold yet, that every course's container has a limit of
+  processes and of memory, with no swap, and that a kit widens its
+  boundary only by a name of gradus's short list, which its `kit.yaml`
+  gives — user namespaces of the learner's own by gradus's profile of
+  seccomp, a TUN device —, never by a capability or by a network. The boundary is gradus's, by the flags
   the container starts with, never a part of the kit's image, which is
   wholly the kit's and of which gradus requires nothing (entry 41).
   An engine runs with none of its own tools, only gradus's, in a directory of

@@ -48,8 +48,10 @@ lesson took in its top line. Entry 43, accepted on 2026-12-20, bounds the
 context of a long course whatever its length: the tutor's memory of the
 course and its summaries of the lessons, a search of the journal, and one
 lesson shortened before the current one, in place of entry 33's three and a
-line for every older lesson. Still in question: entry 8, for the clone of a
-repository.
+line for every older lesson. Entry 44, accepted on 2026-12-21, lets a kit
+widen its container's boundary by user namespaces of its own, a short list
+gradus knows, and gives every course's container a limit of processes and
+memory. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -5550,6 +5552,12 @@ kit; the hosts of a build its kit's; the IDE of a lesson the kit's web
 interface — code-server, another, or none —, the show of a file and the
 theme of the IDE only where it is code-server.
 
+**Amended by entry 44** (2026-12-21): a kit may widen the boundary by a
+name of gradus's short list — user namespaces of the learner's own, by a
+profile of seccomp of gradus's, and a TUN device —, with no capability and
+still no network; and every course's container has a limit of 4,096
+processes and of three quarters of the memory Docker has, with no swap.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -6345,7 +6353,9 @@ own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
 "Decided in the task of the kits in CI"). Built on 2026-12-21: the Linux
 kit, the first whose subject is the system of its own container, which
 the boundary cuts, and says so (below, "Decided in the task of the Linux
-kit").
+kit"). Amended on 2026-12-21 by entry 44: `widen` of `container`, the
+names of gradus's short list by which a kit widens its boundary, and the
+limits of processes and memory of every course's container.
 
 **Decision.**
 
@@ -6445,6 +6455,8 @@ kit").
   nothing that lasts — a shell alone exits at once —, and how the limit is
   held where the image has no `timeout`: decided in the planning of the
   task of the kit's image, below.
+  A kit may widen this boundary by a name of gradus's list, and every
+  container has a limit of processes and memory: entry 44.
 - **`kit.yaml`** keeps the four fields of entry 36 — `id`, `name`,
   `purpose` and `description`, in both languages of the interface — and
   gains these, so that the rule "four fields and no other" becomes "these
@@ -7436,7 +7448,8 @@ kit").
     learner's processes, of the IDE's uid, can kill code-server. The
     kit's `prompt.md` says so, as a fact; a limit for every kit is a row
     of the debt (D34 of the plan) and a question of the decision on a
-    kit that widens its boundary.
+    kit that widens its boundary. Decided since by entry 44: 4,096
+    processes and three quarters of the memory, for every kit.
   - **The name is «Linux»**, the category a new one, «Operating
     systems», `os`, and the picture the frame of a terminal with its
     prompt `>_` beside the word, in a green of its own on the board,
@@ -7988,3 +8001,251 @@ was built; awaits the owner's reading:**
   opened the second. The settled turns were 6.6 to 19.3 thousand
   characters, the system prompt 12.5 and the tools 13.6 thousand, against
   274 KB of conversation on the owner's 4th lesson before.
+
+## 44. A kit may widen its container's boundary by namespaces of its own, and every course's container has a limit of processes and memory — Accepted
+
+Decided by the owner on 2026-12-21, when this entry was planned, from the
+measure below: a kit widens its boundary by user namespaces inside its
+container, not by capabilities; every course's container, of any kit, has
+a limit of 4,096 processes and of three quarters of the memory Docker has,
+with no swap; and a kit whose boundary is wider is said so in gradus's own
+words, on its page and on the card of its build. The owner allowed a wider
+boundary for the course on networks on 2026-12-20. The rest is the
+agent's, by measure. It amends entries 35 and 41: the boundary of the
+course's container is no longer the same for every kit, and it has limits
+of processes and memory it did not have. It decides the row of the debt on
+the container's limits (D34 of the plan); the code is a task of its own.
+
+**Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
+Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
+Linux 7.2.15, x86-64, 20 threads of CPU and 95 GB of memory, Yama's
+`ptrace_scope` 1, `perf_event_paranoid` 2. The image was the Linux kit's,
+with tcpdump 4.99.5, iproute2 6.15.0, iputils 20240905, nftables and
+stress-ng 0.19.02 added from its snapshot of Debian, started with the
+course's container's flags — `--network none`, `--user 1000:1000`,
+`--cap-drop ALL`, `no-new-privileges`, a read-only root —, and one change
+at a time, each probe run as the learner's uid by `docker exec`:
+
+- **As today**: `ping 127.0.0.1` works, by the ICMP sockets Docker's
+  `ping_group_range` gives any uid; a raw or a packet socket, `tcpdump`,
+  `ip link add` of a veth or a bridge, `ip addr add`, `tc qdisc` and `nft`
+  are refused; `ip netns add` meets the read-only root; `unshare`, with a
+  user namespace or not, is refused by Docker's seccomp.
+- **`--cap-add NET_RAW --cap-add NET_ADMIN`**: the two are in the bounding
+  set alone, `CapBnd` `0x3000`, `CapEff` and `CapAmb` 0: a process of the
+  learner's uid has neither, and Docker sets no ambient capability.
+  Everything refused as today. `SYS_PTRACE` and `PERFMON` the same.
+- **The same with file capabilities and no `no-new-privileges`**: `tcpdump`
+  and `tc`, given `setcap` in the image, work; `ip`, given it too, does
+  not, since iproute2 drops its capabilities when its user is not root; a
+  program of the learner's has none. With `no-new-privileges` kept, file
+  capabilities are ignored.
+- **Root by `docker exec --user 0`, with the two capabilities**: veth,
+  bridges, addresses and `tc netem` on the container's own interfaces
+  work; one network namespace, so one host.
+- **A profile of seccomp that allows `unshare`, `setns` and `clone` with
+  the flags of namespaces**, no capability, `no-new-privileges` kept:
+  `unshare -Urn` makes a user namespace and a network namespace, in which
+  the learner's uid is root of that network alone: `ip link set lo up`,
+  veth, a bridge, addresses, `tc netem` — a delay of 30 ms each way made a
+  ping of 60 ms —, `tcpdump -Z root`, raw and packet sockets, `nft add
+  table`, and a TUN made by `ip tuntap` once the container has
+  `/dev/net/tun`. Several hosts in one container: a network namespace more
+  by `unshare -n` inside the first, a veth between them moved by `ip link
+  set … netns`, each side reached by `nsenter -n`; a ping crosses it. A
+  file written inside is root's there and the learner's uid outside. The
+  container's own loopback, its root and the machine's network are as
+  they were. `clone3` left as Docker's profile has it, refused, glibc and
+  `unshare` work. With `mount` and the new mount API allowed too, a tmpfs
+  mounts, but `ip netns exec` mounts a sysfs, which Docker's masked paths
+  forbid to a user namespace, and `unshare --mount-proc` a proc, for the
+  same reason.
+- **`--cap-add SYS_ADMIN`**, with the learner's uid: not effective, but
+  Docker's seccomp, which gates by the capabilities given, then opens every
+  call it keeps for `CAP_SYS_ADMIN` — `unshare -Urn` works, and `mount`,
+  `bpf` and the rest of that list pass the filter too.
+- **`perf_event_open`**, for the kit of the hardware's concurrency: a
+  profile that allows it, no capability, opens a software clock and the
+  hardware counter of cycles of the process itself, at
+  `perf_event_paranoid` 2; Docker's own profile refuses it.
+- **`strace -p`** of a process the tracer did not start stays refused in
+  each case: Yama allows it to a capability, never effective for the
+  learner's uid.
+
+And the limits, each kit's image with gradus's flags, its example run as
+the learner's uid, the peaks read from the container's cgroup — tasks,
+which count threads, and memory, anonymous apart from the cache of files:
+
+- after the start: 29 tasks and 62 MiB for a kit of code-server alone;
+  the SQL kit 38 and 134 MiB with its server; the LLM kit 98 tasks and
+  1.25 GiB anonymous, its two models served; the Rattle kit 30 tasks and
+  9 GiB, of which 56 MiB anonymous and the rest the cache of its files;
+- after the example: Rattle 564 tasks — Bazel's server, which stays —,
+  0.9 GiB anonymous and 12 GiB of cache; Go 200 tasks for `go test -race`;
+  LLM 123 and 1.3 GiB; Lean 66 tasks and 2 GiB, the cache of Mathlib's
+  files almost all of it; the others under 70 tasks and 0.2 GiB;
+- with `--pids-limit 4096 --memory 6g --memory-swap 6g`, three quarters
+  of a machine of 8 GB, the examples of Rattle, Lean, LLM and Go pass:
+  Rattle in 16 seconds, not 12, as the kernel takes back the cache;
+- a fork bomb of bash, `b(){ b|b& }; b`, in the Linux kit's container
+  with 4,096 processes: it reached the limit and died out by itself in
+  15 seconds, the forks refused, 60 MiB, code-server alive; one that
+  forks for ever, `perl -e 'fork while 1'`, held 4,096 processes,
+  1.1 GiB and 17.6 of the 20 threads of CPU until the container was
+  removed, in a quarter of a second; meanwhile a command of `docker
+  exec` that forks failed, and the machine answered;
+- a program that takes 3 GiB in a container of 2 GiB, with no swap: the
+  kernel killed it inside the container, 25 times as stress-ng started it
+  again, and code-server and the container lived on. With `--memory` and
+  no `--memory-swap`, Docker gives the container as much swap again.
+
+**Decision.**
+
+- **A kit names what widens its boundary**, `widen` of `container` in its
+  `kit.yaml`, a list of names gradus knows, each at most once; a name
+  gradus does not know, or `tun` without `namespaces`, fails the kit, as
+  any fault of its folder does. A kit with no `widen` has the boundary of
+  entries 35 and 41. The names, today:
+  - `namespaces` — gradus starts the container with a profile of seccomp
+    of its own: Docker's default profile, from Docker's repository of
+    profiles at a commit gradus pins, with one rule more, which allows
+    `unshare`, `setns` and `clone` whatever their flags. `clone3`,
+    `mount` and the rest of what Docker keeps for `CAP_SYS_ADMIN` stay
+    refused. No capability, `no-new-privileges`, the learner's uid, no
+    network and a read-only root stay. The learner's processes and the
+    model's commands may make user namespaces and, in them, networks of
+    their own, in which they are root of that network alone: interfaces,
+    bridges, `tc`, capture of traffic, raw sockets, a firewall, several
+    hosts. How a kit's lesson makes them — `unshare`, `nsenter`, a script
+    of its own — is the kit's.
+  - `tun` — gradus passes the container `/dev/net/tun`, by `--device`,
+    so that a TUN or a TAP may be made in a network of the learner's own.
+- **The profile is gradus's file**, embedded in the binary beside the
+  container's code, never the kit's: the boundary stays gradus's, and
+  none of it is in the image (entry 41). A test holds the file to Docker's
+  default profile at the commit pinned, plus the one rule.
+- **The network outside stays none**: `--network none` for every kit,
+  `namespaces` too. The networks a kit makes are inside its container; a
+  way out of the machine from a lesson would break the rule of AGENTS.md
+  that nothing leaves the machine but the call to the model, and is the
+  owner's to decide, not this entry's.
+- **Every course's container has limits**, of every kit, `widen` or not:
+  - `--pids-limit 4096`: seven times the Rattle kit's peak on 20 threads
+    of CPU, which by the same share holds Bazel to about 140 threads; a
+    fork bomb stays inside, at about 1.1 GiB.
+  - `--memory` of three quarters of the memory `docker info` gives — the
+    machine's on Linux, that of Docker Desktop's virtual machine on macOS
+    and Windows —, and `--memory-swap` of the same, so that the container
+    has no swap: a program that takes too much is killed inside it,
+    without driving the machine into swap. The cache of files counts and
+    is taken back under the limit, as Rattle's was. The tmpfs of `/tmp`
+    and of the kit count too, and are within it.
+  - No limit of CPU: Bazel, cargo and `go test` take every core. A bomb
+    that forks for ever holds the cores until the container stops: the
+    learner closes the lesson's page, and gradus stops the container once
+    no page of the course has been open for its grace (entry 35); the
+    next opening starts it anew.
+  - The learner's uid can still end its own IDE, `kill -9 -1`, which no
+    limit stops: the container falls, and the lesson starts it again on
+    the learner's action, as any fallen container.
+- **The learner sees a wider boundary in gradus's words**: for a kit with
+  `widen`, the kit's page, in «Среда», under gradus's sentence on the
+  image, and the card of the build of its image, by gradus's words on the
+  boundary, say for each name what it opens, in each language of the
+  interface — `namespaces` «Внутри контейнера можно создавать свои сети:
+  интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра.
+  Сети наружу у контейнера по-прежнему нет.», `tun` «Внутри своих сетей
+  можно создавать устройства TUN и TAP.». The kit says more of it in its
+  own description and prompt, as it says the rest of its image. The board
+  `Kit.dc.html` draws the Go kit, which widens nothing, and does not
+  change.
+
+**Why.**
+
+- **A network of the learner's own, not the container's**: what a course
+  on networks needs — several hosts, links with delays and losses, a
+  capture, a firewall — is root of a network, and a user namespace gives
+  it with no capability of the machine: the capabilities there act only
+  on what that namespace owns. The container's loopback, where the IDE and
+  the relay live, cannot be changed, and with no network there is no
+  route out of what the learner builds.
+- **No capability is effective for the learner's uid**, measured: the two
+  ways that make one so — root in the container, or file capabilities
+  with `no-new-privileges` dropped — give either root's files in the
+  course's `workspace/`, or a boundary that rests on the image, whose
+  set-uid and capabilities of files would come alive (entry 41: gradus
+  requires nothing of the image).
+- **A short list gradus knows**, not flags of Docker in `kit.yaml`: each
+  name is a widening gradus has measured and can say to the learner in
+  words; a kit asks for what it needs, and the strict reading refuses the
+  rest.
+- **Limits for every kit**: a fork bomb, or a program run away, is a
+  mistake of a lesson in any language, not of one kit; each kit's measured
+  need is far under them.
+- **Three quarters of the machine**, not a number: a fixed one is either
+  all of a laptop or a small part of a workstation; a quarter is left to
+  the learner's desktop, browser and gradus.
+
+**The cost.** A user namespace opens to the learner's uid kernel code that
+a process with no capability does not reach: netfilter, the drivers of
+virtual interfaces, `tc`. A number of the local escalations to root of the
+last years ran there, nf_tables' among them. An ordinary user of Debian,
+Fedora or Arch has the same on the machine already; Ubuntu since 23.10
+limits unprivileged user namespaces by AppArmor, and whether Docker's
+AppArmor profile there lets a container make one is not measured, since
+the dev container's Docker runs with no AppArmor. The test with Docker of
+the code's task runs on CI's ubuntu-24.04 and says it; a kit whose
+`namespaces` the machine refuses has the boundary of entry 41 there, and
+its lessons are told by the refusal of `unshare` itself.
+
+**Rejected.**
+
+- **`--cap-add NET_RAW` and `NET_ADMIN` alone**, with the learner's uid:
+  measured, they reach the bounding set only, and Docker sets no ambient
+  capability.
+- **File capabilities on the kit's programs, with `no-new-privileges`
+  dropped for the kit**: the boundary would rest on the image, its set-uid
+  programs coming alive with it; `ip` drops them; a program the learner
+  writes, a ping of their own, gets none.
+- **The IDE and the commands as root of the container, with the two
+  capabilities**: the files of `workspace/` root's on the machine, and one
+  network, so one host.
+- **`--cap-add SYS_ADMIN`** to open `unshare` through Docker's profile:
+  measured, it opens `mount`, `bpf` and the rest of that capability's list
+  too, and names the widest capability for a network.
+- **`--security-opt seccomp=unconfined`**: every call the filter keeps
+  from a container.
+- **`mount` in the profile, for `ip netns`**: `ip netns exec` still fails
+  on sysfs, measured, and mounts open more; `unshare -n` and `nsenter`
+  make the hosts.
+- **Several containers of a course on an internal network of Docker**, as
+  its hosts: a set of containers and a network for each course, the IDE in
+  one of them, for what namespaces do in one.
+- **Flags of Docker named by the kit** in `kit.yaml`: a kit could ask for
+  anything, and gradus could say nothing of it to the learner.
+- **The limits as fields of a kit**: a kit does not know the learner's
+  machine, and each kit's need is far under the limits for all.
+- **A fixed limit of memory**; **Docker's swap**, as much again — the
+  machine slows before the container fails; **no limit of memory**, the
+  limit of processes alone — it holds a fork bomb, not a program that
+  takes memory; **8,192 processes**, or **64 for each CPU** — room no kit
+  measured needs, a bomb twice as large.
+- **A limit of CPU**: the builds of the kits take every core, and a CPU
+  shared with the desktop is the scheduler's.
+- **The kit's own words alone** for a wider boundary: nothing would make a
+  kit say it.
+
+**Not decided here.**
+
+- **A network out of the machine** from a lesson — an internal network of
+  Docker, the internet —: the owner's, since it changes what leaves the
+  machine.
+- **The kit of the hardware's concurrency**, whether it widens its
+  boundary by `perf_event_open`, a name more: a question to the owner,
+  asked in the report of this entry's task. Measured above: a profile that
+  allows it is enough, with no capability, at `perf_event_paranoid` 2; a
+  machine whose setting is higher refuses it to a process with no
+  `CAP_PERFMON`, not measured.
+- **What the machine refuses**: on a machine whose AppArmor keeps user
+  namespaces from a container, `namespaces` gives nothing, which the test
+  of the code's task on ubuntu-24.04 measures first.
