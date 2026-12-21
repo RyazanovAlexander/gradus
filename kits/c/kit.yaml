@@ -1,0 +1,128 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: c
+name: C
+purpose:
+  en: "Learn C: pointers, memory, strings and threads, checked by sanitizers and Valgrind."
+  ru: "Изучать C: указатели, память, строки и потоки — с проверкой санитайзерами и Valgrind."
+description:
+  en: >-
+    A kit for courses on the C language of the C23 standard, from the basics to pointers and
+    memory, structures, strings, files, the preprocessor, undefined behaviour, threads and atomics.
+    You write the code of the lessons in an IDE in the browser, and the tutor checks your solutions
+    by running them: built by GCC and Clang with warnings, tested, and run under the sanitizers and
+    Valgrind. Both the IDE and the checks run in the course's container on this machine, with no
+    network.
+  ru: >-
+    Набор для курсов по языку C стандарта C23 — от основ до указателей и памяти, структур, строк,
+    файлов, препроцессора, неопределённого поведения, потоков и атомиков. Код уроков вы пишете в
+    IDE в браузере, а тьютор проверяет решения запуском: сборкой GCC и Clang с предупреждениями,
+    тестами, санитайзерами и Valgrind. И IDE, и проверки работают в контейнере курса на этой
+    машине, без сети.
+categories:
+  - id: languages
+    name: {en: Programming languages, ru: Языки программирования}
+tutor: >-
+  Courses on the C language, by its latest standard, C23: from its basics to pointers and memory,
+  structures, strings, files, the preprocessor, undefined behaviour, and threads of <threads.h>
+  with atomics of <stdatomic.h>. The learner writes C in an IDE in the browser, and a solution is
+  checked by running it: built by GCC 16 and Clang 23 with warnings, its tests of Unity run by make,
+  under AddressSanitizer and UndefinedBehaviorSanitizer, and Valgrind. The course's container has
+  glibc and no network, so a task uses the C standard library and POSIX alone: no other library is
+  downloaded there. ThreadSanitizer does not run in the container.
+examples:
+  - title: {en: "C from scratch", ru: "C с нуля"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "I want to learn C from scratch: pointers, arrays, strings and managing memory by hand."
+      ru: "Хочу выучить C с нуля: указатели, массивы, строки и ручное управление памятью."
+    topics:
+      - {en: "pointers", ru: "указатели"}
+      - {en: "memory", ru: "память"}
+      - {en: "strings", ru: "строки"}
+  - title: {en: "Undefined behaviour", ru: "Неопределённое поведение"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Go through undefined behaviour in C with me, and teach me to catch it with the sanitizers and Valgrind."
+      ru: "Разбери со мной неопределённое поведение в C и научи ловить его санитайзерами и Valgrind."
+    topics:
+      - {en: "undefined behaviour", ru: "неопределённое поведение"}
+      - {en: "sanitizers", ru: "санитайзеры"}
+      - {en: "Valgrind", ru: "Valgrind"}
+  - title: {en: "Threads and atomics", ru: "Потоки и атомики"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "Teach me to write multithreaded C: threads.h, mutexes, condition variables, atomics and the memory model."
+      ru: "Научи меня писать многопоточный код на C: threads.h, мьютексы, условные переменные, атомики и модель памяти."
+    topics:
+      - {en: "threads", ru: "потоки"}
+      - {en: "atomics", ru: "атомики"}
+      - {en: "memory model", ru: "модель памяти"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: "gcc, make and libraries of the build", ru: "gcc, make и библиотеки сборки"}
+    hosts: [snapshot.debian.org]
+  - what: {en: "GCC, gdb and Valgrind", ru: "GCC, gdb и Valgrind"}
+    hosts: [sourceware.org]
+  - what: {en: "Clang, Unity and CodeLLDB", ru: "Clang, Unity и CodeLLDB"}
+    hosts: [github.com, release-assets.githubusercontent.com, codeload.github.com]
+  - what: {en: clangd extension, ru: Расширение clangd}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  gcc 14.2.0 и libc6-dev 2.41: gcc 14.2.0 and libc6-dev 2.41
+  Пакеты Debian для сборки: Debian's packages of the build
+  Расширения clangd 0.6.0 и CodeLLDB 1.12.3: clangd 0.6.0 and CodeLLDB 1.12.3 extensions
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of C: code-server, GCC 16
+      and Clang 23 with their sanitizers, make, the Unity library of tests, clangd, clang-tidy and
+      clang-format, the gdb and CodeLLDB debuggers and Valgrind. In it you write the lesson’s code,
+      and in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами C: code-server, GCC 16 и Clang 23 с их
+      санитайзерами, make, библиотека тестов Unity, clangd, clang-tidy и clang-format, отладчики
+      gdb и CodeLLDB и Valgrind. В нём вы пишете код урока, и в нём тьютор запускает проверки.
+  time: {en: "10–30 minutes: GCC is built from its sources", ru: "10–30 минут: GCC собирается из исходников"}
+  download: {en: about 2 GB, ru: около 2 ГБ}
+  disk: {en: about 3.9 GB, ru: "около 3,9 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs. No volume of a cache: nothing of the kit keeps one.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]

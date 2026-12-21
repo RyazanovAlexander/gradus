@@ -1,0 +1,48 @@
+{
+  "chat.disableAIFeatures": true,
+  "telemetry.telemetryLevel": "off",
+  "telemetry.feedback.enabled": false,
+  "update.mode": "none",
+  "update.showReleaseNotes": false,
+  "extensions.autoCheckUpdates": false,
+  "extensions.autoUpdate": false,
+  "extensions.ignoreRecommendations": true,
+  "workbench.enableExperiments": false,
+  "workbench.settings.enableNaturalLanguageSearch": false,
+  "workbench.startupEditor": "none",
+  "workbench.welcomePage.walkthroughs.openOnInstall": false,
+  "workbench.tips.enabled": false,
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "npm.fetchOnlinePackageInfo": false,
+  "json.schemaDownload.enable": false,
+  "typescript.disableAutomaticTypeAcquisition": true,
+  "git.autofetch": false,
+  "git.terminalAuthentication": false,
+  "github.gitAuthentication": false,
+  "security.workspace.trust.enabled": false,
+  "task.allowAutomaticTasks": "off",
+  "files.autoSave": "afterDelay",
+  "files.associations": { "*.h": "c" },
+  "terminal.integrated.defaultProfile.linux": "bash",
+  "clangd.path": "/usr/local/bin/clangd",
+  "clangd.checkUpdates": false,
+  "clangd.detectExtensionConflicts": false,
+  "clangd.fallbackFlags": ["-std=c23", "-Wall", "-Wextra", "-Wpedantic"],
+  "clangd.arguments": ["--header-insertion=never"],
+  "[c]": { "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd" },
+  "lldb.suppressUpdateNotifications": true,
+  "lldb.launch.initCommands": ["settings set target.disable-aslr false"],
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug the program of the open file",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${fileDirname}/${fileBasenameNoExtension}",
+        "cwd": "${fileDirname}"
+      }
+    ]
+  }
+}

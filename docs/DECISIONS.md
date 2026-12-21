@@ -6355,7 +6355,10 @@ kit, the first whose subject is the system of its own container, which
 the boundary cuts, and says so (below, "Decided in the task of the Linux
 kit"). Amended on 2026-12-21 by entry 44: `widen` of `container`, the
 names of gradus's short list by which a kit widens its boundary, and the
-limits of processes and memory of every course's container.
+limits of processes and memory of every course's container. Built on
+2026-12-21: the C kit, the first with two compilers, one of them built
+from its sources in the image, and the first whose tool the boundary
+stops, ThreadSanitizer (below, "Decided in the task of the C kit").
 
 **Decision.**
 
@@ -7461,6 +7464,94 @@ limits of processes and memory of every course's container.
     in Docker; its build reaches snapshot.debian.org, github.com,
     release-assets.githubusercontent.com, codeload.github.com, open-vsx.org
     and openvsx.eclipsecontent.org, as `just proxy` found them.
+
+  Decided in the task of the C kit, on 2026-12-21 — by the owner, the
+  compilers, the library of tests, the build, the debuggers, the picture
+  and the boundary; the rest by the agent, by measure:
+  - **The courses are C's of C23**, `-std=c23`: from the basics to
+    pointers and memory, structures, strings, files, the preprocessor,
+    undefined behaviour, and threads of `<threads.h>` with atomics of
+    `<stdatomic.h>`, on glibc 2.41 of the base. Both compilers take
+    `-std=c2y`, the next standard's draft, in part; the kit's `prompt.md`
+    says so as a fact, and no lesson is held to it. Its category is
+    «Programming languages».
+  - **Two compilers, each its vendor's newest** (the owner's): GCC 16.2,
+    which GNU releases as sources alone, built in the image from
+    sourceware.org's archive, signed by GNU and checked by hand once, by
+    Debian's gcc, in one stage, with C and C++, so that the C++ kit,
+    whose step it is word for word, takes it from BuildKit's cache:
+    6¾ minutes on 20 threads; and Clang 23.1.8 from LLVM's release on
+    GitHub, of which the image keeps clang, clangd, clang-tidy,
+    clang-format, llvm-symbolizer, llvm-cov and llvm-profdata, each
+    static, about 0.7 GB of the release's 12 GB. Rejected: **Clang
+    alone**, minutes of build and no GCC, the compiler most courses of C
+    name; **GCC alone**, the IDE's clangd and clang-tidy are LLVM's
+    anyway; **apt.llvm.org's packages**, which that archive does not keep
+    once the next are out, so no version can be pinned.
+  - **A lesson is a folder with a `Makefile`** (the owner's), GNU make
+    4.4.1, GNU's latest and Debian's, from the snapshot: the list of
+    commands names no program by its path, so a lesson's tests run by a
+    target of its `Makefile`, or under `valgrind`; and the list gives
+    gcc and clang their flags before their files, where a library's
+    flag, as `-lunity`, is dropped by the linker, so the compilers alone
+    serve `-S`, `-E` and `-c`, and a test is built by make. The example's
+    `Makefile` builds anew at each target, with gcc unless `CC` says
+    clang, with AddressSanitizer and UndefinedBehaviorSanitizer unless
+    `SAN` says otherwise, and its `check`, the kit's example, runs the
+    tests with both compilers. Rejected: **CMake with Ninja and CTest**,
+    a layer more for a lesson of the basics; **the compilers alone**,
+    with a script of the kit's own that runs a program.
+  - **The tests are Unity's** (the owner's), ThrowTheSwitch's library,
+    2.7.0, MIT, from its release on GitHub: its headers in
+    `/usr/local/include`, double precision on, and `libunity.a`, built by
+    GCC, which a test links by `-lunity` with either compiler; a test is
+    its `test_` functions, run by `RUN_TEST` from its `main`. Rejected:
+    **utest.h**, tests registered by constructors; **cmocka**, a build of
+    CMake for a library of mocks; **`assert` alone**, which stops at the
+    first failure and names no test.
+  - **The debuggers are CodeLLDB in the IDE and gdb in the terminal**
+    (the owner's): CodeLLDB 1.12.3, as the Rust kit's, its configuration
+    running the program named as the open file; gdb 17.2 from its signed
+    sources, with no Python, which the base does not have, and its
+    address randomization left on, which the boundary's seccomp would
+    refuse. Rejected: **CodeLLDB alone**; **gdb in the IDE** by Native
+    Debug.
+  - **ThreadSanitizer and MemorySanitizer do not run in the container**,
+    measured: they start the program again with `personality`'s
+    `ADDR_NO_RANDOMIZE`, which Docker's profile of seccomp refuses, and
+    gradus's of entry 44 with it — «unable to disable ASLR». GCC's and
+    Clang's alike. AddressSanitizer, its leaks, and
+    UndefinedBehaviorSanitizer do. Valgrind 3.27.1, built from its
+    sources, finds a data race by Helgrind and DRD where no lock orders
+    the threads, and reports races that are none where atomics of acquire
+    and release order them. It runs a program built with no sanitizer.
+    The kit's `prompt.md` and `tutor` say so as facts,
+    and the boundary is not widened for this kit (the owner's): a name of
+    gradus's short list for it is a task of its own, after this one.
+    Valgrind needs glibc's symbols, which Debian ships stripped: the
+    image adds `libc6-dbg` of the base's version.
+  - **The IDE is code-server** with the clangd extension 0.6.0 from Open
+    VSX, which reads `-std=c23 -Wall -Wextra -Wpedantic` for a folder
+    with no `compile_flags.txt`, and its terminal, bash, where Ctrl+Enter
+    in a C file runs `make test` of its folder. clang-tidy 23 enables no
+    check unless `--checks=` names them, and reads a lesson's flags from
+    its `compile_flags.txt`, which the example has: the list of commands
+    cannot give clang-tidy's flags after `--`, as they follow its paths.
+  - **The picture** (the owner's): three cells of memory and a pointer
+    from the first into the third, beside «C», in an indigo of its own,
+    #5C6BC0, with no hexagon, the shape C is often drawn in; chosen from
+    five drawn in Claude Artifacts, among the letter alone, «C» in a
+    chip, in braces and with «23».
+  - **Measured on 2026-12-21**: the image 3.85 GB on the disk, about
+    1.5 GB downloaded over the base's, most of it LLVM's release; 11
+    minutes to build with the base in Docker and no cache, on 20 threads,
+    GCC 6¾ of them; its build reaches snapshot.debian.org, sourceware.org,
+    github.com, release-assets.githubusercontent.com, codeload.github.com,
+    open-vsx.org and openvsx.eclipsecontent.org, as `just proxy` found
+    them. On 4 threads of the same machine, those of CI's stock runner,
+    the builds from sources took 13½ minutes — GCC 9½, gdb 3, Valgrind
+    ¾ —, inside the 30 minutes of the test of a kit in CI: the kit is
+    checked by CI, with no `ci: false`.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
