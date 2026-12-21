@@ -30,8 +30,9 @@ import (
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
 // down. Its `docker ps` lists what the file ps holds; `run` writes its arguments down, or fails
 // with what the file run-fails holds; `wait` waits until the container is removed, 137, or until the
-// test writes its exit code into exit-<name>; `logs` gives the file logs; `exec` runs exec.sh of
-// the folder, which the test writes.
+// test writes its exit code into exit-<name>; `logs` gives the file logs; `info` gives the memory the
+// file info holds, 8 GiB with none, or fails with what info-fails holds; `exec` runs exec.sh of the
+// folder, which the test writes.
 
 const fakeScript = `#!/bin/sh
 dir='%s'
@@ -39,6 +40,9 @@ echo "$*" >> "$dir/calls"
 case "$1" in
 ps) cat "$dir/ps" 2>/dev/null ;;
 rm) shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
+info)
+    if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
+    cat "$dir/info" 2>/dev/null || echo 8589934592 ;;
 volume) echo "$3" ;;
 run)
     prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
@@ -298,6 +302,10 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--read-only",
+		// Entry 44: 4,096 processes, and three quarters of the 8 GiB Docker has, with no swap.
+		"--pids-limit", "4096",
+		"--memory", "6442450944",
+		"--memory-swap", "6442450944",
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
 		"--tmpfs", "/home/coder:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--tmpfs", "/run/ide:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
@@ -593,6 +601,61 @@ func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	m.removed(t, 1)
+}
+
+// A container is not started with no limit of memory: a daemon that does not say how much it has, or
+// says what is no number of bytes, is a crash, and no `docker run` runs; a start once it answers
+// starts the container.
+func TestAContainerWhoseMemoryDockerDoesNotSayHasCrashed(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, content, want string
+	}{
+		{"fails", "info-fails", "Cannot connect to the Docker daemon", "Cannot connect to the Docker daemon"},
+		{"no number", "info", "<no value>", `"<no value>" of memory`},
+		{"nothing", "info", "0", "0 bytes of memory, too little"},
+		{"less than a mebibyte", "info", "1048575", "1048575 bytes of memory, too little"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			m.docker.write(tc.file, tc.content)
+			folder := t.TempDir()
+			if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
+				t.Fatal(err)
+			}
+			crashed := m.until(t, Crashed)
+			if crashed.ExitCode != nil || !strings.Contains(crashed.Error, "the container did not start: the daemon") ||
+				!strings.Contains(crashed.Error, tc.want) {
+				t.Errorf("the crash is %+v", crashed)
+			}
+			if slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, "run ") }) {
+				t.Error("docker run ran with no limit of memory")
+			}
+
+			if err := os.Remove(filepath.Join(m.docker.dir, tc.file)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
+				t.Fatal(err)
+			}
+			m.until(t, Running)
+		})
+	}
+}
+
+func TestTheLimitOfMemoryIsThreeQuartersOfDockersInMebibytes(t *testing.T) {
+	for total, want := range map[int64]int64{
+		8 << 30:              6 << 30,
+		99991707648:          74993106944, // the dev container's Docker, 95 GB
+		4<<30 + 4096:         3 << 30,
+		1 << 20:              0,
+		0:                    0,
+		1<<20 + 1<<20/3 + 17: 1 << 20,
+	} {
+		if got := memoryLimit(total); got != want || got%(1<<20) != 0 {
+			t.Errorf("the limit of %d is %d, want %d", total, got, want)
+		}
+	}
 }
 
 func TestACodeServerThatDoesNotAnswerHasCrashed(t *testing.T) {

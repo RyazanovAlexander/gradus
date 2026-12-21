@@ -1900,6 +1900,7 @@ build)
     failed) cat "$here/failed.txt"; exit 1 ;;
     esac ;;
 volume) echo "$3" ;;
+info) echo 8589934592 ;;
 run) echo 0000000000000000 ;;
 wait)
     if [ "$mode" = crashed ]; then echo 137; else exec sleep 3600; fi ;;

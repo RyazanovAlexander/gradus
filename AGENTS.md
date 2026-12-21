@@ -91,7 +91,8 @@ action, whose state the server gives at `/api/environment/{kit}`, and
 which, once it ends well, removes the kit's images of earlier versions,
 an image a container was made of kept, and says so in gradus's log;
 `internal/container` the container of a course from the image of its kit,
-with what the kit's `container` names, of which gradus requires nothing
+with what the kit's `container` names, of which gradus requires nothing,
+and a limit of processes and of memory with no swap (entry 44)
 — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
@@ -225,9 +226,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   limit of time held as the image allows — inside it by `timeout` where the
   image has `timeout` and `sh`, else by stopping the container once the
   limit has passed —; with no container it does not run
-  (`docs/DECISIONS.md`, entries 35 and 41). Entry 44 decides, and the
-  code does not hold yet, that every course's container has a limit of
-  processes and of memory, with no swap, and that a kit widens its
+  (`docs/DECISIONS.md`, entries 35 and 41). Every course's container has a
+  limit of processes and of memory, with no swap (entry 44). Entry 44
+  decides, and the code does not hold yet, that a kit widens its
   boundary only by a name of gradus's short list, which its `kit.yaml`
   gives — user namespaces of the learner's own by gradus's profile of
   seccomp, a TUN device —, never by a capability or by a network. The boundary is gradus's, by the flags

@@ -1,7 +1,8 @@
 // Package container runs the container of a course (DECISIONS.md, entries 35 and 41): one for each
 // course, from the image of its kit, which package image builds and of which gradus requires
 // nothing; with no network, as the learner's uid, with no capability, no new privileges and a
-// read-only root, its standard input open; the course's workspace/ mounted, and /tmp and the paths
+// read-only root, a limit of processes and of memory with no swap (entry 44), its standard input
+// open; the course's workspace/ mounted, and /tmp and the paths
 // the kit names on a tmpfs, its volume of the cache where it names one, and nothing of the learner's
 // home or environment. The start is the image's own. It starts one on the word of the lesson's page
 // or of a command of the model, stops it once no page of the course is open and no command runs,
@@ -472,8 +473,12 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	if err == nil && b.kit.Container.Cache != "" {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit.ID))
 	}
+	var memory int64
 	if err == nil {
-		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit, tag, workspacePath)...)
+		memory, err = m.memory(b.ctx)
+	}
+	if err == nil {
+		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit, tag, workspacePath, memory)...)
 	}
 	m.mu.Lock()
 	b.created = true
@@ -506,17 +511,56 @@ func (m *Manager) docker(ctx context.Context, limit time.Duration, args ...strin
 	return err
 }
 
-// runArgs are the arguments of `docker run` of the course's container (entries 35 and 41):
+// memory asks Docker how much memory it has, `docker info`, at each start, so that a change of the
+// memory of Docker Desktop's virtual machine is taken at the next one, and gives the limit of a
+// course's container of it (memoryLimit); a daemon that does not answer with a number is an error.
+func (m *Manager) memory(ctx context.Context) (int64, error) {
+	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
+	defer cancel()
+	out, err := m.cli.Run(asked, "info", "--format", "{{.MemTotal}}")
+	switch {
+	case err != nil && ctx.Err() == nil && errors.Is(asked.Err(), context.DeadlineExceeded):
+		return 0, fmt.Errorf("the daemon did not say how much memory it has in %v", docker.Timeout)
+	case err != nil:
+		return 0, fmt.Errorf("the daemon did not say how much memory it has: %w", err)
+	}
+	said := strings.TrimSpace(string(out))
+	total, err := strconv.ParseInt(said, 10, 64)
+	switch {
+	case err != nil:
+		return 0, fmt.Errorf("the daemon said it has %q of memory, not a number of bytes", said)
+	case memoryLimit(total) <= 0:
+		return 0, fmt.Errorf("the daemon said it has %d bytes of memory, too little for a limit of a mebibyte", total)
+	}
+	return memoryLimit(total), nil
+}
+
+// pidsLimit is how many processes, threads counted, a course's container may have (DECISIONS.md,
+// entry 44): seven times the most a kit's example was measured to take, and a fork bomb stays
+// inside it.
+const pidsLimit = 4096
+
+// memoryLimit is the memory a course's container may take of the total Docker has (entry 44):
+// three quarters, the rest left to the learner's desktop, browser and gradus; rounded down to a
+// mebibyte, so that the kernel, which rounds it to a page, keeps it as it is. It is each container's:
+// two courses whose lessons are open at once may take, together, more than the machine has.
+func memoryLimit(total int64) int64 {
+	const mebibyte = 1 << 20
+	return total / 4 * 3 / mebibyte * mebibyte
+}
+
+// runArgs are the arguments of `docker run` of the course's container (entries 35, 41 and 44):
 // detached, its standard input open, so that a start that reads it, as a shell alone, lasts;
 // named and labelled; with Docker's own init as its first process, which reaps the processes a
 // shell of the terminal or a command killed by its time leaves behind, as code-server, a program of
 // Node, does not; never pulled — the image is gradus's own build, which no registry has —; no
-// network; the learner's uid and gid; no capability; no new privileges; a read-only root; /tmp on a
-// tmpfs with exec, where `go test` runs its binaries, and each path the kit names on a tmpfs the
-// uid's alone; the course's workspace/ mounted, and the volume of the cache where the kit names its
-// path. The start is the image's own. Nothing of gradus's environment is passed: docker run gives
-// the container the image's, and no -e.
-func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string) []string {
+// network; the learner's uid and gid; no capability; no new privileges; a read-only root; at most
+// pidsLimit processes, and memory bytes of memory with no swap, the memory and the swap being one
+// limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
+// on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
+// volume of the cache where the kit names its path. The start is the image's own. Nothing of
+// gradus's environment is passed: docker run gives the container the image's, and no -e.
+func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
 	args := []string{
@@ -529,6 +573,9 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--read-only",
+		"--pids-limit", strconv.Itoa(pidsLimit),
+		"--memory", strconv.FormatInt(memory, 10),
+		"--memory-swap", strconv.FormatInt(memory, 10),
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
 	}
 	for _, path := range kit.Container.Tmpfs {

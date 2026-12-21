@@ -377,6 +377,16 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	if got := inside(t, name, "awk '$2 == \"/\" {print $4}' /proc/mounts | cut -d, -f1; ls /sys/class/net"); got != "ro\nlo" {
 		t.Errorf("inside, the root and the network are %q, want ro and lo", got)
 	}
+	// The limits of entry 44, as the container's own cgroup holds them: 4,096 processes, three
+	// quarters of the memory Docker has, in mebibytes, and no swap.
+	total, err := strconv.ParseInt(dockerOut(t, "info", "--format", "{{.MemTotal}}"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := fmt.Sprintf("4096\n%d\n0", total/4*3/(1<<20)*(1<<20))
+	if got := inside(t, name, "cat /sys/fs/cgroup/pids.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max"); got != limits {
+		t.Errorf("inside, the limits of processes, memory and swap are\n%s\nwant\n%s", got, limits)
+	}
 	home, _ := os.UserHomeDir()
 	inside(t, name, fmt.Sprintf("test ! -e %q && test ! -e \"$HOME/.claude\" && test ! -e \"$HOME/.codex\" && test ! -e /var/run/docker.sock", home))
 	for _, process := range []string{"self", "1", codeServer} {

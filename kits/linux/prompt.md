@@ -24,7 +24,13 @@ signal — is made by a script of the lesson, in its folder or in `/tmp`.
 code-server and its processes run as the same user: `ps -ef` and `pstree` show them beside the
 learner's own, and a signal that kills them, as `kill -9 -1` does, ends the IDE and the container,
 until the learner starts it again from the card of the lesson's IDE, or your next command does.
-The container has no limit of processes: a fork bomb in it reaches the learner's machine.
+The container holds at most 4,096 processes, threads counted, and three quarters of the memory
+Docker has, with no swap: a fork bomb in it meets the limit inside the container, its forks
+refused, and a program that takes more memory than that is killed by the kernel inside the
+container; the learner's machine goes on. A bomb of bash dies out at the limit; one that forks for
+ever holds its 4,096 processes and every core of the machine, and a new command in the container,
+yours or a terminal's, fails to start until the container stops: once the lesson's page is closed,
+gradus stops it within a minute, and the lesson starts it anew.
 `write_file` makes a file with mode 644, no bit of execution, and keeps the mode of a file it
 writes over: a script runs as `bash script.sh`, or as `./script.sh` once the learner, or a script
 of the lesson, has run `chmod +x` on it. `bash` and `sh` run a script of the lesson, the arguments
