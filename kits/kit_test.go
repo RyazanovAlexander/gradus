@@ -2,6 +2,7 @@ package kits
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -259,6 +260,58 @@ func TestReadKitContainerAndBuild(t *testing.T) {
 		"the same tmpfs twice":      {kit + "container:\n  tmpfs: [/run, /run]\n", "meets /run"},
 		"the cache in a tmpfs":      {kit + "container:\n  tmpfs: [/home]\n  cache: /home/cache\n", "meets /home"},
 		"the cache relative":        {kit + "container:\n  cache: cache\n", "not absolute"},
+	} {
+		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
+			t.Errorf("%s: got %v, want %q", name, err, test.why)
+		}
+	}
+}
+
+func TestReadKitWiden(t *testing.T) {
+	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\n" +
+		"categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\ntutor: t\n" + oneExample
+	for name, test := range map[string]struct {
+		raw  string
+		want []Widening
+	}{
+		"none":            {kit, nil},
+		"empty":           {kit + "container:\n  widen: []\n", []Widening{}},
+		"namespaces":      {kit + "container:\n  widen: [namespaces]\n", []Widening{Namespaces}},
+		"both":            {kit + "container:\n  widen: [namespaces, tun]\n", []Widening{Namespaces, TUN}},
+		"tun named first": {kit + "container:\n  widen: [tun, namespaces]\n", []Widening{TUN, Namespaces}},
+	} {
+		read, err := ReadKit([]byte(test.raw))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if !reflect.DeepEqual(read.Container.Widen, test.want) {
+			t.Errorf("%s: widen is %q, want %q", name, read.Container.Widen, test.want)
+		}
+		for _, each := range Widenings {
+			if read.Container.Widens(each) != slices.Contains(test.want, each) {
+				t.Errorf("%s: widens %s is %v", name, each, read.Container.Widens(each))
+			}
+		}
+		// Said in gradus's order, whatever the kit's, and [] for none.
+		var ordered []Widening
+		for _, each := range Widenings {
+			if slices.Contains(test.want, each) {
+				ordered = append(ordered, each)
+			}
+		}
+		if got := read.Container.Widened(); got == nil || !slices.Equal(got, ordered) {
+			t.Errorf("%s: widened is %q, want %q", name, got, ordered)
+		}
+	}
+	for name, test := range map[string]struct{ raw, why string }{
+		"an unknown name":         {kit + "container:\n  widen: [network]\n", `widen names "network", which gradus does not know`},
+		"a capability":            {kit + "container:\n  widen: [namespaces, NET_ADMIN]\n", `"NET_ADMIN", which gradus does not know`},
+		"a name twice":            {kit + "container:\n  widen: [namespaces, namespaces]\n", `widen names "namespaces" twice`},
+		"tun without namespaces":  {kit + "container:\n  widen: [tun]\n", `"tun" without "namespaces"`},
+		"a word, not a list":      {kit + "container:\n  widen: namespaces\n", "cannot unmarshal"},
+		"a name of another case":  {kit + "container:\n  widen: [Namespaces]\n", "which gradus does not know"},
+		"a name with its setting": {kit + "container:\n  widen: [{namespaces: true}]\n", "cannot unmarshal"},
 	} {
 		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)

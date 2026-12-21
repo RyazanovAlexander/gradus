@@ -173,6 +173,12 @@ function Area({
                     <p className="ide-text">
                         {`${(shown.build ?? state?.build)?.contents ?? t.ide.notBuiltKit} ${t.ide.notBuiltText}`}
                     </p>
+                    {/* What the kit's wider boundary opens, after the words on the boundary (DECISIONS.md, entry 44). */}
+                    {(shown.widen ?? state?.widen ?? []).map((name) => (
+                        <p key={name} className="ide-text">
+                            {t.widen[name]}
+                        </p>
+                    ))}
                     <dl className="ide-facts">
                         <dt>{t.ide.facts.build}</dt>
                         <dd>{t.ide.facts.buildValue}</dd>

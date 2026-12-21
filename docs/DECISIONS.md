@@ -8249,3 +8249,46 @@ its lessons are told by the refusal of `unshare` itself.
 - **What the machine refuses**: on a machine whose AppArmor keeps user
   namespaces from a container, `namespaces` gives nothing, which the test
   of the code's task on ubuntu-24.04 measures first.
+
+**Decided in the task of the code**, on 2026-12-21, by the agent, as the
+owner left it:
+
+- **The profile in the binary is Docker's file as it is**,
+  `internal/container/seccomp/default.json`, 18,182 bytes, sha256
+  `3320527d…5406`, from `github.com/moby/profiles` at the commit
+  `8c7b0d245fcc96dcb12ded02e1c2a976933cda90` of 2026-12-14, held to its
+  sum by a test; gradus adds its one rule, `clone`, `setns` and `unshare`
+  with no condition, after Docker's own when a container starts, and a test
+  holds the result to Docker's file plus that rule. Docker's repository is
+  under Apache-2.0, and the binary embeds the file: `NOTICE` gives its
+  license, from a list `embedded` of `licenses.json` — the files of others
+  the binary embeds, neither a Go module nor an npm package —, which
+  `tools/licenses` reads as it reads the rest.
+- **Where the profile is written.** The `docker` program reads the profile
+  of `--security-opt seccomp=` from a file on the learner's machine, at
+  `docker run`, and sends the daemon what it read; the daemon keeps it with
+  the container. gradus writes it, for each start of a container of
+  `namespaces`, into a file of its own in the system's folder of temporary
+  files, the learner's alone, and removes it once `docker run` has
+  returned; a file it could not write is a crash of the start, as any fault
+  before `docker run`. A `docker` confined from that folder — Docker's snap
+  on Ubuntu, whose `/tmp` is its own — does not see it, not tried: the crash
+  says so, as it says a machine of Docker with no `/dev/net/tun` for `tun`.
+  Rejected: a file kept in gradus's folder of courses
+  or in the system's folder of the data of programs — a file on the disk
+  for a moment's use, which a newer gradus would have to find and replace,
+  and which the learner may edit; the profile given on `docker`'s standard
+  input, `/dev/stdin` — a path of Linux and macOS alone, and a hack of the
+  CLI's reading of a file.
+- **Measured**, in the dev container — Docker 29.10.1 in Docker, no
+  AppArmor —, by the test with Docker and a kit of its own,
+  `internal/container/testdata/tunnel`, Debian's slim image with iproute2:
+  with `widen: [namespaces, tun]` the learner's uid makes, by `unshare
+  -Urn`, a network of its own with a veth pair and a TUN, and the
+  container's own network stays the loopback alone; the same image with no
+  `widen` refuses `unshare -Urn`, «Operation not permitted», and has no
+  `/dev/net/tun`. On a machine whose AppArmor keeps user namespaces from a
+  container — `kernel.apparmor_restrict_unprivileged_userns` 1 and the
+  refusal — the test writes so in its log and skips the network of the
+  learner's own; the flags, the profile and the refusal with no `widen` it
+  checks everywhere.

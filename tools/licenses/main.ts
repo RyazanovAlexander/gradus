@@ -9,21 +9,28 @@
 // licenses.json does not except, and on a NOTICE that is not what notice would write. A package that
 // ships no license file takes the text licenses.json keeps for it, its list "texts". A package or a
 // Go library that ships a file of notices, NOTICE or NOTICE.md, beside its license has it after it.
+// A file of others the binary embeds, neither a Go module nor an npm package, is named by
+// licenses.json's list "embedded", with the text of its license, and comes after the Go libraries;
+// check fails on one whose license the allowed ones do not satisfy, or that is not in the repository.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import {
     checkLicenses,
+    type EmbeddedFile,
     LICENSE_FILE,
     type LicenseText,
     type Lock,
     NOTICE_FILE,
     type NoticeEntry,
+    parseEmbedded,
     parseExceptions,
+    parseExpression,
     parseGoReport,
     parseTexts,
     renderNotice,
+    satisfies,
     shippedPackages,
 } from './licenses.ts';
 
@@ -79,6 +86,7 @@ function check(root: string, allowedList: string, goReport: string): Result {
     const problems = checkLicenses(readJson(root, 'package-lock.json') as Lock, allowed, exceptions).map(
         (problem) => `package-lock.json: ${problem}`,
     );
+    problems.push(...embeddedProblems(parseEmbedded(readJson(root, 'licenses.json')), allowed));
 
     // A NOTICE that cannot be made is one problem more: the licenses found wrong are still said.
     let wanted: string | undefined;
@@ -105,8 +113,28 @@ function check(root: string, allowedList: string, goReport: string): Result {
     return { code: 0, messages: ['the licenses of the npm packages are allowed, and NOTICE is up to date'] };
 }
 
+/** What is wrong with the files of others the binary embeds: a license the allowed ones do not satisfy. */
+function embeddedProblems(embedded: readonly EmbeddedFile[], allowed: ReadonlySet<string>): string[] {
+    return embedded.flatMap(({ name, version, license }) => {
+        let allowedByList: boolean;
+        let invalid = '';
+        try {
+            allowedByList = satisfies(parseExpression(license), allowed);
+        } catch (error) {
+            allowedByList = false;
+            invalid = ` (${(error as Error).message})`;
+        }
+        return allowedByList
+            ? []
+            : [
+                  `licenses.json: the embedded ${name} ${version} is under ${license}${invalid}, which the allowed licenses do not satisfy`,
+              ];
+    });
+}
+
 /**
- * NOTICE as the report of the Go libraries, the lock and the installed packages make it. A package
+ * NOTICE as the report of the Go libraries, the files of others the binary embeds, the lock and the
+ * installed packages make it. A package
  * that ships no license file takes the text licenses.json keeps for its name, version and license;
  * a kept text that no such package takes fails, so that it does not outlive its reason. The files
  * of a package's notices follow its license.
@@ -159,7 +187,37 @@ function notice(root: string, goReport: string): string {
                 .join(', ')}: remove it, or name the version and license the lock has`,
         );
     }
-    return renderNotice(go, npm);
+    return renderNotice([...go, ...embeddedFiles(root)], npm);
+}
+
+/**
+ * The files of others the binary embeds, licenses.json's list "embedded", each with the text of its
+ * license; one whose file is not in the repository fails, so that its entry does not outlive it.
+ */
+function embeddedFiles(root: string): NoticeEntry[] {
+    return parseEmbedded(readJson(root, 'licenses.json')).map(({ name, version, license, path, file }) => {
+        let embedded: boolean;
+        try {
+            embedded = statSync(join(root, path)).isFile();
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                throw new Error(`licenses.json: the embedded ${name} ${version}, ${path}: ${(error as Error).message}`);
+            }
+            throw new Error(
+                `licenses.json: the embedded ${name} ${version}, ${path}, is not in the repository: remove its entry`,
+            );
+        }
+        if (!embedded) {
+            throw new Error(`licenses.json: the embedded ${name} ${version}, ${path}, is not a file`);
+        }
+        let text: string;
+        try {
+            text = readFileSync(join(root, file), 'utf8');
+        } catch {
+            throw new Error(`licenses.json: the text of the license of ${name} ${version}, ${file}, cannot be read`);
+        }
+        return { name, version, license, texts: [text] };
+    });
 }
 
 /** The Go libraries of the report at the path, each with the texts of its license files, which the report names by their paths. */

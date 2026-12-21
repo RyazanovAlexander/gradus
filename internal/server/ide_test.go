@@ -781,8 +781,18 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 	if got := stateOfIDE("x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
 		t.Errorf("a kit of another interface and no facts is %+v", got)
 	}
-	if got := stateOfIDE("x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" {
+	if got := stateOfIDE("x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
 		t.Errorf("a kit of no web interface is %+v", got)
+	}
+	// What widens the boundary (entry 44) is given beside the facts while the image is not built,
+	// the card of the build saying it, and not once it is.
+	wide := kit
+	wide.Container.Widen = []kits.Widening{kits.TUN, kits.Namespaces}
+	if got := stateOfIDE("x", notBuilt, wide, language.English); !slices.Equal(got.Widen, []kits.Widening{kits.Namespaces, kits.TUN}) {
+		t.Errorf("a kit that widens its boundary, not built, gives %q", got.Widen)
+	}
+	if got := stateOfIDE("x", image.State{State: image.Built}, wide, language.English); got.Widen != nil {
+		t.Errorf("a kit that widens its boundary, built, gives %q", got.Widen)
 	}
 }
 

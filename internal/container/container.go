@@ -1,8 +1,9 @@
 // Package container runs the container of a course (DECISIONS.md, entries 35 and 41): one for each
 // course, from the image of its kit, which package image builds and of which gradus requires
 // nothing; with no network, as the learner's uid, with no capability, no new privileges and a
-// read-only root, a limit of processes and of memory with no swap (entry 44), its standard input
-// open; the course's workspace/ mounted, and /tmp and the paths
+// read-only root, a limit of processes and of memory with no swap (entry 44), widened only by what
+// its kit names of gradus's short list — namespaces of the learner's own, by gradus's profile of
+// seccomp, and a TUN device (entry 44) —, its standard input open; the course's workspace/ mounted, and /tmp and the paths
 // the kit names on a tmpfs, its volume of the cache where it names one, and nothing of the learner's
 // home or environment. The start is the image's own. It starts one on the word of the lesson's page
 // or of a command of the model, stops it once no page of the course is open and no command runs,
@@ -478,7 +479,7 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		memory, err = m.memory(b.ctx)
 	}
 	if err == nil {
-		err = m.docker(b.ctx, runTimeout, m.runArgs(b.name, c.id, b.kit, tag, workspacePath, memory)...)
+		err = m.create(b, c.id, tag, workspacePath, memory)
 	}
 	m.mu.Lock()
 	b.created = true
@@ -491,6 +492,14 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use"):
 		m.crash(c, b, nil, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
 		return
+	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
+		// The docker program reads the profile from gradus's file; one confined from the system's
+		// folder of temporary files, as Docker's snap on Ubuntu, does not see it.
+		m.crash(c, b, nil, "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the system's folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: "+err.Error())
+		return
+	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "/dev/net/tun"):
+		m.crash(c, b, nil, "this kit's container makes TUN devices, and the machine of Docker has no /dev/net/tun: load the kernel's module tun there, `modprobe tun`; "+err.Error())
+		return
 	case err != nil:
 		m.crash(c, b, nil, "the container did not start: "+err.Error())
 		return
@@ -498,6 +507,22 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	m.running.Add(1)
 	go m.wait(c, b)
 	m.ready(c, b)
+}
+
+// create runs `docker run` of the course's container, its arguments runArgs; for a kit that widens
+// its boundary by namespaces, with gradus's profile of seccomp written into a file of its own for it
+// and removed once docker has returned (writeProfile).
+func (m *Manager) create(b *box, id, tag, workspacePath string, memory int64) error {
+	var profile string
+	if b.kit.Container.Widens(kits.Namespaces) {
+		written, remove, err := writeProfile()
+		if err != nil {
+			return err
+		}
+		defer remove()
+		profile = written
+	}
+	return m.docker(b.ctx, runTimeout, m.runArgs(b.name, id, b.kit, tag, workspacePath, memory, profile)...)
 }
 
 // docker runs docker in ctx for at most limit, and says so when the daemon has not answered in it.
@@ -558,9 +583,11 @@ func memoryLimit(total int64) int64 {
 // pidsLimit processes, and memory bytes of memory with no swap, the memory and the swap being one
 // limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
 // on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
-// volume of the cache where the kit names its path. The start is the image's own. Nothing of
+// volume of the cache where the kit names its path. What the kit widens its boundary by, and nothing
+// else, is added (entry 44): namespaces, the profile of seccomp of gradus's at the path profile in
+// place of Docker's default; tun, the device /dev/net/tun. The start is the image's own. Nothing of
 // gradus's environment is passed: docker run gives the container the image's, and no -e.
-func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64) []string {
+func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64, profile string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
 	args := []string{
@@ -577,6 +604,12 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 		"--memory", strconv.FormatInt(memory, 10),
 		"--memory-swap", strconv.FormatInt(memory, 10),
 		"--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777",
+	}
+	if kit.Container.Widens(kits.Namespaces) {
+		args = append(args, "--security-opt", "seccomp="+profile)
+	}
+	if kit.Container.Widens(kits.TUN) {
+		args = append(args, "--device", "/dev/net/tun")
 	}
 	for _, path := range kit.Container.Tmpfs {
 		args = append(args, "--tmpfs", path+":rw,nosuid,nodev,size="+tmpfsSize+theirs)

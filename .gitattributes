@@ -5,3 +5,7 @@ draft/** linguist-documentation
 # NOTICE is written with LF line ends, and ci-web-licenses compares it byte for byte with what
 # `just notice` would write: a checkout must not turn them into CRLF.
 NOTICE text eol=lf
+
+# Docker's default profile of seccomp, which gradus embeds, is held to its sha256 byte for byte
+# (internal/container/seccomp.go): a checkout must not change its line ends.
+internal/container/seccomp/default.json -text

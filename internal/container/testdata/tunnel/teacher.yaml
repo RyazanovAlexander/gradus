@@ -1,0 +1,7 @@
+# What the model may run in a course of the kit of the tests that widens its boundary: a script of
+# the lesson, by sh; and the example, which passes in example/ in a container of the kit.
+limit: 30s
+commands:
+  - run: [sh]
+    paths: true
+example: [sh, hosts.sh]

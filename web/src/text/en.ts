@@ -110,6 +110,14 @@ export const en = {
         start: 'Start the course',
         quoted: (request: string) => `“${request}”`,
     },
+    // What a kit's wider boundary opens (DECISIONS.md, entry 44), in gradus's own words, one sentence
+    // for each name of the short list: on the kit's page, under the sentence on the image, and on
+    // the card of the build of its image, after the words on the boundary.
+    widen: {
+        namespaces:
+            'Inside the container you can make networks of your own: interfaces, bridges, delays and losses, traffic capture, filter rules. The container still has no network to the outside.',
+        tun: 'Inside your networks you can make TUN and TAP devices.',
+    },
     code: {
         showInIDE: 'Show in the IDE',
         copy: 'Copy the code',

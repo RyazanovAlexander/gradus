@@ -74,6 +74,7 @@ const kit: Kit = {
         { run: ['gofmt', '-l'], flags: [], paths: false },
     ],
     limitSeconds: 120,
+    widen: [],
 };
 
 const renderKits = (readKits: ReadKits = async () => [tile]) =>
@@ -455,6 +456,23 @@ describe('KitPage in the browser', () => {
         expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(stated.bottom);
         // No action builds the image from here: it is built from a lesson's page alone.
         expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
+    });
+
+    it('says what a wider boundary opens in gradus’s words, under the sentence on the image, and nothing for a kit of none', async () => {
+        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun'] }) });
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        const line = within(environment).getByText(/^Образ контейнера курса gradus собирает/);
+        const namespaces = within(environment).getByText(
+            'Внутри контейнера можно создавать свои сети: интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у контейнера по-прежнему нет.',
+        );
+        const tun = within(environment).getByText('Внутри своих сетей можно создавать устройства TUN и TAP.');
+        expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(line.getBoundingClientRect().bottom);
+        expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
+        cleanup();
+        renderKit();
+        const plain = await screen.findByRole('region', { name: 'Среда набора' });
+        await within(plain).findByText(/^Образ контейнера курса gradus собирает/);
+        expect(within(plain).queryByText(/Внутри/)).toBeNull();
     });
 
     it('frames a description in HTML under the sentence, as wide as the card, as tall as its document, with no edge', async () => {

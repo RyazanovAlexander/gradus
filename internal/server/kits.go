@@ -31,15 +31,17 @@ type kitCategory struct {
 // the description of its environment, the kit's own (DECISIONS.md, entry 41) — null for a kit
 // with none, its text for Markdown, and for HTML its form alone, the page framing
 // /kits/{id}/environment —; its examples of courses, each its title, its level, its request and its
-// topics; and what the tutor may run, from the kit's teacher.yaml — each command
+// topics; what the tutor may run, from the kit's teacher.yaml — each command
 // with the flags that may follow it, [] for none, and whether paths may follow them — and for how
-// long at most, in whole seconds, a fraction of one rounded up:
+// long at most, in whole seconds, a fraction of one rounded up; and the names of gradus's short list
+// that widen the boundary of the kit's container (DECISIONS.md, entry 44), in gradus's order, [] for
+// none, which the page says in gradus's own words:
 //
 //	{"id": "go", "name": "Go", "purpose": "…", "categories": […], "description": "…",
 //	 "environment": {"form": "html"},
 //	 "examples": [{"title": "…", "level": "…", "request": "…", "topics": ["…", …]}, …],
 //	 "commands": [{"run": ["go", "test"], "flags": ["-race", …], "paths": true}, …],
-//	 "limitSeconds": 120}
+//	 "limitSeconds": 120, "widen": []}
 //
 // It holds no state of the image: the page asks GET /api/environment for it.
 type kitPage struct {
@@ -49,6 +51,7 @@ type kitPage struct {
 	Examples     []kitExample    `json:"examples"`
 	Commands     []kitCommand    `json:"commands"`
 	LimitSeconds int             `json:"limitSeconds"`
+	Widen        []kits.Widening `json:"widen"`
 }
 
 // kitExample is an example of a course on a kit (DECISIONS.md, entry 41) in the language of the
@@ -175,6 +178,7 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 		Examples:     examples,
 		Commands:     commands,
 		LimitSeconds: wholeSeconds(kit.Commands.Limit),
+		Widen:        kit.Container.Widened(),
 	})
 }
 

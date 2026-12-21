@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -159,9 +160,13 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 			Paths      bool
 		}
 		LimitSeconds int
+		Widen        []kits.Widening
 	}
 	if err := json.Unmarshal(body, &page); err != nil {
 		t.Fatal(err)
+	}
+	if page.Widen == nil || !slices.Equal(page.Widen, kit.Container.Widened()) {
+		t.Errorf("%s widens its boundary by %q, want its kit.yaml's, %q, and [] for none", kit.ID, page.Widen, kit.Container.Widen)
 	}
 	if page.ID != kit.ID || page.Name != kit.Name || page.Purpose != kit.Purpose.En || page.Description != kit.Description.En {
 		t.Errorf("the kit is %+v, want %+v", page, kit)
@@ -213,7 +218,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	if want := []string{"categories", "commands", "description", "environment", "examples", "id", "limitSeconds", "name", "purpose"}; !slices.Equal(keys, want) {
+	if want := []string{"categories", "commands", "description", "environment", "examples", "id", "limitSeconds", "name", "purpose", "widen"}; !slices.Equal(keys, want) {
 		t.Errorf("the kit has the fields %q, want %q", keys, want)
 	}
 }
@@ -222,9 +227,21 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 func TestTheKitOfTheTestsIsGivenWithItsOwnCommands(t *testing.T) {
 	kit := withTheKitOfTheTests(t)
 	body := string(served(t, get(t, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+kit.ID), jsonType))
-	want := `"commands":[{"run":["abacus","count"],"flags":[],"paths":true},{"run":["abacus","check"],"flags":["-strict"],"paths":true}],"limitSeconds":30}`
+	want := `"commands":[{"run":["abacus","count"],"flags":[],"paths":true},{"run":["abacus","check"],"flags":["-strict"],"paths":true}],"limitSeconds":30,"widen":[]}`
 	if !strings.HasSuffix(body, want+"\n") {
 		t.Errorf("the kit of the tests is %s, want it to end %s", body, want)
+	}
+}
+
+// A kit that widens its boundary gives the names of the short list it widens it by, in gradus's
+// order whatever the kit's, which the page says in gradus's words (DECISIONS.md, entry 44).
+func TestAKitGivesWhatWidensItsBoundary(t *testing.T) {
+	kit := withTheKitOfTheTests(t)
+	kit.Container.Widen = []kits.Widening{kits.TUN, kits.Namespaces}
+	recorder := httptest.NewRecorder()
+	serveKit(recorder, kit, language.Russian)
+	if body := recorder.Body.String(); !strings.HasSuffix(body, `"limitSeconds":30,"widen":["namespaces","tun"]}`+"\n") {
+		t.Errorf("a kit of namespaces and tun is %s", body)
 	}
 }
 

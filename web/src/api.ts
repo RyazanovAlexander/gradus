@@ -142,7 +142,8 @@ export type KitExample = { title: string; level: string; request: string; topics
 /**
  * A kit as its page shows it (DECISIONS.md, entries 36 and 41): its tile, its description, the
  * description of its environment, null for a kit with none, its examples of courses, the commands
- * the tutor may run and their limit of time, in seconds.
+ * the tutor may run and their limit of time, in seconds, and the names of gradus's short list that
+ * widen the boundary of its container, none for most.
  */
 export type Kit = KitTile & {
     description: string;
@@ -150,7 +151,19 @@ export type Kit = KitTile & {
     examples: KitExample[];
     commands: KitCommand[];
     limitSeconds: number;
+    widen: Widening[];
 };
+
+/**
+ * A name of gradus's short list by which a kit widens the boundary of its container (DECISIONS.md,
+ * entry 44): namespaces, networks of the learner's own inside it; tun, TUN and TAP devices in them.
+ * The interface says each in gradus's own words.
+ */
+export type Widening = 'namespaces' | 'tun';
+
+function isWidening(value: unknown): value is Widening {
+    return value === 'namespaces' || value === 'tun';
+}
 
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
@@ -212,7 +225,7 @@ function isKit(value: unknown): value is Kit {
     if (!isKitTile(value)) {
         return false;
     }
-    const { description, environment, examples, commands, limitSeconds } = value as Record<string, unknown>;
+    const { description, environment, examples, commands, limitSeconds, widen } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
         (environment === null || isKitEnvironment(environment)) &&
@@ -220,7 +233,9 @@ function isKit(value: unknown): value is Kit {
         examples.every(isKitExample) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
-        typeof limitSeconds === 'number'
+        typeof limitSeconds === 'number' &&
+        Array.isArray(widen) &&
+        widen.every(isWidening)
     );
 }
 
@@ -456,8 +471,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * the code docker or the container exited with and what failed. The course's kit, whose image it
  * is (entry 41), absent for a course whose goal names none, whose state is no-kit; the kind of the
  * kit's web interface — code-server, another, absent for none —; and, while the image is not built,
- * what its build fetches from which hosts and the kit's facts of its build, each absent where the kit
- * gives none.
+ * what its build fetches from which hosts, the kit's facts of its build and the names that widen the
+ * boundary of its container (entry 44), each absent where the kit gives none.
  */
 export type IDEState = {
     state: string;
@@ -472,6 +487,7 @@ export type IDEState = {
     interface?: 'code-server' | 'web';
     hosts?: BuildHosts[];
     build?: BuildFacts;
+    widen?: Widening[];
 };
 
 /**
@@ -503,6 +519,7 @@ function isIDEState(value: unknown): value is IDEState {
         interface: iface,
         hosts,
         build,
+        widen,
     } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
@@ -516,7 +533,8 @@ function isIDEState(value: unknown): value is IDEState {
         (kit === undefined || typeof kit === 'string') &&
         (iface === undefined || iface === 'code-server' || iface === 'web') &&
         (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
-        (build === undefined || isBuildFacts(build))
+        (build === undefined || isBuildFacts(build)) &&
+        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening)))
     );
 }
 

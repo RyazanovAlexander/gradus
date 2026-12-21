@@ -28,11 +28,12 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
-// down. Its `docker ps` lists what the file ps holds; `run` writes its arguments down, or fails
-// with what the file run-fails holds; `wait` waits until the container is removed, 137, or until the
-// test writes its exit code into exit-<name>; `logs` gives the file logs; `info` gives the memory the
-// file info holds, 8 GiB with none, or fails with what info-fails holds; `exec` runs exec.sh of the
-// folder, which the test writes.
+// down. Its `docker ps` lists what the file ps holds; `run` writes its arguments down, copies the
+// profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
+// holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
+// into exit-<name>; `logs` gives the file logs; `info` gives the memory the file info holds, 8 GiB
+// with none, or fails with what info-fails holds; `exec` runs exec.sh of the folder, which the test
+// writes.
 
 const fakeScript = `#!/bin/sh
 dir='%s'
@@ -48,6 +49,7 @@ run)
     prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
     rm -f "$dir/gone-$name" "$dir/exit-$name"
     printf '%%s\n' "$@" > "$dir/run-args"
+    for a in "$@"; do case "$a" in seccomp=*) cp "${a#seccomp=}" "$dir/seccomp" ;; esac; done
     if [ -f "$dir/run-fails" ]; then cat "$dir/run-fails" >&2; exit 125; fi
     echo 0123abcd ;;
 wait)
@@ -339,6 +341,114 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 	}
 	if runs != 1 {
 		t.Errorf("docker run ran %d times, want once", runs)
+	}
+}
+
+// TestAContainerWidensWhatItsKitNames: a kit that widens its boundary (entry 44) adds to docker run
+// gradus's profile of seccomp for namespaces, from a file of its own that docker reads while it runs
+// and that is gone once it has returned, and /dev/net/tun for tun; each name its flag alone, and
+// every other flag as for a kit that widens nothing, which TestAContainerIsStartedAsTheDecisionSays
+// holds to the flags of before.
+func TestAContainerWidensWhatItsKitNames(t *testing.T) {
+	profile, err := namespacesProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		widen        []kits.Widening
+		seccomp, tun bool
+	}{
+		"namespaces":          {[]kits.Widening{kits.Namespaces}, true, false},
+		"namespaces and tun":  {[]kits.Widening{kits.Namespaces, kits.TUN}, true, true},
+		"an empty list of it": {[]kits.Widening{}, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			kit := testKit
+			kit.Container.Widen = test.widen
+			folder := t.TempDir()
+			if _, err := m.Start(context.Background(), testCourse, kit, folder); err != nil {
+				t.Fatal(err)
+			}
+			m.until(t, Running)
+
+			got := m.docker.lines("run-args")
+			at := slices.Index(got, "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777") + 1
+			var widened []string
+			if test.seccomp {
+				if at+1 >= len(got) || got[at] != "--security-opt" || !strings.HasPrefix(got[at+1], "seccomp=") {
+					t.Fatalf("docker run has no profile of seccomp after /tmp:\n%s", strings.Join(got, "\n"))
+				}
+				file := strings.TrimPrefix(got[at+1], "seccomp=")
+				if !filepath.IsAbs(file) {
+					t.Errorf("the profile's file is %q, not absolute", file)
+				}
+				if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("the profile's file is left once docker run returned: %v", err)
+				}
+				if copied, err := os.ReadFile(filepath.Join(m.docker.dir, "seccomp")); err != nil || string(copied) != string(profile) {
+					t.Errorf("docker read a profile of %d bytes, %v; want gradus's, %d bytes", len(copied), err, len(profile))
+				}
+				widened = append(widened, got[at:at+2]...)
+			}
+			if test.tun {
+				widened = append(widened, "--device", "/dev/net/tun")
+			}
+			if len(got) < at+len(widened) || !slices.Equal(got[at:at+len(widened)], widened) {
+				t.Errorf("docker run\n%s\nwant after /tmp %q", strings.Join(got, "\n"), widened)
+			}
+			// What follows the widening is what follows /tmp for a kit that widens nothing.
+			rest := got[at+len(widened):]
+			if len(rest) == 0 || rest[0] != "--tmpfs" || rest[len(rest)-1] != testTag || slices.Contains(rest, "--device") || slices.Contains(rest, "--security-opt") {
+				t.Errorf("docker run after the widening is %q", rest)
+			}
+			if !test.seccomp && slices.ContainsFunc(got, func(arg string) bool { return strings.HasPrefix(arg, "seccomp=") }) {
+				t.Errorf("a kit of no namespaces has a profile of seccomp: %q", got)
+			}
+		})
+	}
+}
+
+// A docker that cannot read the profile, or a machine of Docker with no /dev/net/tun, fails docker
+// run: the crash says which, and what to do, beside Docker's own words.
+func TestAWideningDockerRefusesIsSaid(t *testing.T) {
+	for stderr, want := range map[string]string{
+		"docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed: open /tmp/gradus-seccomp-1.json: no such file or directory":             "Docker's snap on Ubuntu",
+		`docker: Error response from daemon: error gathering device information while adding custom device "/dev/net/tun": no such file or directory`: "modprobe tun",
+	} {
+		m := manager(t, time.Minute)
+		release := m.Hold(testCourse)
+		m.docker.write("run-fails", stderr)
+		kit := testKit
+		kit.Container.Widen = []kits.Widening{kits.Namespaces, kits.TUN}
+		if _, err := m.Start(context.Background(), testCourse, kit, t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		if state := m.until(t, Crashed); !strings.Contains(state.Error, want) || !strings.Contains(state.Error, stderr) {
+			t.Errorf("the crash says %q, want %q and Docker's words", state.Error, want)
+		}
+		release()
+	}
+}
+
+// A profile of seccomp that cannot be written is a crash of the container's start, as any fault
+// before docker run, and docker run is not run without it.
+func TestAProfileNotWrittenIsACrash(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	m := manager(t, time.Minute)
+	defer m.Hold(testCourse)()
+	kit := testKit
+	kit.Container.Widen = []kits.Widening{kits.Namespaces}
+	if _, err := m.Start(context.Background(), testCourse, kit, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	state := m.until(t, Crashed)
+	if !strings.Contains(state.Error, "the profile of seccomp could not be written") {
+		t.Errorf("the crash says %q", state.Error)
+	}
+	if slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, "run ") }) {
+		t.Error("docker run ran with no profile")
 	}
 }
 

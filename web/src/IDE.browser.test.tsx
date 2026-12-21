@@ -138,6 +138,23 @@ describe('IDE, the cards of its states', () => {
             card().getByText(/^Среда курса — контейнер его набора: в нём работают код урока и проверки тьютора\. Пока/),
         ).not.toBeNull();
         expect(card().getByText('Пока среда собирается, чат и карточка урока работают.')).not.toBeNull();
+        expect(card().queryByText(/^Внутри/)).toBeNull();
+    });
+
+    it('says what a wider boundary opens in gradus’s words, after the words on the boundary', () => {
+        renderIDE({ state: 'not-built', kit: 'beads', widen: ['namespaces', 'tun'] });
+        const boundary = card().getByText(
+            /у контейнера нет сети, а из ваших файлов он видит только папку с кодом курса\.$/,
+        );
+        const namespaces = card().getByText(
+            'Внутри контейнера можно создавать свои сети: интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у контейнера по-прежнему нет.',
+        );
+        const tun = card().getByText('Внутри своих сетей можно создавать устройства TUN и TAP.');
+        expect(namespaces.className).toBe('ide-text');
+        expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(boundary.getBoundingClientRect().bottom);
+        expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
+        const facts = card().getAllByRole('term')[0] as HTMLElement;
+        expect(facts.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
     });
 
     it('draws a build: its step and how long it has run, a bar of the steps done, and its last lines', () => {

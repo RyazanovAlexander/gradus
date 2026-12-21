@@ -72,14 +72,18 @@ const frameAncestors = "frame-ancestors 'self'"
 // of the interface; the course's kit, whose image the lesson's page builds; the kind of its web
 // interface — code-server, another, or none, whose lessons show the IDE's area only while the
 // learner has something to do there —; and, while the image is not built, the hosts its build
-// reaches and the kit's facts of it, which the card of the build lists, in that language too.
+// reaches and the kit's facts of it, which the card of the build lists, in that language too, and
+// the names of gradus's short list that widen the boundary of the kit's container (DECISIONS.md,
+// entry 44), in gradus's order, which the card says in gradus's own words beside the boundary,
+// absent for none.
 type ideState struct {
 	image.State
-	Address   string     `json:"address,omitempty"`
-	Kit       string     `json:"kit,omitempty"`
-	Interface string     `json:"interface,omitempty"`
-	Hosts     []hostView `json:"hosts,omitempty"`
-	Build     *buildView `json:"build,omitempty"`
+	Address   string          `json:"address,omitempty"`
+	Kit       string          `json:"kit,omitempty"`
+	Interface string          `json:"interface,omitempty"`
+	Hosts     []hostView      `json:"hosts,omitempty"`
+	Build     *buildView      `json:"build,omitempty"`
+	Widen     []kits.Widening `json:"widen,omitempty"`
 }
 
 // hostView is what a kit's build fetches and from which hosts, as the card of a build lists them.
@@ -115,6 +119,9 @@ func stateOfIDE(id string, state image.State, kit kits.Kit, lang string) ideStat
 		}
 		if facts != (buildView{}) {
 			s.Build = &facts
+		}
+		if widened := kit.Container.Widened(); len(widened) > 0 {
+			s.Widen = widened
 		}
 	}
 	return s

@@ -40,6 +40,23 @@ export interface LicenseText {
     readonly reason: string;
 }
 
+/**
+ * A file of others the binary embeds, as licenses.json lists it, its list "embedded": not a Go module
+ * nor an npm package, so neither go-licenses nor the lock names it. Its name, its version as its
+ * source pins it, its license, its path in the repository, the file of its license's text and the
+ * reason.
+ */
+export interface EmbeddedFile {
+    readonly name: string;
+    readonly version: string;
+    readonly license: string;
+    /** The embedded file, from the root of the repository. */
+    readonly path: string;
+    /** The file of its license's text, from the root of the repository. */
+    readonly file: string;
+    readonly reason: string;
+}
+
 /** A license expression of SPDX, parsed: a license, or two expressions joined by AND or OR. */
 export type Expression =
     | { readonly kind: 'license'; readonly id: string }
@@ -209,6 +226,43 @@ export function parseTexts(json: unknown): LicenseText[] {
 }
 
 /**
+ * The files of others the binary embeds, licenses.json's list "embedded": each names the file, its
+ * version, its license, its path, the file of its license's text and the reason. A licenses.json
+ * with no such list has none.
+ */
+export function parseEmbedded(json: unknown): EmbeddedFile[] {
+    const fail = (what: string): never => {
+        throw new Error(`licenses.json: ${what}`);
+    };
+    const list = typeof json === 'object' && json !== null ? (json as { embedded?: unknown }).embedded : undefined;
+    if (list === undefined) {
+        return [];
+    }
+    if (!Array.isArray(list)) {
+        return fail('its "embedded" is not a list');
+    }
+    return list.map((entry, index) => {
+        const fields = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
+        const field = (key: string): string => {
+            const value = fields[key];
+            return typeof value === 'string' && value.trim() !== ''
+                ? value
+                : fail(
+                      `embedded file ${index + 1} has no "${key}": each names the file, its version, its license, its path, the file of its license's text and the reason`,
+                  );
+        };
+        return {
+            name: field('name'),
+            version: field('version'),
+            license: field('license'),
+            path: field('path'),
+            file: field('file'),
+            reason: field('reason'),
+        };
+    });
+}
+
+/**
  * Checks the license of every package of the lock, the tools of development too, and returns what
  * is wrong, one line each; nothing when all is well. A license passes when the allowed ones
  * satisfy it, or when an exception names the package with that very license and the package is
@@ -368,21 +422,22 @@ export interface NoticeEntry {
 }
 
 /**
- * NOTICE: the Go libraries the binary is built from, then the npm packages its interface is built
- * with, each with its version, its license and the texts of its license files, in the order given.
- * Line ends are LF, whatever the files have.
+ * NOTICE: the Go libraries the binary is built from and the files of others it embeds, then the npm
+ * packages its interface is built with, each with its version, its license and the texts of its
+ * license files, in the order given. Line ends are LF, whatever the files have.
  */
 export function renderNotice(go: readonly NoticeEntry[], npm: readonly NoticeEntry[]): string {
     const lines = [
         'gradus',
         '',
-        'The binary of gradus is built from the Go modules below, and embeds its',
-        'interface, which is built with the npm packages after them. Each is named',
-        'with its version and its license, and the text of its license follows.',
+        'The binary of gradus is built from the Go modules below and embeds the',
+        'files of others after them, and its interface, which is built with the npm',
+        'packages after those. Each is named with its version and its license, and',
+        'the text of its license follows.',
         '',
         'This file is written by `just notice` from the report of go-licenses on',
-        'cmd/gradus, package-lock.json and the packages installed in node_modules/;',
-        '`just check` fails when it is out of date.',
+        'cmd/gradus, the list "embedded" of licenses.json, package-lock.json and the',
+        'packages installed in node_modules/; `just check` fails when it is out of date.',
     ];
     for (const { name, version, license, texts } of [...go, ...npm]) {
         lines.push('', RULE, `${name} ${version} — ${license}`, RULE);

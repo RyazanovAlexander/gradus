@@ -128,6 +128,10 @@ function KitBody({
                     )}
                 </div>
                 <p>{t.kit.environmentLine}</p>
+                {/* What the kit's wider boundary opens, in gradus's words, not the kit's (DECISIONS.md, entry 44). */}
+                {kit.widen.map((name) => (
+                    <p key={name}>{t.widen[name]}</p>
+                ))}
                 {kit.environment?.form === 'markdown' && (
                     <Markdown text={kit.environment.text} className="kit-environment" />
                 )}

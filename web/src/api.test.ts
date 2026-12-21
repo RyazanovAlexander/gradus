@@ -560,6 +560,7 @@ describe('startIDE and buildEnvironment', () => {
                 state: 'not-built',
                 kit: 'go',
                 hosts: [{ what: 'Go', hosts: ['go.dev', 'dl.google.com'] }],
+                widen: ['namespaces', 'tun'],
             };
             answer(409, notBuilt);
             await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
@@ -585,6 +586,8 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'not-built', hosts: [{ what: 'Go' }] },
             { state: 'not-built', hosts: [{ what: 1, hosts: [] }] },
             { state: 'not-built', hosts: {} },
+            { state: 'not-built', widen: 'tun' },
+            { state: 'not-built', widen: ['NET_ADMIN'] },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
@@ -659,6 +662,7 @@ describe('getKit', () => {
             { run: ['go', 'vet'], flags: [], paths: true },
         ],
         limitSeconds: 120,
+        widen: [],
     };
 
     it('gives the address of the picture of a kit, its id escaped into one segment', () => {
@@ -676,6 +680,11 @@ describe('getKit', () => {
             answer(200, { ...kit, environment });
             await expect(getKit('go')).resolves.toEqual({ ...kit, environment });
         }
+    });
+
+    it('reads a kit that widens the boundary of its container, by the names gradus knows', async () => {
+        answer(200, { ...kit, widen: ['namespaces', 'tun'] });
+        await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun'] });
     });
 
     it('reads the kit by its id', async () => {
@@ -720,6 +729,9 @@ describe('getKit', () => {
             { ...kit, commands: [{ run: ['go'], flags: [1], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [], paths: 'yes' }] },
             { ...kit, limitSeconds: '120' },
+            { ...kit, widen: undefined },
+            { ...kit, widen: 'namespaces' },
+            { ...kit, widen: ['network'] },
         ]) {
             answer(200, body);
             await expect(getKit('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });

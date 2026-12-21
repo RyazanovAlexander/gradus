@@ -1,0 +1,40 @@
+# A kit of the tests of the container, of no subject gradus ships: the one that widens its
+# boundary (DECISIONS.md, entry 44) by both names of gradus's short list, read and built as a kit of
+# kits/ is, so that the test with Docker starts its container as gradus starts one and proves what
+# the widening opens, and that the same image with no widening has the boundary of entries 35 and
+# 41. Its image is Debian's, with iproute2; no web interface.
+id: tunnel
+name: Tunnel
+purpose:
+  en: "Networks of the learner's own inside the container: a kit of the tests."
+  ru: "Свои сети внутри контейнера: набор тестов."
+description:
+  en: >-
+    A kit that only the tests of gradus have. Its container makes user namespaces, and in them
+    networks with veth and TUN devices, as a course on networks would.
+  ru: >-
+    Набор, который есть только у тестов gradus. Его контейнер создаёт пространства имён
+    пользователя, а в них — сети с устройствами veth и TUN, как это делал бы курс по сетям.
+categories:
+  - id: networks
+    name: {en: Networks, ru: Сети}
+tutor: >-
+  Courses on the networks of a machine, made in a container of the learner's own.
+examples:
+  - title: {en: "Two interfaces", ru: "Два интерфейса"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "Show me a veth pair."
+      ru: "Покажи мне пару veth."
+    topics:
+      - {en: "veth", ru: "veth"}
+hosts:
+  - what: {en: Debian, ru: Debian}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: "iproute2 of Debian", ru: "iproute2 из Debian"}
+    hosts: [snapshot.debian.org]
+steps:
+  Утилиты сети: Network utilities
+# No relay, so no IDE; and both names of the short list, tun beside the namespaces it needs.
+container:
+  widen: [namespaces, tun]

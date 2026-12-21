@@ -13,8 +13,9 @@ import (
 // Container is what gradus needs to run a kit's image (DECISIONS.md, entry 41), `container` of
 // kit.yaml, each part optional: the kit's web interface, by its relay, and whether it is
 // code-server; the paths the container writes besides /workspace and /tmp, each a tmpfs of the
-// learner's uid; and the path of the volume of the cache. The boundary is gradus's, by the flags the
-// container starts with, and none of it is here. The start is the image's own.
+// learner's uid; the path of the volume of the cache; and what widens its boundary, by names of
+// gradus's short list (entry 44). The boundary is gradus's, by the flags the container starts with,
+// and none of it is here but those names. The start is the image's own.
 //
 //	container:
 //	  relay: [socat, STDIO, "UNIX-CONNECT:/run/ide/ide.sock"]
@@ -22,6 +23,7 @@ import (
 //	    settings: /home/learner/data/User/settings.json
 //	  tmpfs: [/home/learner, /run/ide]
 //	  cache: /cache
+//	  widen: [namespaces, tun]
 type Container struct {
 	// Relay is a command of the image, its program first, whose standard input and output it joins
 	// to the kit's web interface: gradus runs it by `docker exec --interactive` for each connection
@@ -35,6 +37,45 @@ type Container struct {
 	Tmpfs []string `yaml:"tmpfs"`
 	// Cache is the path the volume of the cache of the uid and the kit is mounted on; none, no volume.
 	Cache string `yaml:"cache"`
+	// Widen are the names of gradus's short list that widen the container's boundary (DECISIONS.md,
+	// entry 44), each at most once, tun only with namespaces; none, the boundary of entries 35 and 41.
+	Widen []Widening `yaml:"widen"`
+}
+
+// Widening is a name of gradus's short list by which a kit widens its container's boundary
+// (DECISIONS.md, entry 44): each one gradus has measured, starts the container with a flag of its
+// own and says to the learner in its own words.
+type Widening string
+
+// The names of the short list, today.
+const (
+	// Namespaces: the container starts with gradus's profile of seccomp, which allows unshare, setns
+	// and clone whatever their flags, so that the learner's uid makes user namespaces and, in them,
+	// networks of its own.
+	Namespaces Widening = "namespaces"
+	// TUN: the container has /dev/net/tun, so that a TUN or a TAP may be made in a network of the
+	// learner's own; it needs Namespaces.
+	TUN Widening = "tun"
+)
+
+// Widenings are the names of the short list, in the order gradus says them.
+var Widenings = []Widening{Namespaces, TUN}
+
+// Widens says whether the kit's container widens its boundary by the name.
+func (c Container) Widens(name Widening) bool {
+	return slices.Contains(c.Widen, name)
+}
+
+// Widened are the names the kit's container widens its boundary by, in the order of Widenings, so
+// that what they open is said in that order whatever the kit's; [] for none.
+func (c Container) Widened() []Widening {
+	widened := []Widening{}
+	for _, name := range Widenings {
+		if c.Widens(name) {
+			widened = append(widened, name)
+		}
+	}
+	return widened
 }
 
 // CodeServer is what gradus needs of a kit's code-server: the path of its user's settings.json in
@@ -83,7 +124,7 @@ var mounted = []string{"/workspace", "/tmp"}
 // checkContainer checks `container` of kit.yaml: a relay, if any, of no empty word; code-server only
 // with a relay, its settings a path under one of the kit's tmpfs, the root being read-only; each path absolute, clean, not the root, not one gradus mounts
 // or under it, not another of the kit's or under it, and with neither a comma nor a colon, which
-// Docker's flags of a mount read as their own.
+// Docker's flags of a mount read as their own; and what widens the boundary (checkWiden).
 func checkContainer(c Container) error {
 	for _, word := range c.Relay {
 		if word == "" || strings.ContainsRune(word, 0) {
@@ -121,6 +162,23 @@ func checkContainer(c Container) error {
 				return fmt.Errorf("the path %s meets %s", p, other)
 			}
 		}
+	}
+	return checkWiden(c.Widen)
+}
+
+// checkWiden checks what widens the boundary: names of the short list alone, each at most once,
+// and tun only beside namespaces, since a TUN is made in a network of the learner's own.
+func checkWiden(widen []Widening) error {
+	for i, name := range widen {
+		if !slices.Contains(Widenings, name) {
+			return fmt.Errorf("widen names %q, which gradus does not know: it knows %q", name, Widenings)
+		}
+		if slices.Contains(widen[:i], name) {
+			return fmt.Errorf("widen names %q twice", name)
+		}
+	}
+	if slices.Contains(widen, TUN) && !slices.Contains(widen, Namespaces) {
+		return fmt.Errorf("widen names %q without %q, in whose networks a TUN is made", TUN, Namespaces)
 	}
 	return nil
 }

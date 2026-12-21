@@ -188,6 +188,87 @@ describe('notice', () => {
     });
 });
 
+describe('embedded', () => {
+    const file = {
+        name: 'github.com/moby/profiles seccomp/default.json',
+        version: '8c7b0d2',
+        license: 'Apache-2.0',
+        path: 'internal/seccomp.json',
+        file: 'texts/moby.txt',
+        reason: 'the binary embeds it',
+    };
+    const writeEmbedded = (embedded: object[]) =>
+        write(
+            'licenses.json',
+            JSON.stringify({
+                exceptions: [{ name: 'tool', license: 'MPL-2.0', reason: 'a tool of development' }],
+                embedded,
+            }),
+        );
+
+    beforeEach(() => {
+        write('internal/seccomp.json', '{}');
+        write('texts/moby.txt', 'Apache License\n\nVersion 2.0\n');
+    });
+
+    it('gives a file the binary embeds after the Go libraries and before the packages, with its license', () => {
+        writeEmbedded([file]);
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        const notice = readFileSync(join(root, 'NOTICE'), 'utf8');
+        const named = notice.indexOf('github.com/moby/profiles seccomp/default.json 8c7b0d2 — Apache-2.0');
+        expect(named).toBeGreaterThan(notice.indexOf('golang.org/x/sync/errgroup'));
+        expect(named).toBeLessThan(notice.indexOf('react 19.0.0'));
+        expect(notice.slice(named)).toContain('Apache License\n\nVersion 2.0\n');
+        expect(run(['check', ALLOWED, go()], root)).toMatchObject({ code: 0 });
+    });
+
+    it('fails on a file that is no longer in the repository, is not a file, or whose text cannot be read', () => {
+        writeEmbedded([{ ...file, path: 'internal/gone.json' }]);
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the embedded github.com/moby/profiles seccomp/default.json 8c7b0d2, internal/gone.json, is not in the repository: remove its entry',
+            ],
+        });
+        writeEmbedded([{ ...file, path: 'internal' }]);
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the embedded github.com/moby/profiles seccomp/default.json 8c7b0d2, internal, is not a file',
+            ],
+        });
+        writeEmbedded([{ ...file, path: 'internal/seccomp.json/x' }]);
+        expect(run(['notice', go()], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringMatching(/^licenses\.json: the embedded .*, internal\/seccomp\.json\/x: ENOTDIR/)],
+        });
+        writeEmbedded([{ ...file, file: 'texts/gone.txt' }]);
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the text of the license of github.com/moby/profiles seccomp/default.json 8c7b0d2, texts/gone.txt, cannot be read',
+            ],
+        });
+    });
+
+    it('fails on a file under a license the allowed ones do not satisfy, or under none SPDX knows', () => {
+        writeEmbedded([{ ...file, license: 'GPL-3.0-only' }]);
+        run(['notice', go()], root);
+        expect(run(['check', ALLOWED, go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the embedded github.com/moby/profiles seccomp/default.json 8c7b0d2 is under GPL-3.0-only, which the allowed licenses do not satisfy',
+            ],
+        });
+        writeEmbedded([{ ...file, license: 'MIT AND' }]);
+        run(['notice', go()], root);
+        expect(run(['check', ALLOWED, go()], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringMatching(/^licenses\.json: the embedded .* is under MIT AND \(.+\), which/)],
+        });
+    });
+});
+
 describe('check', () => {
     it('passes allowed and excepted licenses with NOTICE up to date', () => {
         run(['notice', go()], root);
