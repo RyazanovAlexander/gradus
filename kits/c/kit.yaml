@@ -130,3 +130,8 @@ container:
     settings: /home/coder/data/User/settings.json
   tmpfs: [/home/coder, /run/ide]
   widen: [aslr]
+# GCC builds from its sources in the image: on a stock runner of CI, of 4 cores, the job took 26 of
+# its minutes once and, on 2026-12-21, did not end the build in the 29 minutes of the test of a kit,
+# measured. Its author checks it by `just check`, from BuildKit's cache of the build or in about 11
+# minutes on 20 threads without it.
+ci: false

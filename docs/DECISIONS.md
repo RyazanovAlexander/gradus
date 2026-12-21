@@ -7573,7 +7573,12 @@ for word, a lesson built by CMake through presets of the kit's image
     commit of the kit, 2026-12-21: the job Kit image 26 minutes, its
     tests with Docker 25 of their 30, the image of the kit the tests of
     gradus's code run in built among them — the kit fits, with 5 minutes
-    to spare, not 16.
+    to spare, not 16. Amended in the task of the C++ kit, by the owner,
+    on the measure: its next run, on the commit of the C++ kit, did not
+    end the build of the image in the 29 minutes of the test, the GCC
+    of both kits the same step, so the kit is on the edge of a stock
+    runner, as fast as the runner it is given, and both kits are
+    `ci: false`, checked by `just check`.
 
   Decided in the task of the C++ kit, on 2026-12-21 — by the owner, the
   standard, the library of tests, the step of Clang shared with the C
@@ -7687,7 +7692,12 @@ for word, a lesson built by CMake through presets of the kit's image
     model, Claude Code 2.1.331 with `claude-opus-5-5`, a course of
     ownership in C++: the tutor chose `cpp` in the goal, wrote a
     lesson's presets as one line, and checked two of its tasks by
-    `cmake --workflow --preset=clang`, `executed`.
+    `cmake --workflow --preset=clang`, `executed`. In CI, on the commit
+    of the kit: the build of its image did not end in the 29 minutes of
+    the test of a kit on a stock runner of 4 cores, nor the C kit's in
+    the same run; so the kit is `ci: false` (by measure, as the owner
+    asked), checked by `just check` (above, "Decided in the task of the
+    C kit").
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
