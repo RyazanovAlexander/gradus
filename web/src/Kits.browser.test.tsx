@@ -459,7 +459,7 @@ describe('KitPage in the browser', () => {
     });
 
     it('says what a wider boundary opens in gradus’s words, under the sentence on the image, and nothing for a kit of none', async () => {
-        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun', 'aslr'] }) });
+        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] }) });
         const environment = await screen.findByRole('region', { name: 'Среда набора' });
         const line = within(environment).getByText(/^Образ контейнера курса gradus собирает/);
         const namespaces = within(environment).getByText(
@@ -469,15 +469,20 @@ describe('KitPage in the browser', () => {
         const aslr = within(environment).getByText(
             'Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.',
         );
+        const perf = within(environment).getByText(
+            'Программа внутри контейнера может считать аппаратные события процессов контейнера — такты, инструкции, промахи кэша, — как это делает perf. Счётчики всей машины и программ вне контейнера ей по-прежнему недоступны.',
+        );
         expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(line.getBoundingClientRect().bottom);
         expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
         expect(aslr.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
+        expect(perf.getBoundingClientRect().top).toBeGreaterThanOrEqual(aslr.getBoundingClientRect().bottom);
         cleanup();
         renderKit();
         const plain = await screen.findByRole('region', { name: 'Среда набора' });
         await within(plain).findByText(/^Образ контейнера курса gradus собирает/);
         expect(within(plain).queryByText(/Внутри/)).toBeNull();
         expect(within(plain).queryByText(/ASLR/)).toBeNull();
+        expect(within(plain).queryByText(/аппаратные события/)).toBeNull();
     });
 
     it('frames a description in HTML under the sentence, as wide as the card, as tall as its document, with no edge', async () => {

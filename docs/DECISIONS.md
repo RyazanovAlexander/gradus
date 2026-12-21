@@ -5553,9 +5553,10 @@ interface — code-server, another, or none —, the show of a file and the
 theme of the IDE only where it is code-server.
 
 **Amended by entry 44** (2026-12-21): a kit may widen the boundary by a
-name of gradus's short list — user namespaces of the learner's own and
-the randomization of a process's addresses turned off by itself, by a
-profile of seccomp of gradus's, and a TUN device —, with no capability and
+name of gradus's short list — user namespaces of the learner's own, the
+randomization of a process's addresses turned off by itself and the
+hardware's counters of the container's own processes, by a profile of
+seccomp of gradus's, and a TUN device —, with no capability and
 still no network; and every course's container has a limit of 4,096
 processes and of three quarters of the memory Docker has, with no swap.
 
@@ -8254,7 +8255,10 @@ of processes and memory it did not have. It decides the row of the debt on
 the container's limits (D34 of the plan); the code is a task of its own.
 Amended on 2026-12-21, in the task of ThreadSanitizer: `aslr`, a name
 more, by which a process turns off the randomization of its own addresses
-(below, "Decided in the task of ThreadSanitizer").
+(below, "Decided in the task of ThreadSanitizer"). Amended on 2026-12-21,
+in the task of the hardware's counters: `perf`, a name more, by which a
+process counts the events of the hardware of the container's own
+processes (below, "Decided in the task of the hardware's counters").
 
 **Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
 Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
@@ -8363,6 +8367,11 @@ which count threads, and memory, anonymous apart from the cache of files:
   - `aslr` — gradus's profile of seccomp allows `personality` with
     `ADDR_NO_RANDOMIZE`, so that a process turns off the randomization of
     its own addresses (below, "Decided in the task of ThreadSanitizer").
+  - `perf` — gradus's profile of seccomp allows `perf_event_open` for a
+    process the container shows, and refuses it by `EACCES` for every
+    process of a CPU or of a cgroup, so that a process counts the events
+    of the hardware of the container's own processes (below, "Decided in
+    the task of the hardware's counters").
 - **The profile is gradus's file**, embedded in the binary beside the
   container's code, never the kit's: the boundary stays gradus's, and
   none of it is in the image (entry 41). A test holds the file to Docker's
@@ -8400,7 +8409,11 @@ which count threads, and memory, anonymous apart from the cache of files:
   Сети наружу у контейнера по-прежнему нет.», `tun` «Внутри своих сетей
   можно создавать устройства TUN и TAP.», `aslr` «Программа внутри
   контейнера может отключить у себя случайное размещение адресов в памяти,
-  ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.».
+  ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.»,
+  `perf` «Программа внутри контейнера может считать аппаратные события
+  процессов контейнера — такты, инструкции, промахи кэша, — как это
+  делает perf. Счётчики всей машины и программ вне контейнера ей
+  по-прежнему недоступны.».
   The kit says more of it in its own description and prompt, as it says
   the rest of its image. The board `Kit.dc.html` draws the Go kit, which
   widens nothing, and does not change.
@@ -8490,7 +8503,9 @@ its lessons are told by the refusal of `unshare` itself.
   asked in the report of this entry's task. Measured above: a profile that
   allows it is enough, with no capability, at `perf_event_paranoid` 2; a
   machine whose setting is higher refuses it to a process with no
-  `CAP_PERFMON`, not measured.
+  `CAP_PERFMON`, not measured. Decided by the owner on 2026-12-21, when
+  that kit was planned: a name more, `perf`, in a task of its own before
+  the kit (below, "Decided in the task of the hardware's counters").
 - **What the machine refuses**: on a machine whose AppArmor keeps user
   namespaces from a container, `namespaces` gives nothing, which the test
   of the code's task on ubuntu-24.04 measures first.
@@ -8655,3 +8670,144 @@ kit of the hardware's concurrency after it.
     ThreadSanitizer: a library of the kit's that a lesson would link and
     the learner would not see; a lesson checked by it makes its threads by
     `pthread_create`, as the kit's prompt says.
+
+**Decided in the task of the hardware's counters**, on 2026-12-21 — by
+the agent, as the task of the plan set it, the owner's to reread:
+`perf`, a name of the short list more, for the kit of the hardware's
+concurrency first, as the owner decided when that kit was planned
+(above, "Not decided here").
+
+- **Measured on 2026-12-21**, in the dev container — the machine's Linux
+  7.2.15, x86-64, an AMD Ryzen AI 9 365 of Zen 5 with 20 threads,
+  `kernel.perf_event_paranoid` 2, Yama's `ptrace_scope` 1; Docker 29.10.1
+  in Docker, no AppArmor —, in the C++ kit's container with the course's
+  flags, the learner's uid, `perf` 7.3.4 of Debian's trixie-backports
+  added to its image for the measure, a probe of its own in C that calls
+  `perf_event_open` for each case, and one profile of seccomp at a time:
+  - **Docker's profile** refuses the call whatever it asks, by `EPERM`,
+    the software events too: Docker keeps it for `CAP_PERFMON` and
+    `CAP_SYS_ADMIN`.
+  - **One rule more, `perf_event_open` with no condition**, no
+    capability: the kernel opens, by its own setting of 2, events of the
+    user's mode of the caller and its children and of another process of
+    the container of the learner's uid, pid 1 among them — the software
+    clock; cycles, instructions and misses of the cache; samples with the
+    user's callchains, the branch stack of the user's mode, a breakpoint
+    of the hardware on a variable of its own. `perf stat`, `perf stat
+    -r`, `perf record -g --user-callchains` and `--call-graph dwarf
+    --user-callchains` and `perf report` work; two threads that add to
+    two counters of one line of the cache took 11.6 to 12.2 billion
+    cycles and 45 to 52 million misses, as in the measure of the kit's
+    planning. The kernel refuses, by `EACCES`, the events of the kernel's
+    mode, every event of a CPU — `perf stat -a`, `-C`, `perf top` —, of a
+    cgroup, a tracepoint of any id from 1 to 2,999, a kprobe and an
+    uprobe. The PMUs of AMD's IBS, of RAPL, of the MSRs and of the IOMMU
+    refuse an event of a task, `EINVAL`: `perf c2c` and `perf mem` ask
+    for IBS, «in per-thread mode, enable system wide with '-a'». `perf
+    trace`, `perf probe` and the tracepoints by name find no tracefs,
+    which the container does not mount. With no `--user-callchains`, `perf record -g` asks for the
+    kernel's callchains, which the kernel refuses at 2.
+  - **What the kernel's setting decides**, by its documentation, measured
+    at 2 alone: the kernel checks a process of another's by the access of ptrace's
+    reading, which Yama's `ptrace_scope` 1 does not narrow, so a process
+    of the learner's uid samples another of the container, code-server
+    too — its registers and, by `PERF_SAMPLE_STACK_USER`, a copy of its
+    stack, more than `/proc/<pid>/mem`, which Yama keeps, gives; the copy
+    not measured —; the
+    container's namespace of pids shows no process of the machine. At 1
+    and under, which a learner who profiles sets on the machine, the
+    events of the kernel's mode of the container's processes open; at 0
+    and under, the events of a CPU, every process of the machine on it,
+    outside the container too, and the energy RAPL counts. At 3 and
+    above the kernel of Linux reads as at 2; Debian's kernels, and those
+    built after them, carry a patch by which 3 refuses every event to a
+    process with no `CAP_PERFMON` — not measured here: the test with
+    Docker writes in its log what CI's ubuntu-24.04 says. Docker Desktop
+    runs the container in a virtual machine, whose kernel and counters
+    are its own: not measured; `perf` says of a counter the machine has
+    not `<not supported>`, and the software events stay.
+  - **The skid of a sample**: of about 10,000 samples of `cycles:u` that
+    `perf record` takes of the two threads, 6 to 19 carry an address of
+    the kernel's entry, `0xffffffffbba00b90` and its neighbours — the
+    counter's interrupt lands past the return to the user's mode. It is
+    the kernel's at that setting, for any process of the machine; it
+    tells the base of the kernel's randomization of its own addresses,
+    which a measure of time tells a process of no privilege too.
+  - **Conditions**: `perf record` opens the events of its task on each
+    CPU, `pid` the task and `cpu` the CPU — with a rule that allows
+    `cpu` -1 alone, `perf stat` counts and `perf record` fails, «Failure
+    to open any events for recording». A rule that allows `pid` not
+    under 0 with no `PERF_FLAG_PID_CGROUP` opens all the above, and
+    refuses every event of a CPU or of a cgroup before the kernel sees
+    it, whatever its setting. Refused by Docker's `EPERM`, `perf top`,
+    `perf c2c` and `perf mem` say «perf_event_open(...,
+    PERF_FLAG_FD_CLOEXEC) failed with unexpected error 1»: perf probes
+    the flag on a CPU and falls back to its own task on `EACCES` alone.
+    Refused by `EACCES`, every command of `perf` above said what it says
+    with no condition, at 2. `pid` is an `int`: the rule masks the sign
+    bit of its low 32 bits, and -1 is refused whether the caller passes
+    it as a `long` or as an `int`; of `flags`, an `unsigned long`, it
+    reads the bit of `PERF_FLAG_PID_CGROUP` alone.
+- **Decision**:
+  - **`perf`** of `widen`, a name of gradus's short list: the container
+    starts with gradus's profile of seccomp, Docker's with three rules
+    more — `perf_event_open` allowed when its `pid`, masked to 32 bits,
+    is not under 0 and its `flags` have no `PERF_FLAG_PID_CGROUP`; and
+    refused by `ERRNO` `EACCES`, the kernel's own answer, when its `pid`
+    is under 0 or its `flags` have `PERF_FLAG_PID_CGROUP`. No capability.
+    What a process may count of the processes it is allowed to stays the
+    kernel's, by `perf_event_paranoid`, which gradus does not change.
+    `perf` needs no other name; with others, the profile has the rules of
+    each, in the order of the list.
+  - **The words** for the learner, on the kit's page and on the card of
+    its build: «Программа внутри контейнера может считать аппаратные
+    события процессов контейнера — такты, инструкции, промахи кэша, —
+    как это делает perf. Счётчики всей машины и программ вне контейнера
+    ей по-прежнему недоступны.», «A program inside the container can
+    count the hardware events of the processes of the container —
+    cycles, instructions, cache misses — as perf does. The counters of
+    the whole machine and of the programs outside the container stay out
+    of its reach.».
+  - **No kit names it yet**: the kit of the hardware's concurrency does,
+    `widen: [aslr, perf]`, in its own task. The kit of the tests of the
+    container, `internal/container/testdata/tunnel`, names every name,
+    and the test with Docker counts by a program of Perl, which Debian's
+    base has, with no `perf` in the image.
+- **Why**:
+  - **The events of a task stay in the container**: the pid a call names
+    is of the container's namespace, and the kernel checks the caller's
+    access to it; an event of a CPU or of a cgroup is the one that counts
+    processes the container does not show, and the rules close it on any
+    machine, not only on one of `perf_event_paranoid` 1 or 2.
+  - **`EACCES`, not Docker's `EPERM`**: perf reads `EACCES` as the
+    machine's setting and falls back, measured, and a refusal by gradus
+    reads as the kernel's at 2.
+  - **What it costs**: the code of `perf_event_open` in the kernel is
+    reached from the container, as it is by any process of the learner's
+    on the machine; local escalations to root have run there, 2013's in
+    `perf_swevent_init` among them, and Docker keeps the call from a
+    container of untrusted code for that. What runs in the course's
+    container is the learner's and the model's, with no network. A
+    process's own counters are a finer clock than `rdtsc`, which it has
+    already. A process of the container reads the samples of another of
+    the container, code-server's too, which holds nothing of the
+    machine's or of gradus's.
+  - **A name of the short list**, as `namespaces` and `aslr`: a kit asks
+    for what its course needs, and a kit that names nothing keeps the
+    boundary of entries 35 and 41.
+- **Rejected**:
+  - **`--cap-add PERFMON`**: measured in this entry, the capability
+    reaches the bounding set alone for the learner's uid; were it
+    effective, it would open every event of the machine, of a CPU and of
+    the kernel, past `perf_event_paranoid`.
+  - **`--security-opt seccomp=unconfined`**: every call the filter keeps
+    from a container, for one.
+  - **A lower `perf_event_paranoid` of the machine**: the learner's
+    machine whole, every program on it, for the tools of a course; and
+    gradus does not change the machine's kernel.
+  - **The rule with no condition**: the same at 2, measured, but on a
+    machine of 0 and under the container would count every process of
+    the machine on a CPU, and the energy of RAPL.
+  - **A condition on `cpu`**: it stops `perf record`, measured.
+  - **`EPERM` for the events refused**: measured, perf takes it for a
+    fault and does not fall back.

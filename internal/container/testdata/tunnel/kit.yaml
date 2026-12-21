@@ -37,4 +37,4 @@ steps:
   Утилиты сети: Network utilities
 # No relay, so no IDE; and every name of the short list, tun beside the namespaces it needs.
 container:
-  widen: [namespaces, tun, aslr]
+  widen: [namespaces, tun, aslr, perf]

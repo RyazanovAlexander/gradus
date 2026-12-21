@@ -142,7 +142,7 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says what a wider boundary opens in gradus’s words, after the words on the boundary', () => {
-        renderIDE({ state: 'not-built', kit: 'beads', widen: ['namespaces', 'tun', 'aslr'] });
+        renderIDE({ state: 'not-built', kit: 'beads', widen: ['namespaces', 'tun', 'aslr', 'perf'] });
         const boundary = card().getByText(
             /у контейнера нет сети, а из ваших файлов он видит только папку с кодом курса\.$/,
         );
@@ -153,12 +153,16 @@ describe('IDE, the cards of its states', () => {
         const aslr = card().getByText(
             'Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.',
         );
+        const perf = card().getByText(
+            'Программа внутри контейнера может считать аппаратные события процессов контейнера — такты, инструкции, промахи кэша, — как это делает perf. Счётчики всей машины и программ вне контейнера ей по-прежнему недоступны.',
+        );
         expect(namespaces.className).toBe('ide-text');
         expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(boundary.getBoundingClientRect().bottom);
         expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
         expect(aslr.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
+        expect(perf.getBoundingClientRect().top).toBeGreaterThanOrEqual(aslr.getBoundingClientRect().bottom);
         const facts = card().getAllByRole('term')[0] as HTMLElement;
-        expect(facts.getBoundingClientRect().top).toBeGreaterThanOrEqual(aslr.getBoundingClientRect().bottom);
+        expect(facts.getBoundingClientRect().top).toBeGreaterThanOrEqual(perf.getBoundingClientRect().bottom);
     });
 
     it('draws a build: its step and how long it has run, a bar of the steps done, and its last lines', () => {

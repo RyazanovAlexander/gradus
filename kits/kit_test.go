@@ -281,6 +281,8 @@ func TestReadKitWiden(t *testing.T) {
 		"tun named first": {kit + "container:\n  widen: [tun, namespaces]\n", []Widening{TUN, Namespaces}},
 		"aslr alone":      {kit + "container:\n  widen: [aslr]\n", []Widening{ASLR}},
 		"all three":       {kit + "container:\n  widen: [aslr, tun, namespaces]\n", []Widening{ASLR, TUN, Namespaces}},
+		"perf alone":      {kit + "container:\n  widen: [perf]\n", []Widening{Perf}},
+		"all four":        {kit + "container:\n  widen: [perf, aslr, tun, namespaces]\n", []Widening{Perf, ASLR, TUN, Namespaces}},
 	} {
 		read, err := ReadKit([]byte(test.raw))
 		if err != nil {
@@ -313,6 +315,9 @@ func TestReadKitWiden(t *testing.T) {
 		"aslr twice":              {kit + "container:\n  widen: [aslr, namespaces, aslr]\n", `widen names "aslr" twice`},
 		"tun beside aslr alone":   {kit + "container:\n  widen: [aslr, tun]\n", `"tun" without "namespaces"`},
 		"a value of personality":  {kit + "container:\n  widen: [ADDR_NO_RANDOMIZE]\n", "which gradus does not know"},
+		"perf twice":              {kit + "container:\n  widen: [perf, aslr, perf]\n", `widen names "perf" twice`},
+		"a capability of perf":    {kit + "container:\n  widen: [PERFMON]\n", "which gradus does not know"},
+		"tun beside perf alone":   {kit + "container:\n  widen: [perf, tun]\n", `"tun" without "namespaces"`},
 		"tun without namespaces":  {kit + "container:\n  widen: [tun]\n", `"tun" without "namespaces"`},
 		"a word, not a list":      {kit + "container:\n  widen: namespaces\n", "cannot unmarshal"},
 		"a name of another case":  {kit + "container:\n  widen: [Namespaces]\n", "which gradus does not know"},

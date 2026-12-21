@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -35,7 +36,8 @@ func TestTheProfileIsDockersAtTheCommitPinned(t *testing.T) {
 // widens its boundary by, in gradus's order: for namespaces one, which allows unshare, setns and
 // clone with no condition on their arguments or on the capabilities, clone3 and mount left as Docker
 // has them; for aslr one for each value of personality Docker's allows, with ADDR_NO_RANDOMIZE
-// added and nothing else. tun adds no rule: it is a device.
+// added and nothing else; for perf one that allows perf_event_open of a pid not under 0 with no
+// PERF_FLAG_PID_CGROUP, and two that refuse it otherwise by EACCES. tun adds no rule: it is a device.
 func TestTheProfileIsDockersAndTheRulesOfTheNames(t *testing.T) {
 	var docker map[string]any
 	if err := json.Unmarshal(dockerProfile, &docker); err != nil {
@@ -49,6 +51,14 @@ func TestTheProfileIsDockersAndTheRulesOfTheNames(t *testing.T) {
 			"args": []any{map[string]any{"index": float64(0), "value": value, "op": "SCMP_CMP_EQ"}},
 		})
 	}
+	masked := func(index, mask, value float64) any {
+		return map[string]any{"index": index, "value": mask, "valueTwo": value, "op": "SCMP_CMP_MASKED_EQ"}
+	}
+	perf := []map[string]any{
+		{"names": []any{"perf_event_open"}, "action": "SCMP_ACT_ALLOW", "args": []any{masked(1, 0x80000000, 0), masked(4, 4, 0)}},
+		{"names": []any{"perf_event_open"}, "action": "SCMP_ACT_ERRNO", "errnoRet": float64(13), "args": []any{masked(1, 0x80000000, 0x80000000)}},
+		{"names": []any{"perf_event_open"}, "action": "SCMP_ACT_ERRNO", "errnoRet": float64(13), "args": []any{masked(4, 4, 4)}},
+	}
 	for name, test := range map[string]struct {
 		widen []kits.Widening
 		rules []map[string]any
@@ -57,6 +67,8 @@ func TestTheProfileIsDockersAndTheRulesOfTheNames(t *testing.T) {
 		"namespaces and tun": {[]kits.Widening{kits.TUN, kits.Namespaces}, []map[string]any{namespaces}},
 		"aslr":               {[]kits.Widening{kits.ASLR}, aslr},
 		"all three":          {[]kits.Widening{kits.ASLR, kits.TUN, kits.Namespaces}, append([]map[string]any{namespaces}, aslr...)},
+		"perf":               {[]kits.Widening{kits.Perf}, perf},
+		"all four":           {[]kits.Widening{kits.Perf, kits.ASLR, kits.TUN, kits.Namespaces}, append(append([]map[string]any{namespaces}, aslr...), perf...)},
 	} {
 		profile, err := seccompProfile(kits.Container{Widen: test.widen})
 		if err != nil {
@@ -139,16 +151,97 @@ func TestTheProfilesFileIsWrittenAndRemoved(t *testing.T) {
 	}
 }
 
-// Which kits start with gradus's profile: those of namespaces or aslr, not tun alone, which the
+// Which kits start with gradus's profile: those of namespaces, aslr or perf, not tun alone, which the
 // strict reading refuses anyway, nor none.
 func TestWhichKitsHaveTheProfile(t *testing.T) {
-	for widen, want := range map[string]bool{"": false, "namespaces": true, "aslr": true, "tun": false, "namespaces tun": true} {
+	for widen, want := range map[string]bool{"": false, "namespaces": true, "aslr": true, "tun": false, "namespaces tun": true, "perf": true} {
 		var names []kits.Widening
 		for _, name := range strings.Fields(widen) {
 			names = append(names, kits.Widening(name))
 		}
 		if got := seccompProfiled(kits.Container{Widen: names}); got != want {
 			t.Errorf("widen %q: the profile %v, want %v", widen, got, want)
+		}
+	}
+}
+
+// What gradus's profile does with perf_event_open in a container of perf, read as the filter reads
+// it: the rules of the call, but Docker's own for CAP_PERFMON and CAP_SYS_ADMIN, which a container
+// of no capability has not, each matching when every condition of its holds. For each pid and flags
+// a caller may pass, the bits above the 32 of an int as the caller left them, exactly one action:
+// allowed for the caller, pid 0, and a process of the container, the flags of descriptors as they
+// come; refused by EACCES for every process of a CPU, pid -1, and of a cgroup.
+func TestPerfIsAllowedForAProcessAlone(t *testing.T) {
+	profile, err := seccompProfile(kits.Container{Widen: []kits.Widening{kits.Perf}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Syscalls []struct {
+			Names    []string
+			Action   string
+			ErrnoRet *uint64
+			Args     []struct {
+				Index           int
+				Value, ValueTwo uint64
+				Op              string
+			}
+			Includes struct{ Caps []string }
+		}
+	}
+	if err := json.Unmarshal(profile, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	action := func(pid, flags uint64) string {
+		args := [6]uint64{0x7ffd2000, pid, 0xffffffffffffffff, 0xffffffffffffffff, flags}
+		var actions []string
+		for _, rule := range parsed.Syscalls {
+			if !slices.Contains(rule.Names, "perf_event_open") || len(rule.Includes.Caps) > 0 {
+				continue
+			}
+			matches := true
+			for _, arg := range rule.Args {
+				if arg.Op != "SCMP_CMP_MASKED_EQ" {
+					t.Fatalf("a rule of perf_event_open compares by %s", arg.Op)
+				}
+				matches = matches && args[arg.Index]&arg.Value == arg.ValueTwo
+			}
+			if matches {
+				said := rule.Action
+				if rule.ErrnoRet != nil {
+					said += " " + strconv.FormatUint(*rule.ErrnoRet, 10)
+				}
+				actions = append(actions, said)
+			}
+		}
+		slices.Sort(actions)
+		if actions = slices.Compact(actions); len(actions) != 1 {
+			return strings.Join(actions, ", ")
+		}
+		return actions[0]
+	}
+	const (
+		allowed = "SCMP_ACT_ALLOW"
+		refused = "SCMP_ACT_ERRNO 13"
+	)
+	for _, test := range []struct {
+		pid, flags uint64
+		want       string
+	}{
+		{0, 0, allowed},
+		{0, 8, allowed}, // PERF_FLAG_FD_CLOEXEC, as perf opens its events
+		{4242, 8 | 2 | 1, allowed},
+		{0x7fffffff, 0, allowed},
+		{0xffffffff00000007, 0, allowed}, // a positive int, the bits above it left by the caller
+		{0xffffffffffffffff, 0, refused}, // -1 as a long
+		{0xffffffff, 8, refused},         // -1 as an int, the bits above it zero
+		{0xfffffffe, 0, refused},
+		{3, 4, refused}, // PERF_FLAG_PID_CGROUP, the pid a descriptor of a cgroup
+		{3, 4 | 8, refused},
+		{0xffffffffffffffff, 4, refused},
+	} {
+		if got := action(test.pid, test.flags); got != test.want {
+			t.Errorf("perf_event_open with the pid %#x and the flags %#x: %q, want %q", test.pid, test.flags, got, test.want)
 		}
 	}
 }

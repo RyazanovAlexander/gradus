@@ -23,7 +23,7 @@ import (
 //	    settings: /home/learner/data/User/settings.json
 //	  tmpfs: [/home/learner, /run/ide]
 //	  cache: /cache
-//	  widen: [namespaces, tun, aslr]
+//	  widen: [namespaces, tun, aslr, perf]
 type Container struct {
 	// Relay is a command of the image, its program first, whose standard input and output it joins
 	// to the kit's web interface: gradus runs it by `docker exec --interactive` for each connection
@@ -61,10 +61,15 @@ const (
 	// randomization of its own addresses, and its children's, as ThreadSanitizer, MemorySanitizer
 	// and gdb do.
 	ASLR Widening = "aslr"
+	// Perf: the container starts with gradus's profile of seccomp, which allows perf_event_open for a
+	// process the container sees, the caller or another, and refuses it, by the kernel's own answer, for
+	// every process of a CPU or of a cgroup, so that a program counts the hardware events of its own
+	// processes — cycles, instructions, misses of the cache — as perf stat and perf record do.
+	Perf Widening = "perf"
 )
 
 // Widenings are the names of the short list, in the order gradus says them.
-var Widenings = []Widening{Namespaces, TUN, ASLR}
+var Widenings = []Widening{Namespaces, TUN, ASLR, Perf}
 
 // Widens says whether the kit's container widens its boundary by the name.
 func (c Container) Widens(name Widening) bool {

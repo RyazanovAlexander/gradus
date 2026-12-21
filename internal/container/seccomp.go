@@ -57,16 +57,70 @@ func aslrRules() []any {
 	return rules
 }
 
+// The arguments of perf_event_open(attr, pid, cpu, group_fd, flags) the rules of perf read, and
+// what they compare, each by a mask: of pid, a pid_t, an int, the sign bit of its low 32 bits
+// alone, since a caller may leave the bits above them as it likes; of flags, an unsigned long, the
+// bit of PERF_FLAG_PID_CGROUP alone.
+const (
+	perfPID   = 1
+	perfFlags = 4
+	// signBit is the sign of an int: a pid under 0, -1, asks for every process of a CPU.
+	signBit = 0x80000000
+	// perfFlagPIDCgroup is PERF_FLAG_PID_CGROUP of linux/perf_event.h: the pid is the descriptor of
+	// a cgroup, and the event counts every process of it on a CPU.
+	perfFlagPIDCgroup = 0x4
+	// eacces is EACCES of Linux, the kernel's own answer to an event its perf_event_paranoid keeps
+	// from a process, by which perf and libpfm4 fall back as they do on such a machine; Docker's
+	// own refusal, EPERM, they read as a fault.
+	eacces = 13
+)
+
+// perfRules are the rules gradus's profile has over Docker's for a kit of perf: perf_event_open
+// allowed when its pid is not under 0 and its flags have no PERF_FLAG_PID_CGROUP — an event of the
+// caller, pid 0, or of a process the container's namespace of pids shows, on every CPU or on one,
+// as perf stat and perf record open them —, and refused by EACCES otherwise, for every process of
+// a CPU or of a cgroup, whatever the machine's perf_event_paranoid. What a process of the
+// container's may count of its own processes is the kernel's to say, by that setting: at 2,
+// events of the user's mode alone.
+func perfRules() []any {
+	comment := "gradus: a kit's container that widens its boundary by perf (gradus's DECISIONS.md, entry 44)"
+	masked := func(index int, mask, value uint64) map[string]any {
+		return map[string]any{"index": index, "value": mask, "valueTwo": value, "op": "SCMP_CMP_MASKED_EQ"}
+	}
+	return []any{
+		map[string]any{
+			"names":   []string{"perf_event_open"},
+			"action":  "SCMP_ACT_ALLOW",
+			"args":    []map[string]any{masked(perfPID, signBit, 0), masked(perfFlags, perfFlagPIDCgroup, 0)},
+			"comment": comment,
+		},
+		map[string]any{
+			"names":    []string{"perf_event_open"},
+			"action":   "SCMP_ACT_ERRNO",
+			"errnoRet": eacces,
+			"args":     []map[string]any{masked(perfPID, signBit, signBit)},
+			"comment":  comment,
+		},
+		map[string]any{
+			"names":    []string{"perf_event_open"},
+			"action":   "SCMP_ACT_ERRNO",
+			"errnoRet": eacces,
+			"args":     []map[string]any{masked(perfFlags, perfFlagPIDCgroup, perfFlagPIDCgroup)},
+			"comment":  comment,
+		},
+	}
+}
+
 // seccompProfiled says whether the kit's container starts with gradus's profile of seccomp: it
-// widens its boundary by a name the profile opens, namespaces or aslr.
+// widens its boundary by a name the profile opens, namespaces, aslr or perf.
 func seccompProfiled(c kits.Container) bool {
-	return c.Widens(kits.Namespaces) || c.Widens(kits.ASLR)
+	return c.Widens(kits.Namespaces) || c.Widens(kits.ASLR) || c.Widens(kits.Perf)
 }
 
 // seccompProfile is gradus's profile of seccomp for a kit's container that widens its boundary by
 // the names of c (entry 44): Docker's default, dockerProfile, with the rules of each name after its
-// own, namespacesRule for namespaces and aslrRules for aslr, in the order of kits.Widenings, every
-// other part as Docker has it.
+// own, namespacesRule for namespaces, aslrRules for aslr and perfRules for perf, in the order of
+// kits.Widenings, every other part as Docker has it.
 func seccompProfile(c kits.Container) ([]byte, error) {
 	var profile map[string]json.RawMessage
 	if err := json.Unmarshal(dockerProfile, &profile); err != nil {
@@ -83,6 +137,8 @@ func seccompProfile(c kits.Container) ([]byte, error) {
 			ours = append(ours, namespacesRule)
 		case kits.ASLR:
 			ours = append(ours, aslrRules()...)
+		case kits.Perf:
+			ours = append(ours, perfRules()...)
 		}
 	}
 	for _, rule := range ours {

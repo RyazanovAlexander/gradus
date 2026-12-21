@@ -118,6 +118,7 @@ export const en = {
             'Inside the container you can make networks of your own: interfaces, bridges, delays and losses, traffic capture, filter rules. The container still has no network to the outside.',
         tun: 'Inside your networks you can make TUN and TAP devices.',
         aslr: 'A program inside the container can turn off the randomization of its own addresses in memory, ASLR, as ThreadSanitizer, MemorySanitizer and the gdb debugger do.',
+        perf: 'A program inside the container can count the hardware events of the processes of the container — cycles, instructions, cache misses — as perf does. The counters of the whole machine and of the programs outside the container stay out of its reach.',
     },
     code: {
         showInIDE: 'Show in the IDE',
