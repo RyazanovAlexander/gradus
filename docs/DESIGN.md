@@ -684,7 +684,9 @@ Docker in Docker (entry 19, amended by entry 35): the container
 runs a Docker daemon of its own — Docker's static release and the buildx
 plugin, at pinned versions with their sums —, privileged, started by
 `.devcontainer/dockerd.sh` each time the container starts, with its images
-and containers in a volume of their own on `/var/lib/docker`; `vscode`
+and containers in a volume of their own on `/var/lib/docker`, which may be
+created beforehand as a bind on a folder of another disk, as
+`.devcontainer/devcontainer.json` says; `vscode`
 reaches it through the group `docker`. It is there to build and test the
 container of a course where gradus is developed. A privileged container with
 `sudo` is root on the host for whatever runs in it.
