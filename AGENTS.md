@@ -66,10 +66,10 @@ subject's part of the prompt, `teacher.yaml` lists what the model may run
 and the command of the example, `image/` holds the image of its container,
 wholly the kit's, its `Dockerfile` among it, and the description of its
 environment, and `example/` a lesson the command of the example passes,
-which the tests read from the repository's folder; twelve kits are built
-today, `kits/c/`, `kits/go/`, `kits/lean/`, `kits/linux/`, `kits/llm/`,
-`kits/math/`, `kits/python/`, `kits/rattle/`, `kits/rust/`, `kits/sql/`,
-`kits/system-design/` and `kits/typescript/`,
+which the tests read from the repository's folder; thirteen kits are built
+today, `kits/c/`, `kits/cpp/`, `kits/go/`, `kits/lean/`, `kits/linux/`,
+`kits/llm/`, `kits/math/`, `kits/python/`, `kits/rattle/`, `kits/rust/`,
+`kits/sql/`, `kits/system-design/` and `kits/typescript/`,
 and `internal/kittest` gives the tests a kit of their own, whose image has
 one program of its own and no shell. The model chooses a
 course's kit in `draft_goal`, from the list of the kits its prompt holds

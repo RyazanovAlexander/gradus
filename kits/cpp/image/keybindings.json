@@ -1,0 +1,15 @@
+[
+  {
+    "key": "ctrl+enter",
+    "command": "runCommands",
+    "args": {
+      "commands": [
+        "workbench.action.files.saveAll",
+        "workbench.action.terminal.focus",
+        { "command": "workbench.action.terminal.sendSequence", "args": { "text": "(cd '${fileDirname}' && cmake --workflow --preset=clang)\u000D" } },
+        "workbench.action.focusActiveEditorGroup"
+      ]
+    },
+    "when": "editorTextFocus && editorLangId == 'cpp'"
+  }
+]

@@ -498,8 +498,8 @@ The agent loop is the only place where the model runs.
   them at `/kits` and `/kits/{id}`, with the state of the kit's image from
   `/api/environment/{id}`. **Built today**: the package `kits` reads the
   folders of `kits/`, each by `kit.yaml`, `kit.svg`, `prompt.md` and
-  `teacher.yaml`, and the tests add a kit of their own; twelve kits, those
-  `kits/` holds, `kits/c/` the latest; the course's kit chosen in the
+  `teacher.yaml`, and the tests add a kit of their own; thirteen kits, those
+  `kits/` holds, `kits/cpp/` the latest; the course's kit chosen in the
   draft of the goal, from the list of the kits by their `tutor` in the
   prompt before the goal, its `prompt.md` and its commands the course's
   from the goal confirmed last, and a course whose goal names no kit told

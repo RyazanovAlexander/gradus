@@ -16,7 +16,7 @@
 # The steps that change least and download most come first, and the build arguments of the
 # learner's uid last, so that a new uid, or a step that failed, builds again from there with the
 # rest from BuildKit's cache. The steps up to gcc are those of the Go kit's image, word for word, and
-# those up to Valgrind are meant to be the C++ kit's too, so that BuildKit's cache and Docker's
+# those up to Valgrind are the C++ kit's too, word for word, so that BuildKit's cache and Docker's
 # layers serve the images alike: GCC, the longest step, is built once for both. No `# syntax=` line:
 # no frontend of BuildKit is pulled.
 # step: code-server 4.149.1
@@ -145,8 +145,9 @@ RUN set -eu; \
 # Clang, from LLVM's release on GitHub by version and sha256 for each architecture, of which the step
 # keeps the programs of a course of C and C++ in /opt/llvm, the rest of the release left out:
 # clang, clang++ and clang-cpp; clangd, the language server of the IDE; clang-tidy and
-# clang-format; llvm-symbolizer, which the sanitizers of both compilers call for the lines of a
-# report; llvm-cov and llvm-profdata, of coverage; and Clang's own headers and runtimes, the
+# clang-format; clang-scan-deps, by which CMake finds the modules a source of C++ imports, for the
+# C++ kit; llvm-symbolizer, which the sanitizers of both compilers call for the lines of a report;
+# llvm-cov and llvm-profdata, of coverage; and Clang's own headers and runtimes, the
 # sanitizers' among them. Each is static but for the C library, and each links into /usr/local/bin.
 # The .tar.zst archive, the smaller, read with a window of 2 GiB, as it was written.
 ARG TARGETARCH
@@ -170,11 +171,11 @@ RUN set -eu; \
     mkdir /opt/llvm; \
     zstd --long=31 -dc "$work/llvm.tar.zst" | tar -C /opt/llvm --strip-components=1 --no-same-owner -x \
         "$top/bin/clang-${major}" "$top/bin/clang" "$top/bin/clang++" "$top/bin/clang-cpp" \
-        "$top/bin/clangd" "$top/bin/clang-tidy" "$top/bin/clang-format" \
+        "$top/bin/clangd" "$top/bin/clang-tidy" "$top/bin/clang-format" "$top/bin/clang-scan-deps" \
         "$top/bin/llvm-symbolizer" "$top/bin/llvm-cov" "$top/bin/llvm-profdata" \
         "$top/lib/clang/${major}"; \
     rm -rf "$work"; \
-    for program in clang clang++ clang-cpp clangd clang-tidy clang-format llvm-symbolizer llvm-cov llvm-profdata; do \
+    for program in clang clang++ clang-cpp clangd clang-tidy clang-format clang-scan-deps llvm-symbolizer llvm-cov llvm-profdata; do \
         ln -s "/opt/llvm/bin/$program" "/usr/local/bin/$program"; \
     done; \
     chmod -R a+rX,go-w /opt/llvm; \

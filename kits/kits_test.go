@@ -472,7 +472,7 @@ func TestTheKitsOfTheRepositoryHaveThreeExamples(t *testing.T) {
 		}
 		for i, example := range kit.Examples {
 			for _, lang := range []string{language.English, language.Russian} {
-				words := `\b` + regexp.QuoteMeta(kit.Name) + `\b`
+				words := wordOf(kit.Name)
 				if own, found := named[kit.ID]; found {
 					words = own[lang]
 				}
@@ -480,6 +480,43 @@ func TestTheKitsOfTheRepositoryHaveThreeExamples(t *testing.T) {
 					t.Errorf("the request %d of %s in %s names neither %q nor %s: %q", i+1, kit.ID, lang, kit.Name, words, example.Request.In(lang))
 				}
 			}
+		}
+	}
+}
+
+// wordOf is the pattern of a name as a word of its own: after no letter or digit where it starts
+// with one, and followed by no letter, digit or plus where it ends with one, so that C is not the
+// C of C++; a name that ends in a sign, as the pluses of C++, ends where it ends.
+func wordOf(name string) string {
+	word := regexp.MustCompile(`^\w`)
+	pattern := regexp.QuoteMeta(name)
+	if word.MatchString(name) {
+		pattern = `\b` + pattern
+	}
+	if last := name[len(name)-1:]; word.MatchString(last) {
+		pattern += `(?:[^\w+]|$)`
+	}
+	return pattern
+}
+
+// A name is a word of its own in a request: C is not named by C++, nor Go by Golang, and C++ is
+// named before a sign as before a space.
+func TestWordOfBoundsANameAsAWord(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		named      bool
+	}{
+		{"C", "Learn C from scratch", true},
+		{"C", "Learn C.", true},
+		{"C", "Learn C++ from scratch", false},
+		{"Go", "Learn Golang", false},
+		{"Go", "algorithms", false},
+		{"C++", "Learn C++ from scratch", true},
+		{"C++", "Learn C++.", true},
+		{"C++", "Learn C from scratch", false},
+	} {
+		if got := regexp.MustCompile(wordOf(c.name)).MatchString(c.text); got != c.named {
+			t.Errorf("%q in %q: named %v, want %v", c.name, c.text, got, c.named)
 		}
 	}
 }

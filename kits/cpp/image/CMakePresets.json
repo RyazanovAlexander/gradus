@@ -1,0 +1,76 @@
+{
+  "version": 10,
+  "$comment": "The C++ kit's presets of a lesson, which a lesson's CMakePresets.json includes by this path: five builds of the lesson, each its configure, build, test and workflow presets of one name, each in /tmp/cpp-build/ under the lesson's path and the preset's name, out of the lesson's folder, so that the snapshot of a lesson holds its files, not its builds. clang is the lesson's first: Clang, with AddressSanitizer and UndefinedBehaviorSanitizer, which links the lesson's compile_commands.json to its own for clangd and clang-tidy; every preset removes the builds of the other lessons, by lesson.cmake. gcc is the same with GCC; clang-tsan and gcc-tsan build with ThreadSanitizer; valgrind builds with GCC and no sanitizer and runs each test under Valgrind's Memcheck. Each is C++26, Debug, with warnings as errors, and its tests run by CTest, their output shown when one fails, and a run that finds no test fails.",
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "/tmp/cpp-build${sourceDir}/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_STANDARD": "26",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "CMAKE_CXX_FLAGS": "-Wall -Wextra -Wpedantic $env{SANITIZE}",
+        "CMAKE_PROJECT_TOP_LEVEL_INCLUDES": "/usr/local/share/cpp-lesson/lesson.cmake"
+      }
+    },
+    {
+      "name": "asan",
+      "hidden": true,
+      "inherits": "base",
+      "environment": { "SANITIZE": "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" }
+    },
+    {
+      "name": "tsan",
+      "hidden": true,
+      "inherits": "base",
+      "environment": { "SANITIZE": "-fsanitize=thread" }
+    },
+    {
+      "name": "clang",
+      "inherits": "asan",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CPP_LESSON_LINK_COMMANDS": "ON"
+      }
+    },
+    { "name": "gcc", "inherits": "asan", "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" } },
+    { "name": "clang-tsan", "inherits": "tsan", "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" } },
+    { "name": "gcc-tsan", "inherits": "tsan", "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" } },
+    {
+      "name": "valgrind",
+      "inherits": "base",
+      "environment": { "SANITIZE": "" },
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_TEST_LAUNCHER": "valgrind;-q;--error-exitcode=1;--leak-check=full;--errors-for-leak-kinds=definite"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "clang", "configurePreset": "clang" },
+    { "name": "gcc", "configurePreset": "gcc" },
+    { "name": "clang-tsan", "configurePreset": "clang-tsan" },
+    { "name": "gcc-tsan", "configurePreset": "gcc-tsan" },
+    { "name": "valgrind", "configurePreset": "valgrind" }
+  ],
+  "testPresets": [
+    { "name": "test", "hidden": true, "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "clang", "inherits": "test", "configurePreset": "clang" },
+    { "name": "gcc", "inherits": "test", "configurePreset": "gcc" },
+    { "name": "clang-tsan", "inherits": "test", "configurePreset": "clang-tsan" },
+    { "name": "gcc-tsan", "inherits": "test", "configurePreset": "gcc-tsan" },
+    { "name": "valgrind", "inherits": "test", "configurePreset": "valgrind" }
+  ],
+  "workflowPresets": [
+    { "name": "clang", "steps": [ { "type": "configure", "name": "clang" }, { "type": "build", "name": "clang" }, { "type": "test", "name": "clang" } ] },
+    { "name": "gcc", "steps": [ { "type": "configure", "name": "gcc" }, { "type": "build", "name": "gcc" }, { "type": "test", "name": "gcc" } ] },
+    { "name": "clang-tsan", "steps": [ { "type": "configure", "name": "clang-tsan" }, { "type": "build", "name": "clang-tsan" }, { "type": "test", "name": "clang-tsan" } ] },
+    { "name": "gcc-tsan", "steps": [ { "type": "configure", "name": "gcc-tsan" }, { "type": "build", "name": "gcc-tsan" }, { "type": "test", "name": "gcc-tsan" } ] },
+    { "name": "valgrind", "steps": [ { "type": "configure", "name": "valgrind" }, { "type": "build", "name": "valgrind" }, { "type": "test", "name": "valgrind" } ] }
+  ]
+}

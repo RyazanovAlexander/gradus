@@ -6362,7 +6362,10 @@ from its sources in the image, and the first whose tool the boundary
 stops, ThreadSanitizer (below, "Decided in the task of the C kit").
 Amended on 2026-12-21 by entry 44, "Decided in the task of
 ThreadSanitizer": the C kit widens its boundary by `aslr`, and its
-ThreadSanitizer, MemorySanitizer and debuggers work.
+ThreadSanitizer, MemorySanitizer and debuggers work. Built on
+2026-12-21: the C++ kit, on the C kit's compilers and its steps word
+for word, a lesson built by CMake through presets of the kit's image
+(below, "Decided in the task of the C++ kit").
 
 **Decision.**
 
@@ -7487,7 +7490,9 @@ ThreadSanitizer, MemorySanitizer and debuggers work.
     6¾ minutes on 20 threads; and Clang 23.1.8 from LLVM's release on
     GitHub, of which the image keeps clang, clangd, clang-tidy,
     clang-format, llvm-symbolizer, llvm-cov and llvm-profdata, each
-    static, about 0.7 GB of the release's 12 GB. Rejected: **Clang
+    static, about 0.7 GB of the release's 12 GB — and, since the task of
+    the C++ kit, clang-scan-deps, which CMake needs for its modules (below,
+    "Decided in the task of the C++ kit"). Rejected: **Clang
     alone**, minutes of build and no GCC, the compiler most courses of C
     name; **GCC alone**, the IDE's clangd and clang-tidy are LLVM's
     anyway; **apt.llvm.org's packages**, which that archive does not keep
@@ -7569,6 +7574,120 @@ ThreadSanitizer, MemorySanitizer and debuggers work.
     tests with Docker 25 of their 30, the image of the kit the tests of
     gradus's code run in built among them — the kit fits, with 5 minutes
     to spare, not 16.
+
+  Decided in the task of the C++ kit, on 2026-12-21 — by the owner, the
+  standard, the library of tests, the step of Clang shared with the C
+  kit and the picture; the rest by the agent, by measure in the C kit's
+  image:
+  - **The courses are C++'s of C++26**, `-std=c++26`, with both
+    compilers of the C kit, GCC 16.2 and Clang 23.1.8, from the basics
+    to classes, RAII and ownership, move semantics, templates and
+    concepts, ranges, modules and `import std;`, coroutines, threads and
+    atomics. Its category is «Programming languages». What each compiler
+    builds, measured: both, pack indexing, `#embed`, packs of structured
+    bindings, `std::inplace_vector`, `<generator>`, `std::flat_map`,
+    `std::mdspan`, `std::views::concat`, and `<stacktrace>` and
+    `<debugging>`, which link libstdc++'s `stdc++exp`; GCC alone,
+    reflection by `-freflection`, contracts by `-fcontracts`, exceptions
+    in constant evaluation and `<simd>`, which libstdc++ gives GCC alone —
+    Clang's `-freflection` is in its help and does nothing; neither,
+    `std::execution`, the senders, `<hive>` and `<linalg>`. The kit's
+    `prompt.md` and `tutor` say so as facts. Rejected: **C++23 by
+    default**, with C++26 by a flag, when most of C++26 the courses
+    reach builds with both.
+  - **One library of C++, GCC's libstdc++ 16, for both compilers**:
+    Clang with no setting takes Debian's GCC 14, whose libstdc++ has no
+    C++26, so a file of Clang's settings beside its programs,
+    `clang++.cfg` and `clang.cfg`, points it to GCC 16 by
+    `--gcc-install-dir`, which clangd, clang-tidy and clang-scan-deps
+    read too. `import std;` builds with both from libstdc++'s module,
+    and one GoogleTest, built by GCC, links with either. Rejected:
+    **LLVM's libc++**, which the release holds: it has no `<generator>`,
+    `<stacktrace>`, `<inplace_vector>`, `<simd>` or `<meta>`, and would
+    double the libraries a lesson may link against.
+  - **The step of Clang is the C kit's, with clang-scan-deps** (the
+    owner's): CMake builds modules by Clang only with it, so the C kit's
+    step keeps it too, about 70 MB, and the steps of both images up to
+    Valgrind stay the same word for word, built once for both. Rejected:
+    **a step of Clang of the C++ kit's own**, which would download
+    LLVM's 1.2 GB again and build gdb and Valgrind again.
+  - **A lesson is a folder with a `CMakeLists.txt` and a
+    `CMakePresets.json`**, built by CMake 4.5.2, whose `import std;`
+    needs no experimental flag, and Ninja 1.13.2, both from their
+    releases on GitHub, Ninja unpacked by CMake, as the base has no
+    unzip. The kit's presets, five, lie in the image, and a lesson's
+    presets include them by their path, so that a lesson is a line of
+    presets, not seventy: `clang` and `gcc`, with AddressSanitizer and
+    UndefinedBehaviorSanitizer, `clang-tsan` and `gcc-tsan`, with
+    ThreadSanitizer, and `valgrind`, GCC with no sanitizer, which runs
+    each test under Memcheck by CMake's test launcher, each C++26,
+    Debug, warnings as errors, each a configure, build, test and
+    workflow preset of one name. The kit's script of the check,
+    `cmake -P` of it in a lesson's folder, runs the workflows of the
+    first four: it is the example's command, as a workflow of CMake has
+    one configure preset and so one compiler. Measured: the example
+    passes the four in 20 seconds on 4 threads.
+  - **A lesson's builds lie out of its folder**, in `/tmp/cpp-build/`
+    under the lesson's path and the preset's name, as the Rust kit's
+    `target/` lies in `/tmp`: measured on the model, a lesson whose
+    `build/` lay in its folder handed in 245 KB of the build's files
+    with «Проверить», near all the snapshot holds, and the call took
+    180 thousand tokens more. clangd and clang-tidy find a lesson's
+    commands by the folders above its files, so the preset `clang`
+    links the lesson's `compile_commands.json` to its build's, by a
+    file of the kit CMake includes at the lesson's `project()`, and
+    clangd keeps no background index there. The same file, with every
+    preset, removes the builds of the other lessons: `/tmp` is a tmpfs
+    of 1 GiB, and a lesson's four builds of its check take 204 MB,
+    measured, so a course of many lessons on one open page would fill
+    it; the container's `/tmp` is emptied when it stops, and the next
+    workflow builds anew. A test preset that finds no test fails, so
+    that a lesson that registers none is not passed. Rejected: **`build/` in the lesson's folder**, which
+    clangd finds alone; **a lesson with presets of its own**, seventy
+    lines the tutor would write each time; **make over CMake**, as the
+    C kit's `Makefile`.
+  - **The tests are GoogleTest's** (the owner's), 1.18.0, BSD-3, with
+    gMock, from its release on GitHub, built by GCC into `/usr/local`
+    with its package of CMake, which a lesson finds by
+    `find_package(GTest)` and registers by `gtest_discover_tests`.
+    Rejected: **Catch2**, its expressions decomposed, rarer in the code
+    a learner meets; **doctest**, one header, slower to build each test.
+  - **The debuggers, the IDE and the boundary are the C kit's**:
+    CodeLLDB, whose configuration runs the program of the build of
+    `clang` named as the open file, and gdb in the terminal; clangd with
+    `--experimental-modules-support`, which sees a lesson's modules and
+    `import std;` by the link of `clang`: clangd finds the command of
+    libstdc++'s `std.cc` by the folders above it, not by a lesson's
+    link, so the image puts a `compile_commands.json` of `std.cc`
+    beside it, and the folder where clangd writes the module it builds
+    there is a tmpfs of the kit's `container`, the root being read-only;
+    measured, with no such file clangd fails to build `std`, and with
+    one it reports no error in the example; Ctrl+Enter in a C++ file runs
+    `cmake --workflow --preset=clang` of its folder; `widen: [aslr]`, so
+    that ThreadSanitizer runs. It finds a data race between threads of
+    `std::thread` and `std::jthread`, which start by `pthread_create`,
+    with both compilers, measured, and none where a mutex or atomics
+    order them. MemorySanitizer, which needs every library built with
+    it, does not serve: libstdc++ of the image is not.
+  - **The picture** (the owner's): two cells of memory in braces, an
+    object living as long as its scope, beside «C++», in a teal of its
+    own, #14978B, with no hexagon of the standard's logo; chosen from
+    five drawn in Claude Artifacts, among a smart pointer, a template's
+    `<T>`, pluses of cells and the word with «26». Its word has a width
+    of its own, `textLength`: the interface has no Inter, and the
+    fallback's wider pluses ran out of the picture.
+  - **Measured on 2026-12-21**: the image 4.18 GB on the disk, about
+    1.6 GB downloaded over the base's, most of it LLVM's release; 12¼
+    minutes to build with the base in Docker and no cache, on 20
+    threads, GCC 6¾ of them, and 75 seconds with the steps up to
+    Valgrind in BuildKit's cache from the C kit's image; its build
+    reaches snapshot.debian.org, sourceware.org, github.com,
+    release-assets.githubusercontent.com, open-vsx.org and
+    openvsx.eclipsecontent.org, as `just proxy` found them. On the
+    model, Claude Code 2.1.331 with `claude-opus-5-5`, a course of
+    ownership in C++: the tutor chose `cpp` in the goal, wrote a
+    lesson's presets as one line, and checked two of its tasks by
+    `cmake --workflow --preset=clang`, `executed`.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
