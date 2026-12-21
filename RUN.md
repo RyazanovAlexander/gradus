@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T126**, raised here by whoever
+was not done. The next free one: of a task — **T127**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -263,7 +263,8 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
 | [x] | T115 | Набор C | я + агент | да | T91, T104, T106 |
 | [x] | T125 | Ослабление границы для ThreadSanitizer | агент | да | T119, T115 |
 | [x] | T116 | Набор C++ | я + агент | да | T115, T125 |
-| [ ] | T114 | Набор по многопоточности на уровне железа | я + агент | да | T115, T116, T125 |
+| [ ] | T126 | Ослабление границы для аппаратных счётчиков | агент | да | T119, T116 |
+| [ ] | T114 | Набор по многопоточности на уровне железа | я + агент | да | T115, T116, T125, T126 |
 | [x] | T118 | Решение: набор ослабляет границу своего контейнера | агент, читаю я | да | — |
 | [x] | T124 | Пределы контейнера курса | агент | — | T118 |
 | [x] | T119 | Ослабленная граница контейнера набора | агент | да | T118, T124 |
@@ -377,8 +378,54 @@ DECISIONS.md: записи 9 (учитель — папка), 14 (список �
   2026-12-21, при T115: замер показал, что TSan и MSan в контейнере курса
   не запускаются. Набор C сделан без них, а T125 идёт перед T116 и T114:
   наборам C++ и железа гонки нужны ещё больше.
+- Ослабление границы для аппаратных счётчиков (T126) добавлено
+  владельцем 2026-12-21, при планировании T114: замер показал, что
+  `perf_event_open` в контейнере курса открывает одно правило seccomp, без
+  capability. Решение и код — своей задачей перед T114, как T125 перед
+  T116: набору нужна правка кода, а вместе с набором это больше одного
+  ревью.
 
 ## Задачи
+
+#### T126. Ослабление границы для аппаратных счётчиков
+
+**Цель.** `perf stat`, `perf record` и счётчики, которые программа
+ученика открывает вызовом `perf_event_open`, работают в контейнере курса
+набора, который это назовёт. Первый такой набор — набор по
+многопоточности на уровне железа (T114).
+
+**Почему.** Замер при планировании T114 (2026-12-21) в контейнере набора
+C++ с флагами gradus: профиль seccomp Docker пускает `perf_event_open`
+только с `CAP_PERFMON` или `CAP_SYS_ADMIN`, и вызов отказывает на всё.
+Одно правило сверх профиля, без capability, при `perf_event_paranoid` 2
+машины даёт процессу ученика аппаратные счётчики его же процессов в
+пространстве пользователя: `perf stat` показал false sharing — 49,7 млн
+промахов кэша против 14 тыс. Запись 44 («Not decided here») оставила это
+вопросом владельцу; владелец решил (2026-12-21): новое имя `perf`, своей
+задачей перед T114.
+
+**Сделать.**
+
+- Замер: что ещё открывает `perf_event_open` процессу ученика при
+  `perf_event_paranoid` 2 — точки трассировки, kprobe и uprobe, события
+  других процессов контейнера, `perf_event_open` по cpu, `-a`, — и чем
+  это ослабляет границу; что видно при 3 и выше и в Docker Desktop;
+  условия правила (флаги, `pid`, `cpu`), если без них открывается
+  лишнее.
+- Решение — поправка записи 44: имя `perf` короткого списка gradus,
+  правило в профиле seccomp gradus; отклонённые варианты с причинами
+  (`CAP_PERFMON`, `seccomp=unconfined`, смена `perf_event_paranoid`
+  машины). Правило AGENTS.md о границе исполнения — по ней.
+- Код: имя в строгом чтении `kit.yaml`, правило в профиле, слова gradus
+  для ученика на двух языках — на странице набора и на карточке сборки, —
+  тест с Docker.
+
+**Как проверить.** `just check` зелёный; в контейнере с `widen: [perf]`
+процесс ученика открывает счётчик тактов своего процесса, а без имени —
+нет.
+
+**Разделы.** Записи 35, 41 и 44; T119 (профиль seccomp gradus), T125
+(имя `aslr`), T114 (замер при её планировании).
 
 #### T114. Набор по многопоточности на уровне железа
 
@@ -479,6 +526,76 @@ C++ (T115, T116):
 только владелец. Замеры на ноутбуке шумят, и вывод из одного замера может
 быть ложным. Если набору нужна правка кода, задача останавливается: правка
 становится своей задачей перед этой.
+
+**Решено владельцем (2026-12-21).** Аппаратные счётчики — через новое
+имя короткого списка `widen`, `perf`: правило `perf_event_open` в профиле
+seccomp gradus, без capability. Решение (поправка записи 44) и код — своя
+задача T126 перед этой; набор ставит `widen: [aslr, perf]`. Язык уроков —
+C++26 и C23, оба собирает CMake с Ninja, как у набора C++; основной —
+C++ (`std::atomic` с порядками памяти, `std::jthread`,
+`std::hardware_destructive_interference_size`), C — с `pthread` и
+`<stdatomic.h>`. Замер времени — Google Benchmark 1.10.0 (Apache-2.0) из
+релиза на GitHub. Категория — новая, «Архитектура компьютеров»
+(«Computer architecture»). Шаги образа до Valgrind — слово в слово как у
+наборов C и C++, поэтому набор `ci: false` с самого начала, по замеру
+T116 (запись 41). Сборки урока — вне его папки, в `/tmp`, как у C++ и
+Rust: иначе снимок «Проверить» несёт дерево сборки (запись 41, «Decided
+in the task of the C++ kit»).
+
+Картинка — вариант А, «Кэш-линия»: два ядра пишут в соседние ячейки
+одной кэш-линии из четырёх, рядом «CPU», золотой #C08A1E; выбран из пяти
+на странице в Claude Artifacts. Файл целиком:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="80" viewBox="0 0 232 80"><g fill="none" stroke="#C08A1E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="26" height="22" rx="3"/><rect x="56" y="6" width="26" height="22" rx="3"/><rect x="4" y="50" width="80" height="22" rx="3"/><path d="M24 50 V72 M44 50 V72 M64 50 V72"/><path d="M19 28 L34 46 M69 28 L54 46"/></g><rect x="27.5" y="53.5" width="13" height="15" rx="1" fill="#C08A1E"/><rect x="47.5" y="53.5" width="13" height="15" rx="1" fill="#C08A1E"/><text x="100" y="64" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#C08A1E" font-size="64" font-family="Inter, system-ui, sans-serif" font-weight="800">CPU</text></svg>
+```
+
+**Решено агентом при планировании (2026-12-21), по замеру.** Замер в
+контейнере набора C++ с флагами gradus (машина — AMD Ryzen AI 9 365, Zen
+5: 10 ядер, 20 потоков, два L3 — 16 и 8 МБ, один узел NUMA; ядро 7.2.15,
+`perf_event_paranoid` 2) и с профилем Docker, к которому добавлены
+правила `aslr` и одно правило `perf_event_open` без условий:
+
+- без правила `perf_event_open` отказывает на всё, программные события
+  тоже; с правилом `perf stat` (linux-perf 7.3.4 из trixie-backports
+  снапшота Debian) считает `cycles`, `instructions`, `cache-references`,
+  `cache-misses`, `branch-misses`, `L1-dcache-load-misses`,
+  `task-clock` своих процессов — только пространство пользователя (`:u`);
+  `perf record -e cycles:u` и `-g --user-callchains` пишут выборки,
+  `perf report` и `perf annotate` их читают;
+- false sharing: два потока, по 10⁸ `atomic_fetch_add` relaxed каждый,
+  на ядрах 0 и 2 — счётчики в одной кэш-линии: 1,47 с, 12,0 млрд тактов,
+  49,7 млн `cache-misses`; выровненные по 64 байтам: 0,57 с, 4,0 млрд
+  тактов, 14 тыс. промахов; инструкций одинаково, 400 млн;
+- ядро машины при `perf_event_paranoid` 2 не даёт: события ядра,
+  `perf stat -a`, `perf top`, `perf c2c` и `perf mem` (на AMD это IBS,
+  только по всей системе), `perf sched` и `perf trace` (tracefs не
+  смонтирован); программные `context-switches` и `cpu-migrations` с
+  `:u` всегда 0 — переключения даёт `/proc/self/status` и `getrusage`;
+- без правила работают: `lscpu` и `/sys/devices/system/cpu` (топология,
+  размеры кэшей, `coherency_line_size` 64), `lstopo` (hwloc), `taskset`
+  в пределах cpuset контейнера (все 20), `objdump -d` (`lock addq` у
+  `fetch_add`); `chrt -f` и `nice -n -5` отказывают — нет
+  `CAP_SYS_NICE`.
+
+Отсюда:
+
+- `perf` — из trixie-backports того же снапшота Debian (7.3.4), hwloc
+  (`lstopo`) — оттуда же; Google Benchmark — с libpfm4 Debian, чтобы его
+  `--benchmark_perf_counters` работал там, где граница пускает счётчики;
+- herd7 и litmus7 (diy, OCaml) не берём: свой тулчейн OCaml и opam ради
+  одного инструмента. Litmus-тесты — программы C++ на relaxed-атомиках;
+  store buffering проявляется на x86, message passing — только на arm64,
+  и `prompt.md` говорит это фактом;
+- архитектуру и топологию ученика тьютор узнаёт командами в контейнере:
+  `uname -m`, `lscpu`, `lstopo`, `/sys/devices/system/cpu`; на машине,
+  где ядро отказывает счётчикам (`perf_event_paranoid` 3 и выше, Docker
+  Desktop на Mac), `perf` говорит это сам, и урок идёт по времени и
+  `cachegrind`;
+- NUMA — по `lstopo` и в теории: на ноутбуке узел один;
+- шум: Google Benchmark с повторами (медиана, разброс), `perf stat -r`,
+  `taskset`; тест урока проверяет правильность, а не время, вердикт по
+  объяснению замера — `judged`.
 
 #### T117. Набор по изучению компьютерных сетей
 
