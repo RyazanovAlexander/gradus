@@ -7352,9 +7352,10 @@ own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
     cannot be: on their machine, from BuildKit's cache or for hours
     without it, the build waited for as long as the test's own limit, four
     hours for that run. Every kit at once is `GRADUS_KITS` naming them all.
-  - **CI's runner frees its disk** before a kit's build: the tools of the
-    runner no test uses go, some 30 GB, for a kit's image may take more
-    than the 20 GB it has free.
+  - **A runner's disk is enough**, measured on CI's first run of the
+    matrix, 2026-12-21: 145 GB, 85 of them free; the Lean kit, the largest
+    a runner builds, took 12 GB and its job 6 minutes, each of the nine
+    kits 3 to 6. Freeing the runner's tools, two minutes, was dropped.
 
   Rejected:
   - **Every kit's image on every change**, as before: see above. At a

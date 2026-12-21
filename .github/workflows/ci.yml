@@ -327,10 +327,9 @@ jobs:
   # A kit of `ci: false` in its kit.yaml Kits changed leaves out; should one come here, its test
   # skips it, as the runner sets CI to true. It runs once for each content of the kit's folder and of
   # gradus's files the job Course image runs for, so that a change of the code a kit's check rests on
-  # checks again the kits of the same change. The runner has some 20 GB of its disk free, and a
-  # kit's image may take more, with what its build leaves: the runner's tools no test uses go first —
-  # .NET, Android's SDK, Haskell, the cache of the tools of setup-* actions, which this workflow
-  # does not take, its Go its own.
+  # checks again the kits of the same change. Measured on 2026-12-21: the runner has 145 GB, 85 of
+  # them free, and the Lean kit, the largest a runner builds, took 12 GB of them in 6 minutes, the job
+  # whole; so its disk is not freed, which took two minutes.
   kit:
     name: Kit image (${{ matrix.kit }})
     needs: kits
@@ -352,13 +351,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/kit-built
           key: kit-${{ runner.os }}-${{ runner.arch }}-${{ matrix.kit }}-${{ hashFiles(format('kits/{0}/**', matrix.kit), 'internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
-
-      - name: Free the runner's disk
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache
-          df -h /
 
       - name: Go of the toolchain stage
         if: steps.built.outputs.cache-hit != 'true'
