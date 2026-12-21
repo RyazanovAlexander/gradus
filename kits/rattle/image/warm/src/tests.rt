@@ -1,0 +1,6 @@
+use super::larger;
+
+#[test]
+fn takes_the_larger() {
+    assert!(larger(3, 7) == 7);
+}

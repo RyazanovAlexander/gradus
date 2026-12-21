@@ -1,0 +1,22 @@
+{
+  "name": "antt",
+  "displayName": "AnTT",
+  "description": "The grammar of AnTT, from Rattle's repository, for the highlighting of .antt files.",
+  "publisher": "gradus",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.0.0" },
+  "contributes": {
+    "languages": [
+      {
+        "id": "antt",
+        "aliases": ["AnTT", "antt"],
+        "extensions": [".antt"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "antt", "scopeName": "source.antt", "path": "./syntaxes/antt.tmLanguage.json" }
+    ]
+  }
+}

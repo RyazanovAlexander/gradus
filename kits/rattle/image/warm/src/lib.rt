@@ -1,0 +1,13 @@
+//! The crate that the image builds once, so that a lesson finds Rattle's library proved, and its
+//! tests and programs linked, in the cache of Bazel. It is a lesson's crate as the prompt shows one:
+//! a function with a contract, proved by the default tactic, and a test.
+
+#[cfg(test)]
+mod tests;
+
+#[total]
+pub fn larger(x: u8, y: u8) -> u8
+    ensures { result ≥ x × result ≥ y }
+{
+    if x < y { y } else { x }
+}

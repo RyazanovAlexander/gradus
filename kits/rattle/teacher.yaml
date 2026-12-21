@@ -1,0 +1,30 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A lesson's folder is a module of Bazel, and
+# its paths are the targets of its package — `:lesson`, `:lesson.dev`, `:lesson_test` —, which are
+# paths of no folder, as gradus's check reads them, and `...`, every target of the package; a label
+# that starts with `//` is refused as a path out of the folder, and one of `@` passes the check, a
+# target of Rattle's own module, which the image built. `bazel build` builds a crate and proves it,
+# `bazel run` runs a program or rechecks a crate by its `.dev` target, and `bazel test` runs a
+# crate's tests; the image's bazel reads the image's bazelrc alone, none of the lesson's folder,
+# which gives every command Rattle's settings, no network and the caches of the volume, and no flag
+# here changes them. `rattle-doc` prints Rattle's and AnTT's own documents, of the image, by their
+# names and the words of a heading, and searches its libraries by a word. Each command runs in the
+# course's container, with its limit of time enforced inside it; the list bounds which program
+# runs, the container what that program reaches, and what Bazel runs in turn: the compiler, AnTT,
+# and the crate's programs and tests, as `go test` runs a package's tests.
+limit: 4m
+commands:
+  - run: [bazel, build]
+    flags: [--keep_going]
+    paths: true
+  - run: [bazel, run]
+    paths: true
+  - run: [bazel, test]
+    flags: [--test_output=]
+    paths: true
+  - run: [rattle-doc]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [bazel, test, ...]

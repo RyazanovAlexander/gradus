@@ -1,0 +1,13 @@
+use super::{find, small};
+
+#[test]
+fn keeps_the_small_ones() {
+    let kept = small(&[5, 1, 7, 2], 3);
+    assert!(kept.len() == 2);
+}
+
+#[test]
+fn finds_a_key_and_misses_another() {
+    assert!(find(&[4, 8, 15], 8) == Some(1));
+    assert!(find(&[4, 8, 15], 16).is_none());
+}

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Bazel in the course's container, with the output base of the course's own and only the image's
+# settings. It waits first for start.sh's copy of Bazel's caches into the volume, which holds the
+# lock of the volume while it copies, saying so, since the wait counts in the command's time.
+# The output base is the course's: the volume is one for every course of the kit, and Bazel's server
+# of another course's container, of another namespace, is one no client here can reach or stop; the
+# course is known by the folder on the machine that /workspace is mounted from. No bazelrc of the
+# lesson's folder or of the home is read, so that none changes the system's, the image's.
+set -eu
+if ! flock -n -s /cache/bazel.lock true; then
+    echo "bazel: waiting for the container's first start to copy Bazel's caches into the volume, a minute or so" >&2
+    flock -s /cache/bazel.lock true
+fi
+course="$(awk '$5 == "/workspace" { print $4; exit }' /proc/self/mountinfo | sha256sum | cut -c 1-16)"
+exec /opt/rattle-bazel/bazel --noworkspace_rc --nohome_rc --output_base="/cache/bazel/bases/${course}" "$@"

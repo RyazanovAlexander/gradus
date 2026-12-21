@@ -6329,7 +6329,11 @@ sha256 (below, "Decided in the task of the Lean kit"). Built on
 mathematics, a solution in Markdown with formulas, and whose tutor checks
 a computation by SymPy (below, "Decided in the task of the mathematics
 kit"); and the LLM kit, the first with models in its image, served
-from the container's start (below, "Decided in the task of the LLM kit").
+from the container's start (below, "Decided in the task of the LLM kit");
+and the Rattle kit, the first whose toolchain is built from its sources
+on the learner's machine, for hours, and runs on x86-64 alone, with
+its library proved in the image (below, "Decided in the task of the
+Rattle kit").
 Amended on 2026-12-20, by the owner, in the task of the examples of
 courses: `examples` of `kit.yaml` and the section of a kit's page that
 shows them, each opening the start screen with its request in the field
@@ -7198,6 +7202,98 @@ shows them, each opening the start screen with its request in the field
     language of the interface; the tiles of `/api/kits`, which show none,
     do not. The quotes around a request are the interface's, «…» in
     Russian and “…” in English, not the kit's.
+
+  Decided in the task of the Rattle kit, on 2026-12-20 — by the owner,
+  the build on the learner's machine, the IDE, the check of the kit by CI
+  and the picture; the rest by the agent, by measure:
+  - **The courses are Rattle's**, Anthropic's research language of
+    github.com/anthropics/rattle: Rust's syntax and ownership, linear
+    types, contracts — `requires`, `ensures`, totality — and invariants
+    written and proved in AnTT, its prover, down to x86-64 code. The
+    kit's `tutor` names the border: Rust without proofs is the Rust kit's,
+    mathematics in a prover the Lean kit's. Its category is «Programming
+    languages».
+  - **The toolchain is built from its sources on the learner's machine**,
+    as every image is: Rattle has no release, and its repository one
+    commit. Its archive by that commit and a sha256, from
+    codeload.github.com; the Rust nightly of AnTT's `rust-toolchain.toml`
+    by its date and a sha256 for the bootstrap alone, removed with its
+    stages; AnTT's crates by its `Cargo.lock`. `bootstrap.sh` runs whole,
+    as its authors run it: Cargo builds AnTT, AnTT a first compiler, and
+    the compiler itself four times, the last two equal byte for byte.
+    Measured on 2026-12-20, on 20 threads and 93 GB: 2 h 17 min — AnTT
+    11 min, the first compiler 1 h 31 min, the stages after it 35 min —,
+    the compiler's sha256 `f33002fb…`. The card of the build says so, and
+    the 32 GB of memory Rattle's README asks. Rejected: **an image of
+    gradus's own in a registry**, rejected above and still; **the stages
+    cut short**, a compiler its authors do not build; **`rattle build
+    --unproved`**, which proves nothing.
+  - **x86-64 with AVX2 alone**: Rattle runs nowhere else. The image's
+    first step after those it shares with the Go kit's stops the build,
+    saying why, on another architecture — an Apple Silicon Mac — or a
+    processor with no AVX2, before the hours. gradus does not hide the kit there: that would be a
+    field of `kit.yaml`, a change of the contract.
+  - **A lesson is a module of Bazel of its own**, of two lines of
+    `MODULE.bazel` that name the image's Rattle at its path, which the
+    prompt gives: the toolchain of Rust that Rattle's own module names
+    is no input of a lesson's actions, measured, and rules_rust's own
+    serves the analysis. Bazel 9.3.1, the version of Rattle's
+    `.bazelversion`, by its release and a sha256, not Bazelisk.
+  - **Rattle's library is proved in the image**: a crate of a lesson's
+    shape is built, tested and run once at the build, 6 minutes, into a
+    cache of Bazel's downloads, 1.4 GB, and a cache of its actions,
+    6.9 GB, in `/opt/rattle-bazel`. A lesson's first build then takes
+    some 30 seconds and a crate changed some 20, where the library's
+    proofs would take 5 minutes on 20 threads, past the limit of a
+    command. Bazel takes a hit only from a cache it can write — one
+    read-only re-ran every action, measured —, so `start.sh` copies both
+    into the volume of the caches at a container's first start for each
+    version of the image, into a folder of that version, in the
+    background, 8.4 GB in about 50 seconds, behind a lock of the volume
+    that the image's `bazel`, a script before Bazel, waits for, saying so;
+    a link then names that folder, and the folders of other versions go,
+    so that a container of the version before, still running, finds
+    caches under the same path. Bazel keeps the cache of actions to 16 GB
+    by its own collection. Bazel's modules come from a copy of their registry
+    in the image: the files a lock file in the image's folder pins by
+    sha256, read from bcr.bazel.build at the build, and the patches of
+    the modules fetched, by their sha256. Rejected: **Bazel's vendor
+    mode**, which writes into its folder; **caches read-only in the
+    image**; **the library proved at a lesson**, past the limit;
+    **Docker's copy of an image's folder into a new volume**, done once,
+    never for a new version.
+  - **One output base for every lesson of a course**, in the volume: a
+    lesson's crate reads the library's theorems, 1.7 GB, which an output
+    base of each lesson would hold again — 3.4 GB each, measured —; one
+    holds them once, 3.2 GB. A command in another lesson's folder
+    restarts Bazel's server, in seconds, and two at once run one after
+    the other. The volume is one for every course of the kit, and the
+    server of another course's container, of another namespace, is one
+    no client can reach or stop, so the image's `bazel` gives each course
+    its own, named after the folder on the machine `/workspace` is mounted
+    from; one unused for two weeks goes. It reads the image's bazelrc
+    alone, none of a lesson's folder, which could move the output base
+    into the workspace. Bazel downloads from the cache of actions only
+    what a command needs.
+  - **The tutor reads Rattle's documents by `rattle-doc`**, a script of
+    the image on the list of commands: Rattle is newer than what a model
+    was taught, and its documents, of the image, are out of `read_file`'s
+    reach. It prints a document, its headings or one section, each within
+    the 16 KB of a command's output; the authors' pages for a model of
+    Rattle and of AnTT among them; and the search for a lemma and for a
+    function's contract those pages make by `grep`.
+  - **The IDE highlights, with no language server**: `.rt` as Rust, by
+    code-server's own grammar; `.antt` by AnTT's grammar of the commit,
+    an extension the image writes from it. Rattle has no language server,
+    and AnTT's `antt-lsp` no client of code-server. Rejected: **a client
+    of `antt-lsp` of gradus's own**.
+  - **The image is about 14.5 GB**, with about 12 GB more in the volume
+    — the caches and the output base —, and its build downloads about
+    1.5 GB: Docker Hub's base, snapshot.debian.org's gcc, codeload and
+    static.rust-lang.org, crates.io's index and crates, Bazel and its
+    modules from github.com and bcr.bazel.build, as `just proxy` found
+    them. CI's runner builds no such image in its limit of time and
+    memory; how CI checks a kit is a task of the plan.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
