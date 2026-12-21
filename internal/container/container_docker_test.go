@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,6 +26,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
@@ -53,7 +53,9 @@ func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders
 }
 
 // build builds the image of the builder b unless it is built, from BuildKit's cache if it has it,
-// and waits for the build.
+// and waits for the build: until a minute before the test's own deadline, go test's -timeout, so
+// that the image of a kit that builds for hours, `ci: false`, is waited for as long as `just
+// ci-image` gives it; 20 minutes with no deadline.
 func build(t *testing.T, ctx context.Context, b *image.Builder) {
 	t.Helper()
 	if b.State(ctx).State == image.Built {
@@ -64,7 +66,11 @@ func build(t *testing.T, ctx context.Context, b *image.Builder) {
 	}
 	changed, stop := b.Watch()
 	defer stop()
-	deadline := time.After(20 * time.Minute)
+	wait := 20 * time.Minute
+	if end, ok := t.Deadline(); ok {
+		wait = max(time.Until(end)-time.Minute, time.Minute)
+	}
+	deadline := time.After(wait)
 	for {
 		switch state := b.State(ctx); state.State {
 		case image.Built:
@@ -76,7 +82,7 @@ func build(t *testing.T, ctx context.Context, b *image.Builder) {
 		select {
 		case <-changed:
 		case <-deadline:
-			t.Fatal("the build did not end in 20 minutes")
+			t.Fatalf("the build did not end in %v", wait.Round(time.Minute))
 		}
 	}
 }
@@ -651,17 +657,15 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 	}
 }
 
-// goKit is the kit the tests run in: the first of the binary whose commands run go test, which the
-// tests run, and whose image runs code-server, which the bridge and the show of a file reach.
+// goKit is the kit the tests run in, kittest.Reference: the first of the binary whose commands run
+// go test, which the tests run, and whose image runs code-server, which the bridge and the show of a
+// file reach. A test of it is skipped where the tests with Docker do not check it: on CI's job of
+// another kit (kittest.Variable).
 func goKit(t *testing.T) kits.Kit {
 	t.Helper()
-	at := slices.IndexFunc(kits.Builtin, func(kit kits.Kit) bool {
-		return kit.Commands.Allow([]string{"go", "test", "-race", "."}) == nil
-	})
-	if at < 0 {
-		t.Fatal("no kit of the binary runs go test")
-	}
-	return kits.Builtin[at]
+	kit := kittest.Reference(t)
+	kittest.SkipUnlessChosen(t, kit)
+	return kit
 }
 
 // chooseKit confirms in the course's journal a goal that names the kit the tests run in (goKit): a

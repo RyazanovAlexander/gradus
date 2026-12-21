@@ -76,8 +76,11 @@ course's kit in `draft_goal`, from the list of the kits its prompt holds
 before the goal, and the course takes the prompt, the commands and the
 image of the kit of the goal confirmed last; a course whose goal names no
 kit is told so, and has no `run`, no container and no IDE until it has
-one. A test with Docker builds the image of every kit, starts its
-container and passes its example there.
+one. A test with Docker builds the image of a kit, starts its container
+and passes its example there: on a change of gradus's code, of the kit of
+the tests and of the one its tests run in; on a change of a kit's folder,
+of that kit, on a runner of CI of its own; a kit whose `kit.yaml` says
+`ci: false` is checked by `just check` alone.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the

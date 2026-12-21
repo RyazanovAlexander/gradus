@@ -22,10 +22,11 @@ import (
 // tutor is told of it before the goal, so that it can choose it, a few sentences in English; its
 // examples of courses, for its page; and, optional, the hosts the build of its image reaches and
 // the facts of its build, for the card of a build, the names in English of the steps its Dockerfile
-// names in Russian, and what gradus needs to run its image, its container (container.go). Beside
-// it, in the kit's folder: the picture of its tile, kit.svg; its part of the teacher's prompt,
-// prompt.md; what the model may run, teacher.yaml; the folder of its image, with the description of
-// its environment; and, in the repository's folder alone, not in the binary, its example.
+// names in Russian, what gradus needs to run its image, its container (container.go), and whether
+// CI's stock runner builds its image (OnCI). Beside it, in the kit's folder: the picture of its
+// tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may run, teacher.yaml;
+// the folder of its image, with the description of its environment; and, in the repository's
+// folder alone, not in the binary, its example.
 type Kit struct {
 	ID          string            `yaml:"id"`
 	Name        string            `yaml:"name"`
@@ -38,11 +39,15 @@ type Kit struct {
 	Steps       map[string]string `yaml:"steps"`
 	Build       Build             `yaml:"build"`
 	Container   Container         `yaml:"container"`
-	Picture     []byte            `yaml:"-"`
-	Prompt      string            `yaml:"-"`
-	Commands    List              `yaml:"-"`
-	Environment Environment       `yaml:"-"`
-	Image       Image             `yaml:"-"`
+	// CI is `ci` of kit.yaml, false for a kit whose image no stock runner of CI builds, which its
+	// author checks by `just check` alone; absent, true. gradus does nothing with it: the tests with
+	// Docker read it, by OnCI.
+	CI          *bool       `yaml:"ci"`
+	Picture     []byte      `yaml:"-"`
+	Prompt      string      `yaml:"-"`
+	Commands    List        `yaml:"-"`
+	Environment Environment `yaml:"-"`
+	Image       Image       `yaml:"-"`
 	// Example are the files of the kit's example/, a lesson, which Commands.Example passes; nil
 	// for a kit of the binary, which embeds no example.
 	Example fs.FS `yaml:"-"`
@@ -346,4 +351,12 @@ func line(text string) string {
 		return ""
 	}
 	return strings.TrimSpace(text)
+}
+
+// OnCI reports whether CI's stock runner builds the kit's image and passes its example
+// (DECISIONS.md, entry 41): true but for a kit whose kit.yaml says `ci: false`, an image built in
+// more time or memory than the runner has, which its author checks by `just check` on a machine
+// that has them.
+func (kit Kit) OnCI() bool {
+	return kit.CI == nil || *kit.CI
 }

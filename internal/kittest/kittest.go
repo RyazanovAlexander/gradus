@@ -7,6 +7,7 @@ package kittest
 import (
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -94,4 +95,76 @@ func moduleRoot() (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// Variable is the variable of the environment that names the kits the tests with Docker check
+// (DECISIONS.md, entry 41): their ids, separated by spaces. Unset, they check the code of gradus:
+// the kit of the tests and the kit the tests of gradus's code run in (Reference). Set, the kit of
+// the tests and those it names, the reference among them only if it is named: CI sets it to the one
+// kit whose folder a change touched, and `just check` to each whose folder differs from main's.
+const Variable = "GRADUS_KITS"
+
+// Reference is the kit of the binary the tests of gradus's code run in: the first whose commands
+// run go test, which those tests run, and whose image runs code-server, which the bridge and the
+// show of a file reach. It is chosen by what it runs, not by its name, which nothing of gradus
+// names (DECISIONS.md, entry 41).
+func Reference(t testing.TB) kits.Kit {
+	t.Helper()
+	at := slices.IndexFunc(kits.Builtin, func(kit kits.Kit) bool {
+		return kit.Commands.Allow([]string{"go", "test", "-race", "."}) == nil
+	})
+	if at < 0 {
+		t.Fatal("no kit of the binary runs go test")
+	}
+	return kits.Builtin[at]
+}
+
+// Chosen reports whether the tests with Docker check the kit: the kit of the tests always; with
+// Variable unset, the reference; set, each kit it names. A name in it of no kit fails the test, so
+// that a kit misspelt is not passed unchecked.
+func Chosen(t testing.TB, kit kits.Kit) bool {
+	t.Helper()
+	named, set := os.LookupEnv(Variable)
+	chosen, err := choose(kit.ID, named, set, Reference(t).ID, kits.IDs(Kits(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return chosen
+}
+
+// choose is Chosen of the kit of the id, by the value of Variable, named, if it is set, the id of the
+// reference and the ids of every kit.
+func choose(id, named string, set bool, reference string, ids []string) (bool, error) {
+	if id == ID {
+		return true, nil
+	}
+	if !set {
+		return id == reference, nil
+	}
+	for _, name := range strings.Fields(named) {
+		if !slices.Contains(ids, name) {
+			return false, fmt.Errorf("%s names %q, which is no kit: the kits are %v", Variable, name, ids)
+		}
+	}
+	return slices.Contains(strings.Fields(named), id), nil
+}
+
+// SkipOffCI skips the test of a kit whose image CI's stock runner does not build, `ci: false` of
+// its kit.yaml, when it runs on CI, whose runner sets CI to true: its author checks it by `just
+// check`, on a machine of the time and the memory its build takes.
+func SkipOffCI(t *testing.T, kit kits.Kit) {
+	t.Helper()
+	if os.Getenv("CI") == "true" && !kit.OnCI() {
+		t.Skipf("the image of %s is not built on CI's runner (ci: false of its kit.yaml): its author checks it by just check", kit.ID)
+	}
+}
+
+// SkipUnlessChosen skips the test of a kit the tests with Docker do not check here: one not Chosen,
+// or one SkipOffCI skips.
+func SkipUnlessChosen(t *testing.T, kit kits.Kit) {
+	t.Helper()
+	if !Chosen(t, kit) {
+		t.Skipf("%s does not choose %s here: its image is not checked", Variable, kit.ID)
+	}
+	SkipOffCI(t, kit)
 }

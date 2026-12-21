@@ -9,7 +9,7 @@
 # what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
 # draft of the goal; and examples, one to three courses the kit serves, for its page: each its
 # title, its level and the request a course may start from, one line each, and its topics, one or
-# more, each word in both languages — words for the learner, of which the tutor is told none. Four
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
 # optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
 # card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
 # `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
@@ -19,8 +19,10 @@
 # run the image: the relay to its web interface, a command of the image whose standard input and
 # output gradus joins to it, and, for code-server, the path of its user's settings.json, which
 # gradus writes in the theme of the interface; the paths the container writes besides /workspace and
-# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache. No version and
-# no list of commands: the versions are the image's, the commands teacher.yaml.
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
 id: system-design
 name: System Design
 purpose:

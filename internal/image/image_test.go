@@ -28,19 +28,13 @@ func abacus(t *testing.T) kits.Kit {
 	return kit
 }
 
-// goKit is the kit of the binary whose image the tests of the content of an image check: the
-// first whose list runs go test, as the tests of the course's container choose it. The image is the
-// kit's own (DECISIONS.md, entry 41), and these tests are of what this repository's kit of Go
-// holds, not of gradus's contract.
+// goKit is the kit of the binary whose image the tests of the content of an image check: the kit
+// the tests of gradus's code run in, kittest.Reference, the first whose list runs go test. The
+// image is the kit's own (DECISIONS.md, entry 41), and these tests are of what this repository's
+// kit of Go holds, not of gradus's contract.
 func goKit(t *testing.T) kits.Kit {
 	t.Helper()
-	at := slices.IndexFunc(kits.Builtin, func(kit kits.Kit) bool {
-		return kit.Commands.Allow([]string{"go", "test", "-race", "."}) == nil
-	})
-	if at < 0 {
-		t.Fatal("no kit of the binary runs go test")
-	}
-	return kits.Builtin[at]
+	return kittest.Reference(t)
 }
 
 // file is the file of the kit's image at the path.

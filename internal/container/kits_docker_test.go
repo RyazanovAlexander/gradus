@@ -14,6 +14,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // TestEveryKitRunsItsExample proves that gradus knows a kit only by the contract of its folder
@@ -24,9 +25,19 @@ import (
 // and runs a command of the model. A kit of no command has its example's folder, which shows what a
 // task of it looks like, and no command of the example: its image built and its container started,
 // the folder in its workspace, are its check.
+//
+// It checks the kits kittest.Chosen chooses: with kittest.Variable unset, the kit of the tests and
+// the kit the tests of gradus's code run in, the check of gradus's code; set, the kit of the tests
+// and the kits it names, whose folders a change touched. On CI, a kit of `ci: false` is skipped.
 func TestEveryKitRunsItsExample(t *testing.T) {
 	uid, gid := os.Getuid(), os.Getgid()
-	all := kittest.Examples(t)
+	var all []kits.Kit
+	for _, kit := range kittest.Examples(t) {
+		if kittest.Chosen(t, kit) {
+			all = append(all, kit)
+		}
+	}
+	t.Logf("the kits checked: %v", kits.IDs(all))
 	ctx, cancel := context.WithCancel(context.Background())
 	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, all)
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images})
@@ -40,6 +51,7 @@ func TestEveryKitRunsItsExample(t *testing.T) {
 	})
 	for _, kit := range all {
 		t.Run(kit.ID, func(t *testing.T) {
+			kittest.SkipOffCI(t, kit)
 			build(t, ctx, images.Of(kit.ID))
 			id := "example-" + kit.ID
 			name := container.Name(uid, id)

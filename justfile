@@ -367,20 +367,24 @@ ci-web-mockup:
 
 # The images of the kits (DECISIONS.md, entries 35 and 41), built from kits/<id>/image/ by gradus's
 # own Builder through the Docker of this machine — in the dev container its own, Docker in Docker
-# —: the kit of the tests', its one program and a file on scratch, with no shell in it; and that of
-# the kit the tests of a course run in, the first whose list runs go test, and a container of it run
-# as a course's is: gcc and the race detector, no Copilot, no set-uid program, the learner's uid;
-# and the container of a course behind gradus's own server, as gradus starts it: the bridge of /ide/
-# and its checks of Host and Origin, the boundary inside, the model's commands run in it through
-# gradus's API — the list, go test -race, the learner's files, no network, the limit of time inside
-# —, a crash, the grace and the stop; and every kit of kits/ and the kit of the tests, each image
-# built, a course's container of it started and the kit's example passing its command there, which
-# names no kit here. BuildKit keeps its cache, so a build here after the first takes seconds; the
-# first pulls each base and downloads everything, a minute or two for the Go kit, and more with each
-# kit. The tests have the build tag docker, which ci-test leaves out. Without a Docker that answers
-# they cannot run, and the recipe fails, saying so, rather than passing with nothing built. One
-# package at a time: the test of the image removes the image and builds it again, which the
-# container's would be run from.
+# —, in two runs. First the check of gradus's code, on the kit of the tests and the kit the tests of
+# its code run in, the first whose list runs go test, chosen by what it runs: the kit of the tests',
+# its one program and a file on scratch, with no shell in it; a container of the other run as a
+# course's is: gcc and the race detector, no Copilot, no set-uid program, the learner's uid; and the
+# container of a course behind gradus's own server, as gradus starts it: the bridge of /ide/ and its
+# checks of Host and Origin, the boundary inside, the model's commands run in it through gradus's API
+# — the list, go test -race, the learner's files, no network, the limit of time inside —, a crash,
+# the grace and the stop; and both kits' images built, a course's container of each started and the
+# kit's example passing its command there. Then the kits whose folder differs from that of main
+# where this branch left it, a file not yet added among them, by GRADUS_KITS: each image built, its
+# container started and its example passed, a kit of ci: false too, which CI does not build and its
+# author checks here. Neither run names a kit. BuildKit keeps its cache, so a build here after the
+# first takes seconds; the first pulls each base and downloads everything, a minute or two for the
+# Go kit, more for others, and hours for one of ci: false, for which the second run waits four.
+# The tests have the build tag docker, which ci-test leaves out. Without a Docker that answers they
+# cannot run, and the recipe fails, saying so, rather than passing with nothing built. One package
+# at a time: the test of the image removes the image and builds it again, which the container's
+# would be run from.
 # Build the images of the kits with Docker, check their containers behind gradus and their examples.
 ci-image:
     #!/usr/bin/env bash
@@ -390,4 +394,20 @@ ci-image:
         echo "ci-image: there is no Docker that answers here, and the image of a course's container is built and checked with it: run the checks in the dev container, which runs Docker of its own, or start Docker." >&2
         exit 1
     fi
+    if ! base="$(git merge-base origin/main HEAD 2> /dev/null || git merge-base main HEAD 2> /dev/null)"; then
+        echo "ci-image: neither origin/main nor main shares a commit with HEAD here, and the kits whose folder changed are found against main: git fetch origin main." >&2
+        exit 1
+    fi
+    changed=()
+    while IFS= read -r kit; do
+        [[ -f "kits/${kit}/kit.yaml" ]] && changed+=("$kit")
+    done < <({ git diff --name-only "$base" -- kits/; git ls-files --others --exclude-standard -- kits/; } |
+        sed -n 's|^kits/\([a-z][a-z0-9-]*\)/.*|\1|p' | sort -u)
+    unset GRADUS_KITS
     go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...
+    if [[ ${#changed[@]} -eq 0 ]]; then
+        echo "ci-image: no kit's folder differs from main's: the code is checked, and no other kit."
+        exit 0
+    fi
+    echo "ci-image: the kits whose folder differs from main's: ${changed[*]}"
+    GRADUS_KITS="${changed[*]}" go test -tags docker -count=1 -timeout 4h -run '^TestEveryKitRunsItsExample$' ./internal/container/

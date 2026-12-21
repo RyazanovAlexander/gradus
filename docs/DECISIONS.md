@@ -6338,6 +6338,11 @@ Amended on 2026-12-20, by the owner, in the task of the examples of
 courses: `examples` of `kit.yaml` and the section of a kit's page that
 shows them, each opening the start screen with its request in the field
 (below, "Decided in the task of the examples of courses").
+Amended on 2026-12-21, by the owner, in the task of the kits in CI: CI
+checks gradus's code on the kit of the tests and the kit its tests run
+in, and each other kit only when its folder changes, on a runner of its
+own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
+"Decided in the task of the kits in CI").
 
 **Decision.**
 
@@ -6472,6 +6477,10 @@ shows them, each opening the start screen with its request in the field
   - `examples` — required, one to three: examples of courses on the kit,
     each a request a course may start from, for the kit's page (below,
     "Decided in the task of the examples of courses").
+  - `ci` — optional, `false` alone meaningful: a kit whose image a stock
+    runner of CI does not build in its time and memory, which CI skips and
+    its author checks by `just check`. gradus does nothing with it (below,
+    "Decided in the task of the kits in CI").
 
   Decided by the owner in the planning of the task of the kit's image, on
   2026-12-16:
@@ -7293,13 +7302,85 @@ shows them, each opening the start screen with its request in the field
     static.rust-lang.org, crates.io's index and crates, Bazel and its
     modules from github.com and bcr.bazel.build, as `just proxy` found
     them. CI's runner builds no such image in its limit of time and
-    memory; how CI checks a kit is a task of the plan.
+    memory; CI does not build it (below, "Decided in the task of the kits
+    in CI").
+
+  Decided in the task of the kits in CI, on 2026-12-21 — by the owner,
+  the kits of gradus's code, the mark, what `just check` checks and the
+  matrix; the rest by the agent:
+  - **The test with Docker of every kit did two things at once**: it
+    proved this entry's contract — gradus knows a kit only by its folder
+    —, which the kit of the tests and one real kit prove, and it checked
+    each kit — its image builds, its example passes —, which is needed
+    only when that kit's folder changes. Built for every kit on every
+    change, its time and its disk grew with each kit, and a kit no stock
+    runner builds failed it always. The two are now apart.
+  - **gradus's code is checked on the kit of the tests and the reference**
+    (the owner's): the kit its tests with Docker already run in, the first
+    of the binary whose list runs `go test`, chosen by what it runs, not
+    by its name — `kittest.Reference`. The kit of the tests covers the
+    other end: no shell, no `timeout`, no web interface. CI's job Course
+    image runs once for each content of gradus's code and of the kit of
+    the tests, not of `kits/<id>/`.
+  - **A kit is checked when its folder changes** (the owner's): CI's job
+    Kits changed finds the folders `kits/<id>/` with a `kit.yaml` that a
+    change touched — against the base of a pull request, the commit before
+    a push, or, run by hand, where the branch left `main` —, and the job
+    Kit image checks each **on a runner of its own**, a matrix, with its
+    own disk and its own limit of time, once for each content of the
+    kit's folder and of gradus's code its check rests on. A kit reaches
+    `main` by a pull request, which checked it, so one that fails on `main`
+    all the same stays failed there until its folder changes again. Its tests build that kit's image and the kit of the
+    tests', start a course's container of each and pass their examples;
+    for the reference they run gradus's tests of it as well, and the
+    tests of another kit's image they skip. Neither job names a kit: the
+    variable `GRADUS_KITS` of the tests carries the ids they found.
+    Course image is not a check `main` requires, so a matrix that is
+    empty or skipped leaves no check waiting.
+  - **`ci: false` in `kit.yaml`** (the owner's) marks a kit whose image a
+    stock runner does not build in its time and memory — the Rattle kit,
+    2¼ hours and 32 GB. CI's job Kits changed leaves it out, with a
+    notice; and CI's runner sets `CI` to `true`, where the test of such a
+    kit is skipped, saying so, should it come; elsewhere it runs. gradus
+    reads the field strictly, as every field, and does nothing with it.
+  - **`just check` checks the code and the kits that changed** (the
+    owner's): its recipe `ci-image` runs the tests with Docker first with
+    `GRADUS_KITS` unset — the kit of the tests and the reference —, then
+    the test of every kit for the kits whose folder differs from that of
+    `main` where the branch left it, a file not yet added among them, a
+    kit of `ci: false` too. So the author of a kit is its check where CI
+    cannot be: on their machine, from BuildKit's cache or for hours
+    without it, the build waited for as long as the test's own limit, four
+    hours for that run. Every kit at once is `GRADUS_KITS` naming them all.
+  - **CI's runner frees its disk** before a kit's build: the tools of the
+    runner no test uses go, some 30 GB, for a kit's image may take more
+    than the 20 GB it has free.
+
+  Rejected:
+  - **Every kit's image on every change**, as before: see above. At a
+    hundred kits it is hours of runners for a change of one line of
+    gradus.
+  - **The kits one after another in one job**, an image removed after
+    each: one disk and one limit of time for every kit a change touched.
+  - **The reference kits named in `ci.yml` or the `justfile`**: this
+    entry has nothing of gradus name a kit. **A list of the kits CI does
+    not build, outside their folders**: the same.
+  - **The resources of a build as facts of `kit.yaml`**, its memory and
+    its hours, compared with the runner's: numbers to keep true for every
+    kit, for a choice of one bit.
+  - **A larger runner of GitHub's** for such a kit: paid, and not the
+    stock runner every other check runs on.
+  - **`just check` of every kit always**: on a branch of one kit it builds
+    every other, and a kit of `ci: false` with no cache takes hours.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
     the plan;
-  - a test with Docker builds the image of each kit, starts its container
-    and runs its example's command, in the dev container and in CI;
+  - a test with Docker builds the image of a kit, starts its container
+    and runs its example's command, in the dev container and in CI: for
+    the kit of the tests and the reference on a change of gradus's code,
+    for each other kit on a change of its folder (above, "Decided in the
+    task of the kits in CI");
   - the tests hold a kit of their own, from `testdata`, which goes the
     whole way: the registry, the API, the choice in the goal, the commands.
 

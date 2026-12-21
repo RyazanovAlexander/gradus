@@ -220,19 +220,74 @@ jobs:
           docker build --target devcontainer --tag gradus-devcontainer .devcontainer
           date --utc > "$RUNNER_TEMP/devcontainer-built"
 
-  # The images of the kits (DECISIONS.md, entries 35 and 41), built by gradus's own Builder with the
-  # runner's Docker, a container of the kit the tests of a course run in checked, the container of a
-  # course run behind gradus's own server, with its bridge, and the example of every kit passing in
-  # its container: `just ci-image`'s command, the tests of the build tag docker, which name no kit.
-  # The job Checks runs in the toolchain stage, which has no Docker. The builds pull each kit's base
-  # and download its toolchain — the Go kit's Go, gopls, the Go extension and Debian's gcc —, a few
-  # minutes, and more with each kit, so it runs once for each content of what the images are built
-  # from, of the packages that build them, run their containers and serve the bridge, and of this
-  # workflow: a build that passed leaves a mark in the cache under their hash, and a run that finds
-  # the mark builds nothing, as the job Dev container does. GitHub drops an entry unused for a week,
-  # so the images are also built again from time to time, which shows a download that has gone.
-  # The job has ten minutes more than the tests' own limit, 30, so that a test past it is named by go
-  # test, not cut off unnamed by the runner.
+  # The images of the kits (DECISIONS.md, entries 35 and 41) are checked in two ways, so that the
+  # cost of a run does not grow with the number of kits. The job Course image checks gradus's code
+  # on the kit of the tests and the kit the tests of its code run in; the job Kit image checks each
+  # kit whose folder a change touched, on a runner of its own. Neither names a kit: this job finds
+  # them by the folders the change touched, kits/<id>/ with its kit.yaml, against the base of a pull
+  # request, the commit before a push, or, run by hand, where the branch left main; the history whole,
+  # so that each is here. A kit deleted is not checked, nor one of `ci: false` in its kit.yaml, whose
+  # image a stock runner does not build in its time and memory: a notice names it, and its author
+  # checks it by `just check`; were the line written otherwise, its test skips it here all the same.
+  # A commit before that is not in the history, after a push that rewrote it, gives way to the one
+  # before HEAD. A kit reaches main by a pull request, which checked it: one that fails on main after
+  # all stays failed there until its folder changes again, as the run of its commit shows. More than
+  # 256 kits at once is more than a matrix holds, and the job Kit image then fails to start.
+  kits:
+    name: Kits changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kits: ${{ steps.changed.outputs.kits }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The kits whose folder changed
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+              pull_request) base="$PR_BASE" ;;
+              push) base="$BEFORE" ;;
+              *) base="$(git merge-base origin/main HEAD)" ;;
+          esac
+          if ! git cat-file -e "${base}^{commit}" 2> /dev/null; then
+              echo "::notice::the commit to compare with, '${base}', is not in the history: the kits are found against the commit before HEAD."
+              base="$(git rev-parse HEAD^)"
+          fi
+          kits=()
+          while IFS= read -r kit; do
+              [[ -f "kits/${kit}/kit.yaml" ]] || continue
+              if grep -Eq '^ci:[[:space:]]*false[[:space:]]*(#.*)?$' "kits/${kit}/kit.yaml"; then
+                  echo "::notice::the image of ${kit} is not built here: ci: false of its kit.yaml. Its author checks it by just check."
+                  continue
+              fi
+              kits+=("$kit")
+          done < <(git diff --name-only "$base" HEAD -- kits/ | sed -n 's|^kits/\([a-z][a-z0-9-]*\)/.*|\1|p' | sort -u)
+          json="$(printf '%s\n' "${kits[@]}" | jq -R . | jq -sc 'map(select(. != ""))')"
+          echo "the kits whose folder changed against ${base}: ${json}"
+          echo "kits=${json}" >> "$GITHUB_OUTPUT"
+
+  # gradus's code with the runner's Docker: the images built by gradus's own Builder, a container of
+  # the kit the tests of a course run in checked, the container of a course run behind gradus's own
+  # server, with its bridge, and the examples of the kit of the tests and of that kit passing in
+  # their containers: `just ci-image`'s first run, with GRADUS_KITS unset. The job Checks runs in the
+  # toolchain stage, which has no Docker. The builds pull each kit's base and download its toolchain
+  # — the Go kit's Go, gopls, the Go extension and Debian's gcc —, a few minutes, so it runs once for
+  # each content of the packages that build the images, run their containers and serve the bridge,
+  # of the kits' registry, of the kit of the tests, of the teacher's prompt and of this workflow: a
+  # build that passed leaves a mark in the cache under their hash, and a run that finds the mark
+  # builds nothing, as the job Dev container does. A kit's folder is not among them: the job Kit
+  # image checks it. GitHub drops an entry unused for a week, so the images are also built again
+  # from time to time, which shows a download that has gone. The job has ten minutes more than the
+  # tests' own limit, 30, so that a test past it is named by go test, not cut off unnamed by the
+  # runner.
   image:
     name: Course image
     runs-on: ubuntu-24.04
@@ -247,34 +302,15 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/image-built
-          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/**', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml') }}
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
 
-      # The Go the tests run with: go.dev's archive by the ARG GO_VERSION of
-      # .devcontainer/Dockerfile, checked against its ARG GO_SHA256_AMD64 — the runner is X64 —,
-      # as codeql.yml takes it. GOTOOLCHAIN=local: the build downloads no other Go.
       - name: Go of the toolchain stage
         if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          dockerfile=.devcontainer/Dockerfile
-          version="$(sed -n 's/^ARG GO_VERSION=//p' "$dockerfile")"
-          sum="$(sed -n 's/^ARG GO_SHA256_AMD64=//p' "$dockerfile")"
-          if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)+$ || ! "$sum" =~ ^[0-9a-f]{64}$ ]]; then
-              echo "::error::${dockerfile} must have ARG GO_VERSION=<version> and ARG GO_SHA256_AMD64=<sha256>, each once."
-              exit 1
-          fi
-          archive="$RUNNER_TEMP/go${version}.linux-amd64.tar.gz"
-          curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
-              -o "$archive" "https://go.dev/dl/go${version}.linux-amd64.tar.gz"
-          echo "${sum}  ${archive}" | sha256sum --check --strict
-          tar -C "$RUNNER_TEMP" -xzf "$archive"
-          rm -f -- "$archive"
-          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
-          echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
-          GOTOOLCHAIN=local "$RUNNER_TEMP/go/bin/go" version
+        uses: ./.github/actions/go
 
-      # The same command as `just ci-image`: just is not on the runner, and the recipe adds only the
-      # check that Docker answers, which the tests make too. The tests of the container serve
-      # gradus's API, whose package embeds the build of the interface, web/dist/, not in the
+      # The same command as `just ci-image`'s first run: just is not on the runner, and the recipe
+      # adds only the check that Docker answers, which the tests make too. The tests of the container
+      # serve gradus's API, whose package embeds the build of the interface, web/dist/, not in the
       # repository; they load no page of it, so an empty one stands in for it, as in codeql.yml.
       - name: Build and check the image
         if: steps.built.outputs.cache-hit != 'true'
@@ -283,6 +319,62 @@ jobs:
           printf '<!doctype html>\n' > web/dist/index.html
           go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...
           date --utc > "$RUNNER_TEMP/image-built"
+
+  # A kit whose folder changed, on a runner of its own, with its own disk and its own 30 minutes: the
+  # tests with Docker with GRADUS_KITS its id, so that they build its image and the kit of the
+  # tests', start a course's container of each and pass their examples there, and, for the kit the
+  # tests of gradus's code run in, run those tests too; the tests of another kit's image they skip.
+  # A kit of `ci: false` in its kit.yaml Kits changed leaves out; should one come here, its test
+  # skips it, as the runner sets CI to true. It runs once for each content of the kit's folder and of
+  # gradus's files the job Course image runs for, so that a change of the code a kit's check rests on
+  # checks again the kits of the same change. The runner has some 20 GB of its disk free, and a
+  # kit's image may take more, with what its build leaves: the runner's tools no test uses go first —
+  # .NET, Android's SDK, Haskell, the cache of the tools of setup-* actions, which this workflow
+  # does not take, its Go its own.
+  kit:
+    name: Kit image (${{ matrix.kit }})
+    needs: kits
+    if: needs.kits.outputs.kits != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: ${{ fromJSON(needs.kits.outputs.kits) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Mark of a check that passed
+        id: built
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kit-built
+          key: kit-${{ runner.os }}-${{ runner.arch }}-${{ matrix.kit }}-${{ hashFiles(format('kits/{0}/**', matrix.kit), 'internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
+
+      - name: Free the runner's disk
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache
+          df -h /
+
+      - name: Go of the toolchain stage
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: ./.github/actions/go
+
+      - name: Build and check the kit's image
+        if: steps.built.outputs.cache-hit != 'true'
+        env:
+          GRADUS_KITS: ${{ matrix.kit }}
+        run: |
+          mkdir -p web/dist
+          printf '<!doctype html>\n' > web/dist/index.html
+          go test -tags docker -count=1 -p 1 -timeout 30m ./internal/image/... ./internal/container/...
+          docker system df
+          df -h /
+          date --utc > "$RUNNER_TEMP/kit-built"
 
   # The coverage of the tests to Codecov, by OIDC, with no secret; codecov/patch, which Codecov
   # sets from the upload, holds 90 % of the changed lines (.github/codecov.yml). A job of its own:

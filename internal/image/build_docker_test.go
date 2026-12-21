@@ -81,6 +81,7 @@ func buildFor(t *testing.T, kit kits.Kit, uid, gid int) *Builder {
 func TestTheGoKitsImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 	uid, gid := os.Getuid(), os.Getgid()
 	kit := goKit(t)
+	kittest.SkipUnlessChosen(t, kit)
 	b := buildFor(t, kit, uid, gid)
 	labelled(t, b.Image(), kit.ID)
 
@@ -138,6 +139,7 @@ func TestTheGoKitsImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 }
 
 func TestTheImageTakesAnotherUid(t *testing.T) {
+	kittest.SkipUnlessChosen(t, goKit(t))
 	// 20 is macOS's group staff, and dialout in Debian.
 	b := buildFor(t, goKit(t), 1234, 20)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", b.Image()) })

@@ -265,3 +265,19 @@ func TestReadKitContainerAndBuild(t *testing.T) {
 		}
 	}
 }
+
+func TestReadKitCI(t *testing.T) {
+	const kit = "id: go\nname: Go\npurpose:\n  en: p\n  ru: п\ndescription:\n  en: d\n  ru: о\n" +
+		"categories:\n  - id: languages\n    name: {en: Languages, ru: Языки}\ntutor: t\n" + oneExample
+	for raw, want := range map[string]bool{kit: true, kit + "ci: true\n": true, kit + "ci: false\n": false} {
+		read, err := ReadKit([]byte(raw))
+		if err != nil || read.OnCI() != want {
+			t.Errorf("%q: on CI %v, %v; want %v", raw[len(kit):], read.OnCI(), err, want)
+		}
+	}
+	for name, raw := range map[string]string{"a word": kit + "ci: local\n", "a list": kit + "ci: [false]\n"} {
+		if _, err := ReadKit([]byte(raw)); err == nil || !strings.Contains(err.Error(), "cannot unmarshal") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
