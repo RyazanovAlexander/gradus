@@ -6367,6 +6367,10 @@ ThreadSanitizer, MemorySanitizer and debuggers work. Built on
 2026-12-21: the C++ kit, on the C kit's compilers and its steps word
 for word, a lesson built by CMake through presets of the kit's image
 (below, "Decided in the task of the C++ kit").
+Built on 2026-12-21: the kit of the hardware's concurrency, `cpu`, the
+first whose lessons measure, on the C++ kit's steps word for word, with
+perf, hwloc and Google Benchmark, widened by `aslr` and `perf` (below,
+"Decided in the task of the kit of the hardware's concurrency").
 
 **Decision.**
 
@@ -7699,6 +7703,119 @@ for word, a lesson built by CMake through presets of the kit's image
     the same run; so the kit is `ci: false` (by measure, as the owner
     asked), checked by `just check` (above, "Decided in the task of the
     C kit").
+
+  Decided in the task of the kit of the hardware's concurrency, on
+  2026-12-21 — by the owner, when the kit was planned, the languages, the
+  counters by `perf` in a task of their own before it, the library of
+  measures, the category and the picture; the rest by the agent, by
+  measure in the kit's image under its boundary:
+  - **The courses are concurrency under the languages**: the cores and
+    their caches, lines of the cache and their coherence by MESI, false
+    sharing, what an atomic operation costs, the memory models of x86-64
+    and of arm64, barriers and reorderings, and the scheduler of Linux. A
+    lesson is a hypothesis, a measure and an explanation; a test of the
+    lesson checks what a program computes, not its time, and the tutor
+    judges the explanation. C++26 is the main language and C23 the other,
+    with the C++ kit's compilers (the owner's); its category is a new
+    one, «Computer architecture», `architecture` (the owner's); its name
+    is CPU, as its picture writes it, its id `cpu`. Litmus tests are
+    programs of C++ on relaxed atomics. Rejected: **herd7 and litmus7**
+    of diy, a toolchain of OCaml and opam for one tool.
+  - **The image is the C++ kit's up to GoogleTest, word for word**, so
+    that BuildKit builds GCC once for the three, and adds, from the same
+    snapshot of Debian, perf 7.3.4 and hwloc 2.16.0 of trixie-backports,
+    by their exact versions alone, the archive's priority left as it is,
+    and libpfm4 of trixie; and Google Benchmark 1.10.0, Apache-2.0, from
+    its sources on GitHub, whose release has no file of its own, built by
+    GCC with libpfm4, so that a measure counts the hardware's events too
+    (the owner's). perf brings Debian's Python, which cg_annotate of
+    Valgrind needs too. Rejected: **trixie's perf**, of the kernel 6.12;
+    **hwloc with X**, Cairo and X11 for a tree the console draws.
+  - **A lesson is the C++ kit's, with presets of the kit's own**:
+    `clang`, `gcc`, `clang-tsan` and `gcc-tsan`, Debug, as the C++
+    kit's, and `release` and `clang-release`, RelWithDebInfo, `-O2 -g`
+    with the frame pointers kept, the builds a lesson measures, each of
+    C++26 and C23, in `/tmp/cpu-build/` (the owner's: out of the lesson's
+    folder, as the C++ kit's). Every preset links `build` in the
+    lesson's folder to the lesson's builds, so that a command names a
+    program by a path inside the folder it runs in,
+    `./build/release/name`, and a record of perf or of Cachegrind,
+    written as `build/name`, lies out of the lesson's files: the
+    snapshot of «Проверить» names a link and does not follow it. A `build` of
+    the lesson's own, as `cmake -B build` makes, is left as it is, and
+    the configure warns that it is not linked. The
+    check, `cmake -P` of the kit's script, runs `clang`, `clang-tsan`,
+    `gcc-tsan` and `release`. Rejected: **a program built by g++ in the
+    lesson's folder**, a binary the folder of the course keeps, which
+    links no library; **the C++ kit's preset of Memcheck**, not the
+    subject.
+  - **A program runs by a command that starts it**: `perf stat`, `perf
+    record`, `valgrind --tool=cachegrind` and `taskset -c`, its arguments
+    after its path, none of which starts with `-`, the list being read
+    so; a flag of Google Benchmark is given by a lesson's own `main`. A
+    runner starts what it is named, as the C kit's valgrind and make do;
+    the container bounds what it reaches. `lstopo-no-graphics -v` is not
+    on the list: it writes the machine's DMI — its vendor, its model and
+    its BIOS —, which would reach the model's provider with the output;
+    `lscpu` gives the processor's model, which a lesson reads.
+  - **The boundary widened by `aslr` and `perf`** (entry 44): ThreadSanitizer
+    and gdb, as in the C++ kit, and Google Benchmark, which starts a
+    measure with its addresses not randomized and warns where it cannot;
+    perf, Benchmark's counters and a lesson's own `perf_event_open`
+    count the user's mode of the container's own processes, as far as
+    the learner's kernel opens them.
+  - **clangd reads a source by its language**, C23 for C and C++26 for
+    C++, by a setting of clangd's own that the start copies into the
+    home, as a lesson may be of either; the C++ kit's fallback of
+    `-std=c++26` gave a file of C clang's error that C takes no such
+    standard.
+  - **The presets keep CMake's warning of variables a project does not
+    use quiet**, `warnings.unusedCli` false: every preset names the
+    compilers of C++ and of C, and a lesson of C++ alone, measured on the
+    model, read «Manually-specified variables were not used» in each
+    workflow.
+  - **Measured on 2026-12-21**, in the kit's container with gradus's
+    flags, on the machine of entry 44's measure — an AMD Ryzen AI 9 365,
+    Zen 5, 20 threads, two caches of the last level of 16 and 8 MB, one
+    node of NUMA, Linux 7.2.15, `perf_event_paranoid` 2: two threads
+    adding 10⁸ times each, relaxed, to two counters of one line took 11.2
+    billion cycles and 41 million `cache-misses` by `perf stat`, a line
+    apart 4.1 billion and 20 thousand, both pinned to CPU 0 4.0 billion;
+    Google Benchmark counted the same by `--benchmark_perf_counters=`,
+    the threads a measure starts among them, and, with no rule of `perf`,
+    said it failed to open the counter and measured time alone, as perf
+    said «No permission to enable cycles:u event»; Cachegrind counted 15
+    thousand misses of D1 for the line shared, its model being one
+    hierarchy for every thread; `perf record -g` alone failed, and with
+    `--user-callchains` sampled the stacks; `perf annotate` put the cost
+    of `lock addq` on the instruction after it. `objdump` named a
+    function with `-C` by its name and its parameters; on x86-64 both
+    compilers make a store of seq_cst `xchg`, a store of release and a
+    load of acquire `mov`, and a fence of seq_cst `lock or` on the
+    stack. GCC errs on `std::hardware_destructive_interference_size` in a
+    header, `-Winterference-size` with warnings as errors, so the
+    example aligns by a constant of its own; C23 with no extensions
+    declares `sched_getcpu` only after `_GNU_SOURCE`. The kit's
+    `prompt.md` says each as a fact. The example passes its check in 36
+    seconds on 20 threads. The image is 4.3 GB on the disk; 13 minutes to
+    build with the base in Docker and no cache, GCC 7 of them, and 94
+    seconds with the steps up to GoogleTest in BuildKit's cache from the
+    C++ kit's image; its build reaches snapshot.debian.org,
+    sourceware.org, github.com, release-assets.githubusercontent.com,
+    codeload.github.com, open-vsx.org and openvsx.eclipsecontent.org, as
+    `tools/hostlog` found them. On the model, Claude Code 2.1.331 with
+    `claude-opus-5-5`, a course on caches, MESI and false sharing: the
+    tutor chose `cpu` in the goal, opened a lesson of a first measure by
+    Google Benchmark with the kit's presets in one line, and checked its
+    first task by `cmake --workflow --preset=release`, the measure run by
+    `taskset -c 0` and its assembly read by `objdump`, `executed`. Not
+    measured: arm64, a kernel at 3 and above, Docker Desktop.
+  - **`ci: false` from the start**: its steps up to Valgrind are the C
+    and C++ kits', which no stock runner of CI builds in its time (above,
+    "Decided in the task of the C++ kit").
+  - **The picture** (the owner's): two cores writing to neighbouring
+    cells of one line of the cache of four, beside «CPU», in a gold of
+    its own, #C08A1E; chosen from five drawn in Claude Artifacts.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of
