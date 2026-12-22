@@ -767,6 +767,7 @@ the IDE's server are gone; the rejection of an editor in the page stands.
 **Amended by entry 35** (2026-12-09): the lesson's page holds code-server in
 an iframe, served under `/ide/` of gradus's own origin from the course's
 container, through `docker exec`; an editor in the page stays rejected.
+The iframe is of an origin of the course's own since entry 45.
 
 **Decided since by the owner, on 2026-12-13, by a remark on the lesson's
 chat.** The owner's remark: the chat of the lesson showed the tutor's
@@ -5590,10 +5591,15 @@ seccomp of gradus's, and a TUN device —, with no capability and
 still no network; and every course's container has a limit of 4,096
 processes and of three quarters of the memory Docker has, with no swap.
 
-**Amended by entry 45** (2026-12-22): `/ide/` is to be answered from an
-origin that is not that of gradus's pages and API, for every kit, since a
-kit of the learner's may join any program to it; the way a probe decides.
-Until that is built, it stays on gradus's own origin, as above. The image of
+**Amended by entry 45** (2026-12-22): `/ide/{id}/` is answered from an
+origin of the course's own, `http://<id>.localhost` on gradus's port, for
+every kit, since a kit of the learner's may join any program to it, and on
+gradus's own origin no more. So the browser must take `*.localhost` for this
+machine, as Safari does only from macOS 26. The `Origin` of a WebSocket is
+that of the course's IDE, a foreign `Host` of a request to `/ide/` is still
+421, and of the two headers above the first names both of gradus's origins
+and has a policy beside it that keeps the interface's requests to its own
+origin, while the second is gone; the frame has a sandbox. The image of
 the learner's own kit is built once they confirm its files, from the chat or
 the kit's page as well as from the lesson's.
 
@@ -6551,7 +6557,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     and its tag;
   - `container` — what gradus needs to run the image, each part optional:
     the web interface the learner works in, which the lesson frames under
-    `/ide/` of gradus's origin, as it frames code-server today, by the
+    `/ide/` — of gradus's origin at first, of one of the course's own
+    since entry 45 —, as it frames code-server today, by the
     kit's relay to it (below); the paths the container writes besides
     `/workspace` and `/tmp`, each a tmpfs of the learner's uid; the path of
     the volume of the cache; and whether the interface is code-server,
@@ -9200,7 +9207,9 @@ with the earlier version of a kit kept until the new one is built, and
 accepted it the same day. Built on 2026-12-22: the registry of the kits of
 the binary and the learner's own, package `kits`, whose own kits nothing
 takes yet — no goal names one, no page shows one, and none is built or run
-(below, "Settled in the task of the registry").
+(below, "Settled in the task of the registry") —; and the IDE of every kit
+on an origin of its course's own (below, "Settled in the task of the
+origin").
 
 **Decision.**
 
@@ -9401,23 +9410,20 @@ takes yet — no goal names one, no page shows one, and none is built or run
   kit until the tutor drafts a goal with another. Where Docker does not
   answer, the folder does not go in silence: the learner is told which
   images and which volume stay. A kit of the binary has no such menu.
-- **The IDE of every kit is of another origin than gradus's.** Today the
-  lesson frames `/ide/{id}/` of gradus's own origin, with no sandbox (entry
-  35). What answers there is whatever the kit's relay joins to: for an own
-  kit, any program, whose script in the learner's browser would call
-  gradus's API as the learner does — confirm a kit, change the settings,
-  write into a course —, past the container's boundary and past the
-  confirmation. So the interface of a kit, of the binary or own, is served
-  from an origin that is not that of gradus's pages and API: `/ide/` is
-  answered there alone, and nothing else is; gradus's pages alone may frame
-  it; a WebSocket is taken only from that origin. gradus still listens on
-  127.0.0.1 alone. How — a second port, or the names `127.0.0.1` and
-  `localhost` of one —, whether each course can have an origin of its own,
-  what the frame's sandbox allows, and whether a policy can keep the
-  interface's script from the internet, a probe in the browser decides, in
-  a task of its own, before an own kit can be run. It closes the same way
+- **The IDE of every kit is of another origin than gradus's**, and each
+  course's of its own: `http://<course id>.localhost`, on gradus's one
+  port. What answers there is whatever the kit's relay joins to: for an own
+  kit, any program, whose script in the learner's browser would on gradus's
+  own origin call gradus's API as the learner does — confirm a kit, change
+  the settings, write into a course —, past the container's boundary and
+  past the confirmation. So the interface of a kit, of the binary or own,
+  is served from an origin that is not that of gradus's pages and API:
+  `/ide/{id}/` is answered there alone, and nothing else is; gradus's pages
+  alone may frame it, in a sandbox; a WebSocket is taken only from that
+  origin. gradus still listens on 127.0.0.1 alone. It closes the same way
   for a program of a lesson that takes the place of code-server's socket in
-  a kit of the binary.
+  a kit of the binary. What the probe in the browser found, and what was
+  settled by it: below, "Settled in the task of the origin".
 - **A container of an own kit is removed with its anonymous volumes** (the
   agent's): a `VOLUME` of its `Dockerfile` makes one for each container,
   which `docker rm` leaves.
@@ -9500,9 +9506,14 @@ takes yet — no goal names one, no page shows one, and none is built or run
 - **The `prompt.md` of a kit written by somebody else is words in the
   tutor's prompt.** What they can bring about is bounded by the tools of
   the course: its container, its `workspace/`, its journal, its drafts.
-- **A course's code in the browser**: until the task of the origin decides,
-  what a kit's interface may load from the internet in the learner's
-  browser is not bounded, though its container has no network.
+- **A kit's interface in the browser may reach the internet**, though its
+  container has no network. A policy stops its ordinary requests, and is no
+  boundary: a page answered by a service worker of the interface's own
+  comes with no policy, and reached the internet in the probe; WebRTC, which
+  no policy of Chromium's holds, began to gather its addresses; and a link
+  opened in a new tab goes where it says. What it could send so is what the
+  container holds: the course's `workspace/`. So no card promises anything
+  of the interface's script and the internet.
 
 **Settled in the task of the registry**, on 2026-12-22, by the agent.
 
@@ -9543,6 +9554,82 @@ takes yet — no goal names one, no page shows one, and none is built or run
   needs no build, would take the image in use for an earlier one, and
   remove it. What the late build left goes with the kit's next build.
 
+**Settled in the task of the origin**, on 2026-12-22, by the agent and the
+orchestrator of the work, after a probe with code-server of the Go kit in
+Chromium and in Playwright's Firefox 159.
+
+- **`<course id>.localhost` on the one port**, for every kit. A browser
+  takes `*.localhost` for this machine by itself, asking no DNS, and counts
+  it a secure context, which code-server's service worker and the clipboard
+  need. No port more is opened, and none more is forwarded from a dev
+  container: through a forward to another port the IDE worked, since the
+  address takes the port of the request. The IDE of one course is a stranger
+  to another's. A host under `localhost` has the IDE alone and 404 for all
+  else, in any case, with the root's dot or not, one of several labels too,
+  which names no course; `127.0.0.1` and `localhost` have no `/ide/`. The
+  path stays `/ide/<id>/`, so that the bridge's addresses did not change,
+  and its id must be the host's.
+  - **The price: the browser must take `*.localhost` for this machine.**
+    Chromium and Firefox do. Safari does from macOS 26, by the report of
+    WebKit's bug 160504, not tried here; in an earlier one the lesson's IDE
+    would not open, and nothing else of gradus depends on the name. There is
+    no second way for it.
+  - Rejected: **a second port**, one more to forward and one origin for all
+    the courses, so that a kit's script would reach the IDE of another
+    course; **the names `127.0.0.1` and `localhost` of the one port**, one
+    origin for all the courses too, and which of the two is gradus's would
+    hang on the name the learner typed. Both were only reasoned about:
+    `<id>.localhost` alone was built and run.
+- **The frame's sandbox** lets the interface run its script, keep its own
+  origin, send its forms, open a tab — with none of the sandbox in it, so
+  that a link of a document opens as any page —, and save a file. It may not
+  take the tab from gradus, nor open a dialog over it. `allow` gives it the
+  clipboard, without which a paste in the terminal fails, and the layout of
+  the keyboard, which code-server asks for.
+- **gradus's pages may frame an IDE and nothing else** (`frame-src`), so the
+  frame cannot be led to another site; the IDE may be framed by gradus's
+  pages alone, at either of its names (`frame-ancestors`), and gradus's own
+  by none. A page of gradus asked for at another name of this machine —
+  `[::1]`, where a port is forwarded on IPv6, which no policy can name — is
+  sent to `localhost`, on the same port. The bridge adds no
+  `X-Frame-Options` any more: it knows no other origin than the answer's.
+- **A policy for the IDE of every kit**, beside its own: it loads, sends and
+  connects within its origin alone, but for the name code-server gives the
+  files of its webviews, which its service worker answers. It broke nothing
+  tried of code-server and stopped a `fetch` and a picture from the internet.
+  It is a guard against ordinary requests, not a boundary ("Known, and not
+  closed").
+- **What was tried against it**: a program in the container that took
+  code-server's socket, its page in the lesson's frame. It read nothing of
+  the API; a request that changes something was stopped by the browser's
+  preflight or refused by gradus, 403; the stream of events, the API as a
+  script, the lesson's document, the tab, a page of gradus's or of the
+  tutor's in a frame of its own, a WebSocket of gradus's origin and one of
+  another course's IDE were refused. A test in Chromium holds it, once with
+  the policies and once with them lifted.
+- **No check of the site on a `GET`**. A page of another origin may send one,
+  though it cannot read the answer. Every `GET` of the API was gone through:
+  none starts a container or a build, writes an entry or a mark, or calls the
+  model, and a test holds it. What one can bring about: a stream of a
+  course's events held open keeps that course's container from stopping,
+  as an open page does, and starts none; a state asked for asks Docker and
+  reads the disk. Rejected: **refusing by `Sec-Fetch-Site` every `GET` of
+  another site**, which would refuse a link to gradus from a page or a
+  letter too, or need a list of the exceptions, against nothing found. It was
+  only reasoned about. A `GET` that comes to change something is refused so,
+  or is made a `POST`.
+- **What it cost.** In Chromium a folder can no longer be downloaded from the
+  IDE's explorer: `showDirectoryPicker`, which it asks for, is refused in a
+  frame of another origin, whatever the page allows (the refusal was seen,
+  the item of the menu not tried); the folder is in `workspace/` on the disk.
+  The layout of the IDE a browser kept — its panels, its open files — starts
+  afresh once, since it was kept for gradus's origin; each course then keeps
+  its own. A lesson's page left open while gradus was replaced by this
+  version must be reloaded, since its policy allows no such frame.
+- As before: a preview of Markdown is empty in Playwright's Firefox, on the
+  origin of gradus too, and an open window of the IDE does not turn with the
+  theme until it is loaded again (entry 35).
+
 **Not decided here.** The look of the mark, of the card and of the states of
-an own kit: their boards'. The origin of the IDE: above. An exchange of
+an own kit: their boards'. An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

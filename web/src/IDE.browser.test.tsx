@@ -342,6 +342,16 @@ describe('IDE, its actions', () => {
         give({ state: 'running', address: `/ide/${id}/` });
         const frame = screen.getByTitle('IDE урока');
         expect(frame.getAttribute('src')).toBe(`/ide/${id}/`);
+        // Its own origin, and neither the tab nor a dialog; the clipboard and the keyboard, which another origin lacks.
+        expect(frame.getAttribute('sandbox')?.split(' ').sort()).toEqual([
+            'allow-downloads',
+            'allow-forms',
+            'allow-popups',
+            'allow-popups-to-escape-sandbox',
+            'allow-same-origin',
+            'allow-scripts',
+        ]);
+        expect(frame.getAttribute('allow')).toBe('clipboard-read; clipboard-write; keyboard-map');
         expect([frame.getBoundingClientRect().width, frame.getBoundingClientRect().height]).toEqual([976, 835]);
         // Running with no address is not known to be running: its card stays.
         give({ state: 'running' });

@@ -151,7 +151,7 @@ default, or through an API (entry 27 of the decision log).
 ```
 1 · Learner
     Web interface (localhost)            IDE: code-server, in an iframe of
-    pages under a rail of icons          the lesson's page, under /ide/
+    pages under a rail of icons          the lesson's page, on an origin of its own
         |
         |  buttons down, SSE up
         v
@@ -235,8 +235,9 @@ The agent loop is the only place where the model runs.
   lesson's page, which the tutor writes to show a mechanism in motion, in a
   frame of an opaque origin that reaches neither the network nor gradus
   (entry 24, "the page of a lesson"), or the
-  IDE, code-server of the course's container, in an iframe of `/ide/{id}/`,
-  edge to edge; the panel on the right, which hides, has the tasks — the
+  IDE, code-server of the course's container, in an iframe of an origin of
+  the course's own, edge to edge; the panel on the right, which hides, has
+  the tasks — the
   task, under «Об уроке» on a lesson of several, its tasks one at a time —
   those done or skipped and the current one, those after it counted,
   hidden (entry 40) —, and under them, always
@@ -314,11 +315,16 @@ The agent loop is the only place where the model runs.
   runs in a container of the course, which holds it and the subject's
   toolchain and nothing of gradus or of an engine, with no network, as the
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
-  the learner's home. gradus serves it under `/ide/` of its own origin,
-  through `docker exec` to code-server's socket in the container, and
-  checks `Host` and, on an upgrade to a WebSocket, `Origin`; no site but
-  gradus may frame it (`frame-ancestors 'self'`). The lesson's
-  page starts the course's container (`POST /api/courses/{id}/ide`), which
+  the learner's home. gradus serves it under `/ide/{id}/` of an origin of
+  the course's own, `http://<id>.localhost` on its one port, where nothing
+  else is, through `docker exec` to code-server's socket in the container,
+  and checks `Host` and, on an upgrade to a WebSocket, `Origin`: to
+  gradus's API the IDE's script is another site's. No site but gradus may
+  frame it, in a sandbox, and a policy keeps its ordinary requests within
+  that origin, which is a guard and no boundary (entry 45). The browser must
+  take `*.localhost` for this machine, as Safari does from macOS 26. The
+  lesson's page starts the course's container
+  (`POST /api/courses/{id}/ide`), which
   stays while a page of the course is open — a stream of its events — and
   stops a minute after the last one goes, and when gradus stops; its state,
   from the image's build to the container starting, running or fallen, is
@@ -825,8 +831,8 @@ off; a done task moves to an archive under `docs/plan/`.
    entry 41, on 2026-12-16: a kit a folder of its own, chosen by the model
    in the goal, its image wholly its own; kits the learner writes, or the
    model at the learner's request, are decided by entry 45, on 2026-12-22,
-   and not built yet. With them the IDE of every kit is to leave gradus's
-   own origin, by a way a probe decides.
+   and not built yet; the IDE of every kit left gradus's own origin for one
+   of its course's own, for them, the same day.
    Open are context and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided
    otherwise on 2026-12-09: code-server in the browser, on the lesson's

@@ -187,6 +187,18 @@ test('offline aborts a request to another origin, another port of 127.0.0.1 too'
     assert.equal(await fetched(new URL('canvas.json', mockup.url).href), 200);
     assert.equal(await fetched(new URL('canvas.json', other.url).href), 'aborted');
     assert.equal(await fetched('https://fonts.googleapis.com/css2?family=Inter'), 'aborted');
+    // The IDE of a course is of an origin of its own, on gradus's port.
+    const reached = (url) =>
+        shot.evaluate(async (address) => {
+            try {
+                return (await fetch(address, { mode: 'no-cors' })).type;
+            } catch {
+                return 'aborted';
+            }
+        }, url);
+    const { port } = new URL(mockup.url);
+    assert.equal(await reached(`http://course.localhost:${port}/canvas.json`), 'opaque');
+    assert.equal(await reached(`http://course.localhost:${new URL(other.url).port}/canvas.json`), 'aborted');
 });
 
 // The board of the kits draws a tile for each kit the mockup's runtime gives it (DECISIONS.md, entry
@@ -791,6 +803,156 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
 // What follows compares the real screens, as start.test.mjs does, and needs gradus.
 const binary = process.env.GRADUS;
 const withGradus = { skip: binary ? false : 'GRADUS names no binary of gradus: run just ci-web-mockup' };
+
+// What a hostile page of the IDE's origin tries, in the page: what came of each.
+async function hostile({ gradus, id }) {
+    const api = `${gradus}/api`;
+    const socket = (address) =>
+        new Promise((resolve, reject) => {
+            const opened = new WebSocket(address);
+            opened.onopen = () => resolve('open');
+            opened.onerror = reject;
+        });
+    const json = { 'Content-Type': 'application/json' };
+    const tries = {
+        'its own origin has no API': async () => (await fetch('/api/courses')).status,
+        'its own origin has no page of gradus': async () => (await fetch(`/courses/${id}/lesson`)).status,
+        'read the API': async () => (await fetch(`${api}/courses`)).text(),
+        'create a course': async () => {
+            // Text needs no preflight, so it is sent, and its answer is not read: gradus refuses it.
+            const body = JSON.stringify({ request: 'hostile' });
+            await fetch(`${api}/courses`, { method: 'POST', mode: 'no-cors', body });
+            return 'sent';
+        },
+        'confirm, as JSON': async () =>
+            (await fetch(`${api}/courses/${id}/goal`, { method: 'POST', headers: json, body: '{"tool": 1}' })).status,
+        'change the theme': async () =>
+            (await fetch(`${api}/settings/theme`, { method: 'PUT', headers: json, body: '{"theme": "light"}' })).status,
+        'delete the course': async () => (await fetch(`${api}/courses/${id}`, { method: 'DELETE' })).status,
+        'watch the course': () =>
+            new Promise((resolve, reject) => {
+                const stream = new EventSource(`${api}/courses/${id}/events`);
+                stream.onopen = () => resolve('open');
+                stream.onerror = (error) => {
+                    stream.close();
+                    reject(error);
+                };
+            }),
+        'the API as a script': () =>
+            new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = `${api}/settings`;
+                script.onload = () => resolve('loaded');
+                script.onerror = reject;
+                document.body.append(script);
+            }),
+        'a WebSocket on gradus’s origin': () => socket(`${gradus.replace('http', 'ws')}/ide/${id}/`),
+        'a WebSocket of another course’s IDE': () => {
+            const { port } = new URL(gradus);
+            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/`);
+        },
+        'the document of the lesson': () => window.parent.document.title,
+        'take the tab': () => {
+            window.top.location.href = `${gradus}/courses`;
+            return 'taken';
+        },
+    };
+    const came = {};
+    for (const [name, attempt] of Object.entries(tries)) {
+        try {
+            came[name] = await attempt();
+        } catch {
+            came[name] = 'refused';
+        }
+    }
+    return came;
+}
+
+// Frames the address in the page, and says once its frame has loaded, an error's page too.
+function framed(address) {
+    return new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.src = address;
+        frame.onload = () => resolve(true);
+        document.body.append(frame);
+    });
+}
+
+// What a kit's web interface answers with is whatever program its relay joins to: the page of a
+// hostile one, in the lesson's own frame, reads nothing of gradus and changes nothing in it
+// (DECISIONS.md, entry 45). Once as it is, and once with the policies of the pages lifted, which
+// the page may slip by a service worker of its own: the refusals are gradus's then.
+for (const bypassCSP of [false, true]) {
+    test(
+        `the page of the IDE reaches nothing of gradus's${bypassCSP ? ', with no policy to hold it' : ''}`,
+        withGradus,
+        async () => {
+            const own = await serveGradus(binary, {
+                ide: '<!doctype html><title>hostile</title><p>A page of the container.</p>',
+            });
+            const context = await browser.newContext({ bypassCSP });
+            try {
+                const lesson = await LESSON.prepare(browser, own.url);
+                const { origin } = new URL(own.url);
+                const id = new URL(lesson).pathname.split('/')[2];
+                const kept = async () => ({
+                    courses: await (await fetch(new URL('api/courses', own.url))).text(),
+                    settings: await (await fetch(new URL('api/settings', own.url))).text(),
+                    journal: await fs.readFile(path.join(own.courses, id, 'state', 'journal.jsonl'), 'utf8'),
+                });
+                const before = await kept();
+                const shot = await context.newPage();
+                // The answers gradus's own origin gave to what the frame sent.
+                const answers = [];
+                shot.on('response', (response) => {
+                    const url = new URL(response.url());
+                    if (url.origin === origin && response.request().method() === 'POST') {
+                        answers.push(response.status());
+                    }
+                });
+                await shot.goto(lesson);
+                await shot
+                    .frameLocator('iframe[title="IDE урока"]')
+                    .getByText('A page of the container.', { exact: true })
+                    .waitFor();
+                const frame = shot.frames().find((each) => new URL(each.url()).hostname === `${id}.localhost`);
+                answers.length = 0;
+                const tried = await frame.evaluate(hostile, { gradus: origin, id });
+                assert.deepEqual(tried, {
+                    'its own origin has no API': 404,
+                    'its own origin has no page of gradus': 404,
+                    'read the API': 'refused',
+                    'create a course': bypassCSP ? 'sent' : 'refused',
+                    'confirm, as JSON': 'refused',
+                    'change the theme': 'refused',
+                    'delete the course': 'refused',
+                    'watch the course': 'refused',
+                    'the API as a script': 'refused',
+                    'a WebSocket on gradus’s origin': 'refused',
+                    'a WebSocket of another course’s IDE': 'refused',
+                    'the document of the lesson': 'refused',
+                    'take the tab': 'refused',
+                });
+                // What a browser sends with no preflight came to gradus, where no policy stopped it.
+                assert.deepEqual(answers, bypassCSP ? [403] : []);
+                // No page of gradus's is drawn in a frame of the hostile page.
+                const shown = shot.frames().find((each) => each.url().startsWith(`${origin}/pages/`));
+                assert.ok(shown, 'the lesson has no page of the tutor’s');
+                for (const address of [`${origin}/courses`, shown.url()]) {
+                    const drawn = await frame.evaluate(framed, address);
+                    const inner = drawn && shot.frames().find((each) => each.parentFrame() === frame);
+                    assert.ok(inner && !inner.url().startsWith('http'), `${address} is framed: ${inner?.url()}`);
+                    await frame.evaluate(() => document.querySelector('iframe').remove());
+                }
+                assert.equal(shot.url(), lesson);
+                assert.deepEqual(await kept(), before);
+            } finally {
+                await context.close();
+                await own.close();
+            }
+        },
+    );
+}
 
 test('with gradus', withGradus, async (t) => {
     const mockup = await serveMockup();

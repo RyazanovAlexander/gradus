@@ -770,9 +770,11 @@ goal, and, on the chat's tab, «Отправить» muted —; the board holds 
 screen to the window itself since the lesson is in three areas; the Go of
 gradus's Dockerfile in the step of the build, 1.27.5 for the board's 1.27.4;
 and the board's
-workbench laid out a whole number of pixels wide, as the page of the iframe
-is, beside the panel — its main area is 1019.453125 px wide, the window's
-1440 but the panel's 420.546875. In the comparison the iframe
+workbench drawn in a frame of another origin, as gradus draws it since the
+IDE has an origin of its own (entry 45), and so laid out a whole number of
+pixels wide, as the page of the iframe is, beside the panel — its main area
+is 1019.453125 px wide, the window's 1440 but the panel's 420.546875. In the
+comparison the iframe
 shows the board's drawing of the workbench, which gradus's bridge gives
 from a docker of the comparison's own, and the board of the build is
 drawn at its moment, a minute and three seconds after the build began.
@@ -1545,7 +1547,8 @@ entry 7 holds.
    - Decided otherwise on 2026-12-09, entry 35: code-server, in an iframe
      on the lesson's page beside the chat, served by gradus under `/ide/`
      of its own origin from a container of the course; the only editor, and
-     no lesson is worked without it.
+     no lesson is worked without it. Since 2026-12-22 of an origin of the
+     course's own, which no screen shows (entry 45).
    - Drawn on 2026-12-09, the frame of the lesson, with what the owner
      decided for it: the IDE takes the whole main area, and neither the
      lesson's folder nor the runs of the last check stay beside it; its

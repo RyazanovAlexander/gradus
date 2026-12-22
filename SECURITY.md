@@ -33,7 +33,9 @@ workspace, a cache volume of gradus's own and its own temporary folders
 writable, and nothing of the learner's home or environment —, by `docker
 exec`, with its limit of time enforced inside it, and where there is no
 container no command runs (entry 35 of `docs/DECISIONS.md`); the IDE,
-code-server in that container, is reached only through gradus's own origin;
+code-server in that container, is reached only through gradus, on an origin
+of the course's own, `<course id>.localhost`, whose script can neither read
+gradus's pages and API nor change anything through them (entry 45);
 an engine the learner signed in to, Claude Code or Codex, runs with
 gradus's tools only — and, for Codex, the three tools of its own that read
 the resources of gradus's MCP server, which serves none (entry 27 of
@@ -59,7 +61,11 @@ around any of these is a vulnerability:
 - the credentials of the learner's engines read, stored or passed on by
   gradus;
 - the panel or the IDE reached or driven from outside the machine, or by
-  another site open in the learner's browser.
+  another site open in the learner's browser;
+- the panel, its API or the IDE of another course read or driven by the page
+  of a course's IDE, whatever program of the container answers it. That page
+  may reach the internet from the learner's browser: a policy hinders it and
+  is no boundary (entry 45).
 
 A mistake the model makes in teaching or in a verdict is not a vulnerability:
 the design tolerates it.

@@ -807,10 +807,12 @@ const lessonPage = async (browser, url) => {
  * page, which the tutor showed with its answer, the board's own drawing of it in gradus's frame
  * (tutor.mjs, PAGE); the panel hidden.
  *
- * Its departures are those of the lesson (lessonDepartures), and one of the iframe's: the page in a
+ * Its departures are those of the lesson (lessonDepartures), and those of its iframes. The page in a
  * frame is laid out a whole number of pixels wide, its width rounded, while the frame beside the
- * panel is 1019.453125 px wide, as the board's main area is, with no rail beside the lesson: the
- * board's workbench is drawn so too, a step.
+ * panel is 1019.453125 px wide, as the board's main area is, with no rail beside the lesson; and a
+ * frame of another origin, as the IDE's is (DECISIONS.md, entry 45), Chrome draws apart from the
+ * page, so that the round corners of a tip over it are a shade otherwise: the board's workbench is
+ * put in a sandboxed frame too, a step.
  */
 export const LESSON = {
     name: 'the lesson',
@@ -827,14 +829,24 @@ export const LESSON = {
     departures: [
         ...lessonDepartures('the lesson', 'the chat'),
         {
-            name: 'the workbench a whole number of pixels wide, as the page of a frame is',
-            seen: 'the lesson',
+            name: 'the workbench in a frame of another origin, as gradus draws it',
+            seen: 'the tip of the lesson’s tokens',
             step: async (page) => {
-                await page.locator('section[aria-label="IDE урока"]').evaluate((section) => {
-                    const width = section.getBoundingClientRect().width;
-                    section.style.overflow = 'hidden';
-                    section.firstElementChild.style.width = `${Math.round(width)}px`;
-                });
+                // The area is hidden, not gone, while another is shown.
+                await page.locator('section[aria-label="IDE урока"]').evaluate(
+                    (section, html) => {
+                        const iframe = document.createElement('iframe');
+                        iframe.className = 'board-ide';
+                        iframe.setAttribute('sandbox', '');
+                        iframe.style.cssText = 'flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block';
+                        iframe.srcdoc = html;
+                        section.replaceChildren(iframe);
+                    },
+                    await workbench(),
+                );
+                if (await page.locator('iframe.board-ide').isVisible()) {
+                    await page.frameLocator('iframe.board-ide').getByText('EXPLORER', { exact: true }).waitFor();
+                }
             },
         },
         {
@@ -1921,13 +1933,14 @@ esac
 `;
 
 /**
- * A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, its drawing of
- * the workbench and the output of its builds; how to set its mode; and its removal.
+ * A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, the page its
+ * code-server answers with, the drawing of the workbench if none is given, and the output of its
+ * builds; how to set its mode; and its removal.
  */
-export async function fakeDocker() {
+export async function fakeDocker({ ide } = {}) {
     const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-docker-'));
     await fs.writeFile(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
-    await fs.writeFile(path.join(bin, 'ide.html'), await workbench());
+    await fs.writeFile(path.join(bin, 'ide.html'), ide ?? (await workbench()));
     await fs.writeFile(path.join(bin, 'building.txt'), `${(await outputOf('LessonBuilding.dc.html')).join('\n')}\n`);
     await fs.writeFile(path.join(bin, 'failed.txt'), `${(await outputOf('LessonBuildFailed.dc.html')).join('\n')}\n`);
     return {
@@ -1943,11 +1956,12 @@ export async function fakeDocker() {
  * is stopped, so that no course of the learner's is touched; the interface in Russian, the language
  * the mockup was drawn in, by the settings of that folder (DECISIONS.md, entry 24). `restart` stops
  * it and starts it again on the same port and courses, its Docker in the mode given: what it kept in
- * memory of the courses' containers and of the build is gone.
+ * memory of the courses' containers and of the build is gone. `ide` is the page its IDE answers with,
+ * the drawing of the workbench if none is given.
  */
-export async function serveGradus(binary) {
+export async function serveGradus(binary, { ide } = {}) {
     const tutor = await serveTutor();
-    const docker = await fakeDocker();
+    const docker = await fakeDocker({ ide });
     const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
     await fs.writeFile(path.join(courses, 'settings.json'), `${JSON.stringify({ language: 'ru' })}\n`, { mode: 0o600 });
     const stop = async () => {
@@ -1987,12 +2001,16 @@ export function launch() {
     return chromium.launch();
 }
 
-/** Aborts every request of `page` to another origin than `origin`'s. */
+/**
+ * Aborts every request of `page` to another origin than `origin`'s, but those of the IDE of a course,
+ * a name under localhost on the same port (DECISIONS.md, entry 45).
+ */
 export async function offline(page, origin) {
-    const own = new URL(origin).origin;
-    await page.route('**/*', (route) =>
-        new URL(route.request().url()).origin === own ? route.continue() : route.abort(),
-    );
+    const own = new URL(origin);
+    const known = (url) =>
+        url.origin === own.origin ||
+        (url.protocol === own.protocol && url.port === own.port && url.hostname.endsWith('.localhost'));
+    await page.route('**/*', (route) => (known(new URL(route.request().url())) ? route.continue() : route.abort()));
 }
 
 /**

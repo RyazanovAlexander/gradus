@@ -107,8 +107,10 @@ from Docker's, and a TUN device, only where the kit's `kit.yaml` names it
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs, when a goal names another kit, when the course
-is deleted and when gradus stops —, the bridge of `/ide/{id}/` to the
-kit's web interface in it by the kit's relay, the model's commands in it,
+is deleted and when gradus stops —, the bridge of `/ide/{id}/`, on an
+origin of the course's own, `{id}.localhost` on gradus's port, where nothing
+else is (entry 45), to the kit's web interface in it by the kit's relay,
+the model's commands in it,
 their limit held as the image allows, and, for a kit of code-server, the
 theme of its IDE and the show of a file of the lesson in its IDE, by the
 socket of code-server's CLI, all by `docker exec`.

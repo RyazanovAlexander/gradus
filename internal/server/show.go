@@ -114,7 +114,7 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, container.ErrNotRunning):
 		kit, _ := kitOf(tu, id)
-		writeJSON(w, http.StatusConflict, stateOfIDE(id, ide.State(r.Context(), id, kit), kit, lang))
+		writeJSON(w, http.StatusConflict, stateOfIDE(r.Host, id, ide.State(r.Context(), id, kit), kit, lang))
 	case errors.Is(err, container.ErrNotFile):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, container.ErrNoWindow), errors.Is(err, context.DeadlineExceeded):

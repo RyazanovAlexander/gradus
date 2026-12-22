@@ -116,12 +116,21 @@ func TestThePageOfTheBuildIsServedAtTheRoot(t *testing.T) {
 
 // The policy of the page: everything from this server alone, and an image also of an address
 // data:, which holds what it draws and loads nothing — the picture of a block of SVG of the tutor's
-// text.
+// text —, and a frame the IDE of a course, on the origin of its own.
 func TestThePolicyLoadsFromThisServerAndPicturesOfTheText(t *testing.T) {
 	response := get(t, http.MethodGet, "127.0.0.1:8158", "/")
-	want := "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+	want := "default-src 'self'; img-src 'self' data:; frame-src 'self' http://*.localhost:8158; frame-ancestors 'none'"
 	if got := response.Header.Get("Content-Security-Policy"); got != want {
 		t.Errorf("Content-Security-Policy is %q, want %q", got, want)
+	}
+	// The port is that the page was asked for at, which an editor may forward to gradus's.
+	for host, frames := range map[string]string{
+		"localhost:9000": "frame-src 'self' http://*.localhost:9000;", "[::1]:9000": "frame-src 'self' http://*.localhost:9000;",
+		"127.0.0.1": "frame-src 'self' http://*.localhost;", "127.0.0.1:x;y": "frame-src 'self' http://*.localhost;",
+	} {
+		if got := get(t, http.MethodGet, host, "/").Header.Get("Content-Security-Policy"); !strings.Contains(got, frames) {
+			t.Errorf("at host %q Content-Security-Policy is %q, want %q in it", host, got, frames)
+		}
 	}
 }
 
@@ -251,22 +260,45 @@ func TestOnlyALoopbackHostIsAnswered(t *testing.T) {
 		"localhost:8158":          http.StatusOK,
 		"localhost:9000":          http.StatusOK, // the editor forwarded the port to another one
 		"LocalHost:8158":          http.StatusOK,
-		"localhost.:8158":         http.StatusOK,
-		"[::1]:8158":              http.StatusOK,
-		"[::1]":                   http.StatusOK,
-		"127.1.2.3:8158":          http.StatusOK,
+		"localhost.:8158":         http.StatusTemporaryRedirect, // to a name that may frame the IDE
+		"[::1]:8158":              http.StatusTemporaryRedirect,
+		"[::1]":                   http.StatusTemporaryRedirect,
+		"127.1.2.3:8158":          http.StatusTemporaryRedirect,
 		"127.0.0.1:x":             http.StatusOK, // the port is not read, as by the mockup's server
-		"[::ffff:127.0.0.1]:8158": http.StatusOK,
+		"[::ffff:127.0.0.1]:8158": http.StatusTemporaryRedirect,
 		"[::1%lo]:8158":           http.StatusMisdirectedRequest,
 		"example.com:8158":        http.StatusMisdirectedRequest,
 		"example.com":             http.StatusMisdirectedRequest,
 		"localhost.evil":          http.StatusMisdirectedRequest,
+		"evil.example.localhost":  http.StatusNotFound, // the origin of an IDE, of no course
+		"127.0.0.1.localhost":     http.StatusNotFound,
+		".localhost":              http.StatusNotFound,
 		"192.168.1.10":            http.StatusMisdirectedRequest,
 		"":                        http.StatusMisdirectedRequest,
 	}
 	for host, want := range cases {
 		if got := get(t, http.MethodGet, host, "/").StatusCode; got != want {
 			t.Errorf("GET / at host %q is %d, want %d", host, got, want)
+		}
+	}
+}
+
+// A page opened at another name of this machine is sent to localhost, on the port it was asked for
+// at: only the pages at 127.0.0.1 and localhost may frame the IDE of a course, and a policy cannot
+// name an address of IPv6. The API answers at every name of this machine, as before.
+func TestAPageAtAnotherNameOfThisMachineIsSentToLocalhost(t *testing.T) {
+	for host, want := range map[string]string{
+		"[::1]:9000": "http://localhost:9000", "[::1]": "http://localhost", "localhost.:9000": "http://localhost:9000",
+		"127.0.0.2:9000": "http://localhost:9000",
+	} {
+		for _, path := range []string{"/", "/settings", "/kits?category=languages"} {
+			response := get(t, http.MethodGet, host, path)
+			if got := response.Header.Get("Location"); response.StatusCode != http.StatusTemporaryRedirect || got != want+path {
+				t.Errorf("GET %s at host %q is %d to %q, want 307 to %q", path, host, response.StatusCode, got, want+path)
+			}
+		}
+		if got := get(t, http.MethodGet, host, "/api/settings").StatusCode; got != http.StatusOK {
+			t.Errorf("GET /api/settings at host %q is %d, want 200", host, got)
 		}
 	}
 }

@@ -467,14 +467,15 @@ function isLesson(value: unknown): value is OpenLesson {
  * The state of the course's IDE (DECISIONS.md, entry 35), as GET /api/courses/{id}/ide and the event
  * ide of the course's stream give it: while the course has no container, the state of the image of
  * the containers — Docker missing or refusing, the image not built, building, built or failed —; then
- * the container's — starting, running or crashed —, with the address of its iframe; and the name of
- * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
- * when it began and the last lines of its output; one that failed, and a container that crashed,
- * the code docker or the container exited with and what failed. The course's kit, whose image it
- * is (entry 41), absent for a course whose goal names none, whose state is no-kit; the kind of the
- * kit's web interface — code-server, another, absent for none —; and, while the image is not built,
- * what its build fetches from which hosts, the kit's facts of its build and the names that widen the
- * boundary of its container (entry 44), each absent where the kit gives none.
+ * the container's — starting, running or crashed —, with the address of its iframe, on an origin of
+ * the IDE's own (entry 45); and the name of the image, unless there is none on this system. A build
+ * has its step, the k-th of n by its name, when it began and the last lines of its output; one that
+ * failed, and a container that crashed, the code docker or the container exited with and what
+ * failed. The course's kit, whose image it is (entry 41), absent for a course whose goal names none,
+ * whose state is no-kit; the kind of the kit's web interface — code-server, another, absent for none
+ * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
+ * its build and the names that widen the boundary of its container (entry 44), each absent where the
+ * kit gives none.
  */
 export type IDEState = {
     state: string;

@@ -19,6 +19,17 @@ import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
 import { comesAlone, crashedOf, doneOf, elapsedOf, factsOf, failedOf, stepOf, tailOf, viewOf } from './ide';
 
+// What the frame of the kit's web interface may do (DECISIONS.md, entry 45), whose origin is not
+// gradus's: allow-same-origin leaves it that origin of its own, where code-server keeps its state
+// and its service worker. It may open a link in a tab of its own and save a file, and may neither
+// take the tab from gradus nor open a dialog over it.
+const SANDBOX =
+    'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
+
+// What a browser gives a frame of another origin only by the page's leave: the clipboard, which the
+// terminal's paste reads, and the layout of the learner's keyboard, by which code-server reads its keys.
+const ALLOWED = 'clipboard-read; clipboard-write; keyboard-map';
+
 /** Starts the IDE of the course with the id; by default on gradus's server. */
 export type StartIDE = (id: string) => Promise<Started>;
 
@@ -127,7 +138,14 @@ function Area({
     if (view === 'running' && shown.address) {
         return (
             <section aria-label={t.ide.label} className="ide ide-running">
-                <iframe key={shown.address} className="ide-frame" title={t.ide.label} src={shown.address} />
+                <iframe
+                    key={shown.address}
+                    className="ide-frame"
+                    title={t.ide.label}
+                    src={shown.address}
+                    sandbox={SANDBOX}
+                    allow={ALLOWED}
+                />
             </section>
         );
     }
