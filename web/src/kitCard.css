@@ -227,12 +227,21 @@
     white-space: normal;
 }
 
+/* The words are the kit's own, of any length: they leave the hosts their room, and in a narrow card the
+   hosts stand under them. */
 .kit-confirm .ide-hosts-list {
-    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
 }
 
+.kit-confirm .ide-hosts-list dt,
 .kit-confirm .ide-hosts-list dd {
     overflow-wrap: anywhere;
+}
+
+@container (max-width: 480px) {
+    .kit-confirm .ide-hosts-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .kit-confirm-facts {

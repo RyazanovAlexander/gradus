@@ -163,6 +163,29 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         expect(document.querySelector('.kit-changes')).toBeNull();
     });
 
+    it.each([
+        [1440, 'of many words', 'GHC и cabal, '.repeat(30)],
+        [1440, 'of one long word', 'б'.repeat(300)],
+        [360, 'of a few words', 'Библиотеки Haskell и их описания'],
+        [360, 'of one long word', 'б'.repeat(300)],
+    ])('shows the hosts whole beside any words of the kit on them, %i wide, %s', async (width, _, what) => {
+        await page.viewport(width, 1000);
+        const hosts = ['hackage.haskell.org', 'downloads.haskell.org'];
+        const { server } = serverOf({
+            readConfirmation: async () => ({ ...waiting, card: { ...card, hosts: [{ what: words(what), hosts }] } }),
+        });
+        open(server);
+        await confirmed();
+        const part = (document.querySelector('.kit-confirm') as HTMLElement).getBoundingClientRect();
+        const shown = screen.getByText(hosts.join(', ')).getBoundingClientRect();
+        const said = screen.getByText(what.trim()).getBoundingClientRect();
+        expect(shown.width).toBeGreaterThan(150);
+        for (const each of [shown, said]) {
+            expect(each.left).toBeGreaterThanOrEqual(part.left);
+            expect(each.right).toBeLessThanOrEqual(part.right);
+        }
+    });
+
     it('draws every word of the kit as text alone', async () => {
         const hostile = '<img src=x onerror="window.hacked = true"> **b** <script>window.hacked = true</script>';
         const { server } = serverOf({
