@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-
+import { readKits } from '../../mockup/serve.mjs';
 import {
     BUILD_FAILED,
     BUILD_STEPS,
@@ -34,6 +34,7 @@ import {
     offline,
     outputOf,
     PAGE,
+    QUOTA_STREAM,
     record,
     SCREENS,
     SETTINGS,
@@ -52,8 +53,10 @@ import {
     ANSWER_TO_SCALE,
     ANSWERS,
     answerTo,
+    CACHED,
     CHOSEN,
     DESIGN,
+    DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
     LEAKS,
@@ -68,6 +71,7 @@ import {
     serveTutor,
     TOPICS,
     TURNS,
+    usageOf,
     VERDICT_WORDS,
 } from '../tutor.mjs';
 
@@ -183,6 +187,57 @@ test('offline aborts a request to another origin, another port of 127.0.0.1 too'
     assert.equal(await fetched(new URL('canvas.json', mockup.url).href), 200);
     assert.equal(await fetched(new URL('canvas.json', other.url).href), 'aborted');
     assert.equal(await fetched('https://fonts.googleapis.com/css2?family=Inter'), 'aborted');
+});
+
+// The board of the kits draws a tile for each kit the mockup's runtime gives it (DECISIONS.md, entry
+// 41): those of kits/ and a second one, invented here, with no change of the board.
+test('the board of the kits draws a tile for each kit, an invented one too', async (t) => {
+    const real = await readKits();
+    const invented = {
+        id: 'abacus',
+        name: 'Счёты',
+        purpose: { en: 'Beads.', ru: 'Устный счёт на счётах.' },
+        categories: [{ id: 'arithmetic', name: { en: 'Arithmetic', ru: 'Арифметика' } }],
+        picture: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#8db8ff"/></svg>').toString('base64')}`,
+    };
+    const kits = [invented, ...JSON.parse(real)];
+    const mockup = await serveMockup({ kits: async () => JSON.stringify(kits) });
+    t.after(() => mockup.close());
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    const board = await context.newPage();
+    await offline(board, mockup.url);
+    await board.goto(new URL(KITS.mockup, mockup.url).href);
+    await KITS.ready(board);
+    const tiles = await board.locator('main a').evaluateAll((links) =>
+        links.map((link) => ({
+            href: link.getAttribute('href'),
+            // No name of its own: the picture writes it, and its text is the name.
+            heading: link.querySelector('h2'),
+            name: link.querySelector('img').getAttribute('alt'),
+            categories: [...link.querySelectorAll('span')].map((each) => each.textContent),
+            purpose: link.querySelector('div:last-child > div:last-child').textContent,
+            picture: link.querySelector('img').getAttribute('src'),
+            drawn: link.querySelector('img').naturalWidth > 0,
+        })),
+    );
+    assert.deepEqual(
+        tiles,
+        kits.map((kit) => ({
+            href: 'Kit.dc.html',
+            heading: null,
+            name: kit.name,
+            categories: kit.categories.map((each) => each.name.ru),
+            purpose: kit.purpose.ru,
+            picture: kit.picture,
+            drawn: true,
+        })),
+    );
+    assert.ok(tiles.length >= 2);
+    // The filter has a button for the invented kit's category too, by its name and its one kit.
+    const filter = await board.getByRole('group', { name: 'Категории наборов' }).getByRole('button').allTextContents();
+    assert.equal(filter[0], `Все${kits.length}`);
+    assert.ok(filter.includes('Арифметика1'), filter.join(', '));
 });
 
 test('startGradus passes the flags after its port', async (t) => {
@@ -318,10 +373,10 @@ test('the board of the lesson gives its workbench, and the boards of the build t
     assert.equal(building[0], '#5 [1/9] FROM docker.io/codercom/code-server:4.149.1@sha256:1f1b0f56afa9…');
     assert.ok(building.every((line) => !line.includes('&amp;')));
     assert.match((await outputOf('LessonBuildFailed.dc.html', 5))[0], /^#7 \[3\/5\] RUN apt-get update && /);
-    // gradus’s Dockerfile has as many steps as the comparison says, and the Go its step names is the
-    // one the comparison draws on the board.
+    // The Dockerfile of the kit the boards draw has as many steps as the comparison says, and the Go its
+    // step names is the one the comparison draws on the board.
     const dockerfile = await fs.readFile(
-        path.resolve(import.meta.dirname, '../../../internal/image/files/Dockerfile'),
+        path.resolve(import.meta.dirname, `../../../kits/${DRAWN_KIT}/image/Dockerfile`),
         'utf8',
     );
     assert.equal(dockerfile.match(/^# step: /gm).length, BUILD_STEPS);
@@ -420,6 +475,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 5);
+    assert.equal(steps(KIT.departures).length, 1);
+    assert.equal(steps(KIT_NOT_BUILT.departures).length, 1);
 });
 
 test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
@@ -443,6 +500,18 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
     }
 });
 
+test('a request takes more tokens the more messages it holds, and the more words and calls its turn has', () => {
+    const turn = { text: 'Раз два три.', calls: [{ name: 'run', input: {} }] };
+    const few = usageOf([{ role: 'user', content: 'a' }], turn);
+    assert.deepEqual(few, {
+        prompt_tokens: CACHED + 317,
+        completion_tokens: 60 + 27 + 45,
+        prompt_tokens_details: { cached_tokens: CACHED },
+    });
+    assert.equal(usageOf([{}, {}], turn).prompt_tokens, few.prompt_tokens + 17);
+    assert.equal(usageOf([{}], { text: '', calls: [] }).completion_tokens, 60);
+});
+
 test('pieces cut a text into its words, each with the spaces after it', () => {
     assert.deepEqual(pieces('Вот как  я\nпонял.'), ['Вот ', 'как  ', 'я\n', 'понял.']);
     assert.deepEqual(pieces(''), []);
@@ -454,8 +523,13 @@ test('pieces cut a text into its words, each with the spaces after it', () => {
 test("the tutor streams its words and calls of tools on the learner's turn as the OpenAI-compatible format does", async (t) => {
     const tutor = await serveTutor();
     t.after(() => tutor.close());
+    // A stream is asked for with its tokens, as gradus asks for it.
     const ask = (body, url = `${tutor.baseURL}/chat/completions`) =>
-        fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body.stream ? { ...body, stream_options: { include_usage: true } } : body),
+        });
     const user = (text) => ({ role: 'user', content: text });
     // The chunks of a stream, read to its end.
     const read = async (response) => {
@@ -465,7 +539,12 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
         assert.ok(events.every((event) => event.startsWith('data: ')));
         const data = events.map((event) => event.slice('data: '.length));
         assert.equal(data.at(-1), '[DONE]');
-        const read = data.slice(0, -1).map((each) => JSON.parse(each));
+        // The tokens of the request come last, in a chunk of no choice, as they were asked for.
+        const { choices, usage } = JSON.parse(data.at(-2));
+        assert.deepEqual(choices, []);
+        assert.equal(usage.prompt_tokens_details.cached_tokens, CACHED);
+        assert.ok(usage.prompt_tokens > CACHED && usage.completion_tokens > 0);
+        const read = data.slice(0, -2).map((each) => JSON.parse(each));
         assert.ok(read.every((chunk) => chunk.model === MODEL && chunk.choices[0].index === 0));
         assert.ok(read.slice(0, -1).every((chunk) => chunk.choices[0].finish_reason === null));
         return read.map((chunk) => chunk.choices[0]);
@@ -535,6 +614,12 @@ test("the tutor streams its words and calls of tools on the learner's turn as th
     assert.equal((await ask({ messages: [{ role: 'tool', content: 'x' }], stream: true })).status, 400);
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`, { method: 'POST', body: '{' })).status, 400);
     assert.equal((await ask({}, `${tutor.baseURL}/models`)).status, 404);
+    // A stream not asked for with its tokens gives none.
+    const plain = await fetch(`${tutor.baseURL}/chat/completions`, {
+        method: 'POST',
+        body: JSON.stringify({ messages: [{ role: 'system', content: 'S' }, user('turn 0')], stream: true }),
+    });
+    assert.ok(!(await plain.text()).includes('"usage"'));
     assert.equal((await fetch(`${tutor.baseURL}/chat/completions`)).status, 404);
 });
 
@@ -593,7 +678,12 @@ test('the tutor counts the turns of the learner of each course, not the messages
         body: JSON.stringify({ model: 'x', messages: [user('Go')] }),
     });
     assert.equal(refused.status, 400);
-    assert.equal(await ask([user('Go')]), TURNS[0].text);
+    // The first call ends its only message with today's date, a text of gradus's; the next calls do not:
+    // the course is the same.
+    assert.equal(
+        await ask([user('Go\n\n[gradus]\n2026-12-08 15:30 +00:00\nToday is Tuesday, 2026-12-08.')]),
+        TURNS[0].text,
+    );
     // Another course begins at its first turn.
     assert.equal(await ask([user('Профилирование')]), TURNS[0].text);
     // A long course gives its older lessons in short, with fewer messages of the learner: the turn
@@ -773,7 +863,7 @@ test('with gradus', withGradus, async (t) => {
             await differs(FINISH_LIST, FINISH_LIST.states[0], { look: '.courses-card-line { letter-spacing: 1px; }' }),
         );
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
-        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-block { padding-left: 13px; }' }));
+        assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
@@ -810,4 +900,29 @@ test('the text of a board’s markup has no tag, not even one that taking out ot
     assert.equal(textOf('<b>Шаг</b> 4 &lt;из&gt; 8 &amp; &quot;Go&quot;'), 'Шаг 4 <из> 8 & "Go"');
     assert.equal(textOf('<scr<b>ipt>x</scr<i>ipt>'), 'x');
     assert.equal(textOf('a < b'), 'a < b');
+});
+
+test('the stream of a course gives the share of the subscription as it opens, and no other stream does', async () => {
+    const saved = { window: globalThis.window, location: globalThis.location };
+    class Source extends EventTarget {}
+    globalThis.window = { EventSource: Source };
+    globalThis.location = { href: 'http://127.0.0.1:8158/courses/c/lesson' };
+    try {
+        QUOTA_STREAM.script(QUOTA_STREAM.arg);
+        const given = (url) => {
+            const source = new globalThis.window.EventSource(url);
+            const seen = [];
+            source.addEventListener('quota', (event) => seen.push(JSON.parse(event.data)));
+            source.dispatchEvent(new Event('open'));
+            return seen;
+        };
+        assert.deepEqual(given('/api/courses/2026-12-17-x/events'), [QUOTA_STREAM.arg]);
+        assert.deepEqual(given('http://127.0.0.1:8158/api/courses/c/events'), [QUOTA_STREAM.arg]);
+        assert.deepEqual(given('/api/courses/c/events/more'), []);
+        assert.deepEqual(given('/api/environment/go'), []);
+        assert.ok(QUOTA_STREAM.arg.windows.some((w) => w.name === 'seven_day' && w.used === 0.93));
+    } finally {
+        globalThis.window = saved.window;
+        globalThis.location = saved.location;
+    }
 });

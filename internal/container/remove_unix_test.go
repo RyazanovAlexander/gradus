@@ -19,7 +19,7 @@ func TestADeletedCourseLosesItsContainerWithAPageOpen(t *testing.T) {
 	m := manager(t, time.Minute)
 	release := m.Hold(testCourse)
 	defer release()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -31,16 +31,16 @@ func TestADeletedCourseLosesItsContainerWithAPageOpen(t *testing.T) {
 	if got := m.docker.lines("removed"); len(got) != 1 || got[0] != Name(1000, testCourse) {
 		t.Fatalf("the containers removed are %q, want the course's", got)
 	}
-	if got := m.State(context.Background(), testCourse); got.State != image.Built {
+	if got := m.State(context.Background(), testCourse, testKit); got.State != image.Built {
 		t.Errorf("after the removal the course is %+v, want the image's state", got)
 	}
 	if m.Transport(testCourse) != nil {
 		t.Error("a container removed has a bridge")
 	}
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrDeleted) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); !errors.Is(err, ErrDeleted) {
 		t.Errorf("a start after the deletion gave %v, want ErrDeleted", err)
 	}
-	if _, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "test"}, time.Second); !errors.Is(err, ErrDeleted) {
+	if _, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "test"}, time.Second); !errors.Is(err, ErrDeleted) {
 		t.Errorf("a command after the deletion gave %v, want ErrDeleted", err)
 	}
 	if runs := strings.Count(strings.Join(m.docker.lines("calls"), "\n"), "run "); runs != 1 {
@@ -58,7 +58,7 @@ func TestADeletedCourseWithNoContainerAsksDockerNothing(t *testing.T) {
 	if after := m.docker.lines("calls"); len(after) != before {
 		t.Errorf("the removal asked docker %q", after[before:])
 	}
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrDeleted) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); !errors.Is(err, ErrDeleted) {
 		t.Errorf("a start after the deletion gave %v, want ErrDeleted", err)
 	}
 	m.mu.Lock()
@@ -74,7 +74,7 @@ func TestADeletionDuringTheRunMakesNoWorkspace(t *testing.T) {
 	slow := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    sleep 0.3\n", 1)
 	m.docker.script(slow)
 	folder := filepath.Join(t.TempDir(), "workspace")
-	if _, err := m.Start(context.Background(), testCourse, folder); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -96,7 +96,7 @@ func TestADeletionDuringTheRunMakesNoWorkspace(t *testing.T) {
 func TestARemovalThatHangsEndsWithItsContext(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -113,17 +113,17 @@ func TestACrashedContainerOfADeletedCourseIsNotStartedAgain(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	m.docker.write("run-fails", "no space left on device")
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Crashed)
 	if err := m.Remove(context.Background(), testCourse); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.State(context.Background(), testCourse); got.State != image.Built {
+	if got := m.State(context.Background(), testCourse, testKit); got.State != image.Built {
 		t.Errorf("after the removal the course is %+v, want the image's state", got)
 	}
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); !errors.Is(err, ErrDeleted) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); !errors.Is(err, ErrDeleted) {
 		t.Errorf("a start after the deletion gave %v, want ErrDeleted", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestACrashedContainerOfADeletedCourseIsNotStartedAgain(t *testing.T) {
 func TestARemovalThatFailsSaysSoAndGivesTheCourseBack(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -143,7 +143,7 @@ func TestARemovalThatFailsSaysSoAndGivesTheCourseBack(t *testing.T) {
 	}
 	// The course is not deleted: its container may start again.
 	m.docker.script(fmt.Sprintf(fakeScript, m.docker.dir))
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); errors.Is(err, ErrDeleted) {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); errors.Is(err, ErrDeleted) {
 		t.Errorf("a start after the failed removal gave %v", err)
 	}
 }
@@ -151,7 +151,7 @@ func TestARemovalThatFailsSaysSoAndGivesTheCourseBack(t *testing.T) {
 func TestAContainerThatIsNotThereIsRemoved(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)

@@ -23,12 +23,13 @@ func runWith(lines, tools []string) (events []provider.Event, s *stream, stopped
 	return events, s, stopped
 }
 
-// without are the events with no Delta and no Quota, which say nothing of the order of the rest.
+// without are the events with no Delta, no Quota and no Usage, which say nothing of the order of
+// the rest.
 func without(events []provider.Event) []provider.Event {
 	var out []provider.Event
 	for _, e := range events {
 		switch e.(type) {
-		case provider.Delta, provider.Quota:
+		case provider.Delta, provider.Quota, provider.Usage:
 		default:
 			out = append(out, e)
 		}
@@ -40,6 +41,10 @@ func TestACallOfAToolAndItsResultAreStreamed(t *testing.T) {
 	events, s, stopped := runWith(fixture(t, "tools.jsonl"), chatTools)
 	if stopped != nil || s.err != nil || !s.ended {
 		t.Fatalf("stopped %v, error %v, ended %v", stopped, s.err, s.ended)
+	}
+	// The tokens of the whole call, its two turns, as the result gives them.
+	if last := events[len(events)-1]; last != (provider.Usage{Input: 4, Output: 244, CacheRead: 2171, CacheWrite: 2707}) {
+		t.Errorf("the last event %#v, want the call's usage", last)
 	}
 	got := without(events)
 	if len(got) != 4 {

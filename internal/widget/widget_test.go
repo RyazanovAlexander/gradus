@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,14 +19,17 @@ const (
 	multiIn   = `{"title":"Что уже пробовали","options":["race","pprof","trace"],"multiple":true}`
 	textIn    = `{"title":"Когда начнём?"}`
 	repliesIn = `{"replies":["Хватит вопросов, давайте задачу"]}`
-	goalIn    = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Не указаны","finish":["Нахожу гонку в чужом коде"]}`
+	goalIn    = `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Не указаны","finish":["Нахожу гонку в чужом коде"],"kit":"abacus"}`
 )
 
+// kitIDs are the ids of the kits the tests give the draft of the goal.
+var kitIDs = []string{"abacus", "beads"}
+
 func TestToolsAreGivenWithTheirSchemas(t *testing.T) {
-	got := Tools()
+	got := Tools(kitIDs)
 	names := []string{Scale, Choice, Text, Replies, Goal}
 	if len(got) != len(names) {
-		t.Fatalf("Tools() = %d tools, want %d", len(got), len(names))
+		t.Fatalf("Tools(kitIDs) = %d tools, want %d", len(got), len(names))
 	}
 	for i, tool := range got {
 		if tool.Name != names[i] {
@@ -46,7 +50,7 @@ func TestToolsAreGivenWithTheirSchemas(t *testing.T) {
 
 func TestRunShowsAWidgetWhoseInputMeetsItsSchema(t *testing.T) {
 	inputs := map[string]string{Scale: scaleIn, Choice: multiIn, Text: textIn, Replies: repliesIn, Goal: goalIn}
-	for _, tool := range Tools() {
+	for _, tool := range Tools(kitIDs) {
 		text, failed := tool.Run(context.Background(), json.RawMessage(inputs[tool.Name]))
 		if failed || !strings.Contains(text, "shown") {
 			t.Errorf("%s: Run = %q, %v, want it shown", tool.Name, text, failed)
@@ -74,10 +78,12 @@ func TestRunRefusesAnInputThatDoesNotMeetItsSchema(t *testing.T) {
 		{Choice, `{"title":"T","options":["a","b"],"multiple":"yes"}`, "multiple is not true or false"},
 		{Text, `{"title":"` + strings.Repeat("ж", 201) + `"}`, "longer than 200 characters"},
 		{Replies, `{"replies":[]}`, "fewer than 1"},
-		{Goal, `{"subject":"S","why":"W","term":"T","finish":[]}`, "finish has 0 items"},
+		{Goal, `{"subject":"S","why":"W","term":"T","finish":[],"kit":"abacus"}`, "finish has 0 items"},
+		{Goal, `{"subject":"S","why":"W","term":"T","finish":["F"]}`, `the input has no "kit"`},
+		{Goal, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"slide-rule"}`, `kit is "slide-rule", not one of abacus, beads`},
 	}
 	run := map[string]func(context.Context, json.RawMessage) (string, bool){}
-	for _, tool := range Tools() {
+	for _, tool := range Tools(kitIDs) {
 		run[tool.Name] = tool.Run
 	}
 	for _, c := range cases {
@@ -152,8 +158,11 @@ func TestCheckAnswerRefusesAnAnswerThatDoesNotFit(t *testing.T) {
 }
 
 func TestSayConfirmedNamesTheDraft(t *testing.T) {
-	if got := SayConfirmed(15); got != "Confirmed the draft of the goal t15." {
+	if got := SayConfirmed(15, nil); got != "Confirmed the draft of the goal t15." {
 		t.Errorf("SayConfirmed(15) = %q", got)
+	}
+	if got := SayConfirmed(15, json.RawMessage(`{"subject":"Go"}`)); got != "Confirmed the draft of the goal t15. The draft, whose call is not given here, was:\n{\"subject\":\"Go\"}" {
+		t.Errorf("SayConfirmed of a draft not given = %q", got)
 	}
 }
 
@@ -317,7 +326,7 @@ func TestIDIsGradusOwn(t *testing.T) {
 func TestAWidgetWhoseInputDoesNotMeetItsSchemaIsNotShown(t *testing.T) {
 	// The provider said the scale was shown, and a draft was confirmed under a schema that has
 	// changed since: the scale is not answered, and the journal is still read.
-	draft := `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"go"}`
+	draft := `{"subject":"S","why":"W","term":"T","finish":["F"],"level":"go"}`
 	w, err := Read(entries(t,
 		TypeTool, called(Scale, `{"title":"T","steps":["a"],"topics":["x"]}`),
 		TypeResult, Result{Tool: 1, Text: "shown"},
@@ -337,4 +346,81 @@ func TestAWidgetWhoseInputDoesNotMeetItsSchemaIsNotShown(t *testing.T) {
 	if name, ok := w.Name(); !ok || name != "S" {
 		t.Errorf("Name() = %q, %v, want the subject of the draft confirmed", name, ok)
 	}
+}
+
+// The draft of the goal is given to the model with its kit required and bound to the ids of the
+// kits, while the journal reads a draft by the schema of schemas/, whose kit is optional.
+func TestTheDraftOfTheGoalNamesOneOfTheKits(t *testing.T) {
+	var goal map[string]any
+	for _, tool := range Tools(kitIDs) {
+		if tool.Name == Goal {
+			if err := json.Unmarshal(tool.Schema, &goal); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	kit, _ := goal["properties"].(map[string]any)["kit"].(map[string]any)
+	enum, _ := json.Marshal(kit["enum"])
+	required, _ := json.Marshal(goal["required"])
+	if string(enum) != `["abacus","beads"]` || string(required) != `["subject","why","term","finish","kit"]` {
+		t.Errorf("the schema given is %v", goal)
+	}
+	if err := CheckInput(Goal, json.RawMessage(`{"subject":"S","why":"W","term":"T","finish":["F"]}`)); err != nil {
+		t.Errorf("a draft of the journal with no kit is refused: %v", err)
+	}
+	if err := CheckInput(Goal, json.RawMessage(`{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"slide-rule"}`)); err != nil {
+		t.Errorf("a draft of the journal with a kit of no gradus is refused: %v", err)
+	}
+}
+
+// The course's kit is the one the goal confirmed last names: none before a goal, none for a goal
+// drafted before the kits, and a later goal's in place of an earlier one's.
+func TestTheKitIsThatOfTheGoalConfirmedLast(t *testing.T) {
+	old := `{"subject":"S","why":"W","term":"T","finish":["F"]}`
+	journal := entries(t,
+		TypeTool, called(Goal, old), // 1
+		TypeResult, Result{Tool: 1, Text: "shown"}, // 2
+		TypeConfirmed, Confirmed{Tool: 1}, // 3
+		TypeTool, called(Goal, goalIn), // 4
+		TypeResult, Result{Tool: 4, Text: "shown"}, // 5
+		TypeConfirmed, Confirmed{Tool: 4}, // 6
+	)
+	for upto, want := range map[int]string{2: "", 3: "", 5: "", 6: "abacus"} {
+		w, err := Read(journal[:upto])
+		if err != nil {
+			t.Fatal(err)
+		}
+		kit, ok := w.Kit()
+		if kit != want || ok != (want != "") {
+			t.Errorf("up to %d, Kit() = %q, %v, want %q", upto, kit, ok, want)
+		}
+	}
+	w, err := Read(journal[:3])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if goal, ok := w.Goal(); !ok || goal.Subject != "S" || goal.Kit != "" {
+		t.Errorf("a goal drafted before the kits is %+v, %v", goal, ok)
+	}
+}
+
+// The model is given the draft's properties in the order of the file, the kit last; a binary with
+// no kit is a fault of gradus, found at once.
+func TestTheDraftOfTheGoalKeepsTheOrderOfItsFile(t *testing.T) {
+	var schema json.RawMessage
+	for _, tool := range Tools(kitIDs) {
+		if tool.Name == Goal {
+			schema = tool.Schema
+		}
+	}
+	at := func(name string) int { return strings.Index(string(schema), `"`+name+`":{`) }
+	if order := []int{at("subject"), at("why"), at("term"), at("finish"), at("kit")}; !slices.IsSorted(order) || order[0] < 0 {
+		t.Errorf("the schema given is %s", schema)
+	}
+	defer func() {
+		if r, _ := recover().(string); !strings.Contains(r, "there is no kit to name") {
+			t.Errorf("Tools of no kit gave %v", r)
+		}
+	}()
+	Tools(nil)
 }

@@ -1,0 +1,24 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those —
+# folders, files or patterns of packages, inside the folder it runs in. Anything else is refused.
+# A flag that takes a value ends in "=" and is given as -flag=value. Each command runs in the
+# course's container, with its limit of time enforced inside it; the list bounds which program runs,
+# the container what that program reaches.
+limit: 2m
+commands:
+  - run: [go, test]
+    flags: [-race, -v, -short, -failfast, -cover, -run=, -skip=, -count=, -timeout=, -bench=, -benchtime=, -benchmem, -cpu=, -shuffle=]
+    paths: true
+  - run: [go, vet]
+    paths: true
+  - run: [go, build]
+    flags: [-race]
+    paths: true
+  - run: [go, run]
+    flags: [-race]
+    paths: true
+  - run: [gofmt, -l]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [go, test, -race, ./...]

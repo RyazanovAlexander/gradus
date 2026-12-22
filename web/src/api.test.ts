@@ -20,6 +20,7 @@ import {
     getRoute,
     getSettings,
     KitNotFound,
+    kitEnvironment,
     kitPicture,
     listCourses,
     listKits,
@@ -543,7 +544,7 @@ describe('startIDE and buildEnvironment', () => {
     it('post {} and give the status and the state the server left', async () => {
         for (const [act, path] of [
             [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
-            [() => buildEnvironment(), '/api/environment/build'],
+            [() => buildEnvironment('a/b'), '/api/environment/a%2Fb/build'],
         ] as const) {
             const fetch = answer(202, building);
             await expect(act()).resolves.toEqual({ status: 202, state: building });
@@ -554,6 +555,15 @@ describe('startIDE and buildEnvironment', () => {
             });
             answer(200, { state: 'running', address: '/ide/x/' });
             await expect(act()).resolves.toEqual({ status: 200, state: { state: 'running', address: '/ide/x/' } });
+            // The image of the course's kit not built: the kit and what its build fetches from where.
+            const notBuilt = {
+                state: 'not-built',
+                kit: 'go',
+                hosts: [{ what: 'Go', hosts: ['go.dev', 'dl.google.com'] }],
+                widen: ['namespaces', 'tun', 'aslr', 'perf'],
+            };
+            answer(409, notBuilt);
+            await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
             // No image to start a container from, or Docker missing: the state of the image.
             answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
             await expect(act()).resolves.toEqual({
@@ -572,6 +582,14 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'building', step: null },
             { state: 'building', startedAt: 5 },
             { state: 'building', output: [1] },
+            { state: 'not-built', kit: 1 },
+            { state: 'not-built', hosts: [{ what: 'Go' }] },
+            { state: 'not-built', hosts: [{ what: 1, hosts: [] }] },
+            { state: 'not-built', hosts: {} },
+            { state: 'not-built', widen: 'tun' },
+            { state: 'not-built', widen: ['NET_ADMIN'] },
+            { state: 'not-built', widen: ['ASLR'] },
+            { state: 'not-built', widen: ['PERFMON'] },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
@@ -582,14 +600,21 @@ describe('startIDE and buildEnvironment', () => {
         answer(503, { error: 'gradus is stopping' });
         await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
         answer(500, 'oops');
-        await expect(buildEnvironment()).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        await expect(buildEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
         answer(404, { error: 'there is no course x' });
         await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
     });
 });
 
 describe('listKits', () => {
-    const tiles = [{ id: 'go', name: 'Go', purpose: 'Курсы по Go' }];
+    const tiles = [
+        {
+            id: 'go',
+            name: 'Go',
+            purpose: 'Курсы по Go',
+            categories: [{ id: 'languages', name: 'Языки программирования' }],
+        },
+    ];
 
     it('reads the kits in the order the server gives them', async () => {
         const fetch = answer(200, tiles);
@@ -600,7 +625,16 @@ describe('listKits', () => {
     it('fails with what the server said, or on an answer that is not a list of kits', async () => {
         answer(500, { error: 'down' });
         await expect(listKits()).rejects.toMatchObject({ status: 500, message: 'down' });
-        for (const body of [tiles[0], [{ id: 'go', name: 'Go' }], [{ id: 1, name: 'Go', purpose: '' }], [null]]) {
+        for (const body of [
+            tiles[0],
+            [{ id: 'go', name: 'Go' }],
+            [{ id: 1, name: 'Go', purpose: '' }],
+            [{ id: 'go', name: 'Go', purpose: '' }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: 'languages' }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] }],
+            [{ id: 'go', name: 'Go', purpose: '', categories: [null] }],
+            [null],
+        ]) {
             answer(200, body);
             await expect(listKits()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
         }
@@ -614,21 +648,45 @@ describe('getKit', () => {
         id: 'go',
         name: 'Go',
         purpose: 'Курсы по Go',
+        categories: [{ id: 'languages', name: 'Языки программирования' }],
         description: 'Набор для курсов по Go.',
-        steps: [
-            { name: 'Go 1.27.5', layer: 'toolchain' },
-            { name: 'gopls 0.24.0', layer: 'tools' },
+        environment: { form: 'html' },
+        examples: [
+            {
+                title: 'Конкурентность в Go',
+                level: 'До продвинутого',
+                request: 'Составь мне курс по конкурентности в Go.',
+                topics: ['горутины', 'каналы'],
+            },
         ],
         commands: [
             { run: ['go', 'test'], flags: ['-race'], paths: true },
             { run: ['go', 'vet'], flags: [], paths: true },
         ],
         limitSeconds: 120,
+        widen: [],
     };
 
     it('gives the address of the picture of a kit, its id escaped into one segment', () => {
         expect(kitPicture('go')).toBe('/api/kits/go/picture');
         expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+    });
+
+    it("gives the address of the description of a kit's environment, its id escaped into one segment", () => {
+        expect(kitEnvironment('go')).toBe('/kits/go/environment');
+        expect(kitEnvironment('../x')).toBe('/kits/..%2Fx/environment');
+    });
+
+    it('reads a kit with its environment in Markdown, or with none', async () => {
+        for (const environment of [{ form: 'markdown', text: 'Счёты.' }, null]) {
+            answer(200, { ...kit, environment });
+            await expect(getKit('go')).resolves.toEqual({ ...kit, environment });
+        }
+    });
+
+    it('reads a kit that widens the boundary of its container, by the names gradus knows', async () => {
+        answer(200, { ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] });
+        await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] });
     });
 
     it('reads the kit by its id', async () => {
@@ -645,10 +703,10 @@ describe('getKit', () => {
         expect(fetch).toHaveBeenCalledWith('/api/kits/..%2Fx');
         answer(404, 'not found');
         await expect(getKit('x')).rejects.toMatchObject({ message: 'there is no such kit' });
-        answer(500, { error: 'the steps of the image: line 1' });
+        answer(500, { error: 'down' });
         const failure = getKit('go');
         await expect(failure).rejects.toBeInstanceOf(ServerError);
-        await expect(failure).rejects.toMatchObject({ status: 500, message: 'the steps of the image: line 1' });
+        await expect(failure).rejects.toMatchObject({ status: 500, message: 'down' });
     });
 
     it('takes no answer of another shape', async () => {
@@ -656,18 +714,26 @@ describe('getKit', () => {
             [kit],
             { ...kit, name: 1 },
             { ...kit, description: null },
-            { ...kit, steps: [1] },
-            { ...kit, steps: ['Go 1.27.5'] },
-            { ...kit, steps: [null] },
-            { ...kit, steps: [{ name: 1, layer: 'ide' }] },
-            { ...kit, steps: [{ name: 'Go 1.27.5', layer: 'kernel' }] },
-            { ...kit, steps: [{ name: 'Go 1.27.5' }] },
+            { ...kit, environment: undefined },
+            { ...kit, environment: 'html' },
+            { ...kit, environment: { form: 'pdf' } },
+            { ...kit, environment: { form: 'markdown' } },
+            { ...kit, environment: { form: 'markdown', text: 1 } },
+            { ...kit, examples: undefined },
+            { ...kit, examples: [null] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 1, topics: [] }] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 'R', topics: 't' }] },
+            { ...kit, examples: [{ title: 'T', level: 'L', request: 'R', topics: [1] }] },
+            { ...kit, examples: [{ title: 'T', request: 'R', topics: [] }] },
             { ...kit, commands: {} },
             { ...kit, commands: [null] },
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [1], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [], paths: 'yes' }] },
             { ...kit, limitSeconds: '120' },
+            { ...kit, widen: undefined },
+            { ...kit, widen: 'namespaces' },
+            { ...kit, widen: ['network'] },
         ]) {
             answer(200, body);
             await expect(getKit('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
@@ -676,17 +742,17 @@ describe('getKit', () => {
 });
 
 describe('getEnvironment', () => {
-    it('reads the state of the image', async () => {
+    it("reads the state of the kit's image", async () => {
         const fetch = answer(200, { state: 'built', image: 'gradus-course:1000-1000-0' });
-        await expect(getEnvironment()).resolves.toEqual({ state: 'built', image: 'gradus-course:1000-1000-0' });
-        expect(fetch).toHaveBeenCalledWith('/api/environment');
+        await expect(getEnvironment('go')).resolves.toEqual({ state: 'built', image: 'gradus-course:1000-1000-0' });
+        expect(fetch).toHaveBeenCalledWith('/api/environment/go');
     });
 
     it('fails with what the server said, or on an answer that is not a state', async () => {
         answer(500, { error: 'down' });
-        await expect(getEnvironment()).rejects.toMatchObject({ status: 500, message: 'down' });
+        await expect(getEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
-        await expect(getEnvironment()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        await expect(getEnvironment('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
     });
 });
 

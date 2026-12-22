@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "text"],
+  "properties": {
+    "key": { "type": "string", "maxLength": 100, "pattern": "\\S" },
+    "text": { "type": "string", "maxLength": 8000 }
+  }
+}

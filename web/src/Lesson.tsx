@@ -1,14 +1,15 @@
 // The lesson's screen, as the interface mockup draws it in draft/mockup/Lesson.dc.html and the boards
 // of its states (DECISIONS.md, entry 35, the lesson in three areas the owner decided on 2026-12-13):
 // the top line — the way back to the course's page, the course's name, the title of the lesson's
-// node and the menu of the screen, icons with no words —; the main area, which is the lesson — its
+// node, the tokens the lesson took and the share of the subscription (Tokens.tsx) and the menu of the screen, icons with no words —; the main area, which is the lesson — its
 // theory, drawn by its Markdown, and the tutor's words that opened it —, or the lesson's page, the
 // tutor's own HTML in a frame of gradus's sandbox (DECISIONS.md, entry 24, "the page of a lesson"),
 // or the IDE, code-server of the course's container, or the card of its state in its place
 // (IDE.tsx); and on the right the lesson's panel, which hides, with two tabs: the lesson's tasks
 // (Tasks.tsx), whose actions hand the solution in and skip the lesson, and the course's chat, from
-// the lesson on. The menu's first three icons choose the main area — the page's muted while the
-// lesson has none —, the next two open the panel on their tab, and the last hides and shows the
+// the lesson on. The menu's first group chooses the main area — the page's icon there only while
+// the lesson has a page, the IDE's only while the course has its area —, the next two icons open
+// the panel on their tab, and the last hides and shows the
 // panel; the chat's icon counts the tutor's turns that came while the chat was out of sight. The
 // page shown is the one the learner chose, or else the one made last; a page that comes chooses
 // itself, but does not take the main area from what the learner looks at, and the card of a page
@@ -62,15 +63,17 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf, openingWords, pageOf, turnsOf } from './conversation';
+import { fromLesson, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
+import { hasArea } from './ide';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
 import { browserStore, type Store } from './store';
 import { Tasks } from './Tasks';
+import { LessonTokens } from './Tokens';
 import { WaitingLesson } from './Waiting';
 
 /** What the main area shows: the lesson's theory, its page, or the IDE. */
@@ -263,6 +266,22 @@ export function Lesson({
         }
     }, [conversation.live, seen, chatInSight, turns]);
     const unread = seen === null || chatInSight ? 0 : Math.max(0, turns - seen);
+    // The turns that came while the chat was out of sight, which it marks as new once it is in sight
+    // again, until it is out of sight again (by the owner's remark of 2026-12-17): the count of those
+    // seen before them, and the last entry when the chat came into sight, so that a turn that comes
+    // while it is in sight is no new one; null, nothing new. Taken as the sight changes, before the
+    // effect above counts the new ones as seen.
+    const [sightWas, setSightWas] = useState(chatInSight);
+    const [newSince, setNewSince] = useState<{ after: number; last: number } | null>(null);
+    if (chatInSight !== sightWas) {
+        setSightWas(chatInSight);
+        setNewSince(chatInSight && seen !== null && turns > seen ? { after: seen, last: conversation.last } : null);
+    }
+    const freshFrom = newSince === null ? null : turnAfter(conversation, newSince.after);
+    const fresh = useMemo(
+        () => (freshFrom === null || newSince === null ? null : { from: freshFrom, to: newSince.last }),
+        [freshFrom, newSince],
+    );
 
     // The paths of the lesson's files (DECISIONS.md, entry 35, decided on 2026-12-14): the paths the
     // course's environment shows, read while a lesson is open — again after the entries of the
@@ -319,6 +338,15 @@ export function Lesson({
     );
     const waitingPath = waiting !== null && waiting.of === lessonSeq ? waiting.path : null;
     const ideRunning = conversation.ide?.state === 'running';
+    // A course whose goal names no kit gradus has has no container, and its lesson no IDE; a kit with
+    // no web interface has the area only while the learner has something to do there (DECISIONS.md,
+    // entry 41, hasArea): no area of it, no item of the menu, and no code of the lesson a link to it.
+    const noIDE = !hasArea(conversation.ide ?? null);
+    useEffect(() => {
+        if (noIDE && main === 'ide') {
+            setMain('lesson');
+        }
+    }, [noIDE, main]);
     useEffect(() => {
         if (ideRunning && waitingPath !== null && lessonSeq !== null) {
             void showNow(waitingPath, lessonSeq);
@@ -329,7 +357,7 @@ export function Lesson({
     // Of one identity while what it rests on stays: the code of the lesson, hidden or not, is not drawn again.
     const links = useMemo<PathLinks>(
         () => ({
-            pathOf: (text) => pathOf(text, dir, paths),
+            pathOf: (text) => (noIDE ? null : pathOf(text, dir, paths)),
             // The IDE comes into the main area at once, its state's card while it does not run.
             show: (path) => {
                 if (lessonSeq === null) {
@@ -339,7 +367,7 @@ export function Lesson({
                 void showNow(path, lessonSeq);
             },
         }),
-        [dir, paths, lessonSeq, showNow],
+        [dir, paths, lessonSeq, showNow, noIDE],
     );
 
     const continueLesson = async () => {
@@ -392,6 +420,7 @@ export function Lesson({
                     {node !== null && <div className="lesson-course">{name}</div>}
                     <h1 className="lesson-title">{node ?? name}</h1>
                 </div>
+                <LessonTokens tokens={lesson?.tokens ?? null} quota={conversation.quota} />
                 <nav className="lesson-menu" aria-label={t.lesson.areas}>
                     <div className="lesson-menu-group">
                         <MenuButton
@@ -402,22 +431,22 @@ export function Lesson({
                         >
                             <LessonIcon />
                         </MenuButton>
-                        <MenuButton
-                            name={t.lesson.page}
-                            pressed={lesson !== null && current !== null && main === 'page'}
-                            disabled={lesson === null || current === null}
-                            onClick={() => setMain('page')}
-                        >
-                            <PageIcon />
-                        </MenuButton>
-                        <MenuButton
-                            name="IDE"
-                            pressed={lesson !== null && main === 'ide'}
-                            disabled={lesson === null}
-                            onClick={() => setMain('ide')}
-                        >
-                            <CodeIcon />
-                        </MenuButton>
+                        {/* No page in the lesson, no item of the menu for it (DECISIONS.md, entry 35). */}
+                        {lesson !== null && current !== null && (
+                            <MenuButton name={t.lesson.page} pressed={main === 'page'} onClick={() => setMain('page')}>
+                                <PageIcon />
+                            </MenuButton>
+                        )}
+                        {!noIDE && (
+                            <MenuButton
+                                name="IDE"
+                                pressed={lesson !== null && main === 'ide'}
+                                disabled={lesson === null}
+                                onClick={() => setMain('ide')}
+                            >
+                                <CodeIcon />
+                            </MenuButton>
+                        )}
                     </div>
                     <div className="lesson-menu-group">
                         <MenuButton
@@ -467,15 +496,17 @@ export function Lesson({
                         {lesson !== null ? (
                             <>
                                 {/* Hidden, not taken away, while the lesson is shown: the IDE is not loaded again. */}
-                                <div className="lesson-area" hidden={main !== 'ide'}>
-                                    <IDE
-                                        id={id}
-                                        state={conversation.ide}
-                                        start={startIDE}
-                                        build={build}
-                                        waiting={waitingPath}
-                                    />
-                                </div>
+                                {!noIDE && (
+                                    <div className="lesson-area" hidden={main !== 'ide'}>
+                                        <IDE
+                                            id={id}
+                                            state={conversation.ide}
+                                            start={startIDE}
+                                            build={build}
+                                            waiting={waitingPath}
+                                        />
+                                    </div>
+                                )}
                                 {/* Hidden too, not taken away: the page keeps the step it is at. */}
                                 {current !== null && (
                                     <section
@@ -645,6 +676,7 @@ export function Lesson({
                                 waitsFor={handing}
                                 onWaiting={setChatWaiting}
                                 showPage={showPage}
+                                fresh={fresh}
                                 side
                             >
                                 {from > 0 && (

@@ -20,9 +20,6 @@ import (
 // the settings. code-server does not turn a window already open, whose settings it does not watch
 // (entry 35). The image is not changed, and is not built again.
 
-// ideSettings is code-server's settings.json in its user's data, on the home's tmpfs.
-const ideSettings = home + "/data/User/settings.json"
-
 // paintScript writes its stdin over the file its first argument names: into a file beside it first,
 // then in its place, so that code-server never reads half of it; with umask 022, as the start
 // script's copy has it — docker exec starts it with 0000.
@@ -40,11 +37,16 @@ func (m *Manager) chosenTheme() string {
 	return m.theme()
 }
 
-// paint writes the theme in use into the IDE of the container, unless the IDE is in it already. One
+// paint writes the theme in use into the IDE of the container, unless the IDE is in it already, or
+// the kit's web interface is not code-server: into its user's settings.json, where the kit says. One
 // write at a time for each container, the theme read under it, so that the last write is of the last
 // theme. A write that fails leaves the IDE in the theme it had, for the next change or start: the
 // theme is no reason to stop a lesson.
 func (m *Manager) paint(b *box) {
+	ide := b.kit.Container.CodeServer
+	if ide == nil {
+		return
+	}
 	b.paintMu.Lock()
 	defer b.paintMu.Unlock()
 	chosen := m.chosenTheme()
@@ -56,7 +58,7 @@ func (m *Manager) paint(b *box) {
 	if chosen == painted {
 		return
 	}
-	content, err := image.IDESettings(chosen)
+	content, err := image.IDESettings(b.kit, chosen)
 	if err != nil {
 		return
 	}
@@ -64,7 +66,7 @@ func (m *Manager) paint(b *box) {
 	defer cancel()
 	cmd, err := m.cli.Command(ctx, nil,
 		"exec", "-i", "--user", strconv.Itoa(m.uid)+":"+strconv.Itoa(m.gid), b.name,
-		"sh", "-c", paintScript, "sh", ideSettings,
+		"sh", "-c", paintScript, "sh", ide.Settings,
 	)
 	if err != nil {
 		return

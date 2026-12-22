@@ -98,27 +98,71 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says what the environment is before it is built, how long, how much, and from where', () => {
-        renderIDE({ state: 'not-built' });
+        // The hosts and the facts of the build are the kit's, as the server gives them in the words of the
+        // interface.
+        const { give } = renderIDE({
+            state: 'not-built',
+            kit: 'beads',
+            build: { contents: 'Среда курса — счёты.', time: 'минута', download: 'около 1 МБ', disk: 'около 2,4 ГБ' },
+            hosts: [
+                { what: 'Костяшки', hosts: ['beads.example', 'cdn.beads.example'] },
+                { what: 'gcc', hosts: ['snapshot.debian.org'] },
+            ],
+        });
         expect(heading().textContent).toBe('Соберите среду курса');
         const terms = card()
             .getAllByRole('term')
             .map((term) => term.textContent);
-        expect(terms).toEqual([
-            'Сборка',
-            'Время',
-            'Загрузка',
-            'На диске',
-            'code-server',
-            'Go',
-            'gopls, Delve',
-            'Расширение Go',
-            'gcc',
-        ]);
+        expect(terms).toEqual(['Сборка', 'Время', 'Загрузка', 'На диске', 'Костяшки', 'gcc']);
+        expect(card().getByText('beads.example, cdn.beads.example')).not.toBeNull();
         const gcc = card().getByText('snapshot.debian.org');
         expect([getComputedStyle(gcc).fontSize, getComputedStyle(gcc).color]).toEqual(['12px', 'rgb(213, 218, 227)']);
         expect(card().getByText('около 2,4 ГБ')).not.toBeNull();
         expect(card().getByRole('button', { name: 'Собрать среду' })).not.toBeNull();
+        expect(
+            card().getByText(
+                'Среда курса — счёты. Пока идёт курс, у контейнера нет сети, а из ваших файлов он видит только папку с кодом курса.',
+            ),
+        ).not.toBeNull();
+        expect(
+            card().getByText('один раз на этой машине, для всех курсов набора; заново — когда меняется набор'),
+        ).not.toBeNull();
+        // A kit that gives no facts: the general words, and no line of them.
+        give({ state: 'not-built', kit: 'beads', build: { disk: '' } });
+        expect(
+            card()
+                .getAllByRole('term')
+                .map((term) => term.textContent),
+        ).toEqual(['Сборка']);
+        expect(
+            card().getByText(/^Среда курса — контейнер его набора: в нём работают код урока и проверки тьютора\. Пока/),
+        ).not.toBeNull();
         expect(card().getByText('Пока среда собирается, чат и карточка урока работают.')).not.toBeNull();
+        expect(card().queryByText(/^Внутри/)).toBeNull();
+    });
+
+    it('says what a wider boundary opens in gradus’s words, after the words on the boundary', () => {
+        renderIDE({ state: 'not-built', kit: 'beads', widen: ['namespaces', 'tun', 'aslr', 'perf'] });
+        const boundary = card().getByText(
+            /у контейнера нет сети, а из ваших файлов он видит только папку с кодом курса\.$/,
+        );
+        const namespaces = card().getByText(
+            'Внутри контейнера можно создавать свои сети: интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у контейнера по-прежнему нет.',
+        );
+        const tun = card().getByText('Внутри своих сетей можно создавать устройства TUN и TAP.');
+        const aslr = card().getByText(
+            'Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.',
+        );
+        const perf = card().getByText(
+            'Программа внутри контейнера может считать аппаратные события процессов контейнера — такты, инструкции, промахи кэша, — как это делает perf. Счётчики всей машины и программ вне контейнера ей по-прежнему недоступны.',
+        );
+        expect(namespaces.className).toBe('ide-text');
+        expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(boundary.getBoundingClientRect().bottom);
+        expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
+        expect(aslr.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
+        expect(perf.getBoundingClientRect().top).toBeGreaterThanOrEqual(aslr.getBoundingClientRect().bottom);
+        const facts = card().getAllByRole('term')[0] as HTMLElement;
+        expect(facts.getBoundingClientRect().top).toBeGreaterThanOrEqual(perf.getBoundingClientRect().bottom);
     });
 
     it('draws a build: its step and how long it has run, a bar of the steps done, and its last lines', () => {
@@ -171,7 +215,12 @@ describe('IDE, the cards of its states', () => {
     });
 
     it('says that the container fell, with its code, or that it did not start, and why', () => {
-        const { give } = renderIDE({ state: 'crashed', exitCode: 137, error: 'code-server ended with 137' });
+        const { give } = renderIDE({
+            state: 'crashed',
+            interface: 'code-server',
+            exitCode: 137,
+            error: 'code-server ended with 137',
+        });
         expect(heading().textContent).toBe('IDE остановилась');
         expect(card().getByText('Контейнер курса неожиданно завершился, код выхода 137.')).not.toBeNull();
         expect(card().queryByText('code-server ended with 137')).toBeNull();
@@ -181,13 +230,17 @@ describe('IDE, the cards of its states', () => {
             ),
         ).not.toBeNull();
         expect(card().getByRole('button', { name: 'Перезапустить' })).not.toBeNull();
-        give({ state: 'crashed', error: 'the container did not start: no space left' });
+        give({ state: 'crashed', interface: 'code-server', error: 'the container did not start: no space left' });
         expect(card().getByText('Контейнер курса не запустился.')).not.toBeNull();
         expect(card().getByText('the container did not start: no space left')).not.toBeNull();
+        // A kit of another interface, or of none, is told in the general words.
+        give({ state: 'crashed', exitCode: 1 });
+        expect(heading().textContent).toBe('Контейнер курса остановился');
+        expect(card().getByText('Код урока цел: его файлы лежат в папке курса.')).not.toBeNull();
     });
 
     it('says the IDE starts while the container starts, and while the image is built', () => {
-        const { give } = renderIDE({ state: 'starting', address: `/ide/${id}/` });
+        const { give } = renderIDE({ state: 'starting', interface: 'code-server', address: `/ide/${id}/` });
         expect(heading().textContent).toBe('IDE запускается');
         expect(
             card().getByText('Запускаем контейнер курса и code-server в нём. Обычно это несколько секунд.'),
@@ -195,6 +248,10 @@ describe('IDE, the cards of its states', () => {
         expect(card().queryByRole('button')).toBeNull();
         give({ state: 'built' });
         expect(heading().textContent).toBe('IDE запускается');
+        give({ state: 'starting', interface: 'web', address: `/ide/${id}/` });
+        expect(
+            card().getByText('Запускаем контейнер курса и веб-интерфейс набора в нём. Обычно это несколько секунд.'),
+        ).not.toBeNull();
     });
 
     it('draws nothing while the state is not known', () => {
@@ -221,12 +278,13 @@ describe('IDE, its actions', () => {
     it('builds the image, and leaves the building to the stream', async () => {
         let answered: (started: Started) => void = () => {};
         const build = vi.fn<BuildEnvironment>(() => new Promise((resolve) => (answered = resolve)));
-        const { give } = renderIDE({ state: 'not-built' }, { build });
+        const { give } = renderIDE({ state: 'not-built', kit: 'beads' }, { build });
         const button = card().getByRole('button', { name: 'Собрать среду' });
         button.click();
         // A second press while the first is on its way asks nothing more.
         button.click();
-        expect(build).toHaveBeenCalledTimes(1);
+        // The image built is that of the course's kit, which the state names.
+        expect(build).toHaveBeenCalledExactlyOnceWith('beads');
         give({ state: 'building', step: { n: 2, of: 8, name: '' }, output: ['#6 [2/8] RUN rm'] });
         // The answer comes after the stream's later state: the stream's stays.
         await act(async () => answered({ status: 202, state: { state: 'building' } }));
@@ -238,6 +296,20 @@ describe('IDE, its actions', () => {
         renderIDE({ state: 'failed', output: ['ERROR'] }, { build });
         card().getByRole('button', { name: 'Собрать снова' }).click();
         await vi.waitFor(() => expect(heading().textContent).toBe('Нужен Docker'));
+    });
+
+    it('builds the image of the course’s kit again after an answer that names no kit', async () => {
+        // The server's answer to a build is the image's state alone, with no kit.
+        const build = vi.fn<BuildEnvironment>(async () => ({
+            status: 409,
+            state: { state: 'failed', error: 'gradus is stopping' },
+        }));
+        renderIDE({ state: 'failed', kit: 'beads', output: ['ERROR'] }, { build });
+        card().getByRole('button', { name: 'Собрать снова' }).click();
+        await vi.waitFor(() => expect(card().getByText('gradus is stopping')).not.toBeNull());
+        card().getByRole('button', { name: 'Собрать снова' }).click();
+        await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(2));
+        expect(build.mock.calls).toEqual([['beads'], ['beads']]);
     });
 
     it('starts a container that fell again, and says when the server cannot be reached', async () => {
@@ -371,7 +443,8 @@ describe('IDE in English', () => {
                 { state: 'failed', step: { n: 3, of: 8, name: 'gcc' }, output: ['#7 ERROR'] },
                 'The environment did not build',
             ],
-            [{ state: 'crashed', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'crashed', interface: 'code-server', exitCode: 137 }, 'The IDE stopped'],
+            [{ state: 'crashed', exitCode: 137 }, 'The course’s container stopped'],
             [{ state: 'starting' }, 'The IDE is starting'],
         ];
         for (const [state, title] of states) {

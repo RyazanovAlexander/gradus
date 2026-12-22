@@ -42,6 +42,14 @@ type event struct {
 	} `json:"error"`
 	// item.started, item.updated, item.completed
 	Item *item `json:"item"`
+	// turn.completed: the tokens of the turn. As OpenAI counts them, the input holds those read from
+	// the cache, and those written to it.
+	Usage *struct {
+		Input      int64 `json:"input_tokens"`
+		Cached     int64 `json:"cached_input_tokens"`
+		CacheWrite int64 `json:"cache_write_input_tokens"`
+		Output     int64 `json:"output_tokens"`
+	} `json:"usage"`
 }
 
 // item is an item of the turn: a message of the model, its text; a call of a tool, its server, its
@@ -108,6 +116,9 @@ func (s *stream) take(raw []byte) error {
 		s.lastError = e.Message
 	case "turn.completed":
 		s.ended = true
+		if u := e.Usage; u != nil {
+			s.emit(provider.Usage{Input: max(0, u.Input-u.Cached-u.CacheWrite), Output: u.Output, CacheRead: u.Cached, CacheWrite: u.CacheWrite})
+		}
 		if !s.said {
 			s.fail(&provider.FailedError{Detail: "the model answered with no text"})
 		}

@@ -1,0 +1,65 @@
+{
+  "version": 10,
+  "$comment": "The presets of a lesson of the compilers kit, which a lesson's CMakePresets.json includes by this path: three builds of the lesson, each its configure, build, test and workflow presets of one name, each in /tmp/compilers-build/ under the lesson's path and the preset's name, out of the lesson's folder, so that the snapshot of a lesson holds its files, not its builds; a link build in the lesson's folder leads to them, by lesson.cmake, which removes the builds of the other lessons too and gives a lesson's CMakeLists.txt its functions, lesson_link_llvm and lesson_add_programs. clang is the lesson's first: Clang, Debug, with AddressSanitizer and UndefinedBehaviorSanitizer, which links the lesson's compile_commands.json to its own for clangd and clang-tidy. gcc is the same with GCC; release builds with GCC and no sanitizer, RelWithDebInfo, -O2 with the symbols and the frame pointers. Each builds C++26 and C23, with warnings as errors, and its tests — those of GoogleTest and the programs a lesson's compiler compiles — run by CTest, their output shown when one fails, and a run that finds no test fails.",
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "/tmp/compilers-build${sourceDir}/${presetName}",
+      "warnings": { "unusedCli": false },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_STANDARD": "26",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CMAKE_C_STANDARD": "23",
+        "CMAKE_C_STANDARD_REQUIRED": "ON",
+        "CMAKE_C_EXTENSIONS": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "CMAKE_CXX_FLAGS": "-Wall -Wextra -Wpedantic $env{SANITIZE}",
+        "CMAKE_C_FLAGS": "-Wall -Wextra -Wpedantic $env{SANITIZE}",
+        "CMAKE_PROJECT_TOP_LEVEL_INCLUDES": "/usr/local/share/compilers-lesson/lesson.cmake"
+      }
+    },
+    {
+      "name": "asan",
+      "hidden": true,
+      "inherits": "base",
+      "environment": { "SANITIZE": "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" }
+    },
+    {
+      "name": "clang",
+      "inherits": "asan",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_COMPILER": "clang",
+        "COMPILERS_LESSON_LINK_COMMANDS": "ON"
+      }
+    },
+    { "name": "gcc", "inherits": "asan", "cacheVariables": { "CMAKE_CXX_COMPILER": "g++", "CMAKE_C_COMPILER": "gcc" } },
+    {
+      "name": "release",
+      "inherits": "base",
+      "environment": { "SANITIZE": "-fno-omit-frame-pointer" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_CXX_COMPILER": "g++", "CMAKE_C_COMPILER": "gcc" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "clang", "configurePreset": "clang" },
+    { "name": "gcc", "configurePreset": "gcc" },
+    { "name": "release", "configurePreset": "release" }
+  ],
+  "testPresets": [
+    { "name": "test", "hidden": true, "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "clang", "inherits": "test", "configurePreset": "clang" },
+    { "name": "gcc", "inherits": "test", "configurePreset": "gcc" },
+    { "name": "release", "inherits": "test", "configurePreset": "release" }
+  ],
+  "workflowPresets": [
+    { "name": "clang", "steps": [ { "type": "configure", "name": "clang" }, { "type": "build", "name": "clang" }, { "type": "test", "name": "clang" } ] },
+    { "name": "gcc", "steps": [ { "type": "configure", "name": "gcc" }, { "type": "build", "name": "gcc" }, { "type": "test", "name": "gcc" } ] },
+    { "name": "release", "steps": [ { "type": "configure", "name": "release" }, { "type": "build", "name": "release" }, { "type": "test", "name": "release" } ] }
+  ]
+}

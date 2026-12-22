@@ -36,7 +36,13 @@ export const TOPICS = [
 ];
 export const CHOSEN = [3, 3, 3, 2, 1, 1];
 
-/** The draft of the goal, as the mockup's card of the course's goal has it, the line of the kit left out. */
+/**
+ * The one kit the comparison names (DECISIONS.md, entry 41): the board Kit.dc.html draws its page, and
+ * the card of the course's goal on Main.dc.html names it, by its name.
+ */
+export const DRAWN_KIT = 'go';
+
+/** The draft of the goal, as the mockup's card of the course's goal has it, its kit by its id. */
 export const GOAL = {
     subject: 'Конкурентность в Go, от азов до продвинутого уровня',
     why: 'Уверенно писать конкурентный код на Go',
@@ -46,6 +52,7 @@ export const GOAL = {
         'Нахожу гонку, дедлок и утечку горутин в чужом коде',
         'Объясняю модель памяти Go и работу планировщика',
     ],
+    kit: DRAWN_KIT,
 };
 
 /** The ready replies over the field of the mockup. */
@@ -86,14 +93,14 @@ export const ANSWER_TO_SCALE = 'Спасибо, записал. Расскажи
 /**
  * The lesson of draft/mockup/Lesson.dc.html, as the tutor opens it when the learner asks for one
  * with the action that continues the lesson: on the memory model and data races, its theory, task
- * and three steps the board's, their Markdown drawn there — the theory with a block of Go that names
- * its language and one of the shell that names none —, in a folder of its own.
+ * and three steps the board's, their Markdown drawn there — the theory with a block of Go and one of
+ * the shell, each naming its language —, in a folder of its own.
  */
 export const LESSON = {
     node: 'memory',
     title: 'тест падает под детектором гонок',
     dir: 'memory-race',
-    theory: 'Гонка данных — это **два обращения** к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.\n\nЗащищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.\n\n```go\nfunc (c *Counter) Inc() {\n\tc.mu.Lock()\n\tc.n++\n\tc.mu.Unlock()\n}\n```\n\nНайти гонку помогает детектор:\n\n```\ngo test -race ./...\n```',
+    theory: 'Гонка данных — это **два обращения** к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.\n\nЗащищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.\n\n```go\nfunc (c *Counter) Inc() {\n\tc.mu.Lock()\n\tc.n++\n\tc.mu.Unlock()\n}\n```\n\nНайти гонку помогает детектор:\n\n```sh\ngo test -race ./...\n```',
     task: 'Тест `TestCounterConcurrent` падает под детектором гонок.',
     steps: [
         'Запустите `go test -race` и найдите гонку в `counter.go`.',
@@ -411,6 +418,37 @@ export const MESSAGE = 'Пишу сервисы на Go, но детектор �
 /** The name of the model the tutor says it is. */
 export const MODEL = 'mockup';
 
+/**
+ * The tokens a request takes, as the stream's last chunk says them (DECISIONS.md, entry 42): the
+ * input, CACHED of it read from the cache, which grows with the messages, and the output, which grows
+ * with the words and the calls of the turn. gradus counts the input not read from the cache and the
+ * output; the header of the lesson's boards draws what they add up to. Once a lesson was asked for,
+ * the messages before it count as BEFORE, whatever they are: how gradus gives the lessons before the
+ * current one changes with its decisions (DECISIONS.md, entries 33 and 43), and the boards' numbers
+ * stay those the mockup draws.
+ */
+export function usageOf(messages, { text, calls }) {
+    const asked = messages.findLastIndex((m) => typeof m?.content === 'string' && m.content.includes(ASKED));
+    const fresh = 300 + 17 * (asked < 0 ? messages.length : BEFORE + messages.length - asked);
+    return {
+        prompt_tokens: CACHED + fresh,
+        completion_tokens: 60 + 9 * pieces(text).length + 45 * calls.length,
+        prompt_tokens_details: { cached_tokens: CACHED },
+    };
+}
+
+/** How gradus tells the learner's ask for the next lesson, which opens the messages of the lesson. */
+const ASKED = 'Asked for the next lesson';
+
+/**
+ * The messages before the lesson of the boards, as gradus gave them when the mockup's tokens were
+ * drawn: its two lessons before it shortened, as entry 33 gave them.
+ */
+const BEFORE = 44;
+
+/** The tokens of each request read from the cache: the system prompt and the tools. */
+export const CACHED = 2400;
+
 /** The pieces an answer is streamed in: its words, each with the space after it. */
 export function pieces(text) {
     return text.match(/\S+\s*/g) ?? [];
@@ -470,6 +508,9 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
     return { text: '', calls: [] };
 }
 
+/** What opens a text of gradus's own joined to a message of the learner's, as gradus joins it. */
+const GRADUS = '\n\n[gradus]\n';
+
 /**
  * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
  * as a stream of the format's chunks. A request of no stream, with no turn of the learner, or past
@@ -478,7 +519,9 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
  * The turns are counted by the server, for each course by its request, the first message `user`:
  * a call that begins on a turn of the learner is the next one. A long course gives its older lessons
  * in short (DECISIONS.md, entry 33), without their checks and asks for a lesson, so the messages of
- * a call no longer count the learner's turns.
+ * a call no longer count the learner's turns. A text of gradus's in the same message — today's
+ * date, which ends the last message of a call, and the route — is not the course's: the first
+ * message is read up to it.
  */
 export function createTutor() {
     const counted = new Map();
@@ -501,7 +544,9 @@ export function createTutor() {
         const messages = Array.isArray(body?.messages) ? body.messages : [];
         // A request with no turn of the learner is none of a course's.
         const first = messages.find((m) => m?.role === 'user');
-        const course = JSON.stringify(first?.content ?? null);
+        const course = JSON.stringify(
+            typeof first?.content === 'string' ? first.content.split(GRADUS)[0] : (first?.content ?? null),
+        );
         const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
         const turn = answerTo(messages, turns);
         if (body?.stream !== true || turn === undefined) {
@@ -518,6 +563,10 @@ export function createTutor() {
         // The ids of the calls are of the turn and of its step: a step after results is another message.
         for (const each of chunks(turn, `${turns}_${messages.length}`)) {
             send(each);
+        }
+        // The tokens of the request, in a chunk of no choice, as OpenAI gives them when asked.
+        if (body.stream_options?.include_usage === true) {
+            send({ model: MODEL, choices: [], usage: usageOf(messages, turn) });
         }
         send('[DONE]');
         response.end();

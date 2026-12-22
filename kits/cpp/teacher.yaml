@@ -1,0 +1,40 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as --flag=value. A lesson is built by CMake through the kit's presets, which its
+# CMakePresets.json includes: `cmake --workflow --preset=clang` configures, builds and runs the
+# tests of one of them, `ctest --preset=clang` runs the tests built, and `cmake -P` of the kit's
+# script of the check runs the workflows of four of them. g++ and clang++ take their flags before
+# their files: they compile, check, or show a file's assembly or what the preprocessor made of it;
+# the paths of valgrind are a program g++ built in the lesson's folder, as ./name, and that program's
+# arguments. No flag that writes over a lesson's file in place: clang-format and clang-tidy only
+# report. Each command runs in the course's container, with its limit of time enforced inside it;
+# the list bounds which program runs, the container what that program reaches, and what CMake runs
+# in turn: the lesson's CMakeLists.txt, and the programs it builds. The limit is the longest a
+# command may run, as the check builds a lesson four times.
+limit: 4m
+commands:
+  - run: [cmake, --workflow]
+    flags: [--preset=, --fresh]
+  - run: [cmake, -P, /usr/local/share/cpp-lesson/check.cmake]
+  - run: [ctest]
+    flags: [--preset=, --output-on-failure, --stop-on-failure, --schedule-random, -V, --verbose]
+  - run: [g++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Og, -Wall, -Wextra, -Wpedantic, -pedantic, -Werror, -Wconversion, -Wsign-conversion, -Wshadow, -Wnull-dereference, -Wdouble-promotion, -Wold-style-cast, -Wnon-virtual-dtor, -Woverloaded-virtual, -Wuseless-cast, -fsyntax-only, -fanalyzer, -fsanitize=, -fno-sanitize-recover=, -fno-omit-frame-pointer, -fno-exceptions, -fno-rtti, -fno-elide-constructors, -freflection, -fcontracts, -fcontract-evaluation-semantic=, -fmodules, -fsearch-include-path, -fconcepts-diagnostics-depth=, -ftemplate-backtrace-limit=, -fverbose-asm, -fno-asynchronous-unwind-tables, -masm=, -march=, -dM, -save-temps, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [clang++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Og, -Wall, -Wextra, -Wpedantic, -pedantic, -Werror, -Wconversion, -Wsign-conversion, -Wshadow, -Wnull-dereference, -Wdouble-promotion, -Wold-style-cast, -Wnon-virtual-dtor, -Woverloaded-virtual, -fsyntax-only, -fsanitize=, -fno-sanitize-recover=, -fno-omit-frame-pointer, -fno-exceptions, -fno-rtti, -fno-elide-constructors, -ftemplate-backtrace-limit=, -fno-asynchronous-unwind-tables, -masm=, -march=, -dM, -save-temps, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [valgrind]
+    flags: [-q, --quiet, --tool=, --leak-check=, --show-leak-kinds=, --errors-for-leak-kinds=, --track-origins=, --error-exitcode=, --num-callers=]
+    paths: true
+  - run: [clang-tidy]
+    flags: [--checks=, --warnings-as-errors=, --header-filter=, -p=, --extra-arg=, --quiet]
+    paths: true
+  - run: [clang-format, --dry-run]
+    flags: [--Werror, --style=]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit: its tests built by clang++ and by g++, each with
+# AddressSanitizer and UndefinedBehaviorSanitizer and then with ThreadSanitizer, and run.
+example: [cmake, -P, /usr/local/share/cpp-lesson/check.cmake]

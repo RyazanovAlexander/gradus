@@ -1,0 +1,124 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: math
+name: Math
+purpose:
+  en: "Learn mathematics, from school algebra to calculus and probability: solutions written with formulas, computations checked by SymPy."
+  ru: "Изучать математику — от школьной алгебры до анализа и вероятностей: решения с формулами, вычисления проверяет SymPy."
+description:
+  en: >-
+    A kit for courses on mathematics, from school algebra, geometry and trigonometry to calculus,
+    linear algebra, probability and statistics, discrete mathematics and number theory. You write
+    the solutions of the lessons in Markdown with formulas in LaTeX, in an IDE in the browser,
+    which draws them beside the text, and the tutor reads them and checks the computations: with
+    SymPy, which computes in symbols, NumPy and matplotlib, which draws graphs. Both the IDE and the
+    checks run in the course's container on this machine, with no network.
+  ru: >-
+    Набор для курсов по математике — от школьной алгебры, геометрии и тригонометрии до
+    математического анализа, линейной алгебры, теории вероятностей и статистики, дискретной
+    математики и теории чисел. Решения уроков вы пишете в Markdown с формулами в LaTeX, в IDE в
+    браузере, которая рисует их рядом с текстом, а тьютор читает их и проверяет вычисления:
+    SymPy, который считает в символах, NumPy и matplotlib, который рисует графики. И IDE, и
+    проверки работают в контейнере курса на этой машине, без сети.
+categories:
+  - id: mathematics
+    name: {en: Mathematics, ru: Математика}
+tutor: >-
+  Courses on mathematics solved on paper, from school to the first years of university: algebra,
+  geometry and trigonometry; calculus, linear algebra, probability and statistics, discrete
+  mathematics and number theory. The learner writes a solution in Markdown with formulas in LaTeX,
+  in an IDE in the browser that draws them, and the tutor reads the reasoning and checks the
+  computations and the answers with Python, SymPy, NumPy and matplotlib, by a script or a test of
+  pytest. A proof is read, not checked by a machine: proofs that a prover checks are the Lean kit's.
+  The course's container has no network, so a task computes with those packages alone.
+examples:
+  - title: {en: "School algebra again", ru: "Школьная алгебра заново"}
+    level: {en: "From the basics", ru: "С основ"}
+    request:
+      en: "I want to go through school algebra again: equations, inequalities, functions and their graphs."
+      ru: "Хочу заново разобраться со школьной алгеброй: уравнения, неравенства, функции и их графики."
+    topics:
+      - {en: "equations", ru: "уравнения"}
+      - {en: "inequalities", ru: "неравенства"}
+      - {en: "graphs", ru: "графики"}
+  - title: {en: "Calculus for an exam", ru: "Матанализ к экзамену"}
+    level: {en: "For an exam", ru: "К экзамену"}
+    request:
+      en: "Prepare me for an exam in calculus: limits, derivatives and integrals, with problems to solve."
+      ru: "Подготовь меня к экзамену по математическому анализу: пределы, производные и интегралы, с задачами на решение."
+    topics:
+      - {en: "limits", ru: "пределы"}
+      - {en: "derivatives", ru: "производные"}
+      - {en: "integrals", ru: "интегралы"}
+  - title: {en: "Probability and statistics", ru: "Вероятности и статистика"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me probability and statistics for data analysis: distributions, expectation and testing hypotheses."
+      ru: "Научи меня теории вероятностей и статистике для анализа данных: распределения, матожидание и проверка гипотез."
+    topics:
+      - {en: "distributions", ru: "распределения"}
+      - {en: "expectation", ru: "матожидание"}
+      - {en: "hypotheses", ru: "гипотезы"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: Python, ru: Python}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: "SymPy, NumPy, matplotlib and pytest", ru: "SymPy, NumPy, matplotlib и pytest"}
+    hosts: [files.pythonhosted.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  SymPy 1.14.0, NumPy 2.5.5, matplotlib 3.11.2 и pytest 9.2.0: SymPy 1.14.0, NumPy 2.5.5, matplotlib 3.11.2 and pytest 9.2.0
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of computation:
+      code-server, whose Markdown draws formulas by KaTeX, Python, SymPy, NumPy, matplotlib and
+      pytest. In it you write the lesson’s solutions, and in it the tutor checks the computations.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами вычислений: code-server, чей Markdown рисует
+      формулы через KaTeX, Python, SymPy, NumPy, matplotlib и pytest. В нём вы пишете решения
+      урока, и в нём тьютор проверяет вычисления.
+  time: {en: 2–3 minutes on a fast network, ru: 2–3 минуты при быстрой сети}
+  download: {en: about 470 MB, ru: около 470 МБ}
+  disk: {en: about 2 GB, ru: около 2 ГБ}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and what a tool keeps by XDG, by the image's environment,
+# the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

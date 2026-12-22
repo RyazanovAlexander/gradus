@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -38,7 +39,7 @@ func connect(t *testing.T, tools []provider.Tool) *mcp.ClientSession {
 }
 
 func TestTheClientSeesTheToolsWithTheirSchemas(t *testing.T) {
-	tools := widget.Tools()
+	tools := widget.Tools([]string{kittest.ID})
 	session := connect(t, tools)
 	if got := session.InitializeResult().ServerInfo.Name; got != Name {
 		t.Errorf("the server is %q, want %q", got, Name)
@@ -74,7 +75,7 @@ func TestTheClientSeesTheToolsWithTheirSchemas(t *testing.T) {
 }
 
 func TestACallIsGivenTheToolsResult(t *testing.T) {
-	session := connect(t, widget.Tools())
+	session := connect(t, widget.Tools([]string{kittest.ID}))
 	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      widget.Text,
 		Arguments: map[string]any{"title": "Что вы уже писали на Go?"},
@@ -88,7 +89,7 @@ func TestACallIsGivenTheToolsResult(t *testing.T) {
 }
 
 func TestAnInputTheSchemaRefusesIsAnErrorOfTheTool(t *testing.T) {
-	session := connect(t, widget.Tools())
+	session := connect(t, widget.Tools([]string{kittest.ID}))
 	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name:      widget.Text,
 		Arguments: map[string]any{"title": " ", "extra": 1},

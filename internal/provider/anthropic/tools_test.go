@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -60,7 +62,7 @@ func sentBody(t *testing.T, body json.RawMessage) sent {
 
 func toolsRequest() provider.Request {
 	r := request
-	r.Tools = widget.Tools()
+	r.Tools = widget.Tools([]string{kittest.ID})
 	return r
 }
 
@@ -91,11 +93,14 @@ func TestTheModelCallsToolsAndIsGivenItsTurnBack(t *testing.T) {
 	want := []provider.Event{
 		provider.Started{Model: "claude-opus-5-5"},
 		provider.Delta{Text: "Оцените темы."},
+		// Each request of the call gives its own tokens.
+		provider.Usage{Input: 1200, Output: 90},
 		provider.Message{Text: "Оцените темы."},
 		provider.ToolUse{ID: "toolu_01Scale", Name: widget.Scale, Input: scale},
 		provider.ToolResult{ID: "toolu_01Scale", Text: "The scale is shown to the learner. Their answer comes as a later turn of theirs."},
 		provider.ToolUse{ID: "toolu_02Replies", Name: widget.Replies, Input: json.RawMessage(`{"replies": ["Начнём"]}`)},
 		provider.ToolResult{ID: "toolu_02Replies", Text: "The replies are shown over the learner's field."},
+		provider.Usage{Input: 1400, Output: 3},
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Errorf("events\n%#v\nwant\n%#v", events, want)
@@ -105,7 +110,7 @@ func TestTheModelCallsToolsAndIsGivenItsTurnBack(t *testing.T) {
 	}
 
 	first := sentBody(t, (*bodies)[0])
-	if len(first.Tools) != len(widget.Tools()) {
+	if len(first.Tools) != len(widget.Tools([]string{kittest.ID})) {
 		t.Fatalf("the tools sent are %v", first.Tools)
 	}
 	if tool := first.Tools[0]; tool["name"] != widget.Scale || tool["description"] == "" || tool["input_schema"] == nil {
@@ -147,19 +152,21 @@ func TestTheHistoryHoldsTheCallsAndTheirResults(t *testing.T) {
 		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t3", Text: "Nothing is shown.", Failed: true}},
 		{By: provider.Learner, At: at, Text: "Ау?"},
 	}
-	if _, err := callTools(t, New(Config{BaseURL: server.URL, Model: "m"}), req); err != nil {
+	// The learner's first message is settled: it, and the last block, are marked for the cache.
+	req.Settled = 1
+	if _, err := callTools(t, asAnthropic(New(Config{BaseURL: server.URL, Model: "m"})), req); err != nil {
 		t.Fatal(err)
 	}
 	got := sentBody(t, (*bodies)[0]).Messages
 	want := asJSON(t, `[
-		{"role": "user", "content": "2026-12-08 15:30 +00:00\nGo"},
+		{"role": "user", "content": [{"type": "text", "text": "2026-12-08 15:30 +00:00\nGo", "cache_control": {"type": "ephemeral"}}]},
 		{"role": "assistant", "content": [
 			{"type": "text", "text": "Зачем?"},
 			{"type": "tool_use", "id": "t3", "name": "ask_text", "input": {}}
 		]},
 		{"role": "user", "content": [
 			{"type": "tool_result", "tool_use_id": "t3", "content": "Nothing is shown.", "is_error": true},
-			{"type": "text", "text": "2026-12-08 15:30 +00:00\nАу?"}
+			{"type": "text", "text": "2026-12-08 15:30 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08.", "cache_control": {"type": "ephemeral"}}
 		]}
 	]`)
 	var gotAny any
@@ -256,5 +263,63 @@ func TestABlockStartedWholeIsTaken(t *testing.T) {
 	]`)
 	if !reflect.DeepEqual(turn, wantTurn) {
 		t.Errorf("the turn given back is %v", turn)
+	}
+}
+
+func TestEachRequestMarksTheSystemTheSettledAndTheLastMessage(t *testing.T) {
+	server, bodies := turnsServer(t, fixture(t, "tools.sse"), fixture(t, "after-tools.sse"))
+	req := toolsRequest()
+	req.Turns = []provider.Turn{
+		{By: provider.Learner, At: at, Text: "Go"},
+		{By: provider.Tutor, At: at, Text: "Зачем?"},
+		{By: provider.Learner, At: at, Text: "Ау?"},
+	}
+	req.Settled = 2
+	if _, err := callTools(t, asAnthropic(New(Config{BaseURL: server.URL, Model: "m"})), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(*bodies) != 2 {
+		t.Fatalf("%d requests", len(*bodies))
+	}
+	var settled []any
+	for i, body := range *bodies {
+		var b struct {
+			System   []map[string]any `json:"system"`
+			Messages []struct {
+				Content any `json:"content"`
+			} `json:"messages"`
+		}
+		if err := json.Unmarshal(body, &b); err != nil {
+			t.Fatal(err)
+		}
+		// Four marks at most: the format refuses a fifth.
+		if n := strings.Count(string(body), `"cache_control"`); n != 3 {
+			t.Errorf("request %d has %d marks of the cache, want 3", i, n)
+		}
+		if len(b.System) != 1 || b.System[0]["cache_control"] == nil {
+			t.Errorf("request %d: the system prompt is %v, not one block marked", i, b.System)
+		}
+		marked := func(m int) bool {
+			blocks, _ := b.Messages[m].Content.([]any)
+			if len(blocks) == 0 {
+				return false
+			}
+			last, _ := blocks[len(blocks)-1].(map[string]any)
+			return last["cache_control"] != nil
+		}
+		// The tutor's turn, the second message, ends the settled turns; the last message ends the
+		// request.
+		if !marked(1) || !marked(len(b.Messages)-1) {
+			t.Errorf("request %d marks not the settled and the last message: %s", i, body)
+		}
+		var head []any
+		for _, m := range b.Messages[:2] {
+			head = append(head, m.Content)
+		}
+		if settled == nil {
+			settled = head
+		} else if !reflect.DeepEqual(head, settled) {
+			t.Errorf("the settled messages of request %d are %v, not %v", i, head, settled)
+		}
 	}
 }

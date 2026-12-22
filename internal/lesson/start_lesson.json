@@ -8,6 +8,7 @@
     "dir": { "type": "string", "maxLength": 200, "pattern": "\\S" },
     "theory": { "type": "string", "maxLength": 32768, "pattern": "\\S" },
     "task": { "type": "string", "maxLength": 16384, "pattern": "\\S" },
+    "previous": { "type": "string", "maxLength": 2000, "pattern": "\\S" },
     "steps": {
       "type": "array",
       "minItems": 1,

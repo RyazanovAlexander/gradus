@@ -82,7 +82,7 @@ func (e *Engine) args(f files, tools, server []string) []string {
 // and the call the server builds its tools for (entry 32); required to start; the tools of the
 // request alone enabled; their calls approved, since no one is asked; and each waited for as long as
 // the call of the model, timeout, rather than Codex's minute: run is ended first by its own
-// limit, teacher.yaml's (DECISIONS.md, entry 31).
+// limit, its kit's teacher.yaml's (DECISIONS.md, entry 31).
 func mcpServer(tools, server []string, timeout time.Duration) string {
 	return "{command=" + quote(server[0]) +
 		",args=" + quoteList(server[1:]) +

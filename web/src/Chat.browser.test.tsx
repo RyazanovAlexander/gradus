@@ -220,6 +220,34 @@ describe('Chat in the browser', () => {
         expect(s.watch).toHaveBeenCalledWith(course.id, expect.any(Function));
     });
 
+    it('parts two turns of the tutor with no message of the learner between them by a line', async () => {
+        const s = await opened();
+        await s.entries(
+            ...answered,
+            entry(5, 'lesson.asked', {}, 'learner'),
+            entry(6, 'call.started', { cause: 5, provider: 'openai' }),
+            entry(7, 'call.message', { call: 6, text: 'Урок открыт.' }, 'model'),
+            entry(8, 'call.ended', { call: 6, model: 'm', outcome: 'answered' }),
+            entry(9, 'message.sent', { text: 'Почему так?' }, 'learner'),
+            entry(10, 'call.started', { cause: 9, provider: 'openai' }),
+            entry(11, 'call.message', { call: 10, text: 'Потому что.' }, 'model'),
+            entry(12, 'call.ended', { call: 10, model: 'm', outcome: 'answered' }),
+        );
+        await s.give({ kind: 'call', call: 0 });
+        const turnOf = (text: string) => screen.getByText(text).closest('.chat-turn') as HTMLElement;
+        const line = (text: string) => {
+            const look = getComputedStyle(turnOf(text));
+            return [look.borderTopWidth, look.borderTopStyle, look.borderTopColor, look.paddingTop];
+        };
+        // After the learner's request and after their question: no line.
+        expect(line(first)).toEqual(['0px', 'none', 'rgb(236, 238, 241)', '0px']);
+        expect(line('Потому что.')).toEqual(['0px', 'none', 'rgb(236, 238, 241)', '0px']);
+        // After the tutor's own turn, the lesson asked for being no message: a line of the borders.
+        expect(line('Урок открыт.')).toEqual(['1px', 'solid', 'rgb(47, 53, 62)', '24px']);
+        // Nothing marks what is new on the chat's own page.
+        expect(document.querySelector('.chat-new')).toBeNull();
+    });
+
     it('draws the tutor’s text by its Markdown, its HTML as text, and the learner’s as text', async () => {
         const s = await opened();
         const text = 'Начните с **list**: `go tool pprof`.\n\n- один\n- два\n\n<b>вторая</b> строка';
@@ -355,18 +383,70 @@ describe('Chat in the browser', () => {
         expect(line.parentElement?.childElementCount).toBe(1);
     });
 
-    it('shows the share of the subscription over the field once it comes, and none before', async () => {
+    it('shows the share of the subscription in the header once it comes, as high as the menu, and none before', async () => {
         const s = await opened();
         await s.entries(...answered);
         await s.give({ kind: 'call', call: 0 });
-        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+        const share = () => screen.queryByRole('button', { name: /^Подписка:/ });
+        expect(share()).toBeNull();
         await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [{ name: 'five_hour', used: 0.42 }] } });
-        const line = screen.getByText('Подписка: 5 часов — 42 %');
-        expect(line.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(getComputedStyle(line).fontSize).toBe('13px');
-        expect(screen.getByRole('main').contains(line)).toBe(false);
+        const pill = share() as HTMLElement;
+        expect(pill.getAttribute('aria-label')).toBe('Подписка: 5 часов — 42 %');
+        expect(pill.textContent).toBe('42 %');
+        const head = screen.getByRole('banner');
+        expect(head.contains(pill)).toBe(true);
+        expect(pill.getBoundingClientRect().height).toBe(44);
+        expect(head.getBoundingClientRect().height).toBe(53);
+        // Nothing of the share is over the field any more: no line of small words where the learner writes.
+        expect(screen.queryByText(/Подписка/, { selector: 'p' })).toBeNull();
+        expect(field().closest('form')?.previousElementSibling?.textContent ?? '').not.toMatch(/%/);
         await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [] } });
-        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+        expect(share()).toBeNull();
+    });
+
+    it('opens the share’s tip under the pointer, each window with when it resets, and says a limit reached', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        await s.give({
+            kind: 'quota',
+            quota: {
+                status: 'rejected',
+                windows: [
+                    { name: 'five_hour', used: 1 },
+                    { name: 'seven_day', used: 0.5 },
+                ],
+            },
+        });
+        const pill = screen.getByRole('button', { name: /^Подписка:/ });
+        const tip = screen.getByRole('tooltip', { hidden: true });
+        expect(tip.hidden).toBe(true);
+        await userEvent.hover(pill);
+        expect(tip.hidden).toBe(false);
+        expect(tip.textContent).toBe('Подписка5 часов100 %Неделя50 %Лимит исчерпан');
+        const number = pill.querySelector('.lesson-tokens-share') as HTMLElement;
+        expect(getComputedStyle(number).color).toBe('rgb(255, 155, 143)');
+    });
+
+    it('brings the share back with its tip closed, though it went while its tip was open', async () => {
+        const s = await opened();
+        await s.entries(...answered);
+        await s.give({ kind: 'call', call: 0 });
+        const some: StreamEvent = {
+            kind: 'quota',
+            quota: { status: 'allowed', windows: [{ name: 'seven_day', used: 0.9 }] },
+        };
+        await s.give(some);
+        await userEvent.hover(screen.getByRole('button', { name: /^Подписка:/ }));
+        expect(screen.getByRole('tooltip').hidden).toBe(false);
+        // The pill goes under the pointer: no pointer leaves it, and no focus is taken.
+        await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [] } });
+        expect(screen.queryByRole('button', { name: /^Подписка:/ })).toBeNull();
+        await userEvent.unhover(document.body);
+        await s.give(some);
+        const pill = screen.getByRole('button', { name: /^Подписка:/ });
+        expect(screen.getByRole('tooltip', { hidden: true }).hidden).toBe(true);
+        expect(pill.classList.contains('lesson-tokens-shown')).toBe(false);
     });
 
     it('draws the field as the mockup does, with «Отправить» muted while it is empty', async () => {

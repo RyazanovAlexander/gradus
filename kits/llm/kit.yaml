@@ -1,0 +1,150 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: llm
+name: LLM
+purpose:
+  en: "Learn how large language models work and build applications on them: a small GPT of your own, and a model running on this machine."
+  ru: "Изучать, как устроены большие языковые модели, и строить приложения на них: свой маленький GPT и модель, работающая на этой машине."
+description:
+  en: >-
+    A kit for courses on large language models from both sides. From the inside: you write a
+    tokenizer, attention and a small GPT yourself, with NumPy and PyTorch, and train it on a corpus
+    of Shakespeare on the CPU. From the outside: you build an application on a model — structured
+    output, calls of tools, search over documents by embeddings (RAG), evaluations — with the
+    client openai, against a small model, Qwen3-0.6B, and a model of embeddings that llama.cpp
+    serves in the course's container. You write the code of the lessons in an IDE in the browser,
+    and the tutor checks it by running its tests. All of it runs on this machine, with no network
+    and no external API.
+  ru: >-
+    Набор для курсов о больших языковых моделях с двух сторон. Изнутри: вы сами пишете
+    токенизатор, attention и маленький GPT на NumPy и PyTorch и обучаете его на корпусе
+    Шекспира на CPU. Снаружи: вы строите приложение на модели — структурированный вывод, вызов
+    инструментов, поиск по документам через эмбеддинги (RAG), эвалы — клиентом openai, на
+    маленькой модели Qwen3-0.6B и модели эмбеддингов, которые llama.cpp обслуживает в контейнере
+    курса. Код уроков вы пишете в IDE в браузере, а тьютор проверяет его запуском тестов. Всё это
+    работает на этой машине, без сети и без внешних API.
+categories:
+  - id: ai
+    name: {en: Artificial intelligence, ru: Искусственный интеллект}
+tutor: >-
+  Courses on large language models, from the inside, the outside or both: a tokenizer, attention, a
+  small GPT and its training, written by the learner in Python with NumPy and PyTorch for the CPU
+  and trained on a corpus of Shakespeare of about a megabyte; and applications on a model —
+  structured output, calls of tools, retrieval over documents by embeddings (RAG), evaluations —
+  written with the client openai against llama.cpp's llama-server in the course's container, which
+  serves Qwen3-0.6B, a small instruct model, and nomic-embed-text-v2-moe, a model of embeddings,
+  both knowing many languages. Code is checked by its tests with pytest. The course's container has
+  no network and no external API: the models of the image are the only ones a lesson reaches, and
+  Qwen3-0.6B is far weaker than the models behind the APIs.
+examples:
+  - title: {en: "A small GPT of your own", ru: "Свой маленький GPT"}
+    level: {en: "Knowing Python", ru: "Знаю Python"}
+    request:
+      en: "I want to understand how large language models work inside: write a tokenizer, attention and a small GPT, and train it."
+      ru: "Хочу понять, как устроены большие языковые модели изнутри: написать токенизатор, attention и маленький GPT и обучить его."
+    topics:
+      - {en: "tokenizer", ru: "токенизатор"}
+      - {en: "attention", ru: "attention"}
+      - {en: "training", ru: "обучение"}
+  - title: {en: "An application on an LLM", ru: "Приложение на LLM"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to build applications on language models: structured output, calls of tools and search over documents (RAG)."
+      ru: "Научи меня строить приложения на языковых моделях: структурированный вывод, вызов инструментов и поиск по документам (RAG)."
+    topics:
+      - {en: "structured output", ru: "структурированный вывод"}
+      - {en: "tools", ru: "инструменты"}
+      - {en: "RAG", ru: "RAG"}
+  - title: {en: "Evaluations of an LLM", ru: "Эвалы для LLM"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "I want to learn to evaluate the answers of a language model: evals, metrics and comparing prompts."
+      ru: "Хочу научиться оценивать ответы языковой модели: эвалы, метрики и сравнение промптов."
+    topics:
+      - {en: "evals", ru: "эвалы"}
+      - {en: "metrics", ru: "метрики"}
+      - {en: "prompts", ru: "промпты"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: "Python and llama.cpp", ru: "Python и llama.cpp"}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: "pytest, basedpyright, NumPy, matplotlib, openai, pydantic and what PyTorch needs", ru: "pytest, basedpyright, NumPy, matplotlib, openai, pydantic и то, что нужно PyTorch"}
+    hosts: [files.pythonhosted.org]
+  - what: {en: "The extensions of basedpyright, Python, debugpy and Ruff", ru: "Расширения basedpyright, Python, debugpy и Ruff"}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+  - what: {en: libgomp, ru: libgomp}
+    hosts: [snapshot.debian.org]
+  - what: {en: "The models Qwen3-0.6B and nomic-embed-text-v2-moe", ru: "Модели Qwen3-0.6B и nomic-embed-text-v2-moe"}
+    hosts: [huggingface.co, us.aws.cdn.hf.co]
+  - what: {en: The corpus Tiny Shakespeare, ru: Корпус Tiny Shakespeare}
+    hosts: [raw.githubusercontent.com]
+  - what: {en: PyTorch, ru: PyTorch}
+    hosts: [download.pytorch.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  pytest 9.2.0 и basedpyright 1.40.2: pytest 9.2.0 and basedpyright 1.40.2
+  Расширение basedpyright 1.40.2: basedpyright extension 1.40.2
+  Расширения Python 2026.14.0 и debugpy 2026.6.0: Python 2026.14.0 and debugpy 2026.6.0 extensions
+  Расширение Ruff 2026.100.0: Ruff extension 2026.100.0
+  Модель Qwen3-0.6B: The model Qwen3-0.6B
+  Модель nomic-embed-text-v2-moe: The model nomic-embed-text-v2-moe
+  Корпус Tiny Shakespeare: The corpus Tiny Shakespeare
+  NumPy 2.5.5, matplotlib 3.11.2, openai 3.74.1 и pydantic 2.14.4: NumPy 2.5.5, matplotlib 3.11.2, openai 3.74.1 and pydantic 2.14.4
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE, the tools of Python and two models:
+      code-server, Python with pytest, basedpyright and Ruff, NumPy, PyTorch for the CPU,
+      matplotlib, the client openai with pydantic, and llama.cpp, which serves Qwen3-0.6B and a
+      model of embeddings while the container runs. In it you write and train your models and
+      call the image’s, and in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE, инструментами Python и двумя моделями: code-server, Python
+      с pytest, basedpyright и Ruff, NumPy, PyTorch для CPU, matplotlib, клиент openai с pydantic
+      и llama.cpp, который обслуживает Qwen3-0.6B и модель эмбеддингов, пока контейнер работает.
+      В нём вы пишете и обучаете свои модели и вызываете модели образа, и в нём тьютор запускает
+      проверки.
+  time: {en: 3–5 minutes on a fast network, ru: 3–5 минут при быстрой сети}
+  download: {en: about 1.8 GB, ru: "около 1,8 ГБ"}
+  disk: {en: about 5.4 GB, ru: "около 5,4 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and what a tool keeps by XDG, by the image's environment,
+# the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

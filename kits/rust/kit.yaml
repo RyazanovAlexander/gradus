@@ -1,0 +1,122 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: rust
+name: Rust
+purpose:
+  en: "Learn Rust: ownership, borrowing, traits and threads, with the compiler’s hints and clippy."
+  ru: "Изучать Rust: владение, заимствование, типажи и потоки — с подсказками компилятора и clippy."
+description:
+  en: >-
+    A kit for courses on the Rust language, from the basics to ownership, borrowing, traits and
+    threads. You write the code of the lessons in an IDE in the browser, and the tutor checks your
+    solutions by running them: with tests, clippy and rustfmt. Both the IDE and the checks run in
+    the course's container on this machine, with no network.
+  ru: >-
+    Набор для курсов по языку Rust — от основ до владения, заимствования, трейтов и потоков. Код
+    уроков вы пишете в IDE в браузере, а тьютор проверяет решения запуском: тестами, clippy и
+    rustfmt. И IDE, и проверки работают в контейнере курса на этой машине, без сети.
+categories:
+  - id: languages
+    name: {en: Programming languages, ru: Языки программирования}
+tutor: >-
+  Courses on the Rust language, from its basics to ownership, borrowing, traits, error handling and
+  threads. The learner writes Rust in an IDE in the browser, and a solution is checked by running
+  it: its tests with cargo, clippy, rustfmt. The course's container has Rust's toolchain and no
+  network, so a task builds with the standard library alone: no crate of crates.io is downloaded
+  there.
+examples:
+  - title: {en: "Rust from scratch", ru: "Rust с нуля"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "I want to learn Rust from scratch and understand ownership and borrowing at last."
+      ru: "Хочу выучить Rust с нуля и наконец понять владение и заимствование."
+    topics:
+      - {en: "ownership", ru: "владение"}
+      - {en: "borrowing", ru: "заимствование"}
+      - {en: "lifetimes", ru: "времена жизни"}
+  - title: {en: "Traits and generics", ru: "Трейты и обобщённый код"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to write generic code in Rust: traits, generics and iterators."
+      ru: "Научи меня писать обобщённый код на Rust: трейты, дженерики и итераторы."
+    topics:
+      - {en: "traits", ru: "трейты"}
+      - {en: "generics", ru: "дженерики"}
+      - {en: "iterators", ru: "итераторы"}
+  - title: {en: "Fearless concurrency", ru: "Потоки без гонок"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "Go through concurrency in Rust with me: threads, channels, Arc and Mutex, and why the compiler lets no data race through."
+      ru: "Разбери со мной конкурентность в Rust: потоки, каналы, Arc и Mutex — и почему компилятор не пропускает гонки."
+    topics:
+      - {en: "threads", ru: "потоки"}
+      - {en: "channels", ru: "каналы"}
+      - {en: "Send and Sync", ru: "Send и Sync"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: gcc, ru: gcc}
+    hosts: [snapshot.debian.org]
+  - what: {en: Rust, ru: Rust}
+    hosts: [static.rust-lang.org]
+  - what: {en: rust-analyzer extension, ru: Расширение rust-analyzer}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+  - what: {en: CodeLLDB, ru: CodeLLDB}
+    hosts: [github.com, release-assets.githubusercontent.com]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  gcc 14.2.0 и libc6-dev 2.41: gcc 14.2.0 and libc6-dev 2.41
+  Расширение rust-analyzer 0.3.3154: rust-analyzer extension 0.3.3154
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of Rust: code-server,
+      Rust with cargo, clippy and rustfmt, rust-analyzer, the CodeLLDB debugger and gcc, which
+      links the programs. In it you write the lesson’s code, and in it the tutor runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами Rust: code-server, Rust с cargo, clippy и rustfmt,
+      rust-analyzer, отладчик CodeLLDB и gcc, который компонует программы. В нём вы пишете код
+      урока, и в нём тьютор запускает проверки.
+  time: {en: 2–3 minutes on a fast network, ru: 2–3 минуты при быстрой сети}
+  download: {en: about 1 GB, ru: около 1 ГБ}
+  disk: {en: about 3.2 GB, ru: "около 3,2 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and cargo's home and builds, by the image's environment,
+# the volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache

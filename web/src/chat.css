@@ -39,8 +39,16 @@
 }
 
 /* Targets of 44 px that do not make the header higher. */
-.chat-head .course-menu {
+.chat-head .course-menu,
+.chat-head .lesson-tokens {
     margin: -10px 0;
+}
+
+/* The pill of the share of the subscription (Tokens.tsx), as high as the menu of the course. */
+.chat-head .lesson-tokens-count {
+    height: 44px;
+    padding: 0 14px 0 12px;
+    border-radius: 22px;
 }
 
 .chat-route {
@@ -89,6 +97,36 @@
     gap: 14px;
 }
 
+/*
+ * Two turns of the tutor with no message of the learner between them — the words that opened a lesson
+ * and the verdict of a check after them — are parted by a line, the second turn as far under it as
+ * the column's items are apart, by the owner's remark of 2026-12-17. A turn that draws nothing is no
+ * element, so it parts nothing.
+ */
+.chat-turn + .chat-turn {
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+}
+
+/* Where the turns that came while the chat was out of sight begin: a line in amber with its word. */
+.chat-new {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent-text);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+.chat-new::before,
+.chat-new::after {
+    content: "";
+    flex: 1 1 auto;
+    border-top: 1px solid var(--accent);
+}
+
 /* A message of the tutor: its Markdown drawn (markdown.css), plain on the left. */
 .chat-tutor {
     overflow-wrap: anywhere;
@@ -131,14 +169,6 @@
     flex-direction: column;
     gap: 10px;
     background: var(--page);
-}
-
-/* The share of the learner's subscription: a line the mockup has no place for (DECISIONS.md, entry 27). */
-.chat-quota {
-    margin: 0;
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--text-secondary);
 }
 
 .chat-field {
@@ -676,6 +706,10 @@
 
 .chat-side .chat-turn {
     gap: 14px;
+}
+
+.chat-side .chat-turn + .chat-turn {
+    padding-top: 14px;
 }
 
 .chat-side .chat-learner {

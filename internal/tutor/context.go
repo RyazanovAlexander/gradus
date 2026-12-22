@@ -15,12 +15,14 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -28,11 +30,14 @@ import (
 // between the two entries leaves it: every format pairs a call of a tool with its result.
 const notShown = "gradus has no result of this call: nothing was shown."
 
-// near is how many lessons before the current one a long course gives shortened rather than as a
-// line (entry 33).
-const near = 3
+// near is how many lessons before the current one the context gives shortened, and window how many
+// before those it gives as lines; the lessons before them it does not give (entry 43).
+const (
+	near   = 1
+	window = 10
+)
 
-// tier is how the context gives an entry of the journal (entry 33).
+// tier is how the context gives an entry of the journal (entries 33 and 43).
 type tier int
 
 const (
@@ -40,8 +45,11 @@ const (
 	whole tier = iota
 	// shortened: the lessons before the current one, as many as near, without their raw evidence.
 	shortened
-	// lined: an older lesson, as a line of gradus's and the learner's words.
+	// lined: the lessons before those, as many as window, each a line of gradus's and the learner's
+	// words.
 	lined
+	// dropped: the lessons before those, not given; search_journal finds them.
+	dropped
 )
 
 // cut is the journal cut into the lessons of the projection of the lessons (package lesson): each
@@ -52,13 +60,21 @@ type cut []lesson.Opened
 // lessons are in the order of their calls; the last one, the open one if one is, is whole.
 func (c cut) of(seq int64) (tier, int) {
 	i := sort.Search(len(c), func(i int) bool { return c[i].Seq > seq }) - 1
+	last := len(c) - 1
 	switch {
-	case i < 0 || i == len(c)-1 || c[i].Closed == "":
+	case i < 0 || i == last || c[i].Closed == "":
 		return whole, i
-	case i >= len(c)-1-near:
+	case i >= last-near:
 		return shortened, i
+	case i >= last-near-window:
+		return lined, i
 	}
-	return lined, i
+	return dropped, i
+}
+
+// dropped is how many lessons the context does not give.
+func (c cut) dropped() int {
+	return max(len(c)-1-near-window, 0)
 }
 
 // index is the index of the lesson opened by the call numbered seq, -1 if no lesson is.
@@ -138,209 +154,187 @@ func (p lessonPaths) of(i int, results map[int64]provider.Turn) ([]string, int) 
 	return once[:named], len(once) - named + files.more
 }
 
-// request is the context of a call, put together from the course's journal (entries 29, 32 and 33):
-// the system prompt, the conversation in order with the time of each turn, now, and the tools of
-// the call, on the course in the folder. The request, the messages of the learner, the answers to
-// the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of its
-// folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the model and its calls of
-// tools the tutor's; the result of a call of a tool gradus's, under gradus's id of the call; the
-// starts and ends of calls, and a line cut off that gradus set aside, are no turn. An entry of a type
-// gradus does not know fails the call, as a line it cannot read fails the journal: the model would be
-// given a conversation with a hole in it.
-//
-// The journal is cut by the lessons of the projection of the lessons, always, the same way for
-// every provider (entry 33). The opening, before the first lesson, and the current lesson — the
-// open one or, with none open, the last one opened — are given whole. The three lessons before the
-// current one are given without their raw evidence: the text of the files of a check, the
-// content of write_file, the theory and the task of start_lesson, the output of run after its first
-// line and the text of read_file, each in its place a mark of gradus's that says how many bytes were
-// left out; a result that failed is given whole. An older lesson is a line of gradus's in the place
-// of its first entry — its node and title, its folder and the paths of its files, its verdicts with
-// their marks and times, how it was closed and the changes of the route made in it —, and after it
-// the learner's messages and answers in it; a draft of the goal the learner confirmed, with its
-// result and the confirmation, is given whole wherever it is.
-//
-// Once the goal is confirmed, the system prompt adds the teacher's part for the route and the
-// lesson and the subject's part, and the conversation ends with a turn of gradus's: the route as it
-// stands, with the last verdict on each node and the node of the open lesson marked, the open
-// lesson, and each finish confirmed and whether the goal confirmed last has one (entry 34); an older
-// lesson's finish confirmed is said there alone.
-//
-// Every format gives the result of a call of a tool before anything else the model says or is
-// told, so each call is followed at once by its result, wherever the journal has it, or by one
-// that says nothing was shown if it has none; a call left out is left out with its result.
-func request(folder string, ex toolset.Execution, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
-	set, err := toolset.For(folder, ex, entries)
-	if err != nil {
-		return provider.Request{}, err
+// history is what the context reads of a course's journal before it tells it: the widgets, the
+// lessons, the result of each call of a tool, and of each lesson the changes of the route made in
+// it and its files, which its line names. The context and the search of the journal tell the
+// journal by it alike.
+type history struct {
+	entries []journal.Entry
+	widgets *widget.Widgets
+	lessons cut
+	results map[int64]provider.Turn
+	changes map[int][]route.Brief
+	files   lessonPaths
+
+	// settled is what the journal held at the current lesson's first entry, of which the turns before
+	// it are told (entry 43): its widgets, which say which drafts of the goal were confirmed then, its
+	// memory, and the draft of the goal confirmed last then when no lesson given holds it, goal, 0 if
+	// none, which the context gives after the opening with its confirmation, confirmed.
+	settled   *widget.Widgets
+	memory    *memory.Memory
+	goal      int64
+	confirmed journal.Entry
+}
+
+// readHistory reads the history of the journal's entries, on the route and the lessons of the set,
+// nil before the goal is confirmed.
+func readHistory(entries []journal.Entry, set toolset.Set) (*history, error) {
+	h := &history{entries: entries, results: map[int64]provider.Turn{}, changes: map[int][]route.Brief{},
+		files: lessonPaths{checked: map[int]checkedFiles{}, written: map[int][]int64{}, paths: map[int64]string{}}}
+	var err error
+	if h.widgets, err = widget.Read(entries); err != nil {
+		return nil, err
 	}
-	req := provider.Request{System: system, Now: now, Tools: set.Tools}
-	widgets, err := widget.Read(entries)
-	if err != nil {
-		return provider.Request{}, err
-	}
-	var lessons cut
 	if set.Lessons != nil {
-		lessons = set.Lessons.All()
+		h.lessons = set.Lessons.All()
 	}
-	results := map[int64]provider.Turn{}
-	changes := map[int][]route.Brief{}
-	files := lessonPaths{checked: map[int]checkedFiles{}, written: map[int][]int64{}, paths: map[int64]string{}}
 	for _, entry := range entries {
 		switch entry.Type {
 		case lesson.TypeChecked:
-			// The files an older lesson's line names: those of its last check.
+			// The files a lesson's line names: those of its last check.
 			var data lesson.Checked
 			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
+				return nil, err
 			}
-			if i := lessons.index(data.Lesson); i >= 0 {
-				files.check(i, data.Snapshot)
+			if i := h.lessons.index(data.Lesson); i >= 0 {
+				h.files.check(i, data.Snapshot)
 			}
 		case widget.TypeResult:
 			var data widget.Result
 			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
+				return nil, err
 			}
-			results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}}
+			h.results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}}
 		case widget.TypeTool:
-			// The changes of the route an older lesson's line names: those that changed it.
-			call, _ := widgets.Call(entry.Seq)
-			if t, i := lessons.of(entry.Seq); t == lined && call.Name == route.Name && set.Route.Applied(entry.Seq) {
+			_, i := h.lessons.of(entry.Seq)
+			if i < 0 {
+				continue
+			}
+			// The changes of the route a lesson's line names: those that changed it; or, with no
+			// check, the files written in it.
+			call, _ := h.widgets.Call(entry.Seq)
+			switch {
+			case call.Name == route.Name && set.Route.Applied(entry.Seq):
 				if brief, err := route.BriefOf(call.Input); err == nil {
-					changes[i] = append(changes[i], brief)
+					h.changes[i] = append(h.changes[i], brief)
 				}
-			} else if t == lined && call.Name == workspace.WriteName {
-				// Or, with none, those written in it.
-				files.write(i, entry.Seq, call.Input)
+			case call.Name == workspace.WriteName:
+				h.files.write(i, entry.Seq, call.Input)
 			}
 		}
 	}
-	legend := true
-	for _, entry := range entries {
-		t, i := lessons.of(entry.Seq)
-		if t == lined && entry.Seq == lessons[i].Seq {
-			paths, more := files.of(i, results)
-			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: entry.At, Text: sayLesson(lessons[i], paths, more, changes[i], legend)})
-			legend = false
-		}
-		turn := provider.Turn{At: entry.At}
-		switch entry.Type {
-		case course.TypeCreated:
-			var data course.Created
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			turn.By, turn.Text = provider.Learner, data.Request
-		case course.TypeMessage:
-			var data course.Message
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			turn.By, turn.Text = provider.Learner, data.Text
-		case TypeCallMessage:
-			var data CallMessage
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			if t == lined {
-				continue
-			}
-			turn.By, turn.Text = provider.Tutor, data.Text
-		case widget.TypeTool:
-			call, _ := widgets.Call(entry.Seq)
-			if t == lined && (call.Name != widget.Goal || !widgets.IsConfirmed(entry.Seq)) {
-				continue
-			}
-			id := widget.ID(entry.Seq)
-			input := provider.Object(call.Input)
-			result, ok := results[entry.Seq]
-			if !ok {
-				result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
-			}
-			switch {
-			case t == shortened:
-				input = shortInput(call.Name, input)
-				result.Result = shortResult(call.Name, input, result.Result)
-			case call.Name == pages.Name:
-				// A page is left out wherever its call is given (DECISIONS.md, entry 33, amended by the page
-				// of a lesson): the model wrote it, and sends it again to change it.
-				input = shortInput(call.Name, input)
-			}
-			turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: input}
-			req.Turns = append(req.Turns, turn, result)
+	return h, h.settle()
+}
+
+// settle reads what the journal held at the current lesson's first entry: the widgets; the memory,
+// that of the calls of remember before it, wherever their results lie; and the goal the context gives after the opening — the draft confirmed last then, when its
+// confirmation lies in a lesson the context does not give; its draft is given with it, unless the
+// opening gives it.
+func (h *history) settle() error {
+	if len(h.lessons) == 0 {
+		return nil
+	}
+	before := h.entries[:sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.lessons[len(h.lessons)-1].Seq })]
+	var err error
+	if h.settled, err = widget.Read(before); err != nil {
+		return err
+	}
+	if h.memory, err = memory.Before(h.entries, h.lessons[len(h.lessons)-1].Seq); err != nil {
+		return err
+	}
+	for i := len(before) - 1; i >= 0; i-- {
+		if before[i].Type != widget.TypeConfirmed {
 			continue
-		case widget.TypeResult, TypeCallStarted, TypeCallEnded, journal.TypeSetAside:
-			// A result follows its call; the starts and ends of calls are no turn, nor is a line cut off
-			// that gradus set aside (DECISIONS.md, entry 30).
-			continue
-		case widget.TypeAnswered:
-			var data widget.Answered
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			call, ok := widgets.Call(data.Tool)
-			if !ok {
-				return provider.Request{}, fmt.Errorf("the journal's entry %d answers %d, which is no call of a tool", entry.Seq, data.Tool)
-			}
-			turn.By, turn.Text = provider.Learner, widget.Say(data.Tool, call.Name, call.Input, data.Answer)
-		case widget.TypeConfirmed:
-			var data widget.Confirmed
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			turn.By, turn.Text = provider.Learner, widget.SayConfirmed(data.Tool)
-		case finish.TypeConfirmed:
-			// In an older lesson gradus's turn after the journal says it (entry 33).
-			var data finish.Confirmed
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			if t == lined {
-				continue
-			}
-			// A proposal in an older lesson is not given: the turn says its words.
-			var summary string
-			if proposed, _ := lessons.of(data.Tool); proposed == lined {
-				call, _ := widgets.Call(data.Tool)
-				var in finish.Input
-				if json.Unmarshal(call.Input, &in) == nil {
-					summary = in.Summary
-				}
-			}
-			turn.By, turn.Text = provider.Learner, finish.SayConfirmed(data.Tool, summary)
-		case lesson.TypeAsked:
-			if t == lined {
-				continue
-			}
-			turn.By, turn.Text = provider.Learner, lesson.SayAsked()
-		case lesson.TypeChecked:
-			var data lesson.Checked
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			switch t {
-			case lined:
-				continue
-			case shortened:
-				turn.Text = lesson.SayCheckedShort(data, leftOut(lesson.TextSize(data.Snapshot)))
-			default:
-				turn.Text = lesson.SayChecked(data)
-			}
-			turn.By = provider.Learner
-		case lesson.TypeSkipped:
-			var data lesson.Skipped
-			if err := decode(entry, &data); err != nil {
-				return provider.Request{}, err
-			}
-			if t == lined {
-				continue
-			}
-			turn.By, turn.Text = provider.Learner, lesson.SaySkipped(data)
-		default:
-			return provider.Request{}, fmt.Errorf("the journal's entry %d is of the type %q, which gradus does not know", entry.Seq, entry.Type)
 		}
-		req.Turns = append(req.Turns, turn)
+		if t, _ := h.lessons.of(before[i].Seq); t != dropped {
+			return nil
+		}
+		var data widget.Confirmed
+		if err := decode(before[i], &data); err != nil {
+			return err
+		}
+		h.confirmed = before[i]
+		if t, _ := h.lessons.of(data.Tool); t == dropped {
+			h.goal = data.Tool
+		}
+		return nil
+	}
+	return nil
+}
+
+// given says whether the context gives the call of a tool numbered seq: in the opening, in the
+// current lesson and in those shortened, every call; in a lesson given as a line, a draft of the goal
+// confirmed before the current lesson opened; in a lesson not given, the draft of the goal the
+// context gives after the opening. A confirmation of a draft, or of a proposal of the finish, the
+// context does not give gives its words with it.
+func (h *history) given(seq int64) bool {
+	switch t, _ := h.lessons.of(seq); t {
+	case whole, shortened:
+		return true
+	case lined:
+		call, _ := h.widgets.Call(seq)
+		return call.Name == widget.Goal && h.settled.IsConfirmed(seq)
+	}
+	return seq != 0 && seq == h.goal
+}
+
+// request is the context of a call, put together from the course's journal (entries 29, 32, 33 and
+// 43): the system prompt, the conversation in order with the time of each turn, now, and the tools
+// of the call, on the course in the folder. The request, the messages of the learner, the answers
+// to the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of
+// its folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the
+// model and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's
+// id of the call; the starts and ends of calls, and a line cut off that gradus set aside, are no
+// turn. An entry of a type gradus does not know fails the call, as a line it cannot read fails the
+// journal: the model would be given a conversation with a hole in it.
+//
+// The journal is cut by the lessons of the projection of the lessons, always, the same way for
+// every provider, and given from what does not change to what does (entry 43). The opening, before
+// the first lesson, is given whole; after it, once a lesson opened, the goal confirmed last before
+// the current lesson when its confirmation lies in a lesson not given, with its draft, and the
+// course's memory as the journal held it at the current lesson's first entry. Then the ten lessons
+// before the previous one, each a line of gradus's in the place of its first entry — its node and
+// title, its folder and the paths of its files, its verdicts with their marks and times, how it was
+// closed, the changes of the route made in it and the tutor's summary of it —, and after it the
+// learner's messages and answers in it and a draft of the goal in it confirmed before the current
+// lesson opened, whole; before the first line a text says how many lessons before them are not
+// given. Then the previous lesson, without its raw evidence: the text of the files of a check, the
+// content of write_file, the theory, the task, the steps and the summary of start_lesson, the
+// output of run after its head, the text of read_file and the result of search_journal, each in its
+// place a mark of gradus's that says how many bytes were left out; a result that failed is given
+// whole. Last, the current lesson — the open one or, with none open, the last one opened —, whole.
+// A confirmation of a draft of the goal, or of a proposal of the finish, whose call is not given
+// gives its words with it.
+//
+// Until the goal is confirmed, the system prompt adds the list of the kits, all, one of which the
+// draft of the goal names (entry 41). Once it is, the system prompt adds the teacher's part for the
+// route and the lesson and the subject's part, that of the course's kit, and the conversation ends
+// with a turn of gradus's: the route as it stands, with the last verdict on each node and the node
+// of the open lesson marked, the open lesson, and each finish confirmed and whether the goal
+// confirmed last has one (entry 34); an older lesson's finish confirmed is said there alone. A
+// course whose goal names no kit of the binary — confirmed before the kits — has no subject's part
+// and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, that
+// the goal names no kit, so that the tutor drafts it again with one.
+//
+// The turns before the current lesson's first entry are settled: they stay the same, byte for byte,
+// in every call until another lesson opens, and a provider puts them where its cache holds them;
+// before the first lesson none are (entry 33).
+//
+// Every format gives the result of a call of a tool before anything else the model says or is
+// told, so each call is followed at once by its result, wherever the journal has it, or by one
+// that says nothing was shown if it has none; a call left out is left out with its result.
+func request(folder string, ex toolset.Execution, all []kits.Kit, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
+	set, err := toolset.For(folder, ex, all, entries, Recall)
+	if err != nil {
+		return provider.Request{}, err
+	}
+	req := provider.Request{System: system, Now: now, Tools: set.Tools}
+	h, err := readHistory(entries, set)
+	if err != nil {
+		return provider.Request{}, err
+	}
+	if req.Turns, req.Settled, err = h.conversation(); err != nil {
+		return provider.Request{}, err
 	}
 	// The route, the open lesson and the finish are said as the journal leaves them, before the call's
 	// tools change them.
@@ -350,11 +344,238 @@ func request(folder string, ex toolset.Execution, entries []journal.Entry, syste
 			return provider.Request{}, err
 		}
 		open, _ := set.Lessons.Open()
-		req.System += "\n\n" + teacher.Route + "\n\n" + teacher.Go
 		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
+		if set.Kit != nil {
+			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Prompt
+			said += "\n\n" + sayKit(*set.Kit)
+		} else {
+			req.System += "\n\n" + kits.Say(all) + "\n\n" + teacher.Route
+			said += "\n\n" + sayNoKit(h.widgets)
+		}
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
+	} else {
+		req.System += "\n\n" + kits.Say(all)
 	}
 	return req, nil
+}
+
+// conversation is the journal told as the context gives it, and how many of its turns are settled:
+// those before the current lesson's first entry, none before the first lesson.
+func (h *history) conversation() ([]provider.Turn, int, error) {
+	var turns []provider.Turn
+	settled, settling := 0, len(h.lessons) > 0
+	layered := len(h.lessons) == 0
+	for _, entry := range h.entries {
+		if !layered && entry.Seq >= h.lessons[0].Seq {
+			layer, err := h.layers()
+			if err != nil {
+				return nil, 0, err
+			}
+			turns, layered = append(turns, layer...), true
+		}
+		// The turns before the current lesson are the same in every call until another lesson opens: a
+		// provider puts them where its cache holds them (DECISIONS.md, entries 33 and 43).
+		if settling && entry.Seq >= h.lessons[len(h.lessons)-1].Seq {
+			settled, settling = len(turns), false
+		}
+		t, i := h.lessons.of(entry.Seq)
+		if t == lined && entry.Seq == h.lessons[i].Seq {
+			text := h.line(i)
+			if i == h.lessons.dropped() {
+				text = lessonLegend(h.lessons.dropped()) + text
+			}
+			turns = append(turns, provider.Turn{By: provider.Gradus, At: entry.At, Text: text})
+		}
+		// An entry of a lesson not given is read all the same: one gradus cannot read fails the call
+		// wherever it lies.
+		told, err := h.tell(entry, t, h.given)
+		if err != nil {
+			return nil, 0, err
+		}
+		if t != dropped {
+			turns = append(turns, told...)
+		}
+	}
+	return turns, settled, nil
+}
+
+// layers are the turns the context gives after the opening once a lesson opened (entry 43): the
+// goal confirmed last before the current lesson, when no lesson given holds its confirmation, with
+// its draft unless the opening gives it; then the course's memory as it stood when the current
+// lesson opened.
+func (h *history) layers() ([]provider.Turn, error) {
+	var turns []provider.Turn
+	if h.confirmed.Seq != 0 {
+		if h.goal != 0 {
+			i := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.goal })
+			draft, err := h.tell(h.entries[i], whole, h.given)
+			if err != nil {
+				return nil, err
+			}
+			turns = append(turns, draft...)
+		}
+		confirmation, err := h.tell(h.confirmed, whole, h.given)
+		if err != nil {
+			return nil, err
+		}
+		turns = append(turns, confirmation...)
+	}
+	opened := h.entries[sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.lessons[len(h.lessons)-1].Seq })]
+	return append(turns, provider.Turn{By: provider.Gradus, At: opened.At, Text: h.memory.Say()}), nil
+}
+
+// line is the line of the lesson numbered i, as an older lesson is told.
+func (h *history) line(i int) string {
+	paths, more := h.files.of(i, h.results)
+	return sayLesson(h.lessons[i], paths, more, h.changes[i])
+}
+
+// tell are the turns of the entry as the context gives it in the tier: none for an entry the tier
+// leaves out. given says whether the call of a tool numbered seq is given beside it: a confirmation
+// of a draft of the goal or of a proposal of the finish whose call is not gives its words with it,
+// and in a lesson given as a line only the calls given are told.
+func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]provider.Turn, error) {
+	turn := provider.Turn{At: entry.At}
+	switch entry.Type {
+	case course.TypeCreated:
+		var data course.Created
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		turn.By, turn.Text = provider.Learner, data.Request
+	case course.TypeMessage:
+		var data course.Message
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		turn.By, turn.Text = provider.Learner, data.Text
+	case TypeCallMessage:
+		var data CallMessage
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		turn.By, turn.Text = provider.Tutor, data.Text
+	case widget.TypeTool:
+		if t == lined && !given(entry.Seq) {
+			return nil, nil
+		}
+		call, _ := h.widgets.Call(entry.Seq)
+		id := widget.ID(entry.Seq)
+		input := provider.Object(call.Input)
+		result, ok := h.results[entry.Seq]
+		if !ok {
+			result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
+		}
+		switch {
+		case t == shortened:
+			input = shortInput(call.Name, input)
+			result.Result = shortResult(call.Name, input, result.Result)
+		case call.Name == pages.Name:
+			// A page is left out wherever its call is given (DECISIONS.md, entry 33, amended by the page
+			// of a lesson): the model wrote it, and sends it again to change it.
+			input = shortInput(call.Name, input)
+		}
+		turn.By, turn.Tool = provider.Tutor, &provider.ToolUse{ID: id, Name: call.Name, Input: input}
+		return []provider.Turn{turn, result}, nil
+	case widget.TypeResult, TypeCallStarted, TypeCallEnded, journal.TypeSetAside:
+		// A result follows its call; the starts and ends of calls are no turn, nor is a line cut off
+		// that gradus set aside (DECISIONS.md, entry 30).
+		return nil, nil
+	case widget.TypeAnswered:
+		var data widget.Answered
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		call, ok := h.widgets.Call(data.Tool)
+		if !ok {
+			return nil, fmt.Errorf("the journal's entry %d answers %d, which is no call of a tool", entry.Seq, data.Tool)
+		}
+		turn.By, turn.Text = provider.Learner, widget.Say(data.Tool, call.Name, call.Input, data.Answer)
+	case widget.TypeConfirmed:
+		var data widget.Confirmed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		// A draft whose call is not given — in a lesson given as a line and confirmed in the current
+		// one, or in a lesson not given — is given by its confirmation, so that the settled turns stay
+		// as they are (entry 43).
+		var draft json.RawMessage
+		if !given(data.Tool) {
+			call, _ := h.widgets.Call(data.Tool)
+			draft = provider.Object(call.Input)
+		}
+		turn.By, turn.Text = provider.Learner, widget.SayConfirmed(data.Tool, draft)
+	case finish.TypeConfirmed:
+		// In an older lesson gradus's turn after the journal says it (entry 33).
+		var data finish.Confirmed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		// A proposal whose call is not given: the turn says its words.
+		var summary string
+		if !given(data.Tool) {
+			call, _ := h.widgets.Call(data.Tool)
+			var in finish.Input
+			if json.Unmarshal(call.Input, &in) == nil {
+				summary = in.Summary
+			}
+		}
+		turn.By, turn.Text = provider.Learner, finish.SayConfirmed(data.Tool, summary)
+	case lesson.TypeAsked:
+		if t == lined {
+			return nil, nil
+		}
+		turn.By, turn.Text = provider.Learner, lesson.SayAsked()
+	case lesson.TypeChecked:
+		var data lesson.Checked
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		switch t {
+		case lined:
+			return nil, nil
+		case shortened:
+			turn.Text = lesson.SayCheckedShort(data, leftOut(lesson.TextSize(data.Snapshot)))
+		default:
+			turn.Text = lesson.SayChecked(data)
+		}
+		turn.By = provider.Learner
+	case lesson.TypeSkipped:
+		var data lesson.Skipped
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		turn.By, turn.Text = provider.Learner, lesson.SaySkipped(data)
+	default:
+		return nil, fmt.Errorf("the journal's entry %d is of the type %q, which gradus does not know", entry.Seq, entry.Type)
+	}
+	return []provider.Turn{turn}, nil
+}
+
+// sayKit is what gradus tells the tutor of the course's kit, the one its goal confirmed last names: a
+// later draft of the goal names it again to keep it (DECISIONS.md, entry 41).
+func sayKit(kit kits.Kit) string {
+	return fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+}
+
+// sayNoKit is what gradus tells the tutor of a course whose goal names no kit of the binary: none,
+// as a goal confirmed before the kits, or one this gradus does not have (DECISIONS.md, entry 41).
+func sayNoKit(widgets *widget.Widgets) string {
+	const until = " Until the learner confirms a draft of the goal that names one of the kits, the course has no " +
+		"subject's part of the prompt and no run."
+	if id, ok := widgets.Kit(); ok {
+		return fmt.Sprintf("The goal confirmed last names the kit %q, which this gradus does not have.", id) + until
+	}
+	return "The goal confirmed last names no kit: it was confirmed before a course had one." + until
 }
 
 // leftOut is the mark of gradus's in the place of what a shortened lesson leaves out of a file or of
@@ -369,10 +590,17 @@ func leftOutText(n int) string {
 	return fmt.Sprintf("[gradus: %d bytes are left out of this context]", n)
 }
 
+// leftOutSummary is the mark of gradus's in the place of the summary a shortened lesson's start_lesson
+// gave of the lesson before it, n bytes: that lesson's line holds it (entry 43).
+func leftOutSummary(n int) string {
+	return fmt.Sprintf("[gradus: %d bytes are left out of this context: the line of the lesson they summarise holds them]", n)
+}
+
 // shortInput is the input of a call of the tool named name in a shortened lesson: the content of
-// write_file, and the theory, the task and the steps of start_lesson, left out, each a mark in its
-// place — the steps one mark, of all of them —; and the html of show_page, which is left out of a
-// call in any lesson.
+// write_file, and the theory, the task, the steps and the summary of start_lesson, left out, each a
+// mark in its place — the steps one mark, of all of them, and the summary one that says the line of
+// the lesson it summarises holds it —; and the html of show_page, which is left out of a call in any
+// lesson.
 func shortInput(name string, input json.RawMessage) json.RawMessage {
 	var fields []string
 	mark := leftOut
@@ -404,12 +632,16 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 		}
 		in["steps"] = json.RawMessage(plain(leftOutText(n)))
 	}
+	var previous string
+	if raw, ok := in["previous"]; ok && name == lesson.Name && json.Unmarshal(raw, &previous) == nil {
+		in["previous"] = json.RawMessage(plain(leftOutSummary(len(previous))))
+	}
 	return json.RawMessage(plain(in))
 }
 
 // shortResult is the result of a call of the tool named name, with the input, in a shortened lesson:
 // the output of run after the head that names the run, its command and its code of exit, and the
-// text of read_file left out, a mark in their place. A result that failed is a refusal, short, and
+// text of read_file left out, a mark in their place, and the result of search_journal, which it finds again. A result that failed is a refusal, short, and
 // stays; so does a run with no output, and one gradus cannot read so.
 func shortResult(name string, input json.RawMessage, result *provider.ToolResult) *provider.ToolResult {
 	if result.Failed {
@@ -425,6 +657,8 @@ func shortResult(name string, input json.RawMessage, result *provider.ToolResult
 		short.Text = head + leftOut(len(result.Text)-len(head))
 	case workspace.ReadName:
 		short.Text = leftOut(len(result.Text))
+	case SearchName:
+		short.Text = leftOutText(len(result.Text))
 	default:
 		return result
 	}
@@ -461,27 +695,37 @@ func runHead(input json.RawMessage, text string) (string, bool) {
 	return "Run " + id + ": " + command + line + "\n", true
 }
 
-// lessonLegend says, once, before the line of the first older lesson, what such a line holds: the
-// last four are the current lesson and those near it.
-var lessonLegend = "The lessons before the last four are given in short by gradus, each as a line of JSON in the " +
-	"place where it was opened: the id of the call that opened it (lesson), its node and title; its folder (dir) " +
-	"and the paths of its files (files) — those of its last «Проверить» whose text it held, or with none those " +
-	"written in it —, as many as fit in " + strconv.Itoa(pathsBudget) + " characters, and how many files more it had, " +
-	"not named (more): past those characters, or named by «Проверить» without their text, which read_file may " +
-	"refuse; each verdict on " +
-	"it — whether the solution was right (passed), its mark, executed when it rests on runs, judged when on none, " +
-	"when it was given (at), and, in a lesson of steps, the task it was on, by its number from 1 (task); how it was " +
-	"closed (closed: right, by a verdict that the solution is right — in a lesson of steps, on its last task, none " +
-	"skipped —; skipped, by «Пропустить», or by a verdict on its last task after one was skipped; replaced, by the " +
-	"next lesson; route, by a change of the route that removed its node); and each change of the route made in it — the keys it added, changed, removed and marked as said, and " +
-	"its reason. Its calls of tools, their results and the tutor's words are not given; the learner's messages " +
-	"and answers in it follow its line, and a draft of the goal confirmed in it is given whole. The files of its " +
-	"folder are in the workspace, as read_file reads them now.\n\n"
+// lessonLegend says, once, before the line of the first lesson given as a line, what such a line
+// holds, and how many lessons before them, dropped, are not given (entry 43).
+func lessonLegend(dropped int) string {
+	legend := "Up to " + strconv.Itoa(window) + " lessons before the previous one are given in short by gradus, each as a line of JSON in the " +
+		"place where it was opened: the id of the call that opened it (lesson), its node and title; its folder (dir) " +
+		"and the paths of its files (files) — those of its last «Проверить» whose text it held, or with none those " +
+		"written in it —, as many as fit in " + strconv.Itoa(pathsBudget) + " characters, and how many files more it had, " +
+		"not named (more): past those characters, or named by «Проверить» without their text, which read_file may " +
+		"refuse; each verdict on " +
+		"it — whether the solution was right (passed), its mark, executed when it rests on runs, judged when on none, " +
+		"when it was given (at), and, in a lesson of steps, the task it was on, by its number from 1 (task); how it was " +
+		"closed (closed: right, by a verdict that the solution is right — in a lesson of steps, on its last task, none " +
+		"skipped —; skipped, by «Пропустить», or by a verdict on its last task after one was skipped; replaced, by the " +
+		"next lesson; route, by a change of the route that removed its node); each change of the route made in it — " +
+		"the keys it added, changed, removed and marked as said, and its reason; and your summary of it, the previous " +
+		"of the start_lesson that opened the lesson after it (summary), if you gave one. Its calls of tools, their " +
+		"results and the tutor's words are not given; the learner's messages and answers in it follow its line, and a " +
+		"draft of the goal in it confirmed before the current lesson opened is given whole. The files of its folder " +
+		"are in the workspace, as read_file reads them now; search_journal gives the lesson as the previous one is " +
+		"given.\n\n"
+	if dropped > 0 {
+		legend = fmt.Sprintf("The %d lessons before these are not given: search_journal finds them, and the route says "+
+			"the last verdict on each node. ", dropped) + legend
+	}
+	return legend
+}
 
-// sayLesson is an older lesson as gradus tells it, with the legend before it if legend is true: its
-// folder and the paths of its files, more of them left unnamed, and each verdict as the route tells
-// it, with its time.
-func sayLesson(o lesson.Opened, files []string, more int, changes []route.Brief, legend bool) string {
+// sayLesson is a lesson as gradus tells it in a line: its folder and the paths of its files, more of
+// them left unnamed, each verdict as the route tells it, with its time, the changes of the route
+// made in it, and the tutor's summary of it.
+func sayLesson(o lesson.Opened, files []string, more int, changes []route.Brief) string {
 	told := struct {
 		Lesson   string            `json:"lesson"`
 		Node     string            `json:"node"`
@@ -492,15 +736,12 @@ func sayLesson(o lesson.Opened, files []string, more int, changes []route.Brief,
 		Verdicts []json.RawMessage `json:"verdicts,omitempty"`
 		Closed   string            `json:"closed"`
 		Changes  []route.Brief     `json:"changes,omitempty"`
-	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Dir: o.Dir, Files: files, More: more, Closed: o.Closed, Changes: changes}
+		Summary  string            `json:"summary,omitempty"`
+	}{Lesson: widget.ID(o.Seq), Node: o.Node, Title: o.Title, Dir: o.Dir, Files: files, More: more, Closed: o.Closed, Changes: changes, Summary: o.Summary}
 	for _, v := range o.Verdicts {
 		told.Verdicts = append(told.Verdicts, toldOn(v))
 	}
-	text := "Lesson " + widget.ID(o.Seq) + ", in short:\n" + plain(told)
-	if legend {
-		text = lessonLegend + text
-	}
-	return text
+	return "Lesson " + widget.ID(o.Seq) + ", in short:\n" + plain(told)
 }
 
 // toldOn is a verdict of an older lesson as gradus tells it: as the route tells it, and, when it is

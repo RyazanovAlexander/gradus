@@ -33,9 +33,8 @@ FROM mcr.microsoft.com/devcontainers/base:3.0.14-noble@sha256:88171bb581e19bbb45
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# Go builds the core. The image of a course's container, whose Go is the first subject's toolchain,
-# takes the same version and sums, which ci-lint holds together. The race detector of the tests needs
-# cgo, and the base image already has gcc.
+# Go builds the core; the Go of a kit's image is the kit's own, and raised apart (DECISIONS.md, entry
+# 41). The race detector of the tests needs cgo, and the base image already has gcc.
 ARG GO_VERSION=1.27.5
 # just runs the checks: the recipes of the justfile are what CI calls.
 ARG JUST_VERSION=1.58.0
@@ -202,7 +201,7 @@ RUN echo "gopls ${GOPLS_VERSION}"; \
     rm -rf "$build"
 
 # Claude Code CLI. The VS Code extension in devcontainer.json must have the same version.
-ARG CLAUDE_CODE_VERSION=2.1.331
+ARG CLAUDE_CODE_VERSION=2.1.354
 
 # Claude Code comes from the registry at an exact version, not from an installer script off the
 # network: npm checks the archive against the hash the registry publishes, and no install script

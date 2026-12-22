@@ -192,6 +192,88 @@ test('sc-if draws its content while its value is truthy, in the place it has in 
     assert.equal(root.childNodes[2], end);
 });
 
+// The list of the tests of sc-for, and a change of it.
+const KITS = `
+class Component extends DCLogic {
+    state = { kits: [{ id: 'go', name: 'Go', purpose: { ru: 'Курсы по Go' } }, { id: 'abacus', name: 'Abacus', purpose: { ru: 'Счёты' } }], chosen: null };
+    renderVals() {
+        return {
+            kits: this.state.kits,
+            title: 'Наборы',
+            choose: (event) => this.setState({ chosen: event.target.getAttribute('data-id') }),
+            chosen: this.state.chosen,
+            drop: () => this.setState({ kits: this.state.kits.slice(1) }),
+            add: () => this.setState({ kits: [...this.state.kits, { id: 'rust', name: 'Rust', purpose: { ru: 'Курсы по Rust' } }] }),
+            none: () => this.setState({ kits: undefined }),
+        };
+    }
+}`;
+
+test('sc-for draws its content for each item, in order, each reading its item by its name', () => {
+    const doc = page(
+        [
+            h('h1', null, '{{ title }}'),
+            h(
+                'sc-for',
+                { each: '{{ kits }}', as: 'kit' },
+                h('a', { 'data-id': '{{ kit.id }}', title: '{{ title }}: {{ kit.name }}', onClick: '{{ choose }}' }, h('b', null, '{{ kit.name }}'), ' {{ kit.purpose.ru }}'),
+            ),
+            h('p', null, 'end'),
+        ],
+        KITS,
+    );
+    const { root, logic } = mount(doc);
+    const tiles = () => root.childNodes.filter((node) => node.localName === 'a');
+    assert.deepEqual(tiles().map((tile) => tile.textContent), ['Go Курсы по Go', 'Abacus Счёты']);
+    // The values of the page are read too, and a handler of an item's node is the page's.
+    assert.deepEqual(tiles().map((tile) => tile.getAttribute('title')), ['Наборы: Go', 'Наборы: Abacus']);
+    tiles()[1].dispatch('click');
+    assert.equal(logic.state.chosen, 'abacus');
+    assert.equal(root.firstChild.textContent, 'Наборы');
+    assert.equal(root.childNodes.at(-1).textContent, 'end');
+});
+
+test('sc-for keeps the nodes of the items that stay at their place, and takes out those of the items gone', () => {
+    const doc = page([h('sc-for', { each: '{{ kits }}', as: 'kit' }, h('i', null, '{{ kit.name }}')), h('p', null, 'end')], KITS);
+    const { root, logic } = mount(doc);
+    const [go, abacus, end] = root.childNodes;
+    logic.renderVals().add();
+    assert.equal(root.textContent, 'GoAbacusRustend');
+    assert.equal(root.childNodes[0], go);
+    assert.equal(root.childNodes[1], abacus);
+    assert.equal(root.childNodes[3], end);
+    assert.equal(go.moves ?? 0, 0);
+    // The first item gone, the others are drawn at their places, the first place by the first node.
+    logic.renderVals().drop();
+    assert.equal(root.textContent, 'AbacusRustend');
+    assert.equal(root.childNodes[0], go);
+    assert.equal(root.childNodes.length, 3);
+    // No list draws nothing; a list again draws its items anew.
+    logic.renderVals().none();
+    assert.equal(root.textContent, 'end');
+    logic.setState({ kits: [{ name: 'Go' }] });
+    assert.equal(root.textContent, 'Goend');
+    assert.notEqual(root.firstChild, go);
+});
+
+test('an sc-for inside an sc-if is drawn while the sc-if is, and its items anew when it is shown again', () => {
+    const doc = page(
+        [h('sc-if', { value: '{{ open }}' }, h('sc-for', { each: '{{ items }}', as: 'item' }, h('i', null, '{{ item }}')))],
+        `class Component extends DCLogic {
+    state = { open: true };
+    renderVals() { return { open: this.state.open, items: ['a', 'b'] }; }
+}`,
+    );
+    const { root, logic } = mount(doc);
+    const first = root.firstChild;
+    assert.equal(root.textContent, 'ab');
+    logic.setState({ open: false });
+    assert.equal(root.textContent, '');
+    logic.setState({ open: true });
+    assert.equal(root.textContent, 'ab');
+    assert.notEqual(root.firstChild, first);
+});
+
 test('what stays on the page is never moved, whatever is hidden or shown before it', () => {
     const doc = page(
         [
@@ -262,7 +344,13 @@ test('a page without a script is drawn as it is', () => {
 
 test('what the runtime does not know is an error', () => {
     const cases = [
-        [[h('sc-for', { list: '{{ items }}' })], /<sc-for> is not a tag/],
+        [[h('sc-each', { list: '{{ items }}' })], /<sc-each> is not a tag/],
+        [[h('sc-for', { each: 'items', as: 'item' })], /<sc-for> needs each/],
+        [[h('sc-for', { each: '{{ items }} and', as: 'item' })], /<sc-for> needs each/],
+        [[h('sc-for', { each: '{{ items }}' })], /<sc-for> needs as="name"/],
+        [[h('sc-for', { each: '{{ items }}', as: 'an item' })], /<sc-for> needs as="name"/],
+        [[h('sc-for', { each: '{{ items }}', as: 'item' }, h('sc-each', {}))], /<sc-each> is not a tag/],
+        [[h('sc-for', { each: '{{ user }}', as: 'item' }, 'x')], /<sc-for each="\{\{ user \}\}"> is given what is not a list/],
         [[h('div', null, h('dc-import', { name: 'Card' }))], /<dc-import> is not a tag/],
         [[h('x-import', {})], /<x-import> is not a tag/],
         [[h('sc-if', { value: 'open' }, 'x')], /<sc-if> needs value/],
@@ -328,11 +416,11 @@ test('start hides the template, draws the page and shows what went wrong', () =>
     assert.equal(good.head.querySelector('style').textContent, 'x-dc{display:none}');
     assert.equal(good.body.querySelector('div').textContent, 'ready');
 
-    const bad = page([h('sc-for', {})], COUNTER);
-    assert.throws(() => start(bad), /<sc-for>/);
+    const bad = page([h('sc-each', {})], COUNTER);
+    assert.throws(() => start(bad), /<sc-each>/);
     const box = bad.body.firstChild;
     assert.equal(box.hasAttribute('data-dc-error'), true);
-    assert.match(box.textContent, /could not draw this screen:\n<sc-for> is not a tag/);
+    assert.match(box.textContent, /could not draw this screen:\n<sc-each> is not a tag/);
 
     const broken = page([h('p', null, 'x')], 'throw "a string";');
     assert.throws(() => start(broken), (error) => error === 'a string');
@@ -382,11 +470,21 @@ test('the files of draft/mockup use only what the runtime knows', () => {
 
         const tags = new Set([...template.matchAll(/<((?:sc|dc)-[a-z-]+|x-import)\b/g)].map((match) => match[1]));
         tags.delete('sc-if');
+        tags.delete('sc-for');
         assert.deepEqual([...tags], [], `${name}: tags the runtime does not draw`);
 
         for (const [tag, value] of template.matchAll(/<sc-if\b[^>]*?\bvalue="([^"]*)"/g)) {
             assert.match(value, /^\{\{\s*[\w.$]+\s*\}\}$/, `${name}: ${tag}`);
         }
+        for (const [tag, value, as] of template.matchAll(/<sc-for\b[^>]*?\beach="([^"]*)"[^>]*?\bas="([^"]*)"/g)) {
+            assert.match(value, /^\{\{\s*[\w.$]+\s*\}\}$/, `${name}: ${tag}`);
+            assert.match(as, /^[A-Za-z_$][\w$]*$/, `${name}: ${tag}`);
+        }
+        assert.equal(
+            [...template.matchAll(/<sc-for\b/g)].length,
+            [...template.matchAll(/<sc-for\b[^>]*?\beach="[^"]*"[^>]*?\bas="[^"]*"/g)].length,
+            `${name}: an sc-for with no each or no as`,
+        );
         for (const [attr, value] of template.matchAll(/\bon[A-Z][A-Za-z]*="([^"]*)"/g)) {
             assert.match(value, /^\{\{\s*[\w.$]+\s*\}\}$/, `${name}: ${attr}`);
         }

@@ -1,0 +1,4 @@
+{
+  "version": 10,
+  "include": ["/usr/local/share/compilers-lesson/CMakePresets.json"]
+}

@@ -101,7 +101,7 @@ func TestALessonAskedForCallsTheModelWhichOpensIt(t *testing.T) {
 	last := s.Requests()[3].Turns
 	said := last[len(last)-1].Text
 	if !strings.Contains(said, `{"node":"memory","title":"Модель памяти","current":true}`) ||
-		!strings.HasSuffix(said, `{"lesson":"t13","node":"memory","title":"тест падает под детектором гонок","dir":"01-race"}`+"\n\nThe goal confirmed last, t3, has no finish confirmed yet.") {
+		!strings.HasSuffix(said, `{"lesson":"t13","node":"memory","title":"тест падает под детектором гонок","dir":"01-race"}`+"\n\nThe goal confirmed last, t3, has no finish confirmed yet."+kitSaid) {
 		t.Errorf("the route and the lesson are said as %q", said)
 	}
 

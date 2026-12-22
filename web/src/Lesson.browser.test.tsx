@@ -12,6 +12,7 @@ import {
     type Course,
     CourseNotFound,
     type Entry,
+    type LessonTokens,
     NotShown,
     type OpenLesson,
     type Route,
@@ -26,6 +27,7 @@ import { Lesson } from './Lesson';
 import { inEnglish, noRussianWords } from './languages.setup';
 import css from './lesson.css?raw';
 import type { Store } from './store';
+import tokensCss from './tokens.css?raw';
 
 beforeEach(async () => {
     await page.viewport(1440, 900);
@@ -204,14 +206,12 @@ describe('Lesson in the browser', () => {
         const buttons = within(nav).getAllByRole('button');
         expect(buttons.map((button) => [button.getAttribute('aria-label'), button.title, button.textContent])).toEqual([
             ['Урок', 'Урок', ''],
-            ['Страница', 'Страница', ''],
             ['IDE', 'IDE', ''],
             ['Задачи', 'Задачи', ''],
             ['Чат', 'Чат', ''],
             ['Скрыть панель', 'Скрыть панель', ''],
         ]);
         expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
-            'false',
             'false',
             'true',
             'true',
@@ -243,7 +243,10 @@ describe('Lesson in the browser', () => {
         const s = await opened();
         // Nothing is known of the IDE yet: its place is empty.
         expect(ide().childElementCount).toBe(0);
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = within(ide()).getByTitle('IDE урока') as HTMLIFrameElement;
         expect(frame.tagName).toBe('IFRAME');
         expect(frame.getAttribute('src')).toBe(`/ide/${course.id}/`);
@@ -271,7 +274,10 @@ describe('Lesson in the browser', () => {
 
     it('shows the lesson in the main area, its theory by its Markdown and the tutor’s words that opened it, the IDE kept', async () => {
         const s = await opened();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = within(ide()).getByTitle('IDE урока');
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
@@ -387,13 +393,25 @@ describe('Lesson in the browser', () => {
     it('starts the IDE once the stream says the image is built, and once again only after another state', async () => {
         const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
         const s = await opened({ start });
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
         await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(course.id));
         expect(within(ide()).getByRole('heading', { level: 2, name: 'IDE запускается' })).not.toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         expect(start).toHaveBeenCalledTimes(1);
-        await s.give({ kind: 'ide', ide: { state: 'built', image: 'gradus-course:1000-1000-0' } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'built', image: 'gradus-course:1000-1000-0' },
+        });
         await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
     });
 
@@ -403,7 +421,7 @@ describe('Lesson in the browser', () => {
         renderLesson({ watch: s.watch, readRoute: async () => withNone, start });
         await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
         await s.entries(...before);
-        await s.give({ kind: 'call', call: 0 }, { kind: 'ide', ide: { state: 'built' } });
+        await s.give({ kind: 'call', call: 0 }, { kind: 'ide', ide: { interface: 'code-server', state: 'built' } });
         await screen.findByRole('region', { name: 'Урок не открыт' });
         expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
         expect(start).not.toHaveBeenCalled();
@@ -452,6 +470,86 @@ describe('Lesson in the browser', () => {
         const aside = await showChat();
         expect(within(aside).getByText('-race').tagName).toBe('CODE');
         expect(screen.queryByRole('button', { name: /новых ответов/ })).toBeNull();
+    });
+
+    it('marks where the turns that came while the chat was out of sight begin, until it is out of sight again', async () => {
+        const s = await opened();
+        // Taller than the column, so that the column scrolls to the mark.
+        const long = ['И ещё одно.', ...Array.from({ length: 40 }, (_, i) => `Строка ${i + 1}.`)].join('\n\n');
+        // A turn of the tutor's own, after the one that opened the lesson, while the tasks are in sight.
+        await s.entries(
+            entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+            entry(12, 'call.message', { call: 11, text: long }, 'model'),
+            entry(13, 'call.ended', { call: 11, outcome: 'answered' }),
+        );
+        await screen.findByRole('button', { name: 'Чат, новых ответов: 1' });
+        const aside = await showChat();
+        const mark = aside.querySelector('.chat-new') as HTMLElement;
+        expect(mark.textContent).toBe('Новое');
+        // Brought to the top of the column's own box, where the learner reads on from; the window stays.
+        const box = aside.querySelector('.chat-messages') as HTMLElement;
+        await vi.waitFor(() =>
+            expect(mark.getBoundingClientRect().top).toBeCloseTo(box.getBoundingClientRect().top, 0),
+        );
+        expect(window.scrollY).toBe(0);
+        const turn = within(aside).getByText('И ещё одно.').closest('.chat-turn') as HTMLElement;
+        expect(mark.nextElementSibling).toBe(turn);
+        expect(mark.previousElementSibling?.textContent).toContain('Добавил в маршрут узел');
+        // The mark parts the two turns in place of the line.
+        expect(getComputedStyle(turn).borderTopStyle).toBe('none');
+        expect([getComputedStyle(mark).color, getComputedStyle(mark, '::before').borderTopColor]).toEqual([
+            'rgb(242, 184, 102)',
+            'rgb(242, 184, 102)',
+        ]);
+        // A turn that comes while the chat is in sight is seen as it comes: the mark stays where it was.
+        await s.entries(
+            entry(14, 'call.started', { cause: 13, provider: 'openai' }),
+            entry(15, 'call.message', { call: 14, text: 'И последнее.' }, 'model'),
+            entry(16, 'call.ended', { call: 14, outcome: 'answered' }),
+        );
+        await within(aside).findByText('И последнее.');
+        expect(aside.querySelectorAll('.chat-new')).toHaveLength(1);
+        expect(aside.querySelector('.chat-new')?.nextElementSibling).toBe(turn);
+        // Out of sight and back with nothing new: no mark.
+        within(panel() as HTMLElement)
+            .getByRole('tab', { name: /Задачи/ })
+            .click();
+        await vi.waitFor(() => expect(chat()).toBeNull());
+        await showChat();
+        expect(document.querySelector('.chat-new')).toBeNull();
+        // The turn is the element it was, with the mark or without it: nothing in it is drawn anew.
+        expect(
+            within(chat() as HTMLElement)
+                .getByText('И ещё одно.')
+                .closest('.chat-turn'),
+        ).toBe(turn);
+    });
+
+    it('keeps the window still while the tutor writes in a long chat beside the lesson', async () => {
+        const s = await opened();
+        // In sight as the answer comes, so that the column follows its end.
+        const aside = await showChat();
+        // Taller than the column, so that the column scrolls in its own box.
+        const long = ['Длинный ответ.', ...Array.from({ length: 60 }, (_, i) => `Строка ${i + 1}.`)].join('\n\n');
+        await s.entries(
+            entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+            entry(12, 'call.message', { call: 11, text: long }, 'model'),
+            entry(13, 'call.ended', { call: 11, outcome: 'answered' }),
+        );
+        await within(aside).findByText('Длинный ответ.');
+        // The next call runs: the dots stand at the end of the column, their words for a screen
+        // reader beside them.
+        await s.entries(entry(14, 'call.started', { cause: 13, provider: 'openai' }));
+        const writing = await within(aside).findByRole('status');
+        const box = aside.querySelector('.chat-messages') as HTMLElement;
+        expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+        expect(box.contains(writing)).toBe(true);
+        // Nothing of the column reaches past the window's bottom edge: the window has nothing to scroll.
+        await vi.waitFor(() => expect(within(writing).getByText('Тьютор пишет…')).not.toBeNull());
+        const root = document.scrollingElement as HTMLElement;
+        expect(root.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+        // The column follows its end, the dots in sight.
+        await vi.waitFor(() => expect(box.scrollTop + box.clientHeight).toBeCloseTo(box.scrollHeight, 0));
     });
 
     it('closes the actions of the tasks while a message of the chat is on its way', async () => {
@@ -617,7 +715,9 @@ describe('Lesson in the browser', () => {
     });
 
     it('takes nothing from another address in its styles, and loads no font', () => {
-        expect(css).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+        for (const sheet of [css, tokensCss]) {
+            expect(sheet).not.toMatch(/(?:https?:)?\/\/|url\(|@import|@font-face/);
+        }
     });
 });
 
@@ -737,7 +837,10 @@ describe('Lesson, the panel’s width', () => {
     it('widens and narrows the panel as it is dragged, within its bounds, the IDE’s frame taking no pointer meanwhile', async () => {
         const store = memory();
         const s = await opened({ store });
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         const frame = screen.getByTitle('IDE урока');
         const right = 1440;
         await pointer('pointerdown', right - 421);
@@ -881,10 +984,50 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         expect(within(area).queryByRole('button', { name: 'go test -race' })).toBeNull();
     });
 
+    it('has no IDE in a course whose goal names no kit: no area, no item of the menu, no link to a file', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 409, state: { state: 'no-kit' } }));
+        const s = await opened({ start, readRoute: async () => named, readPaths: async () => files });
+        await s.give({ kind: 'ide', ide: { state: 'no-kit' } });
+        await screen.findByRole('region', { name: 'Урок' });
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'IDE' })).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'Урок' })).queryByRole('link')).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    it('has the area of the IDE in a course of a kit with no web interface only while the learner has to act', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } }));
+        const s = await opened({ start });
+        // The image to build: the area is there, with the card of the build.
+        await s.give({ kind: 'ide', ide: { state: 'not-built', kit: 'abacus' } });
+        menu('IDE').click();
+        await vi.waitFor(() =>
+            expect(within(ide()).getByRole('heading', { level: 2 }).textContent).toBe('Соберите среду курса'),
+        );
+        // Built, the tutor's commands start the container: no area, no item, and the page starts nothing.
+        await s.give({ kind: 'ide', ide: { state: 'built', kit: 'abacus' } });
+        await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull());
+        expect(screen.queryByRole('button', { name: 'IDE' })).toBeNull();
+        expect(await screen.findByRole('region', { name: 'Урок' })).not.toBeNull();
+        await s.give({ kind: 'ide', ide: { state: 'running', kit: 'abacus' } });
+        expect(screen.queryByRole('region', { name: 'IDE урока' })).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        // A fallen container is the learner's to start again: the area comes back.
+        await s.give({ kind: 'ide', ide: { state: 'crashed', kit: 'abacus', exitCode: 1 } });
+        await vi.waitFor(() => expect(menu('IDE')).not.toBeNull());
+        menu('IDE').click();
+        await vi.waitFor(() =>
+            expect(within(ide()).getByRole('heading', { level: 2 }).textContent).toBe('Контейнер курса остановился'),
+        );
+    });
+
     it('shows the file in the IDE: the main area turns to it, and the environment is asked by the path of the workspace', async () => {
         const showIn = vi.fn(async () => 'ide');
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
         await vi.waitFor(() => expect(link(area, 'memory-race/counter.go')).not.toBeNull());
@@ -908,7 +1051,10 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
             return 'ide';
         });
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
         link(tasks(), 'counter.go').click();
         await vi.waitFor(() => expect(within(ide()).getByText('counter.go')).not.toBeNull());
@@ -918,13 +1064,22 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         expect(showIn).toHaveBeenCalledTimes(2);
 
         running = true;
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(3));
         expect(showIn).toHaveBeenLastCalledWith(course.id, 'memory-race/task.md');
         // Shown, it waits no more: a state that comes again shows nothing again.
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         expect(screen.queryByText(/^Откроется/)).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(3);
     });
 
@@ -933,12 +1088,18 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
             throw new Error('no window of the course’s IDE took the file');
         });
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(link(tasks(), 'counter.go')).not.toBeNull());
         link(tasks(), 'counter.go').click();
         await vi.waitFor(() => expect(showIn).toHaveBeenCalledTimes(1));
         expect(screen.queryByText(/^Откроется/)).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(1);
     });
 
@@ -988,7 +1149,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
                 }),
         );
         const s = await opened({ readRoute: async () => named, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'task.md' })).not.toBeNull());
         within(tasks()).getByRole('button', { name: 'counter.go' }).click();
         within(tasks()).getByRole('button', { name: 'task.md' }).click();
@@ -1004,7 +1168,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
             throw new NotShown({ state: 'starting' });
         });
         const s = await opened({ readRoute: async () => route, readPaths: async () => files, showIn });
-        await s.give({ kind: 'ide', ide: { state: 'starting', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'starting', address: `/ide/${course.id}/` },
+        });
         await vi.waitFor(() => expect(within(tasks()).getByRole('button', { name: 'counter.go' })).not.toBeNull());
         within(tasks()).getByRole('button', { name: 'counter.go' }).click();
         await vi.waitFor(() => expect(screen.getByText(/^Откроется/)).not.toBeNull());
@@ -1021,7 +1188,10 @@ describe('Lesson in the browser, the answers to the shows of the lesson’s file
         const talk = await showChat();
         await vi.waitFor(() => expect(within(talk).getByText('counter.go').tagName).toBe('CODE'));
         expect(within(talk).queryByRole('button', { name: 'counter.go' })).toBeNull();
-        await s.give({ kind: 'ide', ide: { state: 'running', address: `/ide/${course.id}/` } });
+        await s.give({
+            kind: 'ide',
+            ide: { interface: 'code-server', state: 'running', address: `/ide/${course.id}/` },
+        });
         expect(showIn).toHaveBeenCalledTimes(1);
     });
 });
@@ -1046,18 +1216,36 @@ describe('Lesson in the browser, the lesson’s page', () => {
         }),
     ];
 
-    it('mutes the page’s icon while the lesson has none', async () => {
-        await opened();
+    it('leaves the page’s icon out of the menu while the lesson has none, and adds it as one comes', async () => {
+        let route = withLesson;
+        const s = await opened({ readRoute: async () => route });
         await vi.waitFor(() => expect(menu('IDE').getAttribute('aria-pressed')).toBe('true'));
-        expect(menu('Страница').getAttribute('aria-disabled')).toBe('true');
-        menu('Страница').click();
-        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
+        const group = () =>
+            within(screen.getByRole('navigation', { name: 'Области урока' }))
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label'))
+                .slice(0, 3);
+        expect(group()).toEqual(['Урок', 'IDE', 'Задачи']);
+        expect(screen.queryByRole('button', { name: 'Страница' })).toBeNull();
         expect(pageArea()).toBeNull();
+        // The tutor shows a page; the route, read again as the call ends, lists it.
+        route = withPages({ seq: 34, title: 'Канал' });
+        await s.entries(
+            entry(31, 'course.message', { text: 'Покажите канал' }, 'learner'),
+            entry(32, 'call.started', { cause: 31, provider: 'openai' }),
+            ...shownPage(32, 34, 'Канал'),
+            entry(36, 'call.ended', { call: 32, outcome: 'answered' }),
+        );
+        await screen.findByRole('button', { name: 'Страница' });
+        expect(group()).toEqual(['Урок', 'Страница', 'IDE']);
+        expect(menu('Страница').getAttribute('aria-disabled')).toBe('false');
+        // A page that comes does not take the area from the IDE the learner works in.
+        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('shows the page in a frame of gradus’s sandbox, edge to edge under its title', async () => {
         await opened({ readRoute: async () => withPages({ seq: 30, title: 'Две горутины и счётчик' }) });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         // It does not take the main area from the IDE, which the screen opens on.
         expect(pageArea()?.hidden).toBe(true);
         menu('Страница').click();
@@ -1089,7 +1277,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
             readRoute: async () => withPages({ seq: 40, title: 'Канал' }, { seq: 30, title: 'Две горутины' }),
             page: null,
         });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Страница').click();
         const choice = await screen.findByRole('group', { name: 'Страницы урока' });
         const chips = within(choice).getAllByRole('button');
@@ -1106,7 +1294,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
     it('chooses a page that comes, and leaves the learner in the area they look at', async () => {
         let route = withPages({ seq: 30, title: 'Две горутины' });
         const s = await opened({ readRoute: async () => route });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Страница').click();
         await vi.waitFor(() => expect(frame()?.getAttribute('src')).toBe(`/pages/${course.id}/30`));
         menu('IDE').click();
@@ -1154,7 +1342,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
             entry(42, 'call.ended', { call: 32, outcome: 'answered' }),
         );
         await s.give({ kind: 'call', call: 0 });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         const column = await showChat();
         const cards = await within(column).findAllByRole('region', { name: 'Страница урока' });
         within(cards[0] as HTMLElement)
@@ -1174,7 +1362,7 @@ describe('Lesson in the browser, the lesson’s page', () => {
         await opened({
             readRoute: async () => ({ ...withLesson, lesson: { ...lesson, theory, pages: [{ seq: 30, title: 'А' }] } }),
         });
-        await vi.waitFor(() => expect(menu('Страница').getAttribute('aria-disabled')).toBe('false'));
+        await screen.findByRole('button', { name: 'Страница' });
         menu('Урок').click();
         const area = await screen.findByRole('region', { name: 'Урок' });
         area.scrollTop = 300;
@@ -1246,5 +1434,190 @@ describe('Lesson and the deletion of the course', () => {
         expect(leave).not.toHaveBeenCalled();
         await s.give({ kind: 'deleted' });
         expect(leave).toHaveBeenCalledWith('/courses');
+    });
+});
+
+describe('Lesson in the browser, the tokens of the lesson', () => {
+    const part = (calls: number, tokens: number) => ({ calls, tokens });
+    const none = {
+        opening: part(0, 0),
+        chat: part(0, 0),
+        checks: part(0, 0),
+        skips: part(0, 0),
+        cache_read: 0,
+        last: 0,
+        unknown: 0,
+    };
+    const opened6840 = { ...none, opening: part(1, 6840), cache_read: 50000, last: 6840 };
+    const withTokens = (tokens: LessonTokens): Route => ({ ...withLesson, lesson: { ...lesson, tokens } });
+    const count = () => screen.getByRole('button', { name: /^Токены урока/ });
+
+    it('shows the tokens the lesson took beside the menu, and grows them as each call ends', async () => {
+        let route = withTokens(opened6840);
+        const s = await opened({ readRoute: async () => route });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toBe('Токены урока: 6\u00a0840'));
+        // Short, in the language of the interface; the latest call's part shows once there are two.
+        expect(count().textContent).toBe('6,8\u00a0тыс.');
+        // Before the menu of the areas, in the top line.
+        const head = screen.getByRole('banner');
+        const menu = within(head).getByRole('navigation', { name: 'Области урока' });
+        expect(count().compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // A part of no call is named with no count, and has a dash.
+        const tip = document.getElementById(count().getAttribute('aria-describedby') ?? '');
+        expect([...(tip?.children ?? [])].slice(2, 6).map((cell) => cell.textContent)).toEqual([
+            'Чат',
+            '—',
+            'Проверки',
+            '—',
+        ]);
+
+        route = withTokens({ ...opened6840, checks: part(1, 9405), cache_read: 120000, last: 9405 });
+        await s.entries(
+            entry(11, 'lesson.checked', { lesson: 8, step: 0, files: [] }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.message', { call: 12, text: 'Верно.' }, 'model'),
+            entry(14, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toBe('Токены урока: 16\u00a0245'));
+        expect(count().textContent).toBe('16,2\u00a0тыс.+9,4\u00a0тыс.');
+    });
+
+    it('says under the pointer what the number is made of, and the cache apart', async () => {
+        const tokens = {
+            opening: part(1, 6840),
+            chat: part(4, 12105),
+            checks: part(3, 29269),
+            skips: part(1, 730),
+            cache_read: 180000,
+            last: 730,
+            unknown: 2,
+        };
+        await opened({ readRoute: async () => withTokens(tokens) });
+        const tip = await vi.waitFor(() => {
+            const id = count().getAttribute('aria-describedby');
+            const found = id === null ? null : document.getElementById(id);
+            expect(found).not.toBeNull();
+            return found as HTMLElement;
+        });
+        expect(tip.hidden).toBe(true);
+        await userEvent.hover(count());
+        expect(tip.hidden).toBe(false);
+        expect(tip.getAttribute('role')).toBe('tooltip');
+        const rows = [...tip.children].map((cell) => cell.textContent);
+        expect(rows).toEqual([
+            'Открытие урока',
+            '6\u00a0840',
+            'Чат, 4 ответа',
+            '12\u00a0105',
+            'Проверки, 3',
+            '29\u00a0269',
+            'Пропуски, 1',
+            '730',
+            'Всего',
+            '48\u00a0944',
+            'Из кэша прочитано 180\u00a0000, не в сумме',
+            'Без счёта: 2 вызова',
+        ]);
+        await userEvent.unhover(count());
+        expect(tip.hidden).toBe(true);
+        // The focus shows it too, and Escape hides it.
+        count().focus();
+        await vi.waitFor(() => expect(tip.hidden).toBe(false));
+        await userEvent.keyboard('{Escape}');
+        expect(tip.hidden).toBe(true);
+        count().blur();
+        // A tap, or a click, shows it and leaves it shown: the pointer comes, then the focus.
+        await userEvent.click(count());
+        expect(tip.hidden).toBe(false);
+    });
+
+    it('shows no number while no call of the lesson was counted', async () => {
+        await opened({ readRoute: async () => withTokens({ ...none, unknown: 3 }) });
+        await screen.findByRole('region', { name: 'IDE урока' });
+        expect(screen.queryByRole('button', { name: /^Токены урока/ })).toBeNull();
+    });
+
+    it('draws the number in English as English writes it', async () => {
+        inEnglish();
+        await opened({ readRoute: async () => withTokens({ ...opened6840, chat: part(1, 1100), last: 1100 }) });
+        const english = await screen.findByRole('button', { name: /^The lesson’s tokens/ });
+        expect(english.getAttribute('aria-label')).toBe('The lesson’s tokens: 7,940');
+        expect(english.textContent).toBe('7.9K+1.1K');
+    });
+
+    // The share of the subscription, which only Claude Code reports, is the pill's second part
+    // (DECISIONS.md, entry 42, amended on 2026-12-17).
+    const week = new Date(2026, 11, 20, 7, 0);
+    const quota = {
+        status: 'allowed',
+        windows: [
+            { name: 'five_hour', used: 0.41 },
+            { name: 'seven_day', used: 0.93, resetsAt: week.toISOString() },
+        ],
+    };
+
+    it('shows the share of the subscription past a line in the tokens’ pill, the window nearest its limit', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota });
+        await vi.waitFor(() =>
+            expect(count().getAttribute('aria-label')).toBe('Токены урока: 6 840; Подписка: неделя — 93 %'),
+        );
+        expect(count().textContent).toBe('6,8 тыс.93 %');
+        const line = count().querySelector('.lesson-tokens-line') as HTMLElement;
+        expect(line.getBoundingClientRect().width).toBe(1);
+        const share = count().querySelector('.lesson-tokens-share') as HTMLElement;
+        expect(line.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(count().getBoundingClientRect().height).toBe(48);
+        // One line in the top line, no line of the share over the chat's field.
+        expect(screen.getAllByRole('button', { name: /Подписка/ })).toHaveLength(1);
+        expect(screen.queryByText(/^Подписка:/)).toBeNull();
+    });
+
+    it('says the windows and their reset in the same tip, under the tokens, by the pointer and by the focus', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toMatch(/Подписка/));
+        const tip = document.getElementById(count().getAttribute('aria-describedby') ?? '') as HTMLElement;
+        await userEvent.hover(count());
+        expect(tip.hidden).toBe(false);
+        const said = (tip.textContent ?? '').slice((tip.textContent ?? '').indexOf('Подписка'));
+        const resets = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(week);
+        const today = week.toDateString() === new Date().toDateString();
+        expect(said).toBe(`ПодпискаНеделя93 %${today ? 'Сброс в 07:00' : `Сброс ${resets} в 07:00`}5 часов41 %`);
+        const head = tip.querySelector('.lesson-tokens-head') as HTMLElement;
+        expect(getComputedStyle(head).borderTopWidth).toBe('1px');
+        await userEvent.unhover(count());
+        expect(tip.hidden).toBe(true);
+        count().focus();
+        await vi.waitFor(() => expect(tip.hidden).toBe(false));
+    });
+
+    it('shows the share alone while no call of the lesson was counted, and none once a provider says none', async () => {
+        const s = await opened({ readRoute: async () => withTokens(none) });
+        await screen.findByRole('region', { name: 'IDE урока' });
+        await s.give({ kind: 'quota', quota });
+        const pill = await screen.findByRole('button', { name: 'Подписка: неделя — 93 %' });
+        expect(pill.textContent).toBe('93 %');
+        expect(pill.querySelector('.lesson-tokens-line')).toBeNull();
+        await userEvent.hover(pill);
+        const tip = screen.getByRole('tooltip');
+        expect(tip.firstElementChild?.textContent).toBe('Подписка');
+        expect(getComputedStyle(tip.firstElementChild as HTMLElement).borderTopWidth).toBe('0px');
+        await s.give({ kind: 'quota', quota: { status: 'allowed', windows: [] } });
+        expect(screen.queryByRole('button', { name: /Подписка/ })).toBeNull();
+    });
+
+    it('draws a limit reached in the colour of an error, and says so in the tip', async () => {
+        const s = await opened({ readRoute: async () => withTokens(opened6840) });
+        await vi.waitFor(() => count());
+        await s.give({ kind: 'quota', quota: { status: 'rejected', windows: [{ name: 'five_hour', used: 1 }] } });
+        await vi.waitFor(() => expect(count().getAttribute('aria-label')).toMatch(/лимит исчерпан$/));
+        const share = count().querySelector('.lesson-tokens-share') as HTMLElement;
+        expect(getComputedStyle(share).color).toBe('rgb(255, 155, 143)');
+        expect(getComputedStyle(share.querySelector('svg') as SVGElement).color).toBe('rgb(255, 155, 143)');
+        await userEvent.hover(count());
+        expect(screen.getByRole('tooltip').lastElementChild?.textContent).toBe('Лимит исчерпан');
     });
 });

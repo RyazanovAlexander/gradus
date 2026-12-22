@@ -10,7 +10,8 @@
       "minItems": 1,
       "maxItems": 7,
       "uniqueItems": true
-    }
+    },
+    "kit": { "type": "string", "pattern": "\\S", "maxLength": 64 }
   },
   "required": ["subject", "why", "term", "finish"],
   "additionalProperties": false

@@ -2,8 +2,9 @@
 // (DECISIONS.md, entries 29 and 32). A schema is written once and given to the model as it is; the
 // input of a call is checked against the same schema, so the two cannot differ. It reads the few
 // keywords the schemas of gradus's tools use — an object closed to properties it does not name, a
-// list, a string and a boolean, with their bounds — and a keyword not known here fails the reading
-// of the schema: it would be given to the model and not checked.
+// list, a string, a boolean and a whole number, with their bounds, and a string of one of a few
+// values — and a keyword not known here fails the reading of the schema: it would be given to the
+// model and not checked.
 package schema
 
 import (
@@ -13,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -30,7 +32,9 @@ type Schema struct {
 	MaxItems    *int               `json:"maxItems"`
 	UniqueItems bool               `json:"uniqueItems"`
 	MaxLength   *int               `json:"maxLength"`
+	Minimum     *int               `json:"minimum"`
 	Pattern     string             `json:"pattern"`
+	Enum        []string           `json:"enum"`
 }
 
 // Parse reads a schema, refusing a keyword it does not know, a type it does not check, and an
@@ -49,6 +53,12 @@ func Parse(raw []byte) (*Schema, error) {
 }
 
 func (s *Schema) compile(at string) error {
+	if s.Enum != nil && s.Type != "string" {
+		return fmt.Errorf("%s: only a string is checked against an enum", where(at))
+	}
+	if s.Minimum != nil && s.Type != "integer" {
+		return fmt.Errorf("%s: only a whole number is checked against a minimum", where(at))
+	}
 	switch s.Type {
 	case "object":
 		if s.Additional == nil || *s.Additional {
@@ -76,7 +86,10 @@ func (s *Schema) compile(at string) error {
 		if s.Pattern != "" && s.Pattern != notBlank {
 			return fmt.Errorf("%s: the pattern %q is not checked, only %q", where(at), s.Pattern, notBlank)
 		}
-	case "boolean":
+		if s.Enum != nil && len(s.Enum) == 0 {
+			return fmt.Errorf("%s: an enum names no value", where(at))
+		}
+	case "boolean", "integer":
 	default:
 		return fmt.Errorf("%s: the type %q is not checked", where(at), s.Type)
 	}
@@ -165,9 +178,22 @@ func (s *Schema) check(value any, at string) error {
 		if s.Pattern == notBlank && strings.IndexFunc(text, func(r rune) bool { return !blank(r) }) < 0 {
 			return fmt.Errorf("%s is blank", where(at))
 		}
+		if s.Enum != nil && !slices.Contains(s.Enum, text) {
+			return fmt.Errorf("%s is %q, not one of %s", where(at), text, strings.Join(s.Enum, ", "))
+		}
 	case "boolean":
 		if _, ok := value.(bool); !ok {
 			return fmt.Errorf("%s is not true or false", where(at))
+		}
+	case "integer":
+		// JSON gives a number as a float64: a whole one, and within the whole numbers a float64 holds
+		// exactly.
+		number, ok := value.(float64)
+		if !ok || number != math.Trunc(number) || math.Abs(number) > 1<<53 {
+			return fmt.Errorf("%s is not a whole number", where(at))
+		}
+		if s.Minimum != nil && number < float64(*s.Minimum) {
+			return fmt.Errorf("%s is less than %d", where(at), *s.Minimum)
 		}
 	}
 	return nil

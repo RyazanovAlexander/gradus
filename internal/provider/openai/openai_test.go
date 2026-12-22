@@ -96,9 +96,9 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 	if auth, ok := r.header["Authorization"]; ok {
 		t.Errorf("with no key the request has Authorization %q", auth)
 	}
-	body := chatRequest{Model: "qwen3:8b", Stream: true, Messages: []chatMessage{
-		{Role: "system", Content: "You are the tutor.\n\nToday is Tuesday, 2026-12-08. Each message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."},
-		{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?"},
+	body := chatRequest{Model: "qwen3:8b", Stream: true, StreamOptions: &streamOptions{IncludeUsage: true}, Messages: []chatMessage{
+		{Role: "system", Content: "You are the tutor.\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands."},
+		{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."},
 	}}
 	if !reflect.DeepEqual(r.body, body) {
 		t.Errorf("the body is\n%+v\nwant\n%+v", r.body, body)
@@ -114,6 +114,8 @@ func TestTheModelIsTheOneThatAnswers(t *testing.T) {
 	want := []provider.Event{
 		provider.Started{Model: "gpt-5.1-2026-11-13"},
 		provider.Delta{Text: "Hi"},
+		// The input counts those read from the cache in: gradus keeps it apart.
+		provider.Usage{Input: 10, Output: 2, CacheRead: 30},
 		provider.Message{Text: "Hi"},
 	}
 	if !reflect.DeepEqual(events, want) {
@@ -265,5 +267,53 @@ func TestARedirectIsNotFollowedByDefault(t *testing.T) {
 	var failed *provider.FailedError
 	if !errors.As(err, &failed) || !strings.HasPrefix(failed.Detail, "307 Temporary Redirect") {
 		t.Errorf("a redirect ended with %v", err)
+	}
+}
+
+func TestAServerThatRefusesTheTokensAskedForIsAskedForNone(t *testing.T) {
+	var asked []bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		_, with := body["stream_options"]
+		asked = append(asked, with)
+		if with {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = io.WriteString(w, `{"error":{"message":"Extra inputs are not permitted: stream_options"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, fixture(t, "answer.sse"))
+	}))
+	t.Cleanup(server.Close)
+	a := New(Config{BaseURL: server.URL, Model: "strict"})
+	for range 2 {
+		events, err := call(t, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := events[len(events)-1]; last != (provider.Message{Text: "Привет! Зачем вам Go?"}) {
+			t.Errorf("the call ended with %#v", last)
+		}
+	}
+	// Asked once, refused, asked again without; the next call asks for none.
+	if !reflect.DeepEqual(asked, []bool{true, false, false}) {
+		t.Errorf("the requests asked for the tokens: %v", asked)
+	}
+}
+
+func TestTheTokensOfAStreamCutOffAreGivenStill(t *testing.T) {
+	stream := "data: {\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n" +
+		"data: {\"model\":\"m\",\"choices\":[],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":3}}\n\n"
+	server, _ := serve(t, http.StatusOK, stream)
+	events, err := call(t, New(Config{BaseURL: server.URL, Model: "m"}))
+	if err == nil {
+		t.Fatal("a stream cut off before its end answered")
+	}
+	if last := events[len(events)-1]; last != (provider.Usage{Input: 50, Output: 3}) {
+		t.Errorf("the events end with %#v, want the tokens of the request", last)
 	}
 }

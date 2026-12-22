@@ -36,7 +36,14 @@
         "source=gradus-vscode-extensions-${devcontainerId},target=/home/vscode/.vscode-server/extensions,type=volume",
         // The daemon's images and containers: on the container's own overlay filesystem the
         // daemon's overlay2 cannot stack, so they live in a volume, which also keeps a built image
-        // across rebuilds.
+        // across rebuilds. It grows with the images of the kits and BuildKit's cache, past a hundred
+        // gigabytes. To keep it on another disk, create it on the host before the container, as a
+        // bind on a folder there: docker volume create --driver local --opt type=none --opt o=bind
+        // --opt device=<folder> gradus-docker-<id>. A folder below the disk's mount point, not the
+        // mount point itself: with the disk not mounted it is missing and the container does not
+        // start, rather than starting Docker afresh on the main disk. Moving a volume already
+        // filled: the container removed, rsync -aHAX --numeric-ids of its _data into the folder,
+        // the volume removed and created again as the bind.
         "source=gradus-docker-${devcontainerId},target=/var/lib/docker,type=volume"
     ],
     "containerEnv": {
@@ -57,7 +64,7 @@
             },
             // Exact versions; the Claude Code extension matches CLAUDE_CODE_VERSION.
             "extensions": [
-                "anthropic.claude-code@2.1.331",
+                "anthropic.claude-code@2.1.354",
                 "golang.go@0.58.0"
             ]
         }

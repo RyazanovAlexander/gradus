@@ -5,7 +5,9 @@ import {
     type Exception,
     LICENSE_FILE,
     type Lock,
+    NOTICE_FILE,
     packageName,
+    parseEmbedded,
     parseExceptions,
     parseExpression,
     parseGoReport,
@@ -139,6 +141,34 @@ describe('parseTexts', () => {
             `licenses.json: text 2 has no "${field}"`,
         );
         expect(() => parseTexts({ texts: ['a'] })).toThrow('text 1 has no "name"');
+    });
+});
+
+describe('parseEmbedded', () => {
+    const file = {
+        name: 'a profile',
+        version: 'abc123',
+        license: 'Apache-2.0',
+        path: 'internal/a.json',
+        file: 'texts/a.txt',
+        reason: 'the binary embeds it',
+    };
+
+    it('reads the files, each with a name, a version, a license, a path, a file and a reason', () => {
+        expect(parseEmbedded({ exceptions: [], embedded: [file] })).toEqual([file]);
+        expect(parseEmbedded({ exceptions: [] })).toEqual([]);
+        expect(parseEmbedded(null)).toEqual([]);
+    });
+
+    it('rejects a list "embedded" that is not a list', () => {
+        expect(() => parseEmbedded({ embedded: {} })).toThrow('licenses.json: its "embedded" is not a list');
+    });
+
+    it.each(['name', 'version', 'license', 'path', 'file', 'reason'])('rejects a file with no %s', (field) => {
+        expect(() => parseEmbedded({ embedded: [file, { ...file, [field]: ' ' }] })).toThrow(
+            `licenses.json: embedded file 2 has no "${field}"`,
+        );
+        expect(() => parseEmbedded({ embedded: ['a'] })).toThrow('embedded file 1 has no "name"');
     });
 });
 
@@ -302,6 +332,16 @@ describe('LICENSE_FILE', () => {
 
     it.each(['README.md', 'package.json', 'LICENSES', 'my-license'])('leaves %s', (file) => {
         expect(LICENSE_FILE.test(file)).toBe(false);
+    });
+});
+
+describe('NOTICE_FILE', () => {
+    it.each(['NOTICE', 'notice', 'NOTICE.md', 'NOTICE.txt'])('takes %s', (file) => {
+        expect(NOTICE_FILE.test(file)).toBe(true);
+    });
+
+    it.each(['NOTICES', 'README.md', 'LICENSE', 'my-notice'])('leaves %s', (file) => {
+        expect(NOTICE_FILE.test(file)).toBe(false);
     });
 });
 

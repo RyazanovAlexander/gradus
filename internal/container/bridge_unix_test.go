@@ -22,7 +22,7 @@ func openTestRelay(t *testing.T, f *fakeDocker, exec string) (*relayConn, <-chan
 	t.Helper()
 	f.write("exec.sh", exec)
 	ended := make(chan struct{})
-	conn, err := openRelay(context.Background(), f.cli, "gradus-course-1000-x", func() { close(ended) })
+	conn, err := openRelay(context.Background(), f.cli, "gradus-course-1000-x", testRelay, func() { close(ended) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,11 +41,11 @@ func TestARelayIsAConnectionThroughDockerExec(t *testing.T) {
 	if _, err := io.ReadFull(conn, got); err != nil || string(got) != "GET /healthz\n" {
 		t.Fatalf("the relay gave %q, %v", got, err)
 	}
-	want := []string{"exec", "--interactive", "gradus-course-1000-x", "/usr/lib/code-server/lib/node", "-e", relayScript, "/run/ide/ide.sock"}
+	want := append([]string{"exec", "--interactive", "gradus-course-1000-x"}, testRelay...)
 	if args := f.lines("exec-args"); !slices.Equal(args, want) {
 		t.Errorf("docker was run with\n%q\nwant\n%q", args, want)
 	}
-	if conn.RemoteAddr().String() != "gradus-course-1000-x:/run/ide/ide.sock" || conn.LocalAddr().Network() != "docker-exec" {
+	if conn.RemoteAddr().String() != "gradus-course-1000-x" || conn.LocalAddr().Network() != "docker-exec" {
 		t.Errorf("the relay's ends are %v and %v", conn.LocalAddr(), conn.RemoteAddr())
 	}
 
@@ -107,7 +107,7 @@ func TestARelayThatEndsIsReadToItsEnd(t *testing.T) {
 }
 
 func TestNoRelayWithNoDockerOrToAContainerThatStops(t *testing.T) {
-	if _, err := openRelay(context.Background(), docker.CLI{Binary: filepath.Join(t.TempDir(), "docker")}, "x", func() {}); err == nil {
+	if _, err := openRelay(context.Background(), docker.CLI{Binary: filepath.Join(t.TempDir(), "docker")}, "x", testRelay, func() {}); err == nil {
 		t.Error("a relay started with no docker")
 	}
 	m := manager(t, time.Minute)

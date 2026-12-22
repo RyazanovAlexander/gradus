@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -41,13 +42,18 @@ type Config = api.Config
 // API is an API of Anthropic's messages as a provider.
 type API struct {
 	api.Adapter
+	// cached is whether the requests carry marks of the cache: to Anthropic's own API alone. A local
+	// runtime of the format may refuse a system prompt of blocks or a field it does not know, and
+	// keeps no cache of the kind.
+	cached bool
 }
 
 var _ provider.Provider = (*API)(nil)
 
 // New is the API as config reaches it.
 func New(config Config) *API {
-	return &API{Adapter: api.NewAdapter(config, DefaultBaseURL, "/v1/messages")}
+	base := strings.TrimSuffix(config.BaseURL, "/")
+	return &API{Adapter: api.NewAdapter(config, DefaultBaseURL, "/v1/messages"), cached: base == "" || base == DefaultBaseURL}
 }
 
 // Name is "anthropic".
@@ -62,11 +68,12 @@ func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider
 }
 
 // messagesRequest is the body of a request: the model, the limit of tokens the format requires,
-// the system prompt, the conversation as messages, the tools, and the answer asked for as a stream.
+// the system prompt — a text, or to Anthropic's API one block marked for the cache —, the
+// conversation as messages, the tools, and the answer asked for as a stream.
 type messagesRequest struct {
 	Model     string    `json:"model"`
 	MaxTokens int       `json:"max_tokens"`
-	System    string    `json:"system"`
+	System    any       `json:"system"`
 	Messages  []message `json:"messages"`
 	Tools     []tool    `json:"tools,omitempty"`
 	Stream    bool      `json:"stream"`
@@ -88,20 +95,23 @@ type tool struct {
 // The blocks of a message's content, each as the format writes it.
 type (
 	textBlock struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
+		Type  string `json:"type"`
+		Text  string `json:"text"`
+		Cache *cache `json:"cache_control,omitempty"`
 	}
 	toolUseBlock struct {
 		Type  string          `json:"type"`
 		ID    string          `json:"id"`
 		Name  string          `json:"name"`
 		Input json.RawMessage `json:"input"`
+		Cache *cache          `json:"cache_control,omitempty"`
 	}
 	toolResultBlock struct {
 		Type      string `json:"type"`
 		ToolUseID string `json:"tool_use_id"`
 		Content   string `json:"content"`
 		IsError   bool   `json:"is_error,omitempty"`
+		Cache     *cache `json:"cache_control,omitempty"`
 	}
 	thinkingBlock struct {
 		Type      string `json:"type"`
@@ -114,12 +124,23 @@ type (
 	}
 )
 
-// conversation is a call under way: the messages so far, the tools, the ids of the calls in them,
-// and the blocks of the model's last turn.
+// cache is the mark of a block up to which Anthropic's API writes its cache, and from which a later
+// request reads it, as long as all before the block is the same.
+type cache struct {
+	Type string `json:"type"`
+}
+
+// marked is the mark of the cache gradus gives: ephemeral, the cache's default time.
+var marked = &cache{Type: "ephemeral"}
+
+// conversation is a call under way: the messages so far, how many of the first of them stay the same
+// until another lesson opens, the tools, the ids of the calls in them, and the blocks of the model's
+// last turn.
 type conversation struct {
 	api      *API
 	system   string
 	messages []message
+	settled  int
 	tools    []tool
 	turns    int
 	ids      api.IDs
@@ -130,8 +151,8 @@ var _ api.Format = (*conversation)(nil)
 
 // conversation is the request's context in the format's messages and tools.
 func (a *API) conversation(req provider.Request) *conversation {
-	c := &conversation{api: a, system: api.System(req)}
-	history := api.Conversation(req.Turns)
+	c := &conversation{api: a, system: api.System(req), settled: api.Settled(req.Turns, req.Settled)}
+	history := api.Conversation(api.Dated(req))
 	c.ids = api.Taken(history)
 	for _, m := range history {
 		c.messages = append(c.messages, messageOf(m))
@@ -162,6 +183,64 @@ func messageOf(m api.Message) message {
 	return message{Role: string(m.Role), Content: blocks}
 }
 
+// cached are the messages of the next request with the marks of the cache (entry 33): on the last
+// message that stays the same until another lesson opens, so that the calls of a lesson read all
+// before it from the cache, and on the last message, so that the next request of the call's loop
+// reads all before its own. With the system prompt's, three marks of the four the format allows.
+// The messages the call keeps have none: each request marks its own.
+func (c *conversation) cached() []message {
+	if !c.api.cached {
+		return c.messages
+	}
+	out := slices.Clone(c.messages)
+	if c.settled > 0 && c.settled < len(out) {
+		out[c.settled-1] = mark(out[c.settled-1])
+	}
+	if n := len(out); n > 0 {
+		out[n-1] = mark(out[n-1])
+	}
+	return out
+}
+
+// mark is the message with the mark of the cache on its last block, a text alone made a block of
+// its own; a message whose last block takes no mark, thinking, is as it was.
+func mark(m message) message {
+	var blocks []any
+	switch content := m.Content.(type) {
+	case string:
+		blocks = []any{textBlock{Type: "text", Text: content}}
+	case []any:
+		blocks = slices.Clone(content)
+	}
+	if len(blocks) == 0 {
+		return m
+	}
+	last := len(blocks) - 1
+	switch b := blocks[last].(type) {
+	case textBlock:
+		b.Cache = marked
+		blocks[last] = b
+	case toolUseBlock:
+		b.Cache = marked
+		blocks[last] = b
+	case toolResultBlock:
+		b.Cache = marked
+		blocks[last] = b
+	default:
+		return m
+	}
+	return message{Role: m.Role, Content: blocks}
+}
+
+// systemPrompt is the system prompt of a request: to Anthropic's API one block marked for the cache,
+// the first of the request's marks; to another server of the format a text, as before the marks.
+func (c *conversation) systemPrompt() any {
+	if !c.api.cached {
+		return c.system
+	}
+	return []textBlock{{Type: "text", Text: c.system, Cache: marked}}
+}
+
 // Turn is one request of the call and its stream read to the end.
 func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api.Answer, error) {
 	a := c.api
@@ -175,13 +254,19 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 		URL:    a.URL,
 		Header: header,
 		Key:    a.Key,
-		Body:   messagesRequest{Model: a.Model, MaxTokens: MaxTokens, System: c.system, Messages: c.messages, Tools: c.tools, Stream: true},
+		Body:   messagesRequest{Model: a.Model, MaxTokens: MaxTokens, System: c.systemPrompt(), Messages: c.cached(), Tools: c.tools, Stream: true},
 	})
 	if err != nil {
 		return api.Answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	s := &stream{emit: emit, model: a.Model, key: a.Key, at: map[int]*part{}}
+	// The tokens an event gave are given however the stream ends: the provider counted them.
+	defer func() {
+		if s.counted {
+			emit(s.usage)
+		}
+	}()
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true
@@ -212,13 +297,15 @@ var errDone = errors.New("the stream is done")
 
 // event is an event of the stream, as far as gradus reads it: its type; the model that answers,
 // in message_start; the block that starts, in content_block_start; a piece of a block, in
-// content_block_delta; why it ended, in message_delta.
+// content_block_delta; why it ended, in message_delta; and the tokens of the turn, in both.
 type event struct {
 	Type    string `json:"type"`
 	Message struct {
 		Model string `json:"model"`
+		Usage *usage `json:"usage"`
 	} `json:"message"`
-	Index        int `json:"index"`
+	Usage        *usage `json:"usage"`
+	Index        int    `json:"index"`
 	ContentBlock struct {
 		Type      string          `json:"type"`
 		Text      string          `json:"text"`
@@ -237,6 +324,31 @@ type event struct {
 		PartialJSON string `json:"partial_json"`
 		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
+}
+
+// usage is the tokens of a turn as an event gives them: message_start the input and the output so
+// far, message_delta the output in all and, from a runtime or a later version, the rest too. A
+// field an event does not give is nil, and leaves what an earlier one gave.
+type usage struct {
+	Input      *int64 `json:"input_tokens"`
+	Output     *int64 `json:"output_tokens"`
+	CacheRead  *int64 `json:"cache_read_input_tokens"`
+	CacheWrite *int64 `json:"cache_creation_input_tokens"`
+}
+
+// count takes the fields of the tokens the event gives over those given before.
+func (s *stream) count(u *usage) {
+	if u == nil {
+		return
+	}
+	s.counted = true
+	for _, f := range []struct{ to, from *int64 }{
+		{&s.usage.Input, u.Input}, {&s.usage.Output, u.Output}, {&s.usage.CacheRead, u.CacheRead}, {&s.usage.CacheWrite, u.CacheWrite},
+	} {
+		if f.from != nil {
+			*f.to = *f.from
+		}
+	}
 }
 
 // read is the events gradus reads; it passes over the others.
@@ -265,6 +377,9 @@ type stream struct {
 	at      map[int]*part
 	reason  string
 	done    bool
+	// usage is the tokens of the turn so far, and counted says that an event gave them.
+	usage   provider.Usage
+	counted bool
 }
 
 // take is an event of the stream, by the name its "event" line gives it, or by its type if it
@@ -296,6 +411,7 @@ func (s *stream) take(name, data string) error {
 		if e.Message.Model != "" {
 			s.model = e.Message.Model
 		}
+		s.count(e.Message.Usage)
 		s.start()
 	case "content_block_start":
 		s.open(e)
@@ -305,6 +421,7 @@ func (s *stream) take(name, data string) error {
 		if e.Delta.StopReason != "" {
 			s.reason = e.Delta.StopReason
 		}
+		s.count(e.Usage)
 	case "message_stop":
 		return errDone
 	}

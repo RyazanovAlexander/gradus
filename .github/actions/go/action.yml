@@ -1,0 +1,28 @@
+# The Go the tests with Docker run with on the runner, for the jobs Course image and Kit image of
+# ci.yml: go.dev's archive by the ARG GO_VERSION of .devcontainer/Dockerfile, checked against its
+# ARG GO_SHA256_AMD64 — the runner is X64 —, as codeql.yml takes it. GOTOOLCHAIN=local: the build
+# downloads no other Go. It runs no action of another, so Dependabot has nothing here to raise.
+name: Go of the toolchain stage
+description: Go of the dev container's version, from its archive checked against its sum.
+runs:
+  using: composite
+  steps:
+    - name: Go of the toolchain stage
+      shell: bash
+      run: |
+        dockerfile=.devcontainer/Dockerfile
+        version="$(sed -n 's/^ARG GO_VERSION=//p' "$dockerfile")"
+        sum="$(sed -n 's/^ARG GO_SHA256_AMD64=//p' "$dockerfile")"
+        if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)+$ || ! "$sum" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::${dockerfile} must have ARG GO_VERSION=<version> and ARG GO_SHA256_AMD64=<sha256>, each once."
+            exit 1
+        fi
+        archive="$RUNNER_TEMP/go${version}.linux-amd64.tar.gz"
+        curl -fsSL --proto "=https" --proto-redir "=https" --retry 3 --retry-all-errors \
+            -o "$archive" "https://go.dev/dl/go${version}.linux-amd64.tar.gz"
+        echo "${sum}  ${archive}" | sha256sum --check --strict
+        tar -C "$RUNNER_TEMP" -xzf "$archive"
+        rm -f -- "$archive"
+        echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+        echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
+        GOTOOLCHAIN=local "$RUNNER_TEMP/go/bin/go" version

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,19 +18,22 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 )
 
-// fakeEnv is a course's environment with no Docker: its state is what the test sets, and a build
-// gives the state the test chose.
+// fakeEnv is the environment of the kits with no Docker: the state of each kit's image is what the
+// test sets, and a build gives the state the test chose; the kits asked for are kept.
 type fakeEnv struct {
-	mu       sync.Mutex
-	state    image.State
-	onBuild  image.State
-	builds   int
-	asked    int
+	mu      sync.Mutex
+	kits    []string
+	state   image.State
+	onBuild image.State
+	builds  int
+	asked   int
+	// watched are the kits watched, in their order.
+	watched  []string
 	watchers map[chan struct{}]struct{}
 	waitErr  error
 }
 
-const testImage = "gradus-course:1000-1000-0123456789ab"
+const testImage = "gradus-course:1000-1000-abacus-0123456789ab"
 
 // testEnv is an environment whose image is not built, and whose build starts.
 func testEnv() *fakeEnv {
@@ -40,16 +44,18 @@ func testEnv() *fakeEnv {
 	}
 }
 
-func (e *fakeEnv) State(context.Context) image.State {
+func (e *fakeEnv) State(_ context.Context, kit string) image.State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
+	e.kits = append(e.kits, kit)
 	return e.state
 }
 
-func (e *fakeEnv) Build(context.Context) image.State {
+func (e *fakeEnv) Build(_ context.Context, kit string) image.State {
 	e.mu.Lock()
 	e.builds++
+	e.kits = append(e.kits, kit)
 	if e.onBuild.State == image.Building {
 		e.state = e.onBuild
 	}
@@ -59,9 +65,10 @@ func (e *fakeEnv) Build(context.Context) image.State {
 	return state
 }
 
-func (e *fakeEnv) Watch() (<-chan struct{}, func()) {
+func (e *fakeEnv) Watch(kit string) (<-chan struct{}, func()) {
 	changed := make(chan struct{}, 1)
 	e.mu.Lock()
+	e.watched = append(e.watched, kit)
 	e.watchers[changed] = struct{}{}
 	e.mu.Unlock()
 	return changed, func() {
@@ -108,7 +115,7 @@ func environmentHandler(t *testing.T, env *fakeEnv) http.Handler {
 func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
 	env := testEnv()
 	handler := environmentHandler(t, env)
-	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment")
+	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus")
 	body := served(t, response, "application/json; charset=utf-8")
 	if want := `{"state":"not-built","image":"` + testImage + `"}` + "\n"; string(body) != want {
 		t.Errorf("the state is %s, want %s", body, want)
@@ -117,22 +124,22 @@ func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
 	code := 1
 	failed := image.State{
 		State: image.Failed, Image: testImage,
-		Step:      &image.Step{N: 3, Of: 8, Name: "gcc 14.2.0 и libc6-dev 2.41"},
+		Step:      &image.Step{N: 3, Of: 8, Name: "Костяшки"},
 		StartedAt: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC),
 		Output:    []string{"#7 ERROR: process did not complete"},
 		ExitCode:  &code,
 		Error:     "ERROR: failed to build",
 	}
 	env.set(failed)
-	body = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment"), "application/json; charset=utf-8")
-	want := `{"state":"failed","image":"` + testImage + `","step":{"n":3,"of":8,"name":"gcc 14.2.0 and libc6-dev 2.41"},` +
+	body = served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus"), "application/json; charset=utf-8")
+	want := `{"state":"failed","image":"` + testImage + `","step":{"n":3,"of":8,"name":"Beads"},` +
 		`"startedAt":"2026-12-10T09:00:00Z","output":["#7 ERROR: process did not complete"],"exitCode":1,"error":"ERROR: failed to build"}` + "\n"
 	if string(body) != want {
 		t.Errorf("the state is\n%s\nwant\n%s", body, want)
 	}
 	// In Russian, the step is named as the Dockerfile names it.
-	body = served(t, getFrom(t, Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/environment"), "application/json; charset=utf-8")
-	if !strings.Contains(string(body), `"name":"gcc 14.2.0 и libc6-dev 2.41"`) {
+	body = served(t, getFrom(t, Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus"), "application/json; charset=utf-8")
+	if !strings.Contains(string(body), `"name":"Костяшки"`) {
 		t.Errorf("the state in Russian is %s", body)
 	}
 	if _, asked := env.counts(); asked != 3 {
@@ -155,7 +162,7 @@ func TestABuildIsAnsweredByTheStateItLeaves(t *testing.T) {
 		env := testEnv()
 		env.onBuild = image.State{State: c.state, Image: testImage}
 		var got image.State
-		answer(t, postTo(t, environmentHandler(t, env), "/api/environment/build", `{}`, nil), c.status, &got)
+		answer(t, postTo(t, environmentHandler(t, env), "/api/environment/abacus/build", `{}`, nil), c.status, &got)
 		if got.State != c.state {
 			t.Errorf("%s: the answer says %q", c.state, got.State)
 		}
@@ -179,7 +186,7 @@ func TestABuildIsRefusedToAnotherSiteAndToABodyNotJSON(t *testing.T) {
 		{`{} {}`, nil, http.StatusBadRequest},
 	}
 	for _, c := range cases {
-		response := postTo(t, handler, "/api/environment/build", c.body, c.header)
+		response := postTo(t, handler, "/api/environment/abacus/build", c.body, c.header)
 		if response.StatusCode != c.status {
 			t.Errorf("%q %v: the answer is %d, want %d", c.body, c.header, response.StatusCode, c.status)
 		}
@@ -187,7 +194,7 @@ func TestABuildIsRefusedToAnotherSiteAndToABodyNotJSON(t *testing.T) {
 	if builds, _ := env.counts(); builds != 0 {
 		t.Errorf("a refused request started %d builds", builds)
 	}
-	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment/build")
+	response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus/build")
 	if response.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("GET of the build is %d, want 405", response.StatusCode)
 	}
@@ -220,7 +227,7 @@ func TestTheStreamOfTheEnvironmentGivesItsStateAtMostFourTimesASecond(t *testing
 	t.Cleanup(func() { minInterval = saved })
 
 	env := testEnv()
-	s := watchPath(t, liveEnvironment(t, env), "/api/environment/events", nil)
+	s := watchPath(t, liveEnvironment(t, env), "/api/environment/abacus/events", nil)
 	if s.response.Header.Get("Content-Type") != "text/event-stream" {
 		t.Errorf("the stream's type is %q", s.response.Header.Get("Content-Type"))
 	}
@@ -264,13 +271,13 @@ func TestTheStreamOfTheEnvironmentKeepsItsConnection(t *testing.T) {
 	t.Cleanup(func() { heartbeat = saved })
 
 	addr := liveEnvironment(t, testEnv())
-	s := watchPath(t, addr, "/api/environment/events", nil)
+	s := watchPath(t, addr, "/api/environment/abacus/events", nil)
 	s.next(t)
 	if event, _ := s.next(t); event.comment != "ping" {
 		t.Errorf("after a while with nothing to say the stream gave %+v, want the comment ping", event)
 	}
 
-	request, err := http.NewRequest(http.MethodHead, "http://"+addr+"/api/environment/events", nil)
+	request, err := http.NewRequest(http.MethodHead, "http://"+addr+"/api/environment/abacus/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,5 +319,31 @@ func TestABuildIsKilledBeforeAStopEnds(t *testing.T) {
 	// A stop waits shutdownTimeout for a build; docker's group is killed before that.
 	if docker.StopDelay >= shutdownTimeout {
 		t.Errorf("docker is killed %v after a cancel, and a stop waits %v", docker.StopDelay, shutdownTimeout)
+	}
+}
+
+// The environment is the kit's of the address: its state and its build are asked of that kit, and a
+// kit gradus does not have is not found.
+func TestTheEnvironmentIsOfTheKitOfTheAddress(t *testing.T) {
+	env := testEnv()
+	handler := environmentHandler(t, env)
+	served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus"), "application/json; charset=utf-8")
+	answer(t, postTo(t, handler, "/api/environment/abacus/build", `{}`, nil), http.StatusAccepted, &image.State{})
+	env.mu.Lock()
+	asked := slices.Clone(env.kits)
+	env.mu.Unlock()
+	if !slices.Equal(asked, []string{"abacus", "abacus"}) {
+		t.Errorf("the kits asked for are %q", asked)
+	}
+	for _, path := range []string{"/api/environment/none", "/api/environment/none/events"} {
+		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s is %d, want 404", path, response.StatusCode)
+		}
+	}
+	if response := postTo(t, handler, "/api/environment/none/build", `{}`, nil); response.StatusCode != http.StatusNotFound {
+		t.Errorf("a build of no kit is %d, want 404", response.StatusCode)
+	}
+	if builds, _ := env.counts(); builds != 1 {
+		t.Errorf("the builds are %d, want 1", builds)
 	}
 }

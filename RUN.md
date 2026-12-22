@@ -104,7 +104,7 @@ hold: «Кто», «План» and, if any, «Зависит от».
 
 **Numbers.** Tasks are `T01`, epics `E1`, rows of the debt `D1`. Each kind
 counts on its own, and a number is never reused, not even that of a task that
-was not done. The next free one: of a task — **T85**, raised here by whoever
+was not done. The next free one: of a task — **T127**, raised here by whoever
 writes a task down; of an epic and of a row of the debt — in the opening of
 its file. No program checks the numbers: the files' rules hold them.
 
@@ -143,6 +143,6 @@ its rules, never such a number. To find a task:
 
 ## Current epic — none
 
-The last done epic is E9, «Замечания по ходу тестирования», archived in
-[docs/plan/E9.md](docs/plan/E9.md). The next is the owner's choice
-("Epics").
+The last done epic is E10, «Наборы Rust, Python, TypeScript, PostgreSQL и
+дизайн-интервью», archived in [docs/plan/E10.md](docs/plan/E10.md). The
+next is the owner's choice ("Epics").

@@ -199,6 +199,14 @@ func (w *Widgets) Goal() (GoalInput, bool) {
 	return w.draft(w.confirmed[len(w.confirmed)-1])
 }
 
+// Kit is the id of the course's kit, which the goal confirmed last names (DECISIONS.md, entry 41):
+// there is none before a draft is confirmed, nor when that draft names no kit, written before the
+// kits. Whether this gradus has the kit is the registry's to say.
+func (w *Widgets) Kit() (string, bool) {
+	goal, ok := w.Goal()
+	return goal.Kit, ok && goal.Kit != ""
+}
+
 // draft is the input of the draft of the goal numbered seq.
 func (w *Widgets) draft(seq int64) (GoalInput, bool) {
 	var draft GoalInput
@@ -209,12 +217,14 @@ func (w *Widgets) draft(seq int64) (GoalInput, bool) {
 }
 
 // GoalInput is the input of a draft of the goal, as the learner confirms it: what to learn, why, the
-// term, and the finish, what the learner will be able to do.
+// term, the finish, what the learner will be able to do, and the course's kit, by its id (entry
+// 41), empty in a draft written before the kits.
 type GoalInput struct {
 	Subject string   `json:"subject"`
 	Why     string   `json:"why"`
 	Term    string   `json:"term"`
 	Finish  []string `json:"finish"`
+	Kit     string   `json:"kit,omitempty"`
 }
 
 func decode(entry journal.Entry, data any) error {

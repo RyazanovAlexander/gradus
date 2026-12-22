@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -23,7 +24,7 @@ import (
 func withTools() provider.Request {
 	req := request()
 	at := req.Turns[0].At
-	req.Tools = widget.Tools()
+	req.Tools = widget.Tools([]string{kittest.ID})
 	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	req.Turns = append(req.Turns,
 		provider.Turn{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t3", Name: widget.Text, Input: json.RawMessage(`{"title":"Зачем?"}`)}},
@@ -108,7 +109,7 @@ func TestProbeWithTools(t *testing.T) {
 	}
 	req := request()
 	req.System = "You are a tutor. In this turn call the tool ask_text once, then write one short sentence."
-	req.Tools = widget.Tools()
+	req.Tools = widget.Tools([]string{kittest.ID})
 	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	var events []provider.Event
 	err := New(Config{Server: []string{gradus, "mcp"}}).Call(context.Background(), req, func(ev provider.Event) {

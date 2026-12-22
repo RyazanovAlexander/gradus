@@ -30,7 +30,7 @@ func TestACommandRunsInTheCoursesContainer(t *testing.T) {
 	m.docker.write("exec.sh", execScript)
 	folder := t.TempDir()
 
-	res, err := m.Exec(context.Background(), testCourse, folder, "lessons/one", []string{"go", "test", "-race", "."}, 90*time.Second)
+	res, err := m.Exec(context.Background(), testCourse, testKit, folder, "lessons/one", []string{"go", "test", "-race", "."}, 90*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestACommandRunsInTheCoursesContainer(t *testing.T) {
 	if !slices.ContainsFunc(m.docker.lines("run-args"), func(arg string) bool { return strings.Contains(arg, "source="+folder+",") }) {
 		t.Errorf("the container was not started on the course's workspace: %q", m.docker.lines("run-args"))
 	}
-	if m.State(context.Background(), testCourse).State != Running {
+	if m.State(context.Background(), testCourse, testKit).State != Running {
 		t.Error("the container does not run after the command")
 	}
 	// No page holds it: it stops after its grace.
@@ -61,7 +61,7 @@ func TestACommandRunsInTheCoursesContainer(t *testing.T) {
 func TestACommandHoldsTheContainer(t *testing.T) {
 	m := manager(t, 100*time.Millisecond)
 	m.docker.write("exec.sh", "sleep 0.5\necho done\n")
-	res, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet", "."}, time.Minute)
+	res, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet", "."}, time.Minute)
 	if err != nil || res.Output != "done\n" || res.Code != 0 {
 		t.Fatalf("Exec = %+v, %v", res, err)
 	}
@@ -86,7 +86,7 @@ func TestACommandPastItsLimit(t *testing.T) {
 	folder := t.TempDir()
 
 	m.docker.write("exec.sh", "sleep 0.3\nexit 137\n")
-	res, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, 200*time.Millisecond)
+	res, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "test", "."}, 200*time.Millisecond)
 	if err != nil || !res.TimedOut || res.Code != 137 {
 		t.Errorf("killed at its limit: %+v, %v", res, err)
 	}
@@ -95,13 +95,13 @@ func TestACommandPastItsLimit(t *testing.T) {
 	}
 
 	m.docker.write("exec.sh", "exit 137\n")
-	if res, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, time.Minute); err != nil || res.TimedOut || res.Code != 137 {
+	if res, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "test", "."}, time.Minute); err != nil || res.TimedOut || res.Code != 137 {
 		t.Errorf("killed before its limit: %+v, %v", res, err)
 	}
 
 	m.docker.write("exec.sh", "sleep 10\n")
 	began := time.Now()
-	res, err = m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, 100*time.Millisecond)
+	res, err = m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "test", "."}, 100*time.Millisecond)
 	if err != nil || !res.TimedOut {
 		t.Errorf("a docker exec that did not end: %+v, %v", res, err)
 	}
@@ -117,7 +117,7 @@ func TestACommandWithNoContainerToRunIn(t *testing.T) {
 	m := manager(t, time.Minute)
 	for _, state := range []string{image.NoDocker, image.NoAccess, image.NotBuilt, image.Building, image.Failed} {
 		m.images.set(image.State{State: state, Image: testTag})
-		_, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
+		_, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
 		var notReady *NotReadyError
 		if !errors.As(err, &notReady) || notReady.State.State != state || !strings.Contains(err.Error(), "judged by reading it") {
 			t.Errorf("with the image %s: %v", state, err)
@@ -125,7 +125,7 @@ func TestACommandWithNoContainerToRunIn(t *testing.T) {
 	}
 	m.images.set(image.State{State: image.Built, Image: testTag})
 	m.docker.write("run-fails", "docker: Error response from daemon: Conflict.")
-	_, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
+	_, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
 	if notReady := new(NotReadyError); !errors.As(err, &notReady) || notReady.State.State != Crashed ||
 		!strings.HasPrefix(err.Error(), "the course's container crashed (the container did not start: ") {
 		t.Errorf("with a container that did not start: %v", err)
@@ -149,24 +149,24 @@ func TestACommandWhoseContainerStops(t *testing.T) {
 	// does once it has marked it ended.
 	name := Name(1000, testCourse)
 	m.docker.write("exec.sh", `echo 3 > "$dir/exit-`+name+`"`+"\n"+`while [ ! -f "$dir/gone-`+name+`" ]; do sleep 0.02; done`+"\n")
-	if _, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); err == nil ||
+	if _, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); err == nil ||
 		err.Error() != "the course's container stopped while the command ran" {
 		t.Errorf("a container that ended: %v", err)
 	}
 
 	// Started again by the learner, it does not answer in time.
 	m.code.down.Store(true)
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	if _, err := m.Exec(ctx, testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := m.Exec(ctx, testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a call that ended while the container starts: %v", err)
 	}
 
 	m.quit()
-	if _, err := m.Exec(context.Background(), testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, ErrStopping) {
+	if _, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, ErrStopping) {
 		t.Errorf("once gradus stops: %v", err)
 	}
 }
@@ -184,7 +184,7 @@ func TestACommandIsCheckedBeforeItRuns(t *testing.T) {
 		{testCourse, "../x", []string{"go"}, time.Minute},
 		{testCourse, "/etc", []string{"go"}, time.Minute},
 	} {
-		if _, err := m.Exec(context.Background(), c.id, t.TempDir(), c.dir, c.argv, c.limit); err == nil {
+		if _, err := m.Exec(context.Background(), c.id, testKit, t.TempDir(), c.dir, c.argv, c.limit); err == nil {
 			t.Errorf("Exec took %+v", c)
 		}
 	}
@@ -226,16 +226,16 @@ func TestACommandDoesNotStartACrashedContainerAgain(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
 	folder := t.TempDir()
-	if _, err := m.Start(context.Background(), testCourse, folder); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
 	m.docker.write("exit-"+Name(1000, testCourse), "3\n")
 	m.until(t, Crashed)
 
-	_, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "vet"}, time.Minute)
+	_, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "vet"}, time.Minute)
 	if notReady := new(NotReadyError); !errors.As(err, &notReady) || notReady.State.State != Crashed ||
-		!strings.Contains(err.Error(), "code-server ended with 3") || !strings.Contains(err.Error(), "the learner starts it again, not a command") {
+		!strings.Contains(err.Error(), "the container's start ended with 3") || !strings.Contains(err.Error(), "the learner starts it again, not a command") {
 		t.Errorf("a command on a container that crashed: %v", err)
 	}
 	runs := 0
@@ -250,7 +250,7 @@ func TestACommandDoesNotStartACrashedContainerAgain(t *testing.T) {
 	if runs != 1 {
 		t.Errorf("docker run ran %d times, want once", runs)
 	}
-	if state := m.State(context.Background(), testCourse); state.State != Crashed || state.ExitCode == nil || *state.ExitCode != 3 {
+	if state := m.State(context.Background(), testCourse, testKit); state.State != Crashed || state.ExitCode == nil || *state.ExitCode != 3 {
 		t.Errorf("the crash is not the learner's to see any more: %+v", state)
 	}
 }
@@ -270,14 +270,14 @@ func TestADockerExecThatDidNotRunTheCommand(t *testing.T) {
 		"exit 125\n",
 	} {
 		m.docker.write("exec.sh", script)
-		res, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, time.Minute)
+		res, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "test", "."}, time.Minute)
 		if err == nil || !strings.HasPrefix(err.Error(), "docker exec did not run the command, ") {
 			t.Errorf("%q: %+v, %v", script, res, err)
 		}
 	}
 	for _, code := range []int{1, 2} {
 		m.docker.write("exec.sh", "echo 'FAIL\tlesson\t0.01s'\nexit "+strconv.Itoa(code)+"\n")
-		if res, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "test", "."}, time.Minute); err != nil || res.Code != code {
+		if res, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "test", "."}, time.Minute); err != nil || res.Code != code {
 			t.Errorf("go test that failed with %d: %+v, %v", code, res, err)
 		}
 	}
@@ -293,7 +293,7 @@ func TestACommandWaitingForItsContainerWhenGradusStops(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := m.Exec(ctx, testCourse, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
+		_, err := m.Exec(ctx, testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
 		done <- err
 	}()
 	// The command's start has made the container: the command waits for it to run.
@@ -308,7 +308,7 @@ func TestACommandWaitingForItsContainerWhenGradusStops(t *testing.T) {
 	if err := m.Wait(waiting); err != nil {
 		t.Fatal(err)
 	}
-	if state := m.State(context.Background(), testCourse); state.State == Crashed {
+	if state := m.State(context.Background(), testCourse, testKit); state.State == Crashed {
 		t.Errorf("the container gradus stopped crashed: %+v", state)
 	}
 }
@@ -320,12 +320,12 @@ func TestACommandWhileGradusStops(t *testing.T) {
 	defer m.Hold(testCourse)()
 	folder := t.TempDir()
 	m.docker.write("exec.sh", "sleep 1\n")
-	if _, err := m.Start(context.Background(), testCourse, folder); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
 	time.AfterFunc(200*time.Millisecond, m.quit)
-	if _, err := m.Exec(context.Background(), testCourse, folder, ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, ErrStopping) {
+	if _, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"go", "vet"}, time.Minute); !errors.Is(err, ErrStopping) {
 		t.Errorf("a command while gradus stops: %v", err)
 	}
 }

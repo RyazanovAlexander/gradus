@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -99,4 +101,33 @@ func TestAnAnswerOrAConfirmationThatIsNotOneIsRefused(t *testing.T) {
 	if entries, err := tu.Store().Entries(created.ID); err != nil || len(entries) != 7 {
 		t.Fatalf("a refused answer is in the journal: %d entries, %v", len(entries), err)
 	}
+}
+
+// TestAGoalConfirmedTellsTheIDEItsKit: the goal confirmed names the course's kit to its IDE, which
+// stops a container of another kit and tells the course's page (DECISIONS.md, entry 41); a refused
+// confirmation tells it nothing.
+func TestAGoalConfirmedTellsTheIDEItsKit(t *testing.T) {
+	drafting := []provider.Event{
+		provider.ToolUse{ID: "b", Name: widget.Goal, Input: json.RawMessage(`{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"` + kittest.ID + `"}`)},
+		provider.ToolResult{ID: "b", Text: "shown"},
+	}
+	tu := newTutor(t, context.Background(), &fake.Provider{Events: drafting})
+	ide := testIDE()
+	handler := Handler(tu, testEnv(), ide, testSettings())
+	var created course.Course
+	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
+	ended(t, tu, created.ID, 2)
+	goal := "/api/courses/" + created.ID + "/goal"
+
+	var failure struct{ Error string }
+	answer(t, postTo(t, handler, goal, `{"tool": 99}`, nil), http.StatusBadRequest, &failure)
+	var confirmed journal.Entry
+	answer(t, postTo(t, handler, goal, `{"tool": 3}`, nil), http.StatusCreated, &confirmed)
+	ide.mu.Lock()
+	rekitted := slices.Clone(ide.rekitted)
+	ide.mu.Unlock()
+	if !slices.Equal(rekitted, []string{created.ID + " " + kittest.ID}) {
+		t.Errorf("the IDE was told the kits %q", rekitted)
+	}
+	ended(t, tu, created.ID, 6)
 }

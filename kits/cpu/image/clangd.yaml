@@ -1,0 +1,14 @@
+# clangd's settings of the learner, which start.sh copies where clangd reads them at each start:
+# the standard of a source by its language, C23 for C and C++26 for C++, added to its command, the
+# same as the kit's presets give it, so that a file the lesson has not built yet, with no command
+# of its own, is read by its own language's standard. A header takes the command of a source that
+# includes it, whose standard it is.
+If:
+  PathMatch: .*\.c
+CompileFlags:
+  Add: [-std=c23]
+---
+If:
+  PathMatch: .*\.(cpp|cc|cxx|cppm|hpp)
+CompileFlags:
+  Add: [-std=c++26]

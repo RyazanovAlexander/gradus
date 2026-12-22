@@ -43,6 +43,7 @@ import {
     ANSWERS,
     CHOSEN,
     DESIGN,
+    DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
     GOAL,
@@ -210,9 +211,8 @@ async function converse(page, url) {
  * message; the tutor's words, its draft of the goal and its ready replies.
  *
  * Its departures, each seen in the conversation: a scale sent calls the tutor (DECISIONS.md, entry 29), whose answer the mockup leaves
- * out: a step adds it to the mockup, since no style adds a text. The line of the kit on the card of
- * the course's goal is not drawn while there are no kits (entry 29). The course's name is the
- * subject of its goal's draft (entry 28), which says more than the mockup's name: a step. The
+ * out: a step adds it to the mockup, since no style adds a text. The course's name is the subject
+ * of its goal's draft (entry 28), which says more than the mockup's name: a step. The
  * conversation fits the mockup's window, as gradus draws it. The button that
  * sends is muted while the field is empty, as the one that starts the course is. The menu of the
  * course's actions ends the header (entry 37): a step.
@@ -220,7 +220,7 @@ async function converse(page, url) {
 export const CHAT = {
     name: 'the chat',
     mockup: 'Main.dc.html',
-    viewport: { width: 1440, height: 1340 },
+    viewport: { width: 1440, height: 1407 },
     // The mockup's title, or gradus's once the conversation is all there and the field open.
     ready: async (page) => {
         await page.getByRole('heading', { level: 1 }).waitFor();
@@ -228,6 +228,13 @@ export const CHAT = {
             await page.getByText(ANSWERS.at(-1), { exact: true }).waitFor();
             await page.getByRole('button', { name: REPLIES[0], exact: true }).waitFor();
             await page.locator('textarea[aria-disabled="false"]').waitFor();
+            // The card of the goal names its kit by the kit's id until the names of the kits are read.
+            await page.waitForFunction((id) => {
+                const values = [...document.querySelectorAll('.chat-goal-label')]
+                    .filter((label) => label.nextElementSibling?.classList.contains('chat-goal-value'))
+                    .map((label) => label.nextElementSibling?.textContent);
+                return values.length > 0 && !values.includes(id);
+            }, DRAWN_KIT);
         }
     },
     // The course is made once, through the start screen, as the learner makes one, and the
@@ -245,6 +252,8 @@ export const CHAT = {
     },
     departures: [
         {
+            // A turn of its own after the scale's, parted from it by a line, as gradus parts two turns
+            // of the tutor with no message of the learner between them.
             name: 'the tutor’s answer to the scale, which the mockup leaves out',
             seen: 'the conversation',
             step: async (page, answer) => {
@@ -253,16 +262,12 @@ export const CHAT = {
                     .first()
                     .evaluate((scale, text) => {
                         const said = document.createElement('div');
+                        said.style.cssText = 'padding-top: 24px; border-top: 1px solid #2F353E';
                         said.textContent = text;
                         scale.parentElement.after(said);
                     }, answer);
             },
             arg: ANSWER_TO_SCALE,
-        },
-        {
-            name: 'the line «Набор» of «Цель курса» not drawn',
-            seen: 'the conversation',
-            css: 'section[aria-label="Цель курса"] > div:nth-child(2) > div:first-child > div:nth-child(4) { display: none !important; }',
         },
         {
             name: 'the subject of the goal as the course’s name',
@@ -737,11 +742,45 @@ const lessonReady = (main) => async (page) => {
         await tasks.locator('button[aria-disabled="false"]').first().waitFor();
         await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
         await tasks.locator('button.md-path', { hasText: 'counter.go' }).waitFor();
+        await page.getByRole('button', { name: /; Подписка: неделя/ }).waitFor();
         const chat = page.locator('section[aria-label="Чат с тьютором"]');
         await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
         await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
         await chat.locator('textarea[aria-disabled="false"]').waitFor({ state: 'attached' });
     }
+};
+
+/**
+ * The share of the subscription the boards of the lesson draw (DECISIONS.md, entry 42, amended on
+ * 2026-12-17): the week's window nearest its limit, and the five hours'. Only Claude Code reports a
+ * share (entry 27), and the gradus of the comparison calls its tutor through an API: the page's
+ * stream of the course is given it in the browser, as gradus's stream gives it, an event `quota` as
+ * the stream opens. It resets as the board says at the moment of LESSON's clock, in UTC.
+ */
+const QUOTA = {
+    status: 'allowed',
+    windows: [
+        { name: 'five_hour', used: 0.41, resetsAt: '2026-12-17T14:00:00Z' },
+        { name: 'seven_day', used: 0.93, resetsAt: '2026-12-20T07:00:00Z' },
+    ],
+};
+
+/** The script laid into gradus's page before its own (shoot): each stream of a course gives `quota` as it opens. */
+export const QUOTA_STREAM = {
+    script: (quota) => {
+        const Native = window.EventSource;
+        window.EventSource = class extends Native {
+            constructor(url, init) {
+                super(url, init);
+                if (/^\/api\/courses\/[^/]+\/events$/.test(new URL(url, location.href).pathname)) {
+                    this.addEventListener('open', () =>
+                        this.dispatchEvent(new MessageEvent('quota', { data: JSON.stringify(quota) })),
+                    );
+                }
+            }
+        };
+    },
+    arg: QUOTA,
 };
 
 /** The conversation of the chat, the route, then the lesson asked for and the question asked: the lesson's page. */
@@ -763,7 +802,8 @@ const lessonPage = async (browser, url) => {
  * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
  * iframe is the board's drawing of code-server's workbench, which the docker of the comparison
  * gives through gradus's bridge in place of the live IDE (workbench). Its states are those of the
- * menu of icons: the IDE and the tasks, as the page opens; the chat; the lesson's text; the lesson's
+ * menu of icons: the IDE and the tasks, as the page opens; the tip of the lesson's tokens, beside the
+ * menu, under the pointer; the chat; the lesson's text; the lesson's
  * page, which the tutor showed with its answer, the board's own drawing of it in gradus's frame
  * (tutor.mjs, PAGE); the panel hidden.
  *
@@ -776,6 +816,10 @@ export const LESSON = {
     name: 'the lesson',
     mockup: 'Lesson.dc.html',
     viewport: { width: 1440, height: 944 },
+    // The moment of the board's tip of the share: the five hours' window resets today, the week's on 20 December.
+    clock: Date.parse('2026-12-17T10:00:00Z'),
+    timezone: 'UTC',
+    init: QUOTA_STREAM,
     ready: lessonReady(async (page) => {
         await page.frameLocator('iframe[title="IDE урока"]').getByText('EXPLORER', { exact: true }).waitFor();
     }),
@@ -826,6 +870,16 @@ export const LESSON = {
     states: [
         { name: 'the lesson', act: async () => {} },
         {
+            // The tokens the lesson took, under the pointer: what the number is made of (DECISIONS.md,
+            // entry 42). The tutor of the comparison reports the tokens of each request (tutor.mjs).
+            name: 'the tip of the lesson’s tokens',
+            act: async (page) => {
+                await page.getByRole('button', { name: /^Токены урока/ }).hover();
+                await page.getByRole('tooltip').waitFor();
+            },
+            redraws: true,
+        },
+        {
             name: 'the chat',
             act: async (page) => {
                 await page.getByRole('button', { name: /^Чат/ }).click();
@@ -839,6 +893,13 @@ export const LESSON = {
             act: async (page) => {
                 await page.getByRole('button', { name: 'Урок', exact: true }).click();
                 await page.locator('section[aria-label="Урок"]').waitFor();
+                // gradus draws the theory's blocks as they are until the chunk of the languages comes,
+                // which the page loads only now: each state opens in a context of its own. The board's
+                // blocks name no language by a class.
+                const theory = page.locator('section[aria-label="Урок"]');
+                if ((await theory.locator('pre code[class^="language-"]').count()) > 0) {
+                    await theory.locator('pre code [class^="tok-"]').first().waitFor();
+                }
             },
             redraws: true,
         },
@@ -868,15 +929,15 @@ export const LESSON = {
     ],
 };
 
-/** The number of the steps of the image's build in gradus's Dockerfile, internal/image/files/Dockerfile. */
+/** The number of the steps of the build of the image of the kit the boards draw, kits/<DRAWN_KIT>/image/Dockerfile. */
 export const BUILD_STEPS = 9;
 
-/** The Go of gradus's Dockerfile, which its step names; the mockup's board names 1.27.4. */
+/** The Go of that Dockerfile, which its step names; the mockup's board names 1.27.4. */
 export const GO_VERSION = '1.27.5';
 
 /** Asks gradus at `url` for the build of the image and waits until its state satisfies `done`; returns that state. */
 async function built(url, done) {
-    const answer = await fetch(new URL('api/environment/build', url), {
+    const answer = await fetch(new URL(`api/environment/${DRAWN_KIT}/build`, url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -885,7 +946,7 @@ async function built(url, done) {
         throw new Error(`gradus answered the build with ${answer.status}: ${await answer.text()}`);
     }
     for (let tries = 0; tries < 200; tries++) {
-        const state = await (await fetch(new URL('api/environment', url))).json();
+        const state = await (await fetch(new URL(`api/environment/${DRAWN_KIT}`, url))).json();
         if (done(state)) {
             return state;
         }
@@ -922,6 +983,7 @@ function ideState({ name, mockup, mode, title, after, ready, departures = [] }) 
         },
         departures: [...lessonDepartures(seen), ...departures.map((departure) => ({ ...departure, seen }))],
         states: [{ name: seen, act: async () => {} }],
+        init: QUOTA_STREAM,
     };
     return screen;
 }
@@ -956,7 +1018,7 @@ export const NO_IMAGE = ideState({
  * as its output and goes on. gradus's page is drawn at the moment the board draws, a minute and three
  * seconds after the build began: its clock is set so.
  *
- * Its departure: the step names the Go of gradus's Dockerfile, GO_VERSION, not the board's.
+ * Its departure: the step names the Go of the kit's Dockerfile, GO_VERSION, not the board's.
  */
 export const BUILDING = ideState({
     name: 'the environment building',
@@ -973,7 +1035,7 @@ export const BUILDING = ideState({
     },
     departures: [
         {
-            name: 'the Go of gradus’s Dockerfile',
+            name: 'the Go of the kit’s Dockerfile',
             step: async (page) => {
                 await page.getByText('Шаг 4 из 9: Go 1.27.4', { exact: true }).evaluate((element, version) => {
                     element.textContent = element.textContent.replace('1.27.4', version);
@@ -1229,6 +1291,10 @@ const shortLesson = (seen) => ({
                 );
                 const second = main.lastElementChild;
                 learner.after(turn);
+                // The proposal's turn comes after the lesson's with no message of the learner between
+                // them: a line parts them, as in gradus.
+                second.style.paddingTop = '24px';
+                second.style.borderTop = '1px solid #2F353E';
 
                 const verdict = element('section', `${card}; gap: 8px`);
                 const runs = element(
@@ -1462,13 +1528,26 @@ FINISH_LIST.departures = [
     ),
 ];
 
-/** The page of the kits of the gradus at `url`, and the page of its kit «Go». */
+/**
+ * The page of the kits of the gradus at `url`, and the page of the one kit the board Kit.dc.html
+ * draws, the one kit the comparison names (DECISIONS.md, entry 41).
+ */
 const kits = (url) => new URL('kits', url).href;
-const kitGo = (url) => new URL('kits/go', url).href;
+const kitGo = (url) => new URL(`kits/${DRAWN_KIT}`, url).href;
 
-/** Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. */
+/**
+ * Waits for the pictures of the page to be drawn: the board draws its markup anew on a step. A
+ * picture the board loads lazily, as the tiles of the kits, is loaded now, wherever it lies.
+ */
 const picturesDrawn = async (page) => {
-    await page.locator('main img').evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+    await page.locator('main img').evaluateAll((images) =>
+        Promise.all(
+            images.map((image) => {
+                image.loading = 'eager';
+                return image.decode();
+            }),
+        ),
+    );
 };
 
 /** The panel opened on a page of the kits, its pictures drawn again. */
@@ -1481,9 +1560,25 @@ const kitsPanel = {
 };
 
 /**
+ * The number of the kits a page of the kits draws: the board's, those the mockup's runtime gives it
+ * from kits/, DC_KITS; gradus's, those its server gives.
+ */
+const kitsDrawn = (page) =>
+    page.evaluate(async () => {
+        if (!location.pathname.endsWith('.dc.html')) {
+            return (await (await fetch('/api/kits')).json()).length;
+        }
+        if (!Array.isArray(globalThis.DC_KITS)) {
+            throw new Error('the board has no kits: /kits.js of the mockup could not give them');
+        }
+        return globalThis.DC_KITS.length;
+    });
+
+/**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
- * at /kits (DECISIONS.md, entry 36): its tile of the kit Go, the words of its file, teacher/kit.yaml,
- * and its picture, teacher/kit.svg, which the board holds in its markup. No departure.
+ * at /kits (DECISIONS.md, entries 36 and 41): a tile for each kit of kits/, the words of its
+ * kit.yaml and its picture, kit.svg, which the board's tile reads from what the mockup's runtime
+ * gives it. No kit is named. No departure.
  */
 export const KITS = {
     name: '«Наборы»',
@@ -1491,31 +1586,88 @@ export const KITS = {
     viewport: { width: 1440, height: 900 },
     ready: async (page) => {
         await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
-        await page.getByRole('heading', { level: 2, name: 'Go' }).waitFor();
-        // The picture of the tile, gradus's from its server and the board's in its markup, drawn.
-        await page.locator('main img').first().waitFor();
+        const count = await kitsDrawn(page);
+        // A tile for each kit, its picture over what the kit is for, with no name of its own; the
+        // pictures, gradus's from its server and the board's from the runtime, drawn.
+        await page.waitForFunction((n) => document.querySelectorAll('main a img').length === n && n > 0, count);
         await picturesDrawn(page);
     },
     prepare: async (_browser, url) => kits(url),
     departures: [],
     states: [
         { name: 'the kits', act: async () => {} },
+        {
+            // The last button of the filter, a category of the fewest kits, pressed and still under
+            // the pointer: its kits alone. It names no category.
+            name: 'a category of the filter pressed',
+            act: async (page) => {
+                const buttons = page.getByRole('group', { name: 'Категории наборов' }).getByRole('button');
+                const last = buttons.last();
+                await last.click();
+                await page.waitForFunction(
+                    () =>
+                        document
+                            .querySelector('[aria-label="Категории наборов"] button:last-child')
+                            ?.getAttribute('aria-pressed') === 'true',
+                );
+                await picturesDrawn(page);
+            },
+        },
         { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
         kitsPanel,
     ],
 };
 
-/** Waits for the page of the kit «Go»: its name, and the state of the image in its chip. */
+/**
+ * Waits for the page of the kit «Go»: its name, the state of the image in its chip, and, in gradus,
+ * the kit's description of its environment, framed, loaded and dressed in the theme.
+ */
 const kitReady = async (page) => {
     await page.getByRole('heading', { level: 1, name: 'Go' }).waitFor();
     await page.getByText(/^Образ (собран на этой машине|ещё не собран)$/).waitFor();
+    await page.waitForFunction(() =>
+        [...document.querySelectorAll('main iframe')].every(
+            (frame) => frame.style.visibility !== 'hidden' && frame.contentDocument?.readyState === 'complete',
+        ),
+    );
 };
+
+/** The panel opened on the page of a kit, the board's diagram framed again once it is drawn anew. */
+const kitPanel = { ...kitsPanel, redraws: true };
+
+/**
+ * The board's diagram of the environment framed, as gradus frames the kit's description of it
+ * (DECISIONS.md, entry 41): a browser draws what is in a frame on a layer of its own, put at a whole
+ * pixel, and an edge of a shape it draws there differs by a shade from one drawn on the page, where
+ * the board draws the diagram. Framed, the board's diagram is drawn as the kit's document is, and the
+ * two are compared to the pixel; the diagram is the board's, as it draws it, in the board's colours
+ * and font.
+ */
+const framedDiagram = (seen) => ({
+    name: 'the diagram of the environment in a frame, as gradus frames the kit’s description',
+    seen,
+    step: async (page) => {
+        await page.getByRole('region', { name: 'Среда набора' }).evaluate(async (card) => {
+            const diagram = card.querySelector(':scope > p').nextElementSibling;
+            const frame = document.createElement('iframe');
+            frame.setAttribute(
+                'style',
+                `display: block; width: 100%; height: ${diagram.getBoundingClientRect().height}px; border: 0`,
+            );
+            frame.srcdoc = `<!doctype html><html style="overflow: hidden"><body style="margin: 0; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">${diagram.outerHTML}</body></html>`;
+            const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+            diagram.replaceWith(frame);
+            await loaded;
+        });
+    },
+});
 
 /**
  * The page of the kit «Go», draft/mockup/Kit.dc.html, against gradus's at /kits/go (DECISIONS.md,
- * entry 36), with the image built — the docker of the comparison says so —: its words from its file,
- * the steps of its image from gradus's Dockerfile and what the tutor may run from
- * teacher/teacher.yaml, as the board draws them by hand. No departure.
+ * entries 36 and 41), with the image built — the docker of the comparison says so —: its words from
+ * its file, the description of its environment, the kit's own kits/go/image/README.ru.html in
+ * gradus's frame, and what the tutor may run from kits/go/teacher.yaml, as the board draws them by
+ * hand. Its departure: the board's diagram framed, as gradus frames the kit's document.
  */
 export const KIT = {
     name: 'the kit «Go»',
@@ -1523,15 +1675,16 @@ export const KIT = {
     viewport: { width: 1440, height: 1440 },
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
-    departures: [],
-    states: [{ name: 'the kit', act: async () => {} }, kitsPanel],
+    departures: [framedDiagram('the kit')],
+    states: [{ name: 'the kit', act: async () => {} }, kitPanel],
 };
 
 /**
  * The page of the kit «Go» with the image not built, against draft/mockup/Kit.dc.html, which draws
  * it built: gradus started again with its docker in `not-built` (FAKE_DOCKER). No board draws this
  * state, which the mockup's README says in words: the chip reads that the image is not built yet,
- * with no mark, and the diagram is otherwise the same — the state's step of the mockup draws it so.
+ * with no mark, and the page is otherwise the same — the state's step of the mockup draws it so. Its
+ * departure is that of the page with the image built.
  */
 export const KIT_NOT_BUILT = {
     name: 'the kit «Go», its image not built',
@@ -1540,7 +1693,7 @@ export const KIT_NOT_BUILT = {
     ready: kitReady,
     prepare: async (_browser, url) => kitGo(url),
     reset: (gradus) => gradus.restart('not-built'),
-    departures: [],
+    departures: [framedDiagram('the image not built')],
     states: [
         {
             name: 'the image not built',
@@ -1747,6 +1900,7 @@ build)
     failed) cat "$here/failed.txt"; exit 1 ;;
     esac ;;
 volume) echo "$3" ;;
+info) echo 8589934592 ;;
 run) echo 0000000000000000 ;;
 wait)
     if [ "$mode" = crashed ]; then echo 137; else exec sleep 3600; fi ;;
@@ -1876,6 +2030,10 @@ export async function shoot(browser, url, screen, state, { style, steps = [], mo
         // gradus's page of a screen with a clock of its own is drawn at that moment: the moment the board draws.
         if (!mockup && screen.clock !== undefined) {
             await context.clock.setFixedTime(screen.clock);
+        }
+        // What gradus's page is given that its own gradus cannot give it: the share of the subscription (QUOTA_STREAM).
+        if (!mockup && screen.init !== undefined) {
+            await context.addInitScript(screen.init.script, screen.init.arg);
         }
         const page = await context.newPage();
         await offline(page, url);

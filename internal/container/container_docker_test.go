@@ -25,10 +25,14 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The test with Docker runs a course's container from the image gradus builds, behind gradus's own
@@ -39,24 +43,38 @@ import (
 
 var cli = docker.CLI{}
 
-// builtImage is the builder of the image for the learner, the image built, from BuildKit's cache if
-// it has it.
-func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builder {
+// builtImage are the builders of the images of the kits of the binary for the learner, the image of
+// the kit the tests run in (goKit) built, from BuildKit's cache if it has it.
+func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders {
 	t.Helper()
-	b := image.NewBuilder(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
+	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, kits.Builtin)
+	build(t, ctx, all.Of(goKit(t).ID))
+	return all
+}
+
+// build builds the image of the builder b unless it is built, from BuildKit's cache if it has it,
+// and waits for the build: until a minute before the test's own deadline, go test's -timeout, so
+// that the image of a kit that builds for hours, `ci: false`, is waited for as long as `just
+// ci-image` gives it; 20 minutes with no deadline.
+func build(t *testing.T, ctx context.Context, b *image.Builder) {
+	t.Helper()
 	if b.State(ctx).State == image.Built {
-		return b
+		return
 	}
 	if got := b.Build(ctx); got.State != image.Building {
 		t.Fatalf("the build began as %+v", got)
 	}
 	changed, stop := b.Watch()
 	defer stop()
-	deadline := time.After(20 * time.Minute)
+	wait := 20 * time.Minute
+	if end, ok := t.Deadline(); ok {
+		wait = max(time.Until(end)-time.Minute, time.Minute)
+	}
+	deadline := time.After(wait)
 	for {
 		switch state := b.State(ctx); state.State {
 		case image.Built:
-			return b
+			return
 		case image.Building:
 		default:
 			t.Fatalf("the build ended %s: %s\n%s", state.State, state.Error, strings.Join(state.Output, "\n"))
@@ -64,7 +82,7 @@ func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builder 
 		select {
 		case <-changed:
 		case <-deadline:
-			t.Fatal("the build did not end in 20 minutes")
+			t.Fatalf("the build did not end in %v", wait.Round(time.Minute))
 		}
 	}
 }
@@ -109,12 +127,12 @@ type gradus struct {
 	served  chan error
 }
 
-func startGradus(t *testing.T, images *image.Builder, uid, gid int, grace time.Duration) *gradus {
+func startGradus(t *testing.T, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
 	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	tu := tutor.New(ctx, store, &fake.Provider{})
+	tu := tutor.New(ctx, store, &fake.Provider{}, kits.Builtin)
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +251,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Setenv(name, "dummy-of-the-test")
 	}
 	images := builtImage(t, context.Background(), uid, gid)
-	dockerOut(t, "image", "inspect", images.Image())
+	dockerOut(t, "image", "inspect", images.Image(goKit(t).ID))
 
 	// Containers a gradus before left: of this uid and a gradus that has ended, removed when gradus
 	// starts; of this uid and a gradus that runs — a process of the test's own —, or of another uid,
@@ -255,7 +273,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	for name, labels := range map[string][2]int{ours: {uid, ended.Process.Pid}, live: {uid, livingGradus.Process.Pid}, theirs: {uid + 1, ended.Process.Pid}} {
 		dockerOut(t, "create", "--name", name, "--label", container.Label,
 			"--label", container.UIDLabel+"="+strconv.Itoa(labels[0]), "--label", container.PIDLabel+"="+strconv.Itoa(labels[1]),
-			"--network", "none", "--entrypoint", "true", images.Image())
+			"--network", "none", "--entrypoint", "true", images.Image(goKit(t).ID))
 		t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	}
 
@@ -265,6 +283,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 
@@ -357,6 +376,16 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	}
 	if got := inside(t, name, "awk '$2 == \"/\" {print $4}' /proc/mounts | cut -d, -f1; ls /sys/class/net"); got != "ro\nlo" {
 		t.Errorf("inside, the root and the network are %q, want ro and lo", got)
+	}
+	// The limits of entry 44, as the container's own cgroup holds them: 4,096 processes, three
+	// quarters of the memory Docker has, in mebibytes, and no swap.
+	total, err := strconv.ParseInt(dockerOut(t, "info", "--format", "{{.MemTotal}}"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := fmt.Sprintf("4096\n%d\n0", total/4*3/(1<<20)*(1<<20))
+	if got := inside(t, name, "cat /sys/fs/cgroup/pids.max /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max"); got != limits {
+		t.Errorf("inside, the limits of processes, memory and swap are\n%s\nwant\n%s", got, limits)
 	}
 	home, _ := os.UserHomeDir()
 	inside(t, name, fmt.Sprintf("test ! -e %q && test ! -e \"$HOME/.claude\" && test ! -e \"$HOME/.codex\" && test ! -e /var/run/docker.sock", home))
@@ -484,6 +513,7 @@ func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	work := course.WorkspacePath(g.store.Folder(id))
@@ -532,11 +562,11 @@ func TestTheModelsCommandsRunInTheContainer(t *testing.T) {
 
 	// Past its limit, the command is killed inside the container, with the test binary it started.
 	closePage := g.page(t, id)
-	if _, err := g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-run=None", "./forever"}, time.Minute); err != nil {
+	if _, err := g.manager.Exec(context.Background(), id, goKit(t), work, "lesson", []string{"go", "test", "-count=1", "-run=None", "./forever"}, time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()
-	res, err = g.manager.Exec(context.Background(), id, work, "lesson", []string{"go", "test", "-count=1", "-timeout=1h", "./forever"}, 8*time.Second)
+	res, err = g.manager.Exec(context.Background(), id, goKit(t), work, "lesson", []string{"go", "test", "-count=1", "-timeout=1h", "./forever"}, 8*time.Second)
 	if took := time.Since(began); err != nil || !res.TimedOut || res.Code != 137 || took < 8*time.Second || took > 15*time.Second {
 		t.Errorf("a command past its limit: %+v, %v, after %v", res, err, took)
 	}
@@ -582,6 +612,7 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created.ID
+	chooseKit(t, g.store, id)
 	name := container.Name(uid, id)
 	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	work := course.WorkspacePath(g.store.Folder(id))
@@ -633,5 +664,34 @@ func TestAFileIsShownThroughTheCLIOfCodeServer(t *testing.T) {
 	if sent.Type != "open" || len(sent.FileURIs) != 1 || !strings.HasSuffix(sent.FileURIs[0], "/workspace/lesson/NOTES.md") ||
 		len(sent.FolderURIs) != 0 || !sent.ForceReuseWindow {
 		t.Errorf("the CLI sent %+v", sent)
+	}
+}
+
+// goKit is the kit the tests run in, kittest.Reference: the first of the binary whose commands run
+// go test, which the tests run, and whose image runs code-server, which the bridge and the show of a
+// file reach. A test of it is skipped where the tests with Docker do not check it: on CI's job of
+// another kit (kittest.Variable).
+func goKit(t *testing.T) kits.Kit {
+	t.Helper()
+	kit := kittest.Reference(t)
+	kittest.SkipUnlessChosen(t, kit)
+	return kit
+}
+
+// chooseKit confirms in the course's journal a goal that names the kit the tests run in (goKit): a
+// course runs only the commands of its kit, in the container of its kit's image (DECISIONS.md, entry
+// 41).
+func chooseKit(t *testing.T, store *course.Store, id string) {
+	t.Helper()
+	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": goKit(t).ID})
+	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: draft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: tool.Seq, Text: "shown"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: tool.Seq}); err != nil {
+		t.Fatal(err)
 	}
 }

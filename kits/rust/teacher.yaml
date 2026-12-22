@@ -1,0 +1,29 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as --flag=value. For cargo, `--` and the flags after it go to the program cargo runs —
+# the tests' harness, clippy, the learner's program —, and the paths of `cargo test` are the names
+# of tests it filters by, those of `cargo run` the program's arguments: so a filter of tests with
+# flags of the harness comes after them, `cargo test -- --exact tests::name`. No flag that sets
+# cargo's configuration, its unstable features or another manifest. Each command runs in the
+# course's container, with its limit of time enforced inside it; the list bounds which program runs,
+# the container what that program reaches, and what cargo runs in turn: the crate's tests, its
+# build script, a runner its .cargo/config.toml names, as `go test` runs a package's tests.
+limit: 2m
+commands:
+  - run: [cargo, test]
+    flags: [--release, -q, --quiet, --lib, --tests, --doc, --bins, --no-fail-fast, --test=, --bin=, --, --nocapture, --exact, --ignored, --include-ignored, --show-output, --test-threads=]
+    paths: true
+  - run: [cargo, check]
+    flags: [--all-targets, --tests, --release, -q, --quiet]
+  - run: [cargo, build]
+    flags: [--all-targets, --tests, --release, -q, --quiet]
+  - run: [cargo, clippy]
+    flags: [--all-targets, --tests, -q, --quiet, --, -Dwarnings, -Wclippy::pedantic]
+  - run: [cargo, fmt, --check]
+  - run: [cargo, run]
+    flags: [--release, -q, --quiet, --bin=, --]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [cargo, test]

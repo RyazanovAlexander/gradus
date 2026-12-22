@@ -1,0 +1,76 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain and of
+# the measures, each a start of a list of arguments, the flags that may follow it, and whether paths
+# may follow those, inside the folder it runs in. Anything else is refused. A flag that takes a
+# value ends in "=" and is given as --flag=value. A lesson is built by CMake through the kit's
+# presets, which its CMakePresets.json includes: `cmake --workflow --preset=release` configures,
+# builds and runs the tests of one of them, `ctest --preset=release` runs the tests built, and
+# `cmake -P` of the kit's script of the check runs the workflows of four of them. A program a preset
+# built is named by the lesson's link build, as ./build/release/name, followed by its arguments:
+# perf stat counts what it runs, perf record samples it, valgrind runs it under Cachegrind, taskset
+# runs it on the cores it names, and objdump reads it; perf report and perf annotate read what perf
+# record wrote, cg_annotate what Cachegrind wrote, each by the link build too. g++, gcc, clang++
+# and clang take their flags before their files, and show a file's assembly or what the
+# preprocessor made of it; lscpu, lstopo-no-graphics, nproc and uname show the machine. A flag
+# that writes a file — perf record's --output=, Cachegrind's --cachegrind-out-file=, a compiler's
+# -o — writes the path it is given, which the prompt has under the link build; no flag rewrites a
+# lesson's file of itself. Each command runs in the course's container, with its limit of time
+# enforced inside it; the list bounds which program runs, the container what that program
+# reaches, and what CMake runs in turn: the lesson's CMakeLists.txt, and the programs it builds,
+# which a runner of the list starts as it is named. The limit is the longest a command may run, as
+# the check builds a lesson four times.
+limit: 4m
+commands:
+  - run: [cmake, --workflow]
+    flags: [--preset=, --fresh]
+  - run: [cmake, -P, /usr/local/share/cpu-lesson/check.cmake]
+  - run: [ctest]
+    flags: [--preset=, --output-on-failure, --stop-on-failure, --schedule-random, -V, --verbose]
+  - run: [perf, stat]
+    flags: [--event=, --repeat=, -d, --detailed, --no-big-num, --all-user]
+    paths: true
+  - run: [perf, record]
+    flags: [--event=, -g, --call-graph=, --user-callchains, --freq=, --count=, --output=, --quiet, --all-user]
+    paths: true
+  - run: [perf, report]
+    flags: [--stdio, --input=, --sort=, --no-children, --children, --percent-limit=, --quiet, --header]
+  - run: [perf, annotate]
+    flags: [--stdio, --input=, --no-source, --quiet]
+    paths: true
+  - run: [perf, list]
+    paths: true
+  - run: [valgrind, --tool=cachegrind]
+    flags: [-q, --quiet, --cache-sim=, --branch-sim=, --cachegrind-out-file=, --I1=, --D1=, --LL=]
+    paths: true
+  - run: [cg_annotate]
+    flags: [--show=, --sort=, --threshold=]
+    paths: true
+  - run: [taskset, -c]
+    paths: true
+  - run: [objdump]
+    flags: [-d, -C, -S, -l, --no-show-raw-insn, --no-addresses, --disassemble=, --disassembler-options=, --visualize-jumps]
+    paths: true
+  - run: [g++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fverbose-asm, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -masm=, -march=, -mtune=, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [clang++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -masm=, -march=, -mtune=, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [gcc]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fverbose-asm, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -masm=, -march=, -mtune=, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [clang]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -masm=, -march=, -mtune=, -DNDEBUG, -I., -pthread]
+    paths: true
+  - run: [lscpu]
+    flags: [-e, --extended, --extended=, -C, --caches, --caches=, -J, --json]
+  - run: [lstopo-no-graphics]
+    flags: [-p, -l, --no-io, --no-smt]
+  - run: [nproc]
+    flags: [--all]
+  - run: [uname]
+    flags: [-m, -r]
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit: its tests built by clang++ with AddressSanitizer and
+# UndefinedBehaviorSanitizer, by clang++ and by g++ with ThreadSanitizer, and by g++ with -O2, and
+# run, its measure and its program built with them.
+example: [cmake, -P, /usr/local/share/cpu-lesson/check.cmake]

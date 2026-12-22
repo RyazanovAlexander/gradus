@@ -26,9 +26,17 @@ body {
     line-height: 22px;
 }
 
-/* Read by a screen reader, not drawn: on any screen. */
+/*
+ * Read by a screen reader, not drawn: on any screen. It stands at the corner of what it is placed
+ * against, inside it: with no offset it would stand where it falls in the flow, and in a box that
+ * scrolls, whose content is taller than the box, that is past the box's bottom edge; placed against
+ * the page, as in the chat beside the lesson, it lengthened the page, and the window scrolled past
+ * the screen while the tutor wrote.
+ */
 .visually-hidden {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;

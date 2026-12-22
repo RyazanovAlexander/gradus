@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // showExec is what the fake's `docker exec` of a show does: it writes its arguments down, and exits
@@ -31,7 +32,7 @@ func running(t *testing.T, codes ...string) *managed {
 	m := manager(t, time.Minute)
 	m.docker.write("exec.sh", showExec)
 	m.docker.write("codes", strings.Join(codes, "\n")+"\n")
-	if _, err := m.Start(context.Background(), testCourse, t.TempDir()); err != nil {
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
@@ -129,8 +130,13 @@ func TestAShowStartsNothing(t *testing.T) {
 	if _, err := m.Show(context.Background(), testCourse, "a.go"); !errors.Is(err, ErrStopping) {
 		t.Errorf("once gradus stops: %v", err)
 	}
-	if !m.Shows(false) || m.Shows(true) {
+	if !m.Shows(testKit, false) || m.Shows(testKit, true) {
 		t.Error("the IDE shows a file and not a folder")
+	}
+	web := testKit
+	web.Container.CodeServer = nil
+	if m.Shows(web, false) || m.Shows(kits.Kit{}, false) {
+		t.Error("an interface not code-server, or none, shows a file")
 	}
 }
 

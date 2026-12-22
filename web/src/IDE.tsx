@@ -15,27 +15,15 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 import './theme.css';
 import './ide.css';
 import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
-import { type Text, useText } from './i18n';
+import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
-import { comesAlone, crashedOf, doneOf, elapsedOf, failedOf, stepOf, tailOf, viewOf } from './ide';
+import { comesAlone, crashedOf, doneOf, elapsedOf, factsOf, failedOf, stepOf, tailOf, viewOf } from './ide';
 
 /** Starts the IDE of the course with the id; by default on gradus's server. */
 export type StartIDE = (id: string) => Promise<Started>;
 
-/** Builds the image of the courses' containers; by default on gradus's server. */
-export type BuildEnvironment = () => Promise<Started>;
-
-/**
- * The hosts the build of the image downloads from, by what each gives (DECISIONS.md, entry 35), what
- * each gives in the words given.
- */
-const hostsOf = (t: Text): [string, string][] => [
-    ['code-server', 'registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com'],
-    ['Go', 'go.dev, dl.google.com'],
-    ['gopls, Delve', 'proxy.golang.org, storage.googleapis.com, sum.golang.org'],
-    [t.ide.goExtension, 'open-vsx.org, openvsx.eclipsecontent.org'],
-    ['gcc', 'snapshot.debian.org'],
-];
+/** Builds the image of the kit's containers; by default on gradus's server. */
+export type BuildEnvironment = (kit: string) => Promise<Started>;
 
 /** The path a show waits to open once the IDE runs, which a card of its state names. */
 const Waiting = createContext<string | null>(null);
@@ -82,6 +70,8 @@ function Area({
         }
     }, [state]);
     const view = viewOf(shown);
+    // The words of code-server, where the kit's web interface is it; general ones for another.
+    const codeServer = (shown?.interface ?? state?.interface) === 'code-server';
     // What failed is said on the card it failed on, and goes with it.
     const [failure, setFailure] = useState<{ view: string; said: string } | null>(null);
     useEffect(() => {
@@ -113,7 +103,9 @@ function Area({
         }
     };
     const startContainer = press(() => start(id), t.ide.startFailed);
-    const buildImage = press(build, t.ide.buildFailed);
+    // The image of the course's kit, which its state names (DECISIONS.md, entry 41).
+    // An answer the card shows by itself is the image's alone, with no kit: the stream's names it.
+    const buildImage = press(() => build(shown?.kit ?? state?.kit ?? ''), t.ide.buildFailed);
 
     // Once each time the image is built — the screen came with it so, or a build ended —, whatever
     // the learner pressed meanwhile.
@@ -178,24 +170,32 @@ function Area({
         case 'not-built':
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
-                    <p className="ide-text">{t.ide.notBuiltText}</p>
+                    <p className="ide-text">
+                        {`${(shown.build ?? state?.build)?.contents ?? t.ide.notBuiltKit} ${t.ide.notBuiltText}`}
+                    </p>
+                    {/* What the kit's wider boundary opens, after the words on the boundary (DECISIONS.md, entry 44). */}
+                    {(shown.widen ?? state?.widen ?? []).map((name) => (
+                        <p key={name} className="ide-text">
+                            {t.widen[name]}
+                        </p>
+                    ))}
                     <dl className="ide-facts">
                         <dt>{t.ide.facts.build}</dt>
                         <dd>{t.ide.facts.buildValue}</dd>
-                        <dt>{t.ide.facts.time}</dt>
-                        <dd>{t.ide.facts.timeValue}</dd>
-                        <dt>{t.ide.facts.download}</dt>
-                        <dd>{t.ide.facts.downloadValue}</dd>
-                        <dt>{t.ide.facts.disk}</dt>
-                        <dd>{t.ide.facts.diskValue}</dd>
+                        {factsOf(shown.build ?? state?.build, t.ide).map(({ name, value }) => (
+                            <Fragment key={name}>
+                                <dt>{name}</dt>
+                                <dd>{value}</dd>
+                            </Fragment>
+                        ))}
                     </dl>
                     <div className="ide-hosts">
                         <div className="ide-hosts-title">{t.ide.hosts}</div>
                         <dl className="ide-hosts-list">
-                            {hostsOf(t).map(([what, hosts]) => (
+                            {(shown.hosts ?? []).map(({ what, hosts }) => (
                                 <Fragment key={what}>
                                     <dt>{what}</dt>
-                                    <dd>{hosts}</dd>
+                                    <dd>{hosts.join(', ')}</dd>
                                 </Fragment>
                             ))}
                         </dl>
@@ -230,10 +230,10 @@ function Area({
         case 'crashed': {
             const { said, error } = crashedOf(shown, t.ide);
             return (
-                <Card icon={<EnvironmentWarningIcon />} title={t.ide.fallen} fault>
+                <Card icon={<EnvironmentWarningIcon />} title={codeServer ? t.ide.fallen : t.ide.fallenOther} fault>
                     <p className="ide-text">{said}</p>
                     {error !== null && <Output lines={[error]} label={null} />}
-                    <p className="ide-text">{t.ide.fallenText}</p>
+                    <p className="ide-text">{codeServer ? t.ide.fallenText : t.ide.fallenOtherText}</p>
                     {action(t.ide.restart, () => void startContainer())}
                     {failed}
                     <p className="ide-note">{t.ide.chatWorks}</p>
@@ -246,7 +246,7 @@ function Area({
             // learner: no state will come that asks for it.
             return (
                 <Card icon={<EnvironmentStartingIcon />} title={t.ide.starting}>
-                    <p className="ide-text">{t.ide.startingText}</p>
+                    <p className="ide-text">{codeServer ? t.ide.startingText : t.ide.startingOtherText}</p>
                     {failed}
                     {failed && action(t.ide.tryAgain, () => void startContainer())}
                 </Card>

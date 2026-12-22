@@ -24,5 +24,15 @@
             "file": "tools/licenses/texts/tanstack-markdown.txt",
             "reason": "The package declares MIT in its package.json but ships no license file, and its repository, github.com/TanStack/markdown, holds none at v1.2.2: NOTICE gives the text of MIT as SPDX has it, with the holders named by the project (DECISIONS.md, entry 24; decided by the owner on 2026-12-14). Bound to this version: a later one may ship a text of its own, and is checked anew."
         }
+    ],
+    "embedded": [
+        {
+            "name": "github.com/moby/profiles seccomp/default.json",
+            "version": "8c7b0d245fcc96dcb12ded02e1c2a976933cda90",
+            "license": "Apache-2.0",
+            "path": "internal/container/seccomp/default.json",
+            "file": "tools/licenses/texts/moby-profiles.txt",
+            "reason": "Docker's default profile of seccomp, byte for byte, which gradus embeds and extends by its rules for a kit that widens its container's boundary by namespaces, aslr or perf (DECISIONS.md, entry 44). It is a file of Docker's repository of profiles, not a Go module: go-licenses does not see it. The text is that repository's LICENSE at the same commit; the repository has no NOTICE."
+        }
     ]
 }

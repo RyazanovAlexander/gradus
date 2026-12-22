@@ -13,10 +13,13 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
+	"github.com/RyazanovAlexander/gradus/internal/provider/engine"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -24,13 +27,13 @@ import (
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
-// The bound of the context of a long course (DECISIONS.md, entry 33), on what the model and gradus
-// write — the system prompt, the tools and the conversation, the learner's words left out: a course
-// of 30 lessons is given in contextBound characters at most, and each lesson past them adds
-// lessonBound at most.
+// The bound of the context of a long course (DECISIONS.md, entry 43): all of a call's context but the
+// current lesson and the route — the system prompt, the tools and the turns before the current
+// lesson, the learner's words among them — is contextBound characters at most, whatever the course's
+// length, and a course of 1000 lessons is given in growthBound characters more than one of 12 at most.
 const (
-	contextBound = 150_000
-	lessonBound  = 1_000
+	contextBound = 100_000
+	growthBound  = 2_000
 )
 
 // filler is n characters of text that names what it is, so that a test can find it.
@@ -38,7 +41,7 @@ func filler(name string, n int) string {
 	const words = " — горутина ждёт канал, мьютекс держит счётчик, select выбирает готовый случай;"
 	var b strings.Builder
 	b.WriteString(name)
-	for utf8.RuneCountInString(b.String()) < n {
+	for count := utf8.RuneCountInString(name); count < n; count += utf8.RuneCountInString(words) {
 		b.WriteString(words)
 	}
 	return string([]rune(b.String())[:n])
@@ -57,6 +60,19 @@ type longCourse struct {
 	entries []journal.Entry
 	at      time.Time
 	call    int64
+	// drafted is the draft of the goal shape.draft made, 0 if none.
+	drafted int64
+}
+
+// shape is what a synthetic course holds beside its lessons: the size of the tutor's summary of each
+// lesson, given in the start_lesson after it, none at 0; whether its first lesson fills the memory to
+// its bound; and the lesson in which the tutor drafts a new goal, none at 0, which the learner
+// confirms in it when confirm is true.
+type shape struct {
+	summary int
+	memory  bool
+	draft   int
+	confirm bool
 }
 
 func (c *longCourse) add(by journal.Author, typ string, data any) int64 {
@@ -105,7 +121,7 @@ func (c *longCourse) run(name string, output string) string {
 
 func (c *longCourse) draft(subject string) int64 {
 	return c.tool(widget.Goal, map[string]any{"subject": subject, "why": "Писать конкурентный код", "term": "Три месяца",
-		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}}, "The draft is shown.")
+		"finish": []string{"Нахожу гонку", "Проектирую конвейер"}, "kit": kittest.ID}, "The draft is shown.")
 }
 
 func (c *longCourse) change(reason string, add []string, remove []string) {
@@ -136,6 +152,12 @@ func deepDir(name string) string {
 // writeLongCourseIn is writeLongCourse with the folder of each lesson named by dir.
 func writeLongCourseIn(t *testing.T, lessons int, open bool, dir func(name string) string) []journal.Entry {
 	t.Helper()
+	return writeShapedCourse(t, lessons, open, dir, shape{}).entries
+}
+
+// writeShapedCourse is writeLongCourseIn of the shape.
+func writeShapedCourse(t *testing.T, lessons int, open bool, dir func(name string) string, s shape) *longCourse {
+	t.Helper()
 	c := &longCourse{t: t, at: time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)}
 	start := c.at
 	c.learner(course.TypeCreated, course.Created{Request: filler("Запрос ученика", 300)})
@@ -161,12 +183,23 @@ func writeLongCourseIn(t *testing.T, lessons int, open bool, dir func(name strin
 
 		c.learner(lesson.TypeAsked, lesson.Asked{})
 		c.say(filler("Тьютор открывает урок "+name, 850))
-		opened := c.tool(lesson.Name, map[string]string{"node": fmt.Sprintf("L%d", k), "title": "Урок " + name, "dir": dir(name),
-			"theory": filler("Теория урока "+name, 2500), "task": filler("Задача урока "+name, 600)}, "The lesson is open.")
+		input := map[string]string{"node": fmt.Sprintf("L%d", k), "title": "Урок " + name, "dir": dir(name),
+			"theory": filler("Теория урока "+name, 2500), "task": filler("Задача урока "+name, 600)}
+		if s.summary > 0 && k > 1 {
+			input["previous"] = filler(fmt.Sprintf("Изложение урока %02d", k-1), s.summary)
+		}
+		opened := c.tool(lesson.Name, input, "The lesson is open.")
 		for i, size := range []int{300, 600, 2800} {
 			path := fmt.Sprintf("%s/file%d.go", dir(name), i)
 			c.tool(workspace.WriteName, map[string]string{"path": path, "content": filler("Файл "+name, size)},
 				fmt.Sprintf("%s is written: %d bytes.", path, size))
+		}
+		if s.memory && k == 1 {
+			// Eight notes of a thousand characters each, their keys counted: the memory at its bound.
+			for i := range 8 {
+				key := fmt.Sprintf("заметка-%d", i)
+				c.tool(memory.Name, map[string]string{"key": key, "text": filler("Заметка", 1000-utf8.RuneCountInString(key))}, "The note is set.")
+			}
 		}
 		c.say(filler("Тьютор объясняет задачу "+name, 550))
 		c.end()
@@ -181,6 +214,16 @@ func writeLongCourseIn(t *testing.T, lessons int, open bool, dir func(name strin
 		c.learner(widget.TypeAnswered, widget.Answered{Tool: ask, Answer: json.RawMessage(`{"text":"` + filler("Ответ ученика "+name, 200) + `"}`)})
 		c.say(filler("Тьютор принимает ответ "+name, 300))
 		c.end()
+		if k == s.draft {
+			c.learner(course.TypeMessage, course.Message{Text: "Хочу сменить цель " + name})
+			c.drafted = c.draft("Новая цель " + name)
+			c.end()
+			if s.confirm {
+				c.learner(widget.TypeConfirmed, widget.Confirmed{Tool: c.drafted})
+				c.say("Новая цель подтверждена " + name)
+				c.end()
+			}
+		}
 
 		snapshot := workspace.Snapshot{}
 		for i, size := range []int{300, 600, 2800} {
@@ -223,18 +266,17 @@ func writeLongCourseIn(t *testing.T, lessons int, open bool, dir func(name strin
 		c.say(filler("Тьютор подводит итог "+name, 1200))
 		c.end()
 	}
-	return c.entries
+	return c
 }
 
-// contextSize is the size of the context of the request in characters, the learner's words in the
-// journal left out: the request of the course, the messages and the answers to the widgets.
-func contextSize(t *testing.T, req provider.Request, entries []journal.Entry) (size, words int) {
-	t.Helper()
-	size = utf8.RuneCountInString(req.System)
+// settledSize is the size in characters of all of the request but the current lesson and the route
+// after it: the system prompt, the tools and the settled turns, the learner's words among them.
+func settledSize(req provider.Request) int {
+	size := utf8.RuneCountInString(req.System)
 	for _, tool := range req.Tools {
 		size += utf8.RuneCountInString(tool.Name) + utf8.RuneCountInString(tool.Description) + utf8.RuneCount(tool.Schema)
 	}
-	for _, turn := range req.Turns {
+	for _, turn := range req.Turns[:req.Settled] {
 		size += utf8.RuneCountInString(turn.Text)
 		if turn.Tool != nil {
 			size += utf8.RuneCountInString(turn.Tool.Name) + utf8.RuneCount(turn.Tool.Input)
@@ -243,55 +285,36 @@ func contextSize(t *testing.T, req provider.Request, entries []journal.Entry) (s
 			size += utf8.RuneCountInString(turn.Result.Text)
 		}
 	}
-	widgets, err := widget.Read(entries)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		switch entry.Type {
-		case course.TypeCreated:
-			var data course.Created
-			_ = json.Unmarshal(entry.Data, &data)
-			words += utf8.RuneCountInString(data.Request)
-		case course.TypeMessage:
-			var data course.Message
-			_ = json.Unmarshal(entry.Data, &data)
-			words += utf8.RuneCountInString(data.Text)
-		case widget.TypeAnswered:
-			var data widget.Answered
-			_ = json.Unmarshal(entry.Data, &data)
-			call, _ := widgets.Call(data.Tool)
-			words += utf8.RuneCountInString(widget.Say(data.Tool, call.Name, call.Input, data.Answer))
-		}
-	}
-	return size - words, words
+	return size
 }
 
 func longRequest(t *testing.T, entries []journal.Entry) provider.Request {
 	t.Helper()
-	req, err := request("/course", toolset.Execution{}, entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return req
 }
 
-// TestTheContextOfALongCourseKeepsItsBound, on lessons whose files have paths of about 90 characters:
-// an older lesson's line names as many as fit its budget.
+// TestTheContextOfALongCourseKeepsItsBound, on lessons whose files have paths of about 90 characters,
+// each summarised to the full by the next, the memory full and the route of about 30 nodes: the
+// context but the current lesson and the route keeps its bound whatever the course's length, and
+// grows by little more than the length of the ids.
 func TestTheContextOfALongCourseKeepsItsBound(t *testing.T) {
 	sizes := map[int]int{}
-	for _, n := range []int{30, 60} {
-		entries := writeLongCourseIn(t, n, false, deepDir)
-		size, words := contextSize(t, longRequest(t, entries), entries)
-		whole, _ := contextSize(t, longRequest(t, entries[:firstLesson(t, entries)]), entries[:firstLesson(t, entries)])
-		t.Logf("%d lessons: the journal %d bytes, the context %d characters, the learner's words %d more; the opening %d", n, journalSize(entries), size, words, whole)
-		sizes[n] = size
+	for _, n := range []int{12, 100, 1000} {
+		entries := writeShapedCourse(t, n, false, deepDir, shape{summary: 2000, memory: true}).entries
+		req := longRequest(t, entries)
+		sizes[n] = settledSize(req)
+		t.Logf("%d lessons: the journal %d bytes, the context but the current lesson and the route %d characters, "+
+			"the current lesson and the route %d turns more", n, journalSize(entries), sizes[n], len(req.Turns)-req.Settled)
+		if sizes[n] > contextBound {
+			t.Errorf("a course of %d lessons is given in %d characters but its current lesson and route, more than %d", n, sizes[n], contextBound)
+		}
 	}
-	if sizes[30] > contextBound {
-		t.Errorf("a course of 30 lessons is given in %d characters, more than %d", sizes[30], contextBound)
-	}
-	if per := (sizes[60] - sizes[30]) / 30; per > lessonBound {
-		t.Errorf("a lesson past 30 adds %d characters, more than %d", per, lessonBound)
+	if growth := sizes[1000] - sizes[12]; growth > growthBound {
+		t.Errorf("a course of 1000 lessons is given in %d characters more than one of 12, more than %d", growth, growthBound)
 	}
 }
 
@@ -331,8 +354,8 @@ func turnLines(req provider.Request) []string {
 }
 
 func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
-	// Six lessons: the current, the sixth, closed; three shortened, the third to the fifth — the third
-	// skipped, the fifth replaced; two as lines.
+	// Six lessons: the current, the sixth, closed; the fifth, replaced, shortened; four as lines, the
+	// third skipped.
 	entries := writeLongCourse(t, 6, false)
 	kept := slices.Clone(entries)
 	for i := range kept {
@@ -342,8 +365,8 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 	if !reflect.DeepEqual(entries, kept) {
 		t.Fatal("putting the context together changed the journal's entries")
 	}
-	if near != 3 {
-		t.Fatal("the legend of the older lessons counts the last four")
+	if near != 1 || window != 10 {
+		t.Fatal("the legend of the lessons given as lines counts ten before the previous one")
 	}
 	lines := turnLines(req)
 	all := strings.Join(lines, "\n")
@@ -361,48 +384,42 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 			t.Errorf("the current lesson has no %q", want)
 		}
 	}
-	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.\n\nThe goal confirmed last, t10, has no finish confirmed yet.") {
+	if last := req.Turns[len(req.Turns)-1]; !strings.HasSuffix(last.Text, "No lesson is open.\n\nThe goal confirmed last, t10, has no finish confirmed yet."+kitSaid) {
 		t.Errorf("the route's turn is %q", last.Text)
 	}
-	// The three before it shortened: their raw evidence left out, a mark in its place; the tutor's
-	// words, the learner's and the changes of the route whole.
-	for _, name := range []string{"03", "04", "05"} {
-		for _, gone := range []string{"Теория урока " + name, "Задача урока " + name, "Файл " + name, "Решение " + name, "Вывод " + name, "Прочитано " + name} {
-			if has(gone) {
-				t.Errorf("the shortened lesson %s gives %q", name, gone)
-			}
-		}
-		for _, want := range []string{"Тьютор разбирает ошибку " + name, "Вопрос ученика " + name, "Ответ ученика " + name, `"title":"Урок ` + name + `"`, `"dir":"lessons/` + name + `"`, "Run run-" + name + "a: go test -race ./... exited with code 1. Its output:\n[gradus: "} {
-			if !has(want) {
-				t.Errorf("the shortened lesson %s has no %q", name, want)
-			}
+	// The one before it shortened: its raw evidence left out, a mark in its place; the tutor's words,
+	// the learner's and the changes of the route whole.
+	for _, gone := range []string{"Теория урока 05", "Задача урока 05", "Файл 05", "Решение 05", "Вывод 05", "Прочитано 05"} {
+		if has(gone) {
+			t.Errorf("the shortened lesson gives %q", gone)
 		}
 	}
 	for _, want := range []string{
+		"Тьютор разбирает ошибку 05", "Вопрос ученика 05", "Ответ ученика 05", `"title":"Урок 05"`, `"dir":"lessons/05"`,
+		"Run run-05a: go test -race ./... exited with code 1. Its output:\n[gradus: ",
 		`"content":"[gradus: `, " bytes are left out of this context; read_file reads a file of the workspace as it is now]",
 		// A lesson runs from the call that opened it: the words before it are the lesson before.
-		"Тьютор открывает урок 04",
-		"lesson t", "Their text [gradus: ", `{"path":"lessons/04/file2.go","size":`,
-		"Следующая тема 04", "Тьютор принимает пропуск 03", "Skipped the lesson",
+		"Тьютор открывает урок 06",
+		"lesson t", "Their text [gradus: ", `{"path":"lessons/05/file2.go","size":`,
 	} {
 		if !has(want) {
-			t.Errorf("the shortened lessons have no %q", want)
+			t.Errorf("the shortened lesson has no %q", want)
 		}
 	}
-	// The older two as lines, the legend before the first alone, then the learner's words alone.
+	// The older four as lines, the legend before the first alone, then the learner's words alone.
 	var told []string
 	for _, line := range lines {
 		if strings.Contains(line, ", in short:\n") {
 			told = append(told, line)
 		}
 	}
-	if len(told) != 2 || !strings.Contains(told[0], "The lessons before the last four") || strings.Contains(told[1], "The lessons before") {
+	if len(told) != 4 || !strings.Contains(told[0], "Up to 10 lessons before the previous one") || strings.Contains(told[0], "lessons before these are not given") || strings.Contains(told[1], "Up to 10 lessons") {
 		t.Fatalf("the older lessons are told as %q", told)
 	}
 	if !strings.HasSuffix(told[0], `"node":"L1","title":"Урок 01","dir":"lessons/01","files":["lessons/01/file0.go","lessons/01/file1.go","lessons/01/file2.go"],"verdicts":[{"passed":false,"mark":"executed","at":"2026-09-02 10:31 +00:00"},{"passed":true,"mark":"executed","at":"2026-09-02 10:41 +00:00"}],"closed":"right","changes":[{"add":["L3"],"reason":"`+filler("Следующая тема 01", 200)+`"}]}`) {
 		t.Errorf("the first lesson is told as %q", told[0])
 	}
-	for _, name := range []string{"01", "02"} {
+	for _, name := range []string{"01", "02", "03", "04"} {
 		for _, gone := range []string{"Тьютор разбирает ошибку " + name, "Теория урока " + name, "Вывод " + name, "Решение " + name, "Файл " + name, "lessons/" + name + "/tutor_test.go", "Тьютор принимает ответ " + name} {
 			if has(gone) {
 				t.Errorf("the older lesson %s gives %q", name, gone)
@@ -414,15 +431,161 @@ func TestTheContextOfALongCourseGivesItsLessonsByTiers(t *testing.T) {
 			}
 		}
 	}
-	// The lessons asked for in the opening and in the shortened lessons; those asked for in the older
-	// ones are not given.
-	if n := strings.Count(all, lesson.SayAsked()); n != 4 {
-		t.Errorf("%d lessons asked for are given, not 4", n)
+	// The lessons asked for in the opening and in the shortened lesson; those asked for in the older
+	// ones are not given, nor the skip of one.
+	if n := strings.Count(all, lesson.SayAsked()); n != 2 {
+		t.Errorf("%d lessons asked for are given, not 2", n)
 	}
-	for _, gone := range []string{"Тьютор открывает урок 02", "Тьютор открывает урок 03"} {
+	for _, gone := range []string{"Тьютор открывает урок 02", "Тьютор открывает урок 05", "Тьютор принимает пропуск 03", "Skipped the lesson"} {
 		if has(gone) {
 			t.Errorf("an older lesson gives %q", gone)
 		}
+	}
+	// The memory after the opening, before the first line, and settled: the course has none.
+	memoryAt := slices.IndexFunc(req.Turns, func(turn provider.Turn) bool { return strings.HasPrefix(turn.Text, "The course's memory") })
+	firstLine := slices.IndexFunc(req.Turns, func(turn provider.Turn) bool { return strings.Contains(turn.Text, ", in short:\n") })
+	if memoryAt < 0 || memoryAt+1 != firstLine || memoryAt >= req.Settled || !strings.Contains(req.Turns[memoryAt].Text, "held no note") {
+		t.Errorf("the memory is the turn %d, the first line %d, %d settled", memoryAt, firstLine, req.Settled)
+	}
+	checkPairs(t, req)
+	checkRoles(t, req)
+}
+
+// TestTheContextGivesTenLessonsAsLinesAndNoneBefore: past the ten lessons given as lines before the
+// previous one, a lesson is not given, nor the learner's words in it; the legend counts them. A
+// lesson's line holds the tutor's summary of it, which the previous lesson's start_lesson leaves out
+// and the current lesson's gives whole.
+func TestTheContextGivesTenLessonsAsLinesAndNoneBefore(t *testing.T) {
+	entries := writeShapedCourse(t, 14, false, func(name string) string { return "lessons/" + name }, shape{summary: 300}).entries
+	req := longRequest(t, entries)
+	all := strings.Join(turnLines(req), "\n")
+	var told []string
+	for _, line := range turnLines(req) {
+		if strings.Contains(line, ", in short:\n") {
+			told = append(told, line)
+		}
+	}
+	if len(told) != 10 || !strings.Contains(told[0], "The 2 lessons before these are not given: search_journal finds them") ||
+		!strings.Contains(told[0], `"title":"Урок 03"`) || !strings.Contains(told[9], `"title":"Урок 12"`) {
+		t.Fatalf("the lessons given as lines are %q", told)
+	}
+	for _, gone := range []string{"Вопрос ученика 01", "Ответ ученика 02", `"title":"Урок 01"`, "Изложение урока 01", "Изложение урока 02"} {
+		if strings.Contains(all, gone) {
+			t.Errorf("a lesson not given gives %q", gone)
+		}
+	}
+	// Each line holds its summary; the previous lesson's start_lesson leaves out its own, of the
+	// twelfth, which the twelfth's line holds; the current one's gives that of the previous whole.
+	if !strings.HasSuffix(told[0], `,"summary":"`+filler("Изложение урока 03", 300)+`"}`) {
+		t.Errorf("the line of the third lesson is %q", told[0])
+	}
+	if !strings.Contains(all, `"previous":"[gradus: `) || !strings.Contains(all, "the line of the lesson they summarise holds them]") ||
+		strings.Count(all, "Изложение урока 12") != 1 || !strings.Contains(all, `"previous":"`+filler("Изложение урока 13", 300)+`"`) {
+		t.Error("the summaries of the previous and the current lesson are not given as they should be")
+	}
+	checkPairs(t, req)
+	checkRoles(t, req)
+}
+
+// TestACourseBegunBeforeTheMemoryHasItsLayers: a course with no note and no summary, as one begun
+// before them, gets the layers all the same: the lines with no summary, and in the place of the memory
+// that it holds no note and that the search finds the learner's words not given.
+func TestACourseBegunBeforeTheMemoryHasItsLayers(t *testing.T) {
+	req := longRequest(t, writeLongCourse(t, 14, false))
+	all := strings.Join(turnLines(req), "\n")
+	if strings.Contains(all, `"summary"`) || !strings.Contains(all, "The 2 lessons before these are not given") {
+		t.Error("the lines of a course begun before the summaries are not as entry 43 gives them")
+	}
+	memoryAt := slices.IndexFunc(req.Turns, func(turn provider.Turn) bool { return strings.HasPrefix(turn.Text, "The course's memory") })
+	if memoryAt < 0 || req.Turns[memoryAt].By != provider.Gradus || req.Turns[memoryAt].Text != (&memory.Memory{}).Say() {
+		t.Errorf("the memory of a course begun before it is given as %d", memoryAt)
+	}
+	// The memory stands after the opening: the turn before it is the opening's last.
+	if before := req.Turns[memoryAt-1]; !strings.HasPrefix(before.Text, "Тьютор открывает урок 01") {
+		t.Errorf("the memory follows %+v", before)
+	}
+}
+
+// TestTheMemoryAtTheHeadIsTheOneTheLessonOpenedWith: a note set in the middle of a lesson changes no
+// settled turn; it is seen as its call among the lesson's turns, and at the head once the next lesson
+// opens.
+func TestTheMemoryAtTheHeadIsTheOneTheLessonOpenedWith(t *testing.T) {
+	c := writeShapedCourse(t, 8, true, func(name string) string { return "lessons/" + name }, shape{memory: true})
+	name := func(name string) string { return name }
+	before := longRequest(t, c.entries)
+	c.learner(course.TypeMessage, course.Message{Text: "Я больше не пишу на Python"})
+	c.tool(memory.Name, map[string]string{"key": "ученик", "text": "Перешёл с Python на Go"}, "The note is set.")
+	c.end()
+	after := longRequest(t, c.entries)
+	if after.Settled != before.Settled || engine.System(after, name) != engine.System(before, name) {
+		t.Fatal("a note set in the middle of a lesson changes the settled turns")
+	}
+	if head := strings.Join(turnLines(provider.Request{Turns: after.Turns[:after.Settled]}), "\n"); !strings.Contains(head, `{"key":"заметка-0"`) || strings.Contains(head, "Перешёл с Python") {
+		t.Error("the memory at the head is not the one the lesson opened with")
+	}
+	if tail := strings.Join(turnLines(provider.Request{Turns: after.Turns[after.Settled:]}), "\n"); !strings.Contains(tail, `tool t`) || !strings.Contains(tail, "Перешёл с Python на Go") {
+		t.Error("the note set is not among the current lesson's turns")
+	}
+	// The next lesson opens: the note is at the head.
+	c.learner(lesson.TypeAsked, lesson.Asked{})
+	c.tool(lesson.Name, map[string]string{"node": "L9", "title": "Урок 09", "dir": "lessons/09", "theory": "Т", "task": "З"}, "The lesson is open.")
+	c.end()
+	next := longRequest(t, c.entries)
+	if head := strings.Join(turnLines(provider.Request{Turns: next.Turns[:next.Settled]}), "\n"); !strings.Contains(head, `{"key":"ученик","text":"Перешёл с Python на Go"`) {
+		t.Error("the note is not at the head once the next lesson opens")
+	}
+}
+
+// TestADraftConfirmedLaterChangesNoSettledTurn: a draft of the goal made in a lesson given as a line,
+// confirmed in the current lesson, is given by its confirmation, and the settled turns stay as they
+// were; once another lesson opens, it is given in its place.
+func TestADraftConfirmedLaterChangesNoSettledTurn(t *testing.T) {
+	c := writeShapedCourse(t, 6, true, func(name string) string { return "lessons/" + name }, shape{draft: 2})
+	name := func(name string) string { return name }
+	before := longRequest(t, c.entries)
+	if strings.Contains(strings.Join(turnLines(before), "\n"), "Новая цель 02") {
+		t.Fatal("a draft not confirmed is given in a lesson given as a line")
+	}
+	c.learner(widget.TypeConfirmed, widget.Confirmed{Tool: c.drafted})
+	c.end()
+	after := longRequest(t, c.entries)
+	if after.Settled != before.Settled || engine.System(after, name) != engine.System(before, name) {
+		t.Fatal("a draft of an older lesson confirmed in the current one changes the settled turns")
+	}
+	confirming := after.Turns[len(after.Turns)-2]
+	if confirming.By != provider.Learner || !strings.HasPrefix(confirming.Text, widget.SayConfirmed(c.drafted, nil)+" The draft, whose call is not given here, was:\n") ||
+		!strings.Contains(confirming.Text, `"subject":"Новая цель 02"`) {
+		t.Errorf("the confirmation is given as %+v", confirming)
+	}
+	if strings.Count(strings.Join(turnLines(after), "\n"), "Новая цель 02") != 1 {
+		t.Error("the draft is given more than once")
+	}
+	// Another lesson opens: the draft, confirmed now, is given in its place, and the confirmation is
+	// the previous lesson's, its draft given.
+	c.learner(lesson.TypeAsked, lesson.Asked{})
+	c.tool(lesson.Name, map[string]string{"node": "L7", "title": "Урок 07", "dir": "lessons/07", "theory": "Т", "task": "З"}, "The lesson is open.")
+	c.end()
+	next := strings.Join(turnLines(longRequest(t, c.entries)), "\n")
+	if !strings.Contains(next, `draft_goal {"finish"`) || strings.Contains(next, "The draft, whose call is not given here") {
+		t.Error("the draft confirmed is not given in its place once another lesson opens")
+	}
+}
+
+// TestTheGoalConfirmedInALessonNotGivenFollowsTheOpening: the goal confirmed last before the current
+// lesson, in a lesson the context does not give, is given after the opening with its draft, before
+// the memory; a draft of the opening confirmed there is given once.
+func TestTheGoalConfirmedInALessonNotGivenFollowsTheOpening(t *testing.T) {
+	c := writeShapedCourse(t, 14, false, func(name string) string { return "lessons/" + name }, shape{draft: 1, confirm: true})
+	req := longRequest(t, c.entries)
+	at := func(what string) int {
+		return slices.IndexFunc(turnLines(req), func(line string) bool { return strings.Contains(line, what) })
+	}
+	draft, confirmed, memoryAt, firstLine := at("Новая цель 01"), at(widget.SayConfirmed(c.drafted, nil)), at("The course's memory"), at(", in short:\n")
+	if draft < 0 || draft > confirmed || confirmed > memoryAt || memoryAt > firstLine || memoryAt >= req.Settled {
+		t.Errorf("the draft is the turn %d, its confirmation %d, the memory %d, the first line %d", draft, confirmed, memoryAt, firstLine)
+	}
+	if req.Turns[draft+1].Result == nil || strings.Contains(req.Turns[confirmed].Text, "is not given here") || strings.Contains(strings.Join(turnLines(req), "\n"), "Новая цель подтверждена") {
+		t.Error("the goal after the opening is not its draft, its result and its confirmation alone")
 	}
 	checkPairs(t, req)
 	checkRoles(t, req)
@@ -485,7 +648,7 @@ func TestAnOlderLessonNamesItsFolderAndFiles(t *testing.T) {
 			told = append(told, line)
 		}
 	}
-	if len(told) != 2 {
+	if len(told) != 4 {
 		t.Fatalf("the older lessons are told as %q", told)
 	}
 	files, _ := json.Marshal([]string{long(0), long(1), long(2)})
@@ -579,7 +742,7 @@ func TestTheContextOfALongCourseKeepsTheOpenLessonWholeAndTheGoalConfirmed(t *te
 	}
 	req := longRequest(t, c.entries)
 	all := strings.Join(turnLines(req), "\n")
-	for _, want := range []string{"Конкурентность в Go, глубже", widget.SayConfirmed(draft), "Хочу сменить цель", "Теория урока 08", "Файл 08"} {
+	for _, want := range []string{"Конкурентность в Go, глубже", widget.SayConfirmed(draft, nil), "Хочу сменить цель", "Теория урока 08", "Файл 08"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the context has no %q", want)
 		}
@@ -640,6 +803,10 @@ func TestShortResultKeepsWhatFailed(t *testing.T) {
 	if got := shortResult(widget.Text, nil, other); got != other {
 		t.Errorf("the result of another tool is %+v", got)
 	}
+	// The search's result is found again by it.
+	if got := shortResult(SearchName, nil, &provider.ToolResult{ID: "t1", Text: "найдено"}); got.Text != leftOutText(14) {
+		t.Errorf("the result of the search is %+v", got)
+	}
 	for input, want := range map[string]string{`"no object"`: `"no object"`, `{"path":"a","content":7}`: `"content":7`} {
 		if got := string(shortInput(workspace.WriteName, json.RawMessage(input))); !strings.Contains(got, want) {
 			t.Errorf("shortInput(%s) = %s", input, got)
@@ -672,16 +839,16 @@ func TestTheContextCutsTheLessonsInTheOrderOfTheirCalls(t *testing.T) {
 	req := longRequest(t, c.entries)
 	all := strings.Join(turnLines(req), "\n")
 	// The lessons are 1 to 5, 06 and 07, in the order of their calls: 07 the last and the open one,
-	// whole, 06 replaced by it; 4, 5 and 06 the three before 07; 1 to 3 lines.
-	if n := strings.Count(all, ", in short:\n"); n != 3 {
-		t.Errorf("%d older lessons are told as lines, not 3", n)
+	// whole, 06 replaced by it; 06 the one before 07, shortened; 1 to 5 lines.
+	if n := strings.Count(all, ", in short:\n"); n != 5 {
+		t.Errorf("%d older lessons are told as lines, not 5", n)
 	}
-	for _, want := range []string{"Теория урока 07", "Тьютор разбирает ошибку 04"} {
+	for _, want := range []string{"Теория урока 07", `"title":"Урок 06"`} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the context has no %q", want)
 		}
 	}
-	for _, gone := range []string{"Теория урока 06", "Теория урока 04", "Тьютор разбирает ошибку 03"} {
+	for _, gone := range []string{"Теория урока 06", "Теория урока 04", "Тьютор разбирает ошибку 05"} {
 		if strings.Contains(all, gone) {
 			t.Errorf("the context gives %q", gone)
 		}
@@ -755,5 +922,32 @@ func TestAnOlderVerdictOnATaskNamesIt(t *testing.T) {
 	on.Task = 0
 	if got, want := string(toldOn(on)), string(on.Told()); got != want {
 		t.Errorf("a verdict on the lesson whole is told as %s, want %s", got, want)
+	}
+}
+
+// TestAnEntryOfALessonNotGivenIsReadAllTheSame: an entry gradus cannot read fails the call, in a
+// lesson the context does not give too.
+func TestAnEntryOfALessonNotGivenIsReadAllTheSame(t *testing.T) {
+	entries := writeLongCourse(t, 14, false)
+	i := slices.IndexFunc(entries, func(e journal.Entry) bool { return e.Type == lesson.TypeChecked })
+	entries[i].Type = "lesson.unknown"
+	if _, err := request("/course", toolset.Execution{}, kittest.Kits(t), entries, teacher.Prompt, time.Now()); err == nil || !strings.Contains(err.Error(), "which gradus does not know") {
+		t.Errorf("an entry of an unknown type in the first lesson gives %v", err)
+	}
+}
+
+// TestANoteSetWithTheLessonsOpeningIsInItsMemory: a note set in the call that opens a lesson, before
+// start_lesson, is in that lesson's memory, though its result comes after start_lesson's call.
+func TestANoteSetWithTheLessonsOpeningIsInItsMemory(t *testing.T) {
+	c := writeShapedCourse(t, 3, false, func(name string) string { return "lessons/" + name }, shape{})
+	c.learner(lesson.TypeAsked, lesson.Asked{})
+	note := c.add(journal.Model, widget.TypeTool, widget.ToolCall{Call: c.call, Name: memory.Name, Input: json.RawMessage(`{"key":"ученик","text":"Любит тесты"}`)})
+	opened := c.add(journal.Model, widget.TypeTool, widget.ToolCall{Call: c.call, Name: lesson.Name, Input: json.RawMessage(`{"node":"L4","title":"Урок 04","dir":"lessons/04","theory":"Т","task":"З"}`)})
+	c.add(journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: note, Text: "The note is set."})
+	c.add(journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: opened, Text: "The lesson is open."})
+	c.end()
+	req := longRequest(t, c.entries)
+	if head := strings.Join(turnLines(provider.Request{Turns: req.Turns[:req.Settled]}), "\n"); !strings.Contains(head, `{"key":"ученик","text":"Любит тесты"`) {
+		t.Error("a note set with the lesson's opening is not in its memory")
 	}
 }

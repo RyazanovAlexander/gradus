@@ -7,6 +7,9 @@
 //     of the literals true, false, null and a number;
 //   - an attribute on<Event>="{{ handler }}": the handler is called on that event;
 //   - <sc-if value="{{ path }}">: its content is drawn while the value is truthy;
+//   - <sc-for each="{{ path }}" as="name">: its content is drawn once for each item of the list, in
+//     order, the holes in it reading the item by the name, as the board of the kits draws a tile for
+//     each kit of the repository (DECISIONS.md, entries 23 and 41);
 //   - <helmet>: its content goes into the head;
 //   - the class Component of the script marked data-dc-script, with state, setState and
 //     renderVals.
@@ -123,8 +126,9 @@
         }
     }
 
-    // What to draw for a node of the template: a text, an element, or the content of an sc-if.
-    // null for what is not drawn: a comment and a helmet, whose content mount moves to the head.
+    // What to draw for a node of the template: a text, an element, the content of an sc-if, or
+    // the content of an sc-for, planned anew for each item. null for what is not drawn: a comment
+    // and a helmet, whose content mount moves to the head.
     function plan(tpl) {
         if (tpl.nodeType === 3) {
             return { kind: 'text', tpl, parts: parse(tpl.data), node: null };
@@ -142,6 +146,19 @@
                 throw new Error('<sc-if> needs value="{{ path }}"');
             }
             return { kind: 'if', path: value[0].path, children: plans(tpl) };
+        }
+        if (tag === 'sc-for') {
+            const each = parse(tpl.getAttribute('each') || '');
+            if (!each || each.length !== 1 || typeof each[0] === 'string') {
+                throw new Error('<sc-for> needs each="{{ path }}"');
+            }
+            const as = tpl.getAttribute('as') || '';
+            if (!/^[A-Za-z_$][\w$]*$/.test(as)) {
+                throw new Error('<sc-for> needs as="name", the name its content reads an item by');
+            }
+            // Planned once here, so that what the runtime does not know fails at once, with no item.
+            plans(tpl);
+            return { kind: 'for', path: each[0].path, as, tpl, items: [] };
         }
         if (/^(sc|dc)-/.test(tag) || tag === 'x-import') {
             throw new Error('<' + tag + '> is not a tag this runtime draws');
@@ -179,6 +196,10 @@
     // are made anew, as the canvas's runtime makes them, and a field in them is empty again.
     function forget(children) {
         for (const child of children) {
+            if (child.kind === 'for') {
+                child.items = [];
+                continue;
+            }
             if (child.kind !== 'if') {
                 child.node = null;
             }
@@ -188,16 +209,39 @@
         }
     }
 
-    // The children to draw now, in the template's order: an sc-if gives its own when its value is
-    // truthy, and none otherwise.
+    // The list an sc-for draws: its value, or none for null and undefined. Anything else is an error.
+    function listOf(child, vals) {
+        const value = lookup(vals, child.path);
+        if (value === null || value === undefined) {
+            return [];
+        }
+        if (!Array.isArray(value)) {
+            throw new Error('<sc-for each="{{ ' + child.path + ' }}"> is given what is not a list');
+        }
+        return value;
+    }
+
+    // The children to draw now, in the template's order, each with the values its holes read: an
+    // sc-if gives its own when its value is truthy, and none otherwise; an sc-for gives its own for
+    // each item, the item by its name among the values, each item's drawn by nodes of its own, kept
+    // while the item is at its place.
     function present(children, vals, out) {
         for (const child of children) {
-            if (child.kind !== 'if') {
-                out.push(child);
-            } else if (lookup(vals, child.path)) {
-                present(child.children, vals, out);
+            if (child.kind === 'if') {
+                if (lookup(vals, child.path)) {
+                    present(child.children, vals, out);
+                } else {
+                    forget(child.children);
+                }
+            } else if (child.kind === 'for') {
+                const list = listOf(child, vals);
+                child.items.length = Math.min(child.items.length, list.length);
+                list.forEach((item, i) => {
+                    child.items[i] = child.items[i] || plans(child.tpl);
+                    present(child.items[i], Object.assign({}, vals, { [child.as]: item }), out);
+                });
             } else {
-                forget(child.children);
+                out.push({ one: child, vals });
             }
         }
         return out;
@@ -228,13 +272,15 @@
         }
     }
 
-    // The page's node of a planned node, made at the first call and updated at each.
-    function realize(one, ctx) {
+    // The page's node of a planned node, made at the first call and updated at each, its holes read
+    // in vals.
+    function realize(one, vals, ctx) {
+        one.vals = vals;
         if (one.kind === 'text') {
             if (!one.node) {
                 one.node = ctx.doc.createTextNode('');
             }
-            const value = one.parts ? evaluate(one.parts, ctx.vals) : one.tpl.data;
+            const value = one.parts ? evaluate(one.parts, vals) : one.tpl.data;
             const text = value === null || value === undefined ? '' : String(value);
             if (one.node.data !== text) {
                 one.node.data = text;
@@ -247,7 +293,7 @@
                 one.node.removeAttribute(attr.name);
                 if (attr.event) {
                     one.node.addEventListener(attr.event, (event) => {
-                        const handler = lookup(ctx.vals, attr.path);
+                        const handler = lookup(one.vals, attr.path);
                         if (typeof handler === 'function') {
                             handler(event);
                         }
@@ -255,10 +301,10 @@
                 }
             }
         }
-        sync(one.node, one.children, ctx);
+        sync(one.node, one.children, vals, ctx);
         for (const attr of one.dynamic) {
             if (!attr.event) {
-                setAttribute(one.node, attr.name, evaluate(attr.parts, ctx.vals));
+                setAttribute(one.node, attr.name, evaluate(attr.parts, vals));
             }
         }
         return one.node;
@@ -270,10 +316,10 @@
     //
     // The children on the page and the children to draw are both in the template's order, so
     // whatever stands before a node that stays is not to be drawn any more.
-    function sync(parent, children, ctx) {
+    function sync(parent, children, vals, ctx) {
         let current = parent.firstChild;
-        for (const child of present(children, ctx.vals, [])) {
-            const node = realize(child, ctx);
+        for (const child of present(children, vals, [])) {
+            const node = realize(child.one, child.vals, ctx);
             if (node.parentNode !== parent) {
                 parent.insertBefore(node, current);
                 continue;
@@ -336,7 +382,7 @@
         host.parentNode.insertBefore(rootNode, host);
         host.parentNode.removeChild(host);
 
-        const ctx = { doc, vals: {} };
+        const ctx = { doc };
         let drawing = false;
         let again = false;
         // A handler may change the state while the page is being drawn: an element that leaves
@@ -350,8 +396,7 @@
             try {
                 do {
                     again = false;
-                    ctx.vals = logic.renderVals() || {};
-                    sync(rootNode, tree, ctx);
+                    sync(rootNode, tree, logic.renderVals() || {}, ctx);
                 } while (again);
             } finally {
                 drawing = false;

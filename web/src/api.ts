@@ -114,39 +114,67 @@ function isListed(value: unknown): value is ListedCourse {
     );
 }
 
-/** A kit built into gradus as its tile gives it (DECISIONS.md, entry 36): its id, its name and what it is for. */
-export type KitTile = { id: string; name: string; purpose: string };
+/** A category of kits (DECISIONS.md, entry 41): its key, the same in every kit that names it, and its name. */
+export type KitCategory = { id: string; name: string };
+
+/**
+ * A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name —
+ * the text of its picture —, what it is for, and its categories, one or more, in the kit's order.
+ */
+export type KitTile = { id: string; name: string; purpose: string; categories: KitCategory[] };
 
 /** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
 
 /**
- * The layers of the diagram of a kit's environment a step of its image lies on (DECISIONS.md, entry
- * 36), from the bottom: the system, the subject's toolchain, the tools of its language, the IDE.
+ * The description of a kit's environment, the kit's own (DECISIONS.md, entry 41): Markdown, whose
+ * text the page draws as the chat draws the tutor's words, or HTML, a document of the kit's that the
+ * page frames from kitEnvironment.
  */
-export const kitLayers = ['system', 'toolchain', 'tools', 'ide'] as const;
-
-export type KitLayer = (typeof kitLayers)[number];
-
-/** A step of a kit's image: its name, the version among it, and the layer it lies on. */
-export type KitStep = { name: string; layer: KitLayer };
+export type KitEnvironment = { form: 'markdown'; text: string } | { form: 'html' };
 
 /**
- * A kit as its page shows it (DECISIONS.md, entry 36): its tile, its description, the steps of its
- * image in order, the commands the tutor may run and their limit of time, in seconds.
+ * An example of a course on a kit (DECISIONS.md, entry 41): its title, its level, in the kit's own
+ * words, the request a course may start from and its topics, in the language of the interface.
+ */
+export type KitExample = { title: string; level: string; request: string; topics: string[] };
+
+/**
+ * A kit as its page shows it (DECISIONS.md, entries 36 and 41): its tile, its description, the
+ * description of its environment, null for a kit with none, its examples of courses, the commands
+ * the tutor may run and their limit of time, in seconds, and the names of gradus's short list that
+ * widen the boundary of its container, none for most.
  */
 export type Kit = KitTile & {
     description: string;
-    steps: KitStep[];
+    environment: KitEnvironment | null;
+    examples: KitExample[];
     commands: KitCommand[];
     limitSeconds: number;
+    widen: Widening[];
 };
+
+/**
+ * A name of gradus's short list by which a kit widens the boundary of its container (DECISIONS.md,
+ * entry 44): namespaces, networks of the learner's own inside it; tun, TUN and TAP devices in them;
+ * aslr, the randomization of a program's addresses turned off by the program itself; perf, the
+ * hardware's counters of the container's own processes. The interface says each in gradus's own
+ * words.
+ */
+export type Widening = 'namespaces' | 'tun' | 'aslr' | 'perf';
+
+function isWidening(value: unknown): value is Widening {
+    return value === 'namespaces' || value === 'tun' || value === 'aslr' || value === 'perf';
+}
 
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
 
 /** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
 export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
+
+/** The address of the description of the kit's environment in HTML, in the language of the interface. */
+export const kitEnvironment = (id: string) => `/kits/${encodeURIComponent(id)}/environment`;
 
 /** Reads the kits built into gradus, in the order the server gives them. */
 export async function listKits(): Promise<KitTile[]> {
@@ -177,31 +205,62 @@ function isKitTile(value: unknown): value is KitTile {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { id, name, purpose } = value as Record<string, unknown>;
-    return typeof id === 'string' && typeof name === 'string' && typeof purpose === 'string';
+    const { id, name, purpose, categories } = value as Record<string, unknown>;
+    return (
+        typeof id === 'string' &&
+        typeof name === 'string' &&
+        typeof purpose === 'string' &&
+        Array.isArray(categories) &&
+        categories.every(isKitCategory)
+    );
+}
+
+function isKitCategory(value: unknown): value is KitCategory {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, name } = value as Record<string, unknown>;
+    return typeof id === 'string' && typeof name === 'string';
 }
 
 function isKit(value: unknown): value is Kit {
     if (!isKitTile(value)) {
         return false;
     }
-    const { description, steps, commands, limitSeconds } = value as Record<string, unknown>;
+    const { description, environment, examples, commands, limitSeconds, widen } = value as Record<string, unknown>;
     return (
         typeof description === 'string' &&
-        Array.isArray(steps) &&
-        steps.every(isKitStep) &&
+        (environment === null || isKitEnvironment(environment)) &&
+        Array.isArray(examples) &&
+        examples.every(isKitExample) &&
         Array.isArray(commands) &&
         commands.every(isKitCommand) &&
-        typeof limitSeconds === 'number'
+        typeof limitSeconds === 'number' &&
+        Array.isArray(widen) &&
+        widen.every(isWidening)
     );
 }
 
-function isKitStep(value: unknown): value is KitStep {
+function isKitExample(value: unknown): value is KitExample {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { name, layer } = value as Record<string, unknown>;
-    return typeof name === 'string' && kitLayers.some((known) => known === layer);
+    const { title, level, request, topics } = value as Record<string, unknown>;
+    return (
+        typeof title === 'string' &&
+        typeof level === 'string' &&
+        typeof request === 'string' &&
+        Array.isArray(topics) &&
+        topics.every((topic) => typeof topic === 'string')
+    );
+}
+
+function isKitEnvironment(value: unknown): value is KitEnvironment {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { form, text } = value as Record<string, unknown>;
+    return (form === 'markdown' && typeof text === 'string') || form === 'html';
 }
 
 function isKitCommand(value: unknown): value is KitCommand {
@@ -241,7 +300,8 @@ export type RouteNode = {
  * node, the line that names its task, its folder in the workspace, its theory and task, the steps
  * of its task if it has them — its tasks, given one at a time (entry 40) —, the whole path of its
  * folder on the learner's machine, a mark for each task, done by a verdict and skipped, its current
- * task by its number from 1, and its pages, in their order.
+ * task by its number from 1, its pages, in their order, and the tokens it took so far (entry 42), none
+ * from a server that gives none.
  */
 export type OpenLesson = {
     seq: number;
@@ -256,6 +316,25 @@ export type OpenLesson = {
     skipped?: boolean[];
     step?: number;
     pages?: LessonPage[];
+    tokens?: LessonTokens;
+};
+
+/** The calls of a kind a lesson took whose tokens the provider reported, and their tokens added up. */
+export type TokensPart = { calls: number; tokens: number };
+
+/**
+ * The tokens the open lesson took (DECISIONS.md, entry 42): the call that opened it, the calls of its
+ * chat, of its checks and of its skips; the tokens read from the cache, which none of them counts;
+ * those of the latest call counted; and how many calls ended with no tokens reported.
+ */
+export type LessonTokens = {
+    opening: TokensPart;
+    chat: TokensPart;
+    checks: TokensPart;
+    skips: TokensPart;
+    cache_read: number;
+    last: number;
+    unknown: number;
 };
 
 /**
@@ -391,7 +470,11 @@ function isLesson(value: unknown): value is OpenLesson {
  * the container's — starting, running or crashed —, with the address of its iframe; and the name of
  * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
  * when it began and the last lines of its output; one that failed, and a container that crashed,
- * the code docker or the container exited with and what failed.
+ * the code docker or the container exited with and what failed. The course's kit, whose image it
+ * is (entry 41), absent for a course whose goal names none, whose state is no-kit; the kind of the
+ * kit's web interface — code-server, another, absent for none —; and, while the image is not built,
+ * what its build fetches from which hosts, the kit's facts of its build and the names that widen the
+ * boundary of its container (entry 44), each absent where the kit gives none.
  */
 export type IDEState = {
     state: string;
@@ -402,13 +485,44 @@ export type IDEState = {
     exitCode?: number;
     error?: string;
     address?: string;
+    kit?: string;
+    interface?: 'code-server' | 'web';
+    hosts?: BuildHosts[];
+    build?: BuildFacts;
+    widen?: Widening[];
 };
+
+/**
+ * What the build of a kit's image fetches and from which hosts (DECISIONS.md, entries 35 and 41), in the
+ * words of the interface: the course's IDE gives them while its kit's image is not built.
+ */
+export type BuildHosts = { what: string; hosts: string[] };
+
+/**
+ * The kit's facts of the build of its image (DECISIONS.md, entry 41), in the words of the interface:
+ * what the environment holds, how long the build takes, how much it downloads and takes on the disk.
+ */
+export type BuildFacts = { contents?: string; time?: string; download?: string; disk?: string };
 
 function isIDEState(value: unknown): value is IDEState {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { state, image, step, startedAt, output, exitCode, error, address } = value as Record<string, unknown>;
+    const {
+        state,
+        image,
+        step,
+        startedAt,
+        output,
+        exitCode,
+        error,
+        address,
+        kit,
+        interface: iface,
+        hosts,
+        build,
+        widen,
+    } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
         (image === undefined || typeof image === 'string') &&
@@ -417,8 +531,29 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
-        (address === undefined || typeof address === 'string')
+        (address === undefined || typeof address === 'string') &&
+        (kit === undefined || typeof kit === 'string') &&
+        (iface === undefined || iface === 'code-server' || iface === 'web') &&
+        (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
+        (build === undefined || isBuildFacts(build)) &&
+        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening)))
     );
+}
+
+function isBuildFacts(value: unknown): value is BuildFacts {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { contents, time, download, disk } = value as Record<string, unknown>;
+    return [contents, time, download, disk].every((fact) => fact === undefined || typeof fact === 'string');
+}
+
+function isBuildHosts(value: unknown): value is BuildHosts {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { what, hosts } = value as Record<string, unknown>;
+    return typeof what === 'string' && isStrings(hosts);
 }
 
 function isStep(value: unknown): value is IDEState['step'] {
@@ -446,20 +581,20 @@ export async function startIDE(id: string): Promise<Started> {
 }
 
 /**
- * Builds the image of the courses' containers — the learner's action, from the lesson's page —, or
- * builds it again after a build that failed.
+ * Builds the image of the kit's containers (DECISIONS.md, entry 41) — the learner's action, from the
+ * lesson's page of a course of the kit —, or builds it again after a build that failed.
  */
-export async function buildEnvironment(): Promise<Started> {
-    return started(await postEmpty('/api/environment/build'));
+export async function buildEnvironment(kit: string): Promise<Started> {
+    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/build`));
 }
 
 /**
- * Reads the state of the image of the courses' containers (DECISIONS.md, entry 35) — Docker missing
- * or refusing, the image not built, building, built or failed —, as the page of a kit shows it
- * (entry 36).
+ * Reads the state of the image of the kit's containers (DECISIONS.md, entries 35 and 41) — Docker
+ * missing or refusing, the image not built, building, built or failed —, as the page of the kit
+ * shows it (entry 36).
  */
-export async function getEnvironment(): Promise<IDEState> {
-    const response = await fetch('/api/environment');
+export async function getEnvironment(kit: string): Promise<IDEState> {
+    const response = await fetch(`/api/environment/${encodeURIComponent(kit)}`);
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isIDEState(body)) {
         return body;

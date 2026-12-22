@@ -5,10 +5,14 @@
 //   /<Name>.dc.html   a screen, as the file is
 //   /canvas.json      the canvas's index
 //   /support.js       gradus's own runtime, runtime.js, which every screen names in its head
+//   /kits.js          the kits of the repository, kits/, as DC_KITS, which the board of the kits names
+//                     in its head and draws a tile of each of (DECISIONS.md, entries 23 and 41)
 //
 // It listens on 127.0.0.1 alone, answers only a request addressed to this machine by its name,
-// takes no package and serves these files and nothing else.
+// takes no package and serves these files and nothing else. The kits it reads by Go: the program
+// tools/mockup/kits prints them as gradus reads them, so that the board and gradus share one reader.
 
+import { execFile } from 'node:child_process';
 import http from 'node:http';
 import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -20,6 +24,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const MOCKUP = path.resolve(HERE, '../../draft/mockup');
 export const RUNTIME = path.join(HERE, 'runtime.js');
+const REPOSITORY = path.resolve(HERE, '../..');
 export const PORT = 8157;
 
 const HTML = 'text/html; charset=utf-8';
@@ -85,8 +90,41 @@ ${items}
 `;
 }
 
+// The kits of the repository as JSON, a list of { id, name, purpose: { en, ru }, categories: [{ id,
+// name: { en, ru } }], picture }, by Go:
+// read anew at each request, since the files change while the mockup is worked on; requests that
+// come while it is read share the one reading.
+let reading = null;
+export function readKits() {
+    reading ??= readKitsByGo().finally(() => {
+        reading = null;
+    });
+    return reading;
+}
+
+function readKitsByGo() {
+    return new Promise((resolve, reject) => {
+        execFile('go', ['run', './tools/mockup/kits'], { cwd: REPOSITORY, maxBuffer: 16 << 20 }, (error, stdout, stderr) => {
+            if (error) {
+                reject(new Error(`the kits could not be read: ${stderr.trim() || error.message}`));
+            } else {
+                resolve(stdout);
+            }
+        });
+    });
+}
+
+// The script that gives the board the kits: the list, checked to be one, as the value of DC_KITS.
+async function kitsScript(kits) {
+    const list = JSON.parse(await kits());
+    if (!Array.isArray(list)) {
+        throw new Error('the kits are not a list');
+    }
+    return `globalThis.DC_KITS = ${JSON.stringify(list)};\n`;
+}
+
 // The answer to a request for a path: { status, type, body }.
-export async function respond(url, { dir = MOCKUP, runtime = RUNTIME } = {}) {
+export async function respond(url, { dir = MOCKUP, runtime = RUNTIME, kits = readKits } = {}) {
     let pathname;
     try {
         // The path is put after an origin, not resolved against one: "//name" stays a path and
@@ -100,6 +138,9 @@ export async function respond(url, { dir = MOCKUP, runtime = RUNTIME } = {}) {
     }
     if (pathname === '/support.js') {
         return { status: 200, type: SCRIPT, body: await fs.readFile(runtime) };
+    }
+    if (pathname === '/kits.js') {
+        return { status: 200, type: SCRIPT, body: await kitsScript(kits) };
     }
     const name = pathname.slice(1);
     if (name !== 'canvas.json' && !SCREEN.test(name)) {

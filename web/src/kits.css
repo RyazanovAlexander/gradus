@@ -73,6 +73,62 @@
     color: var(--text-secondary);
 }
 
+/*
+ * The filter of the kits by their categories: all of them, then a button for each category, each
+ * with the number of its kits; the one shown is filled with the colour of the text.
+ */
+.kits-filter {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.kits-filter-button {
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.kits-filter-button:hover {
+    background: var(--hover);
+}
+
+.kits-filter-button[aria-pressed="true"] {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--page);
+}
+
+.kits-filter-button:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.kits-filter-count {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.kits-filter-button[aria-pressed="true"] .kits-filter-count {
+    color: inherit;
+    opacity: 0.7;
+}
+
 .kits-grid {
     margin: 0;
     padding: 0;
@@ -98,7 +154,7 @@
     text-decoration: none;
 }
 
-/* The kit's picture, over its name, at its own size and in the middle. */
+/* The kit's picture, over what it is for, at its own size and in the middle. */
 .kits-tile-art {
     height: 150px;
     display: flex;
@@ -120,7 +176,23 @@
     gap: 8px;
 }
 
-.kits-tile-name,
+/* The kit's categories over what it is for, each a mark of one colour, whatever the category. */
+.kits-tile-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kits-tile-category {
+    padding: 1px 8px;
+    border: 1px solid var(--outline);
+    border-radius: 10px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
 .kit-card-title {
     margin: 0;
     font-size: 20px;
@@ -174,7 +246,15 @@
     margin: 0;
 }
 
-/* The state of the image, by the name of Docker. */
+/* The heading of a card, and the state of the image to the right of it. */
+.kit-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+
+/* The state of the image, by the heading of the environment. */
 .kit-chip {
     display: inline-flex;
     align-items: center;
@@ -195,168 +275,15 @@
     stroke-linejoin: round;
 }
 
-/* The diagram of the environment: the browser over the frames, the layers in the container. */
-.kit-diagram {
-    display: flex;
-    flex-direction: column;
-}
-
-.kit-browser {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding-bottom: 6px;
-}
-
-.kit-browser > .icon {
-    stroke: var(--outline);
-}
-
-.kit-actor {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 18px;
-    border: 1px solid var(--border);
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.kit-frame {
-    min-width: 0;
-    padding: 10px 12px 12px;
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.kit-machine {
-    border: 1px dashed var(--outline);
-}
-
-.kit-docker {
-    background: var(--field);
-    border: 1px solid var(--border);
-}
-
-.kit-container {
-    border: 1.5px solid var(--accent);
-    background: rgba(242, 184, 102, 0.03);
-}
-
-.kit-frame-head {
-    min-height: 28px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
-}
-
-.kit-frame-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-}
-
-/* What bounds the container: no network, a root read only, no rights of root. */
-.kit-guard {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--text-secondary);
-}
-
-.icon.kit-accent {
-    stroke: var(--accent-text);
-}
-
-.icon.kit-blue {
-    stroke: #00add8;
-}
-
-.kit-layers,
-.kit-blocks {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-}
-
-.kit-layers {
-    flex-direction: column;
-    gap: 8px;
-}
-
-/* A layer: its name on the left, its steps as blocks; each layer in a colour of its own. */
-.kit-layer {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-}
-
-.kit-layer-ide {
-    background: var(--layer-ide);
-}
-
-.kit-layer-tools {
-    background: var(--layer-tools);
-}
-
-.kit-layer-toolchain {
-    background: var(--layer-toolchain);
-}
-
-.kit-layer-system {
-    background: var(--layer-system);
-}
-
-.kit-layer-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 600;
-}
-
-.kit-blocks {
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.kit-block {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: var(--layer-block);
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.kit-dim {
-    color: var(--text-secondary);
-}
-
-.kit-frame-foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-/* On a narrow screen a layer's blocks go under its name. */
-@media (max-width: 640px) {
-    .kit-layer {
-        grid-template-columns: minmax(0, 1fr);
-    }
+/*
+ * The kit's own description of its environment (DECISIONS.md, entry 41): Markdown drawn as the chat
+ * draws the tutor's words, or a document of the kit's in a frame as wide as the card and as tall as
+ * the document, with no edge and no ground of its own.
+ */
+.kit-environment-frame {
+    display: block;
+    width: 100%;
+    border: 0;
 }
 
 /* What the tutor may run, as a terminal prints it; the block scrolls sideways within itself. */
@@ -422,4 +349,98 @@
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 13px;
     color: var(--text);
+}
+
+/*
+ * The examples of courses on the kit (DECISIONS.md, entry 41): a card for each, three in a row on a
+ * wide page, one on a narrow one, each its level, its title, its request, its topics and the action
+ * that opens the start screen with the request.
+ */
+.kit-examples {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.kit-example {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--page);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+/* The level, the kit's own words, in the colour of what the tutor added. */
+.kit-example-level {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--added-ground);
+    color: var(--added);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.kit-example-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+}
+
+/* The request takes the room left, so that the actions of a row stand on one line. */
+.kit-card .kit-example-request {
+    flex-grow: 1;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-example-topics {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kit-example-topics li {
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.kit-example-start {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.kit-example-start:hover {
+    background: var(--accent-hover);
+}
+
+.kit-example-start:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
 }

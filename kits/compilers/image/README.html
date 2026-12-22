@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The environment of the compilers kit</title>
+<style>
+/*
+ * The environment of the compilers kit, the kit’s own description of it
+ * (DECISIONS.md, entry 41): the browser over the frames of this machine, Docker and the course's
+ * container, the image's layers in the container, each with the steps of the kit's Dockerfile on
+ * it, and what is mounted. gradus shows it in a frame of its own, with no script, and gives it the
+ * theme of the interface, as data-theme on its root, and the interface's colours as variables:
+ * --text, --border and the rest.
+ * The colours of the layers are the kit's own, in each theme.
+ */
+:root {
+    --layer-ide: #262c37;
+    --layer-backend: #3a2430;
+    --layer-tools: #2e2a2c;
+    --layer-toolchain: #33222b;
+    --layer-system: #2a2f3a;
+    --layer-block: rgba(255, 255, 255, 0.06);
+    --compilers: #d9467a;
+}
+:root[data-theme="light"] {
+    --layer-ide: #e8ebf0;
+    --layer-backend: #f6dde7;
+    --layer-tools: #ece6e9;
+    --layer-toolchain: #efd5e0;
+    --layer-system: #e6e9ef;
+    --layer-block: rgba(255, 255, 255, 0.7);
+}
+html,
+body {
+    margin: 0;
+}
+body {
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 22px;
+}
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.icon,
+.logo {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.icon.accent {
+    stroke: var(--accent-text);
+}
+.icon.compilers {
+    stroke: var(--compilers);
+}
+.icon.arrow {
+    stroke: var(--outline);
+}
+.logo {
+    stroke: var(--accent-text);
+    stroke-width: 2.5;
+}
+.diagram {
+    display: flex;
+    flex-direction: column;
+}
+.browser {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-bottom: 6px;
+}
+.actor {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    line-height: 20px;
+}
+.frame {
+    min-width: 0;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.machine {
+    border: 1px dashed var(--outline);
+}
+.docker {
+    background: var(--field);
+    border: 1px solid var(--border);
+}
+.container {
+    border: 1.5px solid var(--accent);
+    background: rgba(242, 184, 102, 0.03);
+}
+.frame-head {
+    min-height: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+.frame-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.guard {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+.layers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.layer {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+.layer-ide {
+    background: var(--layer-ide);
+}
+.layer-backend {
+    background: var(--layer-backend);
+}
+.layer-tools {
+    background: var(--layer-tools);
+}
+.layer-toolchain {
+    background: var(--layer-toolchain);
+}
+.layer-system {
+    background: var(--layer-system);
+}
+.layer-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+}
+.blocks,
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.block {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--layer-block);
+    font-size: 14px;
+    line-height: 20px;
+}
+.dim {
+    color: var(--text-secondary);
+}
+/* A narrow frame puts a layer's blocks under its name: a window of about 640 pixels. */
+@media (max-width: 480px) {
+    .layer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>
+</head>
+<body>
+<div class="diagram">
+<div class="browser"><span class="actor"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 7.5 H17.5"/></svg>Browser, the lesson’s page</span><svg aria-hidden="true" class="icon arrow" width="12" height="22" viewBox="0 0 12 22"><path d="M6 1 V20 M1.5 15.5 L6 20.5 L10.5 15.5"/></svg></div>
+<div class="frame machine">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="10.5" rx="2"/><path d="M7 17 H13 M10 14 V17"/></svg>This machine</span></div>
+<div class="frame docker">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M10 2.5 L17 6.25 V13.75 L10 17.5 L3 13.75 V6.25 Z M3 6.25 L10 10 L17 6.25 M10 10 V17.5"/></svg>Docker</span></div>
+<div class="frame container">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon accent" width="18" height="18" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="4" rx="1.2"/><rect x="3" y="8" width="14" height="4" rx="1.2"/><rect x="3" y="13" width="14" height="4" rx="1.2"/></svg>The course’s container</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M3 10 H17 M10 3 C7.5 6 7.5 14 10 17 M10 3 C12.5 6 12.5 14 10 17 M4 4 L16 16"/></svg>no network</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9 V6.5 A3 3 0 0 1 13 6.5 V9"/></svg>read-only</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><path d="M10 2.5 L16 5 V9.5 C16 13.5 13.5 16 10 17.5 C6.5 16 4 13.5 4 9.5 V5 Z"/></svg>no root</span></div>
+<ul aria-label="The layers of the image" class="layers">
+<li class="layer layer-ide"><span class="layer-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M8 8 L6 10 L8 12 M12 8 L14 10 L12 12"/></svg>IDE</span><ul class="blocks"><li class="block">code-server 4.149.1</li><li class="block">code-server settings</li><li class="block">clangd 0.6.0 and CodeLLDB 1.12.3 extensions</li></ul></li>
+<li class="layer layer-backend"><span class="layer-name"><svg aria-hidden="true" class="icon compilers" width="18" height="18" viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="4" rx="1"/><rect x="2.5" y="13.5" width="5" height="4" rx="1"/><rect x="12.5" y="13.5" width="5" height="4" rx="1"/><path d="M10 6.5 V10 M5 13.5 V10 H15 V13.5"/></svg>Backends and generators</span><ul class="blocks"><li class="block">LLVM 23.1.8: its libraries, llc, opt, lli, llvm-as, llvm-dis</li><li class="block">QBE 1.3</li><li class="block">Bison, Flex and LLVM's libraries: Bison 3.8.2, Flex 2.6.4, zlib, zstd, libxml2</li></ul></li>
+<li class="layer layer-tools"><span class="layer-name"><svg aria-hidden="true" class="icon compilers" width="18" height="18" viewBox="0 0 20 20"><path d="M7.5 2.5 V6 M12.5 2.5 V6 M5 6 H15 V9 A5 5 0 0 1 5 9 Z M10 14 V17.5"/></svg>Tools</span><ul class="blocks"><li class="block">gdb 17.2</li><li class="block">Valgrind 3.27.1</li><li class="block">GoogleTest 1.18.0</li><li class="block">CMake 4.5.2 and Ninja 1.13.2</li><li class="block">CMake presets of a lesson: its programs, compiled and run</li></ul></li>
+<li class="layer layer-toolchain"><span class="layer-name"><svg aria-hidden="true" class="icon compilers" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M6 8 L8.5 10 L6 12 M10.5 12.5 H14"/></svg>C++ and C compilers</span><ul class="blocks"><li class="block">GCC 16.2.0</li><li class="block">Clang and LLVM 23.1.8: clang, clangd, clang-tidy, clang-format</li><li class="block">Clang on GCC 16's libstdc++</li><li class="block">Debian's packages of the build: make 4.4.1, GNU binutils 2.44</li><li class="block">gcc 14.2.0 and libc6-dev 2.41</li></ul></li>
+<li class="layer layer-system"><span class="layer-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="5.5" rx="1.5"/><rect x="3" y="11" width="14" height="5.5" rx="1.5"/><path d="M6 6.25 H6.01 M6 13.75 H6.01"/></svg>System</span><ul class="blocks"><li class="block">No Copilot, sudo or fixuid</li><li class="block">The learner's user</li></ul></li>
+</ul>
+<div class="foot"><span class="block dim"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M2.5 5.5 H8 L9.5 7 H17.5 V15.5 H2.5 Z"/></svg>/workspace ← the course’s workspace/</span></div>
+</div>
+</div>
+<div class="foot"><span class="block"><svg aria-hidden="true" class="logo" width="18" height="18" viewBox="0 0 24 24"><path d="M3 20 H9 V14 H15 V8 H21"/></svg>gradus</span><span class="block"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M2.5 5.5 H8 L9.5 7 H17.5 V15.5 H2.5 Z"/></svg>the course’s workspace/</span></div>
+</div>
+</div>
+</body>
+</html>

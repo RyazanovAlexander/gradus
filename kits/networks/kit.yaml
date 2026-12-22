@@ -1,0 +1,149 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: networks
+name: Networks
+purpose:
+  en: "Learn computer networks in a network of your own inside the container: addresses and routes, TCP and UDP, DNS, HTTP and TLS, captures of traffic."
+  ru: "Изучать компьютерные сети в своей сети внутри контейнера: адреса и маршруты, TCP и UDP, DNS, HTTP и TLS, захват трафика."
+description:
+  en: >-
+    A kit for courses on computer networks: the models of OSI and TCP/IP, addresses and subnets,
+    routing and ARP, UDP and TCP — the handshake, the window, retransmissions and congestion
+    control —, DNS, HTTP, TLS and the programming of sockets. You write clients and servers of the
+    protocols in Python in an IDE in the browser, run them on hosts of a network of your own, with
+    links that delay and lose packets, capture their traffic and explain what it shows; the tutor
+    checks the programs by running them and the explanation by the lesson's files. The network is
+    made inside the course's container on this machine: the container has no network out of it.
+  ru: >-
+    Набор для курсов по компьютерным сетям: модели OSI и TCP/IP, адреса и подсети, маршрутизация и
+    ARP, UDP и TCP — рукопожатие, окно, повторы и управление перегрузкой, —, DNS, HTTP, TLS и
+    программирование сокетов. Клиенты и серверы протоколов вы пишете на Python в IDE в браузере,
+    запускаете на хостах своей сети, со связями, которые задерживают и теряют пакеты, записываете
+    их трафик и объясняете, что в нём видно; тьютор проверяет программы запуском, а объяснение — по
+    файлам урока. Сеть создаётся внутри контейнера курса на этой машине: сети наружу у контейнера
+    нет.
+categories:
+  - id: networks
+    name: {en: Networks, ru: Сети}
+tutor: >-
+  Courses on computer networks: the models of OSI and TCP/IP, addresses and subnets, routing, ARP,
+  UDP and TCP — the handshake, the window, retransmissions, congestion control —, DNS, HTTP, TLS
+  and the programming of sockets. The learner writes clients and servers of the protocols in
+  Python 3.15, with the standard library, asyncio and scapy, tests them with pytest, captures their
+  traffic with tcpdump and tshark and explains it. The course's container has no network out of
+  the machine, and widens its boundary by networks of its own: in a user namespace the learner's
+  uid is root of a network made inside the container — hosts as network namespaces, veth links,
+  bridges, routes, delays and losses of tc's netem, nftables, raw sockets, captures, TUN and TAP —
+  by netlab, the kit's library of Python, or by unshare and nsenter; it runs dnsmasq, openssl,
+  iperf3, nmap and BIRD there. The container's /proc/sys is read-only, so IPv4 forwards as the
+  learner's machine has it, on with Docker, IPv6 does not forward, and no sysctl changes; the
+  system's resolver reads /etc/hosts alone, so a lesson's DNS is asked by its address. A machine
+  whose AppArmor keeps user namespaces from a container, as Ubuntu's may, has the loopback alone.
+examples:
+  - title: {en: "Networks from scratch", ru: "Сети с нуля"}
+    level: {en: "From scratch", ru: "С нуля"}
+    request:
+      en: "I want to understand computer networks from scratch: addresses and subnets, routes, ARP and ping, on hosts of my own."
+      ru: "Хочу с нуля понять компьютерные сети: адреса и подсети, маршруты, ARP и ping — на своих хостах."
+    topics:
+      - {en: "addresses", ru: "адреса"}
+      - {en: "routing", ru: "маршрутизация"}
+      - {en: "ARP", ru: "ARP"}
+  - title: {en: "TCP inside out", ru: "TCP изнутри"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Show me how TCP works: the handshake, the window, retransmissions and congestion control, on a network link that loses packets, with captures."
+      ru: "Покажи, как работает TCP: рукопожатие, окно, повторы и управление перегрузкой — в сети с потерями, по записям трафика."
+    topics:
+      - {en: "TCP", ru: "TCP"}
+      - {en: "sockets", ru: "сокеты"}
+      - {en: "captures", ru: "захват трафика"}
+  - title: {en: "DNS, HTTP and TLS", ru: "DNS, HTTP и TLS"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "Teach me the network protocols of the web by building them: my own DNS server and client, HTTP over sockets, and TLS with my own certificate authority."
+      ru: "Научи сетевым протоколам веба, собирая их самому: свой DNS-сервер и клиент, HTTP на сокетах и TLS со своим удостоверяющим центром."
+    topics:
+      - {en: "DNS", ru: "DNS"}
+      - {en: "HTTP", ru: "HTTP"}
+      - {en: "TLS", ru: "TLS"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: Python, ru: Python}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: "pytest, basedpyright and scapy", ru: "pytest, basedpyright и scapy"}
+    hosts: [files.pythonhosted.org]
+  - what: {en: "The extensions of basedpyright, Python, debugpy and Ruff", ru: "Расширения basedpyright, Python, debugpy и Ruff"}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+  - what: {en: "The tools of a network of Debian", ru: "Сетевые инструменты Debian"}
+    hosts: [snapshot.debian.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  pytest 9.2.0 и basedpyright 1.40.2: pytest 9.2.0 and basedpyright 1.40.2
+  Расширение basedpyright 1.40.2: basedpyright extension 1.40.2
+  Расширения Python 2026.14.0 и debugpy 2026.6.0: Python 2026.14.0 and debugpy 2026.6.0 extensions
+  Расширение Ruff 2026.100.0: Ruff extension 2026.100.0
+  Сетевые инструменты Debian 13: Debian 13 network tools
+  Библиотека netlab: The netlab library
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE, Python and the tools of a network:
+      code-server, Python with pytest, basedpyright and Ruff, scapy, the kit’s library netlab,
+      which makes hosts and links of a network inside the container, iproute2, tcpdump, tshark and
+      termshark, ping and traceroute, nftables, dig and dnsmasq, openssl, iperf3, nmap and BIRD. In
+      it you write the lesson’s programs and run them in your network, and in it the tutor runs the
+      checks.
+    ru: >-
+      Среда курса — контейнер с IDE, Python и сетевыми инструментами: code-server, Python с pytest,
+      basedpyright и Ruff, scapy, библиотека набора netlab, которая создаёт хосты и связи сети
+      внутри контейнера, iproute2, tcpdump, tshark и termshark, ping и traceroute, nftables, dig и
+      dnsmasq, openssl, iperf3, nmap и BIRD. В нём вы пишете программы урока и запускаете их в своей
+      сети, и в нём тьютор запускает проверки.
+  time: {en: 2–3 minutes on a fast network, ru: 2–3 минуты при быстрой сети}
+  download: {en: about 550 MB, ru: около 550 МБ}
+  disk: {en: about 2.4 GB, ru: "около 2,4 ГБ"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and what a tool keeps by XDG, by the image's environment,
+# the volume. The boundary widened (DECISIONS.md, entry 44) by namespaces: the learner's processes
+# and the model's commands make user namespaces and, in them, networks of their own; and by tun: a
+# TUN or a TAP in such a network.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache
+  widen: [namespaces, tun]

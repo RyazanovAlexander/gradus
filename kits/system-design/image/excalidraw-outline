@@ -1,0 +1,198 @@
+#!/usr/lib/code-server/lib/node
+// excalidraw-outline prints a drawing of Excalidraw as text: what is on it, what each shape says,
+// and what each arrow joins, so that the tutor reads a learner's diagram in a few lines instead of
+// its JSON, whose every element is some forty fields. It reads the files it is given, each a scene
+// of Excalidraw as its editor saves it — {"type": "excalidraw", "elements": [...], "files": {...}}
+// —, and prints for each: its frames, the shapes with their labels, the arrows and lines with the
+// shapes they are bound to, the free texts, the groups, and the drawings by hand by their count; a
+// picture is a shape. Shapes are named S1, S2… in the order their centres stand on the canvas, top
+// to bottom and left to right, arrows A1…, lines L1…, frames F1…, texts T1…; coordinates are the
+// canvas's, rounded. An empty file is an empty drawing, as the editor opens it; a file that is not
+// such a scene — a drawing the editor saves as a picture, *.excalidraw.svg or *.excalidraw.png,
+// among them — exits 1 with a line on why. It runs on the Node of code-server's image, as a module,
+// with nothing but Node's own modules.
+
+import { readFileSync } from "node:fs";
+
+const shapeTypes = new Set(["rectangle", "diamond", "ellipse", "image", "embeddable", "iframe"]);
+const frameTypes = new Set(["frame", "magicframe"]);
+
+// outline returns the text of one scene, or throws an error that says why it is none.
+function outline(path, raw) {
+  // An empty file is the empty canvas the editor opens it as.
+  if (raw.trim() === "") {
+    return `${path}: an empty drawing`;
+  }
+  let scene;
+  try {
+    scene = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${path} is not the JSON of a scene, as a file *.excalidraw is: ${error.message}`);
+  }
+  if (scene === null || typeof scene !== "object" || scene.type !== "excalidraw" || !Array.isArray(scene.elements)) {
+    throw new Error(`${path} is not a scene of Excalidraw: it has no "type": "excalidraw" and no list of "elements"`);
+  }
+  const elements = scene.elements.filter((e) => e && typeof e === "object" && !e.isDeleted && typeof e.id === "string");
+  const byID = new Map(elements.map((e) => [e.id, e]));
+
+  // A text with a container is the label of that container, a shape or an arrow: the one the
+  // container names among its bound elements, else the first; another text in it is a free text.
+  const labels = new Map();
+  const labelled = new Set();
+  const contained = elements.filter((e) => e.type === "text" && byID.has(e.containerId));
+  for (const pass of [true, false]) {
+    for (const e of contained) {
+      const named = (byID.get(e.containerId).boundElements ?? []).some((b) => b && b.id === e.id);
+      if (named === pass && !labels.has(e.containerId)) {
+        labels.set(e.containerId, textOf(e));
+        labelled.add(e.id);
+      }
+    }
+  }
+
+  // Elements are read by their centres, top to bottom and then left to right, as a row is read.
+  const centre = (e) => [Math.round(num(e.y) + num(e.height) / 2), Math.round(num(e.x) + num(e.width) / 2)];
+  const reading = (a, b) => {
+    const [ay, ax] = centre(a);
+    const [by, bx] = centre(b);
+    return ay - by || ax - bx;
+  };
+  const frames = elements.filter((e) => frameTypes.has(e.type)).sort(reading);
+  const shapes = elements.filter((e) => shapeTypes.has(e.type)).sort(reading);
+  const arrows = elements.filter((e) => e.type === "arrow").sort(reading);
+  const lines = elements.filter((e) => e.type === "line").sort(reading);
+  const texts = elements.filter((e) => e.type === "text" && !labelled.has(e.id)).sort(reading);
+  const drawings = elements.filter((e) => e.type === "freedraw");
+
+  const names = new Map();
+  const nameAll = (list, letter) => list.forEach((e, i) => names.set(e.id, `${letter}${i + 1}`));
+  nameAll(frames, "F");
+  nameAll(shapes, "S");
+  nameAll(arrows, "A");
+  nameAll(lines, "L");
+  nameAll(texts, "T");
+
+  // An element bound to an arrow is named with its label, a text with its words.
+  const called = (id) => {
+    const e = byID.get(id);
+    if (!e) {
+      return null;
+    }
+    const label = e.type === "text" ? textOf(e) : labels.get(id) ?? (frameTypes.has(e.type) ? e.name : undefined);
+    return label ? `${names.get(id) ?? e.type} ${quote(label)}` : names.get(id) ?? e.type;
+  };
+  const where = (e) => {
+    const marks = [];
+    if (e.frameId && names.has(e.frameId)) {
+      marks.push(`in ${names.get(e.frameId)}`);
+    }
+    if (typeof e.link === "string" && e.link !== "") {
+      marks.push(`link ${e.link}`);
+    }
+    return marks.length > 0 ? ` (${marks.join(", ")})` : "";
+  };
+
+  const out = [];
+  const counted = [
+    [frames.length, "frame", "frames"], [shapes.length, "shape", "shapes"], [arrows.length, "arrow", "arrows"],
+    [lines.length, "line", "lines"], [texts.length, "text", "texts"],
+    [drawings.length, "drawing by hand", "drawings by hand"],
+  ].filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  out.push(`${path}: ${counted.length > 0 ? counted.join(", ") : "an empty drawing"}`);
+
+  if (frames.length > 0) {
+    out.push("", "Frames");
+    for (const f of frames) {
+      const inside = [...shapes, ...arrows, ...lines, ...texts].filter((e) => e.frameId === f.id).map((e) => names.get(e.id));
+      const name = typeof f.name === "string" && f.name !== "" ? ` ${quote(f.name)}` : "";
+      out.push(`  ${names.get(f.id)}${name} ${box(f)}${inside.length > 0 ? `: ${inside.join(", ")}` : ""}`);
+    }
+  }
+  if (shapes.length > 0) {
+    out.push("", "Shapes");
+    for (const s of shapes) {
+      const label = labels.has(s.id) ? ` ${quote(labels.get(s.id))}` : "";
+      out.push(`  ${names.get(s.id)} ${s.type}${label} ${box(s)}${where(s)}`);
+    }
+  }
+  for (const [title, list] of [["Arrows", arrows], ["Lines", lines]]) {
+    if (list.length === 0) {
+      continue;
+    }
+    out.push("", title);
+    for (const a of list) {
+      const points = Array.isArray(a.points) && a.points.length > 0 ? a.points : [[0, 0]];
+      const end = (binding, point) =>
+        (binding && called(binding.elementId)) ||
+        `(${Math.round(num(a.x) + num(point?.[0]))}, ${Math.round(num(a.y) + num(point?.[1]))})`;
+      const from = end(a.startBinding, points[0]);
+      const to = end(a.endBinding, points[points.length - 1]);
+      const head = { true: { true: "↔", false: "←" }, false: { true: "→", false: "—" } }[Boolean(a.startArrowhead)][Boolean(a.endArrowhead)];
+      const label = labels.has(a.id) ? `: ${quote(labels.get(a.id))}` : "";
+      const dashed = a.strokeStyle && a.strokeStyle !== "solid" ? ` [${a.strokeStyle}]` : "";
+      out.push(`  ${names.get(a.id)} ${from} ${head} ${to}${label}${dashed}${where(a)}`);
+    }
+  }
+  if (texts.length > 0) {
+    out.push("", "Texts");
+    for (const t of texts) {
+      out.push(`  ${names.get(t.id)} ${quote(textOf(t))} at (${Math.round(num(t.x))}, ${Math.round(num(t.y))})${where(t)}`);
+    }
+  }
+
+  // A group is named by its outermost id, and lists what of it has a name.
+  const groups = new Map();
+  for (const e of elements) {
+    if (Array.isArray(e.groupIds) && e.groupIds.length > 0 && names.has(e.id)) {
+      const outer = e.groupIds[e.groupIds.length - 1];
+      groups.set(outer, [...(groups.get(outer) ?? []), names.get(e.id)]);
+    }
+  }
+  const grouped = [...groups.values()].filter((members) => members.length > 1);
+  if (grouped.length > 0) {
+    out.push("", "Groups");
+    grouped.forEach((members, i) => out.push(`  G${i + 1}: ${members.join(", ")}`));
+  }
+  return out.join("\n");
+}
+
+// textOf is the words of a text element, its lines joined by " / ".
+function textOf(e) {
+  const words = typeof e.originalText === "string" ? e.originalText : typeof e.text === "string" ? e.text : "";
+  return words.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(" / ");
+}
+
+// quote is a label in double quotes, as JSON writes a string.
+function quote(words) {
+  return JSON.stringify(words);
+}
+
+// box is where an element stands and its size.
+function box(e) {
+  return `at (${Math.round(num(e.x))}, ${Math.round(num(e.y))}) ${Math.round(num(e.width))}×${Math.round(num(e.height))}`;
+}
+
+// num is a coordinate or a size of an element, 0 where the scene gives none, or no number.
+function num(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+const paths = process.argv.slice(2);
+if (paths.length === 0) {
+  process.stderr.write("usage: excalidraw-outline FILE.excalidraw...\n");
+  process.exit(2);
+}
+let failed = false;
+const printed = [];
+for (const path of paths) {
+  try {
+    printed.push(outline(path, readFileSync(path, "utf8")));
+  } catch (error) {
+    process.stderr.write(`excalidraw-outline: ${error.message}\n`);
+    failed = true;
+  }
+}
+if (printed.length > 0) {
+  process.stdout.write(`${printed.join("\n\n")}\n`);
+}
+process.exit(failed ? 1 : 0);

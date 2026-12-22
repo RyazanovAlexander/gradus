@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
@@ -28,9 +29,11 @@ const DefaultBaseURL = "https://api.openai.com/v1"
 // Config is what a call is made with; a zero field takes its default.
 type Config = api.Config
 
-// API is an OpenAI-compatible API as a provider.
+// API is an OpenAI-compatible API as a provider. plain is a server that refused the tokens asked
+// for, stream_options: from then on its requests ask for none (DECISIONS.md, entry 42).
 type API struct {
 	api.Adapter
+	plain atomic.Bool
 }
 
 var _ provider.Provider = (*API)(nil)
@@ -52,13 +55,20 @@ func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider
 }
 
 // chatRequest is the body of a request: the model, the system prompt and the conversation as
-// messages, the tools, and the answer asked for as a stream. No limit of tokens is sent: OpenAI
-// has replaced max_tokens, and a local runtime keeps a limit of its own.
+// messages, the tools, and the answer asked for as a stream, which ends with the tokens of the
+// request (DECISIONS.md, entry 42), unless the server refused to be asked. No limit of tokens is
+// sent: OpenAI has replaced max_tokens, and a local runtime keeps a limit of its own.
 type chatRequest struct {
-	Model    string        `json:"model"`
-	Messages []chatMessage `json:"messages"`
-	Tools    []chatTool    `json:"tools,omitempty"`
-	Stream   bool          `json:"stream"`
+	Model         string         `json:"model"`
+	Messages      []chatMessage  `json:"messages"`
+	Tools         []chatTool     `json:"tools,omitempty"`
+	Stream        bool           `json:"stream"`
+	StreamOptions *streamOptions `json:"stream_options,omitempty"`
+}
+
+// streamOptions asks the stream for a last chunk with the tokens of the request.
+type streamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 // chatMessage is a message: the system prompt, the learner's, the model's with its calls of
@@ -122,7 +132,7 @@ var _ api.Format = (*conversation)(nil)
 // conversation is the request's context in the format's messages and tools.
 func (a *API) conversation(req provider.Request) *conversation {
 	c := &conversation{api: a, messages: []chatMessage{{Role: "system", Content: api.System(req)}}}
-	history := api.Conversation(req.Turns)
+	history := api.Conversation(api.Dated(req))
 	c.ids = api.Taken(history)
 	for _, m := range history {
 		c.messages = append(c.messages, messages(m)...)
@@ -164,17 +174,32 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 	if a.Key != "" {
 		header.Set("Authorization", "Bearer "+a.Key)
 	}
-	resp, err := api.Send(ctx, a.Client, api.Post{
-		URL:    a.URL,
-		Header: header,
-		Key:    a.Key,
-		Body:   chatRequest{Model: a.Model, Messages: c.messages, Tools: c.tools, Stream: true},
-	})
+	body := chatRequest{Model: a.Model, Messages: c.messages, Tools: c.tools, Stream: true}
+	if !a.plain.Load() {
+		body.StreamOptions = &streamOptions{IncludeUsage: true}
+	}
+	post := api.Post{URL: a.URL, Header: header, Key: a.Key, Body: body}
+	resp, err := api.Send(ctx, a.Client, post)
+	// A server that validates the body strictly may refuse the field it does not know: the tokens
+	// are not worth the call, which is made again without them, and so are the later ones.
+	var failed *provider.FailedError
+	if err != nil && body.StreamOptions != nil && errors.As(err, &failed) && strings.Contains(failed.Detail, "stream_options") {
+		a.plain.Store(true)
+		body.StreamOptions = nil
+		post.Body = body
+		resp, err = api.Send(ctx, a.Client, post)
+	}
 	if err != nil {
 		return api.Answer{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	s := &stream{emit: emit, model: a.Model, key: a.Key, at: map[int]*pending{}}
+	// The tokens a chunk gave are given however the stream ends: the provider counted them.
+	defer func() {
+		if s.usage != nil {
+			emit(*s.usage)
+		}
+	}()
 	switch err := api.ReadEvents(resp.Body, s.take); {
 	case errors.Is(err, errDone):
 		s.done = true
@@ -204,7 +229,9 @@ func (c *conversation) Answered(results []provider.ToolResult) {
 var errDone = errors.New("the stream is done")
 
 // chunk is an event of the stream: the model that answers, a piece of the text and of the calls of
-// tools of the first choice and why it ended, or an error the provider met while streaming.
+// tools of the first choice and why it ended, the tokens of the request, which the last one gives
+// — the input with those read from the cache among them —, or an error the provider met while
+// streaming.
 type chunk struct {
 	Model   string `json:"model"`
 	Choices []struct {
@@ -222,6 +249,13 @@ type chunk struct {
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
+	Usage *struct {
+		Prompt     int64 `json:"prompt_tokens"`
+		Completion int64 `json:"completion_tokens"`
+		Details    *struct {
+			Cached int64 `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
+	} `json:"usage"`
 	Error json.RawMessage `json:"error"`
 }
 
@@ -243,6 +277,8 @@ type stream struct {
 	at      map[int]*pending
 	reason  string
 	done    bool
+	// usage is the tokens of the request, once a chunk gave them.
+	usage *provider.Usage
 }
 
 // take is an event of the stream.
@@ -267,6 +303,13 @@ func (s *stream) take(_, data string) error {
 			s.model = c.Model
 		}
 		s.emit(provider.Started{Model: s.model})
+	}
+	if u := c.Usage; u != nil {
+		cached := int64(0)
+		if u.Details != nil {
+			cached = u.Details.Cached
+		}
+		s.usage = &provider.Usage{Input: max(0, u.Prompt-cached), Output: u.Completion, CacheRead: cached}
 	}
 	for _, choice := range c.Choices {
 		if choice.Index != 0 {

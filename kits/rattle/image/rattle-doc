@@ -1,0 +1,137 @@
+#!/bin/sh
+# Prints Rattle's and AnTT's own documents, of the commit in /opt/rattle, for the tutor, whose
+# reading is a command run in the course's container, and for the learner in its terminal. A
+# command's output reaches the tutor up to 16 KB, so a long document is read by its sections:
+#
+#   rattle-doc                  the documents, each by its name and its title
+#   rattle-doc NAME             the document, or, if longer than 15000 bytes, its headings
+#   rattle-doc NAME WORDS...    the first section whose heading has the words, with its subsections
+#   rattle-doc search WORD      the lemmas and definitions whose names have the word, as the
+#                               authors' page for a model, rattle-skill, searches for them
+#   rattle-doc fn NAME          the contract of each function of the standard library of the name
+#
+# Words are matched without case, outside blocks of code. A section longer than 15000 bytes is cut
+# there, with the headings of its subsections after it.
+set -eu
+
+root=/opt/rattle
+limit=15000
+
+# The documents, a name and a path below the root each.
+documents='guide rattle/docs/GUIDE.md
+reference rattle/docs/REFERENCE.md
+by-hand rattle/docs/BY_HAND.md
+macros rattle/docs/MACROS.md
+threat-model rattle/docs/THREAT_MODEL.md
+tests rattle/tests/runner/README.md
+dialect rattle/tests/dialect/README.md
+contracts rattle/compiler/proving/statements/README.md
+derivation rattle/compiler/proving/derivation/README.md
+core rattle/library/core/README.md
+std rattle/library/std/README.md
+rattle-skill skills/rattle/SKILL.md
+errors skills/rattle/references/errors.md
+lemmas skills/rattle/references/lemmas.md
+large skills/rattle/references/large.md
+antt-skill skills/antt/SKILL.md
+primer antt/docs/primer.md
+primer-language antt/docs/primer-language.md
+primer-tactics antt/docs/primer-tactics.md
+primer-goals antt/docs/primer-goals.md
+primer-pitfalls antt/docs/primer-pitfalls.md'
+
+# headings prints the headings of the file, outside blocks of code.
+headings() {
+    awk '/^```/ { code = !code; next } !code && /^#+ / { print }' "$1"
+}
+
+if [ "$#" -eq 0 ]; then
+    echo "$documents" | while read -r name path; do
+        title="$(headings "$root/$path" | sed -n '1s/^#* *//p')"
+        printf '%-16s %s (%s bytes)\n' "$name" "$title" "$(wc -c < "$root/$path")"
+    done
+    exit 0
+fi
+
+name="$1"
+shift
+
+# The first 15000 bytes of what a search found, or the word that it found nothing.
+found() {
+    head -c "$limit" > /tmp/rattle-doc.$$
+    if [ -s /tmp/rattle-doc.$$ ]; then
+        cat /tmp/rattle-doc.$$
+        rm -f /tmp/rattle-doc.$$
+    else
+        rm -f /tmp/rattle-doc.$$
+        echo "rattle-doc: $1" >&2
+        exit 3
+    fi
+}
+
+if [ "$name" = search ] || [ "$name" = fn ]; then
+    if [ "$#" -ne 1 ]; then
+        echo "rattle-doc: $name takes one word." >&2
+        exit 2
+    fi
+    cd "$root"
+    # The word as it is written: AnTT's names hold ? and ., which a pattern would read otherwise.
+    word="$(printf '%s' "$1" | sed 's/[][\.*^$?+(){}|/]/\\&/g')"
+    if [ "$name" = search ]; then
+        grep -RnE -A2 "^ *((abbrev|unfoldable) )?pub [^ ]*${word}" antt/lib/native/src antt/lib/src/List* \
+            rattle/library/*/specs rattle/logic/floats/src/Proofs rattle/logic/sep/src/Proofs | found "no lemma has $1 in its name."
+    else
+        grep -RnE -A6 "fn ${word}\b" rattle/library/*/src | found "no function of the library is named $1."
+    fi
+    exit 0
+fi
+
+path="$(echo "$documents" | awk -v name="$name" '$1 == name { print $2 }')"
+if [ -z "$path" ]; then
+    echo "rattle-doc: no document $name; run rattle-doc for the list." >&2
+    exit 2
+fi
+file="$root/$path"
+
+if [ "$#" -eq 0 ]; then
+    if [ "$(wc -c < "$file")" -le "$limit" ]; then
+        cat "$file"
+    else
+        echo "$name is $(wc -c < "$file") bytes; read a section by the words of its heading, as rattle-doc $name WORDS. Its headings:"
+        headings "$file"
+    fi
+    exit 0
+fi
+
+# The section: the first heading whose text is the words, or else the first that has them, to the
+# next heading of its level or above. The file is read twice: to find the heading, then to print.
+awk -v words="$*" -v limit="$limit" '
+    function level(line) { match(line, /^#+/); return RLENGTH }
+    function text(line) { sub(/^#+ */, "", line); return tolower(line) }
+    BEGIN { words = tolower(words) }
+    FNR == 1 { code = 0; if (FNR != NR) { at = exact ? exact : some } }
+    /^```/ { code = !code }
+    FNR == NR {
+        if (!code && /^#+ /) {
+            if (!exact && text($0) == words) { exact = FNR }
+            if (!some && index(text($0), words)) { some = FNR }
+        }
+        next
+    }
+    !at { exit }
+    FNR > at && !code && /^#+ / {
+        if (level($0) <= depth) { exit }
+        subs = subs $0 "\n"
+    }
+    FNR == at { depth = level($0) }
+    FNR >= at {
+        if (size + length($0) + 1 <= limit) { print; size += length($0) + 1 } else { cut = 1 }
+    }
+    END {
+        if (!at) { exit 3 }
+        if (cut) { printf "\n[cut at %d bytes; its subsections, each readable by its words:]\n%s", limit, subs }
+    }
+' "$file" "$file" || {
+    echo "rattle-doc: no heading of $name has the words \"$*\"; rattle-doc $name lists them." >&2
+    exit 3
+}

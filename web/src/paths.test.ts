@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    cameFromKit,
     chatPath,
     coursePath,
     coursesPath,
@@ -12,8 +13,10 @@ import {
     lessonPath,
     openingPath,
     pagePath,
+    requestAsked,
     screenOf,
     settingsPath,
+    startPath,
 } from './paths';
 
 describe('paths', () => {
@@ -30,6 +33,32 @@ describe('paths', () => {
         expect(pagePath('a/b', 34)).toBe('/pages/a%2Fb/34');
         // The lesson on a page is the lesson's screen.
         expect(screenOf('/courses/x/lesson')).toEqual({ kind: 'lesson', id: 'x' });
+    });
+
+    it('gives the start screen with a request in its address, which it reads back whole', () => {
+        const request = 'Хочу выучить Go & C++: с нуля?';
+        expect(startPath(request)).toMatch(/^\/\?request=[^&#]+$/);
+        expect(screenOf(new URL(startPath(request), 'http://127.0.0.1').pathname)).toEqual({ kind: 'start' });
+        expect(requestAsked(new URL(startPath(request), 'http://127.0.0.1').search)).toBe(request);
+        // Only a kit's page of this origin brings a request.
+        const origin = 'http://127.0.0.1:8158';
+        expect(cameFromKit(`${origin}/kits/go`, origin)).toBe(true);
+        expect(cameFromKit(`${origin}/kits/system-design?x=1`, origin)).toBe(true);
+        for (const referrer of [
+            '',
+            'x',
+            `${origin}/kits`,
+            `${origin}/courses/go`,
+            `${origin}/kits/go/environment`,
+            'http://127.0.0.1:9999/kits/go',
+            'https://example.com/kits/go',
+        ]) {
+            expect(cameFromKit(referrer, origin), referrer).toBe(false);
+        }
+        // No request, or a blank one, asks for none.
+        for (const search of ['', '?request=', '?request=%20%20', '?category=x']) {
+            expect(requestAsked(search), search).toBeNull();
+        }
     });
 
     it('gives the page of the kits and of a kit, the id escaped into one segment', () => {

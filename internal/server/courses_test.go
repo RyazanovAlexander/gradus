@@ -18,6 +18,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -33,7 +34,7 @@ func newTutor(t *testing.T, ctx context.Context, p provider.Provider) *tutor.Tut
 
 func newTutorIn(t *testing.T, ctx context.Context, store *course.Store, p provider.Provider) *tutor.Tutor {
 	t.Helper()
-	tu := tutor.New(ctx, store, p)
+	tu := tutor.New(ctx, store, p, kittest.Kits(t))
 	t.Cleanup(func() {
 		waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

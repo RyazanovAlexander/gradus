@@ -5,6 +5,14 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
+// A request may come in the address, `/?request=` and its text, from an example of a course on a
+// kit's page of gradus's own origin, as the browser's referrer names it (DECISIONS.md, entry 41,
+// "Decided in the task of the examples of courses"); one that another site's link brings is not
+// taken. The field opens with it, the focus there and the caret at its end, as an example of this
+// screen puts its own, and the address is replaced by the screen's own, so that a reload opens the
+// field empty and the browser's back returns to the kit. Nothing is sent: the learner edits the
+// request and starts the course.
+//
 // Sending the request, by the button that starts the course or by Enter — Shift+Enter breaks its
 // line, and the field grows with it (GrowingField) —, creates a course and opens
 // its chat (DECISIONS.md, entry 28). While the field is empty, or the request is on its way, that
@@ -20,15 +28,28 @@ import { createCourse, ServerError } from './api';
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { ExampleIcon, SendIcon } from './icons';
-import { chatPath, type Open, openPage } from './paths';
+import { cameFromKit, chatPath, type Open, openPage, requestAsked } from './paths';
 
 // The examples are the mockup's, pick1–pick3 of its script, in the language of the interface
 // (text/): what a button says, and the request it puts into the field. They show what a request
 // is, a subject and a goal; they are no part of a course.
-export function Start({ open = openPage }: { open?: Open }) {
+export function Start({
+    open = openPage,
+    cameFrom = typeof document === 'undefined' ? '' : document.referrer,
+}: {
+    open?: Open;
+    /** The page the learner came from: by default the browser's referrer. */
+    cameFrom?: string;
+}) {
     const t = useText();
     const examples = t.start.examples;
-    const [request, setRequest] = useState('');
+    // The request the address brought from a kit's page, read once, as the page opened.
+    const [asked] = useState(() =>
+        typeof window === 'undefined' || !cameFromKit(cameFrom, window.location.origin)
+            ? null
+            : requestAsked(window.location.search),
+    );
+    const [request, setRequest] = useState(asked ?? '');
     const [sending, setSending] = useState(false);
     // What went wrong with the last request, or null.
     const [failure, setFailure] = useState<string | null>(null);
@@ -50,6 +71,14 @@ export function Start({ open = openPage }: { open?: Open }) {
         window.addEventListener('pageshow', restore);
         return () => window.removeEventListener('pageshow', restore);
     }, []);
+    useEffect(() => {
+        if (asked === null) {
+            return;
+        }
+        input.current?.focus();
+        input.current?.setSelectionRange(asked.length, asked.length);
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+    }, [asked]);
     // The value is in the field once React has drawn it; only then can the caret go to its end, even
     // when the value was already there and the caret elsewhere.
     const pick = (text: string) => {

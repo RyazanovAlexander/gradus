@@ -18,8 +18,9 @@
 //
 // Where gradus departs from the mockup by the owner's decision: the button that sends is muted
 // while the field is empty or closed, as the start screen's button that starts the course is; the
-// share of the subscription is a line over the field, which the mockup has no place for (entry 27).
-// Once the course has a route, a link to the route in the header leads to the course's page, which
+// share of the subscription is a pill in the header, the one beside the lesson's tokens with the
+// share alone (Tokens.tsx, entries 27 and 42), which the mockup's chat, drawn with a provider that
+// reports none, has not. Once the course has a route, a link to the route in the header leads to the course's page, which
 // the chat opens by itself when the call that built the first route ends (entry 32).
 // At the header's end stands the menu of the course's actions, which deletes the course (entry 37), as
 // on its card of the list, for a course whose goal is not confirmed too, which opens its chat alone;
@@ -44,6 +45,7 @@ import {
     type Entry,
     getCourse,
     getRoute,
+    listKits,
     progressOf,
     type Route,
     ServerError,
@@ -71,15 +73,16 @@ import {
     nameOf,
     pageOf,
     proposalOf,
-    quotaLine,
     reduce,
     runsOf,
 } from './conversation';
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
+import type { ReadKits } from './Kits';
 import { Markdown } from './Markdown';
 import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import { LessonTokens } from './Tokens';
 import { WaitingDots } from './Waiting';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
@@ -203,6 +206,29 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
     return read;
 }
 
+/**
+ * The names of the kits by their ids, read once a draft of the goal names a kit (DECISIONS.md, entry
+ * 41): empty until they are read, and if they could not be, when the card names the kit by its id.
+ */
+function useKitNames(conversation: Conversation, readKits: ReadKits): ReadonlyMap<string, string> {
+    const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+    const named = conversation.drafts.some((seq) => goalOf(conversation, seq)?.kit !== undefined);
+    useEffect(() => {
+        if (!named) {
+            return;
+        }
+        let current = true;
+        readKits().then(
+            (tiles) => current && setNames(new Map(tiles.map((tile) => [tile.id, tile.name]))),
+            () => {},
+        );
+        return () => {
+            current = false;
+        };
+    }, [named, readKits]);
+    return names;
+}
+
 export function Chat({
     id,
     read = getCourse,
@@ -217,6 +243,7 @@ export function Chat({
     finish = confirmFinish,
     leave = replacePage,
     remove = deleteCourse,
+    readKits = listKits,
 }: {
     id: string;
     read?: Read;
@@ -231,6 +258,7 @@ export function Chat({
     skip?: LessonAct;
     leave?: Open;
     remove?: DeleteCourse;
+    readKits?: ReadKits;
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
@@ -262,6 +290,7 @@ export function Chat({
         <div className="chat">
             <header className="chat-head">
                 <h1 className="chat-title">{title}</h1>
+                <LessonTokens tokens={null} quota={conversation.quota} />
                 {routed && (
                     <a className="chat-route" href={coursePath(id)}>
                         {t.chat.route}
@@ -290,6 +319,7 @@ export function Chat({
                 check={check}
                 skip={skip}
                 stale={() => setStale((n) => n + 1)}
+                readKits={readKits}
             >
                 {state.kind === 'missing' && <p className="chat-note">{t.chat.missing}</p>}
                 {state.kind === 'failed' && (
@@ -312,7 +342,9 @@ export function Chat({
  * an entry of the learner's written beside the column — a solution handed in from there —, 0 while
  * it is on its way, which keeps the field closed as the column's own do. `onWaiting` is told whether
  * a turn of the learner's is on its way, so that what stands beside the column closes as its own
- * cards do.
+ * cards do. `fresh` are the seqs of the first and of the last of the tutor's turns that came while the
+ * column was out of sight, before the first of which that draws something a line says where they
+ * begin; null, none.
  */
 export function ChatColumn({
     id,
@@ -333,6 +365,8 @@ export function ChatColumn({
     waitsFor = null,
     onWaiting,
     showPage,
+    fresh = null,
+    readKits = listKits,
     children,
 }: {
     id: string;
@@ -353,9 +387,12 @@ export function ChatColumn({
     waitsFor?: number | null;
     onWaiting?: (waiting: boolean) => void;
     showPage?: (seq: number) => void;
+    fresh?: { from: number; to: number } | null;
+    readKits?: ReadKits;
     children?: ReactNode;
 }) {
     const t = useText();
+    const kitNames = useKitNames(conversation, readKits);
     const [message, setMessage] = useState('');
     // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
     // server has answered: the field stays closed until the stream has given it; then the
@@ -483,6 +520,8 @@ export function ChatColumn({
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        // The learner's own message and what answers it are followed, wherever they had scrolled to.
+        following.current = true;
         void post(message, true);
     };
 
@@ -525,7 +564,6 @@ export function ChatColumn({
         setAmended((n) => n + 1);
     };
 
-    const quota = conversation.quota === null ? null : quotaLine(conversation.quota, t.conversation);
     const replies = conversation.replies?.texts ?? [];
     const writing = conversation.writing !== null && conversation.writing.text !== '' ? conversation.writing : null;
     const last = conversation.items.at(-1);
@@ -563,6 +601,7 @@ export function ChatColumn({
                 skip: () => calling(() => skip(id, part.seq, stepOf(route, part.seq))),
                 stale,
                 page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
+                kitNames,
             });
             return card === null ? [] : [card];
         });
@@ -574,28 +613,62 @@ export function ChatColumn({
         );
     };
 
+    // The mark of what is new is brought to the top of the column as it appears, so that the learner
+    // reads on from where the new turns begin, not from the end: the column's own box beside the
+    // lesson, the one place that marks what is new, and nothing else.
+    const mark = useRef<HTMLParagraphElement>(null);
+    const freshFrom = fresh?.from ?? null;
+    const freshTo = fresh?.to ?? null;
+    useEffect(() => {
+        const line = mark.current;
+        const box = list.current;
+        if (freshFrom !== null && freshTo !== null && line !== null && box !== null) {
+            box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        }
+    }, [freshFrom, freshTo]);
+
+    const draw = (item: Item) => {
+        switch (item.kind) {
+            case 'learner':
+                return (
+                    <div key={item.seq} className="chat-learner">
+                        {item.text}
+                    </div>
+                );
+            case 'turn':
+                return turn(item);
+            case 'outcome':
+                return (
+                    <div key={item.seq} className="chat-outcome">
+                        <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
+                        {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
+                    </div>
+                );
+        }
+        return null;
+    };
+    // The line of what is new stands before the first of the fresh turns that draws something, a
+    // sibling of its own, so that the turn stays the element it was with or without it; with none
+    // drawn, there is no line.
+    let marked = fresh === null;
     const items = (
         <>
             {children}
-            {conversation.items.slice(from).map((item) => {
-                switch (item.kind) {
-                    case 'learner':
-                        return (
-                            <div key={item.seq} className="chat-learner">
-                                {item.text}
-                            </div>
-                        );
-                    case 'turn':
-                        return turn(item);
-                    case 'outcome':
-                        return (
-                            <div key={item.seq} className="chat-outcome">
-                                <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
-                                {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
-                            </div>
-                        );
+            {conversation.items.slice(from).flatMap((item) => {
+                const drawn = draw(item);
+                if (drawn === null) {
+                    return [];
                 }
-                return null;
+                if (marked || fresh === null || item.kind !== 'turn' || item.seq < fresh.from || item.seq > fresh.to) {
+                    return [drawn];
+                }
+                marked = true;
+                return [
+                    <p key="fresh" ref={mark} className="chat-new">
+                        {t.chat.fresh}
+                    </p>,
+                    drawn,
+                ];
             })}
             {writing !== null && writingAlone ? (
                 <div className="chat-turn">
@@ -640,7 +713,6 @@ export function ChatColumn({
                             ))}
                         </div>
                     )}
-                    {quota !== null && <p className="chat-quota">{quota}</p>}
                     <form className="chat-field" onSubmit={submit}>
                         <label htmlFor={field} className="visually-hidden">
                             {t.chat.fieldLabel}
@@ -698,6 +770,7 @@ function drawCard(
         skip: () => Promise<Entry>;
         stale: () => void;
         page: (lesson: number, latest: number) => PageOpen;
+        kitNames: ReadonlyMap<string, string>;
     },
 ) {
     const verdict = keptVerdict(conversation, seq);
@@ -775,6 +848,7 @@ function drawCard(
         <GoalCard
             key={seq}
             goal={goal}
+            kit={goal.kit === undefined ? undefined : (on.kitNames.get(goal.kit) ?? goal.kit)}
             mark={markOf(conversation, seq)}
             last={on.last}
             closed={on.closed}

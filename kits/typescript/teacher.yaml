@@ -1,0 +1,25 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as --flag=value. A command is the first of the list its start matches, so `node --test`
+# comes before `node`, which takes no -e, -p, --import or --require: the paths of `node` are a script
+# and its arguments, those of `node --test` files and folders of tests. tsc reads no --flag=value,
+# so it takes the switches of its strictness alone, and no path: with a tsconfig.json in the folder
+# or above it, tsc refuses files named on its command line. No flag that loads a module — a
+# reporter of the tests is one —, writes snapshots into the lesson's folder, or emits. Each command
+# runs in the course's container, with its limit of time enforced inside it; the list bounds which
+# program runs, the container what that program reaches, and what it runs in turn: the lesson's
+# tests and the modules they import, as `go test` runs a package's tests.
+limit: 2m
+commands:
+  - run: [node, --test]
+    flags: [--test-name-pattern=, --test-skip-pattern=, --test-only, --test-timeout=, --test-concurrency=, --experimental-test-coverage]
+    paths: true
+  - run: [tsc, --noEmit]
+    flags: [--pretty, --listFiles, --noUnusedLocals, --noUnusedParameters, --noImplicitReturns, --noUncheckedIndexedAccess, --exactOptionalPropertyTypes, --noFallthroughCasesInSwitch]
+  - run: [node]
+    flags: [--trace-warnings, --trace-uncaught, --no-warnings]
+    paths: true
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit.
+example: [node, --test]

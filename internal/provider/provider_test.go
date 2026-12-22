@@ -18,6 +18,9 @@ func TestARequestHasAPromptATurnAndATime(t *testing.T) {
 		"no system prompt": func(r *Request) { r.System = "" },
 		"no turn":          func(r *Request) { r.Turns = nil },
 		"no time":          func(r *Request) { r.Now = time.Time{} },
+		// The last turn is never settled: it is what the call answers.
+		"all settled":     func(r *Request) { r.Settled = 1 },
+		"settled below 0": func(r *Request) { r.Settled = -1 },
 	} {
 		r := whole
 		broken(&r)

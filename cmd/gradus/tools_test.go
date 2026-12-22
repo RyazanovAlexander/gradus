@@ -16,7 +16,9 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
@@ -29,6 +31,9 @@ import (
 // it: the folder and the call gradus gives the server.
 func newCourse(t *testing.T, confirmed bool) (string, int64) {
 	t.Helper()
+	saved := builtin
+	t.Cleanup(func() { builtin = saved })
+	builtin = kittest.Kits(t)
 	store := course.NewStore(t.TempDir())
 	created, err := store.Create("Go")
 	if err != nil {
@@ -43,7 +48,7 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 		return entry.Seq
 	}
 	call := add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: 1, Provider: "fake"})
-	goal := `{"subject":"Конкурентность в Go","why":"Писать конкурентный код","term":"Месяц","finish":["Нахожу гонку"]}`
+	goal := `{"subject":"Устный счёт","why":"Считать в уме","term":"Месяц","finish":["Складываю на счётах"],"kit":"` + kittest.ID + `"}`
 	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: widget.Goal, Input: json.RawMessage(goal)})
 	add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: "shown"})
 	add(journal.Gradus, tutor.TypeCallEnded, tutor.CallEnded{Call: call, Outcome: tutor.OutcomeAnswered})
@@ -160,9 +165,10 @@ func (s *session) end() {
 
 func chat() []string {
 	var names []string
-	for _, tool := range widget.Tools() {
+	for _, tool := range widget.Tools([]string{kittest.ID}) {
 		names = append(names, tool.Name)
 	}
+	names = append(names, memory.Name, tutor.SearchName)
 	slices.Sort(names)
 	return names
 }
@@ -174,6 +180,13 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	}
 	if text, failed := s.call("ask_text", `{"title":"Что вы писали на Go?"}`); failed || !strings.HasPrefix(text, "The field is shown") {
 		t.Errorf("the call gave %q, %v", text, failed)
+	}
+	// The memory and the search of the journal from the opening on.
+	if text, failed := s.call(memory.Name, `{"key":"ученик","text":"Пишет на Go"}`); failed || !strings.HasPrefix(text, `The note "ученик" is set.`) {
+		t.Errorf("remember gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(tutor.SearchName, `{"node":"a"}`); failed || text != `No lesson was opened on the node "a".` {
+		t.Errorf("search_journal gave %q, %v", text, failed)
 	}
 	s.end()
 }

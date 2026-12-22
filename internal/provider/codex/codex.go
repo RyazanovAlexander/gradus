@@ -156,7 +156,7 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 		system:  filepath.Join(root, systemFile),
 		catalog: filepath.Join(root, catalogFile),
 	}
-	if err := f.write(req.System, e.model); err != nil {
+	if err := f.write(systemPrompt(req), e.model); err != nil {
 		return err
 	}
 	env := engineEnv(e.environ())
@@ -253,11 +253,25 @@ func (f files) write(system, model string) error {
 	return nil
 }
 
-// prompt is the conversation as Codex takes it on its stdin, each tool by its own name: the name of
-// the function the model calls in the namespace of gradus's server, mcp__gradus, as Codex itself
-// gives a call back to the model — its name beside its namespace.
+// prompt is the conversation as Codex takes it on its stdin, after the turns its system prompt
+// holds, each tool by its own name: the name of the function the model calls in the namespace of
+// gradus's server, mcp__gradus, as Codex itself gives a call back to the model — its name beside
+// its namespace.
 func prompt(req provider.Request) string {
-	return engine.Prompt(req, func(name string) string { return name })
+	return engine.Prompt(req, modelName)
+}
+
+// systemPrompt is the system prompt of the file Codex reads as the model's instructions, with the
+// turns that stay the same until another lesson opens, at the head of what the model is sent, where
+// the provider's cache matches.
+func systemPrompt(req provider.Request) string {
+	return engine.System(req, modelName)
+}
+
+// modelName is the name of the function the model calls for a tool of gradus, in the namespace of
+// gradus's server.
+func modelName(name string) string {
+	return name
 }
 
 // names are the names of the tools, in order.

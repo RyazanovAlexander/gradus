@@ -49,8 +49,8 @@ var switches = []string{
 
 // engineEnv is the engine's environment: the passed variables of environ that are set, as they
 // are, then the switches, and how long a call of gradus's tool is waited for: as long as the call of
-// the model, timeout, so that run is ended by its own limit, teacher.yaml's (DECISIONS.md, entry
-// 31), rather than by the engine.
+// the model, timeout, so that run is ended by its own limit, its kit's teacher.yaml's
+// (DECISIONS.md, entry 31), rather than by the engine.
 func engineEnv(environ []string, timeout time.Duration) []string {
 	return append(engine.Env(environ, passed, passedPrefix, switches), "MCP_TOOL_TIMEOUT="+strconv.FormatInt(timeout.Milliseconds(), 10))
 }

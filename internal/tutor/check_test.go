@@ -22,6 +22,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // courseContainers are the courses' containers as gradus's tools reach them in the test: a command
@@ -32,7 +33,7 @@ type courseContainers struct {
 	ran []string
 }
 
-func (c *courseContainers) Exec(_ context.Context, id, work, dir string, argv []string, _ time.Duration) (container.Result, error) {
+func (c *courseContainers) Exec(_ context.Context, id string, _ kits.Kit, work, dir string, argv []string, _ time.Duration) (container.Result, error) {
 	c.mu.Lock()
 	c.ran = append(c.ran, id+" "+dir+": "+strings.Join(argv, " "))
 	c.mu.Unlock()
@@ -165,7 +166,7 @@ var runID = regexp.MustCompile(`^Run (run-[0-9a-f]{16}): `)
 // the race detector and gives the verdict passed on that run, by its id.
 func verdictOnTheRun(t *testing.T, passed bool) *fake.Provider {
 	return &fake.Provider{
-		Events: []provider.Event{use(workspace.RunName, `{"command":["go","test","-race","-count=1","."],"dir":"01-race"}`)},
+		Events: []provider.Event{use(workspace.RunName, `{"command":["abacus","check","-strict","."],"dir":"01-race"}`)},
 		After: func(results []provider.ToolResult) []provider.Event {
 			m := runID.FindStringSubmatch(results[0].Text)
 			if m == nil {

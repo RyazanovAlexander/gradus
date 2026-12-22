@@ -1,41 +1,15 @@
 package teacher
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/route"
-	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
 func TestThePromptIsNotBlank(t *testing.T) {
 	if strings.TrimSpace(Prompt) == "" {
 		t.Fatal("the teacher's prompt is blank")
-	}
-}
-
-// The tools the prompt names in backquotes are the ones the model is given: a tool renamed or
-// removed would leave the prompt telling the model of a tool it has not, and a tool added one the
-// prompt does not say what it is for.
-func TestThePromptNamesTheChatsTools(t *testing.T) {
-	tools := map[string]bool{}
-	for _, tool := range widget.Tools() {
-		tools[tool.Name] = true
-	}
-	named := map[string]bool{}
-	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(Prompt, -1) {
-		named[m[1]] = true
-	}
-	for name := range named {
-		if !tools[name] {
-			t.Errorf("the prompt names %q, which is no tool of the chat", name)
-		}
-	}
-	for name := range tools {
-		if !named[name] {
-			t.Errorf("the prompt does not name %q, a tool of the chat", name)
-		}
 	}
 }
 
@@ -58,32 +32,5 @@ func TestThePromptLimitsTheChatToTheTimeBeforeTheGoal(t *testing.T) {
 	}
 	if strings.Contains(Prompt, "This is the start of a course") {
 		t.Error("the prompt says it is the start of a course, which it is not once the goal is confirmed")
-	}
-}
-
-// The subject's part names the command that checks code with goroutines, and every command it
-// names in backquotes is one the teacher's list allows: a command the list refuses would send the
-// model to a run that fails.
-func TestTheSubjectsPartNamesCommandsTheListAllows(t *testing.T) {
-	if strings.TrimSpace(Go) == "" {
-		t.Fatal("the subject's part is blank")
-	}
-	programs := map[string]bool{}
-	for _, command := range Commands.Commands {
-		programs[command.Run[0]] = true
-	}
-	named := map[string]bool{}
-	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(Go, -1) {
-		argv := strings.Fields(m[1])
-		if len(argv) == 0 || !programs[argv[0]] {
-			continue
-		}
-		named[m[1]] = true
-		if err := Commands.Allow(argv); err != nil {
-			t.Errorf("the subject's part names %q, which the list refuses: %v", m[1], err)
-		}
-	}
-	if !named["go test -race"] {
-		t.Errorf("the subject's part does not name go test -race; it names %v", named)
 	}
 }

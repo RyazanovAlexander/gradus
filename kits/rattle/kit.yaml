@@ -1,0 +1,145 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: rattle
+name: Rattle
+purpose:
+  en: "Learn Rattle: programs like Rust’s with contracts and proofs in AnTT, checked down to the machine code."
+  ru: "Изучать Rattle: программы как на Rust, с контрактами и доказательствами на AnTT, проверенными до машинного кода."
+description:
+  en: >-
+    A kit for courses on Rattle, Anthropic’s research language like Rust with dependent types: a
+    function states what it needs and what it gives in a contract, and the build proves the
+    contract, in AnTT, its prover, and that no code has undefined behaviour, down to the
+    executable. You write the programs and their proofs of the lessons in an IDE in the browser, and
+    the tutor checks them by building them: a build passes only when every proof checks. Both the
+    IDE and the checks run in the course’s container on this machine, with no network.
+  ru: >-
+    Набор для курсов по Rattle — исследовательскому языку Anthropic, похожему на Rust, с зависимыми
+    типами: функция говорит в контракте, что ей нужно и что она даёт, а сборка доказывает контракт
+    на AnTT, его системе доказательств, и что в коде нет неопределённого поведения, вплоть до
+    исполняемого файла. Программы и доказательства уроков вы пишете в IDE в браузере, а тьютор
+    проверяет их сборкой: она проходит, только когда сходится каждое доказательство. И IDE, и
+    проверки работают в контейнере курса на этой машине, без сети.
+categories:
+  - id: languages
+    name: {en: Programming languages, ru: Языки программирования}
+tutor: >-
+  Courses on Rattle, Anthropic's research language: Rust's syntax, ownership and borrowing, with
+  linear types, contracts — requires, ensures, totality — and invariants of types and loops,
+  written and proved in AnTT, a dependent type theory and prover like Agda or Lean, whose proofs
+  the compiler carries down to x86-64 machine code. The learner writes a crate's code, specs and
+  proofs in an IDE in the browser, and a solution is checked by building it with Bazel: the build
+  passes only when every goal of the crate is proved, and a test runs its #[test] functions. The
+  course's container has Rattle's compiler, its standard library proved, and no network. Rust
+  without proofs is the Rust kit's, and mathematics formalized in a prover the Lean kit's.
+examples:
+  - title: {en: "Proved programs from scratch", ru: "Доказанные программы с нуля"}
+    level: {en: "Beginner", ru: "Начальный"}
+    request:
+      en: "I know a little Rust and want to learn to write programs in Rattle whose contracts the compiler proves."
+      ru: "Немного знаю Rust и хочу научиться писать на Rattle программы, чьи контракты доказывает компилятор."
+    topics:
+      - {en: "contracts", ru: "контракты"}
+      - {en: "goals of a proof", ru: "цели доказательства"}
+      - {en: "the Rust dialect", ru: "диалект Rust"}
+  - title: {en: "Loops and invariants", ru: "Циклы и инварианты"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to prove loops in Rattle: invariants, measures of termination and lemmas by induction in AnTT."
+      ru: "Научи меня доказывать циклы в Rattle: инварианты, меры завершения и леммы по индукции на AnTT."
+    topics:
+      - {en: "loop invariants", ru: "инварианты циклов"}
+      - {en: "termination", ru: "завершение"}
+      - {en: "induction", ru: "индукция"}
+  - title: {en: "Verified data structures", ru: "Проверенные структуры данных"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "I want to write a verified data structure in Rattle: invariants and models of types, linear types and proofs of its operations."
+      ru: "Хочу написать в Rattle проверенную структуру данных: инварианты и модели типов, линейные типы и доказательства её операций."
+    topics:
+      - {en: "invariants of types", ru: "инварианты типов"}
+      - {en: "models", ru: "модели"}
+      - {en: "linear types", ru: "линейные типы"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: gcc, ru: gcc}
+    hosts: [snapshot.debian.org]
+  - what: {en: Rattle and AnTT, ru: Rattle и AnTT}
+    hosts: [codeload.github.com]
+  - what: {en: Rust for the build of AnTT, ru: Rust для сборки AnTT}
+    hosts: [static.rust-lang.org]
+  - what: {en: AnTT’s crates, ru: Крейты AnTT}
+    hosts: [index.crates.io, static.crates.io]
+  - what: {en: Bazel, ru: Bazel}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: Bazel’s modules, ru: Модули Bazel}
+    hosts: [bcr.bazel.build, github.com, release-assets.githubusercontent.com, static.rust-lang.org, static.crates.io]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  gcc 14.2.0 и libc6-dev 2.41: gcc 14.2.0 and libc6-dev 2.41
+  Процессор x86-64 с AVX2: An x86-64 processor with AVX2
+  Урок для прогрева Bazel: Bazel’s warm-up lesson
+  Библиотека Rattle, проверенная заранее: Rattle’s library, proved beforehand
+  Настройки code-server: code-server settings
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of Rattle: code-server,
+      Rattle’s compiler with AnTT, built here from their sources, Bazel with Rattle’s library
+      proved, and rattle-doc, which prints Rattle’s and AnTT’s own documents. In it you write the
+      lesson’s programs and proofs, and in it the tutor builds them. Rattle runs only on x86-64
+      Linux with AVX2: on another processor, an Apple Silicon Mac among them, the build stops at
+      its first steps.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами Rattle: code-server, компилятор Rattle с AnTT,
+      собранные здесь из исходников, Bazel с заранее доказанной библиотекой Rattle и rattle-doc,
+      который печатает документы самих Rattle и AnTT. В нём вы пишете программы и доказательства
+      урока, и в нём тьютор их собирает. Rattle работает только на x86-64 Linux с AVX2: на другом
+      процессоре, в том числе на Mac с Apple Silicon, сборка остановится на первых шагах.
+  time: {en: "about 2½ hours on 20 cores, longer on fewer, with 32 GB of memory", ru: "около 2,5 часа на 20 ядрах, на меньшем числе дольше, при 32 ГБ памяти"}
+  download: {en: about 1.5 GB, ru: "около 1,5 ГБ"}
+  disk: {en: "about 15 GB, and about 12 GB more for the course’s caches", ru: "около 15 ГБ и ещё около 12 ГБ на кэши курса"}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and Bazel's caches and builds, by its bazelrc, the
+# volume.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide]
+  cache: /cache
+# The toolchain builds from its sources for 2¼ hours on 20 threads, with 32 GB of memory: a stock
+# runner of CI, of 4 cores, 16 GB and a job's few hours at most, builds no such image. Its author
+# checks it by `just check`, from BuildKit's cache of the build or for hours without it.
+ci: false

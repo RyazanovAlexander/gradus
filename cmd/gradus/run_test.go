@@ -15,7 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
-// TestTheServerRunsACommandThroughGradus: gradus mcp, given gradus's address, runs go test of a
+// TestTheServerRunsACommandThroughGradus: gradus mcp, given gradus's address, runs a command of a
 // lesson by asking gradus's own API, which runs it in the course's container, and says what it
 // answered.
 func TestTheServerRunsACommandThroughGradus(t *testing.T) {
@@ -37,11 +37,11 @@ func TestTheServerRunsACommandThroughGradus(t *testing.T) {
 	defer gradus.Close()
 
 	s := serve(t, toolset.ServerArgs(folder, call, gradus.URL))
-	text, failed := s.call(workspace.RunName, `{"command":["go","test","-race","."],"dir":"lesson"}`)
-	if failed || !strings.Contains(text, "go test -race . exited with code 0. Its output:\nok  \tlesson\t1.2s\n") {
+	text, failed := s.call(workspace.RunName, `{"command":["abacus","check","-strict","."],"dir":"lesson"}`)
+	if failed || !strings.Contains(text, "abacus check -strict . exited with code 0. Its output:\nok  \tlesson\t1.2s\n") {
 		t.Errorf("run gave %q, %v", text, failed)
 	}
-	if want := "/api/courses/" + filepath.Base(folder) + "/run lesson: go test -race ."; len(asked) != 1 || asked[0] != want {
+	if want := "/api/courses/" + filepath.Base(folder) + "/run lesson: abacus check -strict ."; len(asked) != 1 || asked[0] != want {
 		t.Errorf("gradus was asked %q, want %q", asked, want)
 	}
 	s.end()

@@ -10,7 +10,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { MOCKUP, PORT, RUNTIME, createServer, isLoopbackHost, port, respond, screens } from '../serve.mjs';
+import vm from 'node:vm';
+
+import { MOCKUP, PORT, RUNTIME, createServer, isLoopbackHost, port, readKits, respond, screens } from '../serve.mjs';
 
 const SERVE = fileURLToPath(new URL('../serve.mjs', import.meta.url));
 
@@ -39,7 +41,22 @@ async function fixture(t) {
             },
         }),
     );
-    return { dir, runtime: RUNTIME };
+    return { dir, runtime: RUNTIME, kits: async () => JSON.stringify(KITS) };
+}
+
+// The kits of a fixture: the board draws a tile for each.
+const KITS = [
+    { id: 'abacus', name: 'Abacus', purpose: { en: 'Beads.', ru: 'Счёты.' }, categories: [{ id: 'arithmetic', name: { en: 'Arithmetic', ru: 'Арифметика' } }], picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    { id: 'go', name: 'Go', purpose: { en: 'Go.', ru: 'Курсы по Go.' }, categories: [{ id: 'languages', name: { en: 'Programming languages', ru: 'Языки программирования' } }], picture: 'data:image/svg+xml;base64,PHN2Zy8+' },
+];
+
+// The value a script of kits gives DC_KITS, run as a browser runs it.
+function kitsOf(script) {
+    const context = { globalThis: {} };
+    context.globalThis = context;
+    vm.runInNewContext(String(script), context);
+    // Made in another realm: its objects are compared by their JSON.
+    return JSON.parse(JSON.stringify(context.DC_KITS));
 }
 
 test('screens lists the boards of the canvas, the numbered ones first', async (t) => {
@@ -79,6 +96,45 @@ test('/support.js is the runtime', async (t) => {
     assert.deepEqual(answer.body, await fs.readFile(RUNTIME));
 });
 
+test('/kits.js gives the board the kits as DC_KITS, in their order', async (t) => {
+    const answer = await respond('/kits.js', await fixture(t));
+    assert.equal(answer.status, 200);
+    assert.equal(answer.type, 'text/javascript; charset=utf-8');
+    assert.deepEqual(kitsOf(answer.body), KITS);
+});
+
+test('/kits.js fails on kits that cannot be read or are not a list, as an error of the server', async (t) => {
+    const options = await fixture(t);
+    await assert.rejects(respond('/kits.js', { ...options, kits: async () => Promise.reject(new Error('no go')) }), /no go/);
+    await assert.rejects(respond('/kits.js', { ...options, kits: async () => '{"id": "go"}' }), /the kits are not a list/);
+    await assert.rejects(respond('/kits.js', { ...options, kits: async () => 'globalThis.x = 1' }), SyntaxError);
+});
+
+// The kits of the repository, read by Go as gradus reads them: each with its words and its picture.
+test('readKits reads the kits of the repository by Go', async () => {
+    const kits = JSON.parse(await readKits());
+    assert.ok(kits.length > 0);
+    for (const kit of kits) {
+        assert.match(kit.id, /^[a-z][a-z0-9-]*$/);
+        assert.ok(kit.name && kit.purpose.en && kit.purpose.ru, kit.id);
+        assert.ok(kit.categories.length > 0 && kit.categories.every((c) => c.id && c.name.en && c.name.ru), kit.id);
+        assert.match(kit.picture, /^data:image\/svg\+xml;base64,/, kit.id);
+    }
+    assert.deepEqual(
+        kits.map((kit) => kit.id),
+        kits.map((kit) => kit.id).toSorted(),
+    );
+});
+
+test('readKits shares one reading among the requests that come while it is read', async () => {
+    const [one, two] = [readKits(), readKits()];
+    assert.equal(one, two);
+    assert.equal(await one, await two);
+    const three = readKits();
+    assert.notEqual(three, one);
+    await three;
+});
+
 test('a screen and the canvas are served as the files are', async (t) => {
     const options = await fixture(t);
 
@@ -109,6 +165,8 @@ test('nothing else is served', async (t) => {
         '/One.dc.html%00.txt',
         '/.dc.html',
         '/support.js/',
+        '/kits.js/',
+        '/kits.json',
         '/runtime.js',
         '/serve.mjs',
     ];

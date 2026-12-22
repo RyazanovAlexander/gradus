@@ -9,6 +9,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // heartbeat is how often a stream with nothing to say writes a comment, so that a connection
@@ -61,7 +62,7 @@ type (
 // Each stream is a page of the course that is open, which keeps the course's container: once none
 // has been for its grace, the container stops (container.Manager.Hold). The stream outlives the
 // write timeout of the server: each write sets its own deadline.
-func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, lang func() string) {
+func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
 	var after int64
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		var err error
@@ -86,7 +87,11 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	}
 	id := r.PathValue("id")
 	defer ide.Hold(id)()
-	ideStates, stopIDE := watchIDE(r.Context(), ide, id, lang)
+	ideStates, stopIDE := watchIDE(r.Context(), ide, env, id, func() kits.Kit {
+		// A journal that cannot be read is the stream's to say: the IDE is of no kit meanwhile.
+		kit, _ := kitOf(tu, id)
+		return kit
+	}, lang)
 	defer stopIDE()
 	for _, event := range watch.Backlog {
 		if stream.event(event) != nil {

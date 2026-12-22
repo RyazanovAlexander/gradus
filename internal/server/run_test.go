@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,15 +15,18 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
-	"github.com/RyazanovAlexander/gradus/teacher"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
-// withLesson is withCourse with a folder lesson in the course's workspace/, and the path of the run
-// of the course.
+// withLesson is withCourse with its goal confirmed, which names the kit of the tests, and a folder
+// lesson in the course's workspace/, and the path of the run of the course.
 func withLesson(t *testing.T, ide IDE) (http.Handler, *course.Store, string, string) {
 	t.Helper()
 	handler, store, id := withCourse(t, ide)
+	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
 	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(store.Folder(id)), "lesson"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -38,11 +42,11 @@ func TestACommandOfGradusMCPRunsInTheCoursesContainer(t *testing.T) {
 	handler, store, id, path := withLesson(t, ide)
 
 	var got container.Result
-	answer(t, postTo(t, handler, path, `{"command":["go","test","-race","."],"dir":"lesson/."}`, nil), http.StatusOK, &got)
+	answer(t, postTo(t, handler, path, `{"command":["abacus","check","-strict","."],"dir":"lesson/."}`, nil), http.StatusOK, &got)
 	if got != ide.result {
 		t.Errorf("the answer is %+v, want %+v", got, ide.result)
 	}
-	want := fmt.Sprintf("%s %s lesson %v: go test -race .", id, course.WorkspacePath(store.Folder(id)), teacher.Commands.Limit)
+	want := fmt.Sprintf("%s %s lesson %v: abacus check -strict .", id, course.WorkspacePath(store.Folder(id)), withTheKitOfTheTests(t).Commands.Limit)
 	if !slices.Equal(ide.ran, []string{want}) {
 		t.Errorf("the container ran %q, want %q", ide.ran, want)
 	}
@@ -57,12 +61,12 @@ func TestGradusMCPReachesTheRunOfGradus(t *testing.T) {
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
 
-	got, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"go", "vet", "."})
+	got, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."})
 	if err != nil || got != ide.result {
 		t.Errorf("Remote = %+v, %v", got, err)
 	}
 	ide.execErr = &container.NotReadyError{State: image.State{State: image.NotBuilt}}
-	if _, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"go", "vet", "."}); err == nil || err.Error() != ide.execErr.Error() {
+	if _, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."}); err == nil || err.Error() != ide.execErr.Error() {
 		t.Errorf("Remote with no image = %v, want %v", err, ide.execErr)
 	}
 }
@@ -76,10 +80,10 @@ func TestARunIsCheckedAgainAndRefused(t *testing.T) {
 	handler, _, _, path := withLesson(t, ide)
 	for _, body := range []string{
 		`{"command":["sh","-c","id"],"dir":"lesson"}`,
-		`{"command":["go","test","-exec=/bin/sh","."],"dir":"lesson"}`,
-		`{"command":["go","test","."],"dir":"../.."}`,
-		`{"command":["go","test","."],"dir":"none"}`,
-		`{"command":["go","test","."],"dir":"lesson","more":1}`,
+		`{"command":["abacus","check","-loud","."],"dir":"lesson"}`,
+		`{"command":["abacus","count","."],"dir":"../.."}`,
+		`{"command":["abacus","count","."],"dir":"none"}`,
+		`{"command":["abacus","count","."],"dir":"lesson","more":1}`,
 	} {
 		var refused map[string]string
 		answer(t, postTo(t, handler, path, body, nil), http.StatusBadRequest, &refused)
@@ -88,9 +92,9 @@ func TestARunIsCheckedAgainAndRefused(t *testing.T) {
 		}
 	}
 	var refused map[string]string
-	answer(t, postTo(t, handler, "/api/courses/2026-12-10-120000-zzzz/run", `{"command":["go","test","."],"dir":"."}`, nil), http.StatusNotFound, &refused)
-	answer(t, postTo(t, handler, path, `{"command":["go","test","."],"dir":"lesson"}`, map[string]string{"Content-Type": "text/plain"}), http.StatusUnsupportedMediaType, &refused)
-	if response := postTo(t, handler, path, `{"command":["go","test","."],"dir":"lesson"}`, map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"}); response.StatusCode != http.StatusForbidden {
+	answer(t, postTo(t, handler, "/api/courses/2026-12-10-120000-zzzz/run", `{"command":["abacus","count","."],"dir":"."}`, nil), http.StatusNotFound, &refused)
+	answer(t, postTo(t, handler, path, `{"command":["abacus","count","."],"dir":"lesson"}`, map[string]string{"Content-Type": "text/plain"}), http.StatusUnsupportedMediaType, &refused)
+	if response := postTo(t, handler, path, `{"command":["abacus","count","."],"dir":"lesson"}`, map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"}); response.StatusCode != http.StatusForbidden {
 		t.Errorf("another site's run is %d, want 403", response.StatusCode)
 	}
 	if len(ide.ran) != 0 {
@@ -101,14 +105,58 @@ func TestARunIsCheckedAgainAndRefused(t *testing.T) {
 		err    error
 		status int
 	}{
-		{&container.NotReadyError{State: image.State{State: container.Crashed, Error: "code-server ended with 3"}}, http.StatusConflict},
+		{&container.NotReadyError{State: image.State{State: container.Crashed, Error: "the container's start ended with 3"}}, http.StatusConflict},
 		{fmt.Errorf("start: %w", container.ErrStopping), http.StatusServiceUnavailable},
 		{errors.New("docker: no such file"), http.StatusInternalServerError},
 	} {
 		ide.execErr = c.err
-		answer(t, postTo(t, handler, path, `{"command":["go","test","."],"dir":"lesson"}`, nil), c.status, &refused)
+		answer(t, postTo(t, handler, path, `{"command":["abacus","count","."],"dir":"lesson"}`, nil), c.status, &refused)
 		if refused["error"] != c.err.Error() {
 			t.Errorf("%v: refused with %q", c.err, refused["error"])
 		}
+	}
+}
+
+// writeGoal writes into the course's journal a draft of the goal, shown, and its confirmation.
+func writeGoal(t *testing.T, store *course.Store, id, draft string) {
+	t.Helper()
+	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: json.RawMessage(draft)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: tool.Seq, Text: "shown"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Append(id, journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: tool.Seq}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A course whose goal names no kit — confirmed before the kits — runs nothing until a goal that
+// names one is confirmed (DECISIONS.md, entry 41): 409, and the container runs nothing.
+func TestACourseWithNoKitRunsNothing(t *testing.T) {
+	ide := testIDE()
+	handler, store, id := withCourse(t, ide)
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(store.Folder(id)), "lesson"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path, body := "/api/courses/"+id+"/run", `{"command":["abacus","count","."],"dir":"lesson"}`
+	var refused map[string]string
+	answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &refused)
+	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"]}`)
+	answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &refused)
+	if refused["error"] != errNoKit.Error() {
+		t.Errorf("refused with %q", refused["error"])
+	}
+	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"slide-rule"}`)
+	answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &refused)
+	if len(ide.ran) != 0 {
+		t.Errorf("the container ran %q", ide.ran)
+	}
+	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
+	var got container.Result
+	answer(t, postTo(t, handler, path, body, nil), http.StatusOK, &got)
+	if len(ide.ran) != 1 {
+		t.Errorf("the container ran %q", ide.ran)
 	}
 }

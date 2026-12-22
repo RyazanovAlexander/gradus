@@ -1,0 +1,11 @@
+# What the model may run in a course of the kit of the tests: the commands of its own program,
+# abacus, with a limit of their own, so that a test tells them from those of any other kit; and the
+# example, which passes in example/ in a container of the kit.
+limit: 30s
+commands:
+  - run: [abacus, count]
+    paths: true
+  - run: [abacus, check]
+    flags: [-strict]
+    paths: true
+example: [abacus, check, -strict, .]

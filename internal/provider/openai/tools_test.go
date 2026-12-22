@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -57,7 +58,7 @@ func read(t *testing.T, body json.RawMessage) sent {
 
 func toolsRequest() provider.Request {
 	r := request
-	r.Tools = widget.Tools()
+	r.Tools = widget.Tools([]string{kittest.ID})
 	return r
 }
 
@@ -79,6 +80,8 @@ func TestTheModelCallsToolsAndIsGivenTheirResults(t *testing.T) {
 		provider.Started{Model: "gpt-5.1-2026-11-13"},
 		provider.Delta{Text: "Оцените"},
 		provider.Delta{Text: " темы."},
+		// Each request of the call gives its own tokens.
+		provider.Usage{Input: 900, Output: 60},
 		provider.Message{Text: "Оцените темы."},
 		provider.ToolUse{ID: "call_scale", Name: widget.Scale, Input: scale},
 		provider.ToolResult{ID: "call_scale", Text: "The scale is shown to the learner. Their answer comes as a later turn of theirs."},
@@ -93,7 +96,7 @@ func TestTheModelCallsToolsAndIsGivenTheirResults(t *testing.T) {
 	}
 
 	first := read(t, (*bodies)[0])
-	if len(first.Tools) != len(widget.Tools()) {
+	if len(first.Tools) != len(widget.Tools([]string{kittest.ID})) {
 		t.Fatalf("the tools sent are %v", first.Tools)
 	}
 	tool := first.Tools[0]
@@ -175,7 +178,7 @@ func TestTheHistoryHoldsTheCallsAndTheirResults(t *testing.T) {
 			map[string]any{"id": "t3", "type": "function", "function": map[string]any{"name": widget.Text, "arguments": "{}"}},
 		}},
 		{"role": "tool", "tool_call_id": "t3", "content": "Nothing is shown."},
-		{"role": "user", "content": "2026-12-08 15:30 +00:00\nАу?"},
+		{"role": "user", "content": "2026-12-08 15:30 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the messages are\n%v\nwant\n%v", got, want)

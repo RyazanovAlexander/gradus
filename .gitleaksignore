@@ -8,6 +8,10 @@
 #   uses. The test now uses the-key-the-key.
 # - internal/container/container_docker_test.go: Sec-WebSocket-Key of the handshake of a test,
 #   the sample nonce of RFC 6455, which opens nothing. The test now makes it from its text.
+# - kits/sql/image/Dockerfile: POSTGRES_KEY_SHA256, the sha256 of the public key that signs the
+#   archive of apt.postgresql.org, by which the image checks the key it downloads: a checksum of a
+#   public file, which opens nothing. The line stays as it is: renamed, the image's files would
+#   change their hash, and every learner would build the image again for nothing.
 229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:3
 229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:4
 229911eaaddb63ef2cb74fc0ff6e0a2011fce8be:internal/provider/claudecode/testdata/answer.jsonl:generic-api-key:5
@@ -70,3 +74,4 @@
 6354cdfdc60954866ced0bc225950c133cbe91e7:internal/provider/claudecode/testdata/tools.jsonl:generic-api-key:9
 d07a7590c800c23a9f4e71bf6166418e26de4f8b:internal/provider/api/api_test.go:generic-api-key:250
 fa3aac9247814f60595dfe12c021fdec70c2aed0:internal/container/container_docker_test.go:generic-api-key:205
+f190ff9e54bd38f7e436fe88bcd9846d1e07f3a7:kits/sql/image/Dockerfile:generic-api-key:48

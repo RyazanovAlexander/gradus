@@ -104,3 +104,27 @@ export const openPage: Open = (path) => window.location.assign(path);
 
 /** Goes to the page at the path in place of this one, which the browser's back no longer returns to. */
 export const replacePage: Open = (path) => window.location.replace(path);
+
+/**
+ * The start screen with the request in its field (DECISIONS.md, entry 41, "Decided in the task of
+ * the examples of courses"): the address an example of a course on a kit's page leads to.
+ */
+export const startPath = (request: string) => `/?${new URLSearchParams({ request })}`;
+
+/** The request the address of the start screen asks to put into its field, `?request=`; null for none. */
+export function requestAsked(search: string): string | null {
+    const asked = new URLSearchParams(search).get('request');
+    return asked === null || asked.trim() === '' ? null : asked;
+}
+
+/**
+ * Whether the learner came from a kit's page of gradus's own origin, the one page whose examples
+ * bring a request to the start screen: another site's link cannot put a request into its field.
+ */
+export function cameFromKit(referrer: string, origin: string): boolean {
+    if (!URL.canParse(referrer)) {
+        return false;
+    }
+    const came = new URL(referrer);
+    return came.origin === origin && screenOf(came.pathname).kind === 'kit';
+}

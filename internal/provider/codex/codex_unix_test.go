@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -130,7 +131,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 2 || events[0] != (provider.Started{Model: model, Version: "0.174.0"}) || events[1] != (provider.Message{Text: "Hello from the mock."}) {
+	if len(events) != 3 || events[0] != (provider.Started{Model: model, Version: "0.174.0"}) || events[1] != (provider.Message{Text: "Hello from the mock."}) {
 		t.Errorf("events %v", events)
 	}
 
@@ -147,7 +148,7 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 	if want := e.args(f, nil, nil); !slices.Equal(args, want) {
 		t.Errorf("arguments\n%q\nwant\n%q", args, want)
 	}
-	if system := readOut(t, out, "system"); system != request().System {
+	if system := readOut(t, out, "system"); system != systemPrompt(request()) || !strings.Contains(system, "Хочу понять") {
 		t.Errorf("system prompt %q", system)
 	}
 	if got := readOut(t, out, "catalog"); got != string(catalog(model)) {
@@ -178,13 +179,13 @@ func TestACallRunsCodexLockedInAFolderOfItsOwn(t *testing.T) {
 func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "tools.jsonl"))
 	req := request()
-	req.Tools = widget.Tools()
+	req.Tools = widget.Tools([]string{kittest.ID})
 	req.Server = []string{"-course", "/home/a/gradus/courses/c", "-call", "7"}
 	events, err := call(newEngine(binary), context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 4 {
+	if len(events) != 5 {
 		t.Errorf("events %v", events)
 	}
 	want := `mcp_servers.gradus={command="/opt/gradus",args=["mcp","-course","/home/a/gradus/courses/c","-call","7"],required=true,default_tools_approval_mode="approve",tool_timeout_sec=300,` +
@@ -197,7 +198,7 @@ func TestACallWithToolsGivesCodexGradussServer(t *testing.T) {
 func TestARequestCodexCannotTakeStartsNothing(t *testing.T) {
 	binary, out := stub(t, probed, signedIn, cat(t, "answer.jsonl"))
 	withTools := request()
-	withTools.Tools = widget.Tools()
+	withTools.Tools = widget.Tools([]string{kittest.ID})
 	courseNotUTF8 := withTools
 	courseNotUTF8.Server = []string{"-course", "/home/a/gr\xffdus", "-call", "7"}
 	for name, c := range map[string]struct {
@@ -227,7 +228,7 @@ func TestTheEndOfTheTurnEndsTheCall(t *testing.T) {
 	binary, _ := stub(t, probed, signedIn, cat(t, "answer.jsonl")+"; sleep 30 & sleep 30")
 	began := time.Now()
 	events, err := call(newEngine(binary), context.Background(), request())
-	if err != nil || len(events) != 2 {
+	if err != nil || len(events) != 3 {
 		t.Errorf("events %v, error %v", events, err)
 	}
 	if took := time.Since(began); took > 3*time.Second {

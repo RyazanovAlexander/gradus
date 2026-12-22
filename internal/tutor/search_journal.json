@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "text": { "type": "string", "maxLength": 200, "pattern": "\\S" },
+    "node": { "type": "string", "maxLength": 40, "pattern": "\\S" },
+    "lesson": { "type": "string", "maxLength": 24, "pattern": "\\S" },
+    "page": { "type": "integer", "minimum": 1 }
+  }
+}

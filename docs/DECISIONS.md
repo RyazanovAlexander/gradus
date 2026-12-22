@@ -40,7 +40,18 @@ deleting a course does to its folder and its journal, and drops the
 archive. Entry 38, accepted on 2026-12-14, takes the prohibitions out of
 the teacher's prompt, which states facts, and lets the tutor write in the
 lesson's files. Entry 40, accepted on 2026-12-15, gives a lesson's tasks one at a
-time and checks each apart. Still in question: entry 8, for the clone of a repository.
+time and checks each apart. Entry 41, accepted on 2026-12-16, makes a kit a
+folder `kits/<id>/` with an image wholly its own, which the model chooses
+in the goal, and decides the registry of kits. Entry 42, accepted on
+2026-12-17, writes the tokens of a call into the journal and shows those a
+lesson took in its top line. Entry 43, accepted on 2026-12-20, bounds the
+context of a long course whatever its length: the tutor's memory of the
+course and its summaries of the lessons, a search of the journal, and one
+lesson shortened before the current one, in place of entry 33's three and a
+line for every older lesson. Entry 44, accepted on 2026-12-21, lets a kit
+widen its container's boundary by user namespaces of its own, a short list
+gradus knows, and gives every course's container a limit of processes and
+memory. Still in question: entry 8, for the clone of a repository.
 
 ---
 
@@ -230,6 +241,14 @@ installed on the machine. It is in a container of the course, from an image
 gradus builds on the learner's machine, with code-server — no engine and no
 gradus in it. A teacher stays a folder in the binary.
 
+**Amended by entry 41** (2026-12-16): a kit is a folder of its own,
+`kits/<id>/`, embedded into the binary — its description, its picture, the
+subject's prompt, `teacher.yaml`, its image whole and an example —, and
+`teacher/` keeps `prompt.md` and `route.md`, the same for every kit. The
+model chooses the kit by the field `kit` of `draft_goal`, from the list of
+kits gradus adds to the prompt before the goal, and the learner confirms it
+with the goal.
+
 ## 10. UI is a local web panel next to the editor — Accepted; the frame superseded by entry 25
 
 **Decision.** The local process serves a web panel. It sits next to any editor.
@@ -354,6 +373,11 @@ boundary in place of the sandbox of the OS of entry 31. The allowlist and its
 limit of time stay, the limit enforced inside the container; `write_file`
 also refuses paths under `.vscode/` and files `*.code-workspace`. Built on
 2026-12-10.
+
+**Amended by entry 41** (2026-12-16): the allowlist is the `teacher.yaml`
+of the course's kit, and it may be empty: a course of a kit with no
+command is given no `run`. How the limit of time is enforced in an image
+with no `timeout` is for the task that builds the kits' images.
 
 ## 15. Own agent loop, Go, htmx — Proposed; the interface superseded by entry 24, the providers by entry 27
 
@@ -596,6 +620,16 @@ runtime runs in the browser and is JavaScript either way, and the first
 document to test on, such as jsdom: the tests use a small document of their
 own.
 
+**Amended by entry 41** (2026-12-16): the runtime also reads the kits of
+the repository, `kits/*/kit.yaml` and `kit.svg`, and gives the board of
+«Наборы» its tiles from them, the board holding the markup of one tile. The
+board stops being a drawing alone. Built the same day: the server of the
+mockup gives the kits at `/kits.js`, read by a program in Go of its own,
+`tools/mockup/kits`, on gradus's package `kits` — the reason above against
+Go, a first `go.mod` for a draft, no longer holds, and Go is in the dev
+container and in the image of CI —; and the runtime draws a list by one tag
+more, `<sc-for>`.
+
 ## 24. The interface is an SPA: React, Vite and TypeScript, built into the binary — Accepted
 
 Decided on 2026-12-07, for the whole interface mockup of `draft/mockup/`, not
@@ -798,7 +832,8 @@ in its tasks — is highlighted, and copied by an action of its own:
   `<span>` of the token's class each. The library's own way into TanStack
   Markdown, its option `highlighter`, is not taken: it hands Markdown HTML
   of a string, which Markdown puts in by `dangerouslySetInnerHTML`.
-- **Two languages, Go and the shell**; a block in any other is drawn as it
+- **Two languages, Go and the shell** (any language and no guess since
+  2026-12-16, below); a block in any other is drawn as it
   is. **The language** is the block's own, ` ```go ` or ` ```sh `, which the
   teacher's prompt asks the model to write; a block with none, as every
   block of the courses begun, is guessed by gradus: Go by a declaration at
@@ -1109,12 +1144,82 @@ could send is its own; it is a page the learner's own model wrote, not
 another site's. Closed by `webrtc 'block'` once Chromium knows it: a
 frame the page makes takes its policy. run/DEBT.md keeps it.
 
+**Amended by entry 41** (2026-12-16): the chat highlights a block of code
+by the language the block names, any language TanStack Highlight has,
+loaded when a block asks for it, not Go and shell alone. The page of a kit
+shows the kit's own description of its environment: Markdown, drawn as the
+tutor's words, or HTML, in a sandbox as a page of a lesson, with the theme
+and the colours of the interface.
+
+**Decided since by the owner, on 2026-12-16, when the highlighting of any
+language was planned.** It replaces, of the decision of 2026-12-14 above,
+the two languages, the guess and the build that takes none of the
+languages of highlight.js:
+
+- **All the library's languages are one chunk**, and its core another,
+  loaded together once, when the first block that names a language is
+  drawn: TanStack Highlight 1.2.12 has 75 languages, about 27 KB gzipped
+  together, 1 to 1.5 KB each, and its core 2 KB. The first screen loads
+  neither. A block is drawn as it is until they come, and stays so if they
+  cannot be had, until the next block's load succeeds.
+- **The names are the library's**: its name of a language or an alias of
+  it, in any case — `rs`, `py`, `typescript`, `golang`, `sh` —, by its own
+  `normalizeLanguage`. gradus holds no list of languages, of kits or of
+  the library.
+- **A block that names no language is drawn plain**, in the courses begun
+  too, and so is one the library does not know or names `text`; neither,
+  nor `console`, loads the chunks. The guess
+  of Go and of the shell is gone: it was the knowledge of one kit in the
+  interface, which entry 41 takes out of it. The model is told so by the
+  teacher's prompt; "only the prompt", rejected on 2026-12-14, is taken
+  for that reason.
+- **A block named `console` is drawn plain**, gradus's one rule over the
+  library's names: the library takes `console` for the shell, and a
+  transcript of commands with their output would have the first word of
+  each line of output drawn as a command.
+- **The classes the new languages give take the IDE's colours**, of
+  «Default Dark Modern» and «Default Light Modern»: a tag `#569cd6` and
+  `#800000`, an attribute — of markup, or of Rust, `#[derive]` — `#9cdcfe`
+  and `#e50000`, a selector of CSS `#d7ba7d` and `#800000`, a heading of
+  Markdown or of TOML in bold `#569cd6` and `#800000`, code within its line
+  `#ce9178` and `#800000`, a link underlined; a line of a diff added in the
+  colour of a number, one removed in that of a string, the head of a hunk
+  in that of a keyword. A property keeps the colour of the text: the
+  library gives a field of Go, which the decision of 2026-12-14 left so, and
+  a key of JSON or of YAML one class.
+- **The license**: the build now takes the forty languages whose
+  vocabularies come from highlight.js, so NOTICE gives the package's
+  `NOTICE.md`, with the BSD-3-Clause of highlight.js, after its MIT:
+  `just notice` takes the files `NOTICE*` beside the license of an npm
+  package and of a Go library. No other npm package that ships with gradus
+  has one; of the Go libraries, `go.yaml.in/yaml/v3` has the `NOTICE` of
+  its Apache-2.0 part, which NOTICE lacked until then.
+
+Rejected:
+
+- **a chunk for each language**, by a table of the library's 75 names and
+  their aliases in gradus, held to the library by a test: a list of
+  languages in the interface, and a block of Markdown or of HTML would
+  highlight the languages within it only if they were loaded already;
+- **a chunk for each language by `import.meta.glob`** over the library's
+  files in `node_modules/`: a path into `node_modules/`, and an alias,
+  `rs` or `sh`, is no file's name, so it would load every language to
+  learn the aliases;
+- **the guess kept**: the knowledge of Go in the interface;
+- **`console` as the library takes it**: the output of a transcript drawn
+  as commands;
+- **the new classes in the colour of the text**: tags, a diff and
+  Markdown not highlighted.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
 start screen of the interface mockup, `Start.dc.html` of `draft/mockup/`.
 The frame and the request were agreed with the mockup on 2026-12-06; the
-first screen was chosen when its building was planned.
+first screen was chosen when its building was planned. Amended on
+2026-12-20 by entry 41, "Decided in the task of the examples of courses":
+the start screen takes a request in its address, `/?request=`, from an
+example of a kit's page, and puts it into its field.
 
 **Decision.**
 
@@ -1354,7 +1459,8 @@ were drawn:**
 - **The departures of the chat** are now: «Мои курсы» and «Наборы» on the
   rail; the tutor's answer to the scale, which the mockup leaves out — a
   scale sent calls the tutor (entry 29) —, a step that adds it; the line
-  «Набор» of «Цель курса» not drawn while there are no kits (entry 29); the
+  «Набор» of «Цель курса» not drawn while there are no kits (entry 29) — gone
+  on 2026-12-16, when the card came to name the course's kit (entry 41) —; the
   subject of the goal as the course's name (entry 28), a step; the field at
   the bottom of the window, over the conversation, and the conversation
   followed to its end: the conversation is taller than the mockup's window,
@@ -1566,6 +1672,14 @@ the build fills its bar by three ninths, not by 33 %, as gradus does; the
 step names the Go of gradus's Dockerfile, 1.27.5, the one departure left of
 the build.
 
+**Amended by entry 41** (2026-12-16): «Наборы» is compared with as many tiles
+as `kits/` has, the board drawing them from the kits' files, and the
+comparison names no kit but the one `Kit.dc.html` draws. The page of that
+kit has one departure: the board's diagram of the environment put into a
+frame of its own, as gradus frames the kit's description, since an edge drawn
+in a frame differs by a shade from one drawn on the page (entry 41,
+"Decided in the task of «Наборы»").
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -1644,8 +1758,10 @@ quoted, the candidates and the probe this entry rests on.
   `CLAUDE_CODE_OAUTH_TOKEN` or the output of `claude setup-token`. The
   learner signs in to the unmodified engine by its vendor's own flow.
 - **The share of the subscription's window** that Claude Code reports in its
-  stream (`rate_limit_event`) is shown to the learner in the course's chat: a
-  departure from the mockup, which has no place for it.
+  stream (`rate_limit_event`) is shown to the learner beside the lesson's
+  tokens, in the lesson's top line, and in the header of the course's chat:
+  the share of the window nearest its limit, and under the pointer each
+  window with its reset (entry 42, amended on 2026-12-17).
 - **The frame of the call contract**, which every provider has to carry:
   gradus's tools are described once, by JSON Schema; the context is put
   together by gradus from the journal for every call, since no engine keeps
@@ -2059,6 +2175,19 @@ needed nothing kept.
   language and the theme in the browser's storage, apart from the model: one
   file holds the settings of gradus.
 
+**Amended by entry 41** (2026-12-16): the hosts the build of an image
+reaches are its kit's, those its `kit.yaml` names for a kit of this
+repository; gradus has none of its own, since the base of the image is the
+kit's too. While a course works its container has no network.
+
+**Amended by entry 33** (2026-12-17, the cache between calls): an engine's
+file of the system prompt holds, after the teacher's, the turns before the
+current lesson, in the lines of JSON of stdin, since it is the only part
+Claude Code's cache keeps from one call to the next; stdin holds the rest
+and ends with today's date. An API's system prompt no longer closes with
+the date: a text of gradus's ends the last message with it. Anthropic's
+own API is sent marks of the cache.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -2241,7 +2370,9 @@ fills in the frame of the call that entry 27 sets.
     "detail"}` — the model and the engine's version once the provider said
     them; the outcome one of `answered`, `not-found`, `not-signed-in`,
     `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
-    `failed`; and, for one but `answered`, what the provider said.
+    `failed`; and, for one but `answered`, what the provider said. Since
+    entry 42, `usage` too: the tokens the call took, as the provider
+    reported them.
 
   A call of a tool will be `call.tool`, the model's, under the `seq` of its
   call, and its result and the answer to its widget will name its own
@@ -2436,6 +2567,26 @@ than the model's context is cut is decided there.
 its Markdown (entry 24, "Decided since by the owner, on 2026-12-13"); the
 learner's stays text, its line breaks kept. The card of a lesson labels its
 theory and its task, «Теория» and «Задача», over their text.
+
+**Amended by entry 41** (2026-12-16): `draft_goal` gains `kit`, required,
+one of the ids of the kits of the binary, its schema's `enum` built from
+them; a draft of a journal written before, with no `kit`, is read as it
+is. The card of the goal draws the line «Набор», by the kit's name, which
+was not drawn while there were no kits. Until the goal is confirmed, the
+prompt holds the list of the kits.
+
+**Amended on 2026-12-17**, by the owner's remark on a lesson's chat: two
+turns of the tutor with no message of the learner between them — the words
+that opened a lesson and the verdict of «Проверить» after them — read as
+one, so a line of the colour of the borders parts them, on the chat's page
+and beside the lesson; a turn after a message of the learner's, or after
+what a call that ended with no answer says, has none. Beside the lesson,
+the line «Новое» of entry 35 stands in its place before the turns that came
+while the chat was out of sight. Rejected: **a frame or a ground for each
+turn** — the tutor's words are plain text on the left, as the board draws
+them; **the learner's action drawn between them**, such as «Проверить» as a
+message — the learner did not write it, and the verdict's card names the
+check already.
 
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
@@ -3615,7 +3766,13 @@ open lesson, offered with `give_verdict` once the goal is confirmed and
 refused, as it is, with no lesson open. Its result names the lesson's
 folder, and the projection ties the page to that lesson by it.
 
-## 33. The context of a long course and the date of a node — Accepted
+**Amended by entry 41** (2026-12-16): "Modules: the standard library
+alone, for now" is the Go kit's fact, said by its `prompt.md`; a task of
+another kit uses what its container holds, as its prompt says. The
+commands are the course's kit's, and a course of a kit with no command has
+no `run`, its verdicts judged.
+
+## 33. The context of a long course and the date of a node — Accepted; amended by entry 43
 
 Decided by the orchestrator of the epic of a long course (`RUN.md`) on the
 owner's behalf on 2026-12-09; awaits the owner's reading. It decides how a
@@ -3700,7 +3857,9 @@ third: the text is Russian, code and JSON.
   too. Decided by the orchestrator on the owner's behalf on 2026-12-09, when
   it was built; awaits the owner's reading.
 - **The learner's words are given whole in every lesson**, in their order:
-  the messages and the answers to the widgets.
+  the messages and the answers to the widgets. Replaced by entry 43, on
+  2026-12-20: they are given in the lessons the context gives, and the
+  search finds the older ones.
 - **The bound** is gradus's own, the same for every provider, on what the
   model and gradus write: a course of 30 lessons is given in about 150
   thousand characters of context at most, and each lesson past them adds
@@ -3779,11 +3938,16 @@ third: the text is Russian, code and JSON.
   beside the runs, the verdict and a change of the route; it needs a line
   of the prompt; and only a probe would tell whether it helps. Return when
   the probe of a long course shows the tutor forgetting its older lessons.
+  Decided since by entry 43, on 2026-12-20: a field of `start_lesson`,
+  `previous`, the summary of the lesson the new one follows.
 - **The size of a call in tokens**, as the provider counts them, in
   `call.ended`: not recorded; the probe of a long course measures the
-  context by a script over the journal.
+  context by a script over the journal. Decided since by entry 42, on
+  2026-12-17: `call.ended` holds the tokens of the call as the provider
+  reports them.
 - **Caching the prompt** in the adapter of Anthropic's messages: an API's
   loop sends the whole context on each of its turns (`run/DEBT.md`).
+  Decided since, on 2026-12-17, by the cache between calls below.
 - A way for the model to read what the journal holds and the workspace no
   longer does — an earlier attempt, the output of a run.
 
@@ -3873,6 +4037,104 @@ says it.
 current lesson too, its title kept, a mark of gradus's with the bytes it
 held in its place: a page is up to 64 KiB, which the model wrote and need
 not read again; to change it, it sends it again.
+
+**Amended on 2026-12-17, by the cache between calls**, planned by the owner
+after a measurement on the live gradus: on the 4th lesson of the owner's
+course the learner wrote «привет», and the call wrote 94,869 tokens to
+Claude Code's cache and read 111,827, its context 274 KB of conversation
+and 11 KB of system prompt. The call before, 78 seconds earlier, had
+written 103 thousand: the cache did not outlive a call. The engine was
+given the whole conversation as one message on stdin, «Today is …» first
+and the route last, and Anthropic's cache matches only up to a mark a
+request set, so from one call to the next only the system prompt and the
+tools, about 8.5 thousand tokens, were read.
+
+**The probe**, on Claude Code 2.1.331 with gradus's flags, a synthetic
+conversation of about 30 thousand tokens, two or three calls in a row:
+
+| How the conversation is given | The first call writes | Each next call reads / writes |
+|---|---|---|
+| All on stdin, one text, as before | 29,364 | 0 / 30,247 |
+| The turns before the lesson in `--system-prompt-file`, the lesson and the tail on stdin | 30,779 | 28,515 / 3,684, then 28,515 / 5,118 |
+| `--input-format stream-json`, one message of three blocks: before the lesson, the lesson, the tail | 30,472 | 0 / 31,883, then 0 / 33,284 |
+| `--input-format stream-json`, the conversation and the tail as two messages | 30,449 | 0 / 31,855 — and each message is a turn of the model of its own |
+
+Claude Code sets its marks itself: on the system prompt and on the end of
+the last message; only a mark writes the cache, and its time is an hour.
+So its system prompt is the only part that one call leaves for the next.
+In a call with no tools Claude Code also sends the whole of stdin to a
+model of its own, Haiku, with no cache (29,655 tokens in the first row);
+the owner's calls, with tools, showed none.
+
+**Decision.**
+
+- **The context goes from what does not change to what does**: the system
+  prompt; the turns before the current lesson — the opening, the older
+  lessons' lines and the three lessons shortened, all the same, byte for
+  byte, in every call until another lesson opens —; the current lesson;
+  last, the route as it stands and today's date. The request says how many
+  of its turns are settled so; before the first lesson none are.
+- **The boundary is the current lesson's first entry**, the call of
+  `start_lesson` that opened it, not the end of the previous call: on Claude
+  Code a moving boundary would change the system prompt, and so the whole
+  of the cache, in every call.
+- **An engine** — Claude Code and Codex alike — gets the settled turns in
+  its file of the system prompt, after the teacher's, in the same lines of
+  JSON as on stdin, and stdin the rest of the turns, then today's date and
+  «Write the tutor's next turn». Codex reads that file as the model's
+  instructions, the head of what it sends; OpenAI's cache matches the head
+  of the text, so the same order serves it. Codex is not probed: the owner
+  has no ChatGPT plan (entry 27). The turns stay lines of JSON, said as the
+  conversation, in the system prompt as on stdin: a text of a turn — a run's
+  output, a file read — cannot pass for the teacher's words or for another
+  turn there either.
+- **Anthropic's messages**, to Anthropic's own API — the base URL by
+  default —, carry three marks of the cache, `cache_control` ephemeral, of
+  the four the format allows: on the system prompt, sent as one block; on the last message made of the settled turns alone — when
+  the turn after them is of the same role and joins that message, on the
+  message before —; and on the last message of each request of the call's
+  loop, so that its next request reads all before it. The messages a call
+  keeps carry none; each request marks its own. A local runtime of the
+  format, at another base URL, is sent the system prompt as a text and no
+  mark, as before: it keeps no cache of the kind and may refuse a field it
+  does not know. The marks are checked against a fake only (`run/DEBT.md`,
+  D9).
+- **Today's date** leaves the head: an engine's stdin ends with it; an
+  API's system prompt no longer has it, and a text of gradus's at the end of
+  the last message says it. The OpenAI-compatible format sends no mark: a
+  runtime with a cache of its own matches the head of the text, which no
+  longer changes with the day.
+- **The tokens of a lesson** (entry 42) are counted as before. The first
+  call after a lesson opens writes the settled turns to the cache, once a
+  lesson; the next calls read them.
+
+**Measured after**, on a copy of the owner's course on gradus with this
+order, two short messages in the chat of the same lesson: the first, the
+first call of the new order, wrote 105,518 and read 208,375; the second
+wrote **15,010** and read 90,213 — the 4th lesson's turns, about 26 KB,
+are written again in each call, and grow with the lesson. Against 94,869
+before. Writes of a few thousand tokens would need the lesson's own
+turns read from the cache, which the probe shows Claude Code
+cannot do across calls.
+
+**Rejected.**
+
+- **The end of the previous call as the boundary**: it changes the system
+  prompt of every call on an engine, and with it the whole cache.
+- **The conversation as several messages or blocks of `stream-json`**: the
+  probe above; each message is a turn of the model, and a block is not
+  marked.
+- **The engine's saved session**, `--resume`: the context of every call is
+  put together from the journal (entries 27 and 29).
+
+**Amended by entry 43**, on 2026-12-20: the context no longer grows with the
+length of the course. The settled turns are the system prompt, the opening,
+the goal confirmed last when no lesson given holds it, the course's memory
+as it stood at the current lesson's first entry, ten lessons as lines with
+the tutor's summaries and the learner's words, and one lesson shortened
+before the current one, in place of three; a lesson older than these is not
+given, and a search of the journal finds it. The bound and its test are
+entry 43's.
 
 ## 34. The finish of a course: the model proposes it, the learner confirms it — Accepted
 
@@ -5044,7 +5306,10 @@ The layout the owner agreed: https://claude.ai/artifact/JtdRK2C6LjN51MbsF7dhAZ.
   always in sight however long the conversation, «Проверить», «Пропустить»
   and «N из M шагов». The chat: the course's chat from the lesson on, with
   no card of the open lesson, whose tasks are the other tab; its icon counts
-  the tutor's turns that came while it was out of sight.
+  the tutor's turns that came while it was out of sight. Amended on
+  2026-12-17, by the owner's remark: once it is in sight again, a line
+  «Новое» stands before the first of those turns, until the chat is out of
+  sight again.
 - **«Проверить» is in the tasks alone**: with the panel hidden, the learner
   opens it by «Задачи».
 - Amended by entry 40 (2026-12-15): the tab of the tasks shows the lesson's tasks one
@@ -5186,7 +5451,11 @@ the page of a lesson"). The main area has a third view, the lesson's page.
 The variants the owner saw: https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
 
 - **The menu**: the group that chooses the main area is «Урок», «Страница»
-  and «IDE». «Страница» is muted while the open lesson has no page.
+  and «IDE». «Страница» is in the menu only while the open lesson has a
+  page, as «IDE» is only while the course has its area: amended by the
+  owner on 2026-12-20, by a remark on the live gradus. Rejected: **the icon
+  muted while the lesson has no page**, as it was until then — an icon
+  that does nothing and says nothing of why.
 - **The area** is the page's frame, edge to edge, under a line of its own:
   the page's title and, with more than one page in the lesson, the choice
   of the page by its title, the last one made chosen when it comes. The IDE
@@ -5273,6 +5542,24 @@ is shown, not of being ready to debug; **other extensions**, each a
 `.vsix` with its version, its sum, its licence and its hosts, with nothing
 that golang.Go lacks for debugging.
 
+**Amended by entry 41** (2026-12-16): the image is its kit's, whole, from
+`kits/<id>/image/`, and gradus requires nothing of it. What this entry puts
+in the image — code-server, Copilot, `sudo` and `fixuid` taken out, the
+learner's user, no set-uid bit, the IDE's settings, `gcc` and `libc6-dev` —
+is the Go kit's `Dockerfile`. The boundary stays gradus's, by the flags the
+container starts with. An image, a tag and a volume of the cache for each
+kit; the hosts of a build its kit's; the IDE of a lesson the kit's web
+interface — code-server, another, or none —, the show of a file and the
+theme of the IDE only where it is code-server.
+
+**Amended by entry 44** (2026-12-21): a kit may widen the boundary by a
+name of gradus's short list — user namespaces of the learner's own, the
+randomization of a process's addresses turned off by itself and the
+hardware's counters of the container's own processes, by a profile of
+seccomp of gradus's, and a TUN device —, with no capability and
+still no network; and every course's container has a limit of 4,096
+processes and of three quarters of the memory Docker has, with no swap.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -5286,7 +5573,10 @@ settled by the plan's own recommendations, on the owner's leave. The owner
 read it and accepted it the same day. It amends entry 8 for the
 catalogue of kits, and decides the button «Новый курс на этом наборе» that
 entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
-"What is open", 1).
+"What is open", 1). Amended on 2026-12-20 by entry 41, "Decided in the
+task of the examples of courses": a kit's page has examples of courses,
+each opening the start screen with its request in the field; still no
+button of «Наборы» creates a course.
 
 **Decision.**
 
@@ -5309,7 +5599,8 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   - `id` — the kit in its address, `go`: lowercase Latin letters, digits and
     hyphens, a letter first;
   - `name` — the name of its tile and of its page, «Go»;
-  - `purpose` — what it is for, one line, on its tile and under its name;
+  - `purpose` — what it is for, one line, on its tile and under its name
+    (since 2026-12-17, entry 41: under its picture, with no name on the tile);
   - `description` — its description, a few sentences, on its page.
 
   It is read strictly, as `teacher.ReadList` reads `teacher.yaml`: a field
@@ -5329,7 +5620,10 @@ entry 25 left open ([draft/mockup/README.md](../draft/mockup/README.md),
   `gcc 14.2.0 и libc6-dev 2.41` today, held by the same test to
   `GCC_VERSION` and `LIBC6_DEV_VERSION`, so that the page shows them too.
 - **A tile** shows the kit's name and what it is for, and the whole tile
-  opens the kit.
+  opens the kit (since 2026-12-17, entry 41: its picture, which writes its
+  name, and what it is for, with no name under the picture; and, the same
+  day, over what it is for, the kit's categories, by which «Наборы»
+  filters its tiles).
 - **An open kit is a page of its own, at `/kits/{id}`**, as a course's page
   is at `/courses/{id}`. It shows:
   - the kit's name, what it is for and its description, from its file;
@@ -5538,6 +5832,17 @@ which stays open); a dev container as the format of a kit's environment —
 it stays a Dockerfile in the binary (entry 35); a build of the image from
 the kit's page. The words and the look of the two pages are the boards'.
 
+**Amended by entry 41** (2026-12-16), which decides a second kit, the
+registry and how the model chooses a kit: the kits are folders
+`kits/<id>/`, as many as there are; `kit.yaml` gains `tutor`, and
+`hosts`, `steps` and `container`, optional; the page of a kit shows the
+kit's own description of its environment, Markdown or HTML, in place of the
+diagram «Среда» drawn from the marks of the `Dockerfile`, with the state of
+the image beside it; the commands keep their synopsis; the board of
+«Наборы» takes its tiles from the kits' files. Built on 2026-12-16: the
+state of the image by the heading «Среда», the Go kit's diagram its own
+HTML, `kits/go/image/README.html` and `README.ru.html`, as it was drawn.
+
 ## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
 
 Decided by the owner on 2026-12-14: a course stayed in «Мои курсы» for
@@ -5688,7 +5993,8 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
   - `write_file` replaces what the file holds when it writes, edits the
     learner saved after the tutor read it among them;
   - a block of code with no language is guessed — Go, the shell, or none
-    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain;
+    —, as `web/src/highlight.ts` does, and one named `text` is drawn plain
+    (since 2026-12-16 none is guessed: entry 24, the decision of that day);
   - code in a line of the tutor's words whose whole text is a path of the
     lesson's folder is a link on the lesson's screen that shows the file
     in the IDE (entry 35);
@@ -5958,3 +6264,2867 @@ screens and the boards, for what a step can hold in its text; **the label
 «Задача» kept**: the remark read it as the description of the tasks;
 **`task` optional on a lesson of steps**: a lesson needs a line of what it is
 about, and a schema that only widens.
+
+## 41. A kit is a folder `kits/<id>/` with an image wholly its own, and gradus knows only its contract — Accepted
+
+Proposed on 2026-12-16, when the work on more than one kit was planned,
+from what the owner decided that day: a kit is added with no change of
+gradus's code, which knows no kit by its name, only the contract of a
+kit's folder; a course whose goal names no kit is told so; the hosts of a
+build are those the kit's file names, its toolchain fresh from its
+vendor's site; the loose coupling is proved three ways (below). In the
+planning of its task the owner went further: **nothing is required inside
+a kit's container** — a kit for bash may hold bash alone, a kit for SQL
+PostgreSQL alone —, and **gradus brings nothing into it, not even the
+IDE**: what the learner works in is the kit's choice, as the rest of its
+image is, and gradus requires nothing of the image; the description of a
+kit's build lies in the build, and the kit's page shows it if there is
+one. That replaces the image put together from gradus's parts and the
+kit's steps, which the owner had chosen first the same day. The owner
+also chose: the board of «Наборы» drawn from the kits' files, the check
+that the image's Go is the dev container's dropped, `teacher/route.md`
+common to every kit, a volume of the cache for each kit, the command of a
+kit's example in its `teacher.yaml`, a kit that may have no command, one
+entry; a description of a kit's environment in Markdown or in HTML, so
+that today's diagram keeps its look; and kits written by the learner, or by
+the model at the learner's request, later. The rest is the agent's. The
+owner read it and accepted it the same day. It amends entries 9, 14, 23,
+24, 27, 29, 32, 35 and 36, and decides "What is
+open", 8, of [draft/mockup/README.md](../draft/mockup/README.md): the
+registry of kits and how the model chooses one. Built in part, on
+2026-12-16: the registry, package `kits`, and the Go kit's folder
+`kits/go/` but for its image and its example, with a kit of the tests'
+own; and the same day the course's kit — `tutor` of `kit.yaml`, the list
+of the kits in the prompt before the goal, `kit` of `draft_goal`, the line
+«Набор» of the card, the course's kit's part of the prompt and its
+commands, and a course whose goal names no kit told so —; and the same day
+«Наборы» for any number of kits — the board's tiles from `kits/`, by the
+mockup's runtime, and the kit's own description of its environment on its
+page in place of the diagram, the Go kit's in HTML (below, "Decided in the
+task of «Наборы»") —; and the same day the kit's image — the Go kit's
+`Dockerfile`, its settings of code-server and its start script in its
+`image/`, without the marks `# layer:`, an image for each kit, built from
+its `image/` but the description, under a tag and a label of the kit,
+with a volume of the cache of the uid and the kit, `hosts` and `steps` of
+`kit.yaml`, the card of a build with the kit's hosts from the server, a
+step with no mark by BuildKit's line, the state and the build of
+`/api/environment/{kit}`, a course's container from the image of its
+kit, a course of no kit with no container and no IDE, and the pins of each
+kit checked by `ci-lint` —; and the same day the kit's container —
+`container` and `build` of `kit.yaml`, the relay, the tmpfs and the cache
+the kit names, the start with `--interactive`, the limit held as the image
+allows, another kit stopping the container, a build waking its kit's
+courses alone, and a kit with no web interface with the IDE's area only
+while the learner acts (below, "Decided in the task of the kit's
+container") —; and the same day the kit's example — `example` of
+`teacher.yaml`, the Go kit's `example/`, not embedded into the binary, a
+kit of no command read, the kit of the tests with a program of its own,
+and the test with Docker of every kit (below, "Decided in the task of the
+kit's example") —; and the same day the removal of old images — after a
+build that ended well, the kit's images of earlier versions for the uid,
+those of no kit and the volume of one uid, by their tags, an image a
+container was made of kept, in gradus's log (below, "Decided in the task
+of the old images"). Amended on 2026-12-17, by the owner, in the task of
+the TypeScript kit: the tile of «Наборы» shows no name (below, "Decided in
+the task of the TypeScript kit"); and in the task of the kits' categories:
+`categories` of `kit.yaml` and the filter of «Наборы» by them (below,
+"Decided in the task of the kits' categories"). Built on 2026-12-17: the System Design
+kit, the first with no toolchain, whose one command only reads (below,
+"Decided in the task of the System Design kit"); and the SQL kit, the
+first with a service of its own, a server of PostgreSQL (below, "Decided
+in the task of the SQL kit"); and the Lean kit, the first with a library
+built beforehand, Mathlib, pinned by its commit and its cache by one
+sha256 (below, "Decided in the task of the Lean kit"). Built on
+2026-12-20: the mathematics kit, the first whose learner writes
+mathematics, a solution in Markdown with formulas, and whose tutor checks
+a computation by SymPy (below, "Decided in the task of the mathematics
+kit"); and the LLM kit, the first with models in its image, served
+from the container's start (below, "Decided in the task of the LLM kit");
+and the Rattle kit, the first whose toolchain is built from its sources
+on the learner's machine, for hours, and runs on x86-64 alone, with
+its library proved in the image (below, "Decided in the task of the
+Rattle kit").
+Amended on 2026-12-20, by the owner, in the task of the examples of
+courses: `examples` of `kit.yaml` and the section of a kit's page that
+shows them, each opening the start screen with its request in the field
+(below, "Decided in the task of the examples of courses").
+Amended on 2026-12-21, by the owner, in the task of the kits in CI: CI
+checks gradus's code on the kit of the tests and the kit its tests run
+in, and each other kit only when its folder changes, on a runner of its
+own; `ci` of `kit.yaml` marks a kit no stock runner builds (below,
+"Decided in the task of the kits in CI"). Built on 2026-12-21: the Linux
+kit, the first whose subject is the system of its own container, which
+the boundary cuts, and says so (below, "Decided in the task of the Linux
+kit"). Amended on 2026-12-21 by entry 44: `widen` of `container`, the
+names of gradus's short list by which a kit widens its boundary, and the
+limits of processes and memory of every course's container. Built on
+2026-12-21: the C kit, the first with two compilers, one of them built
+from its sources in the image, and the first whose tool the boundary
+stops, ThreadSanitizer (below, "Decided in the task of the C kit").
+Amended on 2026-12-21 by entry 44, "Decided in the task of
+ThreadSanitizer": the C kit widens its boundary by `aslr`, and its
+ThreadSanitizer, MemorySanitizer and debuggers work. Built on
+2026-12-21: the C++ kit, on the C kit's compilers and its steps word
+for word, a lesson built by CMake through presets of the kit's image
+(below, "Decided in the task of the C++ kit").
+Built on 2026-12-21: the kit of the hardware's concurrency, `cpu`, the
+first whose lessons measure, on the C++ kit's steps word for word, with
+perf, hwloc and Google Benchmark, widened by `aslr` and `perf` (below,
+"Decided in the task of the kit of the hardware's concurrency").
+Built on 2026-12-22: the networks kit, `networks`, the first that widens
+its boundary by `namespaces` and `tun`, on the Python kit's steps word for
+word, whose lessons make networks of their own in the container by a
+library of the kit (below, "Decided in the task of the networks kit").
+Built on 2026-12-22: the compilers kit, `compilers`, on the C kit's steps
+up to GCC word for word and a step of Clang and LLVM of its own, whose
+lessons write a compiler by hand or on LLVM and QBE and test it by programs
+the compiler compiles (below, "Decided in the task of the compilers kit").
+
+**Decision.**
+
+- **A kit is a folder `kits/<id>/` of the repository**, embedded into the
+  binary but its example (below, "Decided in the task of the kit's
+  example"), the folder's name its `id`. It holds these, and a file at its top
+  the list does not name is a fault:
+  - `kit.yaml` — its description, below;
+  - `kit.svg` — the picture of its tile, read as entry 36 reads it;
+  - `prompt.md` — the subject's part of the teacher's prompt, added after
+    `teacher/route.md` once the goal is confirmed, as `teacher/go.md` was
+    until 2026-12-16 (entry 9);
+  - `teacher.yaml` — what the model may run, below;
+  - `image/` — the image of the kit's container: its `Dockerfile` and the
+    files it copies, the context of its build, and, if the kit has one, the
+    description of its environment, in Markdown or in HTML, in English
+    and in Russian (below);
+  - `example/` — the folder of a lesson, with what a task of the kit looks
+    like, which its command passes (below, `teacher.yaml`).
+
+  Every file is read strictly when gradus reads its kits: a kit that fails
+  is a fault of gradus, found by its first test, as a `kit.yaml` that fails
+  is today. Nothing of gradus names a kit: not its Go, not the interface,
+  not the `justfile`, not CI, not the mockup's runtime. Each takes the
+  kits from `kits/*/`, in the order of their ids. One exception: the
+  comparison of the screens names the kit whose page the board `Kit.dc.html`
+  draws, the one place a drawing of the mockup meets a kit (entry 26), and
+  names no other.
+  `teacher/` keeps what is the same for every kit: `prompt.md` and
+  `route.md`.
+- **The image is the kit's, whole.** Its `Dockerfile` chooses its base and
+  everything in it: a toolchain, a server such as PostgreSQL, an IDE —
+  code-server or another web interface —, or nothing but a shell. gradus
+  adds no layer, no file and no program to it, and **requires nothing of
+  it**: no base, no program, no mark, no form of its `Dockerfile`. What
+  today's image does for the Go kit — code-server, Copilot, `sudo` and
+  `fixuid` taken out, the learner's user, no set-uid bit, telemetry and
+  updates off in the IDE's settings, the marks `# step:` and `# layer:` —
+  goes into the Go kit's own `Dockerfile`, as it stands. gradus builds the
+  image on the learner's action, from the lesson's page alone (entries 35
+  and 36), and passes every build the arguments `LEARNER_UID` and
+  `LEARNER_GID`, which a kit uses if its image gives the learner's uid a
+  name, as Go's does, and ignores if not.
+- **The kits of this repository keep its rules**, which are the
+  repository's, not gradus's contract: exact versions — each `FROM` by tag
+  and digest, each download by its version and a sha256 checked, or by an
+  exact version from a registry whose own hash vouches for it, no
+  `# syntax=` line (AGENTS.md, "Exact versions only") —, checked by
+  `ci-lint` for each kit; the toolchain fresh from its vendor's site, not
+  from Debian's archive, and a package of the system, as `gcc` for `go test
+  -race`, from the snapshot of Debian's archive by its exact version (entry
+  35); the hosts of its build, those its `kit.yaml` names (below). A kit
+  the learner writes, later, is not held to them.
+- **The description of a kit's environment is the kit's own**, in its
+  `image/`, in Markdown or in HTML, in each language of the interface, and
+  the page of the kit shows it, if there is one, in place of the diagram
+  «Среда» that gradus draws today from the marks of the `Dockerfile` (entry
+  36). A kit with none has no such part on its page.
+  - **Markdown**, `README.md` and `README.ru.md`, is drawn as the chat
+    draws the tutor's words: in the theme of the interface, its blocks of
+    SVG as pictures (entry 24). It fits a description of words and a
+    picture.
+  - **HTML**, `README.html` and `README.ru.html`, is one whole document,
+    its style, pictures and icons inline, shown in a frame of its own in a
+    sandbox (entry 24, "the page of a lesson"), by a policy of its own:
+    nothing outside it loads and no script runs, unlike a lesson's page,
+    which runs its own; with no script, the frame may be of the
+    interface's origin, so that the page measures the document and gives
+    the frame its height. How, exactly, is for the task of «Наборы» (decided below, 2026-12-16). gradus
+    gives it the theme of the interface — dark or light —
+    and the interface's colours as CSS variables, so that the description
+    draws in both themes and narrows with the window, as the diagram does
+    today. It fits a diagram.
+  - A kit has one of the two, Markdown or HTML, not both; the Russian file
+    and the English one are of the same form.
+  - The description lies in `image/` but is no part of the image: gradus
+    leaves its files out of the context of the build and out of the hash
+    of the tag, so that a word changed in it builds no image again.
+  - The Go kit's description is HTML: today's diagram, drawn as it is — the
+    browser over the frames of the machine, Docker and the course's
+    container, its marks of the boundary, its layers with their icons,
+    colours, steps and versions, what is mounted —, its words and versions
+    the kit's own now. The state of the image, which the diagram holds in
+    Docker's frame today, is gradus's and stays on the page by the
+    description, read from `/api/environment` as entry 36 has it.
+- **The card of a build** (entry 35) shows the build's progress as
+  BuildKit counts its steps, a step by its `# step:` where the kit's
+  `Dockerfile` gives one, else by BuildKit's own line.
+- **The boundary is gradus's, and none of it is inside the image**: gradus
+  starts the container of a course with no network, no capability,
+  `no-new-privileges`, a read-only root, as the learner's uid, with
+  nothing of the learner's home or environment, and the course's
+  `workspace/` mounted (entry 35). The container runs the image's own
+  start: a kit of PostgreSQL starts its server, a kit of code-server its
+  IDE. The model's commands run in it by `docker exec`, from the kit's list
+  alone, with their limit of time. How a container lives whose image starts
+  nothing that lasts — a shell alone exits at once —, and how the limit is
+  held where the image has no `timeout`: decided in the planning of the
+  task of the kit's image, below.
+  A kit may widen this boundary by a name of gradus's list, and every
+  container has a limit of processes and memory: entry 44.
+- **`kit.yaml`** keeps the four fields of entry 36 — `id`, `name`,
+  `purpose` and `description`, in both languages of the interface — and
+  gains these, so that the rule "four fields and no other" becomes "these
+  and no other":
+  - `categories` — required, one or more: the kit's categories, each its
+    key and its name in both languages, by which «Наборы» filters its
+    tiles (below, "Decided in the task of the kits' categories");
+  - `tutor` — what the tutor is told of the kit before the goal, so that
+    it can choose it: what courses it serves, and the facts a goal rests
+    on, such as that a task uses the standard library alone, since the
+    container has no network, which a draft of the goal named before it
+    was told. A few sentences, in English, as the teacher's prompts are;
+  - `hosts` — the hosts the build of its image reaches, its base's
+    registry among them, as a list of what is fetched, in both languages,
+    and its hosts, for the card of a build (entry 35). Optional to gradus;
+    a kit of this repository has it, which `ci-lint` checks;
+  - `steps` — optional: the names in English of the steps whose
+    `# step:` in its `Dockerfile` is in Russian, by those names, as
+    `englishSteps` of `internal/image` holds them today: beside the image,
+    so that the words of the interface do not change its files, its hash
+    and its tag;
+  - `container` — what gradus needs to run the image, each part optional:
+    the web interface the learner works in, which the lesson frames under
+    `/ide/` of gradus's origin, as it frames code-server today, by the
+    kit's relay to it (below); the paths the container writes besides
+    `/workspace` and `/tmp`, each a tmpfs of the learner's uid; the path of
+    the volume of the cache; and whether the interface is code-server,
+    which lets gradus show a lesson's file in it and give it the theme of
+    the interface (entry 35), which a kit of another interface goes
+    without. A kit with no web interface has no IDE area in its lessons.
+    The exact shape is the task's that runs the kit's container (below,
+    "Decided in the task of the kit's container").
+  - `examples` — required, one to three: examples of courses on the kit,
+    each a request a course may start from, for the kit's page (below,
+    "Decided in the task of the examples of courses").
+  - `ci` — optional, `false` alone meaningful: a kit whose image a stock
+    runner of CI does not build in its time and memory, which CI skips and
+    its author checks by `just check`. gradus does nothing with it (below,
+    "Decided in the task of the kits in CI").
+
+  Decided by the owner in the planning of the task of the kit's image, on
+  2026-12-16:
+  - **The task is four**, each of one review: the kit's image — its build,
+    its tag, its state —; the kit's container — `container` and what
+    follows below —; the kit's example and the test with Docker of every
+    kit; the old images and volume, after the tag of each has changed (the
+    row of the debt on old images, D18 of the plan).
+  - **The kit names its relay.** With no network, no port of the
+    container is reached from the machine, so a program inside joins
+    gradus to the web interface, as the Node of code-server's image does
+    today for its socket (entry 35, "the bridge"). That program is the
+    kit's: `container` names a command of its image whose standard input
+    and output it joins to its web interface, and gradus runs it by
+    `docker exec` for each connection. gradus needs no port; only a kit
+    with a web interface has a relay. Rejected: **a helper of gradus's
+    mounted into the container**, as Docker mounts its init — gradus
+    brings nothing into it, and the helper would be built for Linux of
+    each architecture beside gradus; **a socket in a folder of the
+    machine** mounted into the container — Docker Desktop on macOS passes
+    no socket through a mount.
+  - **The limit of time and the mode of files are held as the image
+    allows.** gradus asks the container for `timeout` and `sh`: with both,
+    a command runs as it does today, `timeout -s KILL` and `umask 022`.
+    Without them, the command runs as it is, and gradus holds its limit
+    from outside: once the limit has passed, it stops the course's
+    container, the command with it, and the next start starts it anew.
+    Its files are then written with Docker's umask, 0000, in a course's
+    folder of mode 0700, which no other user reaches. Nothing is required
+    of the image. Rejected: **`sh` and `timeout` required of a kit with
+    commands** — a kit of bash alone would have to bring coreutils;
+    **the limit always from outside** — a test caught in a deadlock would
+    restart the learner's IDE in every kit.
+  - **The start is the image's**, and no field: a container whose start
+    has ended has crashed, as today. gradus starts it with `--interactive`,
+    its standard input open, so that a shell as its start waits for input
+    and lasts. Rejected: **a field of the command** in `container` — it
+    says what the `CMD` of the kit's `Dockerfile` says already; **a command
+    of gradus's own** — it would need a program of gradus's inside.
+  - **Another kit stops the container**: a goal confirmed with a kit other
+    than the course's stops the course's container at once, and the next
+    start, by the lesson's page or a command, is from the new kit's image.
+    Rejected: the old container left until its grace ends — the new kit's
+    commands would run in the old kit's image.
+  - **A course with no kit has no container**, and its lessons no IDE
+    area, as a kit with no web interface.
+- **`teacher.yaml`** keeps `limit` and `commands` (entry 14), and gains
+  `example`: a command, a list of arguments, which the kit's own list
+  allows, and which passes, exiting 0, when it runs in the folder of
+  `example/` in a container of the kit. **A kit may have no command**: an
+  empty list, and then no `example`. A course of such a kit is given no
+  `run`: the model reads the learner's files with `read_file`, and its
+  verdicts are judged, never executed (entry 32). Its example is checked by
+  the image built and the container started.
+- **An image for each kit.** The tag is the learner's uid and gid, the
+  kit's id and the hash of its `image/`, under gradus's label of the image
+  and a label of the kit. The volume of the cache, where the kit names a
+  path for it, is the learner's uid's and the kit's,
+  `gradus-cache-<uid>-<kit>`: the caches of two kits do not meet, and a
+  kit's can leave with its images. The state of the image,
+  `/api/environment`, and its build name the kit: the lesson's page asks
+  for the kit of its course, the page of a kit for its own. A course's
+  container starts from the image of its kit.
+- **A kit's versions are its own**, where its `Dockerfile` and its
+  description say them: the image's Go is no longer held to the dev
+  container's, whose Go builds gradus, and `ci-lint` drops that check
+  ([QUALITY.md](QUALITY.md), "Versions"); the tests of `internal/image`
+  no longer read the versions in the names of the steps, which are the
+  kit's.
+- **The model chooses the kit in the draft of the goal**, and the learner
+  confirms it with the goal (entries 9 and 29):
+  - until the goal is confirmed, gradus adds to `teacher/prompt.md` the
+    list of the kits, each by its `id`, `name` and `tutor`;
+  - `draft_goal` gains `kit`, required, one of the ids of the kits of the
+    binary, its schema's `enum` built from them. The card of the goal shows
+    it as «Набор», by the kit's name, as `Main.dc.html` draws it. A draft
+    of a journal written before, with no `kit`, is read as it is;
+  - the course's kit is that of the goal confirmed last. Its `prompt.md`
+    joins the system prompt, its `teacher.yaml` bounds `run`, its image
+    is the course's container's;
+  - **a course whose goal names no kit** — confirmed before this entry was
+    built — is said so to the tutor, as a fact, in the context of its next
+    call; the tutor drafts the goal again with a kit, the learner confirms
+    it, and the route goes on as a new goal confirmed leaves it (entry 34).
+    No kit is named in code for it.
+
+  Decided by the owner in the planning of the task of the course's kit,
+  on 2026-12-16:
+  - **The kit is a field of the draft**, `kit` of the input of
+    `draft_goal`; the entry of the goal confirmed is as it was, the number
+    of the draft's call, and the course's kit is the `kit` of the draft
+    confirmed last. No entry of the journal is added. A draft that names a
+    kit the binary does not have is read as it is, and its course is as one
+    with no kit, told that the binary does not have it.
+  - **A course with no kit has no `run`**, as a kit with no command: its
+    tools have none, and gradus's own `/api/courses/{id}/run` refuses with
+    409. «Проверить» is as it was: the tutor is called, told that the
+    goal names no kit, and judges by reading or drafts the goal again. Its
+    system prompt holds the list of the kits beside the part of the route,
+    and no subject's part.
+  - **The card names the kit by its name** alone, as this entry has it:
+    the board `Main.dc.html`, which said «Go: инструменты языка и IDE в
+    браузере», a line no file of the kit holds, says «Go». The line makes
+    the conversation of the board taller than its window: its `$preview`
+    grows by the line, from 1440 × 1340 to 1440 × 1382, and the window of
+    the comparison with it (entry 26).
+  - **A later goal that names another kit** changes nothing of the
+    lessons: the journal and `workspace/` stay, the open lesson stays open,
+    and closing it or not is the tutor's; the next call has the new kit's
+    part and commands. gradus's turn after the goal names the course's
+    kit, so that a later draft keeps it, or changes it, knowing which it
+    is. The container of the course and its image are the task's that
+    builds the image of a kit.
+  - **The comparison of the screens names the one kit** of `Kit.dc.html`
+    in the draft of the goal of its tutor too, since `Main.dc.html` draws
+    that kit's name on the card: still one kit, named in one place.
+- **`teacher/route.md` names no kit**: its example of a page of a lesson
+  (entry 24, "the page of a lesson") is of a mechanism of any subject, and
+  the goroutines go to the Go kit's `prompt.md`, as what is Go's alone
+  (entry 9).
+- **The hosts of a build** (entry 27; entry 35, "What leaves the machine")
+  are the kit's: gradus has none of its own, since the base is the kit's
+  too. A kit of this repository reaches those its `hosts` names, and no
+  other, which `just proxy` (entry 27) checks by hand. While a course works
+  its container has no network, whatever the kit put in it.
+- **The interface holds no list of kits**: the card of a build takes the
+  hosts from the server; the chat highlights a block of code by the
+  language the block names, of any language TanStack Highlight has, loaded
+  when a block asks for it (entry 24); the screens take the kits from the
+  API.
+- **The board of «Наборы» draws the kits of `kits/`**: the mockup's
+  runtime (entry 23) gives the board the tiles from each `kit.yaml` and
+  `kit.svg`, and the board holds the markup of one tile, which the runtime
+  repeats for each kit. The board stops being a drawing alone. The page of
+  a kit, `Kit.dc.html`, stays drawn by hand, and the comparison of the
+  screens compares it with the page of the kit it draws (above, the one
+  exception).
+
+  Decided in the task of «Наборы», on 2026-12-16 — by the owner, where the
+  state of the image goes and how the runtime reads the kits; the rest by
+  the agent:
+  - **The state of the image goes to the right of the heading «Среда»**,
+    in the card's head, as a chip by a frame's name was drawn; under the
+    heading, gradus's sentence on where the image is built; under it, the
+    kit's description, wholly the kit's. A kit with none has the heading,
+    the chip and the sentence alone.
+  - **The mockup's runtime reads the kits by Go**: a program of its own,
+    `tools/mockup/kits`, prints the kits built into gradus — package
+    `kits`, its strict reading, the order of the ids — as JSON, and the
+    server of the mockup runs it for each request of `/kits.js`, which
+    gives the board `DC_KITS`: each kit's id, name, what it is for in both
+    languages, and its picture as an address of `data:`. One reader of
+    `kit.yaml`, not a second in JavaScript, which could part from gradus's.
+    The runtime draws a list by one tag more, `<sc-for each="{{ path }}"
+    as="name">`, its content once for each item; every tile of the board
+    leads to `Kit.dc.html`, the one page of a kit drawn.
+  - **The description in HTML** is served at `/kits/{id}/environment`, in
+    the language of the interface, under a policy of its own — `sandbox
+    allow-same-origin`, `default-src 'none'`, its style inline, pictures
+    and fonts of `data:` alone, no base, no form, framed by gradus's pages
+    alone —, and framed by the kit's page with the same sandbox. No script
+    runs in it; the page, of the same origin, dresses it once it is loaded:
+    the theme as `data-theme` on its root, and every custom property of
+    the interface's root with its colour scheme, so that the frame stays as
+    clear as the card; again whenever the theme changes. The page gives the
+    frame the height of the document, whenever that changes, and the
+    document does not scroll. `/api/kits/{id}` names the form, and gives
+    the text of a description in Markdown, which the page draws as the chat
+    draws the tutor's words; the steps of the image leave it.
+  - **The colours of the Go kit's layers are its description's**, in both
+    themes, by `data-theme`: they leave the interface's `theme.css`, as a
+    layer is the kit's word now.
+  - **The comparison frames the board's diagram**: a browser draws a
+    frame's document on a layer of its own, put at a whole pixel, and the
+    edge of a shape drawn there differs by a shade from one drawn on the
+    page, so that no page drawn in place equals a frame to the pixel. A
+    step of the comparison puts the board's diagram, as the board draws it,
+    into a frame of its own before the snapshot: the kit's document and the
+    board's drawing are then compared to the pixel, as the rest of the
+    page.
+
+  Decided in the task of the kit's container, on 2026-12-16 — by the
+  owner, the words of the card of a build, of a start and of a fall, and
+  where a kit with no web interface builds its image; the rest by the
+  agent:
+  - **The shape of `container`**: `relay`, a list of arguments, the
+    command of the image, its program first; `codeServer`, with
+    `settings`, the path of code-server's `settings.json` in the
+    container, which gradus writes in the theme of the interface from the
+    image's own `settings.json` — a kit names it only with a relay, only
+    under one of its tmpfs, the root being read-only, and only if its
+    `image/` holds that file —; `tmpfs`, a list of paths; and
+    `cache`, a path. A path is absolute and clean, not the root, not
+    `/workspace` or `/tmp` or under them, not another path of the kit or
+    under it, with no comma, colon or control character, which Docker's
+    flags of a mount read as their own; each tmpfs is of 256 MB at most.
+    The Go kit's relay is the Node of code-server's image with a script of
+    a few lines to code-server's socket, as entry 35 has it, now in its
+    `kit.yaml`: its image does not change.
+  - **The start**: `docker run --interactive` beside the boundary; a kit's
+    container runs once its web interface answers through the bridge —
+    code-server its `/healthz` with 200, another its root with any answer
+    but an error of the server's —, and a kit with none once it has
+    started; one whose start ends has crashed, as today.
+  - **The limit**: gradus asks a container for `timeout` and `sh` at its
+    first command, by `sh -c 'command -v timeout'` in `/workspace`, and
+    keeps the answer for the container's life — the answer alone: sh not
+    found, or timeout not found; a failure of Docker is asked again by the
+    next command —; a container that has not both runs the command as it
+    is, and is stopped once the limit has passed, or once the command is
+    given up before its end, since nothing inside would end it.
+  - **Another kit**: the goal confirmed tells the course's containers its
+    kit, which stops a container of another kit's image and wakes the
+    course's stream at once; a start or a command with another kit than
+    the container's stops it too, so that no command of the new kit runs
+    in the old kit's image.
+  - **A build wakes its kit's courses alone**: the stream of a course
+    watches the build of its own kit's image, and watches anew when the
+    kit changes.
+  - **The words of the card of a build** (the owner's): what is the
+    kit's comes from `build` of `kit.yaml`, optional, each part in both
+    languages — `contents`, a few sentences on what the environment holds,
+    and `time`, `download` and `disk`, one line each —, and a kit that
+    gives none has the card's general words alone; gradus keeps its own —
+    the boundary, that the container has no network and sees only the
+    course's code, and that the build runs once for all the courses of the
+    kit, again when the kit changes. Rejected: **the general words alone**
+    — the learner would not know what a build costs; **the kit's
+    `description`** as what the environment holds — it is the words of its
+    tile, not of its build.
+  - **The words of a start and of a fall** (the owner's): code-server's
+    where the kit's interface is it, as today; general ones for another
+    interface and for none.
+  - **A kit with no web interface** (the owner's): the lesson has the IDE's
+    area while the learner has something to do there — Docker to install
+    or reach, the image to build, its build to follow or failed, a fallen
+    container to start again —, and none once the image is built and the
+    container starts or runs, which the tutor's commands start. Rejected:
+    **the card above the lesson's theory**, an area of its own for the same
+    cards; **the build on the kit's page** — «Наборы» launches nothing
+    (entry 36).
+  - **The show of a file and the theme** are code-server's: a kit of
+    another interface shows no path of the lesson, and the paths of a
+    course of it are none.
+
+  Decided in the task of the kit's example, on 2026-12-16 — by the owner,
+  where the example lies and what the kit of the tests runs; the rest by
+  the agent:
+  - **The binary embeds no example** (the owner's): `example/` is a part of
+    a kit's folder in the repository, read strictly there, and gradus,
+    which never reads it while it runs, embeds every other part. Go
+    refuses to embed a folder that holds a `go.mod`, a module of its own,
+    and the Go kit's example is one, as a task of Go is in its prompt. The
+    package `kits` reads the folder of the repository by
+    `ReadRepository`, the examples with it, and a test holds it to the
+    binary's kits, so that a file of a kit's folder the contract does not
+    name, which the binary no longer embeds, still fails. Rejected: **the
+    Go kit's example with no `go.mod`**, its command `go test` of files —
+    it would not look like the tasks the tutor writes; **the whole folder
+    embedded** — Go does not embed another module.
+  - **The kit of the tests has a program of its own** (the owner's):
+    Docker starts no container of an image with no command, so the image
+    of a file on scratch could never start. Its image is now `abacus`, a
+    program of a few lines built from its source in a stage of its own on
+    Go's image, by tag and digest, on scratch with its beads: no shell, no
+    `timeout`, no web interface. Alone it is the image's start, which
+    reads its standard input and so lasts; `abacus count` and `abacus
+    check -strict` are its kit's commands, which really run, its limit
+    held from outside, as an image with no `timeout` has it. Its build
+    reaches Docker Hub, which its `hosts` names. Rejected: **the kit of
+    the tests built alone, never started** — the test of every kit would
+    leave out the kit that proves gradus requires nothing.
+  - **`teacher.yaml`**: a list of commands has its limit and its
+    `example`, required, which its list allows; a list of none, `commands`
+    empty or absent, has neither. The page of a kit of no command has no
+    card of what the tutor runs.
+  - **The test with Docker of every kit** is one test of
+    `internal/container`, run by `just ci-image` and the job of CI with
+    the rest of the tests of the build tag: for each kit of `kits/` and
+    the kit of the tests, its image built by gradus's Builder, a course's
+    container of it started by gradus's Manager as a course's is, and the
+    example copied as a lesson's folder of the workspace, its command
+    checked as gradus checks a command of the model and run in the
+    container. A kit of no command is checked by its image built and its
+    container started. Neither the recipe nor CI names a kit.
+
+  Decided in the task of the old images, on 2026-12-16 — by the agent,
+  within what the planning of the task of the kit's image gave it:
+  - **When.** Once a build of a kit's image ends with the image in
+    Docker, and only then: a build that failed, or left Docker no image,
+    removes nothing, since the earlier image may be the only one the
+    learner has. A course's container is started from the image of its
+    kit's current tag alone, so an earlier one is of no use to this
+    gradus. The build is done, for gradus's stop, once the removal is.
+    A gradus of another version that runs beside this one — a second
+    binary, a stand — loses its image unless a container of it is there,
+    and builds it again on the learner's action: accepted, since the
+    learner runs one gradus (entry 8).
+  - **What.** The images of gradus's name, `gradus-course`, and label,
+    `io.gradus.image=course`, whose tag is `<uid>-<gid>-<kit>-<hash>` of
+    the learner's uid, any gid, the kit built and another hash — the
+    image of the same files for another gid of the uid is of this version,
+    and stays —; those of
+    the uid whose tag names no kit, `<uid>-<gid>-<hash>`, which gradus
+    built before this entry, of no kit's label; and the volume of the
+    cache of one uid, `gradus-cache-<uid>`, which preceded a volume for
+    each kit. A kit's id begins with a letter and the hash is last, so
+    the tags of no kit and of another kit never pass for the kit's. The
+    kit's own volume, `gradus-cache-<uid>-<kit>`, stays: it is of no
+    version, and its cache serves the next.
+  - **How.** An image is removed by its tag, `docker image rm <tag>`,
+    never by its id and never forced: a tag of another name on the same
+    image — one the learner gave it — keeps the image, and a tag of
+    another repository is never looked at, though its image carries
+    gradus's label. An image any container was made of, running or
+    stopped (`docker container ls --all --filter ancestor=`), is kept
+    whole, with its tags; whether one is, if Docker does not say, keeps
+    it too; and Docker itself refuses to remove the last tag of an image
+    a container uses. A volume a container uses Docker refuses to remove.
+    What is gone already is no news: two kits' builders may both reach
+    the images of no kit.
+  - **Said in gradus's log**, a line for each image and for the volume
+    removed or kept, with why it was kept: no screen draws it, and the
+    mockup has no place for it. A removal gradus's stop cuts short says
+    nothing, and nothing is removed after it.
+  - Rejected: **`docker builder prune`** for BuildKit's cache of the
+    earlier builds — the cache is the daemon's, shared with the learner's
+    own builds, which it would remove as well, and BuildKit collects its
+    own garbage; **a removal at gradus's start** — every start of a
+    version that builds nothing, its images there, would remove another
+    version's, and a build is the moment a version is known to have its
+    own image; **`docker image prune --all --filter label=…`** — it removes
+    every image of the label no container uses, of every uid and every
+    kit, the image of each kit's current tag among them.
+
+  Decided in the task of the TypeScript kit, on 2026-12-17 — by the owner:
+  - **A tile of «Наборы» shows no name**: its picture writes the kit's
+    name already, and the name under it said it twice. The tile is the
+    picture and, under it, `purpose`; the picture's text is the kit's
+    `name`, so that the link of the tile is named by the kit and what it is
+    for. `name` stays a field of `kit.yaml`: the heading of the kit's page,
+    the picture's text and the list of the kits the tutor is told. The
+    picture of a kit of this repository writes `name` in a `<text>` of its
+    own, which a test of `kits` holds: a rule of the repository, not of the
+    contract, which reads a picture of any drawing.
+  - **`purpose` says what the kit is for**, a line of each kit's own — what
+    a learner takes it to learn and with what —, not one line every kit
+    repeats with its name changed, as «Курсы по Go: решения тьютор
+    проверяет запуском, а не на глаз.» was. Entry 36's «what it is for, on
+    its tile and under its name» becomes «on its tile, under its picture».
+  - Rejected: **the name kept and the picture made smaller** — the word
+    would still stand twice on a tile; **the name in place of the
+    picture** — the pictures were chosen by the owner (entry 36).
+
+  Decided in the task of the System Design kit, on 2026-12-17 — by the
+  owner, where the learner draws, the command, the name and the picture;
+  the rest by the agent:
+  - **A kit with no toolchain is code-server and an extension**: the
+    learner draws in Excalidraw's own extension for VS Code, from Open
+    VSX, which opens a file `*.excalidraw` of the lesson in the IDE, so
+    that a drawing is a file of `workspace/`, which the show of a file
+    and the theme of the interface reach as in any kit of code-server.
+    The extension runs in the learner's browser, its editor and fonts
+    served from the extension's folder through code-server: a lesson
+    reaches no host. Rejected: **Excalidraw's own web application as the
+    kit's interface** — it keeps a drawing in the browser, and a file of
+    `workspace/` would need a server of the kit's own to save it.
+  - **A command that reads**: `excalidraw-outline`, a script of the kit on
+    code-server's Node, prints a drawing as text — its shapes with their
+    labels, the arrows between them, its frames —, since a drawing of a
+    few dozen shapes is past the 64 KB `read_file` reads, and its JSON
+    some twenty times longer than the text. Its run checks nothing, which
+    the kit's prompt says, with the mark gradus gives a verdict that names
+    the run. Rejected: **no command**, the tutor reading the JSON alone —
+    the design of an interview would not fit `read_file`; **the bound of
+    `read_file` raised** — a change of code for one kit, and the JSON as
+    long.
+  - **The name is the subject's**, «System Design», not the tool's, and
+    the picture a sketch of blocks and an arrow over the name.
+
+  Decided in the task of the SQL kit, on 2026-12-17 — by the owner, the
+  learner's interface, where the data lives, the name, the version, the
+  base of the image and the picture; the rest by the agent:
+  - **The interface is code-server and psql in its terminal**: a lesson's
+    queries are files `*.sql` of its folder, which the IDE highlights as
+    SQL with no extension and «Проверить» hands in as any file of a
+    lesson; the learner runs them by psql in the IDE's terminal, or by
+    Ctrl+Enter in the file, a key of the kit's settings. Rejected: **an
+    extension of databases in the IDE** — SQLTools installs its driver of
+    PostgreSQL from npm on its first use, which the container's network
+    does not allow, and the others of Open VSX are long unmaintained;
+    **a web client of the database**, such as pgweb, as the kit's
+    interface — its queries are no files of `workspace/`, which the tutor
+    and «Проверить» read.
+  - **The cluster is on a tmpfs, made anew at each start** of the
+    container by the kit's start, as the learner's uid, reached by its
+    socket alone; a lesson brings the database to its start by its own
+    files, which the tutor runs before the learner's query. One database,
+    the learner's, for the course; a schema or a database of a lesson's
+    own is the tutor's choice, which the prompt says can be. The start
+    ends once the server or the IDE ends, so that a fallen server is a
+    fallen container. Rejected: **the cluster in `workspace/`**, kept
+    between the starts — a folder of the server's files in the IDE and in
+    the snapshot of a lesson, and a check that rests on what the learner
+    did to the database before.
+  - **The base is code-server's image, PostgreSQL by its own packages**:
+    PGDG's packages of version 19.0 for Debian 13, those the official
+    image of PostgreSQL installs, by their exact versions from
+    `apt-archive.postgresql.org`, which keeps every version, its key by a
+    sha256, and what they need of Debian from its snapshot, as the Go kit
+    takes gcc. Rejected: **the official image of PostgreSQL as the base,
+    code-server copied from its image** by `COPY --from=` — BuildKit then
+    counts the steps in a stage it names, and the card of a build names
+    them by BuildKit's line, not by the marks `# step:` (entry 41, "The
+    card of a build"); `ci-lint` checks the pin of a `FROM` alone, not of
+    a `COPY --from=`.
+  - **psql is the one command**, by its long flags with their values and
+    no path, its database and user from the image's environment, and
+    `ON_ERROR_STOP` from the image's file of psql's settings, so that a
+    file that fails exits with 3, not 0; `--no-psqlrc`, which would drop
+    it, is not on the list. The values of its flags are not checked, and
+    psql runs what it is given — a shell by `\!`, a program by the
+    superuser's `COPY … TO PROGRAM` —, as `python` and `go run` do in
+    their kits: the container bounds what a run reaches, not the list.
+    The server ends the query of a psql that has gone, killed at the
+    limit, waits for a lock 20 seconds, ends a transaction idle 5
+    minutes, keeps its WAL small and its shared memory of parallel
+    queries in the cluster, for the tmpfs and Docker's 64 MB of
+    `/dev/shm`. A run of psql runs SQL and checks it; one that
+    only describes the database, `\d`, is a run of psql all the same, and
+    a verdict that names it is marked `executed`, as the prompt says (the
+    row of the debt on reading commands, D29 of the plan, stays as it
+    was: no command of the kit only reads).
+  - **The name is the subject's**, «SQL», PostgreSQL 19.0 in its
+    description, and the picture a cylinder of a database beside the
+    name, in PostgreSQL's blue, with no elephant, PostgreSQL's mark.
+
+  Decided in the task of the kits' categories, on 2026-12-17 — by the
+  owner, the look, how many categories a kit has, how a category is named,
+  the order of the filter, where the page keeps it and the colour of a
+  category; the rest by the agent:
+  - **A filter over the tiles**: a row of buttons between the line under
+    the title of «Наборы» and the tiles — «Все», with the number of all
+    the kits, then a button for each category with the number of its kits
+    —, and over what a kit is for, on its tile, its categories as marks.
+    The owner chose it from four looks drawn in Claude Artifacts. Rejected:
+    **the tiles in sections by category** — a kit of two categories would
+    stand twice, and a section of one kit is a heading over one tile;
+    **a list of the categories to the left of the tiles** — a column taken
+    from the tiles for a handful of words; **a field of search with a list
+    of the categories** — a search among a dozen kits finds nothing a
+    glance does not.
+  - **One or more categories**: `categories` of `kit.yaml` is a list, of at
+    least one, and a kit of two is under both buttons, so that the number
+    of «Все» may be less than the sum of the others. Lean is a language of
+    programming and of proofs alike. Rejected: **one category for each
+    kit** — Lean would be missing from one of the two.
+  - **A category is a key and a name**: each `{id, name: {en, ru}}`, the
+    key of the rule of a kit's id, the name one line in each language of
+    the interface, no key twice in a kit. The key makes two kits' categories
+    one, and names the category shown in the address of «Наборы»; a key
+    that two kits name with different names, or a name, in either
+    language, of two keys, fails the registry, as any fault of a kit does,
+    so that the filter names a category once. gradus
+    knows no category by its name: the filter is built from the kits'.
+    Rejected: **a name alone, two kits' categories one by its English
+    words** — a word changed in one kit would part them silently, and the
+    address would hold words of the interface; **a list of the categories
+    in gradus**, with their translations — gradus would know the subjects
+    of its kits, which entry 41 keeps out of it.
+  - **The order of the filter**: after «Все», the category of the most kits
+    first, then by its name in the language of the interface. Rejected:
+    **by name alone** — the category of most kits would stand anywhere;
+    **an order of the kits'** — a field more in each `kit.yaml` that no kit
+    alone can set.
+  - **The filter is kept in the address**: `/kits?category=` and the key,
+    replaced, not added, at each button pressed, so that the browser's back
+    from a kit returns to the kits of the category, and a link holds it; so
+    does the way back of a kit's page, «Наборы», to the page of kits the
+    learner came from, of gradus's origin. An address of a key no kit
+    names shows them all. Rejected: **nothing
+    kept**, «Все» at each return; **in the settings** — a choice of a page,
+    not of the learner's gradus.
+  - **One colour for every category**: the mark of a category is the
+    secondary colour of the text in an edge of the outline's colour,
+    whatever the category, and `kit.yaml` holds no colour. Rejected: **a
+    colour of each category, the kit's**, for each theme — a field more,
+    and two kits of one category would have to agree on it too.
+
+  Decided in the task of the Lean kit, on 2026-12-17 — by the owner,
+  Mathlib in the image and the picture; the rest by the agent, by
+  measure:
+  - **Mathlib is in the image, built**: Mathlib v4.37.0, of the version
+    of the kit's Lean 4.37.0, in `/opt/mathlib`, its cache of built
+    files fetched at the build by Mathlib's own tool, and a project that
+    imports the whole of it built once there as root, so that every file
+    Lake keeps beside Mathlib's is written in the image and none at a
+    lesson, when the root is read-only. A lesson's project of Lake takes
+    it by a `require` of its path and finds its eight dependencies by a
+    `packagesDir` of the image's, both of which the prompt gives; the
+    image's environment keeps Mathlib's hook from fetching the cache for
+    a new project and has git trust its repositories, root's. The image
+    is about 16 GB on the disk, Mathlib 7.5 GB of it. Rejected: **Lean's
+    core alone**, the smaller image, which teaches no mathematics beyond
+    the natural numbers and lists; **Mathlib built from its sources at
+    the build**, an hour or two on the learner's machine; **Mathlib by
+    `LEAN_PATH`**, which `lake env lean` sees and `lake build` does not;
+    **a `require` with no `packagesDir`**, by which Lake clones the
+    dependencies from GitHub into the lesson's folder, which the
+    container's network does not allow.
+  - **Mathlib is pinned by its commit, its dependencies by those of its
+    manifest, and its cache by one sha256** — a form of pin the rule
+    "Exact versions only" does not name, since Mathlib is a repository of
+    git and a cache of files, not one archive: the build clones Mathlib's
+    tag and fails where it is not the commit written beside it, Lake
+    checks out the commits of Mathlib's `lake-manifest.json`, and the
+    build fails where the sha256 of the list of the sha256 of the cache's
+    9211 files is not the one written beside it. Mathlib's tool does not
+    check what it fetches; its files of a commit are those its CI built
+    once, the same for amd64 and arm64, which two fetches confirmed.
+  - **No elan**: Lean's archive of the release, by version and sha256,
+    its programs linked into `/usr/local/bin`, since code-server's
+    extension host takes its PATH from a login shell. The Lean 4
+    extension, which without elan tries to install it from the network
+    and starts no server, runs with `lean4.showSetupWarnings` off and
+    starts Lake's server with the Lean of the image; it is installed with
+    no gallery, so that the server of TOML its pack names, of no version,
+    is not fetched.
+  - **A lesson's builds are in `/tmp`**, by the `buildDir` of its
+    lakefile, as cargo's are in the Rust kit: the snapshot «Проверить»
+    hands in walks the lesson's folder whole, and Lake's `.lake/build`,
+    first in it and of files of text, would crowd out the learner's.
+  - **A file that imports Mathlib starts with `module`**, as Mathlib's
+    own do: otherwise each import warns, and `lake build --wfail`, the
+    check that every proof is whole, fails on it.
+  - **The name is the subject's**, «Lean», and the picture the word in a
+    green of its own on the board, with no mark of Lean's, «L∃∀N».
+
+  Decided in the task of the mathematics kit, on 2026-12-20 — by the
+  owner, the courses, where the learner writes, the tools, the formulas in
+  gradus, the name and the picture; the rest by the agent:
+  - **The courses are mathematics on paper**, from school to the first
+    years of university: algebra, geometry and trigonometry; calculus,
+    linear algebra, probability and statistics, discrete mathematics and
+    number theory, at the level the tutor takes from the goal. A proof is
+    read by the tutor; a proof a machine checks is the Lean kit's, which
+    the kit's `tutor` says, so that the tutor chooses between the two.
+  - **The learner writes in code-server, in Markdown with formulas**: a
+    solution is a file `.md` of the lesson, its formulas in LaTeX, `$…$`
+    and `$$…$$`, which the preview of code-server's own extension of
+    Markdown draws by KaTeX, its script and fonts in the extension's folder:
+    a lesson reaches no host. The tutor reads the file by `read_file`, and
+    the show of a file and the theme are code-server's, as in any kit of it.
+    Rejected: **JupyterLab as the kit's interface** — a notebook is JSON
+    with its outputs, past the 64 KB `read_file` reads after a few graphs,
+    and a kit of another interface has no show of a file and no theme;
+    **Jupyter's extension in code-server** — heavy, its work with no
+    network unproved, and the same JSON.
+  - **The tools are Python, SymPy, NumPy and matplotlib**, and the commands
+    `python -m pytest` and `python`, as the Python kit's: the tutor checks a
+    computation or an answer in symbols by a script or a test, and reads
+    the reasoning; matplotlib draws a graph into a file of the lesson, by
+    Agg, which the IDE and the preview of Markdown show. The base and the
+    steps up to Python, Python with them, are the Python kit's, word for
+    word, so that BuildKit's cache serves both images; the wheels by version
+    and sha256, one of each architecture where the wheel is built, from
+    PyPI. Rejected: **SymPy alone** — no numbers to compare and no graph;
+    **no command**, every verdict judged — a computation the tutor could
+    check would be checked by eye.
+  - **The formulas in gradus wait**: the chat and the theory of a lesson
+    draw Markdown with no formulas (entry 24), and the kit changes no code
+    of gradus. Its `prompt.md` says so, as a fact: a formula there is
+    written in Unicode, a derivation lies in a file of the lesson or on a
+    page of the lesson, where the browser draws MathML with no script.
+    Formulas drawn in the chat are a row of the debt (D32 of the plan).
+    Rejected: **a task before the kit** that draws `$…$` in the chat by
+    KaTeX or Temml, a dependency more in the binary, the kit waiting for it.
+  - **A kit of no extension keeps a manifest of none**: the folder of
+    extensions the kit's start names holds `extensions.json` of `[]`,
+    written in the image. Without it code-server, which cannot write the
+    manifest on the read-only root, finds no extension on its side and runs
+    its own extensions in the browser, which has none of their code: the
+    preview of Markdown, the kit's whole interface of formulas, did not
+    open, which the probe of the kit found. The TypeScript kit, of no
+    extension of its own either, writes the same manifest already; the
+    SQL kit, of none, had an empty folder, and takes the manifest in a
+    fix of its own the same day; the other kits install extensions, which
+    writes it.
+  - **The name is «Math»**, one word in both languages, and the picture a
+    sum, ∑, drawn by lines beside the word, in an orange of its own on the
+    board, #E0701F. The owner chose it from five drawn in Claude
+    Artifacts, among «Math» alone, a graph over «Math» and «Mathematics».
+
+  Decided in the task of the LLM kit, on 2026-12-17 and 2026-12-20 — by
+  the owner, the courses, the models, the tools of Python, the corpus and
+  the picture; the rest by the agent:
+  - **The courses are large language models from both sides**: from the
+    inside, a tokenizer, attention and a small GPT the learner writes and
+    trains; from the outside, an application on a model — structured
+    output, calls of tools, retrieval by embeddings, evaluations. The tutor
+    chooses the depth and the share of each by the learner's goal.
+    Rejected: **the inside alone** and **the application alone**. A course
+    of OpenAI's or Anthropic's API called by the learner's code is not
+    possible: the container has no network and no key (entry 35, the rule
+    of secrets in AGENTS.md).
+  - **The models lie in the image and run in the container**: llama.cpp's
+    llama-server, of its build for the CPU from its release on GitHub,
+    serves Qwen3-0.6B, quantized to 8 bits by Qwen, and
+    nomic-embed-text-v2-moe, quantized to 4 bits by nomic-ai, both of many
+    languages and under Apache-2.0, each from Hugging Face by the commit of
+    its repository and a sha256, each by an API like OpenAI's on the
+    container's loopback, on a port of its own. `start.sh` starts both
+    before code-server and the IDE once both answer, as the SQL kit starts
+    its server of the database, so that gradus, which runs a command once
+    the IDE answers, runs none before the models are loaded; but it waits
+    40 seconds at most, since gradus takes a container whose IDE has not
+    answered in a minute for fallen: a model slower than that loads on
+    behind the IDE, answering 503 meanwhile. A model that falls ends the
+    container. Thinking is off on the server, and a request turns it on by
+    the template's `enable_thinking`, which the server's switch does not
+    override, as measured. The image needs of Debian libgomp1 alone,
+    by its version from a snapshot, as the Go kit takes gcc. Rejected:
+    **SmolLM2-360M**, faster, of English alone and weaker in JSON and
+    tools; **a quantization of 4 bits** of Qwen3-0.6B, by a third party;
+    **English models of embeddings**, lighter, for a learner who writes
+    Russian; **Qwen3-Embedding-0.6B**, of 639 MB; **a model started by a
+    command of the model** — the tutor's run would wait for its load;
+    **llama.cpp built in the image** from its sources — minutes of a
+    compiler for what its release gives.
+  - **The tools are the Python kit's, with NumPy, PyTorch for the CPU,
+    matplotlib and the client openai with pydantic**, the base and the steps
+    up to Ruff's extension the Python kit's, word for word. PyTorch's wheel
+    is the build for the CPU from PyTorch's own index, download.pytorch.org:
+    PyPI's wheel for Linux is the build for CUDA, which needs gigabytes of
+    NVIDIA's libraries. The image's environment gives OPENAI_BASE_URL, which
+    the client takes by default; the key is a word the learner's code
+    passes, which llama-server does not check, not a variable of the
+    image. The limit of a command is the longest gradus allows, 4 minutes,
+    for a model trained on the CPU. Rejected: **NumPy alone and the
+    standard library's HTTP** — a GPT trained by a backward pass written
+    by hand, and no client a learner meets again; **Jupyter's extension
+    and ipykernel** — a notebook the tutor runs by no command, as the
+    mathematics kit found.
+  - **The corpus is Tiny Shakespeare**, about a megabyte, in the public
+    domain, from the repository char-rnn by its commit and a sha256.
+  - **Measured on 2026-12-20**, on a CPU of 10 cores and 20 threads: the
+    image 5.4 GB
+    on the disk, about 1.8 GB to download, two minutes to build with no
+    cache but the base's; both models loaded in a second; Qwen3-0.6B about
+    90 tokens a second; the two servers about 1.4 GB of memory while the
+    container runs; a step of training of a GPT of 0.8 million parameters
+    about 50 ms. At temperature 0 the same request gets the same answer
+    whatever the number of threads of llama-server, and a run of PyTorch
+    with a seed the same loss whatever the number of its threads; arm64 is
+    not measured. The first import of PyTorch in a new container compiles
+    its modules into the tmpfs, 2.2 seconds where a later one takes 0.9,
+    since the container reads compiled modules from /tmp alone, as the
+    Python kit's. The build reaches Hugging Face's CDN by a host of a
+    region, us.aws.cdn.hf.co here, which `hosts` names as `just proxy`
+    found it; whether a build elsewhere reaches another is open (D33 of
+    the plan).
+  - **The name is «LLM»**, the category a new one, «Artificial
+    intelligence», `ai`, and the picture three layers of a transformer
+    drawn by lines beside the word, in a magenta of its own on the board,
+    #C8429B. The owner chose it from four drawn in Claude Artifacts, among
+    «LLM» alone, arcs of attention over tokens and a bubble of a chat.
+
+  Decided in the task of the examples of courses, on 2026-12-20 — by the
+  owner, on 2026-12-17, the look, where the section stands and what its
+  action does; the rest by the agent:
+  - **A section of cards, «Курсы с этим набором»**, on the kit's page
+    after its description and before «Среда», the first thing the learner
+    does with a kit: a heading, a line — «Примеры запросов. Тьютор уточнит
+    цель в чате и составит маршрут под вас.» — and a card for each example,
+    three in a row on a wide page and one on a narrow one, each with its
+    level, its title, its request in full, its topics and «Начать курс».
+    The owner chose it from four looks drawn in Claude Artifacts. Rejected:
+    **rows, as the examples of the start screen** — a title and the
+    request, nothing of what the course covers; **the learner's messages
+    as bubbles of the chat**; **the start of the conversation**, the
+    request and the tutor's first answer in tabs — an answer written for
+    the page would promise one the model does not give.
+  - **«Начать курс» opens the start screen with the request in its
+    field**, the focus there and the caret at its end, as an example of
+    the start screen puts its own: the learner may edit it and starts the
+    course themselves, by the start screen's own action. No course is
+    created from the kit's page, which still creates nothing (entry 36).
+    Rejected: **a course created at once** — the learner could not edit
+    the request, and the page of a kit would create a course, which entry
+    36 rules out.
+  - **The request goes in the start screen's address**, `/?request=` and
+    the text; the start screen, once it has put it into the field, replaces
+    its address by `/`, so that the browser's back from it returns to the
+    kit's page, and a reload opens the field empty. The start screen takes
+    the request only when the browser's referrer is a kit's page of
+    gradus's origin, so that a link of another site cannot put words into
+    the field for one press to send to the tutor (found by the review of
+    the task). The action is a link, which a learner may open in a tab of
+    its own. Rejected: **the state of
+    the browser's history** — every page of gradus is loaded whole, and a
+    state set before the load is not the new page's; **the storage of the
+    session** — a state no address shows, which a second tab would not see.
+  - **`examples` of `kit.yaml`**: a list of one to three, each with
+    `title`, its short name, `level`, `request` and `topics`, a list of
+    one or more; each word of them `{en, ru}`, in both languages of the
+    interface, one line each; no other field. A kit with none, an example
+    missing a field or a language, a word of more than one line, or more
+    than three examples fails the registry, as any fault of a kit does.
+    Three is what a row of the page holds, and a kit of this repository
+    has three. Rejected: **examples optional** — the page of a kit with
+    none would have no way to a course, and every kit, a learner's too,
+    can say what courses it serves; **more than three** — a second row, a
+    catalogue of courses the page is not.
+  - **The level is the kit's own words**, not a key of a list gradus
+    translates: «С нуля», «Средний», «К интервью» — what a level is
+    differs by subject, and gradus knows none, as it knows no category by
+    its name. **The topics stay**, as the owner's look holds them: they
+    say what a course covers before its request is read.
+  - **The tutor is told nothing of the example.** The model chooses the
+    kit by the request, as it does by any (entry 29); a request of an
+    example names its subject, so that it leads to its kit, and the
+    learner may change it before it is sent. The examples are words for
+    the learner alone, no part of `tutor` or of the prompt, which keeps
+    the tutor's context as it was. Rejected: **a hint of the kit sent with
+    the request** — a request the learner edited into another subject
+    would carry a kit it no longer names.
+  - **`/api/kits/{id}`, the page of a kit, gives its examples** in the
+    language of the interface; the tiles of `/api/kits`, which show none,
+    do not. The quotes around a request are the interface's, «…» in
+    Russian and “…” in English, not the kit's.
+
+  Decided in the task of the Rattle kit, on 2026-12-20 — by the owner,
+  the build on the learner's machine, the IDE, the check of the kit by CI
+  and the picture; the rest by the agent, by measure:
+  - **The courses are Rattle's**, Anthropic's research language of
+    github.com/anthropics/rattle: Rust's syntax and ownership, linear
+    types, contracts — `requires`, `ensures`, totality — and invariants
+    written and proved in AnTT, its prover, down to x86-64 code. The
+    kit's `tutor` names the border: Rust without proofs is the Rust kit's,
+    mathematics in a prover the Lean kit's. Its category is «Programming
+    languages».
+  - **The toolchain is built from its sources on the learner's machine**,
+    as every image is: Rattle has no release, and its repository one
+    commit. Its archive by that commit and a sha256, from
+    codeload.github.com; the Rust nightly of AnTT's `rust-toolchain.toml`
+    by its date and a sha256 for the bootstrap alone, removed with its
+    stages; AnTT's crates by its `Cargo.lock`. `bootstrap.sh` runs whole,
+    as its authors run it: Cargo builds AnTT, AnTT a first compiler, and
+    the compiler itself four times, the last two equal byte for byte.
+    Measured on 2026-12-20, on 20 threads and 93 GB: 2 h 17 min — AnTT
+    11 min, the first compiler 1 h 31 min, the stages after it 35 min —,
+    the compiler's sha256 `f33002fb…`. The card of the build says so, and
+    the 32 GB of memory Rattle's README asks. Rejected: **an image of
+    gradus's own in a registry**, rejected above and still; **the stages
+    cut short**, a compiler its authors do not build; **`rattle build
+    --unproved`**, which proves nothing.
+  - **x86-64 with AVX2 alone**: Rattle runs nowhere else. The image's
+    first step after those it shares with the Go kit's stops the build,
+    saying why, on another architecture — an Apple Silicon Mac — or a
+    processor with no AVX2, before the hours. gradus does not hide the kit there: that would be a
+    field of `kit.yaml`, a change of the contract.
+  - **A lesson is a module of Bazel of its own**, of two lines of
+    `MODULE.bazel` that name the image's Rattle at its path, which the
+    prompt gives: the toolchain of Rust that Rattle's own module names
+    is no input of a lesson's actions, measured, and rules_rust's own
+    serves the analysis. Bazel 9.3.1, the version of Rattle's
+    `.bazelversion`, by its release and a sha256, not Bazelisk.
+  - **Rattle's library is proved in the image**: a crate of a lesson's
+    shape is built, tested and run once at the build, 6 minutes, into a
+    cache of Bazel's downloads, 1.4 GB, and a cache of its actions,
+    6.9 GB, in `/opt/rattle-bazel`. A lesson's first build then takes
+    some 30 seconds and a crate changed some 20, where the library's
+    proofs would take 5 minutes on 20 threads, past the limit of a
+    command. Bazel takes a hit only from a cache it can write — one
+    read-only re-ran every action, measured —, so `start.sh` copies both
+    into the volume of the caches at a container's first start for each
+    version of the image, into a folder of that version, in the
+    background, 8.4 GB in about 50 seconds, behind a lock of the volume
+    that the image's `bazel`, a script before Bazel, waits for, saying so;
+    a link then names that folder, and the folders of other versions go,
+    so that a container of the version before, still running, finds
+    caches under the same path. Bazel keeps the cache of actions to 16 GB
+    by its own collection. Bazel's modules come from a copy of their registry
+    in the image: the files a lock file in the image's folder pins by
+    sha256, read from bcr.bazel.build at the build, and the patches of
+    the modules fetched, by their sha256. Rejected: **Bazel's vendor
+    mode**, which writes into its folder; **caches read-only in the
+    image**; **the library proved at a lesson**, past the limit;
+    **Docker's copy of an image's folder into a new volume**, done once,
+    never for a new version.
+  - **One output base for every lesson of a course**, in the volume: a
+    lesson's crate reads the library's theorems, 1.7 GB, which an output
+    base of each lesson would hold again — 3.4 GB each, measured —; one
+    holds them once, 3.2 GB. A command in another lesson's folder
+    restarts Bazel's server, in seconds, and two at once run one after
+    the other. The volume is one for every course of the kit, and the
+    server of another course's container, of another namespace, is one
+    no client can reach or stop, so the image's `bazel` gives each course
+    its own, named after the folder on the machine `/workspace` is mounted
+    from; one unused for two weeks goes. It reads the image's bazelrc
+    alone, none of a lesson's folder, which could move the output base
+    into the workspace. Bazel downloads from the cache of actions only
+    what a command needs.
+  - **The tutor reads Rattle's documents by `rattle-doc`**, a script of
+    the image on the list of commands: Rattle is newer than what a model
+    was taught, and its documents, of the image, are out of `read_file`'s
+    reach. It prints a document, its headings or one section, each within
+    the 16 KB of a command's output; the authors' pages for a model of
+    Rattle and of AnTT among them; and the search for a lemma and for a
+    function's contract those pages make by `grep`.
+  - **The IDE highlights, with no language server**: `.rt` as Rust, by
+    code-server's own grammar; `.antt` by AnTT's grammar of the commit,
+    an extension the image writes from it. Rattle has no language server,
+    and AnTT's `antt-lsp` no client of code-server. Rejected: **a client
+    of `antt-lsp` of gradus's own**.
+  - **The image is about 14.5 GB**, with about 12 GB more in the volume
+    — the caches and the output base —, and its build downloads about
+    1.5 GB: Docker Hub's base, snapshot.debian.org's gcc, codeload and
+    static.rust-lang.org, crates.io's index and crates, Bazel and its
+    modules from github.com and bcr.bazel.build, as `just proxy` found
+    them. CI's runner builds no such image in its limit of time and
+    memory; CI does not build it (below, "Decided in the task of the kits
+    in CI").
+
+  Decided in the task of the kits in CI, on 2026-12-21 — by the owner,
+  the kits of gradus's code, the mark, what `just check` checks and the
+  matrix; the rest by the agent:
+  - **The test with Docker of every kit did two things at once**: it
+    proved this entry's contract — gradus knows a kit only by its folder
+    —, which the kit of the tests and one real kit prove, and it checked
+    each kit — its image builds, its example passes —, which is needed
+    only when that kit's folder changes. Built for every kit on every
+    change, its time and its disk grew with each kit, and a kit no stock
+    runner builds failed it always. The two are now apart.
+  - **gradus's code is checked on the kit of the tests and the reference**
+    (the owner's): the kit its tests with Docker already run in, the first
+    of the binary whose list runs `go test`, chosen by what it runs, not
+    by its name — `kittest.Reference`. The kit of the tests covers the
+    other end: no shell, no `timeout`, no web interface. CI's job Course
+    image runs once for each content of gradus's code and of the kit of
+    the tests, not of `kits/<id>/`.
+  - **A kit is checked when its folder changes** (the owner's): CI's job
+    Kits changed finds the folders `kits/<id>/` with a `kit.yaml` that a
+    change touched — against the base of a pull request, the commit before
+    a push, or, run by hand, where the branch left `main` —, and the job
+    Kit image checks each **on a runner of its own**, a matrix, with its
+    own disk and its own limit of time, once for each content of the
+    kit's folder and of gradus's code its check rests on. A kit reaches
+    `main` by a pull request, which checked it, so one that fails on `main`
+    all the same stays failed there until its folder changes again. Its tests build that kit's image and the kit of the
+    tests', start a course's container of each and pass their examples;
+    for the reference they run gradus's tests of it as well, and the
+    tests of another kit's image they skip. Neither job names a kit: the
+    variable `GRADUS_KITS` of the tests carries the ids they found.
+    Course image is not a check `main` requires, so a matrix that is
+    empty or skipped leaves no check waiting.
+  - **`ci: false` in `kit.yaml`** (the owner's) marks a kit whose image a
+    stock runner does not build in its time and memory — the Rattle kit,
+    2¼ hours and 32 GB. CI's job Kits changed leaves it out, with a
+    notice; and CI's runner sets `CI` to `true`, where the test of such a
+    kit is skipped, saying so, should it come; elsewhere it runs. gradus
+    reads the field strictly, as every field, and does nothing with it.
+  - **`just check` checks the code and the kits that changed** (the
+    owner's): its recipe `ci-image` runs the tests with Docker first with
+    `GRADUS_KITS` unset — the kit of the tests and the reference —, then
+    the test of every kit for the kits whose folder differs from that of
+    `main` where the branch left it, a file not yet added among them, a
+    kit of `ci: false` too. So the author of a kit is its check where CI
+    cannot be: on their machine, from BuildKit's cache or for hours
+    without it, the build waited for as long as the test's own limit, four
+    hours for that run. Every kit at once is `GRADUS_KITS` naming them all.
+  - **A runner's disk is enough**, measured on CI's first run of the
+    matrix, 2026-12-21: 145 GB, 85 of them free; the Lean kit, the largest
+    a runner builds, took 12 GB and its job 6 minutes, each of the nine
+    kits 3 to 6. Freeing the runner's tools, two minutes, was dropped.
+
+  Rejected:
+  - **Every kit's image on every change**, as before: see above. At a
+    hundred kits it is hours of runners for a change of one line of
+    gradus.
+  - **The kits one after another in one job**, an image removed after
+    each: one disk and one limit of time for every kit a change touched.
+  - **The reference kits named in `ci.yml` or the `justfile`**: this
+    entry has nothing of gradus name a kit. **A list of the kits CI does
+    not build, outside their folders**: the same.
+  - **The resources of a build as facts of `kit.yaml`**, its memory and
+    its hours, compared with the runner's: numbers to keep true for every
+    kit, for a choice of one bit.
+  - **A larger runner of GitHub's** for such a kit: paid, and not the
+    stock runner every other check runs on.
+  - **`just check` of every kit always**: on a branch of one kit it builds
+    every other, and a kit of `ci: false` with no cache takes hours.
+
+  Decided in the task of the Linux kit, on 2026-12-21 — by the owner, the
+  courses and what the kit says of the boundary, the interface, the tools
+  that check, the utilities, the picture, the category and the limit of
+  processes; the rest by the agent, by measure:
+  - **The courses are Linux from the command line**: the shell bash and
+    its scripts, files and their permissions, processes and signals,
+    streams, redirections and pipes, and the text utilities. The
+    boundary — no network, no capability, `no-new-privileges`, a
+    read-only root, the learner's uid — leaves out the administration of
+    a system: packages, services, users and groups, the network, disks
+    and mounts. The kit's `tutor` and `prompt.md` say so, as a fact, so
+    that a goal does not promise it. Measured with the boundary's flags:
+    modes, links, FIFOs, signals and `trap`, `/proc`, `strace` of a
+    command it starts and ACLs on the tmpfs work; `chown`, a write under
+    `/etc`, a read of `/etc/shadow`, `strace -p` of a process already
+    running, which Yama allows only to a descendant or to a capability,
+    and a program run from the home, a tmpfs of the kit, which gradus
+    mounts with no `exec`, do not; the kit's `prompt.md` says each. A
+    lesson's live system — files with their modes, a log, processes — is
+    made by a script of the lesson, in its folder or in `/tmp`. Rejected: **a
+    widened boundary for the kit**, root or capabilities — a decision of
+    its own (the task after this one), not this kit's.
+  - **The interface is code-server and its terminal**, bash, as the SQL
+    kit's and the Python kit's: a lesson's scripts are files of
+    `workspace/`, the show of a file and the theme are code-server's;
+    the shell's files of `/etc/skel` are copied into the home at each
+    start, under the tmpfs that hides them, for a prompt with the user
+    and the folder; Ctrl+Enter in a `.sh` runs `bash` on it in the
+    terminal, in the file's folder, in a `.bats` `bats`, the terminal
+    shown and the editor focused again. Rejected: **a web terminal alone**,
+    ttyd — a lighter image and nearer the bare system, but a file edited
+    in nano or vim alone, no show of a lesson's file and no theme of the
+    interface, which are code-server's.
+  - **The checks are bats, ShellCheck, shfmt and the shell**: bats-core
+    1.14.0 with bats-support, bats-assert and bats-file, in
+    `BATS_LIB_PATH`, ShellCheck 0.12.0 and shfmt 3.15.0, each from its
+    author's releases on GitHub by version and sha256; the commands
+    `bats`, `shellcheck`, `shfmt` with no `-w`, and `bash` and `sh` on a
+    script of the lesson. bats reads a flag's value as the next argument,
+    not after "=", which the list of commands alone allows, so its flags
+    on the list take no value. Bash IDE, from Open VSX, runs the same
+    ShellCheck and shfmt in the IDE. Rejected: **bats and ShellCheck
+    with no formatter**; **bash alone**, a test of the tutor's own in
+    each lesson.
+  - **The utilities are Debian's**, of the base's Debian 13 — bash 5.2.37
+    among them, the one a distribution gives — and those added from the
+    snapshot of Debian's archive by their exact versions, as the Go kit
+    takes gcc: file, strace, lsof, jq, tree, bc, gawk, tmux, vim, rsync,
+    the archivers, inotify-tools, acl, and the manual's sections 2, 3, 5
+    and 7, which the base lacks, its section 1 being there; the index of
+    the manual built in the image for `man -k`. A Linux distribution is
+    the vendor of its own utilities, so the rule of a toolchain fresh
+    from its vendor's site holds. Rejected: **bash 5.3 built from GNU's
+    sources** — the newest bash, not the one a learner meets.
+  - **No limit of processes**: a course's container has none, of any
+    kit, and a fork bomb in it reaches the learner's machine; the
+    learner's processes, of the IDE's uid, can kill code-server. The
+    kit's `prompt.md` says so, as a fact; a limit for every kit is a row
+    of the debt (D34 of the plan) and a question of the decision on a
+    kit that widens its boundary. Decided since by entry 44: 4,096
+    processes and three quarters of the memory, for every kit.
+  - **The name is «Linux»**, the category a new one, «Operating
+    systems», `os`, and the picture the frame of a terminal with its
+    prompt `>_` beside the word, in a green of its own on the board,
+    #3DA35D, with no Tux, the mark of Linux's mascot. The owner chose
+    it from five drawn in Claude Artifacts, among a `$` before the word,
+    the word in a monospace with a cursor and a pipe of three blocks.
+  - **Measured on 2026-12-21**: the image 1.76 GB on the disk, about
+    35 MB downloaded over the base's, 72 seconds to build with the base
+    in Docker; its build reaches snapshot.debian.org, github.com,
+    release-assets.githubusercontent.com, codeload.github.com, open-vsx.org
+    and openvsx.eclipsecontent.org, as `just proxy` found them.
+
+  Decided in the task of the C kit, on 2026-12-21 — by the owner, the
+  compilers, the library of tests, the build, the debuggers, the picture
+  and the boundary; the rest by the agent, by measure:
+  - **The courses are C's of C23**, `-std=c23`: from the basics to
+    pointers and memory, structures, strings, files, the preprocessor,
+    undefined behaviour, and threads of `<threads.h>` with atomics of
+    `<stdatomic.h>`, on glibc 2.41 of the base. Both compilers take
+    `-std=c2y`, the next standard's draft, in part; the kit's `prompt.md`
+    says so as a fact, and no lesson is held to it. Its category is
+    «Programming languages».
+  - **Two compilers, each its vendor's newest** (the owner's): GCC 16.2,
+    which GNU releases as sources alone, built in the image from
+    sourceware.org's archive, signed by GNU and checked by hand once, by
+    Debian's gcc, in one stage, with C and C++, so that the C++ kit,
+    whose step it is word for word, takes it from BuildKit's cache:
+    6¾ minutes on 20 threads; and Clang 23.1.8 from LLVM's release on
+    GitHub, of which the image keeps clang, clangd, clang-tidy,
+    clang-format, llvm-symbolizer, llvm-cov and llvm-profdata, each
+    static, about 0.7 GB of the release's 12 GB — and, since the task of
+    the C++ kit, clang-scan-deps, which CMake needs for its modules (below,
+    "Decided in the task of the C++ kit"). Rejected: **Clang
+    alone**, minutes of build and no GCC, the compiler most courses of C
+    name; **GCC alone**, the IDE's clangd and clang-tidy are LLVM's
+    anyway; **apt.llvm.org's packages**, which that archive does not keep
+    once the next are out, so no version can be pinned.
+  - **A lesson is a folder with a `Makefile`** (the owner's), GNU make
+    4.4.1, GNU's latest and Debian's, from the snapshot: the list of
+    commands names no program by its path, so a lesson's tests run by a
+    target of its `Makefile`, or under `valgrind`; and the list gives
+    gcc and clang their flags before their files, where a library's
+    flag, as `-lunity`, is dropped by the linker, so the compilers alone
+    serve `-S`, `-E` and `-c`, and a test is built by make. The example's
+    `Makefile` builds anew at each target, with gcc unless `CC` says
+    clang, with AddressSanitizer and UndefinedBehaviorSanitizer unless
+    `SAN` says otherwise, and its `check`, the kit's example, runs the
+    tests with both compilers. Rejected: **CMake with Ninja and CTest**,
+    a layer more for a lesson of the basics; **the compilers alone**,
+    with a script of the kit's own that runs a program.
+  - **The tests are Unity's** (the owner's), ThrowTheSwitch's library,
+    2.7.0, MIT, from its release on GitHub: its headers in
+    `/usr/local/include`, double precision on, and `libunity.a`, built by
+    GCC, which a test links by `-lunity` with either compiler; a test is
+    its `test_` functions, run by `RUN_TEST` from its `main`. Rejected:
+    **utest.h**, tests registered by constructors; **cmocka**, a build of
+    CMake for a library of mocks; **`assert` alone**, which stops at the
+    first failure and names no test.
+  - **The debuggers are CodeLLDB in the IDE and gdb in the terminal**
+    (the owner's): CodeLLDB 1.12.3, as the Rust kit's, its configuration
+    running the program named as the open file; gdb 17.2 from its signed
+    sources, with no Python, which the base does not have, and its
+    address randomization left on, which the boundary's seccomp would
+    refuse. Amended by entry 44, "Decided in the task of ThreadSanitizer":
+    the kit widens its boundary by `aslr`, and gdb and CodeLLDB start a
+    program with no randomization, as by default, the settings that kept
+    it on removed. Rejected: **CodeLLDB alone**; **gdb in the IDE** by Native
+    Debug.
+  - **ThreadSanitizer and MemorySanitizer do not run in the container**,
+    measured: they start the program again with `personality`'s
+    `ADDR_NO_RANDOMIZE`, which Docker's profile of seccomp refuses, and
+    gradus's of entry 44 with it — «unable to disable ASLR». GCC's and
+    Clang's alike. AddressSanitizer, its leaks, and
+    UndefinedBehaviorSanitizer do. Valgrind 3.27.1, built from its
+    sources, finds a data race by Helgrind and DRD where no lock orders
+    the threads, and reports races that are none where atomics of acquire
+    and release order them. It runs a program built with no sanitizer.
+    The kit's `prompt.md` and `tutor` say so as facts,
+    and the boundary is not widened for this kit (the owner's): a name of
+    gradus's short list for it is a task of its own, after this one.
+    Amended by entry 44, "Decided in the task of ThreadSanitizer": `aslr`
+    of `widen`, so that both start, measured, with both compilers;
+    ThreadSanitizer does not follow a thread of `thrd_create`, and a
+    program of such threads stops under it, with no seccomp at all too:
+    the kit's `prompt.md` and `tutor` say so, and its example runs its
+    tests under ThreadSanitizer too.
+    Valgrind needs glibc's symbols, which Debian ships stripped: the
+    image adds `libc6-dbg` of the base's version.
+  - **The IDE is code-server** with the clangd extension 0.6.0 from Open
+    VSX, which reads `-std=c23 -Wall -Wextra -Wpedantic` for a folder
+    with no `compile_flags.txt`, and its terminal, bash, where Ctrl+Enter
+    in a C file runs `make test` of its folder. clang-tidy 23 enables no
+    check unless `--checks=` names them, and reads a lesson's flags from
+    its `compile_flags.txt`, which the example has: the list of commands
+    cannot give clang-tidy's flags after `--`, as they follow its paths.
+  - **The picture** (the owner's): three cells of memory and a pointer
+    from the first into the third, beside «C», in an indigo of its own,
+    #5C6BC0, with no hexagon, the shape C is often drawn in; chosen from
+    five drawn in Claude Artifacts, among the letter alone, «C» in a
+    chip, in braces and with «23».
+  - **Measured on 2026-12-21**: the image 3.85 GB on the disk, about
+    1.5 GB downloaded over the base's, most of it LLVM's release; 11
+    minutes to build with the base in Docker and no cache, on 20 threads,
+    GCC 6¾ of them; its build reaches snapshot.debian.org, sourceware.org,
+    github.com, release-assets.githubusercontent.com, codeload.github.com,
+    open-vsx.org and openvsx.eclipsecontent.org, as `just proxy` found
+    them. On 4 threads of the same machine, those of CI's stock runner,
+    the builds from sources took 13½ minutes — GCC 9½, gdb 3, Valgrind
+    ¾ —, inside the 30 minutes of the test of a kit in CI: the kit is
+    checked by CI, with no `ci: false`. In CI, its first run on the
+    commit of the kit, 2026-12-21: the job Kit image 26 minutes, its
+    tests with Docker 25 of their 30, the image of the kit the tests of
+    gradus's code run in built among them — the kit fits, with 5 minutes
+    to spare, not 16. Amended in the task of the C++ kit, by the owner,
+    on the measure: its next run, on the commit of the C++ kit, did not
+    end the build of the image in the 29 minutes of the test, the GCC
+    of both kits the same step, so the kit is on the edge of a stock
+    runner, as fast as the runner it is given, and both kits are
+    `ci: false`, checked by `just check`.
+
+  Decided in the task of the C++ kit, on 2026-12-21 — by the owner, the
+  standard, the library of tests, the step of Clang shared with the C
+  kit and the picture; the rest by the agent, by measure in the C kit's
+  image:
+  - **The courses are C++'s of C++26**, `-std=c++26`, with both
+    compilers of the C kit, GCC 16.2 and Clang 23.1.8, from the basics
+    to classes, RAII and ownership, move semantics, templates and
+    concepts, ranges, modules and `import std;`, coroutines, threads and
+    atomics. Its category is «Programming languages». What each compiler
+    builds, measured: both, pack indexing, `#embed`, packs of structured
+    bindings, `std::inplace_vector`, `<generator>`, `std::flat_map`,
+    `std::mdspan`, `std::views::concat`, and `<stacktrace>` and
+    `<debugging>`, which link libstdc++'s `stdc++exp`; GCC alone,
+    reflection by `-freflection`, contracts by `-fcontracts`, exceptions
+    in constant evaluation and `<simd>`, which libstdc++ gives GCC alone —
+    Clang's `-freflection` is in its help and does nothing; neither,
+    `std::execution`, the senders, `<hive>` and `<linalg>`. The kit's
+    `prompt.md` and `tutor` say so as facts. Rejected: **C++23 by
+    default**, with C++26 by a flag, when most of C++26 the courses
+    reach builds with both.
+  - **One library of C++, GCC's libstdc++ 16, for both compilers**:
+    Clang with no setting takes Debian's GCC 14, whose libstdc++ has no
+    C++26, so a file of Clang's settings beside its programs,
+    `clang++.cfg` and `clang.cfg`, points it to GCC 16 by
+    `--gcc-install-dir`, which clangd, clang-tidy and clang-scan-deps
+    read too. `import std;` builds with both from libstdc++'s module,
+    and one GoogleTest, built by GCC, links with either. Rejected:
+    **LLVM's libc++**, which the release holds: it has no `<generator>`,
+    `<stacktrace>`, `<inplace_vector>`, `<simd>` or `<meta>`, and would
+    double the libraries a lesson may link against.
+  - **The step of Clang is the C kit's, with clang-scan-deps** (the
+    owner's): CMake builds modules by Clang only with it, so the C kit's
+    step keeps it too, about 70 MB, and the steps of both images up to
+    Valgrind stay the same word for word, built once for both. Rejected:
+    **a step of Clang of the C++ kit's own**, which would download
+    LLVM's 1.2 GB again and build gdb and Valgrind again.
+  - **A lesson is a folder with a `CMakeLists.txt` and a
+    `CMakePresets.json`**, built by CMake 4.5.2, whose `import std;`
+    needs no experimental flag, and Ninja 1.13.2, both from their
+    releases on GitHub, Ninja unpacked by CMake, as the base has no
+    unzip. The kit's presets, five, lie in the image, and a lesson's
+    presets include them by their path, so that a lesson is a line of
+    presets, not seventy: `clang` and `gcc`, with AddressSanitizer and
+    UndefinedBehaviorSanitizer, `clang-tsan` and `gcc-tsan`, with
+    ThreadSanitizer, and `valgrind`, GCC with no sanitizer, which runs
+    each test under Memcheck by CMake's test launcher, each C++26,
+    Debug, warnings as errors, each a configure, build, test and
+    workflow preset of one name. The kit's script of the check,
+    `cmake -P` of it in a lesson's folder, runs the workflows of the
+    first four: it is the example's command, as a workflow of CMake has
+    one configure preset and so one compiler. Measured: the example
+    passes the four in 20 seconds on 4 threads.
+  - **A lesson's builds lie out of its folder**, in `/tmp/cpp-build/`
+    under the lesson's path and the preset's name, as the Rust kit's
+    `target/` lies in `/tmp`: measured on the model, a lesson whose
+    `build/` lay in its folder handed in 245 KB of the build's files
+    with «Проверить», near all the snapshot holds, and the call took
+    180 thousand tokens more. clangd and clang-tidy find a lesson's
+    commands by the folders above its files, so the preset `clang`
+    links the lesson's `compile_commands.json` to its build's, by a
+    file of the kit CMake includes at the lesson's `project()`, and
+    clangd keeps no background index there. The same file, with every
+    preset, removes the builds of the other lessons: `/tmp` is a tmpfs
+    of 1 GiB, and a lesson's four builds of its check take 204 MB,
+    measured, so a course of many lessons on one open page would fill
+    it; the container's `/tmp` is emptied when it stops, and the next
+    workflow builds anew. A test preset that finds no test fails, so
+    that a lesson that registers none is not passed. Rejected: **`build/` in the lesson's folder**, which
+    clangd finds alone; **a lesson with presets of its own**, seventy
+    lines the tutor would write each time; **make over CMake**, as the
+    C kit's `Makefile`.
+  - **The tests are GoogleTest's** (the owner's), 1.18.0, BSD-3, with
+    gMock, from its release on GitHub, built by GCC into `/usr/local`
+    with its package of CMake, which a lesson finds by
+    `find_package(GTest)` and registers by `gtest_discover_tests`.
+    Rejected: **Catch2**, its expressions decomposed, rarer in the code
+    a learner meets; **doctest**, one header, slower to build each test.
+  - **The debuggers, the IDE and the boundary are the C kit's**:
+    CodeLLDB, whose configuration runs the program of the build of
+    `clang` named as the open file, and gdb in the terminal; clangd with
+    `--experimental-modules-support`, which sees a lesson's modules and
+    `import std;` by the link of `clang`: clangd finds the command of
+    libstdc++'s `std.cc` by the folders above it, not by a lesson's
+    link, so the image puts a `compile_commands.json` of `std.cc`
+    beside it, and the folder where clangd writes the module it builds
+    there is a tmpfs of the kit's `container`, the root being read-only;
+    measured, with no such file clangd fails to build `std`, and with
+    one it reports no error in the example; Ctrl+Enter in a C++ file runs
+    `cmake --workflow --preset=clang` of its folder; `widen: [aslr]`, so
+    that ThreadSanitizer runs. It finds a data race between threads of
+    `std::thread` and `std::jthread`, which start by `pthread_create`,
+    with both compilers, measured, and none where a mutex or atomics
+    order them. MemorySanitizer, which needs every library built with
+    it, does not serve: libstdc++ of the image is not.
+  - **The picture** (the owner's): two cells of memory in braces, an
+    object living as long as its scope, beside «C++», in a teal of its
+    own, #14978B, with no hexagon of the standard's logo; chosen from
+    five drawn in Claude Artifacts, among a smart pointer, a template's
+    `<T>`, pluses of cells and the word with «26». Its word has a width
+    of its own, `textLength`: the interface has no Inter, and the
+    fallback's wider pluses ran out of the picture.
+  - **Measured on 2026-12-21**: the image 4.18 GB on the disk, about
+    1.6 GB downloaded over the base's, most of it LLVM's release; 12¼
+    minutes to build with the base in Docker and no cache, on 20
+    threads, GCC 6¾ of them, and 75 seconds with the steps up to
+    Valgrind in BuildKit's cache from the C kit's image; its build
+    reaches snapshot.debian.org, sourceware.org, github.com,
+    release-assets.githubusercontent.com, open-vsx.org and
+    openvsx.eclipsecontent.org, as `just proxy` found them. On the
+    model, Claude Code 2.1.331 with `claude-opus-5-5`, a course of
+    ownership in C++: the tutor chose `cpp` in the goal, wrote a
+    lesson's presets as one line, and checked two of its tasks by
+    `cmake --workflow --preset=clang`, `executed`. In CI, on the commit
+    of the kit: the build of its image did not end in the 29 minutes of
+    the test of a kit on a stock runner of 4 cores, nor the C kit's in
+    the same run; so the kit is `ci: false` (by measure, as the owner
+    asked), checked by `just check` (above, "Decided in the task of the
+    C kit").
+
+  Decided in the task of the kit of the hardware's concurrency, on
+  2026-12-21 — by the owner, when the kit was planned, the languages, the
+  counters by `perf` in a task of their own before it, the library of
+  measures, the category and the picture; the rest by the agent, by
+  measure in the kit's image under its boundary:
+  - **The courses are concurrency under the languages**: the cores and
+    their caches, lines of the cache and their coherence by MESI, false
+    sharing, what an atomic operation costs, the memory models of x86-64
+    and of arm64, barriers and reorderings, and the scheduler of Linux. A
+    lesson is a hypothesis, a measure and an explanation; a test of the
+    lesson checks what a program computes, not its time, and the tutor
+    judges the explanation. C++26 is the main language and C23 the other,
+    with the C++ kit's compilers (the owner's); its category is a new
+    one, «Computer architecture», `architecture` (the owner's); its name
+    is CPU, as its picture writes it, its id `cpu`. Litmus tests are
+    programs of C++ on relaxed atomics. Rejected: **herd7 and litmus7**
+    of diy, a toolchain of OCaml and opam for one tool.
+  - **The image is the C++ kit's up to GoogleTest, word for word**, so
+    that BuildKit builds GCC once for the three, and adds, from the same
+    snapshot of Debian, perf 7.3.4 and hwloc 2.16.0 of trixie-backports,
+    by their exact versions alone, the archive's priority left as it is,
+    and libpfm4 of trixie; and Google Benchmark 1.10.0, Apache-2.0, from
+    its sources on GitHub, whose release has no file of its own, built by
+    GCC with libpfm4, so that a measure counts the hardware's events too
+    (the owner's). perf brings Debian's Python, which cg_annotate of
+    Valgrind needs too. Rejected: **trixie's perf**, of the kernel 6.12;
+    **hwloc with X**, Cairo and X11 for a tree the console draws.
+  - **A lesson is the C++ kit's, with presets of the kit's own**:
+    `clang`, `gcc`, `clang-tsan` and `gcc-tsan`, Debug, as the C++
+    kit's, and `release` and `clang-release`, RelWithDebInfo, `-O2 -g`
+    with the frame pointers kept, the builds a lesson measures, each of
+    C++26 and C23, in `/tmp/cpu-build/` (the owner's: out of the lesson's
+    folder, as the C++ kit's). Every preset links `build` in the
+    lesson's folder to the lesson's builds, so that a command names a
+    program by a path inside the folder it runs in,
+    `./build/release/name`, and a record of perf or of Cachegrind,
+    written as `build/name`, lies out of the lesson's files: the
+    snapshot of «Проверить» names a link and does not follow it. A `build` of
+    the lesson's own, as `cmake -B build` makes, is left as it is, and
+    the configure warns that it is not linked. The
+    check, `cmake -P` of the kit's script, runs `clang`, `clang-tsan`,
+    `gcc-tsan` and `release`. Rejected: **a program built by g++ in the
+    lesson's folder**, a binary the folder of the course keeps, which
+    links no library; **the C++ kit's preset of Memcheck**, not the
+    subject.
+  - **A program runs by a command that starts it**: `perf stat`, `perf
+    record`, `valgrind --tool=cachegrind` and `taskset -c`, its arguments
+    after its path, none of which starts with `-`, the list being read
+    so; a flag of Google Benchmark is given by a lesson's own `main`. A
+    runner starts what it is named, as the C kit's valgrind and make do;
+    the container bounds what it reaches. `lstopo-no-graphics -v` is not
+    on the list: it writes the machine's DMI — its vendor, its model and
+    its BIOS —, which would reach the model's provider with the output;
+    `lscpu` gives the processor's model, which a lesson reads.
+  - **The boundary widened by `aslr` and `perf`** (entry 44): ThreadSanitizer
+    and gdb, as in the C++ kit, and Google Benchmark, which starts a
+    measure with its addresses not randomized and warns where it cannot;
+    perf, Benchmark's counters and a lesson's own `perf_event_open`
+    count the user's mode of the container's own processes, as far as
+    the learner's kernel opens them.
+  - **clangd reads a source by its language**, C23 for C and C++26 for
+    C++, by a setting of clangd's own that the start copies into the
+    home, as a lesson may be of either; the C++ kit's fallback of
+    `-std=c++26` gave a file of C clang's error that C takes no such
+    standard.
+  - **The presets keep CMake's warning of variables a project does not
+    use quiet**, `warnings.unusedCli` false: every preset names the
+    compilers of C++ and of C, and a lesson of C++ alone, measured on the
+    model, read «Manually-specified variables were not used» in each
+    workflow.
+  - **Measured on 2026-12-21**, in the kit's container with gradus's
+    flags, on the machine of entry 44's measure — an AMD Ryzen AI 9 365,
+    Zen 5, 20 threads, two caches of the last level of 16 and 8 MB, one
+    node of NUMA, Linux 7.2.15, `perf_event_paranoid` 2: two threads
+    adding 10⁸ times each, relaxed, to two counters of one line took 11.2
+    billion cycles and 41 million `cache-misses` by `perf stat`, a line
+    apart 4.1 billion and 20 thousand, both pinned to CPU 0 4.0 billion;
+    Google Benchmark counted the same by `--benchmark_perf_counters=`,
+    the threads a measure starts among them, and, with no rule of `perf`,
+    said it failed to open the counter and measured time alone, as perf
+    said «No permission to enable cycles:u event»; Cachegrind counted 15
+    thousand misses of D1 for the line shared, its model being one
+    hierarchy for every thread; `perf record -g` alone failed, and with
+    `--user-callchains` sampled the stacks; `perf annotate` put the cost
+    of `lock addq` on the instruction after it. `objdump` named a
+    function with `-C` by its name and its parameters; on x86-64 both
+    compilers make a store of seq_cst `xchg`, a store of release and a
+    load of acquire `mov`, and a fence of seq_cst `lock or` on the
+    stack. GCC errs on `std::hardware_destructive_interference_size` in a
+    header, `-Winterference-size` with warnings as errors, so the
+    example aligns by a constant of its own; C23 with no extensions
+    declares `sched_getcpu` only after `_GNU_SOURCE`. The kit's
+    `prompt.md` says each as a fact. The example passes its check in 36
+    seconds on 20 threads. The image is 4.3 GB on the disk; 13 minutes to
+    build with the base in Docker and no cache, GCC 7 of them, and 94
+    seconds with the steps up to GoogleTest in BuildKit's cache from the
+    C++ kit's image; its build reaches snapshot.debian.org,
+    sourceware.org, github.com, release-assets.githubusercontent.com,
+    codeload.github.com, open-vsx.org and openvsx.eclipsecontent.org, as
+    `tools/hostlog` found them. On the model, Claude Code 2.1.331 with
+    `claude-opus-5-5`, a course on caches, MESI and false sharing: the
+    tutor chose `cpu` in the goal, opened a lesson of a first measure by
+    Google Benchmark with the kit's presets in one line, and checked its
+    first task by `cmake --workflow --preset=release`, the measure run by
+    `taskset -c 0` and its assembly read by `objdump`, `executed`. Not
+    measured: arm64, a kernel at 3 and above, Docker Desktop.
+  - **`ci: false` from the start**: its steps up to Valgrind are the C
+    and C++ kits', which no stock runner of CI builds in its time (above,
+    "Decided in the task of the C++ kit").
+  - **The picture** (the owner's): two cores writing to neighbouring
+    cells of one line of the cache of four, beside «CPU», in a gold of
+    its own, #C08A1E; chosen from five drawn in Claude Artifacts.
+
+  Decided in the task of the networks kit, on 2026-12-22 — by the owner,
+  when the kit was planned, the language, where the captures come from,
+  the category, the name and the picture; the rest by the agent, by
+  measure in a container of the course's flags, widened by `namespaces`
+  and `tun` (entry 44):
+  - **The courses are computer networks**: the models of OSI and TCP/IP,
+    addresses and subnets, routing, ARP, UDP and TCP — the handshake, the
+    window, retransmissions, congestion control —, DNS, HTTP, TLS and
+    sockets. The learner's programs are Python, with the Python kit's
+    toolchain (the owner's); its category is a new one, «Networks»,
+    `networks` (the owner's), its name Networks, its id `networks`. The
+    captures are the lessons' own, made in their networks: the image
+    holds none (the owner's). Rejected: **Go** and **C** as the language
+    of the lessons — Go has no library of packets of scapy's reach, and
+    C's image is the C kit's GCC, `ci: false`; **captures of others**,
+    each of its own licence and host of the build.
+  - **The image is the Python kit's up to Ruff, word for word**, then
+    scapy 2.8.0, GPL-2.0, PyPI's wheel by sha256, and the tools of a
+    network, Debian's from the snapshot of the Linux kit by exact
+    versions: iproute2, iputils, traceroute, mtr, tcpdump, tshark,
+    termshark, nftables, iptables, conntrack, ethtool, dig, dnsmasq,
+    openssl, netcat, socat, iperf3, nmap and BIRD 2. The system's resolver
+    reads `/etc/hosts` alone, by `hosts: files` of `nsswitch.conf`.
+    Rejected: **FRR**, which wants groups of its own and `/var/tmp`, and
+    **nginx**, whose workers take a uid the lab has not: Python's servers
+    and dnsmasq serve a lesson, BIRD routes.
+  - **netlab, a library of the kit in Python**, makes a lesson's network:
+    a lab is `unshare -Urn` holding a user namespace and a network, a host
+    `unshare -n` inside it, a link a veth pair, a switch a host with a
+    bridge; a program runs on a host by `nsenter -U -n
+    --preserve-credentials`, so that the process that makes the lab, a
+    test of pytest, changes no namespace of its own, and every process of
+    the lab stays in its process group, which the limit of time of a
+    command ends; closing, the lab ends every process of its networks, a
+    daemon that left the group among them, so a server of a lesson runs
+    in the foreground — dnsmasq by `--no-daemon`, as a lab gives it no
+    group to change to. Captures by tcpdump `-Z root --immediate-mode`.
+    The model's list reaches a lab through `python`, a script or a test of
+    the lesson, and reads its captures by `tshark -r`, `tcpdump -r` and
+    `capinfos`, `-r` last of their flags so that the capture is a path
+    inside the folder, with long flags or flags of no value, since a flag
+    of theirs whose value is apart is not on a list. Rejected: **a lab
+    left between commands**, re-entered by a pid, which would need
+    `nsenter` on the list, a door to any program; **`os.unshare` in the
+    test's own process**, which a thread of pytest's makes fail.
+  - **Measured on 2026-12-22**, in the dev container — Linux 7.2.15,
+    x86-64, Docker 29.10.1 in Docker, no AppArmor —, the learner's uid
+    in a lab: hosts, veth, routes across a host as a router, ping,
+    arping, tracepath, traceroute, mtr, tcpdump and tshark live and from
+    a file, `tc netem` — a delay of 50 ms in each ping —, nftables of
+    filter and NAT, iptables, conntrack, a TUN by `ip tuntap`, scapy's
+    `sr1`, packet sockets, dnsmasq answering `dig @`, TLS of a
+    certificate authority of the lesson read in clear by tshark from
+    `SSLKEYLOGFILE`, iperf3 at about 60 Gbit/s on a veth, nmap's scans of
+    connect and of SYN, BIRD 2 putting a route in the kernel, IPv6 of a
+    local prefix. Not: the container's `/proc/sys` is read-only in every
+    network, so a sysctl is never written; IPv4 forwards in every host as
+    the machine does, on with Docker, IPv6 forwards nowhere; TCP's
+    congestion control is cubic or, by a socket, reno; `ip netns` mounts;
+    tcpdump as root of a lab drops to its own user, of no uid there, but
+    by `-Z root`; with no `--preserve-credentials` nsenter fails on
+    `setgroups`. `/etc/resolv.conf` is Docker's, read-only, its servers
+    out of any lab: with DNS in `nsswitch.conf`, a host of a route by
+    default waited 5 seconds on a name, Python's `HTTPServer` among them.
+    A lab outlives the `docker exec` that made it, unless its group is
+    ended. The example passes its three tests in 1.4 seconds. The image is
+    2.4 GB on the disk; 79 seconds to build with the base in Docker and
+    no cache, about 55 MB downloaded more than the Python kit's image,
+    whose card says about 500 MB with the base; its build reaches
+    github.com, release-assets.githubusercontent.com,
+    files.pythonhosted.org, open-vsx.org, openvsx.eclipsecontent.org and
+    snapshot.debian.org, as `tools/hostlog` found them. On the model,
+    Claude Code 2.1.331 with `claude-opus-5-5`, a course on TCP from
+    inside: the tutor chose `networks` in the goal, opened a lesson of a
+    lab — two hosts, then a router between two subnets — on netlab, and
+    checked its three tasks by `python -m pytest` and `python stand.py`
+    in the container, `executed`. Not measured: arm64, Ubuntu's AppArmor,
+    Docker Desktop.
+  - **The example skips its tests of a lab where the machine refuses a
+    user namespace**, by `netlab.available()`, its test of the loopback
+    passing everywhere: a machine of Ubuntu whose AppArmor keeps them from
+    a container has the loopback alone (entry 44, "The cost"). On such a
+    runner of CI the kit's job passes with no lab run, which the log of
+    its example says, «1 passed, 2 skipped»; a row of the plan's debt.
+  - **The picture** (the owner's): three hosts joined as a triangle,
+    beside «Networks», in a violet of its own, #9457D6; chosen from five
+    drawn in Claude Artifacts.
+
+  Decided in the task of the compilers kit, on 2026-12-22 — by the owner,
+  when the kit was planned, the language, the ready projects, the machine
+  of the assembly, the category and the picture; the rest by the agent, by
+  measure in a container of the course's flags, widened by `aslr`:
+  - **The courses make a compiler of a small language**, from its source
+    text to a program that runs: lexing, parsing, the syntax tree, names
+    and types, an IR in SSA, optimizations, code generation, the
+    allocation of registers, the calling convention and a runtime. The
+    learner goes all by hand, on a ready backend, or mixing both, as the
+    request and the goal confirmed say; the source language is the
+    tutor's choice by the goal. The compiler is written in C++26 or C23,
+    with the C++ kit's toolchain (the owner's); the ready projects are
+    LLVM, QBE, Bison and Flex (the owner's); the assembly written by hand
+    is that of the learner's machine, x86-64 or AArch64, by `uname -m`,
+    with no emulator (the owner's); its category is a new one,
+    «Compilers», `compilers` (the owner's), its name Compilers, its id
+    `compilers`. Rejected: **Python with llvmlite**, lighter and built by
+    CI, but with no pass of LLVM's own and no C++ API of LLVM; **Rust with
+    Cranelift**, a third toolchain and crates the container cannot
+    download, to be vendored in the image; **MLIR**, about 0.5 GB of
+    headers and libraries more, for compilers of domains of their own
+    rather than the stages above; **libgccjit**, a second build of GCC with
+    `--enable-host-shared` and the language jit, the C kit's step not
+    shared; **ANTLR**, its tool on a runtime of Java; **Tree-sitter**,
+    which parses for editors and makes no code; **one target, x86-64,
+    everywhere**, by qemu-user, Debian's 465 MB for every machine, with a
+    cross binutils and a C library of x86-64 for an arm64; **the code of
+    Crafting Interpreters, chibicc or Kaleidoscope in the image**, which a
+    lesson writes itself and the tutor knows; **extensions of the IDE for
+    LLVM's IR, QBE's language, Bison and Flex**, publishers of Open VSX of
+    a few thousand downloads, left to the owner.
+  - **The image takes the C kit's steps up to GCC word for word**, so that
+    GCC, the longest step, is built once for the C, C++, CPU and compilers
+    kits, and then a step of Clang of its own, which keeps from LLVM's
+    release, beside the C++ kit's programs of Clang, LLVM's headers, its
+    static libraries of every target, llvm-config, llc, opt, lli, llvm-as
+    and llvm-dis, so that the archive of 1.2 GB is downloaded once; gdb,
+    Valgrind, Clang on libstdc++, CMake, Ninja and GoogleTest follow, as
+    the C++ kit's, word for word; Bison 3.8.2, Flex 2.6.4 and zlib, zstd
+    and libxml2, which LLVM's libraries link against, from Debian's
+    snapshot; QBE 1.3, MIT, from c9x.me by sha256, built by GCC. Rejected:
+    **the C++ kit's steps word for word up to GoogleTest, LLVM's libraries
+    in a step after them**, which would download the archive twice for a
+    learner of this kit alone; **lld, llvm-mc and llvm-objdump**, some
+    320 MB, whose work GNU ld, as and objdump do.
+  - **LLVM is linked by llvm-config**, through the kit's
+    `lesson_link_llvm`: the release has no `libLLVM.so`, and its package of
+    CMake fails `find_package(LLVM)` unless every one of the release's 75
+    programs lies beside it. A target linked so is built with no RTTI, as
+    LLVM is; UndefinedBehaviorSanitizer leaves out its check of a dynamic
+    type then, with both compilers.
+  - **A lesson's programs are tests of CTest**, by the kit's
+    `lesson_add_programs` and `program.cmake`: the lesson's compiler
+    compiles each `tests/name.ext` as `compiler source -o file`, the file
+    of the kind the lesson names — the machine's assembly, QBE's language,
+    LLVM's IR, an object or C —, qbe, clang or cc makes a program of it,
+    linked with the lesson's runtime, and its standard output and its
+    status are compared with `name.expected` and `name.status`; a
+    `name.error` makes it a test of a program the compiler rejects. The
+    test's output shows what the compiler wrote, which `ctest -V` gives the
+    model: the lesson's compiler is no program of the list, and runs so,
+    or under valgrind with paths alone after it. Rejected: **LLVM's lit and
+    FileCheck**, which the release does not hold and which need Python,
+    which the image has not; **a runner of the kit's own on the list**,
+    which would run a program of the lesson as valgrind does already,
+    without what CTest compares. The compiler and its program write at
+    most 16 MiB a file, by `ulimit -f`, and their output is read from
+    files, cut at 16 KB, so that a program gone wrong fills neither the
+    container's `/tmp` nor the model's context.
+  - **The list** holds clang's `-Xclang -disable-O0-optnone`: Clang's `-O0`
+    marks each function `optnone`, which opt passes by, and IR Clang writes
+    for opt is the model's example of what a construct becomes; no other
+    flag follows `-Xclang` on the list. gdb is not on it: its `-ex` runs
+    any command.
+  - **Measured on 2026-12-22**, in the dev container — Linux 7.2.15,
+    x86-64, Docker 29.10.1 in Docker —, in a container of the course's
+    flags and the learner's uid: the example passes its 13 tests — five
+    of GoogleTest and four programs for each of its two compilers — under
+    `clang` and `gcc` in 8.8 seconds on 4 cores, calc_llvm, 46 MB under
+    the sanitizers, built and linked in about 2 seconds. A program the
+    compiler writes as QBE's language, as LLVM's IR, as C or as assembly
+    of absolute addresses with `-no-pie` is made and run; a program that
+    writes other than expected fails its test, showing both. The assembly
+    calc_asm writes for AArch64 is assembled by Clang for
+    aarch64-linux-gnu; it was not run, the machine having no emulator of
+    arm64. The image is 5.3 GB on the disk; 13½ minutes to build with no
+    cache on 20 threads, 6¾ from BuildKit's cache of GCC; about 2 GB
+    downloaded with the base; its build reaches snapshot.debian.org,
+    sourceware.org, github.com, release-assets.githubusercontent.com,
+    c9x.me, open-vsx.org and openvsx.eclipsecontent.org, as
+    `tools/hostlog` found them, the base already in Docker. On the model,
+    Claude Code 2.1.331 with `claude-opus-5-5`, a course of a compiler of
+    a small language of its own from scratch, by hand to x86-64 and then
+    on LLVM: the tutor chose `compilers` in the goal, built a route of 20
+    nodes, opened a lesson of the project — CMake through the kit's
+    presets, a test of GoogleTest that fails — and checked its two tasks
+    by the kit's check, `executed`; a second lesson, the grammar in EBNF,
+    opened. The first call of the lesson found no tool of gradus's and was
+    asked again; the calls before and after it found them. Not measured:
+    arm64, Docker Desktop.
+  - **The picture** (the owner's): a node and its children, as the syntax
+    tree of an expression, beside «Compilers», in a pink of its own,
+    #D9467A; chosen from five drawn in Claude Artifacts.
+
+- **The loose coupling is proved three ways**:
+  - the commit of a new kit changes only its folder and the documents of
+    the plan;
+  - a test with Docker builds the image of a kit, starts its container
+    and runs its example's command, in the dev container and in CI: for
+    the kit of the tests and the reference on a change of gradus's code,
+    for each other kit on a change of its folder (above, "Decided in the
+    task of the kits in CI");
+  - the tests hold a kit of their own, from `testdata`, which goes the
+    whole way: the registry, the API, the choice in the goal, the commands.
+
+**Why.**
+
+- **A folder as the contract**: a kit's parts are files already — its
+  prompt, its commands, its description, its picture, its image —, and
+  they lie in different folders today only because there was one kit
+  (entry 36). One folder is read whole, checked whole, and added by one
+  commit that changes nothing else.
+- **The image wholly the kit's**: a subject needs what it needs — a
+  server of a database, a canvas to draw on, a shell alone —, and a frame
+  gradus imposed would be the one subject it was drawn for. The boundary
+  does not need the image's help: no network, no capability, a read-only
+  root and the learner's uid are flags of the container, and with no
+  network an IDE's telemetry has nowhere to go while a course works.
+- **The description in the build**: what an image holds only the kit
+  knows; a diagram gradus draws from marks of the `Dockerfile` would make
+  every kit mark its `Dockerfile` for gradus, and would show only what the
+  marks can say.
+- **A volume for each kit**: two kits share no cache, and a kit's cache can
+  leave with its image.
+- **The example in `teacher.yaml`**: it runs through the list it is
+  checked by, as the model's `run` does; `kit.yaml` holds the page's words
+  and the facts of the kit, not commands (entry 36).
+- **A kit with no command**: a subject whose work is not run — a drawing,
+  an essay — is judged by reading, and a kit made to carry a command it
+  does not need would bring a tool of its own for nothing.
+- **The versions of a kit its own**: the dev container's Go builds gradus;
+  a kit's Go is what a learner learns in. Held together, the kit could not
+  move apart from gradus's toolchain, and a kit of another language has no
+  dev container's version to be held to.
+
+**Rejected.**
+
+- **The image put together from gradus's head and tail and the kit's
+  steps**, the owner's first choice of the same day: every kit would be
+  code-server on gradus's base, no kit could start from PostgreSQL's image
+  or bring another interface, and gradus would bring what the owner wants
+  it not to.
+- **gradus's diagram «Среда» for every kit**, from the marks `# step:` and
+  `# layer:` of its `Dockerfile` (entry 36): see "Why". **The description
+  in Markdown alone**: a block of SVG is a picture that knows neither the
+  theme of the interface nor the width of the window, and today's diagram,
+  HTML and CSS with the interface's colours in both themes, could not be
+  kept. **In HTML alone**: a description of a few lines would need a
+  document of its own. **A script in the HTML**: a description has nothing
+  to run.
+- **The pins as gradus's contract**, checked by gradus in any kit: they are
+  a rule of this repository, and a kit the learner writes is not held to
+  it.
+- **The IDE brought by gradus into any image**, a folder mounted at the
+  container's start, as VS Code's Dev Containers bring their server: the
+  same — the IDE is the kit's choice.
+- **A registry of kits in code**, a list in Go of what each kit is: a new
+  kit would change it, which this entry rules out.
+- **One volume of the cache for every kit**, as it is today: the kits
+  would share its paths, and no kit's cache could be removed alone.
+- **The check that the image's Go is the dev container's, kept for Go**:
+  the `justfile` would name a kit; **made a field of the kit**: a field of
+  the contract for one kit.
+- **The command of the example in `kit.yaml`** or **in a file of
+  `example/`**: see "Why"; one more format for one line.
+- **A command for every kit**: see "Why".
+- **Toolchains from Debian's archive**: they lag behind their vendors'
+  releases, and the owner chose them fresh.
+- **The paragraph of a lesson's page in each kit's `prompt.md`**: each kit
+  would say the same of a tool of gradus's.
+- **The tiles of «Наборы» drawn by hand for each kit**: the commit of a kit
+  would change the board.
+- **The catalogue of entry 8**, with a launcher and a reverse proxy, stays
+  rejected: a kit is a folder, and its container is started as a course's
+  is.
+
+**Deferred by the owner.** **Kits written by the learner, or by the model
+at the learner's request**, lying outside the binary: an epic of its own,
+after this one, which decides first how. One way it must have: the learner
+describes in a dialog with the model what they want to learn, and the
+model writes the kit for them. Their place on the learner's disk, what
+gradus trusts in a kit it did not ship, and how one is checked before it
+is built, are not designed yet; the contract of this entry is the one such
+a kit is read by.
+
+**Not decided here.** The exact shape of `container`: decided above, in
+the task of the kit's container, 2026-12-16. What becomes of the course's container when a later goal
+names another kit; how gradus enforces the limit of time and the mode of
+the files a command writes in an image that may have no `timeout` or no
+shell; how a container lives whose image starts nothing that lasts: decided
+above, in the planning of the task of the kit's image, 2026-12-16. How the
+page of a kit and its board, `Kit.dc.html`, draw a description of the
+kit's own in place of the diagram (for the task of «Наборы»; decided
+above, 2026-12-16). The removal of a kit's old images, and of the volume
+of the cache of one uid that this entry leaves unused: decided above, in
+the task of the old images, 2026-12-16. The images and the volume of a kit
+the binary no longer has, which no build of it removes: a row of the debt
+(`RUN.md`). A kit's own colours on its page (entry 36).
+
+## 42. The tokens of a call are in the journal, and the lesson shows those it took — Accepted
+
+Decided by the owner on 2026-12-17, by a remark on the live gradus: the
+learner sees nowhere what a lesson costs. Four places were drawn in Claude
+Artifacts on the lesson's screen; the owner chose the top line of the
+lesson, beside the menu of its areas, with what the number is made of
+under the pointer, and answered, in the planning of the task, what is
+counted, which calls are the lesson's, what is shown with no count, and
+that this entry is written. It amends entries 29 and 30, the data of
+`call.ended`, and decides what entry 33 left open on the size of a call.
+
+**Decision.**
+
+- **Each provider reports the tokens of a call**, as an event of its own,
+  `Usage`, of four counts: the input that no cache held, the input read
+  from the provider's cache, the input written to it, and the output, its
+  thinking among it. An API adapter gives one for each request of its loop,
+  from the response, even one whose stream is cut off: Anthropic's `usage`
+  of `message_start`, taken over by `message_delta`'s; the
+  OpenAI-compatible format's last chunk, which gradus asks for by
+  `stream_options.include_usage`, its input holding
+  `prompt_tokens_details.cached_tokens` — a server that refuses the field
+  is asked again without it, and from then on not asked. An engine gives
+  what it says at the call's end: Claude Code the tokens of each model in
+  its result, `modelUsage`, added up — it may call a model of its own
+  besides the one it names —, or its `usage` where a version gives no
+  such list; Codex the `usage` of `turn.completed`, its input holding the
+  cache read and written. A call an engine did not end — gradus stopped
+  it, or the engine fell — has no count. A provider that says nothing
+  gives nothing.
+- **The journal keeps them with the call**: `call.ended` gains `usage`,
+  `{"input", "output", "cache_read", "cache_write"}`, the events of the
+  call added up, however the call ended; with none reported there is no
+  field. The journal is only appended to (entry 37): no entry is written
+  for the tokens alone, and none is changed.
+- **The tokens of a lesson are a projection** of the journal, read with
+  the route: those of the call that opened the open lesson, and of every
+  call after it — the lesson is open as the journal ends, so it has been
+  since —, each by what called it: the learner's check, «Проверить»; the
+  learner's skip, «Пропустить»; and the chat, a message or the answer to a
+  widget. A call before the lesson is not the lesson's; one under way is
+  not counted until it ends.
+- **What is counted**: the input not read from the cache, the input
+  written to it and the output. The cache read, an order larger with
+  Claude Code, which reads its own prompt from it on every call, is shown
+  apart, not added.
+- **Where**: in the lesson's top line, before the menu of its areas, an
+  outlined pill as high as the menu's groups — a mark of a token, the
+  number short, in the language of the interface («8,7 тыс.», "8.7K"), and,
+  once the lesson has two calls counted, what the latest added («+3,1
+  тыс.»). Under the pointer, or with the focus, a tip under it: the call
+  that opened the lesson, the chat with the number of its answers, the
+  checks with theirs, the skips when there were any, and in all, each
+  exact; under them the cache read, «не в сумме», and how many calls the
+  provider reported no tokens of, when there were any.
+- **It grows with no reload**: the route is read again as each call ends,
+  as the stream of the course says it (entry 29), and brings the number.
+- **With no count**: while no call of the lesson was counted — a lesson
+  of an earlier gradus, a provider that reports none — there is no number;
+  with some counted, the number is theirs and the tip says how many calls
+  had no count.
+- **The mockup**: `Lesson.dc.html` and the seven boards of the IDE's
+  states draw the pill; `Lesson.dc.html` its tip under the pointer. The
+  tutor of the comparison of the screens reports the tokens of each of its
+  answers, so that gradus draws the number the boards do.
+
+**Why.**
+
+- The owner's remark: a learner who pays for the model by the token, or
+  by a share of a subscription, wants to see what a lesson costs, and
+  which part of it — the tutor's own words, the questions, the checks.
+- The journal is the source of truth (entry 28): the number of a lesson,
+  as any state, is rebuilt from it, and an earlier lesson's could be
+  rebuilt the same way.
+- Without the cache read the number is the work the call did; with it, a
+  call of Claude Code that says one word counts tens of thousands. Shown
+  apart, it lets the learner put the two together and find the provider's
+  count.
+
+**Rejected.**
+
+- **The line over the chat's field, beside the share of the
+  subscription**: one more line of small words where the learner writes;
+  the owner's choice.
+- **A card on the tab of the tasks**, with a bar of the calls: out of sight
+  while the chat or the IDE is in front.
+- **A mark under each turn of the tutor**: many numbers where one is asked
+  for, and none for the lesson.
+- **The cache read in the number**: the number would be ten times the work
+  of the call, and scare (the owner's choice).
+- **A dash for a lesson with no count**: it says nothing the absence does
+  not.
+- **An entry of its own for the tokens**: they are part of how the call
+  ended, and `call.ended` holds it.
+
+**Not done.** Money, prices and a forecast of what a lesson will cost; a
+limit that stops a lesson. The tokens of a closed lesson, of a whole
+course, or of a call under way.
+
+**Amended by the owner on 2026-12-17: the share of the subscription in the
+pill.** The owner's remark on the live gradus: the line «Подписка: неделя —
+93 %, сброс 20 дек. в 07:00» over the chat's field held a line all the time
+and looked foreign. Three forms were drawn in Claude Artifacts, in the size
+and the colours of the real top line, in both themes; the owner chose one.
+
+- **The pill has two parts**: the tokens, then, past a thin line, a mark
+  of a gauge and the share of the subscription used, as Claude Code
+  reports it (entry 27) — the window nearest its limit, the largest share.
+  The tip is one: the tokens' rows, then, under a line, «Подписка» and
+  each window, that window first, its share and when it resets.
+- **A limit reached** — the subscription refuses calls — draws the share
+  and its mark in the colour of an error, and the tip says «Лимит
+  исчерпан»; there are no thresholds of colour.
+- **Either part stands alone**: a provider that reports no share has the
+  tokens alone, as before; with the share and no tokens counted, the pill
+  is the share alone.
+- **The course's chat**, which has no top line of a lesson, has the same
+  pill of the share alone in its header, before the link to the route, 44
+  px high, as the menu of the course is.
+- The line over the chat's field is gone.
+
+**Rejected** (the owner's choice): a pill of its own for the share beside
+the tokens' — two pills, wider; a ring of the share, its outline the gauge
+— a form of its own, its number small; both windows' shares in the pill —
+one number is asked for; the line over the chat's field, as it was.
+
+## 43. The memory of a long course: the tutor's notes, its summaries of lessons and a search of the journal — Accepted
+
+Decided by the owner on 2026-12-17, when the context of a long course was
+planned, and on 2026-12-20, when this entry was planned: the tutor keeps
+the course's memory and a summary of each lesson by its own tools, the
+learner's words older than a few lessons leave the context for a search
+of the journal, the summary is a field of `start_lesson`, one lesson
+before the current one is given shortened, the memory holds 8,000
+characters, and the route is left open. It amends entry 33: the context
+of a call no longer grows with the length of the course.
+
+**Measured**, in characters, on the owner's course of 2026-12-15 on Go,
+eight lessons, by the journal: a lesson's tutor's words are 15 to 45
+thousand, the learner's 0.03 to 2.4 thousand, the snapshots of
+«Проверить» 25 to 104 thousand, the files of `write_file` 4 to 32
+thousand; the opening, before the first lesson, about 10 thousand. As
+entry 33 gives it, three lessons shortened before the current one are 60
+to 150 thousand, the tutor's words most of it: on the 4th lesson the call
+held 274 KB of conversation, about 100 thousand tokens, and entry 33's
+estimate of 150 thousand characters for 30 lessons was passed at the
+fourth. Past the three, a line of 300 to 700 characters a lesson and the
+learner's words whole grow with no bound: 0.3 to 0.7 million characters
+of lines at 1,000 lessons.
+
+How others keep a long conversation, searched on 2026-12-17: a small
+working window in the context, what is past compressed, the rest outside
+and read on request. Anthropic's "Effective context engineering for AI
+agents": the old history compressed and the agent's notes outside the
+context. Letta (MemGPT): blocks of memory the agent edits by a tool and
+that are always in the context, the whole conversation outside with a
+search, the old compressed into a summary. AI tutors (CoLearn,
+Intelli-Code, LOOM, MERIT): an explicit model of the learner — what is
+mastered, the mistakes that stay —, not a log of the sessions. HiMem and
+TiMem: a session folded into a summary, the summaries into knowledge.
+
+**Decision.**
+
+- **The context goes from what does not change to what does**, as the
+  cache between calls of entry 33 orders it. Settled — the same, byte for
+  byte, in every call until another lesson opens, in an engine's file of
+  the system prompt:
+  1. the system prompt: the teacher's, the route's and the kit's parts;
+  2. the course's opening, whole, as entry 33 gives it: it never changes;
+  3. the goal confirmed last before the current lesson, when it was
+     confirmed in a lesson the context gives no more: its `draft_goal`,
+     its result and its confirmation, whole, after the opening. A goal
+     confirmed earlier and outside the lessons given is not given: the
+     route leads to the last one, and the search finds the others.
+     Which goal this is, as every part of the settled turns, is read from
+     the journal as it stood at the current lesson's first entry. A draft
+     confirmed later — the learner confirms, in the current lesson, a
+     draft whose call lies in a lesson given as a line or not at all —
+     changes no settled turn: the turn of its confirmation, in the
+     current lesson, gives the draft's text with it, as the confirmation
+     of a finish proposed in an older lesson gives the proposal's words
+     (entry 34). Found by the review of this entry: as entry 33 gives the
+     context, such a confirmation brings the draft into the settled turns
+     in the middle of a lesson, and they are written to the cache again;
+  4. **the course's memory**, as the journal held it at the current
+     lesson's first entry;
+  5. the lessons given as lines: the ten before the previous one, each
+     as entry 33's line of an older lesson, with the tutor's summary of it
+     in the line, and after it the learner's messages and answers in it.
+     Before them a text of gradus's says how many lessons before them are
+     not given and that the search finds them;
+  6. the previous lesson, the one before the current lesson, shortened as
+     entry 33 shortens a lesson: its raw evidence left out, the tutor's
+     words and the other calls whole.
+
+  Then, as before: the current lesson, whole; last, the route as it
+  stands, the open lesson, the finish, the kit and today's date. The
+  boundary of the settled turns stays the current lesson's first entry.
+  The opening stands before the memory because it never changes, and a
+  cache that matches the head of a text, as OpenAI's does, keeps more of
+  it so; for Claude Code the settled part is one block, whatever its
+  order.
+- **A lesson older than the eleven before the current one is not given**:
+  neither its line nor the learner's words in it. The route, with the
+  last verdict on each node and its date, the memory and the summaries
+  say what was learnt; the search finds the rest.
+- **The course's memory** is the tutor's notes on the course, written by
+  a tool of its own, `remember`: a key the model chooses and a text; a
+  key set again takes the new text, an empty text removes the key. What
+  the notes hold — who the learner is, what they asked for, the mistakes
+  that stay, what was promised — and how they are keyed is the model's
+  (entry 3). Each note is a call of the tool in the journal; the memory
+  as it stands is a projection of the journal, as the route is, and no
+  entry of a new type is written; the journal is only appended to. The
+  tool is given from the opening on, the chat's tools beside it.
+- **Its bound is 8,000 characters**, of all the notes' keys and texts
+  together. A note that would pass it is refused, and the refusal says
+  how many characters the memory holds, the bound, and the size of each
+  note. The result of a note set says, as facts: how many characters of
+  the 8,000 the memory holds, in how many notes, when it was changed
+  before this, and that from the next lesson's opening on the memory is
+  given at the head of the context with this change. The tool's
+  description states what the memory is and where it is given, not what
+  to keep in it.
+- **Where the memory stands, and when a change reaches it.** The memory
+  is given among the settled turns, as it stood at the current lesson's
+  first entry, one note a line, as JSON, with its key, its text and the
+  time it was set; once a lesson opened — before the first lesson the
+  whole conversation is the current one, and its calls of `remember`
+  are in it. A note set in the middle of a lesson is seen at once: its
+  call, with its input and its result, is one of the current lesson's
+  turns, which every call writes to the cache anyway. The memory among
+  the settled turns takes it in when the next lesson opens, when the
+  settled turns change and are written to the cache in any case. So a
+  change of the memory costs no write of the settled turns: on the
+  owner's course such a write is about 100 thousand tokens. A note set
+  in the same call before the `start_lesson` that opens the next lesson
+  is in the memory of that lesson; one set after it, in its turns.
+- **The summary of a lesson** is a field of `start_lesson`, `previous`:
+  the tutor's summary of the lesson the new one follows, 2,000
+  characters at most, by the schema. It is written when that lesson
+  stops being the current one, while the context still gives it whole,
+  however it closed — right, skipped, replaced by this one, closed by a
+  change of the route —, and it takes no call of the 8 of entry 27. The
+  projection of the lessons gives it to the lesson it summarises, and
+  that lesson's line holds it, `summary`. A lesson with none — the model
+  wrote none, or the course began before this entry — has its line of
+  gradus's alone, as entry 33 gives it. The last lesson of a course needs
+  none: it is the current one. In the previous lesson, given shortened,
+  the `previous` of its own `start_lesson` is left out, a mark of
+  gradus's in its place: the line of the lesson it summarises holds it.
+- **The search of the journal** is a tool that only reads,
+  `search_journal`, given with `remember`, on the whole journal, in one
+  of three ways:
+  - by a text: a substring, its case ignored, in the learner's words,
+    the tutor's words and the inputs of the calls of tools; up to 20
+    matches, the newest first, each with its lesson, its entry, its
+    time, who wrote it and 150 characters on each side; 6,000 characters
+    at most, and how many matches more there are;
+  - by a node: the lessons of the node, the newest first, up to 20, each
+    as its line with its summary;
+  - a lesson whole: as a shortened lesson gives it — its raw evidence
+    left out, the tutor's words, the learner's and the calls whole —, in
+    pages of 20,000 characters, `page` naming one.
+
+  Its result is given whole in the current lesson; in the previous one,
+  shortened, a mark of gradus's takes its place, as it does for
+  `read_file`. The output of an old run and the text of an old file are
+  raw evidence, which the search does not give: the workspace holds the
+  files, and the old outputs stay where entry 33, "Not decided here",
+  leaves them.
+- **The learner's words** — their messages and answers to the widgets —
+  are given in the current lesson, in the previous one and in the ten
+  given as lines, in their order. Older ones are not given; the search
+  finds them, and a wish said once and for good the tutor keeps in the
+  memory. This replaces entry 33's "The learner's words are given whole
+  in every lesson".
+- **A course begun before this entry** has no memory and no summary.
+  Its first call after the update gets the layers above: its lines with
+  no `summary`, and in the place of the memory a text of gradus's that
+  says, as a fact, that the memory holds no note and that the search
+  finds the learner's words of the lessons not given. Its lessons past
+  the eleven are not given, as any course's are.
+- **The bound** holds what is given whatever the course's length: the
+  context of a call, but for the current lesson and the route — the
+  current lesson grows with itself, not with the course, and the route is
+  left open below —, is 100,000 characters at most, the learner's words
+  counted in it now that their lessons are bounded. Held by a test of
+  `internal/tutor` on a synthetic course of lessons the size of entry
+  33's probe, its memory full, each lesson summarised to the full 2,000,
+  the learner's messages of a usual size, the route of 30 nodes: the
+  course of 12 lessons, of 100 and of 1,000 is each within the bound, and
+  that of 1,000 is given in at most 2,000 characters more than that of
+  12 — the ids of the lessons are longer. The exact number is set when it
+  is built, as entry 33's was. By estimate, not measured: on the owner's
+  course, its heaviest lesson the previous one, about 125 thousand — the
+  system prompt and the tools 15, the opening 10, the memory 8, ten lines
+  with their summaries and the learner's words 37, the previous lesson up
+  to 55 —, the same at the 12th lesson and at the 1,000th.
+
+**Why.**
+
+- The memory by its own tool and the summary in `start_lesson`: a wish
+  of the learner, or a mistake that stays, is said in the middle of a
+  lesson, so the memory takes a call when it is said; the summary has
+  one moment, when its lesson stops being the current one, and
+  `start_lesson` is that moment, whatever closed the lesson.
+- Notes by keys rather than one text: a change of the memory is the
+  note changed, not up to 8,000 characters written again by the model at
+  each change, slowly and paid as output; the keys are the model's own.
+- The memory at the head of the settled turns, as of the lesson's
+  opening: the head is read from the cache by every call of the lesson,
+  and changes only when another lesson opens. Rebuilt on each call it
+  would change the settled turns with each note, and Claude Code, which
+  keeps only its system prompt from one call to the next (entry 33), would
+  write them all again.
+- One lesson shortened, not three: the next lesson builds on the one
+  before, whose explanations stay at hand; past it, the tutor's own
+  summary says what it taught, at 2,000 characters against 15 to 45
+  thousand of its words.
+- Ten lines with summaries, then none: what was learnt long ago the
+  route says, with its verdicts and their dates (entry 11); a line for
+  every lesson is the growth this entry removes.
+- The learner's words in the window and the memory: they are «со слов»
+  (entry 29), and a wish said once holds for the course; the memory keeps
+  it, and the search finds what the memory did not.
+- The search by text, by node and by lesson: the three ways the tutor
+  looks back — a word the learner said, what was done on a topic, a
+  lesson as it went —, in the journal gradus already reads, with no new
+  dependency.
+
+**Rejected.**
+
+- **The whole journal in the context**: entry 33, "Measured".
+- **The learner's words whole in every lesson**, as entry 33 gave them:
+  they grow with the course, without a bound.
+- **The memory rebuilt into the settled turns on every call**: each note
+  set in the middle of a lesson would write the settled turns to the
+  cache again, about 100 thousand tokens on the owner's 4th lesson.
+- **The memory in the tail, after the current lesson**: always up to
+  date, but written to the cache by every call, about 2.7 thousand
+  tokens at its bound, and a change is seen at once in the lesson's turns
+  anyway.
+- **The memory as one text, written whole by each change**: up to 8,000
+  characters of the model's output for one note.
+- **The summary as a field of `give_verdict`**: a lesson skipped,
+  replaced or closed by a change of the route has none (entry 33).
+- **The summary by a tool of its own**: one more call of the 8 of entry
+  27, at a moment the model may pass over.
+- **The summaries as notes of the memory**: they would share its bound,
+  and stand at its head rather than at their lessons.
+- **Three lessons shortened, as entry 33 gave them, or none**: three are
+  60 to 150 thousand characters of the tutor's words; none leaves the
+  next lesson with only a summary of the one it builds on.
+- **A call of the model of its own to compress the course**: a new
+  trigger of a call (entry 7).
+- **A vector database for the search**: a new dependency, for a journal
+  a substring search reads.
+
+**Not decided here.**
+
+- **The route of a long course** is given whole, as entry 32 gives it: a
+  node is 150 to 250 characters, and a route of hundreds of nodes is up to
+  100 thousand. It grows with the graph the model builds, not with the
+  count of lessons, so the bound leaves it out. Return when a course's
+  route passes about 30,000 characters: nodes long mastered could be
+  given shorter (`docs/DESIGN.md`, "Open questions").
+- **The growth within one lesson**: each «Проверить» of the current
+  lesson is given with its snapshot whole; the owner's 3rd lesson held
+  104 thousand characters of snapshots, its 4th, the current one of the
+  call the cache between calls measured, 55 thousand. It does not grow
+  with the course (`docs/DESIGN.md`, "Open questions").
+
+**Decided since by the agent on the owner's behalf, on 2026-12-20, when it
+was built; awaits the owner's reading:**
+
+- **The bound, measured** by the test the entry names, its lessons' paths
+  about 90 characters long: the context but the current lesson and the
+  route — the system prompt, the tools and the settled turns — is 81.0
+  thousand characters at 12 lessons, 78.5 thousand at 100 and 80.1
+  thousand at 1,000, while the journal of 1,000 lessons holds 67 million
+  bytes. The bound stays 100,000 and the growth 2,000: the lessons the
+  test closes otherwise — skipped, replaced, closed by the route — weigh
+  more than the longer ids, and the course of 1,000 is given in 0.9
+  thousand less than that of 12.
+- **`remember`**: a key of 100 characters at most, not blank; a text of
+  8,000 at most, which may be empty. An empty text for a key the memory
+  does not hold is refused, as a note past the bound is, and the refusal
+  says what the memory holds. The notes are in the order they were set, a
+  key set again last, each with the time of its result's entry.
+- **The memory and the goal of the settled turns** are read from the
+  entries before the current lesson's first entry — the memory from the
+  calls of `remember` before it, wherever their results lie, since an
+  engine may write the results of one message's calls after them all —:
+  a draft of the goal in a lesson given as a line is given there when
+  that part of the journal holds its confirmation. The goal after the opening is given when the
+  confirmation of the goal confirmed last then lies in a lesson not given:
+  its draft with its result, unless the opening holds it, then the
+  confirmation. Any confirmation the context gives of a draft whose call
+  it does not give — in the current lesson, or in a lesson given as a line
+  of a draft in a lesson not given — gives the draft's input with it, as
+  the confirmation of a finish gives the proposal's words.
+- **The text before the lines** that counts the lessons not given opens
+  the first line's legend, the same turn. An entry of a lesson not given
+  is read all the same: one gradus cannot read fails the call, as it does
+  wherever it lies.
+- **The search**: one of `text`, `node` and `lesson` a call, `page` only
+  with `lesson`, the schema's own; JSON Schema's `integer` with
+  `minimum` is now among the keywords gradus reads, for `page`. By a text,
+  one match an entry, its first place, each a line of JSON; the learner's
+  answers are read in the words of their widget, the inputs of the calls
+  without the content of `write_file` and the `html` of `show_page`, and
+  the search's own calls are not read. By a node, the lessons' lines as
+  the context gives them, the current lesson's among them. A lesson, one
+  turn a line of JSON, a page ending between two turns, a turn longer than
+  a page cut at its end with a mark of gradus's.
+- **Where the search lives**: in `internal/tutor`, beside the context, since
+  it tells a lesson and its line as the context does; `internal/toolset`
+  takes the tools a caller adds and gives them after `remember`, in gradus
+  and in `gradus mcp` alike.
+- **The probe**, on Claude Code with gradus's flags, a course of seven
+  lessons on Go through gradus's HTTP API, a wish of the learner or a
+  mistake in most of them. The tutor kept the wishes by `remember` when
+  they were said — examples on bank accounts, steps of two or three lines
+  — and followed them in the lessons after; it kept a mistake made twice,
+  `wg.Add` inside the goroutine, once it found the first by
+  `search_journal`, a lesson whole, and wrote in the sixth lesson's steps
+  to call `wg.Add` before `go` and run `go vet`. Asked in the seventh what
+  it remembered, it named both wishes, that mistake, and the self-deadlock
+  on a `Mutex` of the second lesson, given then as a line with its
+  summary. It wrote `previous` from the third lesson on, not when it
+  opened the second. The settled turns were 6.6 to 19.3 thousand
+  characters, the system prompt 12.5 and the tools 13.6 thousand, against
+  274 KB of conversation on the owner's 4th lesson before.
+
+## 44. A kit may widen its container's boundary by namespaces of its own, and every course's container has a limit of processes and memory — Accepted
+
+Decided by the owner on 2026-12-21, when this entry was planned, from the
+measure below: a kit widens its boundary by user namespaces inside its
+container, not by capabilities; every course's container, of any kit, has
+a limit of 4,096 processes and of three quarters of the memory Docker has,
+with no swap; and a kit whose boundary is wider is said so in gradus's own
+words, on its page and on the card of its build. The owner allowed a wider
+boundary for the course on networks on 2026-12-20. The rest is the
+agent's, by measure. It amends entries 35 and 41: the boundary of the
+course's container is no longer the same for every kit, and it has limits
+of processes and memory it did not have. It decides the row of the debt on
+the container's limits (D34 of the plan); the code is a task of its own.
+Amended on 2026-12-21, in the task of ThreadSanitizer: `aslr`, a name
+more, by which a process turns off the randomization of its own addresses
+(below, "Decided in the task of ThreadSanitizer"). Amended on 2026-12-21,
+in the task of the hardware's counters: `perf`, a name more, by which a
+process counts the events of the hardware of the container's own
+processes (below, "Decided in the task of the hardware's counters").
+
+**Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
+Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
+Linux 7.2.15, x86-64, 20 threads of CPU and 95 GB of memory, Yama's
+`ptrace_scope` 1, `perf_event_paranoid` 2. The image was the Linux kit's,
+with tcpdump 4.99.5, iproute2 6.15.0, iputils 20240905, nftables and
+stress-ng 0.19.02 added from its snapshot of Debian, started with the
+course's container's flags — `--network none`, `--user 1000:1000`,
+`--cap-drop ALL`, `no-new-privileges`, a read-only root —, and one change
+at a time, each probe run as the learner's uid by `docker exec`:
+
+- **As today**: `ping 127.0.0.1` works, by the ICMP sockets Docker's
+  `ping_group_range` gives any uid; a raw or a packet socket, `tcpdump`,
+  `ip link add` of a veth or a bridge, `ip addr add`, `tc qdisc` and `nft`
+  are refused; `ip netns add` meets the read-only root; `unshare`, with a
+  user namespace or not, is refused by Docker's seccomp.
+- **`--cap-add NET_RAW --cap-add NET_ADMIN`**: the two are in the bounding
+  set alone, `CapBnd` `0x3000`, `CapEff` and `CapAmb` 0: a process of the
+  learner's uid has neither, and Docker sets no ambient capability.
+  Everything refused as today. `SYS_PTRACE` and `PERFMON` the same.
+- **The same with file capabilities and no `no-new-privileges`**: `tcpdump`
+  and `tc`, given `setcap` in the image, work; `ip`, given it too, does
+  not, since iproute2 drops its capabilities when its user is not root; a
+  program of the learner's has none. With `no-new-privileges` kept, file
+  capabilities are ignored.
+- **Root by `docker exec --user 0`, with the two capabilities**: veth,
+  bridges, addresses and `tc netem` on the container's own interfaces
+  work; one network namespace, so one host.
+- **A profile of seccomp that allows `unshare`, `setns` and `clone` with
+  the flags of namespaces**, no capability, `no-new-privileges` kept:
+  `unshare -Urn` makes a user namespace and a network namespace, in which
+  the learner's uid is root of that network alone: `ip link set lo up`,
+  veth, a bridge, addresses, `tc netem` — a delay of 30 ms each way made a
+  ping of 60 ms —, `tcpdump -Z root`, raw and packet sockets, `nft add
+  table`, and a TUN made by `ip tuntap` once the container has
+  `/dev/net/tun`. Several hosts in one container: a network namespace more
+  by `unshare -n` inside the first, a veth between them moved by `ip link
+  set … netns`, each side reached by `nsenter -n`; a ping crosses it. A
+  file written inside is root's there and the learner's uid outside. The
+  container's own loopback, its root and the machine's network are as
+  they were. `clone3` left as Docker's profile has it, refused, glibc and
+  `unshare` work. With `mount` and the new mount API allowed too, a tmpfs
+  mounts, but `ip netns exec` mounts a sysfs, which Docker's masked paths
+  forbid to a user namespace, and `unshare --mount-proc` a proc, for the
+  same reason.
+- **`--cap-add SYS_ADMIN`**, with the learner's uid: not effective, but
+  Docker's seccomp, which gates by the capabilities given, then opens every
+  call it keeps for `CAP_SYS_ADMIN` — `unshare -Urn` works, and `mount`,
+  `bpf` and the rest of that list pass the filter too.
+- **`perf_event_open`**, for the kit of the hardware's concurrency: a
+  profile that allows it, no capability, opens a software clock and the
+  hardware counter of cycles of the process itself, at
+  `perf_event_paranoid` 2; Docker's own profile refuses it.
+- **`strace -p`** of a process the tracer did not start stays refused in
+  each case: Yama allows it to a capability, never effective for the
+  learner's uid.
+
+And the limits, each kit's image with gradus's flags, its example run as
+the learner's uid, the peaks read from the container's cgroup — tasks,
+which count threads, and memory, anonymous apart from the cache of files:
+
+- after the start: 29 tasks and 62 MiB for a kit of code-server alone;
+  the SQL kit 38 and 134 MiB with its server; the LLM kit 98 tasks and
+  1.25 GiB anonymous, its two models served; the Rattle kit 30 tasks and
+  9 GiB, of which 56 MiB anonymous and the rest the cache of its files;
+- after the example: Rattle 564 tasks — Bazel's server, which stays —,
+  0.9 GiB anonymous and 12 GiB of cache; Go 200 tasks for `go test -race`;
+  LLM 123 and 1.3 GiB; Lean 66 tasks and 2 GiB, the cache of Mathlib's
+  files almost all of it; the others under 70 tasks and 0.2 GiB;
+- with `--pids-limit 4096 --memory 6g --memory-swap 6g`, three quarters
+  of a machine of 8 GB, the examples of Rattle, Lean, LLM and Go pass:
+  Rattle in 16 seconds, not 12, as the kernel takes back the cache;
+- a fork bomb of bash, `b(){ b|b& }; b`, in the Linux kit's container
+  with 4,096 processes: it reached the limit and died out by itself in
+  15 seconds, the forks refused, 60 MiB, code-server alive; one that
+  forks for ever, `perl -e 'fork while 1'`, held 4,096 processes,
+  1.1 GiB and 17.6 of the 20 threads of CPU until the container was
+  removed, in a quarter of a second; meanwhile a command of `docker
+  exec` that forks failed, and the machine answered;
+- a program that takes 3 GiB in a container of 2 GiB, with no swap: the
+  kernel killed it inside the container, 25 times as stress-ng started it
+  again, and code-server and the container lived on. With `--memory` and
+  no `--memory-swap`, Docker gives the container as much swap again.
+
+**Decision.**
+
+- **A kit names what widens its boundary**, `widen` of `container` in its
+  `kit.yaml`, a list of names gradus knows, each at most once; a name
+  gradus does not know, or `tun` without `namespaces`, fails the kit, as
+  any fault of its folder does. A kit with no `widen` has the boundary of
+  entries 35 and 41. The names, today:
+  - `namespaces` — gradus starts the container with a profile of seccomp
+    of its own: Docker's default profile, from Docker's repository of
+    profiles at a commit gradus pins, with one rule more, which allows
+    `unshare`, `setns` and `clone` whatever their flags. `clone3`,
+    `mount` and the rest of what Docker keeps for `CAP_SYS_ADMIN` stay
+    refused. No capability, `no-new-privileges`, the learner's uid, no
+    network and a read-only root stay. The learner's processes and the
+    model's commands may make user namespaces and, in them, networks of
+    their own, in which they are root of that network alone: interfaces,
+    bridges, `tc`, capture of traffic, raw sockets, a firewall, several
+    hosts. How a kit's lesson makes them — `unshare`, `nsenter`, a script
+    of its own — is the kit's.
+  - `tun` — gradus passes the container `/dev/net/tun`, by `--device`,
+    so that a TUN or a TAP may be made in a network of the learner's own.
+  - `aslr` — gradus's profile of seccomp allows `personality` with
+    `ADDR_NO_RANDOMIZE`, so that a process turns off the randomization of
+    its own addresses (below, "Decided in the task of ThreadSanitizer").
+  - `perf` — gradus's profile of seccomp allows `perf_event_open` for a
+    process the container shows, and refuses it by `EACCES` for every
+    process of a CPU or of a cgroup, so that a process counts the events
+    of the hardware of the container's own processes (below, "Decided in
+    the task of the hardware's counters").
+- **The profile is gradus's file**, embedded in the binary beside the
+  container's code, never the kit's: the boundary stays gradus's, and
+  none of it is in the image (entry 41). A test holds the file to Docker's
+  default profile at the commit pinned, plus the one rule.
+- **The network outside stays none**: `--network none` for every kit,
+  `namespaces` too. The networks a kit makes are inside its container; a
+  way out of the machine from a lesson would break the rule of AGENTS.md
+  that nothing leaves the machine but the call to the model, and is the
+  owner's to decide, not this entry's.
+- **Every course's container has limits**, of every kit, `widen` or not:
+  - `--pids-limit 4096`: seven times the Rattle kit's peak on 20 threads
+    of CPU, which by the same share holds Bazel to about 140 threads; a
+    fork bomb stays inside, at about 1.1 GiB.
+  - `--memory` of three quarters of the memory `docker info` gives — the
+    machine's on Linux, that of Docker Desktop's virtual machine on macOS
+    and Windows —, and `--memory-swap` of the same, so that the container
+    has no swap: a program that takes too much is killed inside it,
+    without driving the machine into swap. The cache of files counts and
+    is taken back under the limit, as Rattle's was. The tmpfs of `/tmp`
+    and of the kit count too, and are within it.
+  - No limit of CPU: Bazel, cargo and `go test` take every core. A bomb
+    that forks for ever holds the cores until the container stops: the
+    learner closes the lesson's page, and gradus stops the container once
+    no page of the course has been open for its grace (entry 35); the
+    next opening starts it anew.
+  - The learner's uid can still end its own IDE, `kill -9 -1`, which no
+    limit stops: the container falls, and the lesson starts it again on
+    the learner's action, as any fallen container.
+- **The learner sees a wider boundary in gradus's words**: for a kit with
+  `widen`, the kit's page, in «Среда», under gradus's sentence on the
+  image, and the card of the build of its image, by gradus's words on the
+  boundary, say for each name what it opens, in each language of the
+  interface — `namespaces` «Внутри контейнера можно создавать свои сети:
+  интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра.
+  Сети наружу у контейнера по-прежнему нет.», `tun` «Внутри своих сетей
+  можно создавать устройства TUN и TAP.», `aslr` «Программа внутри
+  контейнера может отключить у себя случайное размещение адресов в памяти,
+  ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.»,
+  `perf` «Программа внутри контейнера может считать аппаратные события
+  процессов контейнера — такты, инструкции, промахи кэша, — как это
+  делает perf. Счётчики всей машины и программ вне контейнера ей
+  по-прежнему недоступны.».
+  The kit says more of it in its own description and prompt, as it says
+  the rest of its image. The board `Kit.dc.html` draws the Go kit, which
+  widens nothing, and does not change.
+
+**Why.**
+
+- **A network of the learner's own, not the container's**: what a course
+  on networks needs — several hosts, links with delays and losses, a
+  capture, a firewall — is root of a network, and a user namespace gives
+  it with no capability of the machine: the capabilities there act only
+  on what that namespace owns. The container's loopback, where the IDE and
+  the relay live, cannot be changed, and with no network there is no
+  route out of what the learner builds.
+- **No capability is effective for the learner's uid**, measured: the two
+  ways that make one so — root in the container, or file capabilities
+  with `no-new-privileges` dropped — give either root's files in the
+  course's `workspace/`, or a boundary that rests on the image, whose
+  set-uid and capabilities of files would come alive (entry 41: gradus
+  requires nothing of the image).
+- **A short list gradus knows**, not flags of Docker in `kit.yaml`: each
+  name is a widening gradus has measured and can say to the learner in
+  words; a kit asks for what it needs, and the strict reading refuses the
+  rest.
+- **Limits for every kit**: a fork bomb, or a program run away, is a
+  mistake of a lesson in any language, not of one kit; each kit's measured
+  need is far under them.
+- **Three quarters of the machine**, not a number: a fixed one is either
+  all of a laptop or a small part of a workstation; a quarter is left to
+  the learner's desktop, browser and gradus.
+
+**The cost.** A user namespace opens to the learner's uid kernel code that
+a process with no capability does not reach: netfilter, the drivers of
+virtual interfaces, `tc`. A number of the local escalations to root of the
+last years ran there, nf_tables' among them. An ordinary user of Debian,
+Fedora or Arch has the same on the machine already; Ubuntu since 23.10
+limits unprivileged user namespaces by AppArmor, and whether Docker's
+AppArmor profile there lets a container make one is not measured, since
+the dev container's Docker runs with no AppArmor. The test with Docker of
+the code's task runs on CI's ubuntu-24.04 and says it; a kit whose
+`namespaces` the machine refuses has the boundary of entry 41 there, and
+its lessons are told by the refusal of `unshare` itself.
+
+**Rejected.**
+
+- **`--cap-add NET_RAW` and `NET_ADMIN` alone**, with the learner's uid:
+  measured, they reach the bounding set only, and Docker sets no ambient
+  capability.
+- **File capabilities on the kit's programs, with `no-new-privileges`
+  dropped for the kit**: the boundary would rest on the image, its set-uid
+  programs coming alive with it; `ip` drops them; a program the learner
+  writes, a ping of their own, gets none.
+- **The IDE and the commands as root of the container, with the two
+  capabilities**: the files of `workspace/` root's on the machine, and one
+  network, so one host.
+- **`--cap-add SYS_ADMIN`** to open `unshare` through Docker's profile:
+  measured, it opens `mount`, `bpf` and the rest of that capability's list
+  too, and names the widest capability for a network.
+- **`--security-opt seccomp=unconfined`**: every call the filter keeps
+  from a container.
+- **`mount` in the profile, for `ip netns`**: `ip netns exec` still fails
+  on sysfs, measured, and mounts open more; `unshare -n` and `nsenter`
+  make the hosts.
+- **Several containers of a course on an internal network of Docker**, as
+  its hosts: a set of containers and a network for each course, the IDE in
+  one of them, for what namespaces do in one.
+- **Flags of Docker named by the kit** in `kit.yaml`: a kit could ask for
+  anything, and gradus could say nothing of it to the learner.
+- **The limits as fields of a kit**: a kit does not know the learner's
+  machine, and each kit's need is far under the limits for all.
+- **A fixed limit of memory**; **Docker's swap**, as much again — the
+  machine slows before the container fails; **no limit of memory**, the
+  limit of processes alone — it holds a fork bomb, not a program that
+  takes memory; **8,192 processes**, or **64 for each CPU** — room no kit
+  measured needs, a bomb twice as large.
+- **A limit of CPU**: the builds of the kits take every core, and a CPU
+  shared with the desktop is the scheduler's.
+- **The kit's own words alone** for a wider boundary: nothing would make a
+  kit say it.
+
+**Not decided here.**
+
+- **A network out of the machine** from a lesson — an internal network of
+  Docker, the internet —: the owner's, since it changes what leaves the
+  machine.
+- **The kit of the hardware's concurrency**, whether it widens its
+  boundary by `perf_event_open`, a name more: a question to the owner,
+  asked in the report of this entry's task. Measured above: a profile that
+  allows it is enough, with no capability, at `perf_event_paranoid` 2; a
+  machine whose setting is higher refuses it to a process with no
+  `CAP_PERFMON`, not measured. Decided by the owner on 2026-12-21, when
+  that kit was planned: a name more, `perf`, in a task of its own before
+  the kit (below, "Decided in the task of the hardware's counters").
+- **What the machine refuses**: on a machine whose AppArmor keeps user
+  namespaces from a container, `namespaces` gives nothing, which the test
+  of the code's task on ubuntu-24.04 measures first.
+
+**Decided in the task of the code**, on 2026-12-21, by the agent, as the
+owner left it:
+
+- **The profile in the binary is Docker's file as it is**,
+  `internal/container/seccomp/default.json`, 18,182 bytes, sha256
+  `3320527d…5406`, from `github.com/moby/profiles` at the commit
+  `8c7b0d245fcc96dcb12ded02e1c2a976933cda90` of 2026-12-14, held to its
+  sum by a test; gradus adds its one rule, `clone`, `setns` and `unshare`
+  with no condition, after Docker's own when a container starts, and a test
+  holds the result to Docker's file plus that rule. Docker's repository is
+  under Apache-2.0, and the binary embeds the file: `NOTICE` gives its
+  license, from a list `embedded` of `licenses.json` — the files of others
+  the binary embeds, neither a Go module nor an npm package —, which
+  `tools/licenses` reads as it reads the rest.
+- **Where the profile is written.** The `docker` program reads the profile
+  of `--security-opt seccomp=` from a file on the learner's machine, at
+  `docker run`, and sends the daemon what it read; the daemon keeps it with
+  the container. gradus writes it, for each start of a container of
+  `namespaces`, into a file of its own in the system's folder of temporary
+  files, the learner's alone, and removes it once `docker run` has
+  returned; a file it could not write is a crash of the start, as any fault
+  before `docker run`. A `docker` confined from that folder — Docker's snap
+  on Ubuntu, whose `/tmp` is its own — does not see it, not tried: the crash
+  says so, as it says a machine of Docker with no `/dev/net/tun` for `tun`.
+  Rejected: a file kept in gradus's folder of courses
+  or in the system's folder of the data of programs — a file on the disk
+  for a moment's use, which a newer gradus would have to find and replace,
+  and which the learner may edit; the profile given on `docker`'s standard
+  input, `/dev/stdin` — a path of Linux and macOS alone, and a hack of the
+  CLI's reading of a file.
+- **Measured**, in the dev container — Docker 29.10.1 in Docker, no
+  AppArmor —, by the test with Docker and a kit of its own,
+  `internal/container/testdata/tunnel`, Debian's slim image with iproute2:
+  with `widen: [namespaces, tun]` the learner's uid makes, by `unshare
+  -Urn`, a network of its own with a veth pair and a TUN, and the
+  container's own network stays the loopback alone; the same image with no
+  `widen` refuses `unshare -Urn`, «Operation not permitted», and has no
+  `/dev/net/tun`. On a machine whose AppArmor keeps user namespaces from a
+  container — `kernel.apparmor_restrict_unprivileged_userns` 1 and the
+  refusal — the test writes so in its log and skips the network of the
+  learner's own; the flags, the profile and the refusal with no `widen` it
+  checks everywhere.
+
+**Decided in the task of ThreadSanitizer**, on 2026-12-21 — by the agent,
+as the task of the plan set it (T125), the owner's to reread: `aslr`, a
+name of the short list more, for the C kit first, and the C++ kit and the
+kit of the hardware's concurrency after it.
+
+- **Measured on 2026-12-21**, in the dev container — the machine's Linux
+  7.2.15, x86-64, `kernel.randomize_va_space` 2 and `vm.mmap_rnd_bits` 32,
+  the most x86-64 allows, read as root of a container; Docker 29.10.1 in
+  Docker, no AppArmor —, in the C kit's container with the course's flags,
+  the learner's uid, one profile of seccomp at a time:
+  - **Why the sanitizers stop.** ThreadSanitizer of GCC 16.2 and of
+    Clang 23.1.8 and Clang's MemorySanitizer check, at a program's start,
+    that the addresses the kernel gave it leave room for their shadow
+    memory; at 32 bits of randomization they often do not, and the
+    sanitizer starts the program again by `personality` with
+    `ADDR_NO_RANDOMIZE` added, PER_LINUX in a container, so 0x40000.
+    Docker's profile allows `personality` with 0, 8, 0x20000, 0x20008 and
+    0xffffffff alone, and refuses it: «encountered an incompatible memory
+    layout but was unable to disable ASLR». Not always: of 200 starts of
+    one program, ThreadSanitizer of GCC started 17, of Clang 29, and
+    MemorySanitizer 114, the layout falling right by chance — a check by
+    ThreadSanitizer with Docker's profile fails at random, not at once.
+    Built with `-no-pie`, 17 and 14 of 50: the libraries are placed at
+    random all the same.
+  - **With one rule more**, `personality` with 0x40000: ThreadSanitizer of
+    both compilers starts every time, reports the data race of two threads
+    of `pthread_create` on one counter, exit code 66, and nothing where
+    atomics of acquire and release order a producer and a consumer;
+    MemorySanitizer reports a read of memory nothing has written; the C
+    kit's example passes under ThreadSanitizer with both compilers, and
+    under MemorySanitizer with Clang, its Unity built by GCC with none.
+    GCC 16 does not warn of `atomic_thread_fence` under ThreadSanitizer,
+    at `-O0`, `-O1` or `-O2` with `-Werror`. The same as
+    `--security-opt seccomp=unconfined`, measured side by side.
+  - **What else the flag gives**: `setarch -R`, the same addresses at each
+    start, `/proc/self/personality` 00040000, kept by a child and through
+    `exec`, and with the four rules below `setarch linux32 -R` and
+    `--uname-2.6 -R`, 00040008, 00060000 and 00060008; gdb's default,
+    which starts the program it debugs so — with Docker's profile it warns,
+    «Error disabling address space randomization», and runs it randomized —,
+    and LLDB's, which CodeLLDB starts — with Docker's profile it does not
+    start the program, «personality set failed» —, both working with the
+    rule, the address of a local the same in two runs.
+    `setarch -X` (READ_IMPLIES_EXEC), `-L` (ADDR_COMPAT_LAYOUT),
+    `-Z` (MMAP_PAGE_ZERO), `-B`, `-3`, `-F`, `-S` and `-RX` stay refused.
+  - **Not of the boundary**: ThreadSanitizer of either compiler does not
+    follow a thread that `thrd_create` of `<threads.h>` starts — neither
+    runtime has an interceptor of it, by `nm` —, and a program of such
+    threads stops under it with a SEGV in the runtime, with no profile of
+    seccomp at all too. A program of `pthread_create` is checked.
+  - **Less randomization of the machine**, `vm.mmap_rnd_bits` 28: not
+    measured. It is a setting of the machine's kernel, one for all its
+    processes, which a container cannot read but as root, nor write, and
+    gradus does not change; ThreadSanitizer's own words, in its runtime,
+    say it is the way it prefers: «reducing ASLR entropy is preferable».
+- **Decision**:
+  - **`aslr`** of `widen`, a name of gradus's short list: the container
+    starts with gradus's profile of seccomp, Docker's with four rules more
+    — `personality` with `ADDR_NO_RANDOMIZE` added to each value Docker's
+    own rules allow but the question 0xffffffff: 0x40000, 0x40008,
+    0x60000 and 0x60008, each equal, as Docker's rules are written. A
+    process turns off the randomization of its own addresses and its
+    children's; no other flag of `personality` is opened. `aslr` needs no
+    other name; with `namespaces`, the profile has the rules of both, in
+    the order of the list.
+  - **The profile is one**: `namespaces`, `aslr` or both start the
+    container with gradus's profile, written and removed as for
+    `namespaces` (above, "Where the profile is written"); a test holds it
+    to Docker's file and the rules of the names given, and the values of
+    Docker's rules of `personality` to those the rules are written for.
+  - **The words** for the learner, on the kit's page and on the card of
+    its build: «Программа внутри контейнера может отключить у себя
+    случайное размещение адресов в памяти, ASLR, — так работают
+    ThreadSanitizer, MemorySanitizer и отладчик gdb.», «A program inside
+    the container can turn off the randomization of its own addresses in
+    memory, ASLR, as ThreadSanitizer, MemorySanitizer and the gdb
+    debugger do.».
+  - **The C kit names it**, `widen: [aslr]`; its example runs its tests
+    under ThreadSanitizer too, with both compilers, so that the kit's check
+    in CI shows the widening at work; its gdb and CodeLLDB start a program
+    as they do by default, with no randomization, the settings that turned
+    it on again removed (entry 41, "Decided in the task of the C kit").
+- **Why**:
+  - **The flag widens nothing but the process's own layout**: it is a bit
+    of the process, kept by its children, which opens no call of the
+    kernel the container did not have — `personality` is open already, for
+    other values. The kernel drops it at the `exec` of a set-uid program,
+    and `no-new-privileges` makes none such anyway; it reaches no other
+    process, and the kernel's own randomization stays.
+  - **What it costs**: a program of the container that runs with it has
+    its addresses known in advance, so a fault of its memory is easier to
+    turn into a run of code of the attacker's; but what reaches a program
+    of the course's container is the learner's and the model's, with no
+    network, and the program is the learner's own.
+  - **A name of the short list**, not the profile of every container: a
+    kit asks for what its tools need, as `namespaces` (above, "A short
+    list gradus knows"), and a kit that names nothing keeps the boundary
+    of entries 35 and 41.
+- **Rejected**:
+  - **`personality` with no condition**: it opens READ_IMPLIES_EXEC,
+    which makes every readable page executable, MMAP_PAGE_ZERO and the
+    domains of other systems, which Docker keeps from a container.
+  - **0x40000 alone**: a process of PER_LINUX32 or UNAME26, which Docker
+    allows, could not turn the randomization off; the four values are
+    Docker's own with the flag added.
+  - **Less randomization of the machine**: the learner's machine whole,
+    every program on it, for the tools of a course; and gradus does not
+    change the machine's kernel.
+  - **`--security-opt seccomp=unconfined`** for a kit of the sanitizers:
+    every call the filter keeps from a container, for one flag.
+  - **Valgrind's Helgrind and DRD in place of ThreadSanitizer**: measured
+    in the C kit's task, they report races that are none where atomics of
+    acquire and release order the threads.
+  - **A shim that turns `thrd_create` into `pthread_create`** for
+    ThreadSanitizer: a library of the kit's that a lesson would link and
+    the learner would not see; a lesson checked by it makes its threads by
+    `pthread_create`, as the kit's prompt says.
+
+**Decided in the task of the hardware's counters**, on 2026-12-21 — by
+the agent, as the task of the plan set it, the owner's to reread:
+`perf`, a name of the short list more, for the kit of the hardware's
+concurrency first, as the owner decided when that kit was planned
+(above, "Not decided here").
+
+- **Measured on 2026-12-21**, in the dev container — the machine's Linux
+  7.2.15, x86-64, an AMD Ryzen AI 9 365 of Zen 5 with 20 threads,
+  `kernel.perf_event_paranoid` 2, Yama's `ptrace_scope` 1; Docker 29.10.1
+  in Docker, no AppArmor —, in the C++ kit's container with the course's
+  flags, the learner's uid, `perf` 7.3.4 of Debian's trixie-backports
+  added to its image for the measure, a probe of its own in C that calls
+  `perf_event_open` for each case, and one profile of seccomp at a time:
+  - **Docker's profile** refuses the call whatever it asks, by `EPERM`,
+    the software events too: Docker keeps it for `CAP_PERFMON` and
+    `CAP_SYS_ADMIN`.
+  - **One rule more, `perf_event_open` with no condition**, no
+    capability: the kernel opens, by its own setting of 2, events of the
+    user's mode of the caller and its children and of another process of
+    the container of the learner's uid, pid 1 among them — the software
+    clock; cycles, instructions and misses of the cache; samples with the
+    user's callchains, the branch stack of the user's mode, a breakpoint
+    of the hardware on a variable of its own. `perf stat`, `perf stat
+    -r`, `perf record -g --user-callchains` and `--call-graph dwarf
+    --user-callchains` and `perf report` work; two threads that add to
+    two counters of one line of the cache took 11.6 to 12.2 billion
+    cycles and 45 to 52 million misses, as in the measure of the kit's
+    planning. The kernel refuses, by `EACCES`, the events of the kernel's
+    mode, every event of a CPU — `perf stat -a`, `-C`, `perf top` —, of a
+    cgroup, a tracepoint of any id from 1 to 2,999, a kprobe and an
+    uprobe. The PMUs of AMD's IBS, of RAPL, of the MSRs and of the IOMMU
+    refuse an event of a task, `EINVAL`: `perf c2c` and `perf mem` ask
+    for IBS, «in per-thread mode, enable system wide with '-a'». `perf
+    trace`, `perf probe` and the tracepoints by name find no tracefs,
+    which the container does not mount. With no `--user-callchains`, `perf record -g` asks for the
+    kernel's callchains, which the kernel refuses at 2.
+  - **What the kernel's setting decides**, by its documentation, measured
+    at 2 alone: the kernel checks a process of another's by the access of ptrace's
+    reading, which Yama's `ptrace_scope` 1 does not narrow, so a process
+    of the learner's uid samples another of the container, code-server
+    too — its registers and, by `PERF_SAMPLE_STACK_USER`, a copy of its
+    stack, more than `/proc/<pid>/mem`, which Yama keeps, gives; the copy
+    not measured —; the
+    container's namespace of pids shows no process of the machine. At 1
+    and under, which a learner who profiles sets on the machine, the
+    events of the kernel's mode of the container's processes open; at 0
+    and under, the events of a CPU, every process of the machine on it,
+    outside the container too, and the energy RAPL counts. At 3 and
+    above the kernel of Linux reads as at 2; Debian's kernels, and those
+    built after them, carry a patch by which 3 refuses every event to a
+    process with no `CAP_PERFMON` — not measured here: the test with
+    Docker writes in its log what CI's ubuntu-24.04 says. Docker Desktop
+    runs the container in a virtual machine, whose kernel and counters
+    are its own: not measured; `perf` says of a counter the machine has
+    not `<not supported>`, and the software events stay.
+  - **The skid of a sample**: of about 10,000 samples of `cycles:u` that
+    `perf record` takes of the two threads, 6 to 19 carry an address of
+    the kernel's entry, `0xffffffffbba00b90` and its neighbours — the
+    counter's interrupt lands past the return to the user's mode. It is
+    the kernel's at that setting, for any process of the machine; it
+    tells the base of the kernel's randomization of its own addresses,
+    which a measure of time tells a process of no privilege too.
+  - **Conditions**: `perf record` opens the events of its task on each
+    CPU, `pid` the task and `cpu` the CPU — with a rule that allows
+    `cpu` -1 alone, `perf stat` counts and `perf record` fails, «Failure
+    to open any events for recording». A rule that allows `pid` not
+    under 0 with no `PERF_FLAG_PID_CGROUP` opens all the above, and
+    refuses every event of a CPU or of a cgroup before the kernel sees
+    it, whatever its setting. Refused by Docker's `EPERM`, `perf top`,
+    `perf c2c` and `perf mem` say «perf_event_open(...,
+    PERF_FLAG_FD_CLOEXEC) failed with unexpected error 1»: perf probes
+    the flag on a CPU and falls back to its own task on `EACCES` alone.
+    Refused by `EACCES`, every command of `perf` above said what it says
+    with no condition, at 2. `pid` is an `int`: the rule masks the sign
+    bit of its low 32 bits, and -1 is refused whether the caller passes
+    it as a `long` or as an `int`; of `flags`, an `unsigned long`, it
+    reads the bit of `PERF_FLAG_PID_CGROUP` alone.
+- **Decision**:
+  - **`perf`** of `widen`, a name of gradus's short list: the container
+    starts with gradus's profile of seccomp, Docker's with three rules
+    more — `perf_event_open` allowed when its `pid`, masked to 32 bits,
+    is not under 0 and its `flags` have no `PERF_FLAG_PID_CGROUP`; and
+    refused by `ERRNO` `EACCES`, the kernel's own answer, when its `pid`
+    is under 0 or its `flags` have `PERF_FLAG_PID_CGROUP`. No capability.
+    What a process may count of the processes it is allowed to stays the
+    kernel's, by `perf_event_paranoid`, which gradus does not change.
+    `perf` needs no other name; with others, the profile has the rules of
+    each, in the order of the list.
+  - **The words** for the learner, on the kit's page and on the card of
+    its build: «Программа внутри контейнера может считать аппаратные
+    события процессов контейнера — такты, инструкции, промахи кэша, —
+    как это делает perf. Счётчики всей машины и программ вне контейнера
+    ей по-прежнему недоступны.», «A program inside the container can
+    count the hardware events of the processes of the container —
+    cycles, instructions, cache misses — as perf does. The counters of
+    the whole machine and of the programs outside the container stay out
+    of its reach.».
+  - **No kit names it yet**: the kit of the hardware's concurrency does,
+    `widen: [aslr, perf]`, in its own task. The kit of the tests of the
+    container, `internal/container/testdata/tunnel`, names every name,
+    and the test with Docker counts by a program of Perl, which Debian's
+    base has, with no `perf` in the image.
+- **Why**:
+  - **The events of a task stay in the container**: the pid a call names
+    is of the container's namespace, and the kernel checks the caller's
+    access to it; an event of a CPU or of a cgroup is the one that counts
+    processes the container does not show, and the rules close it on any
+    machine, not only on one of `perf_event_paranoid` 1 or 2.
+  - **`EACCES`, not Docker's `EPERM`**: perf reads `EACCES` as the
+    machine's setting and falls back, measured, and a refusal by gradus
+    reads as the kernel's at 2.
+  - **What it costs**: the code of `perf_event_open` in the kernel is
+    reached from the container, as it is by any process of the learner's
+    on the machine; local escalations to root have run there, 2013's in
+    `perf_swevent_init` among them, and Docker keeps the call from a
+    container of untrusted code for that. What runs in the course's
+    container is the learner's and the model's, with no network. A
+    process's own counters are a finer clock than `rdtsc`, which it has
+    already. A process of the container reads the samples of another of
+    the container, code-server's too, which holds nothing of the
+    machine's or of gradus's.
+  - **A name of the short list**, as `namespaces` and `aslr`: a kit asks
+    for what its course needs, and a kit that names nothing keeps the
+    boundary of entries 35 and 41.
+- **Rejected**:
+  - **`--cap-add PERFMON`**: measured in this entry, the capability
+    reaches the bounding set alone for the learner's uid; were it
+    effective, it would open every event of the machine, of a CPU and of
+    the kernel, past `perf_event_paranoid`.
+  - **`--security-opt seccomp=unconfined`**: every call the filter keeps
+    from a container, for one.
+  - **A lower `perf_event_paranoid` of the machine**: the learner's
+    machine whole, every program on it, for the tools of a course; and
+    gradus does not change the machine's kernel.
+  - **The rule with no condition**: the same at 2, measured, but on a
+    machine of 0 and under the container would count every process of
+    the machine on a CPU, and the energy of RAPL.
+  - **A condition on `cpu`**: it stops `perf record`, measured.
+  - **`EPERM` for the events refused**: measured, perf takes it for a
+    fault and does not fall back.

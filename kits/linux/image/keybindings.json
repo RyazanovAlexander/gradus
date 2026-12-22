@@ -1,0 +1,28 @@
+[
+  {
+    "key": "ctrl+enter",
+    "command": "runCommands",
+    "args": {
+      "commands": [
+        "workbench.action.files.save",
+        "workbench.action.terminal.focus",
+        { "command": "workbench.action.terminal.sendSequence", "args": { "text": "(cd '${fileDirname}' && bash '${fileBasename}')\u000D" } },
+        "workbench.action.focusActiveEditorGroup"
+      ]
+    },
+    "when": "editorTextFocus && resourceExtname == '.sh'"
+  },
+  {
+    "key": "ctrl+enter",
+    "command": "runCommands",
+    "args": {
+      "commands": [
+        "workbench.action.files.save",
+        "workbench.action.terminal.focus",
+        { "command": "workbench.action.terminal.sendSequence", "args": { "text": "(cd '${fileDirname}' && bats '${fileBasename}')\u000D" } },
+        "workbench.action.focusActiveEditorGroup"
+      ]
+    },
+    "when": "editorTextFocus && resourceExtname == '.bats'"
+  }
+]

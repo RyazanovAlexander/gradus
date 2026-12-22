@@ -1,20 +1,23 @@
 // The kits and the page of a kit in Chromium, in the frame of the screens: a tile for each kit,
-// leading to its page; the kit's name, what it is for, its description, its environment drawn as
-// frames and layers, with the state of the image, built or not, and what the tutor may run as a
-// synopsis; and what each page says when the kit is not there or cannot be read. The look is that
+// leading to its page; the kit's name, what it is for, its description, the state of the image,
+// built or not, by the heading of its environment, and the kit's own description of the
+// environment — Markdown drawn, HTML framed and dressed in the theme —, and what the tutor may run as
+// a synopsis; and what each page says when the kit is not there or cannot be read. The look is that
 // of draft/mockup/Kits.dc.html and Kit.dc.html; the comparison by snapshots, tools/screens/, holds
 // the rest of it. The server is the test's own.
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { type IDEState, type Kit, KitNotFound, type KitTile } from './api';
 import { Frame } from './Frame';
 import { texts } from './i18n';
-import { KitPage, type ReadEnvironment, type ReadKit } from './Kit';
+import { type EnvironmentAddress, KitPage, type ReadEnvironment, type ReadKit } from './Kit';
 import { Kits, type ReadKits } from './Kits';
 import css from './kits.css?raw';
 import { inEnglish, noRussianWords } from './languages.setup';
+import { requestAsked } from './paths';
+import { markTheme } from './theme';
 
 const limitWords = texts.ru.kit.limit;
 const englishLimit = texts.en.kit.limit;
@@ -25,6 +28,7 @@ beforeEach(async () => {
 
 afterEach(() => {
     cleanup();
+    markTheme('dark');
 });
 
 const textColour = 'rgb(236, 238, 241)';
@@ -36,18 +40,33 @@ const accentColour = 'rgb(242, 184, 102)';
 const tile: KitTile = {
     id: 'go',
     name: 'Go',
-    purpose: 'Курсы по Go: решения тьютор проверяет запуском, а не на глаз.',
+    purpose: 'Изучать Go: от синтаксиса до горутин, каналов и модели памяти — с тестами и детектором гонок.',
+    categories: [{ id: 'languages', name: 'Языки программирования' }],
 };
 
 const kit: Kit = {
     ...tile,
     description: 'Набор для курсов по языку Go — от основ до конкурентности и модели памяти.',
-    steps: [
-        { name: 'code-server 4.149.1', layer: 'ide' },
-        { name: 'gcc 14.2.0 и libc6-dev 2.41', layer: 'toolchain' },
-        { name: 'Go 1.27.5', layer: 'toolchain' },
-        { name: 'Настройки code-server', layer: 'ide' },
-        { name: 'Пользователь ученика', layer: 'system' },
+    environment: { form: 'html' },
+    examples: [
+        {
+            title: 'Конкурентность в Go',
+            level: 'До продвинутого',
+            request: 'Составь мне курс по конкурентности в Go от азов до продвинутого уровня.',
+            topics: ['горутины', 'каналы', 'гонки', 'контекст'],
+        },
+        {
+            title: 'Go с нуля: свой HTTP-сервис',
+            level: 'С нуля',
+            request: 'Хочу выучить Go с нуля и написать свой HTTP-сервис.',
+            topics: ['синтаксис', 'net/http', 'тесты'],
+        },
+        {
+            title: 'Быстрый код на Go',
+            level: 'Средний',
+            request: 'Научи меня измерять код на Go бенчмарками и ускорять его.',
+            topics: ['бенчмарки', 'аллокации', 'срезы и карты'],
+        },
     ],
     commands: [
         { run: ['go', 'test'], flags: ['-race', '-v', '-count='], paths: true },
@@ -55,6 +74,7 @@ const kit: Kit = {
         { run: ['gofmt', '-l'], flags: [], paths: false },
     ],
     limitSeconds: 120,
+    widen: [],
 };
 
 const renderKits = (readKits: ReadKits = async () => [tile]) =>
@@ -64,22 +84,65 @@ const renderKits = (readKits: ReadKits = async () => [tile]) =>
         </Frame>,
     );
 
+/**
+ * A description of the environment in HTML, as a kit writes one: a document of its own, its colours
+ * the interface's variables and its own, by the theme; served at an address of the page's origin, as
+ * gradus serves it, so that the page reaches into it.
+ */
+const described = (body = '<div class="box">Среда счётов</div>') =>
+    URL.createObjectURL(
+        new Blob(
+            [
+                `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>
+html, body { margin: 0; }
+body { color: var(--text); }
+.box { height: 240px; border: 1px solid var(--border); background: var(--own); outline: 1px solid var(--accent); }
+:root { --own: rgb(1, 2, 3); --accent: rgb(7, 8, 9); }
+:root[data-theme="light"] { --own: rgb(4, 5, 6); }
+</style></head><body>${body}</body></html>`,
+            ],
+            { type: 'text/html' },
+        ),
+    );
+
 const renderKit = ({
     readKit = async () => kit,
     readEnvironment = async () => ({ state: 'built' }),
+    environmentAddress = () => described(),
 }: {
     readKit?: ReadKit;
     readEnvironment?: ReadEnvironment;
+    environmentAddress?: EnvironmentAddress;
 } = {}) =>
     render(
         <Frame screen={{ kind: 'kit', id: 'go' }}>
-            <KitPage id="go" readKit={readKit} readEnvironment={readEnvironment} />
+            <KitPage
+                id="go"
+                readKit={readKit}
+                readEnvironment={readEnvironment}
+                environmentAddress={environmentAddress}
+            />
         </Frame>,
     );
 
+/** The frame of the description of the environment, once its document is loaded and dressed. */
+const frameDrawn = async () => {
+    const frame = (await screen.findByTitle('Описание среды набора')) as HTMLIFrameElement;
+    await vi.waitFor(() => expect(frame.style.visibility).toBe(''));
+    return frame;
+};
+
 describe('Kits in the browser', () => {
     it('shows what a kit is and a tile for each kit, the whole tile a link to its page', async () => {
-        const other: KitTile = { id: 'rust-1', name: 'Rust', purpose: 'Курсы по Rust.' };
+        const other: KitTile = {
+            id: 'rust-1',
+            name: 'Rust',
+            purpose: 'Изучать Rust.',
+            categories: [
+                { id: 'languages', name: 'Языки программирования' },
+                { id: 'systems', name: 'Системное программирование' },
+            ],
+        };
         renderKits(async () => [tile, other]);
         expect(screen.getByRole('heading', { level: 1, name: 'Наборы' }).checkVisibility()).toBe(true);
         const line = screen.getByText(
@@ -91,25 +154,33 @@ describe('Kits in the browser', () => {
         const list = await screen.findByRole('list', { name: 'Наборы' });
         const tiles = within(list).getAllByRole('link');
         expect(tiles.map((each) => each.getAttribute('href'))).toEqual(['/kits/go', '/kits/rust-1']);
-        expect(tiles.map((each) => each.textContent)).toEqual([`Go${tile.purpose}`, 'RustКурсы по Rust.']);
-        expect(within(tiles[0] as HTMLElement).getByRole('heading', { level: 2, name: 'Go' })).toBeTruthy();
-        // Over the name, the kit's picture from the server, each kit its own; drawn, not read: the
-        // name says it.
+        // A tile says the kit's categories and what it is for, and no name over them: its picture
+        // names the kit, and its text, the kit's name, is the name of the link with the rest.
+        expect(tiles.map((each) => each.textContent)).toEqual([
+            `Языки программирования${tile.purpose}`,
+            'Языки программированияСистемное программированиеИзучать Rust.',
+        ]);
+        expect(tiles.map((each) => each.querySelector('h2'))).toEqual([null, null]);
+        expect(screen.getByRole('link', { name: `Go Языки программирования ${tile.purpose}` })).toBe(tiles[0]);
+        expect(
+            screen.getByRole('link', { name: 'Rust Языки программирования Системное программирование Изучать Rust.' }),
+        ).toBe(tiles[1]);
+        // Over what it is for, the kit's picture from the server, each kit its own.
         const pictures = tiles.map((each) => each.querySelector('img'));
         expect(pictures.map((each) => each?.getAttribute('src'))).toEqual([
             '/api/kits/go/picture',
             '/api/kits/rust-1/picture',
         ]);
-        expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['', '']);
-        expect(pictures[0]?.parentElement?.getAttribute('aria-hidden')).toBe('true');
-        // The page only shows the kits: no button, and no link but the tiles in it.
-        expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
+        expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['Go', 'Rust']);
+        // The page only shows the kits: no button but those of the filter, and no link but the tiles.
+        const filter = screen.getByRole('group', { name: 'Категории наборов' });
+        expect(within(screen.getByRole('main')).getAllByRole('button')).toEqual(within(filter).getAllByRole('button'));
         expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
     });
 
-    it('draws a tile as the board does: the picture in the middle of its field over the name, the purpose secondary', async () => {
+    it('draws a tile as the board does: the picture in the middle of its field over what the kit is for, secondary', async () => {
         renderKits();
-        const link = await screen.findByRole('link', { name: /Курсы по Go/ });
+        const link = await screen.findByRole('link', { name: /Изучать Go/ });
         const look = getComputedStyle(link);
         expect(look.backgroundColor).toBe(surfaceColour);
         expect(look.borderRadius).toBe('16px');
@@ -126,6 +197,103 @@ describe('Kits in the browser', () => {
         expect(getComputedStyle(picture).maxHeight).toBe('100%');
         expect(getComputedStyle(within(link).getByText(tile.purpose)).color).toBe(secondaryColour);
         expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
+    });
+
+    describe('the filter by category', () => {
+        const languages = { id: 'languages', name: 'Языки программирования' };
+        const mathematics = { id: 'mathematics', name: 'Математика' };
+        const databases = { id: 'databases', name: 'Базы данных' };
+        const kitsOfFour: KitTile[] = [
+            tile,
+            { id: 'lean', name: 'Lean', purpose: 'Доказательства на Lean.', categories: [languages, mathematics] },
+            { id: 'math', name: 'Math', purpose: 'Задачи по математике.', categories: [mathematics] },
+            { id: 'sql', name: 'SQL', purpose: 'Запросы SQL.', categories: [databases] },
+        ];
+        const start = window.location.href;
+        afterEach(() => window.history.replaceState(null, '', start));
+
+        const filterButtons = async () =>
+            within(await screen.findByRole('group', { name: 'Категории наборов' })).getAllByRole('button');
+        const shown = () =>
+            within(screen.getByRole('list', { name: 'Наборы' }))
+                .getAllByRole('link')
+                .map((each) => each.getAttribute('href'));
+        const pressed = (buttons: HTMLElement[]) =>
+            buttons.filter((each) => each.getAttribute('aria-pressed') === 'true');
+
+        it('has «Все» and a button for each category, most kits first, then by name, each with its number of kits', async () => {
+            renderKits(async () => kitsOfFour);
+            const buttons = await filterButtons();
+            expect(buttons.map((each) => each.textContent)).toEqual([
+                'Все4',
+                'Математика2',
+                'Языки программирования2',
+                'Базы данных1',
+            ]);
+            expect(pressed(buttons)).toEqual([buttons[0]]);
+            expect(shown()).toEqual(['/kits/go', '/kits/lean', '/kits/math', '/kits/sql']);
+        });
+
+        it('shows the kits of the category pressed, a kit of two in both, and names it in the address', async () => {
+            renderKits(async () => kitsOfFour);
+            const [all, mathematicsButton, languagesButton] = await filterButtons();
+            mathematicsButton?.click();
+            await vi.waitFor(() => expect(shown()).toEqual(['/kits/lean', '/kits/math']));
+            expect(pressed(await filterButtons())).toEqual([mathematicsButton]);
+            expect(window.location.pathname + window.location.search).toBe('/kits?category=mathematics');
+            const entries = window.history.length;
+            languagesButton?.click();
+            await vi.waitFor(() => expect(shown()).toEqual(['/kits/go', '/kits/lean']));
+            expect(window.location.search).toBe('?category=languages');
+            // The address is replaced, not added to: the browser's back leaves the page of kits.
+            expect(window.history.length).toBe(entries);
+            all?.click();
+            await vi.waitFor(() => expect(shown()).toHaveLength(4));
+            expect(window.location.pathname + window.location.search).toBe('/kits');
+        });
+
+        it('opens on the category its address names, and on all of them for one no kit names', async () => {
+            window.history.replaceState(null, '', '/kits?category=databases');
+            renderKits(async () => kitsOfFour);
+            let buttons = await filterButtons();
+            expect(pressed(buttons).map((each) => each.textContent)).toEqual(['Базы данных1']);
+            expect(shown()).toEqual(['/kits/sql']);
+            cleanup();
+            window.history.replaceState(null, '', '/kits?category=cooking');
+            renderKits(async () => kitsOfFour);
+            buttons = await filterButtons();
+            expect(pressed(buttons)).toEqual([buttons[0]]);
+            expect(shown()).toHaveLength(4);
+        });
+
+        it('is drawn as the board draws it: a row of rounded buttons, the one shown filled with the colour of the text', async () => {
+            renderKits(async () => kitsOfFour);
+            const [all, other] = await filterButtons();
+            const on = getComputedStyle(all as HTMLElement);
+            expect(on.backgroundColor).toBe(textColour);
+            expect(on.color).toBe('rgb(15, 17, 20)');
+            expect(on.borderRadius).toBe('18px');
+            expect((all as HTMLElement).getBoundingClientRect().height).toBe(36);
+            const off = getComputedStyle(other as HTMLElement);
+            expect(off.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+            expect(off.color).toBe(textColour);
+            expect(
+                getComputedStyle((other as HTMLElement).querySelector('.kits-filter-count') as HTMLElement).color,
+            ).toBe(secondaryColour);
+            // A category on a tile is a mark of one colour, whatever the category.
+            const marks = [...document.querySelectorAll<HTMLElement>('.kits-tile-category')];
+            expect(marks.map((each) => each.textContent)).toEqual([
+                'Языки программирования',
+                'Языки программирования',
+                'Математика',
+                'Математика',
+                'Базы данных',
+            ]);
+            expect(new Set(marks.map((each) => getComputedStyle(each).color))).toEqual(new Set([secondaryColour]));
+            expect(new Set(marks.map((each) => getComputedStyle(each).borderColor))).toEqual(
+                new Set(['rgb(74, 82, 94)']),
+            );
+        });
     });
 
     it('says so when the kits cannot be read', async () => {
@@ -164,63 +332,234 @@ describe('KitPage in the browser', () => {
         }
     });
 
-    it('draws the environment as frames: the browser over this machine, Docker with the image built in a chip, the course’s container', async () => {
+    describe('the examples of courses', () => {
+        const examples = () => screen.getByRole('region', { name: 'Курсы с этим набором' });
+        const cards = () =>
+            within(within(examples()).getByRole('list', { name: 'Примеры курсов' }))
+                .getAllByRole('listitem')
+                .filter((item) => item.parentElement?.classList.contains('kit-examples'));
+
+        it('stand after the description and before the environment, under their heading and line', async () => {
+            renderKit();
+            await screen.findByRole('heading', { level: 1, name: 'Go' });
+            const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+            expect(regions).toEqual(['Курсы с этим набором', 'Среда набора', 'Что запускает тьютор']);
+            expect(within(examples()).getByRole('heading', { level: 2, name: 'Курсы с этим набором' })).toBeTruthy();
+            expect(
+                within(examples()).getByText('Примеры запросов. Тьютор уточнит цель в чате и составит маршрут под вас.')
+                    .tagName,
+            ).toBe('P');
+            expect(screen.getByText(kit.description).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+                examples().getBoundingClientRect().top,
+            );
+        });
+
+        it('give each example a card: its level, its title, its request in quotes, its topics and «Начать курс»', async () => {
+            renderKit();
+            await screen.findByRole('heading', { level: 1, name: 'Go' });
+            expect(cards()).toHaveLength(3);
+            for (const [i, card] of cards().entries()) {
+                const example = kit.examples[i];
+                if (!example) {
+                    throw new Error(`no example ${i}`);
+                }
+                expect(within(card).getByText(example.level).className).toBe('kit-example-level');
+                const title = within(card).getByRole('heading', { level: 3, name: example.title });
+                expect(within(card).getByText(`«${example.request}»`).tagName).toBe('P');
+                const topics = within(card).getByRole('list', { name: 'Темы' });
+                expect(
+                    within(topics)
+                        .getAllByRole('listitem')
+                        .map((topic) => topic.textContent),
+                ).toEqual(example.topics);
+                const start = within(card).getByRole('link', { name: 'Начать курс' });
+                // The link is heard with the title of its course.
+                expect(start.getAttribute('aria-describedby')).toBe(title.id);
+                expect(document.getElementById(title.id)).toBe(title);
+            }
+        });
+
+        it('open the start screen with the request in its field, and create no course', async () => {
+            const fetch = vi.fn();
+            vi.stubGlobal('fetch', fetch);
+            try {
+                renderKit();
+                await screen.findByRole('heading', { level: 1, name: 'Go' });
+                for (const [i, card] of cards().entries()) {
+                    const href = within(card).getByRole('link', { name: 'Начать курс' }).getAttribute('href') ?? '';
+                    const address = new URL(href, window.location.origin);
+                    expect(address.pathname).toBe('/');
+                    expect(requestAsked(address.search)).toBe(kit.examples[i]?.request);
+                }
+                expect(within(examples()).queryAllByRole('button')).toHaveLength(0);
+                expect(fetch).not.toHaveBeenCalled();
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('are drawn as the board draws them: three in a row on a wide page, one on a narrow one', async () => {
+            renderKit();
+            await screen.findByRole('heading', { level: 1, name: 'Go' });
+            const tops = cards().map((card) => card.getBoundingClientRect().top);
+            expect(new Set(tops).size).toBe(1);
+            const [first] = cards();
+            if (!first) {
+                throw new Error('no card');
+            }
+            expect(getComputedStyle(first).backgroundColor).toBe('rgb(15, 17, 20)');
+            expect(getComputedStyle(first).borderTopColor).toBe('rgb(47, 53, 62)');
+            const level = first.querySelector('.kit-example-level') as HTMLElement;
+            expect([
+                getComputedStyle(level).color,
+                getComputedStyle(level).backgroundColor,
+                getComputedStyle(level).textTransform,
+            ]).toEqual(['rgb(141, 184, 255)', 'rgb(23, 32, 46)', 'uppercase']);
+            expect(getComputedStyle(within(first).getByText(`«${kit.examples[0]?.request}»`)).color).toBe(
+                secondaryColour,
+            );
+            const start = within(first).getByRole('link', { name: 'Начать курс' });
+            expect(getComputedStyle(start).backgroundColor).toBe(accentColour);
+            expect(start.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+            // The actions of a row stand on one line, whatever the length of their requests.
+            const starts = cards().map(
+                (card) => within(card).getByRole('link', { name: 'Начать курс' }).getBoundingClientRect().top,
+            );
+            expect(new Set(starts).size).toBe(1);
+            await page.viewport(400, 1240);
+            const lefts = cards().map((card) => card.getBoundingClientRect().left);
+            expect(new Set(lefts).size).toBe(1);
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(400);
+        });
+
+        it('are not there for a kit with none', async () => {
+            renderKit({ readKit: async () => ({ ...kit, examples: [] }) });
+            await screen.findByRole('heading', { level: 1, name: 'Go' });
+            expect(screen.queryByRole('region', { name: 'Курсы с этим набором' })).toBeNull();
+        });
+    });
+
+    it('shows the state of the image to the right of the heading of the environment, the sentence on the image under them', async () => {
         renderKit();
         const environment = await screen.findByRole('region', { name: 'Среда набора' });
-        expect(within(environment).getByRole('heading', { level: 2, name: 'Среда' })).toBeTruthy();
-        expect(environment.textContent).toContain(
+        const heading = within(environment).getByRole('heading', { level: 2, name: 'Среда' });
+        const chip = (await within(environment).findByText('Образ собран на этой машине')).parentElement as HTMLElement;
+        expect(chip.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+        expect(getComputedStyle(chip).backgroundColor).toBe(hoverColour);
+        const named = heading.getBoundingClientRect();
+        const stated = chip.getBoundingClientRect();
+        expect(stated.left).toBeGreaterThan(named.right);
+        expect(Math.abs((stated.top + stated.bottom) / 2 - (named.top + named.bottom) / 2)).toBeLessThan(1);
+        const line = within(environment).getByText(
             'Образ контейнера курса gradus собирает на этой машине — один раз для всех курсов набора, на странице урока, по вашему действию.',
         );
-        const browser = within(environment).getByText('Браузер, страница урока');
-        const machine = within(environment).getByText('Эта машина').closest('.kit-frame') as HTMLElement;
-        const docker = within(machine).getByText('Docker').closest('.kit-frame') as HTMLElement;
-        const container = within(docker).getByText('Контейнер курса').closest('.kit-frame') as HTMLElement;
-        expect(browser.getBoundingClientRect().bottom).toBeLessThan(machine.getBoundingClientRect().top);
-        expect(getComputedStyle(machine).borderTopStyle).toBe('dashed');
-        expect(getComputedStyle(container).borderTopColor).toBe(accentColour);
-        expect(within(container).getByText('без сети')).toBeTruthy();
-        expect(within(container).getByText('только чтение')).toBeTruthy();
-        expect(within(container).getByText('без прав root')).toBeTruthy();
-        // The chip of the image is Docker's, not the container's.
-        const chip = await within(docker).findByText('Образ собран на этой машине');
-        expect(container.contains(chip)).toBe(false);
-        expect(chip.parentElement?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-        expect(getComputedStyle(chip.parentElement as HTMLElement).backgroundColor).toBe(hoverColour);
-        expect(container.textContent).toContain('/workspace ← workspace/ курса');
-        expect(container.textContent).toContain('/cache ← кэш Go');
-        expect(container.contains(within(machine).getByText('gradus'))).toBe(false);
-        expect(docker.contains(within(machine).getByText('workspace/ курса'))).toBe(false);
+        expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(stated.bottom);
         // No action builds the image from here: it is built from a lesson's page alone.
         expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
     });
 
-    it('puts each step of the image on its layer, the layers from the IDE down, the toolchain by the kit’s name, none with no step', async () => {
+    it('says what a wider boundary opens in gradus’s words, under the sentence on the image, and nothing for a kit of none', async () => {
+        renderKit({ readKit: async () => ({ ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] }) });
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        const line = within(environment).getByText(/^Образ контейнера курса gradus собирает/);
+        const namespaces = within(environment).getByText(
+            'Внутри контейнера можно создавать свои сети: интерфейсы, мосты, задержки и потери, захват трафика, правила фильтра. Сети наружу у контейнера по-прежнему нет.',
+        );
+        const tun = within(environment).getByText('Внутри своих сетей можно создавать устройства TUN и TAP.');
+        const aslr = within(environment).getByText(
+            'Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.',
+        );
+        const perf = within(environment).getByText(
+            'Программа внутри контейнера может считать аппаратные события процессов контейнера — такты, инструкции, промахи кэша, — как это делает perf. Счётчики всей машины и программ вне контейнера ей по-прежнему недоступны.',
+        );
+        expect(namespaces.getBoundingClientRect().top).toBeGreaterThanOrEqual(line.getBoundingClientRect().bottom);
+        expect(tun.getBoundingClientRect().top).toBeGreaterThanOrEqual(namespaces.getBoundingClientRect().bottom);
+        expect(aslr.getBoundingClientRect().top).toBeGreaterThanOrEqual(tun.getBoundingClientRect().bottom);
+        expect(perf.getBoundingClientRect().top).toBeGreaterThanOrEqual(aslr.getBoundingClientRect().bottom);
+        cleanup();
         renderKit();
-        const layers = await screen.findByRole('list', { name: 'Слои образа' });
-        const items = [...layers.children] as HTMLElement[];
-        expect(
-            items.map((item) => [
-                item.querySelector('.kit-layer-name')?.textContent,
-                within(item)
-                    .getAllByRole('listitem')
-                    .map((block) => block.textContent),
-            ]),
-        ).toEqual([
-            ['IDE', ['code-server 4.149.1', 'Настройки code-server']],
-            ['Go', ['gcc 14.2.0 и libc6-dev 2.41', 'Go 1.27.5']],
-            ['Система', ['Пользователь ученика']],
-        ]);
-        // Each layer in a colour of its own, the system's too.
-        const colours = items.map((item) => getComputedStyle(item).backgroundColor);
-        expect(new Set(colours).size).toBe(3);
-        expect(colours).not.toContain(surfaceColour);
-        expect(colours).not.toContain('rgba(0, 0, 0, 0)');
-        // The steps go under their layer's name on a narrow screen.
-        await page.viewport(400, 1240);
-        const name = items[0]?.querySelector('.kit-layer-name') as HTMLElement;
-        const block = within(items[0] as HTMLElement).getByText('code-server 4.149.1');
-        expect(block.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom);
-        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(400);
+        const plain = await screen.findByRole('region', { name: 'Среда набора' });
+        await within(plain).findByText(/^Образ контейнера курса gradus собирает/);
+        expect(within(plain).queryByText(/Внутри/)).toBeNull();
+        expect(within(plain).queryByText(/ASLR/)).toBeNull();
+        expect(within(plain).queryByText(/аппаратные события/)).toBeNull();
+    });
+
+    it('frames a description in HTML under the sentence, as wide as the card, as tall as its document, with no edge', async () => {
+        renderKit();
+        const frame = await frameDrawn();
+        const environment = screen.getByRole('region', { name: 'Среда набора' });
+        expect(environment.contains(frame)).toBe(true);
+        expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
+        expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
+        expect(frame.getAttribute('src')).toMatch(/^blob:/);
+        const line = environment.querySelector('p') as HTMLElement;
+        expect(frame.getBoundingClientRect().top).toBeGreaterThan(line.getBoundingClientRect().bottom);
+        expect(frame.getBoundingClientRect().width).toBe(line.getBoundingClientRect().width);
+        // The box of the document, 240 pixels and its edges.
+        expect(frame.getBoundingClientRect().height).toBe(242);
+        expect(getComputedStyle(frame).borderTopWidth).toBe('0px');
+        // The document grows, and the frame with it.
+        const box = frame.contentDocument?.querySelector('.box') as HTMLElement;
+        box.style.height = '400px';
+        await vi.waitFor(() => expect(frame.getBoundingClientRect().height).toBe(402));
+    });
+
+    it('dresses the document in the theme of the interface and its colours, again when the theme changes', async () => {
+        renderKit();
+        const frame = await frameDrawn();
+        const document = frame.contentDocument as Document;
+        const box = document.querySelector('.box') as HTMLElement;
+        expect(document.documentElement.dataset.theme).toBe('dark');
+        expect(getComputedStyle(document.body).color).toBe(textColour);
+        expect(getComputedStyle(box).borderTopColor).toBe('rgb(47, 53, 62)');
+        expect(getComputedStyle(box).backgroundColor).toBe('rgb(1, 2, 3)');
+        // A variable the kit names as the interface does is the kit's.
+        expect(getComputedStyle(box).outlineColor).toBe('rgb(7, 8, 9)');
+        // Every colour of the interface is given, with the scheme of its colours: the frame is clear.
+        const given = document.getElementById('gradus-theme')?.textContent ?? '';
+        for (const name of ['--page', '--surface', '--text-secondary', '--accent-text', '--outline', '--field']) {
+            expect(given).toContain(`${name}: `);
+        }
+        expect(getComputedStyle(document.documentElement).colorScheme).toBe('normal');
+        markTheme('light');
+        await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+        expect(getComputedStyle(document.body).color).toBe('rgb(28, 32, 36)');
+        expect(getComputedStyle(box).backgroundColor).toBe('rgb(4, 5, 6)');
+        expect(getComputedStyle(document.documentElement).colorScheme).toBe('light');
+        expect(document.querySelectorAll('#gradus-theme')).toHaveLength(1);
+    });
+
+    it('shows nothing, and takes no room, when the frame holds no document of the page’s origin', async () => {
+        // A document of data: is of an origin of its own, as a page of the browser's is.
+        renderKit({ environmentAddress: () => 'data:text/html,<p>not the kit</p>' });
+        const frame = (await screen.findByTitle('Описание среды набора')) as HTMLIFrameElement;
+        await vi.waitFor(() => expect(frame.style.visibility).toBe(''));
+        expect(frame.getBoundingClientRect().height).toBe(0);
+    });
+
+    it('draws a description in Markdown as the chat draws the tutor’s words, and none for a kit with none', async () => {
+        renderKit({
+            readKit: async () => ({ ...kit, environment: { form: 'markdown', text: 'Счёты: **десять рядов**.' } }),
+        });
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        const strong = await within(environment).findByText('десять рядов');
+        expect(strong.tagName).toBe('STRONG');
+        expect(strong.closest('.md')).not.toBeNull();
+        expect(within(environment).queryByTitle('Описание среды набора')).toBeNull();
+        cleanup();
+        renderKit({ readKit: async () => ({ ...kit, environment: null }) });
+        const none = await screen.findByRole('region', { name: 'Среда набора' });
+        expect(none.querySelector('iframe, .md')).toBeNull();
+        expect(within(none).getByRole('heading', { level: 2, name: 'Среда' })).toBeTruthy();
+    });
+
+    it('reads the state of the image of the kit of the page', async () => {
+        const readEnvironment = vi.fn<ReadEnvironment>(async () => ({ state: 'built' }));
+        renderKit({ readEnvironment });
+        const environment = await screen.findByRole('region', { name: 'Среда набора' });
+        await within(environment).findByText('Образ собран на этой машине');
+        expect(readEnvironment).toHaveBeenCalledExactlyOnceWith('go');
     });
 
     it('says the image is not built in any other state than built, with no check', async () => {
@@ -278,6 +617,13 @@ describe('KitPage in the browser', () => {
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(400);
     });
 
+    it('has no card of what the tutor may run for a kit of no command', async () => {
+        renderKit({ readKit: async () => ({ ...kit, commands: [], limitSeconds: 0 }) });
+        await screen.findByRole('heading', { level: 1, name: kit.name });
+        expect(screen.getByRole('region', { name: 'Среда набора' })).toBeTruthy();
+        expect(screen.queryByRole('region', { name: 'Что запускает тьютор' })).toBeNull();
+    });
+
     it('says the limit in minutes when it is whole minutes, else in seconds, in the form that follows the count', () => {
         expect(limitWords(120)).toBe('не больше 2 минут');
         expect(limitWords(60)).toBe('не больше 1 минуты');
@@ -323,8 +669,19 @@ describe('KitPage in the browser', () => {
 
     it('is drawn in English on a page given in English, the kits and a kit', async () => {
         inEnglish();
-        renderKits(async () => [{ ...tile, purpose: 'Go courses: the tutor checks your solutions by running them.' }]);
+        renderKits(async () => [
+            {
+                ...tile,
+                purpose: 'Go courses: the tutor checks your solutions by running them.',
+                categories: [{ id: 'languages', name: 'Programming languages' }],
+            },
+        ]);
         await screen.findByRole('list', { name: 'Kits' });
+        expect(
+            within(screen.getByRole('group', { name: 'Categories of the kits' }))
+                .getAllByRole('button')
+                .map((each) => each.textContent),
+        ).toEqual(['All1', 'Programming languages1']);
         expect(screen.getByRole('heading', { level: 1, name: 'Kits' })).not.toBeNull();
         expect(document.querySelector('.kits-line')?.textContent).toBe(
             'A kit is a ready environment for a subject: its tools, its IDE and the tutor’s settings. The tutor builds a course for your goal on top of a kit.',
@@ -332,17 +689,32 @@ describe('KitPage in the browser', () => {
         noRussianWords();
         cleanup();
 
-        renderKit({ readEnvironment: async () => ({ state: 'not-built' }) });
+        renderKit({
+            readKit: async () => ({
+                ...kit,
+                examples: [
+                    {
+                        title: 'Concurrency in Go',
+                        level: 'To advanced',
+                        request: 'Make me a course on concurrency in Go.',
+                        topics: ['goroutines', 'channels'],
+                    },
+                ],
+            }),
+            readEnvironment: async () => ({ state: 'not-built' }),
+        });
         const run = await screen.findByRole('region', { name: 'What the tutor runs' });
+        const courses = screen.getByRole('region', { name: 'Courses with this kit' });
+        expect(within(courses).getByText('“Make me a course on concurrency in Go.”')).toBeTruthy();
+        expect(within(courses).getByRole('list', { name: 'Topics' })).toBeTruthy();
+        expect(within(courses).getByRole('link', { name: 'Start the course' })).toBeTruthy();
         expect(run.querySelector('.kit-terminal-comment')?.textContent).toBe(
             '# each in the course’s container, with no network, at most 2 minutes',
         );
         expect(within(run).getAllByText('[paths…]')).toHaveLength(2);
         const environment = screen.getByRole('region', { name: 'The kit’s environment' });
         expect(environment.textContent).toContain('The image is not built yet');
-        expect(within(environment).getByRole('list', { name: 'The layers of the image' }).textContent).toContain(
-            'System',
-        );
+        expect(within(environment).getByTitle('The description of the kit’s environment')).toBeTruthy();
         noRussianWords();
     });
 });

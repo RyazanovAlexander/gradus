@@ -1,4 +1,5 @@
-// An external test package: package lesson reaches teacher through package workspace.
+// An external test package: it reads the teacher's prompts beside the packages of the tools they
+// name and the prompts of the kits.
 package teacher_test
 
 import (
@@ -8,12 +9,17 @@ import (
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/finish"
+	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/provider/claudecode"
 	"github.com/RyazanovAlexander/gradus/internal/provider/codex"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/teacher"
 )
 
@@ -22,7 +28,7 @@ import (
 // shows the lesson's page, by their names, and says what a reading of code misses that a run finds,
 // as a fact, not a rule (DECISIONS.md, entries 6, 24, 32 and 38).
 func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
-	for _, name := range []string{lesson.Name, workspace.WriteName, workspace.RunName, lesson.VerdictName, pages.Name} {
+	for _, name := range []string{lesson.Name, workspace.WriteName, workspace.RunName, lesson.VerdictName, pages.Name, tutor.SearchName} {
 		if !strings.Contains(teacher.Route, "`"+name+"`") {
 			t.Errorf("the teacher's part for the route does not name %s", name)
 		}
@@ -110,9 +116,40 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 // limits of a call of entry 27 —, not by a line of the prompt.
 func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	for name, text := range map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "go.md": teacher.Go} {
+	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "the list of the kits": kits.Say(kits.Builtin)}
+	for _, kit := range kits.Builtin {
+		texts["kits/"+kit.ID+"/prompt.md"] = kit.Prompt
+		texts["kits/"+kit.ID+"/kit.yaml, tutor"] = kit.Tutor
+	}
+	for name, text := range texts {
 		for _, found := range prohibition.FindAllString(strings.Join(strings.Fields(text), " "), -1) {
 			t.Errorf("%s says %q, a prohibition", name, found)
+		}
+	}
+}
+
+// The tools the prompt names in backquotes are the ones the model is given before the goal is
+// confirmed — the chat's, the memory's and the search of the journal: a tool renamed or
+// removed would leave the prompt telling the model of a tool it has not, and a tool added one the
+// prompt does not say what it is for.
+func TestThePromptNamesTheChatsTools(t *testing.T) {
+	tools := map[string]bool{}
+	for _, tool := range widget.Tools([]string{kittest.ID}) {
+		tools[tool.Name] = true
+	}
+	tools[memory.Name], tools[tutor.SearchName] = true, true
+	named := map[string]bool{}
+	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(teacher.Prompt, -1) {
+		named[m[1]] = true
+	}
+	for name := range named {
+		if !tools[name] {
+			t.Errorf("the prompt names %q, which is no tool of the chat", name)
+		}
+	}
+	for name := range tools {
+		if !named[name] {
+			t.Errorf("the prompt does not name %q, a tool of the chat", name)
 		}
 	}
 }
