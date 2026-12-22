@@ -29,6 +29,8 @@ import {
     KIT,
     KIT_CARD,
     KIT_CONFIRMED,
+    KIT_FAILED,
+    KIT_FALLEN,
     KIT_LIVES,
     KIT_NARROW,
     KIT_NOT_BUILT,
@@ -70,6 +72,7 @@ import {
     inItsKit,
     KIT_AGAIN,
     KIT_ASK,
+    KIT_LOOKS,
     KIT_TAKEN,
     LEAKS,
     MODEL,
@@ -386,6 +389,17 @@ test('the docker of the comparison answers in each of its modes as such a Docker
     await fake.mode('crashed');
     assert.equal(await run(['wait', 'x']), '137\n');
     assert.match(await run(inspect), /^sha256:/);
+    // One that ends at once with 127, its words in its log, and nothing answers in it.
+    await fake.says('broken', ['not found']);
+    await fake.mode('broken');
+    assert.equal(await run(['wait', 'x']), '127\n');
+    assert.equal(await run(['logs', '--tail', '50', 'x']), 'not found\n');
+    assert.equal(await run(relay, 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    // An image kept is there where no other is.
+    await fake.keeps();
+    await fake.mode('failed');
+    assert.match(await run(inspect), /^sha256:/);
+    await fails([...inspect.slice(0, -1), 'gradus-course:1000-1000-1'], /No such image: gradus-course:1000-1000-1/);
 });
 
 test('the docker of the comparison ends the example of a kit as it is told, and no command of a course', async (t) => {
@@ -527,6 +541,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(KIT_WAITS.departures).length, 1);
     assert.equal(steps(KIT_LIVES.departures).length, 2);
+    assert.equal(steps(KIT_FAILED.departures).length, 1);
+    assert.equal(steps(KIT_FALLEN.departures).length, 1);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 5);
@@ -724,7 +740,7 @@ test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «�
     assert.deepEqual(answerTo(messages), { text: '', calls: [] });
 });
 
-test('the tutor writes a kit and shows it at the learner’s words, in any course, and answers its confirmation', () => {
+test('the tutor writes a kit and shows it at the learner’s words, in any course, and answers its confirmation and a failure given', () => {
     const system = { role: 'system', content: 'x' };
     const said = (text) => ({ role: 'user', content: `2026-12-22 12:37 +00:00\n${text}\n\n[gradus]\nToday.` });
     const { calls } = onKit([system, said(KIT_ASK)]);
@@ -745,6 +761,10 @@ test('the tutor writes a kit and shows it at the learner’s words, in any cours
     });
     assert.deepEqual(onKit([said('Confirmed the draft of the kit own-haskell by its latest card.')]), {
         text: KIT_TAKEN,
+        calls: [],
+    });
+    assert.deepEqual(onKit([said('Gave the failure of the build of the image to the tutor: «Отдать тьютору».')]), {
+        text: KIT_LOOKS,
         calls: [],
     });
     assert.equal(onKit([said(`Не так: ${KIT_ASK}`)]), undefined);

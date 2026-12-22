@@ -798,6 +798,7 @@ func (m *Manager) crash(c *course, b *box, exitCode *int, reason string) {
 	stopping := b.stopping || b.ended || b.ctx.Err() != nil
 	// Another crash may end it meanwhile, and write its state: what is kept of it is read here.
 	tag, startedAt := b.state.Image, b.state.StartedAt
+	ran := b.state.State == Running && b.kit.Container.Web()
 	m.mu.Unlock()
 	if stopping {
 		return
@@ -809,6 +810,7 @@ func (m *Manager) crash(c *course, b *box, exitCode *int, reason string) {
 		Output:    m.logs(b),
 		ExitCode:  exitCode,
 		Error:     reason,
+		Ran:       ran,
 	}
 	m.end(c, b, &state)
 }

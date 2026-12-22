@@ -81,34 +81,39 @@ export function useEnvironment(
 }
 
 /**
- * An action of the learner's on the environment, sent once until its answer: the state it answers with goes
- * to `onState`, and `onRefused` is told that gradus may not use the kit as it is now. A failure is of the
- * state `of` its action was pressed in, and goes with it.
+ * An action of the learner's on the environment, sent once until its answer: the state it answers with, if
+ * it answers with one, goes to `onState`, and `onRefused` is told that gradus may not use the kit as it is
+ * now. A failure, in the words given, or those made of it, is of the state `of` its action was pressed in, and
+ * goes with it.
  */
 export function useAction(of: string, onState: (state: IDEState) => void, onRefused: () => void) {
     const [failure, setFailure] = useState<{ of: string; said: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const pressed = useRef(false);
-    const press = (action: () => Promise<IDEState>, failed: string) => async () => {
-        if (pressed.current) {
-            return;
-        }
-        pressed.current = true;
-        setBusy(true);
-        setFailure(null);
-        try {
-            onState(await action());
-        } catch (error) {
-            if (error instanceof KitNotFound || (error instanceof ServerError && error.why !== '')) {
-                onRefused();
-            } else {
-                setFailure({ of, said: failed });
+    const press =
+        (action: () => Promise<IDEState | null>, failed: string | ((error: unknown) => string)) => async () => {
+            if (pressed.current) {
+                return;
             }
-        } finally {
-            pressed.current = false;
-            setBusy(false);
-        }
-    };
+            pressed.current = true;
+            setBusy(true);
+            setFailure(null);
+            try {
+                const next = await action();
+                if (next !== null) {
+                    onState(next);
+                }
+            } catch (error) {
+                if (error instanceof KitNotFound || (error instanceof ServerError && error.why !== '')) {
+                    onRefused();
+                } else {
+                    setFailure({ of, said: typeof failed === 'string' ? failed : failed(error) });
+                }
+            } finally {
+                pressed.current = false;
+                setBusy(false);
+            }
+        };
     return { press, busy, failure: failure?.of === of ? failure.said : null };
 }
 

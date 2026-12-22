@@ -322,10 +322,25 @@ export async function getConfirmation(id: string): Promise<KitConfirmation> {
  * `unreadable`.
  */
 export async function confirmKit(id: string, hash: string): Promise<IDEState> {
-    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/confirm`, {
+    return changeKit(id, 'confirm', { hash });
+}
+
+/**
+ * Puts the earlier version of the kit of the learner's own back, by the hash of its files, in the place of
+ * the version whose files have the hash `replaces`, which is deleted: the learner's one action (DECISIONS.md,
+ * entry 45). The answer is the state of the environment of the version that is back, whose image was kept.
+ * Refused, it throws ServerError with why: `changed`, the files in its place being others by now, `none`,
+ * no version kept, or `unreadable`; and so when gradus may not use the version that is back.
+ */
+export async function putBackKit(id: string, hash: string, replaces: string): Promise<IDEState> {
+    return changeKit(id, 'previous', { hash, replaces });
+}
+
+async function changeKit(id: string, action: 'confirm' | 'previous', asked: unknown): Promise<IDEState> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hash }),
+        body: JSON.stringify(asked),
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.ok && isIDEState(body)) {
@@ -724,7 +739,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * kit gives none; hosts that are none say that the kit's build downloads nothing. `why` is there while gradus may not use the kit the goal names (entry 45), beside
  * no-kit or beside the state of a container that runs from the version confirmed earlier. Of a kit of the
  * learner's own alone, `example` is there in the state of its environment, its image built and its example
- * run, and beside a container of a course that crashed; and `previous`, beside a build that failed, is the
+ * run, and beside a container of a course that crashed, of which `ran` says that its web interface had
+ * answered: it fell later; and `previous`, beside a build that failed, is the
  * version that can be put back and used at once.
  */
 export type IDEState = {
@@ -736,6 +752,7 @@ export type IDEState = {
     output?: string[];
     exitCode?: number;
     error?: string;
+    ran?: boolean;
     address?: string;
     kit?: string;
     interface?: 'code-server' | 'web';
@@ -811,6 +828,7 @@ function isIDEState(value: unknown): value is IDEState {
         output,
         exitCode,
         error,
+        ran,
         address,
         kit,
         interface: iface,
@@ -830,6 +848,7 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
+        (ran === undefined || typeof ran === 'boolean') &&
         (address === undefined || typeof address === 'string') &&
         (kit === undefined || typeof kit === 'string') &&
         (iface === undefined || iface === 'code-server' || iface === 'web') &&
@@ -1112,6 +1131,19 @@ function isDraftFiles(value: unknown): value is DraftFiles {
  */
 export async function confirmDraft(id: string, tool: number, hash: string): Promise<Entry> {
     return post(id, 'kit', { tool, hash });
+}
+
+/**
+ * Gives the tutor of the course the failure of the build, or of the example, of the kit of the learner's own
+ * whose files have the hash: the learner's one action (DECISIONS.md, entry 45), which calls the tutor. What
+ * failed gradus knows itself. While the tutor answers it is refused, TutorBusy with no why; and with one:
+ * `given`, the tutor has it already, or that the failure, the kit or its output is no longer there to give.
+ */
+export async function giveFailure(
+    id: string,
+    { kit, hash, stage }: { kit: string; hash: string; stage: 'build' | 'example' },
+): Promise<Entry> {
+    return post(id, 'kit/failure', { kit, hash, stage });
 }
 
 /**

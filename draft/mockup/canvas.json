@@ -4,7 +4,7 @@
   "boards": {
     "ChatKit.dc.html": {
       "expand": "fill",
-      "h": 11251,
+      "h": 14245,
       "is_interactive": true,
       "title": "Карточка набора в чате",
       "w": 1296,
@@ -92,6 +92,15 @@
       "x": -1520,
       "y": 3400
     },
+    "KitOwnFailed.dc.html": {
+      "expand": "fill",
+      "h": 1320,
+      "is_interactive": true,
+      "title": "Свой набор: образ не собрался",
+      "w": 1440,
+      "x": -1520,
+      "y": 5320
+    },
     "Kits.dc.html": {
       "expand": "fill",
       "h": 900,
@@ -144,6 +153,24 @@
       "title": "5h · Урок: IDE остановилась",
       "w": 1440,
       "x": 6080,
+      "y": 3540
+    },
+    "LessonKitFailed.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5k · Урок: свой набор не собрался",
+      "w": 1440,
+      "x": 9120,
+      "y": 2440
+    },
+    "LessonKitFallen.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5l · Урок: контейнер своего набора не запускается",
+      "w": 1440,
+      "x": 9120,
       "y": 3540
     },
     "LessonKitLives.dc.html": {
@@ -268,6 +295,8 @@
     "LessonFallen.dc.html",
     "LessonKitWaits.dc.html",
     "LessonKitLives.dc.html",
+    "LessonKitFailed.dc.html",
+    "LessonKitFallen.dc.html",
     "ChatKit.dc.html",
     "Waiting.dc.html",
     "Start.dc.html",
@@ -275,6 +304,7 @@
     "KitsOwn.dc.html",
     "Kit.dc.html",
     "KitOwn.dc.html",
+    "KitOwnFailed.dc.html",
     "Settings.dc.html",
     "Courses.dc.html",
     "CourseList.dc.html",

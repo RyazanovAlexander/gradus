@@ -88,6 +88,12 @@
     display: none;
 }
 
+/* With no word of the state, the earlier version of the kit put back, the link begins the line. */
+.kit-chat-back {
+    justify-content: flex-start;
+    gap: 0;
+}
+
 .kit-chat-state {
     font-weight: 600;
 }

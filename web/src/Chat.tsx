@@ -48,6 +48,8 @@ import {
     type Entry,
     getCourse,
     getRoute,
+    giveFailure,
+    type IDEState,
     type KitTile,
     listKits,
     progressOf,
@@ -72,6 +74,7 @@ import {
     finishMarkOf,
     goalOf,
     type Item,
+    isGiven,
     keptVerdict,
     kitMarkOf,
     lessonOf,
@@ -85,6 +88,8 @@ import {
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
+import type { Failure, GiveFailure } from './KitFailure';
+import { useTelling } from './KitFailure';
 import type { ReadKits } from './Kits';
 import { Markdown } from './Markdown';
 import {
@@ -281,6 +286,7 @@ export function Chat({
     remove = deleteCourse,
     readKits = listKits,
     kitServer = chatKitServer,
+    give = giveFailure,
 }: {
     id: string;
     read?: Read;
@@ -297,6 +303,7 @@ export function Chat({
     remove?: DeleteCourse;
     readKits?: ReadKits;
     kitServer?: ChatKitServer;
+    give?: GiveFailure;
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
@@ -359,6 +366,7 @@ export function Chat({
                 stale={() => setStale((n) => n + 1)}
                 readKits={readKits}
                 kitServer={kitServer}
+                give={give}
             >
                 {state.kind === 'missing' && <p className="chat-note">{t.chat.missing}</p>}
                 {state.kind === 'failed' && (
@@ -407,6 +415,7 @@ export function ChatColumn({
     fresh = null,
     readKits = listKits,
     kitServer = chatKitServer,
+    give = giveFailure,
     children,
 }: {
     id: string;
@@ -430,6 +439,7 @@ export function ChatColumn({
     fresh?: { from: number; to: number } | null;
     readKits?: ReadKits;
     kitServer?: ChatKitServer;
+    give?: GiveFailure;
     children?: ReactNode;
 }) {
     const t = useText();
@@ -442,9 +452,9 @@ export function ChatColumn({
     // conversation keeps it closed until the call it started begins, or the stream says that none
     // did.
     const [sending, setSending] = useState<number | null>(null);
-    // The card of a kit whose confirmation is on its way: the server answers it once Docker has, long after
-    // the stream may have given the entry, which the field waits for alone.
-    const [confirming, setConfirming] = useState<number | null>(null);
+    // The card of a kit whose confirmation is on its way, or the failure of one being given: the server answers
+    // the first once Docker has, long after the stream may have given the entry, which the field waits for alone.
+    const [awaited, setAwaited] = useState<number | Failure | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     // A message whose sending failed when the server may have written it all the same: the answer
     // was lost, or was no entry. Should the stream give it, it was sent; if it came from the field,
@@ -463,9 +473,11 @@ export function ChatColumn({
     // was pressed: each moves the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
-    const kitConfirmed = confirming !== null && conversation.kitsConfirmed.includes(confirming);
+    const written =
+        awaited !== null &&
+        (typeof awaited === 'number' ? conversation.kitsConfirmed.includes(awaited) : isGiven(conversation, awaited));
     const waiting =
-        (sending !== null && !kitConfirmed && (sending === 0 || conversation.last < sending)) ||
+        (sending !== null && !written && (sending === 0 || conversation.last < sending)) ||
         (waitsFor !== null && (waitsFor === 0 || conversation.last < waitsFor));
     const closed = conversation.call !== 0 || waiting || lost;
     useEffect(() => {
@@ -541,7 +553,7 @@ export function ChatColumn({
         busy.current = true;
         turns.current++;
         setSending(0);
-        setConfirming(null);
+        setAwaited(null);
         setFailure(null);
         setUnsure(null);
         const after = conversation.last;
@@ -579,14 +591,14 @@ export function ChatColumn({
 
     /**
      * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal,
-     * a solution handed in, a lesson skipped, the confirmation of the card `kit` of a kit —:
-     * the field waits for it to be written, and then for the call it starts.
+     * a solution handed in, a lesson skipped, the confirmation of the card of a kit or a failure of one given,
+     * `what` is awaited then —: the field waits for it to be written, and then for the call it starts.
      */
-    const calling = async (write: () => Promise<Entry>, kit: number | null = null) => {
+    const calling = async (write: () => Promise<Entry>, what: number | Failure | null = null) => {
         const mine = ++turns.current;
         const sent = (seq: number | null) => mine === turns.current && setSending(seq);
         setSending(0);
-        setConfirming(kit);
+        setAwaited(what);
         setFailure(null);
         setUnsure(null);
         try {
@@ -633,6 +645,7 @@ export function ChatColumn({
     // The build of an image is shown by one card: that of the kit confirmed last, while the kit in the
     // learner's folder is of its very files, which another course or their own hand may have changed.
     const latestKit = conversation.kitsConfirmed.at(-1);
+    const telling = useTelling(conversation, closed, (failure) => calling(() => give(id, failure), failure));
     const kitCard = (seq: number) => {
         const card = conversation.kits[seq];
         if (card === undefined) {
@@ -651,7 +664,10 @@ export function ChatColumn({
                 live={conversation.live}
                 settled={conversation.settled}
                 builds={builds}
+                latest={seq === latestKit}
                 unread={seq === latestKit && !builds && kitsUnread}
+                ide={conversation.ide?.kit === card.id ? ideWord(conversation.ide) : ''}
+                telling={telling}
                 closed={closed}
                 server={kitServer}
                 confirm={() => calling(() => kitServer.confirm(id, seq, card.hash), seq)}
@@ -846,6 +862,16 @@ export function ChatColumn({
             )}
         </>
     );
+}
+
+/**
+ * A word for the state of a kit in the course's IDE, another one once its version or the state of its image is
+ * another; the container, which comes and goes over an image that is built, does not change it.
+ */
+function ideWord({ state, version, startedAt }: IDEState): string {
+    return ['built', 'starting', 'running', 'crashed'].includes(state)
+        ? `built ${version}`
+        : `${state} ${version} ${startedAt}`;
 }
 
 /** The current task of the lesson opened by the call of start_lesson numbered seq, as the route says it: 0 for a lesson of no steps, or not the open one. */

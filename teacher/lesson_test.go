@@ -90,6 +90,19 @@ func TestTheKitsPartNamesItsToolsAndTheLimits(t *testing.T) {
 	}
 }
 
+// The teacher's part for a kit says the facts of a failure of its build or of its example (DECISIONS.md, entry
+// 45): it calls nobody by itself, the learner may give it, and the draft after it begins as the kit they
+// confirmed, which its card and their confirmation replace.
+func TestTheKitsPartSaysWhatAFailureGivenIs(t *testing.T) {
+	said := strings.Join(strings.Fields(teacher.Kit), " ")
+	want := "neither calls anybody when it ends or fails. The learner may give you a failure of either: it is a turn of theirs, " +
+		"and after it gradus says what failed and gives the end of its output. A draft you write then begins as the kit they " +
+		"confirmed, and a card and their confirmation follow it as before."
+	if !strings.Contains(said, want) {
+		t.Errorf("the teacher's part for a kit does not say %q", want)
+	}
+}
+
 // The teacher's part for the route names the tool that proposes the finish and the mark `said`, and
 // says the facts of the finish and of "I know this" (DECISIONS.md, entry 34): no rule of what comes
 // first, which is the model's by the goal.

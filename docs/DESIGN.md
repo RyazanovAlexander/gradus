@@ -134,8 +134,9 @@ Triggers for an LLM call:
 - The learner finished a task, «Проверить», or skips it, «Пропустить»
   (entry 32). What a skip means is the model's.
 - The learner confirmed, in the chat, a kit the tutor wrote, «Подтвердить и
-  собрать» (entry 45). The end of its build and of its example calls nothing. Decided, not built
-  yet: the learner gave the tutor a failure of the build or of the example.
+  собрать» (entry 45). The end of its build and of its example calls nothing.
+- The learner gave the tutor a failure of the build or of the example of a kit of
+  their own, «Отдать тьютору» (entry 45).
 
 A question in a lesson is a message of the chat, and so is "I know this",
 which the model marks «со слов» or checks by a short lesson (entry 34). The
@@ -495,7 +496,8 @@ The agent loop is the only place where the model runs.
   /api/courses/{id}/kit/failure`, with the kit, the hash and the stage: gradus writes
   `kit.failed` with what it remembers of it — the step or the outcome, the code, the
   time and the end of the output —, and calls the model, which is told it as gradus's
-  data. No screen has that action yet. The chat
+  data. The action is where the learner sees the failure, on the card of the kit in the
+  chat and in the IDE's place in the lesson, `web/src/KitFailure.tsx`. The chat
   draws the card, in the course and in the lesson, by the parts of the page of a
   kit, `web/src/ChatKit.tsx` and `KitCard.tsx`: one that waits, with its
   confirmation; one confirmed, with the build of its image and the check of its example
@@ -595,8 +597,8 @@ The agent loop is the only place where the model runs.
   gradus may not use now; the tutor's tools that read a kit, write a
   draft and show it, and its card in the chat, with its confirmation and its
   build; the run of the example, `internal/example`, and how it ended, on the
-  card, on the page and on the tile, `web/src/KitCheck.tsx`; no screen has the return
-  yet) lie outside the binary,
+  card, on the page and on the tile, `web/src/KitCheck.tsx`; and the learner's actions on
+  a failure, the return among them, `web/src/KitFailure.tsx`) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the

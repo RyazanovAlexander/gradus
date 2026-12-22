@@ -709,7 +709,7 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 	m.docker.write("exit-"+Name(1000, testCourse), "3\n")
 	crashed := m.until(t, Crashed)
 	if crashed.ExitCode == nil || *crashed.ExitCode != 3 || crashed.Error != "the container's start ended with 3" ||
-		!slices.Equal(crashed.Output, []string{"[info] code-server started", "Error: out of memory"}) || crashed.Image != testTag {
+		!slices.Equal(crashed.Output, []string{"[info] code-server started", "Error: out of memory"}) || crashed.Image != testTag || !crashed.Ran {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	m.removed(t, 1)
@@ -725,6 +725,26 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 		t.Fatalf("a start after the crash gave %+v, %v", state, err)
 	}
 	m.until(t, Running)
+}
+
+// A container that ends before its web interface answers never ran, and the crash does not say it did.
+func TestAContainerThatEndsBeforeItAnswersNeverRan(t *testing.T) {
+	m := manager(t, time.Minute)
+	defer m.Hold(testCourse)()
+	m.code.down.Store(true)
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	// Its web interface is asked only once the container is started.
+	for deadline := time.Now().Add(5 * time.Second); m.code.requests.Load() == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the web interface was not asked")
+		}
+	}
+	m.docker.write("exit-"+Name(1000, testCourse), "127\n")
+	if crashed := m.until(t, Crashed); crashed.ExitCode == nil || *crashed.ExitCode != 127 || crashed.Ran {
+		t.Errorf("the crash is %+v", crashed)
+	}
 }
 
 func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
@@ -808,7 +828,7 @@ func TestACodeServerThatDoesNotAnswerHasCrashed(t *testing.T) {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)
-	if crashed.Error != "the kit's web interface did not answer in 300ms" {
+	if crashed.Error != "the kit's web interface did not answer in 300ms" || crashed.Ran {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	if m.code.requests.Load() < 2 {

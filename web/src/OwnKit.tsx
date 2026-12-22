@@ -26,6 +26,7 @@ import {
     KitNotFound,
     kitEnvironment,
     type OwnKitCard,
+    putBackKit,
     runExample,
     ServerError,
     type Started,
@@ -42,6 +43,7 @@ import { Built, Described, type EnvironmentAddress, Examples, type ReadEnvironme
 import { KitBuild } from './KitBuild';
 import { KitCard, KitPicture, Said, Warning } from './KitCard';
 import { KitCheck, passedOf, type RunExample } from './KitCheck';
+import type { PutBackKit } from './KitFailure';
 import { kitsBack } from './kitCategories';
 import { kitsPath, ownFolder } from './paths';
 import { useReturns } from './returns';
@@ -53,6 +55,7 @@ export type OwnKitServer = {
     readKit: ReadKit;
     readEnvironment: ReadEnvironment;
     build: (id: string) => Promise<Started>;
+    putBack: PutBackKit;
     runExample: RunExample;
     watch: WatchEnvironment;
     environmentAddress: EnvironmentAddress;
@@ -64,6 +67,7 @@ const gradus: OwnKitServer = {
     readKit: getKit,
     readEnvironment: getEnvironment,
     build: buildEnvironment,
+    putBack: putBackKit,
     runExample,
     watch: watchEnvironment,
     environmentAddress: kitEnvironment,
@@ -190,6 +194,17 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
             lead.current?.focus();
         }
     }, [led]);
+    // The earlier version put back is another kit for the page, which has no environment to show until it is
+    // read: the focus comes to the environment once it is there, unless the learner went on meanwhile.
+    const due = useRef(false);
+    useLayoutEffect(() => {
+        if (due.current && image !== null) {
+            due.current = false;
+            if (document.activeElement === null || document.activeElement === document.body) {
+                lead.current?.focus();
+            }
+        }
+    }, [image]);
 
     const confirm = async (card: OwnKitCard) => {
         if (confirming.current) {
@@ -233,7 +248,14 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
                 take(next);
                 watchAgain();
             }}
-            onRefused={() => void read()}
+            onReturned={(next) => {
+                due.current = true;
+                take(next);
+            }}
+            onRefused={() => {
+                void read();
+                watchAgain();
+            }}
         >
             {page !== null && <Described kit={page} environmentAddress={server.environmentAddress} />}
         </Environment>
@@ -356,8 +378,8 @@ function Head({
 
 /**
  * The environment of a kit the learner confirmed, on its page: the state of its image — building, failed,
- * not built, or Docker missing or refusing —, with the learner's action that builds it, builds it again or
- * asks Docker anew; built, how the example of the kit ended, with the action that checks it again; and, once
+ * not built, or Docker missing or refusing —, with the learner's action that builds it, builds it again,
+ * puts the earlier version of a kit that did not build back, or asks Docker anew; built, how the example of the kit ended, with the action that checks it again; and, once
  * gradus gives it, the kit's description of it.
  */
 function Environment({
@@ -366,6 +388,7 @@ function Environment({
     heading,
     server,
     onState,
+    onReturned,
     onRefused,
     children,
 }: {
@@ -374,6 +397,7 @@ function Environment({
     heading: RefObject<HTMLHeadingElement | null>;
     server: OwnKitServer;
     onState: (state: IDEState) => void;
+    onReturned: (state: IDEState) => void;
     onRefused: () => void;
     children: ReactNode;
 }) {
@@ -403,7 +427,14 @@ function Environment({
                 </span>
             </div>
             <p>{t.ownKit.environmentLine}</p>
-            <KitBuild id={card.id} image={image} server={server} onState={onState} onRefused={onRefused} />
+            <KitBuild
+                id={card.id}
+                image={image}
+                server={server}
+                onState={onState}
+                onReturned={onReturned}
+                onRefused={onRefused}
+            />
             <KitCheck card={card} image={image} run={server.runExample} onState={onState} onRefused={onRefused} />
             {children}
         </section>

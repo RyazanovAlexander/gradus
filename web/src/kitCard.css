@@ -448,7 +448,8 @@ summary.kit-file-line:focus-visible {
 
 /* While the learner's action is on its way, it is not one that may be pressed again. */
 .kit-card .ide-action[aria-disabled="true"],
-.kit-chat .ide-action[aria-disabled="true"] {
+.kit-chat .ide-action[aria-disabled="true"],
+.ide-card .ide-action[aria-disabled="true"] {
     background: var(--hover);
     color: var(--text-secondary);
     cursor: default;
@@ -471,6 +472,65 @@ summary.kit-file-line:focus-visible {
     color: var(--danger);
 }
 
-.kit-check-action {
-    align-self: flex-start;
+/*
+ * What the learner does about a failure (KitFailure.tsx): the actions in a row, the quiet one of them under
+ * the others where the place is narrow, and its second step, in the look of what a kit asks for beside the usual.
+ */
+.kit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.kit-put-back,
+.kit-put-back-leave {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.kit-put-back:hover {
+    color: var(--accent-text-hover);
+}
+
+.kit-put-back-leave {
+    padding: 0 10px;
+    color: var(--text-secondary);
+}
+
+.kit-put-back-leave:hover {
+    color: var(--text);
+}
+
+.kit-put-back[aria-disabled="true"],
+.kit-put-back-leave[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.kit-put-back-step {
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 0 14px;
+    border: 0;
+    border-left: 3px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kit-put-back-step strong {
+    font-weight: 600;
+}
+
+/* The question takes the focus as it opens: for a reader of the screen, not drawn. */
+.kit-put-back-step:focus {
+    outline: none;
 }

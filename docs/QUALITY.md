@@ -76,7 +76,10 @@ fallen —: the same lesson, its gradus started again before each snapshot,
 its Docker in that state. The lesson on a kit of the learner's own that waits
 to be confirmed, a copy of the kit «Go» confirmed and then changed in its folder,
 against `LessonKitWaits.dc.html` with no container and `LessonKitLives.dc.html`
-with that of the version confirmed still running, both at 1440 × 944. The finish, against
+with that of the version confirmed still running, both at 1440 × 944; and on such a kit that
+failed, at the same size: against `LessonKitFailed.dc.html` a new version of it whose build
+failed, the image of the earlier one kept, and against `LessonKitFallen.dc.html` its container
+ending as it starts, for the example and for the lesson. The finish, against
 `FinishChat.dc.html` at 1440 × 1400, `FinishHome.dc.html` at 1440 × 1440 and
 `FinishList.dc.html` at 1440 × 900: the same course taken on to its finish —
 the chat with the proposal, with «Ещё не готов» pressed and with the finish
@@ -90,15 +93,17 @@ the image built, the page and the panel open; and not built, its gradus
 started again with its Docker in that state, the board's chip drawn in the
 words the mockup's README gives it. The page of a kit of the learner's own,
 against `KitOwn.dc.html` at 1440 × 1840: the kit of `tools/screens/ownkit.mjs`,
-confirmed and then changed in its folder, the card, and a file of it opened.
+confirmed and then changed in its folder, the card, and a file of it opened; and, against
+`KitOwnFailed.dc.html` at 1440 × 1320, that kit confirmed again, its build failing.
 The card of a kit the tutor wrote, alone, cut out of its chat, against
 `ChatKit.dc.html`, at 772 px in the chat of a course — waiting, its files opened,
 out of date, replaced by a later one; confirmed, its image building, with the
-output shown and not, failed, and with no Docker, and built, with its example passed,
-running, failed, with no container, not run and not to be run, its gradus started again
-with its Docker in that state —, and at 388 px in the chat of the lesson: a new version of
-a kit confirmed before, and that one confirmed there, its build failing, its example
-passed and failed.
+output shown and not, and with no Docker, and built, with its example passed,
+running, failed, given to the tutor, with no container, not run and not to be run, its gradus started again
+with its Docker in that state; and a new version whose build failed, the return of the earlier
+one asked for, the failure given to the tutor and the earlier version put back —, and at 388 px in the chat of the lesson: a new version of
+a kit confirmed before, and that one confirmed there, its build failing, with the return asked for and the failure given,
+its example passed and failed.
 «Настройки», against `Settings.dc.html`
 at 1440 × 900: the page, the tooltip of «Настройки» and the panel open, its
 gradus given Claude Code on the page first. Each screen is drawn by a gradus of its own, in

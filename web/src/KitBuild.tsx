@@ -1,9 +1,7 @@
 // The build of the image of a kit of the learner's own (DECISIONS.md, entry 45), which is the learner's
 // action: what stands under its state — the step and the output while it builds, the last lines once it
-// failed, Docker missing or refusing —, with the action that builds it, builds it again or asks Docker
-// anew. On the page of the kit (OwnKit.tsx) and on the card of a draft confirmed in the chat (ChatKit.tsx).
-import type { ReactNode } from 'react';
-
+// failed (KitFailure.tsx), Docker missing or refusing —, with the action that builds it, builds it again or
+// asks Docker anew. On the page of the kit (OwnKit.tsx) and on the card of a draft confirmed in the chat (ChatKit.tsx).
 import './theme.css';
 import './ide.css';
 import './kitCard.css';
@@ -12,36 +10,41 @@ import { Output, Progress } from './Building';
 import { useAction } from './environment';
 import { useText } from './i18n';
 import { FileOpenIcon } from './icons';
-import { failedOf, tailOf, viewOf } from './ide';
+import { tailOf, viewOf } from './ide';
+import { BuildFailed, type PutBackKit, type Telling } from './KitFailure';
 
 /** What the build asks of gradus's server, of the kit with the id. */
 export type KitBuildServer = {
     readEnvironment: (id: string) => Promise<IDEState>;
     build: (id: string) => Promise<Started>;
+    putBack: PutBackKit;
 };
 
 /**
  * What is under the state of the image, and the learner's action there is; nothing under an image that is
- * built. `onState` is given the state an action answers with, and `onRefused` is told that gradus may not
- * build the kit as it is now. `folded`, the output stays out of sight until the learner opens it, but of a
- * build that failed; `failedNote` stands between those lines and the action.
+ * built. `telling` is the tutor a failed build may be given to, null where there is none. `onState` is given
+ * the state an action answers with, `onReturned` that of the earlier version put back, and `onRefused` is told
+ * that gradus may not build the kit as it is now. `folded`, the output stays out of sight until the learner
+ * opens it, but of a build that failed.
  */
 export function KitBuild({
     id,
     image,
     server,
+    telling = null,
     onState,
+    onReturned,
     onRefused,
     folded = false,
-    failedNote,
 }: {
     id: string;
     image: IDEState;
     server: KitBuildServer;
+    telling?: Telling | null;
     onState: (state: IDEState) => void;
+    onReturned: (state: IDEState) => void;
     onRefused: () => void;
     folded?: boolean;
-    failedNote?: ReactNode;
 }) {
     const t = useText();
     const view = viewOf(image);
@@ -58,7 +61,6 @@ export function KitBuild({
             {label}
         </button>
     );
-    const failed = view === 'failed' ? failedOf(image, t.ide) : null;
     const output = tailOf(image.output);
     return (
         <>
@@ -79,13 +81,16 @@ export function KitBuild({
                     <p className="kit-confirm-note">{t.ownKit.buildingNote}</p>
                 </>
             )}
-            {failed !== null && (
-                <>
-                    <p>{failed.said}</p>
-                    <Output lines={failed.lines} label={null} />
-                    {failedNote}
-                    {action(t.ide.buildAgain, build)}
-                </>
+            {view === 'failed' && (
+                <BuildFailed
+                    kit={id}
+                    image={image}
+                    telling={telling}
+                    server={server}
+                    onState={onState}
+                    onReturned={onReturned}
+                    onRefused={onRefused}
+                />
             )}
             {view === 'no-docker' && (
                 <>

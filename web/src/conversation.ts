@@ -18,6 +18,7 @@ import {
     type StreamEvent,
 } from './api';
 import type { Text } from './i18n';
+import { ownFolder } from './paths';
 import {
     type Answer,
     answerOf,
@@ -660,6 +661,26 @@ export function endOf(state: Conversation, lesson: number): 'passed' | 'skipped'
 export function goalOf(state: Conversation, seq: number): GoalInput | null {
     const widget = state.widgets[seq]?.widget;
     return state.drafts.includes(seq) && widget?.name === 'draft_goal' ? widget.input : null;
+}
+
+/**
+ * Whether the tutor of the course writes kits (DECISIONS.md, entry 45): until a goal is confirmed, and of a
+ * goal of no kit, or of one of the learner's own. The tutor of a course on a kit of the binary has no tool
+ * that does.
+ */
+export function writesKits(state: Conversation): boolean {
+    const kit = goalOf(state, state.confirmed.at(-1) ?? 0)?.kit;
+    return kit === undefined || ownFolder(kit) !== null;
+}
+
+/** Whether the tutor has the failure, by the journal: that very one, not an earlier one of the same kit. */
+export function isGiven(state: Conversation, failure: KitFailure): boolean {
+    return state.kitFailures.some((given) => sameFailure(given, failure));
+}
+
+/** Whether the two are one failure: of the same files, at the same stage, at the same time. */
+export function sameFailure(one: KitFailure, other: KitFailure): boolean {
+    return one.kit === other.kit && one.hash === other.hash && one.stage === other.stage && one.at === other.at;
 }
 
 /** The lesson of the call of start_lesson numbered seq, if it is one shown. */

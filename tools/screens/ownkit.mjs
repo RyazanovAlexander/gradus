@@ -167,6 +167,17 @@ export async function putOwnKit(url, courses) {
     return id;
 }
 
+/**
+ * Puts another version of the kit the learner confirmed in its place, that of putOwnKit, and the learner confirms
+ * it: the one before it lies where gradus keeps a version replaced, until the image of the new one is built.
+ */
+export async function putNewVersion(url, courses) {
+    const folder = path.join(courses, 'kits', OWN_KIT);
+    await fs.cp(folder, path.join(courses, 'kits', '.previous', OWN_KIT), { recursive: true });
+    await put(folder, files);
+    return confirm(url, OWN_KIT);
+}
+
 /** Changes a file of the draft of the kit in the one course of the folder, as nothing but gradus should. */
 export async function changeDraft(courses) {
     const drafts = (await fs.readdir(courses, { withFileTypes: true }))

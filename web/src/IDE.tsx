@@ -15,6 +15,9 @@
 // (DECISIONS.md, entry 45) — has a card too, which says so and leads to the kit. Over an IDE that runs
 // from the version confirmed earlier it is a strip, and the frame under it is not loaded again as the
 // strip comes and goes: the learner's edits are in it.
+//
+// A failure of a kit of the learner's own — its build, or its container, which did not start when gradus
+// checked the kit either — has the learner's actions of the kit's card in the chat (KitFailure.tsx).
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import './theme.css';
@@ -23,14 +26,25 @@ import {
     buildEnvironment as buildOnServer,
     type IDEState,
     type KitWhy,
+    putBackKit,
     type Started,
     startIDE as startOnServer,
 } from './api';
 import { Output, Progress } from './Building';
+import { useAction, useHeldFocus } from './environment';
 import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon, WaitsIcon } from './icons';
 import { comesAlone, crashedOf, factsOf, failedOf, kitSaid, tailOf, viewOf } from './ide';
 import { Said, warned } from './KitCard';
+import {
+    BuildFailed,
+    exampleFailureOf,
+    type Failure,
+    GiveButton,
+    giveFailedOf,
+    type PutBackKit,
+    type Telling,
+} from './KitFailure';
 import { ownFolder } from './paths';
 
 // What the frame of the kit's web interface may do (DECISIONS.md, entry 45), whose origin is not
@@ -56,7 +70,8 @@ const Waiting = createContext<string | null>(null);
 /**
  * The IDE of the lesson, or the card of its state; waiting is the path of the lesson's files the
  * learner asked to show while the IDE did not run (DECISIONS.md, entry 35, the paths of the lesson's
- * files), which each card says will open.
+ * files), which each card says will open. `telling` is the tutor a failure of the course's kit is given to, null
+ * where there is none, and `refused` is told that the kit, or the failure, is another by now than the card shows.
  */
 export function IDE({
     waiting = null,
@@ -66,6 +81,9 @@ export function IDE({
     state: IDEState | null;
     start?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    telling?: Telling | null;
+    refused?: () => void;
     waiting?: string | null;
 }) {
     return (
@@ -80,11 +98,17 @@ function Area({
     state,
     start = startOnServer,
     build = buildOnServer,
+    putBack = putBackKit,
+    telling = null,
+    refused = () => {},
 }: {
     id: string;
     state: IDEState | null;
     start?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    telling?: Telling | null;
+    refused?: () => void;
 }) {
     const t = useText();
     // The state shown: the stream's, or an answer's that came after it.
@@ -130,7 +154,9 @@ function Area({
     const startContainer = press(() => start(id), t.ide.startFailed);
     // The image of the course's kit, which its state names (DECISIONS.md, entry 41).
     // An answer the card shows by itself is the image's alone, with no kit: the stream's names it.
-    const buildImage = press(() => build(shown?.kit ?? state?.kit ?? ''), t.ide.buildFailed);
+    const kit = shown?.kit ?? state?.kit ?? '';
+    const own = ownFolder(kit) !== null;
+    const buildImage = press(() => build(kit), t.ide.buildFailed);
 
     // Once each time the image is built — the screen came with it so, or a build ended —, whatever
     // the learner pressed meanwhile.
@@ -218,7 +244,6 @@ function Area({
             );
         case 'not-built': {
             const hosts = shown.hosts ?? state?.hosts;
-            const own = ownFolder(shown.kit ?? state?.kit ?? '') !== null;
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
                     <p className="ide-text">
@@ -272,6 +297,27 @@ function Area({
                 </Card>
             );
         case 'failed': {
+            if (own) {
+                return (
+                    <Card icon={<EnvironmentWarningIcon />} title={t.ide.failed} fault>
+                        <BuildFailed
+                            kit={kit}
+                            image={shown}
+                            telling={telling}
+                            server={{ build, putBack }}
+                            onState={(next) => {
+                                if (comesAlone(next)) {
+                                    setShown(next);
+                                }
+                            }}
+                            // The course's stream gives the state of the version that is back.
+                            onReturned={() => {}}
+                            onRefused={refused}
+                        />
+                        <p className="ide-note">{t.ide.chatWorks}</p>
+                    </Card>
+                );
+            }
             const { said, lines } = failedOf(shown, t.ide);
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={t.ide.failed} fault>
@@ -286,8 +332,28 @@ function Area({
         }
         case 'crashed': {
             const { said, error } = crashedOf(shown, t.ide);
+            const title = codeServer ? t.ide.fallen : t.ide.fallenOther;
+            // The container did not start, and did not when gradus checked the kit either: the kit is at fault.
+            // One that ran and fell later may have fallen by what the learner ran there.
+            const never = own && shown.ran !== true && shown.example?.state === 'no-start';
+            const example = never ? exampleFailureOf(kit, shown) : null;
+            if (
+                example !== null &&
+                telling !== null &&
+                (shown.example?.output !== undefined || telling.given(example))
+            ) {
+                return (
+                    <Card icon={<EnvironmentWarningIcon />} title={title} fault>
+                        <p className="ide-text">{said}</p>
+                        <Output lines={[...(shown.error ? [shown.error] : []), ...tailOf(shown.output)]} label={null} />
+                        <NeverStarted failure={example} telling={telling} restart={startContainer} refused={refused} />
+                        {failed}
+                        <p className="ide-note">{t.ide.chatWorks}</p>
+                    </Card>
+                );
+            }
             return (
-                <Card icon={<EnvironmentWarningIcon />} title={codeServer ? t.ide.fallen : t.ide.fallenOther} fault>
+                <Card icon={<EnvironmentWarningIcon />} title={title} fault>
                     <p className="ide-text">{said}</p>
                     {error !== null && <Output lines={[error]} label={null} />}
                     <p className="ide-text">{codeServer ? t.ide.fallenText : t.ide.fallenOtherText}</p>
@@ -309,6 +375,62 @@ function Area({
                 </Card>
             );
     }
+}
+
+/**
+ * What is said of a container of the course that never starts, by the check of its kit, and the learner's
+ * actions: to give the tutor the failure of that check, unless it has it, and to start the container again.
+ */
+function NeverStarted({
+    failure,
+    telling,
+    restart,
+    refused,
+}: {
+    failure: Failure;
+    telling: Telling;
+    restart: () => Promise<void>;
+    refused: () => void;
+}) {
+    const t = useText();
+    const given = telling.given(failure);
+    const { press, busy, failure: failed } = useAction(`${failure.at} ${given} ${telling.settled}`, () => {}, refused);
+    const again = press(async () => {
+        await restart();
+        return null;
+    }, t.ide.startFailed);
+    return (
+        <>
+            <p className="ide-text">
+                {`${t.kitFailure.crashed} ${given ? t.kitFailure.given : t.kitFailure.crashedNote}`}
+            </p>
+            <div className="kit-actions">
+                {!given && (
+                    <GiveButton
+                        filled
+                        muted={busy || telling.closed}
+                        onClick={press(async () => {
+                            await telling.give(failure);
+                            return null;
+                        }, giveFailedOf(t))}
+                    />
+                )}
+                <button
+                    type="button"
+                    className="chat-card-button"
+                    aria-disabled={busy}
+                    onClick={busy ? undefined : () => void again()}
+                >
+                    {t.ide.restart}
+                </button>
+            </div>
+            {failed !== null && (
+                <p role="alert" className="ide-failure">
+                    {failed}
+                </p>
+            )}
+        </>
+    );
 }
 
 /**
@@ -339,7 +461,10 @@ function Strip({ why, kit }: { why: KitWhy; kit: string }) {
     );
 }
 
-/** A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what it says. */
+/**
+ * A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what
+ * it says. An action that takes itself away leaves the focus at the heading.
+ */
 function Card({
     icon,
     title,
@@ -352,14 +477,18 @@ function Card({
     children: ReactNode;
 }) {
     const t = useText();
+    const heading = useRef<HTMLHeadingElement>(null);
+    const focus = useHeldFocus(heading);
     return (
-        <section aria-label={t.ide.label} className="ide">
+        <section aria-label={t.ide.label} className="ide" {...focus}>
             <div className={fault ? 'ide-card ide-card-fault' : 'ide-card'}>
                 <div className="ide-head">
                     {icon}
                     <div className="ide-names">
                         <div className="ide-label">{t.ide.environment}</div>
-                        <h2 className="ide-title">{title}</h2>
+                        <h2 ref={heading} tabIndex={-1} className="ide-title">
+                            {title}
+                        </h2>
                     </div>
                 </div>
                 {children}

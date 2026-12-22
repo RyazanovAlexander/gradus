@@ -620,7 +620,7 @@ example: [cabal, test, --offline]
 </section>
 
 <section aria-label="Образ не собрался" style="display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Образ не собрался</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">строки видны сразу</div></div>
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Образ не собрался</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">строки видны сразу; ссылка — пока прежнюю версию можно вернуть</div></div>
 <div style="display: grid; grid-template-columns: 772px 388px; gap: 40px; align-items: start">
 <div style="min-width: 0">
 <section aria-label="Набор Haskell" data-state="failed" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
@@ -641,8 +641,12 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
 </div>
-<p style="margin: 0">Если причина в наборе, напишите тьютору, что показано выше: сам он об этом не узнает.</p>
-<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Собрать снова</button>
+<p style="margin: 0">Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные шаги Docker сохранил.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+<button type="button" style="min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: #F2B866; font: inherit; font-weight: 600; cursor: pointer">Вернуть прежнюю версию</button>
+</div>
 </div>
 </div>
 </section>
@@ -666,8 +670,190 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
 </div>
-<p style="margin: 0">Если причина в наборе, напишите тьютору, что показано выше: сам он об этом не узнает.</p>
-<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Собрать снова</button>
+<p style="margin: 0">Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные шаги Docker сохранил.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+<button type="button" style="min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: #F2B866; font: inherit; font-weight: 600; cursor: pointer">Вернуть прежнюю версию</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</section>
+
+<section aria-label="Образ не собрался, возврат вторым шагом" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Образ не собрался, возврат вторым шагом</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">на месте, без диалога; ссылка на это время уходит</div></div>
+<div style="display: grid; grid-template-columns: 772px 388px; gap: 40px; align-items: start">
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="failed-back" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><strong style="font-weight: 600; color: #FF9B8F">Образ не собрался</strong></div>
+<p style="margin: 0">Сборка остановилась на шаге 2 из 3. Последние строки её вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 [2/3] RUN curl -fsSL https://downloads.haskell.org/ghcup/x86_64-linux-ghcup -o /usr/local/bin/ghcup …</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 3.398 [ Error ] [GHCup-00140] Unable to download file: https://downloads.haskell.org/~ghc/9.12.2/ghc-9.12.2-x86_64-deb12-linux.tar.xz</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 ERROR: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+</div>
+<p style="margin: 0">Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные шаги Docker сохранил.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+</div>
+<div role="group" aria-label="Вернуть прежнюю версию?" style="padding-left: 14px; border-left: 3px solid #F2B866; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-weight: 600">Вернуть прежнюю версию?</strong>
+<div>Вернётся прежняя версия набора, собирать её не нужно. Та, что не собралась, удалится.</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Вернуть</button>
+<button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #A3ABB6; font: inherit; font-weight: 600; cursor: pointer">Отмена</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="failed-back" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><strong style="font-weight: 600; color: #FF9B8F">Образ не собрался</strong></div>
+<p style="margin: 0">Сборка остановилась на шаге 2 из 3. Последние строки её вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 [2/3] RUN curl -fsSL https://downloads.haskell.org/ghcup/x86_64-linux-ghcup -o /usr/local/bin/ghcup …</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 3.398 [ Error ] [GHCup-00140] Unable to download file: https://downloads.haskell.org/~ghc/9.12.2/ghc-9.12.2-x86_64-deb12-linux.tar.xz</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 ERROR: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+</div>
+<p style="margin: 0">Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные шаги Docker сохранил.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+</div>
+<div role="group" aria-label="Вернуть прежнюю версию?" style="padding-left: 14px; border-left: 3px solid #F2B866; display: flex; flex-direction: column; gap: 8px">
+<strong style="font-weight: 600">Вернуть прежнюю версию?</strong>
+<div>Вернётся прежняя версия набора, собирать её не нужно. Та, что не собралась, удалится.</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Вернуть</button>
+<button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #A3ABB6; font: inherit; font-weight: 600; cursor: pointer">Отмена</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</section>
+
+<section aria-label="Образ не собрался, ошибка у тьютора" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Образ не собрался, ошибка у тьютора</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">пока поправленный набор не подтверждён или не открылся другой урок</div></div>
+<div style="display: grid; grid-template-columns: 772px 388px; gap: 40px; align-items: start">
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="failed-given" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><strong style="font-weight: 600; color: #FF9B8F">Образ не собрался</strong></div>
+<p style="margin: 0">Сборка остановилась на шаге 2 из 3. Последние строки её вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 [2/3] RUN curl -fsSL https://downloads.haskell.org/ghcup/x86_64-linux-ghcup -o /usr/local/bin/ghcup …</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 3.398 [ Error ] [GHCup-00140] Unable to download file: https://downloads.haskell.org/~ghc/9.12.2/ghc-9.12.2-x86_64-deb12-linux.tar.xz</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 ERROR: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+</div>
+<p style="margin: 0">Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+<button type="button" style="min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: #F2B866; font: inherit; font-weight: 600; cursor: pointer">Вернуть прежнюю версию</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="failed-given" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><strong style="font-weight: 600; color: #FF9B8F">Образ не собрался</strong></div>
+<p style="margin: 0">Сборка остановилась на шаге 2 из 3. Последние строки её вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 [2/3] RUN curl -fsSL https://downloads.haskell.org/ghcup/x86_64-linux-ghcup -o /usr/local/bin/ghcup …</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 3.398 [ Error ] [GHCup-00140] Unable to download file: https://downloads.haskell.org/~ghc/9.12.2/ghc-9.12.2-x86_64-deb12-linux.tar.xz</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 ERROR: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+</div>
+<p style="margin: 0">Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Собрать снова</button>
+<button type="button" style="min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: #F2B866; font: inherit; font-weight: 600; cursor: pointer">Вернуть прежнюю версию</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</section>
+
+<section aria-label="Прежняя версия возвращена" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Прежняя версия возвращена</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">пока страницу не открыли заново</div></div>
+<div style="display: grid; grid-template-columns: 772px 388px; gap: 40px; align-items: start">
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="returned" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><a href="KitOwn.dc.html" style="font-weight: 600; text-decoration: none">Открыть набор</a></div>
+<p style="margin: 0">Прежняя версия снова на месте, неудачная удалена.</p>
+</div>
+</div>
+</section>
+</div>
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="returned" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div><a href="KitOwn.dc.html" style="font-weight: 600; text-decoration: none">Открыть набор</a></div>
+<p style="margin: 0">Прежняя версия снова на месте, неудачная удалена.</p>
 </div>
 </div>
 </section>
@@ -766,8 +952,11 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Error: [Cabal-7125]</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Failed to build lesson-0.1.0.0.</div>
 </div>
-<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Если причина в наборе, напишите тьютору, что показано выше.</p>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -790,8 +979,69 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Error: [Cabal-7125]</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Failed to build lesson-0.1.0.0.</div>
 </div>
-<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Если причина в наборе, напишите тьютору, что показано выше.</p>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</section>
+
+<section aria-label="Пример не прошёл, ошибка у тьютора" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Пример не прошёл, ошибка у тьютора</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">так же — о примере, который не уложился, и о контейнере, который не запустился</div></div>
+<div style="display: grid; grid-template-columns: 772px 388px; gap: 40px; align-items: start">
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="example-given" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px"><span style="display: inline-flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg>Образ собран</span><a href="KitOwn.dc.html" style="font-weight: 600; text-decoration: none">Открыть набор</a></div>
+<strong style="font-weight: 600; color: #FF9B8F">Пример набора не прошёл</strong>
+<p style="margin: 0">Его команда завершилась с кодом 1. Последние строки вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">src/Lesson.hs:7:1: error: [GHC-88464] Variable not in scope: total</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Error: [Cabal-7125]</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Failed to build lesson-0.1.0.0.</div>
+</div>
+<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div style="min-width: 0">
+<section aria-label="Набор Haskell" data-state="example-given" style="box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px"><div style="flex-shrink: 0; width: 96px; height: 62px; border-radius: 12px; background: #23272E; display: flex; align-items: center; justify-content: center"><img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22150%22%20height%3D%2290%22%20viewBox%3D%220%200%20150%2090%22%3E%3Cpath%20d%3D%22M12%2014%20H30%20L52%2045%20L30%2076%20H12%20L34%2045%20Z%22%20fill%3D%22%237a6bb0%22%2F%3E%3Cpath%20d%3D%22M40%2014%20H58%20L102%2076%20H84%20L70%2057%20L56%2076%20H40%20L62%2045%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3Cpath%20d%3D%22M84%2032%20H136%20V44%20H92%20Z%20M98%2050%20H136%20V62%20H106%20Z%22%20fill%3D%22%239b8ad6%22%2F%3E%3C%2Fsvg%3E%0A" style="display: block; max-width: 88%; max-height: 88%"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px"><span style="font-size: 13px; color: #A3ABB6">Набор</span><span style="font-size: 13px; color: #F2B866">подтверждён</span></div>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Haskell</h3>
+<div style="color: #A3ABB6; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px"><span style="display: inline-flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 8.5 L6.5 12 L13 4.5"></path></svg>Образ собран</span><a href="KitOwn.dc.html" style="font-weight: 600; text-decoration: none">Открыть набор</a></div>
+<strong style="font-weight: 600; color: #FF9B8F">Пример набора не прошёл</strong>
+<p style="margin: 0">Его команда завершилась с кодом 1. Последние строки вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">src/Lesson.hs:7:1: error: [GHC-88464] Variable not in scope: total</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Error: [Cabal-7125]</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Failed to build lesson-0.1.0.0.</div>
+</div>
+<p style="margin: 0">Курсам это не мешает, и ошибка может быть в самом примере. Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -819,7 +1069,11 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Building library for lesson-0.1.0.0...</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">[1 of 1] Compiling Lesson</div>
 </div>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Тьютор получит конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -841,7 +1095,11 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">Building library for lesson-0.1.0.0...</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">[1 of 1] Compiling Lesson</div>
 </div>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Тьютор получит конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -868,8 +1126,11 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">the container's start ended with 127</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">/usr/local/bin/start.sh: 3: exec: code-server: not found</div>
 </div>
-<p style="margin: 0">Пока он не запускается, IDE курсов на этом наборе не откроется. Если причина в наборе, напишите тьютору, что показано выше.</p>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Пока он не запускается, IDE курсов на этом наборе не откроется. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -890,8 +1151,11 @@ example: [cabal, test, --offline]
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">the container's start ended with 127</div>
 <div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">/usr/local/bin/start.sh: 3: exec: code-server: not found</div>
 </div>
-<p style="margin: 0">Пока он не запускается, IDE курсов на этом наборе не откроется. Если причина в наборе, напишите тьютору, что показано выше.</p>
-<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+<p style="margin: 0">Пока он не запускается, IDE курсов на этом наборе не откроется. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отдать тьютору</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Проверить снова</button>
+</div>
 </div>
 </div>
 </section>
@@ -1112,7 +1376,7 @@ example: [cabal, test, --offline]
 </section>
 </main>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1296,"height":8352}
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1296,"height":14245}
 }'>
 class Component extends DCLogic {
 renderVals() {

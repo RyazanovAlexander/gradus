@@ -24,12 +24,14 @@ import {
     getPaths,
     getRoute,
     getSettings,
+    giveFailure,
     KitNotFound,
     kitEnvironment,
     kitPicture,
     listCourses,
     listKits,
     NotShown,
+    putBackKit,
     runExample,
     ServerError,
     type StreamEvent,
@@ -922,6 +924,45 @@ describe('getConfirmation and confirmKit', () => {
             why: '',
             message: 'the server answered 500',
         });
+    });
+});
+
+describe('putBackKit and giveFailure', () => {
+    it('put the earlier version of a kit back in the place of the one that did not build', async () => {
+        const fetch = answer(200, { state: 'built', version: 'bb' });
+        await expect(putBackKit('own-../x', 'bb', 'aa')).resolves.toEqual({ state: 'built', version: 'bb' });
+        expect(fetch).toHaveBeenCalledWith('/api/kits/own-..%2Fx/previous', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"hash":"bb","replaces":"aa"}',
+        });
+        // The version is back, and gradus may not use it: the page asks what the kit is.
+        answer(200, { why: 'unconfirmed' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ why: 'unconfirmed' });
+        answer(409, { error: 'no version is kept', why: 'none' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ status: 409, why: 'none' });
+        answer(404, { error: 'there is no such kit' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toBeInstanceOf(KitNotFound);
+        answer(500, 'oops');
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ status: 500, why: '' });
+    });
+
+    it('give a failure to the tutor of a course, and say why it is not given', async () => {
+        const entry = { seq: 9, at: 'now', by: 'learner', type: 'kit.failed', data: {} };
+        const fetch = answer(201, entry);
+        const failure = { kit: 'own-x', hash: 'aa', stage: 'build', at: 'then' } as const;
+        await expect(giveFailure('x', failure)).resolves.toEqual(entry);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/kit/failure', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"kit":"own-x","hash":"aa","stage":"build"}',
+        });
+        answer(409, { error: 'the tutor has it', why: 'given' });
+        await expect(giveFailure('x', failure)).rejects.toMatchObject({ why: 'given' });
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = giveFailure('x', failure);
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ why: '' });
     });
 });
 

@@ -26,6 +26,7 @@ import {
 import type { Confirm, LessonAct } from './Chat';
 import { CHAT_MIN, IDE_MIN, KEY, STEP } from './chatWidth';
 import { Frame } from './Frame';
+import type { GiveFailure, PutBackKit } from './KitFailure';
 import { Lesson } from './Lesson';
 import { inEnglish, noRussianWords } from './languages.setup';
 import css from './lesson.css?raw';
@@ -118,6 +119,8 @@ const renderLesson = ({
     start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } })),
     build = vi.fn(),
     readIDE = vi.fn(async (): Promise<IDEState> => ({ state: 'later' })),
+    give = vi.fn<GiveFailure>(),
+    putBack = vi.fn<PutBackKit>(),
     store = memory(),
     send = vi.fn(),
     readPaths = vi.fn(async () => []),
@@ -134,6 +137,8 @@ const renderLesson = ({
     start?: (id: string) => Promise<Started>;
     build?: (kit: string) => Promise<Started>;
     readIDE?: (id: string) => Promise<IDEState>;
+    give?: GiveFailure;
+    putBack?: PutBackKit;
     store?: Store;
     send?: (id: string, text: string) => Promise<Entry>;
     readPaths?: (id: string) => Promise<string[]>;
@@ -154,6 +159,8 @@ const renderLesson = ({
                 store={store}
                 build={build}
                 readIDE={readIDE}
+                give={give}
+                putBack={putBack}
                 finish={finish}
                 send={send}
                 readPaths={readPaths}
@@ -1223,6 +1230,85 @@ describe('Lesson of a course on a kit of the learner’s own', () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
         }
         expect(readIDE).not.toHaveBeenCalled();
+    });
+
+    const broken: IDEState = {
+        state: 'failed',
+        kit: 'own-haskell',
+        interface: 'code-server',
+        version: 'aa',
+        startedAt: '2026-12-22T12:00:00Z',
+        output: ['no such file'],
+        exitCode: 1,
+        previous: { hash: 'bb', standing: 'ready' },
+    };
+    const failure = { kit: 'own-haskell', hash: 'aa', stage: 'build', at: broken.startedAt };
+    const action = (name: string) => within(ide()).getByRole('button', { name });
+
+    it('gives the failure of its build, the panel opened on the chat, its field closed until the entry comes', async () => {
+        let answer: (entry: Entry) => void = () => {};
+        const give = vi.fn<GiveFailure>(() => new Promise((resolve) => (answer = resolve)));
+        const s = await opened({ give });
+        await s.give({ kind: 'ide', ide: broken });
+        menu('Скрыть панель').click();
+        await vi.waitFor(() => expect(panel()).toBeNull());
+        await userEvent.click(action('Отдать тьютору'));
+        expect(give).toHaveBeenCalledExactlyOnceWith(course.id, failure);
+        const field = () => screen.getByLabelText('Сообщение тьютору');
+        expect(field().getAttribute('aria-disabled')).toBe('true');
+        expect(chat()).toBeNull();
+        const given = entry(11, 'kit.failed', failure, 'learner');
+        await act(async () => answer(given));
+        await vi.waitFor(() => expect(chat()).not.toBeNull());
+        expect(field().getAttribute('aria-disabled')).toBe('true');
+        await s.entries(given);
+        expect(within(ide()).getByText(/^Эта ошибка у тьютора\./)).not.toBeNull();
+        expect(within(ide()).queryByRole('button', { name: 'Отдать тьютору' })).toBeNull();
+        await s.entries(
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        expect(field().getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('opens the field once the entry has come, though the server has not answered', async () => {
+        const s = await opened({ give: vi.fn<GiveFailure>(() => new Promise(() => {})) });
+        await s.give({ kind: 'ide', ide: broken });
+        await userEvent.click(action('Отдать тьютору'));
+        await s.entries(
+            entry(11, 'kit.failed', failure, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        expect(screen.getByLabelText('Сообщение тьютору').getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('says that the failure was not given, and leaves the panel as it was', async () => {
+        const give = vi.fn<GiveFailure>().mockRejectedValueOnce(new TutorBusy(409, 'busy'));
+        const s = await opened({ give });
+        await s.give({ kind: 'ide', ide: broken });
+        await userEvent.click(action('Отдать тьютору'));
+        expect((await within(ide()).findByRole('alert')).textContent).toBe('Сейчас не отдать: тьютор ещё отвечает.');
+        expect(chat()).toBeNull();
+        expect(screen.getByLabelText('Сообщение тьютору').getAttribute('aria-disabled')).toBe('false');
+        // The tutor answers another turn, of the chat: nothing is given meanwhile.
+        await s.entries(entry(11, 'message.sent', { text: 'Да' }, 'learner'));
+        expect(action('Отдать тьютору').getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('asks for the state itself where the earlier version is not put back, until the stream speaks again', async () => {
+        const { previous: _, ...alone } = broken;
+        const readIDE = vi.fn(async (): Promise<IDEState> => ({ ...alone, output: ['another'] }));
+        const putBack = vi.fn<PutBackKit>(() => Promise.reject(new ServerError(409, 'no version', 'none')));
+        const s = await opened({ readIDE, putBack });
+        await s.give({ kind: 'ide', ide: broken });
+        await userEvent.click(action('Вернуть прежнюю версию'));
+        await userEvent.click(action('Вернуть'));
+        expect(putBack).toHaveBeenCalledExactlyOnceWith('own-haskell', 'bb', 'aa');
+        await vi.waitFor(() => expect(within(ide()).getByText('another')).not.toBeNull());
+        expect(within(ide()).queryByRole('button', { name: 'Вернуть прежнюю версию' })).toBeNull();
+        await s.give({ kind: 'ide', ide: runs });
+        expect(within(ide()).getByTitle('IDE урока')).not.toBeNull();
     });
 
     it('asks for the kit where its start or its build is refused for it', async () => {

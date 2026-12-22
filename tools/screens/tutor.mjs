@@ -524,6 +524,9 @@ export const KIT_AGAIN = 'Обнови GHC в наборе Haskell.';
 export const KIT_WORDS = 'Готового набора для Haskell нет, поэтому я написал его. Посмотрите карточку.';
 export const KIT_TAKEN = 'Набор подтверждён.';
 
+/** The tutor's words on a failure of the kit given, on no board either: no card follows them, so the one given stays. */
+export const KIT_LOOKS = 'Смотрю, что пошло не так.';
+
 /** What opens a text of gradus's own joined to a message of the learner's, as gradus joins it. */
 const GRADUS = '\n\n[gradus]\n';
 
@@ -533,10 +536,13 @@ const WRITTEN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}\n/m;
 /** How gradus tells the learner's confirmation of a draft of a kit. */
 const CONFIRMED = 'Confirmed the draft of the kit ';
 
+/** How gradus tells that the learner gave a failure of the kit to the tutor. */
+const GAVE = 'Gave the failure of ';
+
 /**
  * What the tutor answers to a message on a kit of the learner's own, by its words, whatever the turn: the
  * draft written whole and shown, begun of nothing or as the kit in the learner's folder is, its file that is
- * no text taken away; the confirmation, a few words. Undefined for any other message.
+ * no text taken away; the confirmation, and a failure given, a few words. Undefined for any other message.
  */
 export function onKit(messages) {
     const content = messages.findLast((m) => m?.role === 'user')?.content;
@@ -548,6 +554,9 @@ export function onKit(messages) {
     const done = !isNewTurn(messages);
     if (last.startsWith(CONFIRMED)) {
         return { text: done ? '' : KIT_TAKEN, calls: [] };
+    }
+    if (last.startsWith(GAVE)) {
+        return { text: done ? '' : KIT_LOOKS, calls: [] };
     }
     const again = last.startsWith(KIT_AGAIN);
     if (!again && !last.startsWith(KIT_ASK)) {

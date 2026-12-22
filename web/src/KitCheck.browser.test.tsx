@@ -1,35 +1,51 @@
 // The check of a kit of the learner's own by its example in Chromium: what is said of each way it may end, on
 // the card of the chat and on the page of the kit, in both languages; the limit of time in words; what the
-// example wrote as text alone, its last lines; and the action that checks again, sent once, and refused. The
-// look is that of draft/mockup/ChatKit.dc.html, which the comparison by snapshots, tools/screens/, holds.
+// example wrote as text alone, its last lines; and the actions that give the failure to the tutor and check
+// again, one of them at a time, sent once, and refused. The look is that of draft/mockup/ChatKit.dc.html, which the comparison by snapshots, tools/screens/, holds.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type ExampleState, type IDEState, KitNotFound, ServerError, type Started } from './api';
+import { type ExampleState, type IDEState, KitNotFound, ServerError, type Started, TutorBusy } from './api';
 import { KitCheck, passedOf } from './KitCheck';
+import type { Telling } from './KitFailure';
 import { inEnglish, noRussianWords } from './languages.setup';
 
 afterEach(cleanup);
 
 const card = { id: 'own-haskell', commands: [{ run: ['cabal', 'test'], flags: [], paths: false }], limitSeconds: 120 };
 const bare = { ...card, commands: [], limitSeconds: 0 };
-const built = (example?: ExampleState): IDEState => ({ state: 'built', ...(example && { example }) });
+const at = '2026-12-22T12:00:00.123456789Z';
+/** The image built, and the example as given, which ended at a time of its own unless it runs. */
+const built = (example?: ExampleState): IDEState => ({
+    state: 'built',
+    version: 'aa',
+    ...(example && { example: example.state === 'running' ? example : { at, ...example } }),
+});
+/** The tutor of a course that writes the kit, who has none of its failures unless the test says so. */
+const tutor = (over: Partial<Telling> = {}): Telling => ({
+    given: () => false,
+    give: vi.fn(async () => {}),
+    closed: false,
+    settled: 0,
+    ...over,
+});
 
 function drawn(
     image: IDEState | null,
     {
         of = card,
-        inChat = true,
+        telling = tutor() as Telling | null,
         run = vi.fn(async (): Promise<Started> => ({ status: 202, state: image as IDEState })),
     } = {},
 ) {
     const onState = vi.fn();
     const onRefused = vi.fn();
-    const at = (state: IDEState | null) => (
-        <KitCheck card={of} image={state} run={run} inChat={inChat} onState={onState} onRefused={onRefused} />
+    const drawn = (state: IDEState | null, to = telling) => (
+        <KitCheck card={of} image={state} run={run} telling={to} onState={onState} onRefused={onRefused} />
     );
-    const { container, rerender } = render(at(image));
-    return { container, run, onState, onRefused, give: (state: IDEState | null) => rerender(at(state)) };
+    const { container, rerender } = render(drawn(image));
+    const give = (state: IDEState | null, to = telling) => rerender(drawn(state, to));
+    return { container, run, onState, onRefused, give };
 }
 
 const output = ['a line', '<img src=x onerror="window.hacked = true"> **b**'];
@@ -47,14 +63,14 @@ describe('KitCheck', () => {
         [
             'failed',
             failed,
-            `Пример набора не прошёлЕго команда завершилась с кодом 1. Последние строки вывода:${output.join('')}Курсам это не мешает, и ошибка может быть в самом примере. Если причина в наборе, напишите тьютору, что показано выше.Проверить снова`,
-            `The kit’s example failedIts command exited with code 1. The last lines of its output:${output.join('')}Courses go on all the same, and the mistake may be in the example itself. If the kit is the cause, write to the tutor what is shown above.Check again`,
+            `Пример набора не прошёлЕго команда завершилась с кодом 1. Последние строки вывода:${output.join('')}Курсам это не мешает, и ошибка может быть в самом примере. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.Отдать тьюторуПроверить снова`,
+            `The kit’s example failedIts command exited with code 1. The last lines of its output:${output.join('')}Courses go on all the same, and the mistake may be in the example itself. The tutor will get the code and the end of the output, mend the kit and show a new card.Give it to the tutorCheck again`,
         ],
         [
             'failed and wrote nothing',
             { state: 'failed', code: 3, output: [] },
-            'Пример набора не прошёлЕго команда завершилась с кодом 3.Курсам это не мешает, и ошибка может быть в самом примере. Если причина в наборе, напишите тьютору, что показано выше.Проверить снова',
-            'The kit’s example failedIts command exited with code 3.Courses go on all the same, and the mistake may be in the example itself. If the kit is the cause, write to the tutor what is shown above.Check again',
+            'Пример набора не прошёлЕго команда завершилась с кодом 3.Курсам это не мешает, и ошибка может быть в самом примере. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.Отдать тьюторуПроверить снова',
+            'The kit’s example failedIts command exited with code 3.Courses go on all the same, and the mistake may be in the example itself. The tutor will get the code and the end of the output, mend the kit and show a new card.Give it to the tutorCheck again',
         ],
         [
             'failed, by a gradus started since',
@@ -65,20 +81,20 @@ describe('KitCheck', () => {
         [
             'did not end in time',
             { state: 'timeout', output: ['slow'] },
-            'Пример набора не уложился в 2 минутыgradus остановил его команду. Возможно, компьютер был занят: проверьте ещё раз. Последние строки вывода:slowПроверить снова',
-            'The kit’s example did not finish in 2 minutesgradus stopped its command. The computer may have been busy: check again. The last lines of its output:slowCheck again',
+            'Пример набора не уложился в 2 минутыgradus остановил его команду. Возможно, компьютер был занят: проверьте ещё раз. Последние строки вывода:slowТьютор получит конец вывода, поправит набор и покажет новую карточку.Отдать тьюторуПроверить снова',
+            'The kit’s example did not finish in 2 minutesgradus stopped its command. The computer may have been busy: check again. The last lines of its output:slowThe tutor will get the end of the output, mend the kit and show a new card.Give it to the tutorCheck again',
         ],
         [
             'did not end in time, and wrote nothing',
             { state: 'timeout', output: [] },
-            'Пример набора не уложился в 2 минутыgradus остановил его команду. Возможно, компьютер был занят: проверьте ещё раз.Проверить снова',
-            'The kit’s example did not finish in 2 minutesgradus stopped its command. The computer may have been busy: check again.Check again',
+            'Пример набора не уложился в 2 минутыgradus остановил его команду. Возможно, компьютер был занят: проверьте ещё раз.Тьютор получит конец вывода, поправит набор и покажет новую карточку.Отдать тьюторуПроверить снова',
+            'The kit’s example did not finish in 2 minutesgradus stopped its command. The computer may have been busy: check again.The tutor will get the end of the output, mend the kit and show a new card.Give it to the tutorCheck again',
         ],
         [
             'had no container',
             { state: 'no-start', code: 127, error: 'it ended with 127', output: ['not found'] },
-            'Контейнер набора не запустилсяit ended with 127not foundПока он не запускается, IDE курсов на этом наборе не откроется. Если причина в наборе, напишите тьютору, что показано выше.Проверить снова',
-            'The kit’s container did not startit ended with 127not foundUntil it does, the IDE of courses on this kit will not open. If the kit is the cause, write to the tutor what is shown above.Check again',
+            'Контейнер набора не запустилсяit ended with 127not foundПока он не запускается, IDE курсов на этом наборе не откроется. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку.Отдать тьюторуПроверить снова',
+            'The kit’s container did not startit ended with 127not foundUntil it does, the IDE of courses on this kit will not open. The tutor will get the code and the end of the output, mend the kit and show a new card.Give it to the tutorCheck again',
         ],
         [
             'had no container, by a gradus started since',
@@ -125,8 +141,78 @@ describe('KitCheck', () => {
             'Пока он не запускается, IDE курсов на этом наборе не откроется. Если причина в наборе, покажите эти строки тьютору в чате курса на этом наборе.',
         ],
     ])('says on the page of the kit, where no tutor is, where to tell of it: %o', (example, note) => {
-        const { container } = drawn(built(example), { inChat: false });
+        const { container } = drawn(built(example), { telling: null });
         expect(container.querySelector('p:last-of-type')?.textContent).toBe(note);
+        expect(screen.queryByRole('button', { name: 'Отдать тьютору' })).toBeNull();
+    });
+
+    it.each<[ExampleState, string]>([
+        [failed, 'Курсам это не мешает, и ошибка может быть в самом примере. '],
+        [{ state: 'failed', code: 1 }, 'Курсам это не мешает, и ошибка может быть в самом примере. '],
+        [{ state: 'timeout', output: [] }, ''],
+        [{ state: 'no-start', output: [] }, 'Пока он не запускается, IDE курсов на этом наборе не откроется. '],
+    ])(
+        'says that the tutor has the failure, its output there or not, and offers to check alone: %o',
+        (example, said) => {
+            const has = vi.fn(() => true);
+            const { container } = drawn(built(example), { telling: tutor({ given: has }) });
+            expect(container.querySelector('p:last-of-type')?.textContent).toBe(
+                `${said}Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.`,
+            );
+            expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Проверить снова']);
+            expect(has).toHaveBeenCalledWith({ kit: 'own-haskell', hash: 'aa', stage: 'example', at });
+        },
+    );
+
+    it('gives the failure once for two presses, and does not check meanwhile', async () => {
+        let done: () => void = () => {};
+        const give = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
+        const { run, onState } = drawn(built(failed), { telling: tutor({ give }) });
+        const button = screen.getByRole('button', { name: 'Отдать тьютору' });
+        const again = screen.getByRole('button', { name: 'Проверить снова' });
+        act(() => {
+            button.click();
+            button.click();
+            again.click();
+        });
+        act(() => again.click());
+        expect(give).toHaveBeenCalledExactlyOnceWith({ kit: 'own-haskell', hash: 'aa', stage: 'example', at });
+        expect(run).not.toHaveBeenCalled();
+        expect(again).toHaveAttribute('aria-disabled', 'true');
+        await act(async () => done());
+        expect(again).toHaveAttribute('aria-disabled', 'false');
+        expect(onState).not.toHaveBeenCalled();
+    });
+
+    it('gives nothing while the learner’s turn may not be taken, and checks all the same', () => {
+        const telling = tutor({ closed: true });
+        const { run } = drawn(built(failed), { telling });
+        const button = screen.getByRole('button', { name: 'Отдать тьютору' });
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        act(() => button.click());
+        expect(telling.give).not.toHaveBeenCalled();
+        act(() => screen.getByRole('button', { name: 'Проверить снова' }).click());
+        expect(run).toHaveBeenCalledTimes(1);
+    });
+
+    it('says why the failure was not given, until a call of the tutor ends, or asks what the kit is', async () => {
+        const give = vi
+            .fn(async () => {})
+            .mockRejectedValueOnce(new TutorBusy(409, 'busy'))
+            .mockRejectedValueOnce(new TypeError('no server'))
+            .mockRejectedValueOnce(new TutorBusy(409, 'the output is lost', 'lost'));
+        const on = drawn(built(failed), { telling: tutor({ give }) });
+        const press = () => act(async () => screen.getByRole('button', { name: 'Отдать тьютору' }).click());
+        await press();
+        expect(screen.getByRole('alert').textContent).toBe('Сейчас не отдать: тьютор ещё отвечает.');
+        on.give(built(failed), tutor({ give, settled: 1 }));
+        expect(screen.queryByRole('alert')).toBeNull();
+        await press();
+        expect(screen.getByRole('alert').textContent).toBe('Не удалось отдать ошибку. Попробуйте ещё раз.');
+        expect(on.onRefused).not.toHaveBeenCalled();
+        await press();
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(on.onRefused).toHaveBeenCalledTimes(1);
     });
 
     it.each([

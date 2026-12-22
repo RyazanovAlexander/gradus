@@ -17,7 +17,8 @@ export type Heed = (answer: Promise<Started>) => Promise<Started>;
 
 /**
  * The state of the IDE of the course, `given` by its stream. What the page asked for is taken only where
- * it says why the kit may not be used, or no longer does: every other state is the stream's. It holds
+ * it says why the kit may not be used, or no longer does: every other state is the stream's, but when the
+ * server refused what the page showed, `askAnew`, which takes the state whatever it is. It holds
  * until the stream speaks again, and an answer that comes after the stream has spoken is let go: what the
  * stream said since has the kit in it too.
  */
@@ -29,26 +30,31 @@ export function useCourseIDE(id: string, given: IDEState | null, read: ReadIDE) 
         now.current = { given, state };
     });
     const count = useRef(0);
-    const ask = useCallback(() => {
-        const over = now.current.given;
-        if (ownFolder(now.current.state?.kit ?? '') === null) {
-            return;
-        }
-        const n = ++count.current;
-        read(id).then(
-            (answer) => {
-                const was = now.current;
-                if (n !== count.current || was.given !== over) {
-                    return;
-                }
-                if (answer.why !== undefined || was.state?.why !== undefined) {
-                    setAsked({ over, state: answer });
-                }
-            },
-            // What is shown stays: the next return asks again.
-            () => {},
-        );
-    }, [id, read]);
+    const askFor = useCallback(
+        (whatever: boolean) => {
+            const over = now.current.given;
+            if (ownFolder(now.current.state?.kit ?? '') === null) {
+                return;
+            }
+            const n = ++count.current;
+            read(id).then(
+                (answer) => {
+                    const was = now.current;
+                    if (n !== count.current || was.given !== over) {
+                        return;
+                    }
+                    if (whatever || answer.why !== undefined || was.state?.why !== undefined) {
+                        setAsked({ over, state: answer });
+                    }
+                },
+                // What is shown stays: the next return asks again.
+                () => {},
+            );
+        },
+        [id, read],
+    );
+    const ask = useCallback(() => askFor(false), [askFor]);
+    const askAnew = useCallback(() => askFor(true), [askFor]);
     useReturns(ask);
     const heed = useCallback<Heed>(
         async (answer) => {
@@ -71,5 +77,5 @@ export function useCourseIDE(id: string, given: IDEState | null, read: ReadIDE) 
         },
         [ask],
     );
-    return { state, heed };
+    return { state, heed, askAnew };
 }

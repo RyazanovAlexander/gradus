@@ -13,8 +13,7 @@ courses — a deletion interrupts the call of the model, removes the
 course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить», a kit of
 the tutor's confirmed by its card and a failure of its build or its example
-given to the tutor, at `/api/courses/{id}/kit/failure`, which no screen
-sends yet, and the finish confirmed, streams what happens in a course over SSE and gives the
+given to the tutor, at `/api/courses/{id}/kit/failure`, and the finish confirmed, streams what happens in a course over SSE and gives the
 kits, those built into the binary and the learner's own, at `/api/kits` and their pages at `/kits`, with
 the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
@@ -169,7 +168,8 @@ pictures, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish, of the kits it
 wrote and its ready replies, sends the learner's messages and answers,
 confirms the course's goal, its finish and a kit, by what the page of the kit
-shows, follows the build of that kit and the run of its example on its card, and hands a lesson in with
+shows, follows the build of that kit and the run of its example on its card, gives a failure
+of either to the tutor and puts the kit's earlier version back, and hands a lesson in with
 «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
@@ -182,7 +182,8 @@ chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or
 out of reach, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
-the learner's action, or, of a kit gradus may not use now — of the learner's
+the learner's action, and, of a kit of the learner's own that failed, gives the failure to the
+tutor and puts its earlier version back, or, of a kit gradus may not use now — of the learner's
 own, not confirmed or not to be read, or gone —, the card that says so and leads
 to it, a strip over an IDE that runs from the version confirmed earlier; and a panel that hides, with the lesson's tasks, their
 steps marked as the tutor's verdict says and «Проверить» under them, and the
@@ -204,7 +205,7 @@ run as a synopsis, and the page of a kit of the learner's own, a folder of
 `kits/` in the folder of courses, which says why gradus cannot read it, or
 shows what the learner confirms, each file opened in its place and every word
 of the kit as text alone, then builds its image on their action, follows the
-build and the run of the example and says how it ended; and «Настройки», at the bottom of the rail, with the card of
+build and the run of the example, says how it ended and puts the earlier version back; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
 and the cards of the language and of the theme of the interface, dark or
 light, whose colours are `web/src/theme.css`'s.
@@ -216,9 +217,9 @@ with the license texts kept for packages that ship none;
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE, in each state of
-the IDE and on a kit of the learner's own that waits, of the finish, of «Наборы», with kits of the learner's own and with none, of
+the IDE and on a kit of the learner's own that waits or failed, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
-built and not, of that of a kit of the learner's own, of the card of a kit in the chat of a
+built and not, of that of a kit of the learner's own, one whose build failed too, of the card of a kit in the chat of a
 course and of a lesson, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,

@@ -143,6 +143,11 @@
     font-weight: 600;
 }
 
+/* It takes the focus of an action that is gone: for a reader of the screen, not drawn. */
+.ide-title:focus {
+    outline: none;
+}
+
 /* A state that stops the IDE through a fault — a build failed, a container fallen — has its mark and its label in red. */
 .ide-card-fault .ide-mark {
     stroke: var(--danger);

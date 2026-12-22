@@ -9264,9 +9264,10 @@ chat"); and the run of the example, its mark and gradus's API of it (below,
 "Settled in the task of the example"); and how it ended on the card, on the
 page and on the tile, with its check again (below, "Settled in the task of the
 example on the screens"); and a failure given to the tutor by gradus's API, the
-second trigger (below, "Settled in the task of the failure given"). Not built
-yet: the actions of the screens that give it and put the earlier version back,
-and the deletion.
+second trigger (below, "Settled in the task of the failure given"), and the
+actions that give it and put the earlier version back, on the card, in the
+lesson and on the page of the kit (below, "Settled in the task of the actions
+on a failure"). Not built yet: the deletion.
 
 **Decision.**
 
@@ -10117,8 +10118,6 @@ the orchestrator of the work.
   rejected.
 - **The names of the kits are asked for again** with each kit confirmed, so that the
   card of the goal names the new one by its name.
-- **A build that failed** says that the tutor does not know of it unless the learner
-  writes to it, until the action that gives it the failure is on the card.
 - **The mockup draws the card as a sheet of its states**, `ChatKit.dc.html`, at the
   widths of the two chats, 772 and 388 px, and the comparison of the screens takes
   the card alone, cut out of the chat it stands in. Rejected: **a board of a whole
@@ -10253,6 +10252,38 @@ orchestrator of the work.
   version the kit's current one.
 - **The IDE of a course whose container crashed says how the example ended** too,
   `example`: a container that did not start for the example will not for the lesson.
+
+**Settled in the task of the actions on a failure**, on 2026-12-22, by the agent and
+the orchestrator of the work.
+
+- **A build that failed is one part in three places**: the card of the chat, the IDE's
+  place in the lesson and the page of the kit show the lines and the same actions, in the
+  same words — the failure given to the tutor, the build again, the earlier version put
+  back —, and one at a time: while one is on its way none of the others is taken. The page
+  of the kit has no course, and gives nothing. The example is given from the card of the
+  chat, and from the lesson where the course's container never started, as it did not for the
+  example: the state of a container that crashed says, `ran`, whether its web interface had
+  answered. One that worked and fell later is no failure of the kit's, whatever its example.
+- **An action stands only where gradus would take it**, by what the page knows: no code of
+  a step, an output that went with an earlier gradus, a tutor with no tools that write a
+  kit, no earlier version with its image — then it is not drawn, nor what it promises.
+  Rejected: **the action muted with a reason**, which says of each failure what cannot be
+  done about it. What the page could not know is a refusal said in words, or, where the kit
+  is another by now, makes the page ask what it is.
+- **The page knows what was given from the journal**, by the kit, the hash, the stage and
+  the time, for as long as the server counts it given, while the tutor has its output whole:
+  a page opened again says it too, and the next failure of the same version is offered. Where
+  the server says that the tutor has it before the journal does, the page takes its word.
+- **A step more before the return**, in its place, since the version that did not build is
+  erased. Rejected: **a dialog**, for what the tutor can write again; **no question**, a
+  press beside «Собрать снова» that erases.
+- **A failure given in the lesson opens its chat**, where the tutor answers and shows the
+  card of the kit mended.
+- **What is done in one place is seen in the others**: the card in the chat asks anew when
+  the course's stream says that the state of its kit changed.
+- **The tutor is told what comes with a failure given**, in `teacher/kit.md`, as facts:
+  that it is a turn of the learner's, after which gradus says what failed, and that a draft
+  written then begins as the kit confirmed and takes a card and their confirmation as before.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

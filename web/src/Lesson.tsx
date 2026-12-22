@@ -40,8 +40,10 @@ import {
     getIDE,
     getPaths,
     getRoute,
+    giveFailure,
     type LessonPage,
     NotShown,
+    putBackKit,
     sendMessage,
     showPath,
     skipLesson,
@@ -64,12 +66,13 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
+import { fromLesson, isGiven, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
 import { type ReadIDE, useCourseIDE } from './courseIDE';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
 import { hasArea } from './ide';
+import { type Failure, type GiveFailure, type PutBackKit, useTelling } from './KitFailure';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
@@ -139,6 +142,8 @@ export function Lesson({
     skip = skipLesson,
     startIDE = startOnServer,
     build = buildEnvironment,
+    putBack = putBackKit,
+    give = giveFailure,
     readIDE = getIDE,
     store = browserStore(),
     readPaths = getPaths,
@@ -159,6 +164,8 @@ export function Lesson({
     skip?: LessonAct;
     startIDE?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    give?: GiveFailure;
     readIDE?: ReadIDE;
     store?: Store;
     readPaths?: (id: string) => Promise<string[]>;
@@ -170,7 +177,7 @@ export function Lesson({
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
     // The IDE's state: the stream's, and what the page asks of a kit of the learner's own (courseIDE.ts).
-    const { state: ideState, heed } = useCourseIDE(id, conversation.ide, readIDE);
+    const { state: ideState, heed, askAnew } = useCourseIDE(id, conversation.ide, readIDE);
     const startHere = useCallback<StartIDE>((course) => heed(startIDE(course)), [heed, startIDE]);
     const buildHere = useCallback<BuildEnvironment>((kit) => heed(build(kit)), [heed, build]);
     // Each refusal of the ask for a lesson, of the check or of the skip reads the route again: a
@@ -195,6 +202,9 @@ export function Lesson({
     // The solution handed in or the lesson skipped from the tasks, until the stream gives its entry:
     // the chat's field waits for the call it starts, as it does for its own cards.
     const [handing, setHanding] = useState<number | null>(null);
+    // The failure of the course's kit being given from the IDE's place: the field waits for its entry alone, as
+    // it does when the chat's card gives one.
+    const [giving, setGiving] = useState<Failure | null>(null);
     // A turn of the learner's on its way from the chat: the tasks' actions are closed meanwhile, as
     // the chat's own cards are.
     const [chatWaiting, setChatWaiting] = useState(false);
@@ -405,6 +415,7 @@ export function Lesson({
     /** Writes the check or the skip of the tasks, the chat's field waiting for it. */
     const hand = async (write: () => Promise<Entry>) => {
         setHanding(0);
+        setGiving(null);
         try {
             const entry = await write();
             setHanding(entry.seq);
@@ -419,6 +430,16 @@ export function Lesson({
         setTab(next);
         setPanel(true);
     };
+
+    // The tutor a failure of the course's kit is given to: its answer, and the card of the mended kit, come to
+    // the chat, which is opened on it.
+    const waitsFor = giving !== null && isGiven(conversation, giving) ? null : handing;
+    const telling = useTelling(conversation, conversation.call !== 0 || lost || chatWaiting, async (failure) => {
+        const given = hand(() => give(id, failure));
+        setGiving(failure);
+        await given;
+        show('chat');
+    });
 
     return (
         <div className="lesson">
@@ -513,6 +534,9 @@ export function Lesson({
                                             state={ideState}
                                             start={startHere}
                                             build={buildHere}
+                                            putBack={putBack}
+                                            telling={telling}
+                                            refused={askAnew}
                                             waiting={waitingPath}
                                         />
                                     </div>
@@ -680,10 +704,11 @@ export function Lesson({
                                 finish={finish}
                                 check={check}
                                 skip={skip}
+                                give={give}
                                 stale={again}
                                 from={from}
                                 leaves={lesson?.seq ?? null}
-                                waitsFor={handing}
+                                waitsFor={waitsFor}
                                 onWaiting={setChatWaiting}
                                 showPage={showPage}
                                 fresh={fresh}

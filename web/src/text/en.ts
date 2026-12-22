@@ -193,8 +193,6 @@ export const en = {
         again: 'Ask to show it again',
         built: 'The image is built',
         stateFailed: 'Could not learn whether the image is built.',
-        failedNote:
-            'If the reason is in the kit, write to the tutor what is shown above: it will not learn of it by itself.',
     },
     // The example of a kit of the learner's own (DECISIONS.md, entry 45), on the card of the chat and on the
     // kit's page: a kit of no command has its container started in its place. The words of an image built
@@ -218,13 +216,36 @@ export const en = {
         stopped: 'gradus stopped its command. The computer may have been busy: check again.',
         noStart: 'The kit’s container did not start',
         noIDE: 'Until it does, the IDE of courses on this kit will not open.',
-        tellHere: 'If the kit is the cause, write to the tutor what is shown above.',
         tellInCourse: 'If the kit is the cause, show these lines to the tutor in the chat of a course on this kit.',
         outputGone: 'Check again to see its output.',
         unchecked: 'The kit’s example has not been checked yet.',
         containerUnchecked: 'The kit’s container has not been checked yet.',
         check: 'Check',
         unknown: 'The kit could not be checked.',
+    },
+    // What the learner does about a failure of a kit of their own: gives it to the tutor, or puts the
+    // earlier version of the kit back (DECISIONS.md, entry 45).
+    kitFailure: {
+        buildNote:
+            'The cause may be in the kit’s Dockerfile. The tutor will get the step, the exit code and the end of the output, mend the kit and show a new card. If one of the addresses did not answer, build it again: Docker kept the steps that passed.',
+        exampleNote: 'The tutor will get the code and the end of the output, mend the kit and show a new card.',
+        timeoutNote: 'The tutor will get the end of the output, mend the kit and show a new card.',
+        given: 'The tutor has this failure. The mended kit will come to the chat as a new card, and you will need to confirm it.',
+        give: 'Give it to the tutor',
+        busy: 'It cannot be given now: the tutor is still answering.',
+        giveFailed: 'The failure could not be given. Try again.',
+        putBack: 'Put the earlier version back',
+        putBackAsk: 'Put the earlier version back?',
+        putBackText:
+            'The earlier version of the kit comes back, and it need not be built. The one that did not build will be deleted.',
+        putBackDo: 'Put it back',
+        cancel: 'Cancel',
+        putBackFailed: 'The earlier version could not be put back. Try again.',
+        returned: 'The earlier version is back in place, and the failed one is deleted.',
+        crashed:
+            'The lesson’s code is safe: the saved files are in the course’s folder. The container did not start when the kit was checked either.',
+        crashedNote:
+            'The tutor will get the code and the end of the output, mend the kit and show a new card in the chat.',
     },
     // What a kit's wider boundary opens (DECISIONS.md, entry 44), in gradus's own words, one sentence
     // for each name of the short list: on the kit's page, under the sentence on the image, and on

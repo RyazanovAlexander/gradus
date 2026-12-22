@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import './frame.css';
-import type { IDEState, Started } from './api';
+import { type IDEState, ServerError, type Started, TutorBusy } from './api';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import css from './ide.css?raw';
+import type { Telling } from './KitFailure';
 import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
@@ -29,12 +30,13 @@ function renderIDE(
     {
         start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } })),
         build = vi.fn<BuildEnvironment>(async () => ({ status: 202, state: { state: 'building' } })),
-    }: { start?: StartIDE; build?: BuildEnvironment } = {},
+        ...own
+    }: Partial<Omit<Parameters<typeof IDE>[0], 'id' | 'state'>> = {},
 ) {
     const shown = (next: IDEState | null) => (
         <div className="frame">
             <div style={{ width: '976px', height: '835px', display: 'flex', flexDirection: 'column' }}>
-                <IDE id={id} state={next} start={start} build={build} />
+                <IDE id={id} state={next} start={start} build={build} {...own} />
             </div>
         </div>
     );
@@ -42,7 +44,7 @@ function renderIDE(
     return { give: (next: IDEState) => act(() => rerender(shown(next))) };
 }
 
-const ide = () => screen.getByRole('region', { name: 'IDE урока' });
+const ide = () => screen.getByRole('region', { name: /^(IDE урока|The lesson’s IDE)$/ });
 const card = () => within(ide());
 const heading = () => card().getByRole('heading', { level: 2 });
 
@@ -638,5 +640,181 @@ describe('IDE in English', () => {
             'The course’s kit waits to be confirmed. The IDE runs on the version confirmed earlier, and the tutor runs no commands for now.Open the kit',
         );
         noRussianWords();
+    });
+});
+
+describe('IDE, a failure of a kit of the learner’s own', () => {
+    const at = '2026-12-22T12:00:00.123456789Z';
+    const broken: IDEState = {
+        state: 'failed',
+        kit: 'own-haskell',
+        interface: 'code-server',
+        version: 'aa',
+        step: { n: 2, of: 3, name: 'GHC' },
+        startedAt: at,
+        output: ['no such file'],
+        exitCode: 1,
+        previous: { hash: 'bb', standing: 'ready' },
+    };
+    const fallen: IDEState = {
+        state: 'crashed',
+        kit: 'own-haskell',
+        interface: 'code-server',
+        version: 'aa',
+        exitCode: 127,
+        error: "the container's start ended with 127",
+        output: ['code-server: not found'],
+        example: { state: 'no-start', at, code: 127, output: ['code-server: not found'] },
+    };
+    const tutor = (over: Partial<Telling> = {}): Telling => ({
+        given: () => false,
+        give: vi.fn(async () => {}),
+        closed: false,
+        settled: 0,
+        ...over,
+    });
+    const buttons = () =>
+        card()
+            .queryAllByRole('button')
+            .map((button) => button.textContent);
+    const press = (name: string) => act(async () => card().getByRole('button', { name }).click());
+
+    it('says of its build that failed what the card in the chat does, in both languages', () => {
+        renderIDE(broken, { telling: tutor() });
+        expect(heading().textContent).toBe('Среда не собралась');
+        const text = ide().textContent;
+        expect(text).toContain('Сборка остановилась на шаге 2 из 3. Последние строки её вывода:no such file');
+        expect(text).toContain('Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода');
+        expect(text).toMatch(/Чат с тьютором работает и без IDE\.$/);
+        expect(text).not.toContain('Чаще всего причина в сети');
+        expect(buttons()).toEqual(['Отдать тьютору', 'Собрать снова', 'Вернуть прежнюю версию']);
+        cleanup();
+        inEnglish();
+        renderIDE(broken, { telling: tutor() });
+        expect(buttons()).toEqual(['Give it to the tutor', 'Build again', 'Put the earlier version back']);
+        noRussianWords();
+    });
+
+    it('leaves a build of a kit of the binary its words and its one action', () => {
+        renderIDE({ ...broken, kit: 'go' }, { telling: tutor() });
+        expect(ide().textContent).toContain('Чаще всего причина в сети');
+        expect(buttons()).toEqual(['Собрать снова']);
+    });
+
+    it('gives the failure, and the focus of the action that goes is at the heading', async () => {
+        const telling = tutor();
+        const { give } = renderIDE(broken, { telling });
+        card().getByRole('button', { name: 'Отдать тьютору' }).focus();
+        await press('Отдать тьютору');
+        expect(telling.give).toHaveBeenCalledExactlyOnceWith({
+            kit: 'own-haskell',
+            hash: 'aa',
+            stage: 'build',
+            at,
+        });
+        vi.spyOn(telling, 'given').mockReturnValue(true);
+        give({ ...broken });
+        expect(ide().textContent).toContain('Эта ошибка у тьютора.');
+        expect(buttons()).toEqual(['Собрать снова', 'Вернуть прежнюю версию']);
+        expect(document.activeElement).toBe(heading());
+    });
+
+    it('builds again, and shows Docker gone if the server says so', async () => {
+        const build = vi.fn<BuildEnvironment>(async () => ({ status: 409, state: { state: 'no-docker' } }));
+        renderIDE(broken, { build });
+        await press('Собрать снова');
+        expect(build).toHaveBeenCalledExactlyOnceWith('own-haskell');
+        expect(heading().textContent).toBe('Нужен Docker');
+    });
+
+    it('puts the earlier version back, and leaves its state to the stream', async () => {
+        const putBack = vi.fn(async (): Promise<IDEState> => ({ state: 'built', version: 'bb' }));
+        const start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } }));
+        const { give } = renderIDE(broken, { putBack, start });
+        await press('Вернуть прежнюю версию');
+        await press('Вернуть');
+        expect(putBack).toHaveBeenCalledExactlyOnceWith('own-haskell', 'bb', 'aa');
+        expect(start).not.toHaveBeenCalled();
+        give({ state: 'built', kit: 'own-haskell', version: 'bb', interface: 'code-server' });
+        expect(heading().textContent).toBe('IDE запускается');
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(heading());
+    });
+
+    it('asks for the state anew where the kit, or its failure, is another by now', async () => {
+        const refused = vi.fn();
+        const putBack = vi.fn(() => Promise.reject(new ServerError(409, 'the files are others', 'changed')));
+        renderIDE(broken, { putBack, refused });
+        await press('Вернуть прежнюю версию');
+        await press('Вернуть');
+        expect(refused).toHaveBeenCalledTimes(1);
+        expect(card().queryByRole('alert')).toBeNull();
+    });
+
+    it('says of a container that did not start when the kit was checked either, and gives that', async () => {
+        const telling = tutor();
+        const start = vi.fn<StartIDE>(() => new Promise(() => {}));
+        renderIDE(fallen, { telling, start });
+        expect(heading().textContent).toBe('IDE остановилась');
+        expect(ide().textContent).toContain(
+            "Контейнер курса неожиданно завершился, код выхода 127.the container's start ended with 127code-server: not foundКод урока цел: сохранённые файлы лежат в папке курса. Контейнер не запустился и при проверке набора. Тьютор получит код и конец вывода, поправит набор и покажет новую карточку в чате.Отдать тьюторуПерезапуститьЧат с тьютором",
+        );
+        await press('Отдать тьютору');
+        expect(telling.give).toHaveBeenCalledExactlyOnceWith({
+            kit: 'own-haskell',
+            hash: 'aa',
+            stage: 'example',
+            at,
+        });
+        await press('Перезапустить');
+        await press('Отдать тьютору');
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(telling.give).toHaveBeenCalledTimes(1);
+        cleanup();
+        inEnglish();
+        renderIDE(fallen, { telling });
+        expect(ide().textContent).toContain(
+            'The container did not start when the kit was checked either. The tutor will get the code and the end of the output, mend the kit and show a new card in the chat.Give it to the tutorRestart',
+        );
+        noRussianWords();
+    });
+
+    it('says so once the tutor has it, its output there or not', () => {
+        const { output: _, ...lost } = { ...fallen.example, state: 'no-start' as const };
+        for (const example of [fallen.example, lost]) {
+            renderIDE({ ...fallen, ...(example && { example }) }, { telling: tutor({ given: () => true }) });
+            expect(ide().textContent).toContain('и при проверке набора. Эта ошибка у тьютора.');
+            expect(buttons()).toEqual(['Перезапустить']);
+            cleanup();
+        }
+    });
+
+    it.each<[string, Partial<IDEState>]>([
+        ['whose example passed', { example: { state: 'passed', at } }],
+        ['whose example failed in a container that started', { example: { state: 'failed', at, output: [] } }],
+        ['whose output went with an earlier gradus', { example: { state: 'no-start', at, code: 127 } }],
+        ['that ran, and fell later', { ran: true, exitCode: 137 }],
+        ['of the binary', { kit: 'go' }],
+    ])('says of the container of a kit %s what it says of any that fell', (_, over) => {
+        renderIDE({ ...fallen, ...over }, { telling: tutor() });
+        expect(ide().textContent).toContain('Правки, не сохранённые в открытых вкладках, могли пропасть.');
+        expect(buttons()).toEqual(['Перезапустить']);
+    });
+
+    it('says why the failure of the container was not given, and that it could not be started', async () => {
+        const refused = vi.fn();
+        const give = vi
+            .fn(async () => {})
+            .mockRejectedValueOnce(new TutorBusy(409, 'busy'))
+            .mockRejectedValueOnce(new TutorBusy(409, 'lost', 'lost'));
+        const start = vi.fn<StartIDE>(() => Promise.reject(new Error('lost')));
+        renderIDE(fallen, { telling: tutor({ give }), start, refused });
+        await press('Отдать тьютору');
+        expect(card().getByRole('alert').textContent).toBe('Сейчас не отдать: тьютор ещё отвечает.');
+        await press('Отдать тьютору');
+        expect(card().queryByRole('alert')).toBeNull();
+        expect(refused).toHaveBeenCalledTimes(1);
+        await press('Перезапустить');
+        expect(card().getByRole('alert').textContent).toBe('Не удалось запустить IDE. Попробуйте ещё раз.');
     });
 });

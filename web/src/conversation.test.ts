@@ -16,6 +16,7 @@ import {
     finishMarkOf,
     fromLesson,
     goalOf,
+    isGiven,
     keptVerdict,
     kitMarkOf,
     lessonOf,
@@ -32,6 +33,7 @@ import {
     turnsOf,
     verdictFolder,
     verdictTask,
+    writesKits,
 } from './conversation';
 import { texts } from './i18n';
 
@@ -237,9 +239,18 @@ describe('reduce', () => {
         );
         const bare = { kit: 'own-x', hash: '', stage: '', at: '' };
         expect(again.kitFailures).toEqual([failure, bare]);
+        // It is that very one, not another of the same files, nor one of the same moment at another stage.
+        const next = { ...failure, at: '2026-12-22T12:05:00Z' };
+        expect(isGiven(given, failure)).toBe(true);
+        const others = [
+            next,
+            { ...failure, stage: 'example' },
+            { ...failure, hash: 'a' },
+            { ...failure, kit: 'own-x' },
+        ];
+        expect(others.map((other) => isGiven(given, other))).toEqual([false, false, false, false]);
         // The next failure of the kit takes the place of the one before; a card confirmed, and a lesson
         // opened, end them.
-        const next = { ...failure, at: '2026-12-22T12:05:00Z' };
         expect(run([entry(9, 'kit.failed', next, 'learner')], again).kitFailures).toEqual([bare, next]);
         const confirmed = entry(9, 'kit.confirmed', { tool: 5, kit: 'own-haskell', hash: 'aa' }, 'learner');
         expect(run([confirmed], again).kitFailures).toEqual([bare]);
@@ -252,6 +263,24 @@ describe('reduce', () => {
             again,
         );
         expect(opened).toMatchObject({ lessons: [9], kitFailures: [] });
+    });
+
+    it('knows whether the tutor writes kits: until a goal is confirmed, and of one of the learner’s own', () => {
+        const goal = (kit?: string) => {
+            const input = { subject: 'Go', why: 'a', term: 'b', finish: ['c'], ...(kit === undefined ? {} : { kit }) };
+            return run([
+                ...answered.slice(0, 2),
+                entry(3, 'call.tool', { call: 2, name: 'draft_goal', input }, 'model'),
+                entry(4, 'call.result', { call: 2, tool: 3, text: 'shown', failed: false }),
+                entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+            ]);
+        };
+        const confirmed = entry(6, 'goal.confirmed', { tool: 3 }, 'learner');
+        expect(writesKits(empty)).toBe(true);
+        expect(writesKits(goal('go'))).toBe(true);
+        expect(writesKits(run([confirmed], goal('go')))).toBe(false);
+        expect(writesKits(run([confirmed], goal('own-haskell')))).toBe(true);
+        expect(writesKits(run([confirmed], goal()))).toBe(true);
     });
 
     it('drops the message being written when its call ends without writing it', () => {

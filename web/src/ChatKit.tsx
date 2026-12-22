@@ -2,8 +2,8 @@
 // it in draft/mockup/ChatKit.dc.html: under the head — the kit's picture, its name, what it is for and what
 // the card is now —, a card that waits has the parts of the page of a kit (KitCard.tsx), with the action that
 // confirms it and builds it, and the one that asks for a change; one confirmed, the build of its image and
-// the check of its example while the kit in the learner's folder is that very one; one replaced or out of
-// date, why it confirms nothing.
+// the check of its example while the kit in the learner's folder is that very one, with the learner's actions
+// on a failure of either (KitFailure.tsx); one replaced or out of date, why it confirms nothing.
 //
 // The journal holds the card with no contents of the files: the card that waits asks for them, again each
 // time a call of the model ends, which may have changed the draft, and when the learner comes back to the
@@ -23,6 +23,7 @@ import {
     getEnvironment,
     type IDEState,
     type OwnKitCard,
+    putBackKit,
     runExample,
     ServerError,
     TutorBusy,
@@ -37,6 +38,7 @@ import { viewOf } from './ide';
 import { KitBuild, type KitBuildServer } from './KitBuild';
 import { Changes, KitParts, KitPicture, Said, Warning } from './KitCard';
 import { KitCheck, passedOf, type RunExample } from './KitCheck';
+import type { Telling } from './KitFailure';
 import { kitPath, ownFolder } from './paths';
 import { useReturns } from './returns';
 
@@ -53,6 +55,7 @@ export const chatKitServer: ChatKitServer = {
     confirm: confirmDraft,
     readEnvironment: getEnvironment,
     build: buildEnvironment,
+    putBack: putBackKit,
     runExample,
     watch: watchEnvironment,
 };
@@ -67,7 +70,10 @@ const KEPT_DIGITS = 12;
  * The card of the draft the call of show_kit numbered `tool` showed. `live` says that the journal is told to
  * its end, and with it what the card is; `settled` grows each time a call of the model ends. `builds` says
  * that the build of the image is this card's to show: the last one confirmed, whose files are the kit's in
- * the learner's folder; `unread`, that this could not be learnt. `gone` asks for it anew, as when gradus
+ * the learner's folder; `latest`, that it is the last one confirmed, whatever the folder holds; `unread`, that
+ * this could not be learnt. `ide` is a word for the state of the same kit in the course's IDE, empty for
+ * none: another one says that a build began, or ended, beside the card. `telling` is the tutor a failure of the
+ * kit is given to, null where there is none. `gone` asks for it anew, as when gradus
  * says that the kit is another by now.
  * `confirm` sends the confirmation, as the chat sends every turn of the learner; `amend` and `again` open
  * the field with the beginning of a request.
@@ -80,7 +86,10 @@ export function ChatKit({
     live,
     settled,
     builds,
+    latest,
     unread: kitsUnread,
+    ide,
+    telling,
     closed,
     server,
     confirm,
@@ -95,7 +104,10 @@ export function ChatKit({
     live: boolean;
     settled: number;
     builds: boolean;
+    latest: boolean;
     unread: boolean;
+    ide: string;
+    telling: Telling | null;
     closed: boolean;
     server: ChatKitServer;
     confirm: () => Promise<Entry>;
@@ -131,6 +143,25 @@ export function ChatKit({
         take(next);
         watchAgain();
     };
+    // The earlier version put back from here, which the card says until the page is opened again: the kit in
+    // the learner's folder is not the card's any more, and the card has no state of it to show.
+    const [returned, setReturned] = useState(false);
+    const back = returned && latest && image === null;
+    /** The kit, or its failure, is another by now than the card shows. */
+    const refresh = () => {
+        gone();
+        watchAgain();
+    };
+    // What the course's IDE says of the kit changes with what is done in the IDE's place, on the page of the
+    // kit or in another course: the card asks anew.
+    const said = useRef(ide);
+    useEffect(() => {
+        const was = said.current;
+        said.current = ide;
+        if (was !== '' && ide !== '' && was !== ide) {
+            watchAgain();
+        }
+    }, [ide, watchAgain]);
 
     const submit = async () => {
         if (closed || files === null || pressed.current) {
@@ -231,7 +262,7 @@ export function ChatKit({
                     )}
                     {state === 'confirmed' && (
                         <div className="kit-chat-build">
-                            <div className="kit-chat-line">
+                            <div className={back ? 'kit-chat-line kit-chat-back' : 'kit-chat-line'}>
                                 <Standing view={view} built={image?.state === 'built'} passed={passedOf(image, card)} />
                                 {(image === null || image.state === 'built') && (
                                     <a
@@ -260,20 +291,28 @@ export function ChatKit({
                                     id={card.id}
                                     image={image}
                                     server={server}
+                                    telling={telling}
                                     onState={acted}
-                                    onRefused={gone}
+                                    onReturned={(next) => {
+                                        setReturned(true);
+                                        take(next);
+                                    }}
+                                    onRefused={refresh}
                                     folded
-                                    failedNote={<p>{t.chatKit.failedNote}</p>}
                                 />
                             )}
                             <KitCheck
                                 card={card}
                                 image={image}
                                 run={server.runExample}
-                                inChat
+                                telling={telling}
                                 onState={acted}
-                                onRefused={gone}
+                                onRefused={refresh}
                             />
+                            {/* There while it says nothing too: a reader of the screen hears what comes into it. */}
+                            <div role="status" className="kit-check">
+                                {back && <p>{t.kitFailure.returned}</p>}
+                            </div>
                         </div>
                     )}
                 </div>

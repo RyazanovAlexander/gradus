@@ -92,6 +92,7 @@ function serverOf(over: Partial<OwnKitServer> = {}) {
         readKit: vi.fn(async () => kit),
         readEnvironment: vi.fn(async (): Promise<IDEState> => ({ state: 'not-built' })),
         build: vi.fn(async () => ({ status: 202, state: building })),
+        putBack: vi.fn(async (): Promise<IDEState> => ({ state: 'built', version: 'e'.repeat(64) })),
         runExample: vi.fn(async () => ({ status: 202, state: running })),
         watch: vi.fn((_: string, told: (state: IDEState | null) => void) => {
             on = told;
@@ -547,6 +548,59 @@ describe('OwnKitPage of a kit confirmed', () => {
         act(() => again.click());
         expect(await within(region).findByText('Образ собирается')).toBeVisible();
         expect(within(region).queryByRole('alert')).toBeNull();
+    });
+
+    it('puts the earlier version of a kit that did not build back, and offers no tutor, who is not there', async () => {
+        const earlier: KitConfirmation = { ...ready, card: { ...card, hash: 'e'.repeat(64), replaces: null } };
+        const readConfirmation = vi.fn(async () => ready);
+        const { server, say, streams } = serverOf({ readConfirmation });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say({
+            state: 'failed',
+            version: card.hash,
+            startedAt: '2026-12-22T12:00:00Z',
+            output: ['curl: (22) 404'],
+            exitCode: 1,
+            previous: { hash: 'e'.repeat(64), standing: 'ready' },
+        });
+        const region = await environment();
+        const names = () =>
+            within(region)
+                .getAllByRole('button')
+                .map((button) => button.textContent);
+        expect(names()).toEqual(['Собрать снова', 'Вернуть прежнюю версию']);
+        expect(within(region).queryByText(/тьютор/i)).toBeNull();
+        const again = within(region).getByRole('button', { name: 'Собрать снова' });
+        expect(getComputedStyle(again).backgroundColor).toBe('rgb(242, 184, 102)');
+        act(() => within(region).getByRole('button', { name: 'Вернуть прежнюю версию' }).click());
+        expect(document.activeElement).toBe(within(region).getByRole('group', { name: 'Вернуть прежнюю версию?' }));
+        readConfirmation.mockImplementation(async () => earlier as typeof ready);
+        const back = within(region).getByRole('button', { name: 'Вернуть' });
+        back.focus();
+        await act(async () => back.click());
+        expect(server.putBack).toHaveBeenCalledExactlyOnceWith('own-haskell', 'e'.repeat(64), card.hash);
+        await vi.waitFor(() => expect(streams.at(-1)).toBe(true));
+        say({ state: 'built', version: 'e'.repeat(64), example: { state: 'passed', at: 'x' } });
+        // The environment is there again, first on the page, and the focus the action held is at its head.
+        const now = await environment();
+        expect(standing(now)).toBe('Образ собран на этой машине, пример набора прошёл');
+        expect(document.activeElement).toBe(within(now).getByRole('heading', { name: 'Среда' }));
+        expect(server.build).not.toHaveBeenCalled();
+    });
+
+    it('asks what the kit is where the earlier version is not put back: another tab did', async () => {
+        const readConfirmation = vi.fn(async () => ready);
+        const putBack = vi.fn(() => Promise.reject(new ServerError(409, 'no version is kept', 'none')));
+        const { server, say, streams } = serverOf({ readConfirmation, putBack });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say({ state: 'failed', version: card.hash, previous: { hash: 'e', standing: 'ready' } });
+        act(() => screen.getByRole('button', { name: 'Вернуть прежнюю версию' }).click());
+        await act(async () => screen.getByRole('button', { name: 'Вернуть' }).click());
+        await vi.waitFor(() => expect(readConfirmation).toHaveBeenCalledTimes(2));
+        expect(streams).toEqual([false, true]);
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('checks Docker again, and builds the image the learner asks for once it answers', async () => {

@@ -24,6 +24,7 @@ import {
 import { Chat, type Send } from './Chat';
 import type { ChatKitServer } from './ChatKit';
 import { Frame } from './Frame';
+import type { GiveFailure } from './KitFailure';
 import { inEnglish, noRussianWords } from './languages.setup';
 
 beforeEach(async () => {
@@ -113,6 +114,20 @@ const building: IDEState = {
 const running: IDEState = { state: 'built', example: { state: 'running' } };
 const failed: IDEState = { state: 'built', example: { state: 'failed', code: 1, output: ['wrong'] } };
 
+/** The build of the card that failed by the fault of the kit, an earlier version of it kept. */
+const broken: IDEState = {
+    state: 'failed',
+    version: card.hash,
+    step: { n: 2, of: 3, name: 'GHC' },
+    startedAt: '2026-12-22T12:01:00.123456789Z',
+    output: ['no such file'],
+    exitCode: 1,
+    previous: { hash: 'e'.repeat(64), standing: 'ready' },
+};
+const failure = { kit: card.id, hash: card.hash, stage: 'build', at: broken.startedAt };
+const given = entry(11, 'kit.failed', { ...failure, code: 1, output: 'no such file' }, 'learner');
+const mending = entry(12, 'call.started', { cause: 11, provider: 'openai' });
+
 /** The kits gradus lists: that of the learner's own, ready by the hash. */
 const tiles = (hash = card.hash, standing = 'ready'): KitList =>
     ({
@@ -130,8 +145,11 @@ const tiles = (hash = card.hash, standing = 'ready'): KitList =>
     }) as unknown as KitList;
 
 /** The chat of a course with those entries, over a server of the test's own; `say` gives a state of the last stream of a build. */
-async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?: () => Promise<KitList> } = {}) {
-    const { readKits = vi.fn(async () => tiles()), ...rest } = over;
+async function opened(
+    list: Entry[],
+    over: Partial<ChatKitServer> & { readKits?: () => Promise<KitList>; tell?: GiveFailure } = {},
+) {
+    const { readKits = vi.fn(async () => tiles()), tell = vi.fn<GiveFailure>(async () => given), ...rest } = over;
     let on: (event: StreamEvent) => void = () => {};
     const streams: { say: (state: IDEState | null) => void; open: boolean }[] = [];
     const server = {
@@ -139,6 +157,7 @@ async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?:
         confirm: vi.fn(async () => confirmation),
         readEnvironment: vi.fn(async (): Promise<IDEState> => ({ state: 'not-built' })),
         build: vi.fn(async () => ({ status: 202, state: building })),
+        putBack: vi.fn(async (): Promise<IDEState> => ({ state: 'built', version: 'e'.repeat(64) })),
         runExample: vi.fn(async () => ({ status: 202, state: running })),
         watch: vi.fn((_: string, told: (state: IDEState | null) => void) => {
             const stream = { say: told, open: true };
@@ -172,6 +191,7 @@ async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?:
                 leave={vi.fn()}
                 readKits={readKits}
                 kitServer={server}
+                give={tell}
             />
         </Frame>,
     );
@@ -192,6 +212,7 @@ async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?:
     return {
         server,
         send,
+        tell,
         readKits,
         streams,
         entries,
@@ -423,7 +444,12 @@ describe('ChatKit of a card confirmed', () => {
         await say({ state: 'failed', step: { n: 2, of: 3, name: 'GHC' }, output: ['no such file'], error: 'x' });
         expect(standing()).toBe('Образ не собрался');
         expect(theCard().getByText('no such file')).toBeVisible();
-        expect(theCard().getByText(/^Если причина в наборе, напишите тьютору/)).toBeVisible();
+        // Docker gave no code of a step, so nothing says that the kit is at fault: it is not given.
+        expect(
+            theCard()
+                .getAllByRole('button')
+                .map((button) => button.textContent),
+        ).toEqual(['Собрать снова']);
         expect(streams.at(-1)?.open).toBe(false);
         const again = theCard().getByRole('button', { name: 'Собрать снова' });
         again.focus();
@@ -518,7 +544,8 @@ describe('ChatKit, the example of the kit', () => {
         await say(failed);
         expect(checked()).toBe('Пример набора не прошёл');
         expect(theCard().getByText('wrong')).toBeVisible();
-        expect(theCard().getByText(/напишите тьютору, что показано выше\.$/)).toBeVisible();
+        // Its state names no version, and no time: there is nothing the tutor could be given it by.
+        expect(theCard().queryByRole('button', { name: 'Отдать тьютору' })).toBeNull();
         expect(streams.map((stream) => stream.open)).toEqual([false]);
         const again = theCard().getByRole('button', { name: 'Проверить снова' });
         again.focus();
@@ -570,6 +597,276 @@ describe('ChatKit, the example of the kit', () => {
         (cards()[0] as HTMLElement).style.width = '388px';
         expect(link.getBoundingClientRect().top).toBeGreaterThan(line.getBoundingClientRect().bottom);
         expect(link.getBoundingClientRect().left).toBe(line.getBoundingClientRect().left);
+    });
+});
+
+describe('ChatKit, a failure of the kit and what the learner does about it', () => {
+    const buttons = () =>
+        theCard()
+            .getAllByRole('button')
+            .map((button) => button.textContent);
+    const press = (name: string) => userEvent.click(theCard().getByRole('button', { name }));
+
+    it('offers to give it, to build again and to put the earlier version back, in both languages', async () => {
+        const { say } = await opened(confirmed);
+        await say(broken);
+        expect(
+            theCard().getByText(
+                'Причина может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные шаги Docker сохранил.',
+            ),
+        ).toBeVisible();
+        expect(buttons()).toEqual(['Отдать тьютору', 'Собрать снова', 'Вернуть прежнюю версию']);
+        const [give, build, back] = theCard().getAllByRole('button') as HTMLElement[];
+        const top = (element?: HTMLElement) => element?.getBoundingClientRect().top;
+        expect([top(build), top(back)]).toEqual([top(give), top(give)]);
+        expect(back?.getBoundingClientRect().height).toBe(44);
+        (cards()[0] as HTMLElement).style.width = '388px';
+        expect(top(build)).toBe(top(give));
+        expect(top(back)).toBeGreaterThan(top(give) as number);
+        cleanup();
+
+        inEnglish();
+        const { say: tell } = await opened(confirmed);
+        await tell(broken);
+        expect(
+            theCard().getByText(/^The cause may be in the kit’s Dockerfile\. The tutor will get the step/),
+        ).toBeVisible();
+        expect(buttons()).toEqual(['Give it to the tutor', 'Build again', 'Put the earlier version back']);
+        await press('Put the earlier version back');
+        expect(theCard().getByRole('group', { name: 'Put the earlier version back?' }).textContent).toBe(
+            'Put the earlier version back?The earlier version of the kit comes back, and it need not be built. The one that did not build will be deleted.Put it backCancel',
+        );
+        // The course's request, what its tutor said and what the test's kit is for are the test's own.
+        expect(theCard().getByRole('button', { name: 'Put it back' })).toBeVisible();
+    });
+
+    it('gives it once, the field closed until its entry comes, not until the server answers', async () => {
+        let answer: (entry: Entry) => void = () => {};
+        const tell = vi.fn<GiveFailure>(() => new Promise((resolve) => (answer = resolve)));
+        const { say, entries, server, streams } = await opened(confirmed, { tell });
+        await say(broken);
+        const give = theCard().getByRole('button', { name: 'Отдать тьютору' });
+        const build = theCard().getByRole('button', { name: 'Собрать снова' });
+        const back = theCard().getByRole('button', { name: 'Вернуть прежнюю версию' });
+        give.focus();
+        act(() => {
+            give.click();
+            give.click();
+            build.click();
+        });
+        act(() => {
+            give.click();
+            build.click();
+            back.click();
+        });
+        expect(tell).toHaveBeenCalledTimes(1);
+        expect(tell).toHaveBeenCalledWith('c', failure);
+        expect(server.build).not.toHaveBeenCalled();
+        expect(theCard().queryByRole('group')).toBeNull();
+        expect(field()).toHaveAttribute('aria-disabled', 'true');
+        await entries(given);
+        expect(
+            theCard().getByText(
+                'Эта ошибка у тьютора. Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.',
+            ),
+        ).toBeVisible();
+        expect(buttons()).toEqual(['Собрать снова', 'Вернуть прежнюю версию']);
+        expect(document.activeElement).toBe(theCard().getByRole('heading', { name: 'Haskell' }));
+        await entries(mending, entry(13, 'call.ended', { call: 12, model: 'm', outcome: 'answered' }));
+        expect(field()).toHaveAttribute('aria-disabled', 'false');
+        await act(async () => answer(given));
+        expect(field()).toHaveAttribute('aria-disabled', 'false');
+        // Nothing was built, and nothing is followed: the learner's actions are their own.
+        expect(streams.some((stream) => stream.open)).toBe(false);
+        expect(server.build).not.toHaveBeenCalled();
+    });
+
+    it('knows a failure given by the page opened again, and offers the next one', async () => {
+        const all = [
+            ...confirmed,
+            given,
+            mending,
+            entry(13, 'call.ended', { call: 12, model: 'm', outcome: 'failed' }),
+        ];
+        const { say, streams } = await opened(all);
+        await say(broken);
+        expect(buttons()).toEqual(['Собрать снова', 'Вернуть прежнюю версию']);
+        await press('Собрать снова');
+        await vi.waitFor(() => expect(streams).toHaveLength(2));
+        await say({ ...broken, startedAt: '2026-12-22T12:09:00Z' });
+        expect(buttons()).toEqual(['Отдать тьютору', 'Собрать снова', 'Вернуть прежнюю версию']);
+    });
+
+    it('draws as given one the server says the tutor has, and says of the others why they were not', async () => {
+        const readKits = vi.fn(async () => tiles());
+        const tell = vi
+            .fn<GiveFailure>()
+            .mockRejectedValueOnce(new TutorBusy(409, 'busy'))
+            .mockRejectedValueOnce(new Error('lost'))
+            .mockRejectedValueOnce(new TutorBusy(409, 'no such failure', 'none'))
+            .mockRejectedValueOnce(new TutorBusy(409, 'the tutor has it', 'given'));
+        const { say, entries, streams } = await opened(confirmed, { tell, readKits });
+        await say(broken);
+        await press('Отдать тьютору');
+        expect(theCard().getByRole('alert').textContent).toBe('Сейчас не отдать: тьютор ещё отвечает.');
+        expect(field()).toHaveAttribute('aria-disabled', 'false');
+        await press('Отдать тьютору');
+        expect(theCard().getByRole('alert').textContent).toBe('Не удалось отдать ошибку. Попробуйте ещё раз.');
+        const asked = [readKits.mock.calls.length, streams.length];
+        await press('Отдать тьютору');
+        expect(theCard().queryByRole('alert')).toBeNull();
+        expect([readKits.mock.calls.length, streams.length]).toEqual(asked.map((n) => n + 1));
+        await say(broken);
+        await press('Отдать тьютору');
+        expect(theCard().getByText(/^Эта ошибка у тьютора\./)).toBeVisible();
+        expect(theCard().queryByRole('alert')).toBeNull();
+        // The journal says so itself, and is what the card goes by from then on.
+        await entries(given);
+        expect(theCard().getByText(/^Эта ошибка у тьютора\./)).toBeVisible();
+    });
+
+    it('gives nothing while the tutor answers', async () => {
+        const { say, entries, tell } = await opened(confirmed);
+        await say(broken);
+        await entries(entry(11, 'message.sent', { text: 'Почему?' }, 'learner'));
+        const give = theCard().getByRole('button', { name: 'Отдать тьютору' });
+        expect(give).toHaveAttribute('aria-disabled', 'true');
+        act(() => give.click());
+        expect(tell).not.toHaveBeenCalled();
+    });
+
+    it('offers no tutor in a course on a kit of the binary, whose tutor writes none', async () => {
+        const goal = { subject: 'Go', why: 'a', term: 'b', finish: ['c'], kit: 'go' };
+        const { say } = await opened([
+            ...confirmed,
+            entry(11, 'message.sent', { text: 'Лучше Go' }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            entry(13, 'call.tool', { call: 12, name: 'draft_goal', input: goal }, 'model'),
+            entry(14, 'call.result', { call: 12, tool: 13, text: 'shown', failed: false }),
+            entry(15, 'call.ended', { call: 12, model: 'm', outcome: 'answered' }),
+            entry(16, 'goal.confirmed', { tool: 13 }, 'learner'),
+        ]);
+        await say(broken);
+        expect(buttons()).toEqual(['Собрать снова', 'Вернуть прежнюю версию']);
+        expect(theCard().queryByText(/тьютор/i)).toBeNull();
+        const again = theCard().getByRole('button', { name: 'Собрать снова' });
+        expect(getComputedStyle(again).backgroundColor).toBe('rgb(242, 184, 102)');
+    });
+
+    it('asks once more before the earlier version is back, and is left by the button and by Escape', async () => {
+        const { say, server } = await opened(confirmed);
+        await say(broken);
+        const link = () => theCard().getByRole('button', { name: 'Вернуть прежнюю версию' });
+        const step = () => theCard().queryByRole('group');
+        // By the keyboard alone.
+        link().focus();
+        await userEvent.keyboard('{Enter}');
+        expect(step()?.textContent).toBe(
+            'Вернуть прежнюю версию?Вернётся прежняя версия набора, собирать её не нужно. Та, что не собралась, удалится.ВернутьОтмена',
+        );
+        expect(step()).toHaveAccessibleDescription(/удалится\.$/);
+        expect(theCard().queryByRole('button', { name: 'Вернуть прежнюю версию' })).toBeNull();
+        expect(document.activeElement).toBe(step());
+        await userEvent.keyboard('{Tab}{Escape}');
+        expect(step()).toBeNull();
+        expect(document.activeElement).toBe(link());
+        await userEvent.keyboard('{Enter}{Tab}{Tab}{Enter}');
+        expect(step()).toBeNull();
+        expect(document.activeElement).toBe(link());
+        expect(server.putBack).not.toHaveBeenCalled();
+        // A build that failed after this one asks anew.
+        await userEvent.keyboard('{Enter}');
+        await returns();
+        await say({ ...broken, startedAt: '2026-12-22T12:09:00Z' });
+        expect(step()).toBeNull();
+    });
+
+    it('puts the earlier version back once, and says so until the page is opened again', async () => {
+        let answer: (state: IDEState) => void = () => {};
+        const putBack = vi.fn(() => new Promise<IDEState>((resolve) => (answer = resolve)));
+        const readKits = vi.fn(async () => tiles());
+        const { say, server, tell, streams } = await opened(confirmed, { putBack, readKits });
+        await say(broken);
+        await press('Вернуть прежнюю версию');
+        const back = theCard().getByRole('button', { name: 'Вернуть' });
+        back.focus();
+        act(() => {
+            back.click();
+            back.click();
+        });
+        act(() => {
+            back.click();
+            theCard().getByRole('button', { name: 'Отдать тьютору' }).click();
+            theCard().getByRole('button', { name: 'Отмена' }).click();
+        });
+        expect(putBack).toHaveBeenCalledTimes(1);
+        expect(putBack).toHaveBeenCalledWith(card.id, 'e'.repeat(64), card.hash);
+        expect(tell).not.toHaveBeenCalled();
+        expect(theCard().getByRole('group')).toBeVisible();
+        readKits.mockImplementation(async () => tiles('e'.repeat(64)));
+        await act(async () => answer({ state: 'built', version: 'e'.repeat(64) }));
+        const text = cards()[0]?.textContent;
+        expect(text).toMatch(/Открыть наборПрежняя версия снова на месте, неудачная удалена\.$/);
+        expect(theCard().queryByRole('button')).toBeNull();
+        expect(document.activeElement).toBe(theCard().getByRole('heading', { name: 'Haskell' }));
+        expect(streams.some((stream) => stream.open)).toBe(false);
+        expect(server.build).not.toHaveBeenCalled();
+    });
+
+    it('says that the earlier version could not be put back, and asks what the kit is where it is another', async () => {
+        const readKits = vi.fn(async () => tiles());
+        const putBack = vi
+            .fn(async (): Promise<IDEState> => ({ state: 'built' }))
+            .mockRejectedValueOnce(new Error('lost'))
+            .mockRejectedValueOnce(new ServerError(409, 'no version is kept', 'none'));
+        const { say } = await opened(confirmed, { putBack, readKits });
+        await say(broken);
+        await press('Вернуть прежнюю версию');
+        await press('Вернуть');
+        expect(theCard().getByRole('alert').textContent).toBe('Не удалось вернуть прежнюю версию. Попробуйте ещё раз.');
+        const asked = readKits.mock.calls.length;
+        await press('Вернуть');
+        expect(theCard().queryByRole('alert')).toBeNull();
+        expect(readKits).toHaveBeenCalledTimes(asked + 1);
+        const { previous: _, ...alone } = broken;
+        await say(alone);
+        expect(buttons()).toEqual(['Отдать тьютору', 'Собрать снова']);
+    });
+
+    it('gives the failure of the example too', async () => {
+        const at = '2026-12-22T12:02:00.5Z';
+        const { say, tell, entries } = await opened(confirmed);
+        await say({ ...failed, version: card.hash, example: { state: 'failed', code: 1, at, output: ['wrong'] } });
+        expect(buttons()).toEqual(['Отдать тьютору', 'Проверить снова']);
+        await press('Отдать тьютору');
+        const example = { ...failure, stage: 'example', at };
+        expect(tell).toHaveBeenCalledWith('c', example);
+        await entries(entry(11, 'kit.failed', example, 'learner'));
+        expect(buttons()).toEqual(['Проверить снова']);
+        expect(document.activeElement).toBe(theCard().getByRole('heading', { name: 'Haskell' }));
+    });
+
+    it('looks at the image again once the course’s IDE says that it is another', async () => {
+        const { say, give, streams } = await opened(confirmed);
+        const ide = (over: Partial<IDEState>): StreamEvent => ({
+            kind: 'ide',
+            ide: { ...broken, kit: card.id, ...over },
+        });
+        await give(ide({}));
+        await say(broken);
+        expect(streams).toHaveLength(1);
+        // Built again in the IDE's place, or on the page of the kit; its output is the stream's of the card.
+        await give(ide({ state: 'building', startedAt: 'later' }));
+        expect(streams).toHaveLength(2);
+        await give(ide({ state: 'building', startedAt: 'later', output: ['more'] }));
+        expect(streams).toHaveLength(2);
+        await say(building);
+        expect(standing()).toBe('Образ собирается');
+        await give(ide({ state: 'built' }));
+        await give(ide({ state: 'starting' }), ide({ state: 'running' }));
+        expect(streams).toHaveLength(3);
+        await give(ide({ state: 'failed', kit: 'own-elixir' }));
+        expect(streams).toHaveLength(3);
     });
 });
 

@@ -47,6 +47,7 @@ import {
     OWN_KIT,
     putCourseKit,
     putFormerKit,
+    putNewVersion,
     putOwnKit,
     putOwnKits,
 } from './ownkit.mjs';
@@ -969,6 +970,9 @@ export const LESSON = {
     ],
 };
 
+/** The steps of the build of the kit of ownkit.mjs, by its Dockerfile. */
+const OWN_STEPS = 3;
+
 /** The number of the steps of the build of the image of the kit the boards draw, kits/<DRAWN_KIT>/image/Dockerfile. */
 export const BUILD_STEPS = 9;
 
@@ -989,6 +993,11 @@ async function acted(url, action, done) {
     if (answer.status !== 202) {
         throw new Error(`gradus answered ${action} with ${answer.status}: ${await answer.text()}`);
     }
+    return stateOf(url, kit, done);
+}
+
+/** Waits until the state of the environment of the kit satisfies `done`, asking gradus at `url` for nothing but it; returns that state. */
+async function stateOf(url, kit, done) {
     for (let tries = 0; tries < 200; tries++) {
         const state = await (await fetch(new URL(`api/environment/${kit}`, url))).json();
         if (done(state)) {
@@ -996,7 +1005,7 @@ async function acted(url, action, done) {
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error(`${action}: the docker of the comparison did not come to its state`);
+    throw new Error(`${kit}: the docker of the comparison did not come to its state`);
 }
 
 /**
@@ -1167,6 +1176,67 @@ export const KIT_LIVES = {
     },
     departures: [...lessonDepartures('the lesson'), workbenchFramed('the lesson')],
     states: [{ name: 'the lesson', act: async () => {} }],
+};
+
+/**
+ * The kit of the learner's own in the folder of the gradus replaced by a new version, confirmed, with the image of
+ * the one before it there still: that image was built, and the build of the new one ends as the docker's `failed`.
+ */
+async function newVersionFails(gradus) {
+    await stateOf(gradus.url, `own-${OWN_KIT}`, (state) => state.state === 'built');
+    await gradus.keeps();
+    await gradus.restart('failed');
+    await putNewVersion(gradus.url, gradus.courses);
+}
+
+/** The gradus started again with the build of the image of the learner's kit failed, in the lines the `board` draws in `state`. */
+const ownBuildFailed = (board, state) => async (gradus) => {
+    await gradus.says('failed', await outputOf(board, OWN_STEPS, state));
+    await gradus.restart('failed');
+    await built(gradus.url, (now) => now.state === 'failed', `own-${OWN_KIT}`);
+};
+
+/**
+ * The lesson of a course on a kit of the learner's own whose new version did not build,
+ * draft/mockup/LessonKitFailed.dc.html (DECISIONS.md, entry 45): the learner may give the failure to the tutor,
+ * build again, and put the earlier version back.
+ */
+export const KIT_FAILED = {
+    ...ideState({
+        name: 'the build of the learner’s kit failed',
+        mockup: 'LessonKitFailed.dc.html',
+        mode: 'failed',
+        title: 'Среда не собралась',
+        ready: (page) => page.getByRole('button', { name: 'Вернуть прежнюю версию', exact: true }).waitFor(),
+    }),
+    prepare: async (browser, url, gradus) => {
+        const page = await lessonOnOwnKit(browser, url, gradus);
+        await newVersionFails(gradus);
+        return page;
+    },
+    reset: ownBuildFailed('LessonKitFailed.dc.html'),
+};
+
+/**
+ * The lesson of a course on such a kit whose container ends as it starts, draft/mockup/LessonKitFallen.dc.html, as
+ * it did when gradus ran the example of the kit: that failure is the one the learner gives.
+ */
+export const KIT_FALLEN = {
+    ...ideState({
+        name: 'the container of the learner’s kit never started',
+        mockup: 'LessonKitFallen.dc.html',
+        mode: 'broken',
+        title: 'IDE остановилась',
+        ready: (page) => page.getByRole('button', { name: 'Отдать тьютору', exact: true }).waitFor(),
+    }),
+    prepare: lessonOnOwnKit,
+    reset: async (gradus) => {
+        // The first line the board draws is gradus's own.
+        await gradus.says('broken', (await outputOf('LessonKitFallen.dc.html')).slice(1));
+        await gradus.restart('broken');
+        await forgetExample(gradus.courses, OWN_KIT);
+        await acted(gradus.url, `own-${OWN_KIT}/example`, (now) => now.example?.state === 'no-start');
+    },
 };
 
 /** Starts the container of the one course of the gradus at `url`, as its lesson's page does, and waits until it runs. */
@@ -1888,8 +1958,28 @@ export const KIT_OWN = {
     ],
 };
 
-/** The steps of the build of the kit of ownkit.mjs, by its Dockerfile. */
-const OWN_STEPS = 3;
+/**
+ * The page of such a kit, confirmed, whose new version did not build, draft/mockup/KitOwnFailed.dc.html: there is no
+ * tutor here to give the failure to. No departure.
+ */
+export const KIT_OWN_FAILED = {
+    name: 'a kit of the learner’s own, its build failed',
+    mockup: 'KitOwnFailed.dc.html',
+    viewport: { width: 1440, height: 1320 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1, name: 'Haskell' }).waitFor();
+        await page.getByRole('button', { name: 'Вернуть прежнюю версию', exact: true }).waitFor();
+        await picturesDrawn(page);
+    },
+    prepare: async (_browser, url, gradus) => {
+        const id = await putFormerKit(url, gradus.courses);
+        await newVersionFails(gradus);
+        return new URL(`kits/${id}`, url).href;
+    },
+    reset: ownBuildFailed('KitOwnFailed.dc.html'),
+    departures: [],
+    states: [{ name: 'the page', act: async () => {} }],
+};
 
 /**
  * The card of a kit in the `state` of the sheet draft/mockup/ChatKit.dc.html, in the chat of a course or, `narrow`,
@@ -1922,19 +2012,23 @@ async function askForKit(page, chat, message, nth) {
     await chat.locator('textarea[aria-disabled="false"]').waitFor();
 }
 
-/** The chat of a course made of the request for a kit, its card shown; and, with `confirm`, confirmed, its image built. */
-const kitChat = (confirm) => async (browser, url) => {
+/**
+ * The chat of a course made of the `request` for a kit, its card shown; and, with `confirm`, confirmed, until the
+ * card says the words of `confirm`.
+ */
+const kitChat = async (browser, url, { request = KIT_ASK, confirm = null } = {}) => {
     const context = await browser.newContext();
     try {
         const page = await context.newPage();
         await offline(page, url);
         await page.goto(url);
-        await page.getByLabel(FIELD, { exact: true }).fill(KIT_ASK);
+        await page.getByLabel(FIELD, { exact: true }).fill(request);
         await page.getByRole('button', { name: 'Начать курс', exact: true }).click();
         await page.locator('.kit-chat .ide-action[aria-disabled="false"]').waitFor();
-        if (confirm) {
+        if (confirm !== null) {
             await page.getByRole('button', { name: 'Подтвердить и собрать', exact: true }).click();
-            await page.getByText('Образ собран, пример набора прошёл', { exact: true }).waitFor();
+            await page.getByText(confirm, { exact: true }).waitFor();
+            await page.locator('textarea[aria-disabled="false"]').waitFor();
         }
         return page.url();
     } finally {
@@ -1962,7 +2056,7 @@ export const KIT_CARD = {
     mockup: 'ChatKit.dc.html',
     viewport: { width: 1440, height: 1900 },
     ready: kitChatReady,
-    prepare: kitChat(false),
+    prepare: (browser, url) => kitChat(browser, url),
     departures: [],
     states: [
         { name: 'waits', part: cardOf('waits'), act: kitWaits },
@@ -2051,8 +2145,88 @@ const exampleState = (name, drawn, narrow = false) => ({
     act: inGradus((page) => page.getByText(EXAMPLE_SAID[drawn], { exact: true }).waitFor()),
 });
 
+/** Gives the failure the card shows to the tutor, whose answer ends before the card is drawn. */
+const failureGiven = inGradus(async (page, viewport) => {
+    const card = page.locator('.kit-chat').last();
+    await card.locator('button[aria-disabled="false"]', { hasText: 'Отдать тьютору' }).click();
+    await card.getByText('Эта ошибка у тьютора.').waitFor();
+    await page.locator('textarea[aria-disabled="false"]').waitFor();
+    await page.mouse.move(away(viewport).x, away(viewport).y);
+});
+
+/** Opens the second step of the action that puts the earlier version back. */
+const putBackAsked = inGradus(async (page, viewport) => {
+    const card = page.locator('.kit-chat').last();
+    await card.getByRole('button', { name: 'Вернуть прежнюю версию', exact: true }).click();
+    await card.getByRole('button', { name: 'Отмена', exact: true }).waitFor();
+    await page.mouse.move(away(viewport).x, away(viewport).y);
+});
+
+/** The states of a card whose image did not build, the earlier version of the kit there still. */
+const failedStates = (narrow = false) => [
+    {
+        name: 'the build failed',
+        part: cardOf('failed', { narrow }),
+        reset: ownBuildFailed('ChatKit.dc.html', 'failed'),
+        act: inGradus((page) =>
+            page
+                .locator('.kit-chat')
+                .last()
+                .getByRole('button', { name: 'Вернуть прежнюю версию', exact: true })
+                .waitFor(),
+        ),
+    },
+    {
+        name: 'the return of the earlier version asked for',
+        part: cardOf('failed-back', { narrow }),
+        reset: ownBuildFailed('ChatKit.dc.html', 'failed-back'),
+        act: putBackAsked,
+    },
+    {
+        name: 'the failed build given to the tutor',
+        part: cardOf('failed-given', { narrow }),
+        reset: ownBuildFailed('ChatKit.dc.html', 'failed-given'),
+        act: failureGiven,
+    },
+];
+
 /**
- * The same card confirmed, as the image of the kit is building, failed to build, or with no Docker, and, built, as its
+ * The same card, of a new version of a kit the learner confirmed before, whose image does not build: with the
+ * learner's actions on it, one after another, the earlier version put back last.
+ */
+export const KIT_CARD_FAILED = {
+    name: 'the card of a kit in the chat, its new version not built',
+    mockup: 'ChatKit.dc.html',
+    viewport: { width: 1440, height: 1900 },
+    ready: kitChatReady,
+    prepare: async (browser, url, gradus) => {
+        const id = await putFormerKit(url, gradus.courses);
+        await stateOf(url, id, (state) => state.state === 'built');
+        await gradus.keeps();
+        await gradus.restart('failed');
+        return kitChat(browser, url, { request: KIT_AGAIN, confirm: 'Образ не собрался' });
+    },
+    departures: [],
+    states: [
+        ...failedStates(),
+        {
+            name: 'the earlier version put back',
+            part: cardOf('returned'),
+            reset: ownBuildFailed('ChatKit.dc.html', 'failed'),
+            act: async (page, viewport) => {
+                await putBackAsked(page, viewport);
+                await inGradus(async () => {
+                    await page.getByRole('button', { name: 'Вернуть', exact: true }).click();
+                    await page.getByText(/^Прежняя версия снова на месте/).waitFor();
+                    await page.mouse.move(away(viewport).x, away(viewport).y);
+                })(page);
+            },
+        },
+    ],
+};
+
+/**
+ * The same card confirmed, as the image of the kit is building or with no Docker, and, built, as its
  * example is: before each snapshot gradus is started again on the same course with its docker in that mode, which writes
  * the sheet's lines.
  */
@@ -2061,12 +2235,18 @@ export const KIT_CONFIRMED = {
     mockup: 'ChatKit.dc.html',
     viewport: { width: 1440, height: 1900 },
     ready: kitChatReady,
-    prepare: kitChat(true),
+    prepare: (browser, url) => kitChat(browser, url, { confirm: EXAMPLE_SAID['example-passed'] }),
     departures: [],
     states: [
         exampleState('its example passed', 'example-passed'),
         exampleState('its example running', 'example-running'),
         exampleState('its example failed', 'example-failed'),
+        {
+            name: 'its failed example given to the tutor',
+            part: cardOf('example-given'),
+            reset: exampleOf('example-failed'),
+            act: failureGiven,
+        },
         exampleState('its container did not start', 'example-no-start'),
         exampleState('its example not run', 'example-unchecked'),
         exampleState('its example could not be run', 'example-unknown'),
@@ -2091,16 +2271,6 @@ export const KIT_CONFIRMED = {
             },
         })),
         {
-            name: 'the build failed',
-            part: cardOf('failed'),
-            reset: async (gradus) => {
-                await gradus.says('failed', await outputOf('ChatKit.dc.html', OWN_STEPS, 'failed'));
-                await gradus.restart('failed');
-                await built(gradus.url, (state) => state.state === 'failed', `own-${OWN_KIT}`);
-            },
-            act: inGradus((page) => page.getByText('Образ не собрался', { exact: true }).waitFor()),
-        },
-        {
             name: 'no Docker',
             part: cardOf('no-docker'),
             reset: (gradus) => gradus.restart('no-docker'),
@@ -2117,9 +2287,8 @@ const chatOfLesson = async (page) => {
 
 /**
  * The card in the narrow chat of the lesson, 388 px wide at this width of the window, as the sheet draws it: a new
- * version of a kit the learner confirmed before, and then confirmed there, its build failing, and its example passed
- * and failed. The lesson is that of
- * LESSON on a kit of the learner's own, which is put in the place of its kit once the lesson is had: only the tutor of
+ * version of a kit the learner confirmed before, and then confirmed there, its build failing, with the learner's
+ * actions on it, and its example passed and failed. The lesson is that of LESSON on a kit of the learner's own, which is put in the place of its kit once the lesson is had: only the tutor of
  * a course on such a kit is given the tools that change one.
  */
 export const KIT_NARROW = {
@@ -2135,7 +2304,9 @@ export const KIT_NARROW = {
     },
     prepare: async (browser, url, gradus) => {
         const address = await lessonOnOwnKit(browser, url, gradus);
-        await putFormerKit(url, gradus.courses);
+        const id = await putFormerKit(url, gradus.courses);
+        await stateOf(url, id, (state) => state.state === 'built');
+        await gradus.keeps();
         const context = await browser.newContext();
         try {
             const page = await context.newPage();
@@ -2159,10 +2330,15 @@ export const KIT_NARROW = {
             },
             act: inGradus(async (page, viewport) => {
                 await page.getByRole('button', { name: 'Подтвердить и собрать', exact: true }).click();
-                await page.getByText('Образ не собрался', { exact: true }).waitFor();
+                await page
+                    .locator('.kit-chat')
+                    .last()
+                    .getByRole('button', { name: 'Вернуть прежнюю версию', exact: true })
+                    .waitFor();
                 await page.mouse.move(away(viewport).x, away(viewport).y);
             }),
         },
+        ...failedStates(true).slice(1),
         exampleState('confirmed there, its example passed', 'example-passed', true),
         exampleState('confirmed there, its example failed', 'example-failed', true),
     ],
@@ -2222,6 +2398,8 @@ export const SCREENS = [
     FALLEN,
     KIT_WAITS,
     KIT_LIVES,
+    KIT_FAILED,
+    KIT_FALLEN,
     FINISH_CHAT,
     FINISHED_CHAT,
     FINISH_PAGE,
@@ -2231,7 +2409,9 @@ export const SCREENS = [
     KIT,
     KIT_NOT_BUILT,
     KIT_OWN,
+    KIT_OWN_FAILED,
     KIT_CARD,
+    KIT_CARD_FAILED,
     KIT_CONFIRMED,
     KIT_NARROW,
     SETTINGS,
@@ -2338,9 +2518,12 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
  * - `no-docker`: its daemon does not answer; `no-access`: it refuses the learner's user;
  * - `not-built`: no image; `building`: no image, and a build writes the lines of `building.txt`
  *   beside it and goes on until gradus stops; `failed`: no image, and a build writes `failed.txt`
- *   and fails;
+ *   and fails; but in each of them the image of a tag kept is there: `kept` beside it lists them, those asked
+ *   for in the other modes, which `asked` lists;
  * - `starting`: as `running`, but code-server never answers;
- * - `crashed`: as `running`, but a container ends at once, with 137.
+ * - `crashed`: as `running`, but a container ends at once, with 137;
+ * - `broken`: as `running`, but a container ends at once, with 127, the lines of `broken.txt` its log, and
+ *   nothing answers in it.
  *
  * The container of the example of a kit of the learner's own (DECISIONS.md, entry 45), known by its name, is by
  * the file `example` beside it, with the lines of `example.txt`; with none its command passes:
@@ -2368,7 +2551,9 @@ version)
     echo 29.10.1 ;;
 image)
     case "$mode" in
-    not-built|building|failed) echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;
+    not-built|building|failed)
+        if ! grep -qxF "$5" "$here/kept" 2>/dev/null; then echo "Error response from daemon: No such image: $5" >&2; exit 1; fi ;;
+    *) echo "$5" >>"$here/asked" ;;
     esac
     echo sha256:0000000000000000000000000000000000000000000000000000000000000000 ;;
 build)
@@ -2380,9 +2565,11 @@ build)
 volume) echo "$3" ;;
 info) echo 8589934592 ;;
 run) echo 0000000000000000 ;;
-logs) if [ "$example" = no-start ]; then cat "$here/example.txt"; fi ;;
+logs)
+    if [ "$mode" = broken ]; then cat "$here/broken.txt"; exit 0; fi
+    if [ "$example" = no-start ]; then cat "$here/example.txt"; fi ;;
 wait)
-    if [ "$example" = no-start ]; then echo 127; exit 0; fi
+    if [ "$mode" = broken ] || [ "$example" = no-start ]; then echo 127; exit 0; fi
     if [ "$mode" = crashed ]; then echo 137; else exec sleep 3600; fi ;;
 exec)
     case "$example $*" in
@@ -2391,7 +2578,7 @@ exec)
     'runs '*' timeout -s KILL '*) exec sleep 3600 ;;
     esac
     if [ "$2" = --interactive ]; then
-        if [ "$mode" = starting ] || [ "$example" = no-start ]; then exit 0; fi
+        if [ "$mode" = starting ] || [ "$mode" = broken ] || [ "$example" = no-start ]; then exit 0; fi
         cr="$(printf '\\r')"
         IFS= read -r request
         while IFS= read -r line && [ "$line" != "$cr" ]; do :; done
@@ -2408,8 +2595,8 @@ esac
 /**
  * A folder of its own with the docker program of the comparison in it, FAKE_DOCKER, the page its
  * code-server answers with, the drawing of the workbench if none is given, and the output of its
- * builds; how to set its mode, the output of its builds in one, and how the examples of kits end; and its
- * removal.
+ * builds; how to set its mode, the output of its builds, or of its containers, in one, and how the examples of
+ * kits end; how to keep the images asked for so far in the modes with no image; and its removal.
  */
 export async function fakeDocker({ ide } = {}) {
     const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-docker-'));
@@ -2425,6 +2612,7 @@ export async function fakeDocker({ ide } = {}) {
             await fs.writeFile(path.join(bin, 'example.txt'), `${lines.join('\n')}\n`);
             await fs.writeFile(path.join(bin, 'example'), mode);
         },
+        keeps: () => fs.copyFile(path.join(bin, 'asked'), path.join(bin, 'kept')),
         close: () => fs.rm(bin, { recursive: true, force: true }),
     };
 }
@@ -2435,7 +2623,8 @@ export async function fakeDocker({ ide } = {}) {
  * is stopped, so that no course of the learner's is touched; the interface in Russian, the language
  * the mockup was drawn in, by the settings of that folder (DECISIONS.md, entry 24). `restart` stops
  * it and starts it again on the same port and courses, its Docker in the mode given: what it kept in
- * memory of the courses' containers and of the build is gone; `says` sets the output of the builds of a mode, and `example` how the examples of kits end from then on. `ide` is the page its IDE answers with,
+ * memory of the courses' containers and of the build is gone; `says` sets the output of the builds of a mode,
+ * `example` how the examples of kits end from then on, and `keeps` keeps the images asked for so far. `ide` is the page its IDE answers with,
  * the drawing of the workbench if none is given.
  */
 export async function serveGradus(binary, { ide } = {}) {
@@ -2465,6 +2654,7 @@ export async function serveGradus(binary, { ide } = {}) {
         courses,
         says: docker.says,
         example: docker.example,
+        keeps: docker.keeps,
         restart: async (mode) => {
             await gradus.close();
             await docker.mode(mode);
