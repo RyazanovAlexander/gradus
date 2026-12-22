@@ -42,7 +42,8 @@ function renderIDE(
     return { give: (next: IDEState) => act(() => rerender(shown(next))) };
 }
 
-const card = () => within(screen.getByRole('region', { name: 'IDE урока' }));
+const ide = () => screen.getByRole('region', { name: 'IDE урока' });
+const card = () => within(ide());
 const heading = () => card().getByRole('heading', { level: 2 });
 
 describe('IDE, the cards of its states', () => {
@@ -396,6 +397,158 @@ describe('IDE, its actions', () => {
     });
 });
 
+describe('IDE of a kit gradus may not use now', () => {
+    const waits: IDEState = { state: 'no-kit', kit: 'own-haskell', why: 'unconfirmed' };
+    const runs: IDEState = {
+        state: 'running',
+        kit: 'own-haskell',
+        interface: 'code-server',
+        address: `/ide/${id}/`,
+    };
+    const link = () => card().getByRole('link');
+
+    it('says which kit it is, what follows from it and where to go, in the IDE’s place', () => {
+        const cards: [IDEState, string, string, string, string][] = [
+            [
+                waits,
+                'Набор курса ждёт подтверждения',
+                'Набор kits/haskell сейчас не подтверждён: обычно потому, что его файлы изменились. Пока вы его не подтвердите, IDE не запускается, а тьютор не выполняет команды.',
+                'Открыть набор',
+                '/kits/own-haskell',
+            ],
+            [
+                { ...waits, why: 'unreadable' },
+                'Набор курса не читается',
+                'gradus не может прочитать набор kits/haskell. Причина — на его странице. Когда набор прочитается, курс продолжится.',
+                'Открыть набор',
+                '/kits/own-haskell',
+            ],
+            [
+                { ...waits, why: 'gone' },
+                'Набора курса больше нет',
+                'Папки kits/haskell нет среди ваших наборов. Верните её на место, и курс продолжится. Или попросите тьютора в чате пересмотреть цель: он выберет другой набор.',
+                'Открыть «Наборы»',
+                '/kits',
+            ],
+            [
+                { ...waits, kit: 'forth', why: 'gone' },
+                'Набора курса больше нет',
+                'В этой версии gradus нет набора forth. Запустите версию, где он есть, и курс продолжится. Или попросите тьютора в чате пересмотреть цель: он выберет другой набор.',
+                'Открыть «Наборы»',
+                '/kits',
+            ],
+        ];
+        for (const [state, title, text, words, href] of cards) {
+            const start = vi.fn<StartIDE>();
+            renderIDE(state, { start });
+            expect(heading().textContent).toBe(title);
+            const said = [...ide().querySelectorAll('.ide-card p')].map((each) => each.textContent);
+            expect(said).toEqual([
+                text,
+                'Чат с тьютором работает и без IDE. Код урока цел: его файлы лежат в папке курса.',
+            ]);
+            expect(card().getByText(/^(kits\/haskell|forth)$/).tagName).toBe('CODE');
+            // In a tab of its own, so that the lesson stays as it is.
+            expect([link().textContent, link().getAttribute('href'), link().getAttribute('target')]).toEqual([
+                words,
+                href,
+                '_blank',
+            ]);
+            expect(link().title).toBe('Откроется в новой вкладке');
+            const mark = getComputedStyle(ide().querySelector('.ide-mark') as Element).stroke;
+            expect(mark).toBe(state.why === 'unconfirmed' ? 'rgb(242, 184, 102)' : 'rgb(255, 155, 143)');
+            expect(start).not.toHaveBeenCalled();
+            cleanup();
+        }
+    });
+
+    it('promises nothing of what the build of a kit of the learner’s own downloads', () => {
+        const build = 'Сборка выполнит Dockerfile набора с доступом в интернет и в вашу локальную сеть.';
+        const hosts = [{ what: 'Образ', hosts: ['registry.example'] }];
+        const cases: [Pick<IDEState, 'hosts'>, string][] = [
+            [{ hosts }, 'Адреса назвал сам набор, gradus их не проверяет.'],
+            [{}, 'Откуда она скачивает, набор не говорит.'],
+            [{ hosts: [] }, 'Набор говорит, что она ничего не скачивает, но gradus этого не проверяет.'],
+        ];
+        for (const [named, said] of cases) {
+            renderIDE({ state: 'not-built', kit: 'own-haskell', ...named });
+            expect(card().getByText(`${build} ${said}`)).not.toBeNull();
+            expect(card().queryByText(/точных версий/)).toBeNull();
+            expect(card().queryByText('Откуда скачивается') !== null).toBe(named.hosts === hosts);
+            cleanup();
+        }
+        renderIDE({ state: 'not-built', kit: 'go', hosts });
+        expect(card().getByText(/точных версий/)).not.toBeNull();
+        expect(card().queryByText(/Dockerfile/)).toBeNull();
+    });
+
+    it('says it over an IDE that runs, whose frame stays the same as the words come and go', async () => {
+        const { give } = renderIDE(runs);
+        const frame = screen.getByTitle('IDE урока') as HTMLIFrameElement;
+        // A frame loaded again, or moved in the page, loses its window: what is written there tells.
+        const inside = frame.contentWindow as Window & { edited?: string };
+        await new Promise((loaded) => frame.addEventListener('load', loaded, { once: true }));
+        (frame.contentWindow as typeof inside).edited = 'not saved';
+        const strip = card().getByRole('status');
+        expect(strip.textContent).toBe('');
+        expect(frame.getBoundingClientRect().height).toBe(835);
+
+        give({ ...runs, why: 'unconfirmed' });
+        expect(card().getByRole('status')).toBe(strip);
+        expect(strip.textContent).toBe(
+            'Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой раньше, а тьютор пока не выполняет команды.Открыть набор',
+        );
+        expect(link().getAttribute('href')).toBe('/kits/own-haskell');
+        expect(link().getAttribute('target')).toBe('_blank');
+        const box = strip.getBoundingClientRect();
+        expect(box.height).toBeGreaterThan(20);
+        expect([frame.getBoundingClientRect().top, frame.getBoundingClientRect().height]).toEqual([
+            box.bottom,
+            835 - box.height,
+        ]);
+        expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+
+        give({ ...runs, why: 'unreadable' });
+        expect(strip.textContent).toMatch(/^Набор курса не читается\. IDE работает на версии/);
+        give({ ...runs, why: 'gone' });
+        expect(strip.textContent).toMatch(/^Набора курса больше нет\. IDE работает на версии/);
+        expect(link().getAttribute('href')).toBe('/kits');
+        expect(getComputedStyle(strip.querySelector('svg') as Element).stroke).toBe('rgb(255, 155, 143)');
+
+        give(runs);
+        expect(strip.textContent).toBe('');
+        expect(screen.getByTitle('IDE урока')).toBe(frame);
+        expect((frame.contentWindow as typeof inside).edited).toBe('not saved');
+    });
+
+    it('keeps the card of a container that starts, and has a card where a container has no web interface', () => {
+        const { give } = renderIDE({ ...runs, state: 'starting', why: 'unconfirmed' });
+        expect(heading().textContent).toBe('IDE запускается');
+        give({ state: 'running', kit: 'own-haskell', why: 'unconfirmed', address: `/ide/${id}/` });
+        expect(heading().textContent).toBe('Набор курса ждёт подтверждения');
+        expect(screen.queryByTitle('IDE урока')).toBeNull();
+    });
+
+    it('holds a folder’s long name and the strip in a narrow place, the link under the words', () => {
+        const narrow = (state: IDEState) =>
+            render(
+                <div className="frame">
+                    <div style={{ width: '400px', height: '600px', display: 'flex', flexDirection: 'column' }}>
+                        <IDE id={id} state={state} start={vi.fn()} />
+                    </div>
+                </div>,
+            );
+        narrow({ ...waits, kit: `own-${'очень-длинное-имя'.repeat(6)}` });
+        expect(ide().scrollWidth).toBe(400);
+        cleanup();
+        narrow({ ...runs, why: 'unconfirmed' });
+        expect(ide().scrollWidth).toBe(400);
+        const words = card().getByText(/^Набор курса ждёт/);
+        expect(link().getBoundingClientRect().top).toBeGreaterThanOrEqual(words.getBoundingClientRect().bottom);
+        expect(link().getBoundingClientRect().left).toBe(words.getBoundingClientRect().left);
+    });
+});
+
 describe('IDE, a file waiting to be shown', () => {
     const waitingFor = (state: IDEState, waiting: string | null) =>
         render(
@@ -456,6 +609,10 @@ describe('IDE in English', () => {
             [{ state: 'crashed', interface: 'code-server', exitCode: 137 }, 'The IDE stopped'],
             [{ state: 'crashed', exitCode: 137 }, 'The course’s container stopped'],
             [{ state: 'starting' }, 'The IDE is starting'],
+            [{ state: 'no-kit', kit: 'own-haskell', why: 'unconfirmed' }, 'The course’s kit waits to be confirmed'],
+            [{ state: 'no-kit', kit: 'own-haskell', why: 'unreadable' }, 'The course’s kit cannot be read'],
+            [{ state: 'no-kit', kit: 'own-haskell', why: 'gone' }, 'The course’s kit is gone'],
+            [{ state: 'no-kit', kit: 'forth', why: 'gone' }, 'The course’s kit is gone'],
         ];
         for (const [state, title] of states) {
             renderIDE(state);
@@ -469,5 +626,17 @@ describe('IDE in English', () => {
         expect(screen.getByText('Step 2 of 8: gcc')).not.toBeNull();
         expect(screen.getByRole('progressbar', { name: 'The build of the environment' })).not.toBeNull();
         expect(screen.getByText('The build’s output')).not.toBeNull();
+        cleanup();
+        renderIDE({
+            state: 'running',
+            interface: 'code-server',
+            address: `/ide/${id}/`,
+            kit: 'own-haskell',
+            why: 'unconfirmed',
+        });
+        expect(screen.getByRole('status').textContent).toBe(
+            'The course’s kit waits to be confirmed. The IDE runs on the version confirmed earlier, and the tutor runs no commands for now.Open the kit',
+        );
+        noRussianWords();
     });
 });

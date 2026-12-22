@@ -442,6 +442,24 @@ export const en = {
             'Starting the course’s container and the kit’s web interface in it. It usually takes a few seconds.',
         tryAgain: 'Try again',
         opens: 'Will open',
+        // Of a kit gradus may not use now: {} is where the kit is named.
+        kitWaits: 'The course’s kit waits to be confirmed',
+        kitWaitsText:
+            'The kit {} is not confirmed now, most often because its files have changed. Until you confirm it, the IDE does not start and the tutor runs no commands.',
+        kitUnreadable: 'The course’s kit cannot be read',
+        kitUnreadableText:
+            'gradus cannot read the kit {}. Its page says why. Once the kit can be read, the course goes on.',
+        kitGone: 'The course’s kit is gone',
+        kitGoneText:
+            'The folder {} is not among your kits. Put it back, and the course goes on. Or ask the tutor in the chat to revise the goal: it will choose another kit.',
+        kitAbsentText:
+            'This version of gradus has no kit {}. Run one that has it, and the course goes on. Or ask the tutor in the chat to revise the goal: it will choose another kit.',
+        openKit: 'Open the kit',
+        openKits: 'Open the kits',
+        newTab: 'Opens in a new tab',
+        codeSafe:
+            'The chat with the tutor works without the IDE too. The lesson’s code is safe: its files are in the course’s folder.',
+        livesOn: 'The IDE runs on the version confirmed earlier, and the tutor runs no commands for now.',
         began: 'The build began',
         progress: 'The build of the environment',
         output: 'The build’s output',

@@ -4,7 +4,8 @@
 // tools/mockup/serve.mjs; gradus is the binary, served by its own server. No snapshot is kept.
 //
 // The screens are the start screen, the list of the courses with no course and with courses, the
-// course's chat, the course's page, the lesson with its IDE and in each state of the IDE, and the
+// course's chat, the course's page, the lesson with its IDE and in each state of the IDE, its kit of the
+// learner's own waiting to be confirmed among them, and the
 // finish — the chat, the page and the list of the courses at it —, and the kits, those built into
 // gradus alone and with the learner's own among them, and the page of a kit, its image built and not, and
 // of a kit of the learner's own that waits to be confirmed. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
@@ -38,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { createServer } from '../mockup/serve.mjs';
-import { putOwnKit, putOwnKits } from './ownkit.mjs';
+import { changeCourseKit, putCourseKit, putOwnKit, putOwnKits } from './ownkit.mjs';
 import {
     ANSWER,
     ANSWER_TO_SCALE,
@@ -734,23 +735,26 @@ async function checkByTasks(page, verdict) {
  * Waits for the lesson: the board's title, or gradus's lesson with `main` drawn, its tasks — the
  * code of the first task that names the lesson's file counter.go, a link once gradus has read the
  * workspace's paths; the third task, which names task.md, is hidden —, and the chat's answer and
- * replies, out of sight on the panel's other tab.
+ * replies, out of sight on the panel's other tab. With `links` false the lesson has no link to a file:
+ * nothing shows one while gradus may not use the course's kit and no container of it lives.
  */
-const lessonReady = (main) => async (page) => {
-    await page.getByRole('heading', { level: 1 }).waitFor();
-    if (await page.locator('.lesson').count()) {
-        await main(page);
-        const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
-        await tasks.locator('button[aria-disabled="false"]').first().waitFor();
-        await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
-        await tasks.locator('button.md-path', { hasText: 'counter.go' }).waitFor();
-        await page.getByRole('button', { name: /; Подписка: неделя/ }).waitFor();
-        const chat = page.locator('section[aria-label="Чат с тьютором"]');
-        await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
-        await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
-        await chat.locator('textarea[aria-disabled="false"]').waitFor({ state: 'attached' });
-    }
-};
+const lessonReady =
+    (main, { links = true } = {}) =>
+    async (page) => {
+        await page.getByRole('heading', { level: 1 }).waitFor();
+        if (await page.locator('.lesson').count()) {
+            await main(page);
+            const tasks = page.getByRole('tabpanel', { name: 'Задачи' });
+            await tasks.locator('button[aria-disabled="false"]').first().waitFor();
+            await tasks.getByText('Задача 2 из 3', { exact: true }).waitFor();
+            await tasks.locator(links ? 'button.md-path' : 'code', { hasText: 'counter.go' }).waitFor();
+            await page.getByRole('button', { name: /; Подписка: неделя/ }).waitFor();
+            const chat = page.locator('section[aria-label="Чат с тьютором"]');
+            await chat.getByText(ANSWER, { exact: true }).waitFor({ state: 'attached' });
+            await chat.locator('button', { hasText: LESSON_REPLIES[0] }).waitFor({ state: 'attached' });
+            await chat.locator('textarea[aria-disabled="false"]').waitFor({ state: 'attached' });
+        }
+    };
 
 /**
  * The share of the subscription the boards of the lesson draw (DECISIONS.md, entry 42, amended on
@@ -799,6 +803,33 @@ const lessonPage = async (browser, url) => {
 };
 
 /**
+ * The board's workbench in a sandboxed frame, a step: gradus draws the IDE in a frame of another origin
+ * (DECISIONS.md, entry 45), a whole number of pixels wide and apart from the page. What stands over the
+ * workbench in the IDE's place stays as it is.
+ */
+const workbenchFramed = (seen) => ({
+    name: 'the workbench in a frame of another origin, as gradus draws it',
+    seen,
+    step: async (page) => {
+        // The area is hidden, not gone, while another is shown.
+        await page.locator('section[aria-label="IDE урока"]').evaluate(
+            (section, html) => {
+                const iframe = document.createElement('iframe');
+                iframe.className = 'board-ide';
+                iframe.setAttribute('sandbox', '');
+                iframe.style.cssText = 'flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block';
+                iframe.srcdoc = html;
+                section.lastElementChild.replaceWith(iframe);
+            },
+            await workbench(),
+        );
+        if (await page.locator('iframe.board-ide').isVisible()) {
+            await page.frameLocator('iframe.board-ide').getByText('EXPLORER', { exact: true }).waitFor();
+        }
+    },
+});
+
+/**
  * The lesson's screen with its IDE running, draft/mockup/Lesson.dc.html, against gradus's lesson of
  * the course whose conversation the chat had, its route built, the mockup's lesson opened by the
  * action that continues the lesson and the mockup's question asked in its chat. The IDE in its
@@ -830,27 +861,7 @@ export const LESSON = {
     prepare: lessonPage,
     departures: [
         ...lessonDepartures('the lesson', 'the chat'),
-        {
-            name: 'the workbench in a frame of another origin, as gradus draws it',
-            seen: 'the tip of the lesson’s tokens',
-            step: async (page) => {
-                // The area is hidden, not gone, while another is shown.
-                await page.locator('section[aria-label="IDE урока"]').evaluate(
-                    (section, html) => {
-                        const iframe = document.createElement('iframe');
-                        iframe.className = 'board-ide';
-                        iframe.setAttribute('sandbox', '');
-                        iframe.style.cssText = 'flex: 1 1 auto; min-height: 0; width: 100%; border: 0; display: block';
-                        iframe.srcdoc = html;
-                        section.replaceChildren(iframe);
-                    },
-                    await workbench(),
-                );
-                if (await page.locator('iframe.board-ide').isVisible()) {
-                    await page.frameLocator('iframe.board-ide').getByText('EXPLORER', { exact: true }).waitFor();
-                }
-            },
-        },
+        workbenchFramed('the tip of the lesson’s tokens'),
         {
             // The board draws the tutor's page in its own document, gradus in a sandboxed frame, which
             // Chrome lays out a whole number of pixels wide and draws apart from the page, the edges of
@@ -977,19 +988,22 @@ async function built(url, done) {
  * The page itself does what the learner's lesson does: with the image built, it starts the course's
  * container.
  */
-function ideState({ name, mockup, mode, title, after, ready, departures = [] }) {
+function ideState({ name, mockup, mode, title, after, ready, links, departures = [] }) {
     const seen = 'the state';
     const screen = {
         name: `the lesson, ${name}`,
         mockup,
         viewport: { width: 1440, height: 944 },
-        ready: lessonReady(async (page) => {
-            await page
-                .getByRole('region', { name: 'IDE урока' })
-                .getByRole('heading', { level: 2, name: title, exact: true })
-                .waitFor();
-            await ready?.(page);
-        }),
+        ready: lessonReady(
+            async (page) => {
+                await page
+                    .getByRole('region', { name: 'IDE урока' })
+                    .getByRole('heading', { level: 2, name: title, exact: true })
+                    .waitFor();
+                await ready?.(page);
+            },
+            { links },
+        ),
         prepare: lessonPage,
         reset: async (gradus) => {
             await gradus.restart(mode);
@@ -1085,6 +1099,71 @@ export const FALLEN = ideState({
     mode: 'crashed',
     title: 'IDE остановилась',
 });
+
+/** The lesson's page of a course on a kit of the learner's own, confirmed (ownkit.mjs), which the tutor drafts the goal with. */
+const lessonOnOwnKit = async (browser, url, { courses }) => {
+    await putCourseKit(url, courses, DRAWN_KIT);
+    return lessonPage(browser, url);
+};
+
+/**
+ * The lesson of a course whose kit of the learner's own waits to be confirmed, draft/mockup/LessonKitWaits.dc.html
+ * (DECISIONS.md, entry 45): a file of the kit is changed, and gradus, started again, starts no container.
+ */
+export const KIT_WAITS = {
+    ...ideState({
+        name: 'the kit waiting to be confirmed',
+        mockup: 'LessonKitWaits.dc.html',
+        mode: 'running',
+        title: 'Набор курса ждёт подтверждения',
+        links: false,
+    }),
+    prepare: async (browser, url, gradus) => {
+        const page = await lessonOnOwnKit(browser, url, gradus);
+        await changeCourseKit(gradus.courses);
+        return page;
+    },
+};
+
+/**
+ * The same with the container of the version confirmed earlier still running, draft/mockup/LessonKitLives.dc.html:
+ * before each snapshot of gradus the kit is as it was confirmed, the container started, and the kit changed.
+ */
+export const KIT_LIVES = {
+    ...LESSON,
+    name: 'the lesson, the IDE on the earlier version of the kit',
+    mockup: 'LessonKitLives.dc.html',
+    clock: undefined,
+    timezone: undefined,
+    ready: async (page) => {
+        await LESSON.ready(page);
+        await page.getByText(/^Набор курса ждёт подтверждения\. IDE работает/).waitFor();
+    },
+    prepare: lessonOnOwnKit,
+    reset: async ({ url, courses, restart }) => {
+        await changeCourseKit(courses, { back: true });
+        await restart('running');
+        await running(url);
+        await changeCourseKit(courses);
+    },
+    departures: [...lessonDepartures('the lesson'), workbenchFramed('the lesson')],
+    states: [{ name: 'the lesson', act: async () => {} }],
+};
+
+/** Starts the container of the one course of the gradus at `url`, as its lesson's page does, and waits until it runs. */
+async function running(url) {
+    const [{ id }] = await (await fetch(new URL('api/courses', url))).json();
+    const address = new URL(`api/courses/${id}/ide`, url);
+    await fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    for (let tries = 0; tries < 200; tries++) {
+        const { state } = await (await fetch(address)).json();
+        if (state === 'running') {
+            return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('the container of the docker of the comparison did not come to run');
+}
 
 /**
  * The lesson of `lesson` had, then the finish: on the lesson's screen the check of the mockup's
@@ -1841,6 +1920,8 @@ export const SCREENS = [
     BUILD_FAILED,
     STARTING,
     FALLEN,
+    KIT_WAITS,
+    KIT_LIVES,
     FINISH_CHAT,
     FINISHED_CHAT,
     FINISH_PAGE,

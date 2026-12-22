@@ -52,6 +52,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonBuildFailed.dc.html` | 5f · Урок: сборка не удалась | the build failed: the tail of its output and «Собрать снова» |
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
+| `LessonKitWaits.dc.html` | 5i · Урок: набор ждёт подтверждения | the lesson of a course whose kit, one of the learner's own, waits to be confirmed, in the IDE's place, and «Открыть набор» |
+| `LessonKitLives.dc.html` | 5j · Урок: IDE на прежней версии набора | the same while the container of the version confirmed earlier still runs: a strip over the IDE |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
 | `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, «Haskell», which waits for them, and a folder gradus cannot read |
@@ -85,7 +87,9 @@ its place. Their rail was taken off on 2026-12-13, by the owner's remark
 on the lesson, and on the same day, by another remark, they were drawn anew
 in three areas: the top line with a menu of icons, the lesson or the IDE in
 the main area, and a panel of the tasks and the chat. See "The lesson with
-the IDE".
+the IDE". On 2026-12-22, by entry 45, two more joined them, of a kit of the
+learner's own that waits to be confirmed: "The lesson on a kit gradus may not
+use now".
 
 The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 `Kits.dc.html`, the published board, redrawn with no button on its tile,
@@ -176,7 +180,8 @@ The start screen, «Мои курсы», the course's chat, the course's page, t
 lesson with the IDE, the finish and «Наборы» are also the reference of a
 check: `just ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
 `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`,
-`Lesson.dc.html` and the seven boards of its states, `FinishChat.dc.html`,
+`Lesson.dc.html`, the seven boards of its states and the two of its kit
+that waits to be confirmed, `FinishChat.dc.html`,
 `FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html`, `KitsOwn.dc.html`,
 `Kit.dc.html` and `KitOwn.dc.html` beside gradus's start screen, list of courses with none and
 with two, chat, course's page, lesson with the IDE and in each state of it,
@@ -1222,6 +1227,69 @@ button pressed. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board
 follows by hand. No departure.
 
+### The lesson on a kit gradus may not use now — `LessonKitWaits.dc.html`, `LessonKitLives.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of the places. The course's goal names a kit
+of the learner's own, the folder `kits/haskell`, whose files have changed. All
+but the main area is the boards' of the lesson with the IDE; the panel's tasks,
+«Проверить» and the chat work.
+
+- **`LessonKitWaits.dc.html`**, no container of the kit: a card in the IDE's
+  place, as those of its other states. «Набор курса ждёт подтверждения»; «Набор
+  `kits/haskell` сейчас не подтверждён: обычно потому, что его файлы
+  изменились. Пока вы его не подтвердите, IDE не запускается, а тьютор не
+  выполняет команды.»; «Открыть набор», the page of the kit; «Чат с тьютором
+  работает и без IDE. Код урока цел: его файлы лежат в папке курса.» The words
+  do not say that the files did change: a `kits.json` that cannot be read
+  leaves a kit not confirmed too. The code of a task that names a file has no
+  line under it: nothing shows a file then.
+- **`LessonKitLives.dc.html`**, the container of the version confirmed earlier
+  still running: the IDE stays, and over it a strip on the ground of the accent,
+  «Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой
+  раньше, а тьютор пока не выполняет команды.», with «Открыть набор» at its
+  right. Rejected: the card in the place of a living IDE, which would take the
+  learner's code from under their hands.
+
+**What no board draws**, in words:
+
+- the image of a kit of the learner's own not built, the card of
+  `LessonNoImage.dc.html`, but for its promise of exact versions and checks, which
+  gradus does not make of such a kit: in its place stand the words over the
+  action of the kit's own card («Сборка выполнит Dockerfile набора с доступом в
+  интернет и в вашу локальную сеть. …»), and the hosts are listed only where the
+  kit names them;
+- a kit gradus cannot read, the same card, its mark and «Среда курса» in red, as
+  of a state that stops the IDE through a fault: «Набор курса не читается»;
+  «gradus не может прочитать набор `kits/haskell`. Причина — на его странице.
+  Когда набор прочитается, курс продолжится.»; «Открыть набор»;
+- a kit that is gone, in red too: «Набора курса больше нет»; «Папки
+  `kits/haskell` нет среди ваших наборов. Верните её на место, и курс
+  продолжится. Или попросите тьютора в чате пересмотреть цель: он выберет другой
+  набор.»; «Открыть «Наборы»», for it has no page. Of a kit of the binary, which
+  another version of gradus had, by its id: «В этой версии gradus нет набора
+  `forth`. Запустите версию, где он есть, и курс продолжится. …»;
+- the strip of either, its mark in red: the card's heading, then the same words
+  on the version confirmed earlier;
+- while the container starts, the card of `LessonStarting.dc.html`, with no
+  strip: a few seconds later the IDE runs, and the strip comes;
+- in a narrow place the strip's link stands under its words;
+- the link opens in a tab of its own, with a hint that says so: the lesson keeps
+  its IDE, the edits in it and what is typed in the chat;
+- the frame of the IDE is not loaded again as the strip comes and goes. Once
+  another version is confirmed, the page starts its container as it starts any —
+  after its build, if it needs one —, and the IDE of the earlier version goes;
+- the lesson asks for the kit when the learner comes back to it, as the page of a
+  kit does. It is not told of a change of the folder while the learner stays in
+  the lesson, nor where they come back from another window right into the IDE's
+  frame, whose focus is not the page's: the strip comes with their next return to
+  the page.
+
+The comparison of the screens: the card, and the strip. The course is had on a
+copy of the kit «Go» under the name of the boards
+([tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs)). The departures are
+the lesson's: the course's name, and the workbench in a frame of another origin.
+
 ### «Настройки» — `Settings.dc.html`
 
 Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
@@ -1661,9 +1729,9 @@ entry 7 holds.
      «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
      tiles from the kits' files, and the page of a kit shows the kit's own
      description of its environment. Kits the learner writes are deferred;
-     decided since, on 2026-12-22, by entry 45, and neither drawn nor built
-     yet: their tiles in the same grid, marked «Пользовательский», the card
-     of a kit in the chat and on its page, «Создать набор».
+     decided since, on 2026-12-22, by entry 45: drawn and built are their tiles
+     in the same grid, marked «Пользовательский», the card of a kit on its page
+     and in the IDE's place, «Создать набор»; not yet the card in the chat.
    - Built on 2026-12-16: the board's tiles from `kits/`, by the mockup's
      runtime, and the kit's description of its environment on its page,
      the Go kit's in HTML, with the state of the image by «Среда».

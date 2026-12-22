@@ -137,6 +137,24 @@
       "x": 6080,
       "y": 3540
     },
+    "LessonKitLives.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5j · Урок: IDE на прежней версии набора",
+      "w": 1440,
+      "x": 7600,
+      "y": 3540
+    },
+    "LessonKitWaits.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5i · Урок: набор ждёт подтверждения",
+      "w": 1440,
+      "x": 7600,
+      "y": 2440
+    },
     "LessonNoAccess.dc.html": {
       "expand": "fill",
       "h": 944,
@@ -239,6 +257,8 @@
     "LessonBuildFailed.dc.html",
     "LessonStarting.dc.html",
     "LessonFallen.dc.html",
+    "LessonKitWaits.dc.html",
+    "LessonKitLives.dc.html",
     "Waiting.dc.html",
     "Start.dc.html",
     "Kits.dc.html",

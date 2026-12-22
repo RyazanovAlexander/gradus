@@ -349,6 +349,47 @@ func TestAConfirmationReachesThePageOfTheCourse(t *testing.T) {
 	next(image.Built, "")
 }
 
+// The page of a course is told of the build of a kit whose files the learner put back by hand, which wakes
+// nobody: the build is watched while the kit is not confirmed too.
+func TestTheBuildOfAKitPutBackByHandReachesThePageOfTheCourse(t *testing.T) {
+	o := withOwnKit(t)
+	id := o.course()
+	var state image.State
+	o.confirm(o.shown().Card.Hash, http.StatusAccepted, &state)
+	at := filepath.Join(o.folder, "teacher.yaml")
+	confirmed, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.change()
+	states, stop := watchIDE(t.Context(), testHost, o.ide, o.env, id, func() kits.Named {
+		named, err := o.tu.Kit(id)
+		if err != nil {
+			t.Error(err)
+		}
+		return named
+	}, testSettings().Language)
+	defer stop()
+	next := func(want string, why kits.Standing) {
+		t.Helper()
+		select {
+		case got := <-states:
+			if got.State.State != want || got.Why != why {
+				t.Errorf("the page is told %+v, want %s %q", got, want, why)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the page is not told %s", want)
+		}
+	}
+	next(container.NoKit, kits.Unconfirmed)
+	if err := os.WriteFile(at, confirmed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o.ide.set(id, image.State{State: image.Building}, 0)
+	o.env.set(image.State{State: image.Building})
+	next(image.Building, "")
+}
+
 // A Docker that takes as long to answer as the server has to write an answer does not lose it, of the
 // confirmation and of the build alike; and the pages of the courses do not wait for it.
 func TestASlowDockerDoesNotLoseTheAnswer(t *testing.T) {

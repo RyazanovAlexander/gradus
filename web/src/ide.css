@@ -28,6 +28,58 @@
     display: block;
 }
 
+/* Over the IDE that runs from an earlier version of a kit gradus may not use now: what is the matter, and the way to the kit. */
+.ide-strip-place {
+    flex-shrink: 0;
+}
+
+.ide-strip {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--accent-ground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ide-strip .kit-icon {
+    color: var(--accent-text);
+}
+
+.ide-strip-fault .kit-icon {
+    color: var(--danger);
+}
+
+/* In a narrow place the link stands under the words. */
+.ide-strip-words {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 20px;
+}
+
+.ide-strip-text {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.ide-strip-link {
+    flex-shrink: 0;
+    padding: 2px 0;
+    color: var(--accent-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ide-strip-link:hover {
+    color: var(--accent-text-hover);
+}
+
 .ide-card {
     width: 100%;
     max-width: 640px;
@@ -116,6 +168,12 @@
     font-size: 14px;
 }
 
+/* The kit named in a sentence of the card: its folder, which may be long. */
+.ide-text .kit-word {
+    font-size: 14px;
+    line-height: 22px;
+}
+
 .ide-command {
     align-self: flex-start;
     padding: 6px 12px;
@@ -140,6 +198,7 @@
     color: var(--on-accent);
     font: inherit;
     font-weight: 600;
+    text-decoration: none;
     cursor: pointer;
 }
 

@@ -26,8 +26,10 @@ import {
     fakeDocker,
     GO_VERSION,
     KIT,
+    KIT_LIVES,
     KIT_NOT_BUILT,
     KIT_OWN,
+    KIT_WAITS,
     KITS,
     LESSON,
     launch,
@@ -60,6 +62,8 @@ import {
     DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
+    GOAL,
+    inItsKit,
     LEAKS,
     MODEL,
     NOT_READY,
@@ -486,6 +490,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(BUILDING.departures).length, 2);
     assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
+    assert.equal(steps(KIT_WAITS.departures).length, 1);
+    assert.equal(steps(KIT_LIVES.departures).length, 2);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 5);
@@ -670,6 +676,18 @@ test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «�
         { role: 'tool', content: 'x' },
     ];
     assert.deepEqual(answerTo(messages), { text: '', calls: [] });
+});
+
+test('the tutor drafts the goal with the kit of the learner’s own where gradus lists it, and with that of the boards else', () => {
+    const user = (text) => ({ role: 'user', content: text });
+    const draft = TURNS[2];
+    const kit = (turn) => turn.calls.find((call) => call.name === 'draft_goal')?.input.kit;
+    const listed = [{ role: 'system', content: '- own-haskell: Haskell.' }, user('x')];
+    assert.equal(kit(inItsKit(draft, listed)), 'own-haskell');
+    assert.equal(kit(inItsKit(draft, [{ role: 'system', content: '- go: Go.' }, user('own-haskell')])), DRAWN_KIT);
+    assert.equal(GOAL.kit, DRAWN_KIT);
+    assert.deepEqual(inItsKit(TURNS[0], listed), TURNS[0]);
+    assert.equal(inItsKit(undefined, listed), undefined);
 });
 
 test('the tutor counts the turns of the learner of each course, not the messages of a call', async (t) => {
@@ -1023,6 +1041,8 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(NO_IMAGE, NO_IMAGE.states[0], { look: '.ide-facts { row-gap: 7px; }' }));
         assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
         assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(await differs(KIT_WAITS, KIT_WAITS.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(await differs(KIT_LIVES, KIT_LIVES.states[0], { look: '.ide-strip { padding-left: 19px; }' }));
         assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
         assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
         assert.ok(await differs(FINISH_PAGE, FINISH_PAGE.states[0], { look: '.finish-card { padding: 25px; }' }));

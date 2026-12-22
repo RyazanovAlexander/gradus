@@ -17,6 +17,7 @@ import {
     getConfirmation,
     getCourse,
     getEnvironment,
+    getIDE,
     getKit,
     getPaths,
     getRoute,
@@ -611,6 +612,25 @@ describe('startIDE and buildEnvironment', () => {
         await expect(buildEnvironment('own-x')).rejects.toMatchObject({ status: 409, why: 'unconfirmed' });
         answer(404, { error: 'there is no kit own-x' });
         await expect(buildEnvironment('own-x')).rejects.toBeInstanceOf(KitNotFound);
+    });
+});
+
+describe('getIDE', () => {
+    it('reads the state of the course’s IDE, with why its kit may not be used', async () => {
+        for (const why of ['unconfirmed', 'unreadable', 'gone']) {
+            const fetch = answer(200, { state: 'no-kit', kit: 'own-haskell', why });
+            await expect(getIDE('../x')).resolves.toEqual({ state: 'no-kit', kit: 'own-haskell', why });
+            expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/ide');
+        }
+    });
+
+    it('fails with what the server said, on a course that is not there and on an answer that is no state', async () => {
+        answer(404, { error: 'there is no course x' });
+        await expect(getIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(500, 'oops');
+        await expect(getIDE('x')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        answer(200, { state: 'no-kit', why: 'ready' });
+        await expect(getIDE('x')).rejects.toBeInstanceOf(ServerError);
     });
 });
 

@@ -11,6 +11,7 @@
 // it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
 // 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
 // same words and calls.
+// Where the learner has a kit of their own of ownkit.mjs confirmed, it drafts the goal with that one.
 // It takes no package, and keeps nothing but how many turns of the learner it has answered in each
 // course.
 //
@@ -23,6 +24,8 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+
+import { OWN_KIT } from './ownkit.mjs';
 
 /** The steps of the mockup's scale, and the step it draws for each of its topics. */
 export const STEPS = ['не знаком', 'слышал', 'пользуюсь с подсказкой', 'пользуюсь уверенно', 'объясню другому'];
@@ -508,6 +511,26 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
     return { text: '', calls: [] };
 }
 
+/** The name of the kit of the learner's own in gradus's list of the kits, which the tutor drafts a goal with where it is there. */
+const OWN = `own-${OWN_KIT}`;
+
+/**
+ * The turn in the course of the messages: where the learner has a kit of their own confirmed, which the
+ * system prompt lists then, the goal is drafted with it; else the turn as it is.
+ */
+export function inItsKit(turn, messages) {
+    const listed = messages.some((m) => m?.role === 'system' && String(m.content).includes(OWN));
+    if (turn === undefined || !listed) {
+        return turn;
+    }
+    return {
+        ...turn,
+        calls: turn.calls.map((call) =>
+            call.name === 'draft_goal' ? { ...call, input: { ...call.input, kit: OWN } } : call,
+        ),
+    };
+}
+
 /** What opens a text of gradus's own joined to a message of the learner's, as gradus joins it. */
 const GRADUS = '\n\n[gradus]\n';
 
@@ -548,7 +571,7 @@ export function createTutor() {
             typeof first?.content === 'string' ? first.content.split(GRADUS)[0] : (first?.content ?? null),
         );
         const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
-        const turn = answerTo(messages, turns);
+        const turn = inItsKit(answerTo(messages, turns), messages);
         if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(

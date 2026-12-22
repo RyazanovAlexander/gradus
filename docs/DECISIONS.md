@@ -9213,11 +9213,13 @@ other (below, "Settled in the task of the confirmation"); what puts a
 draft in the place of a kit and the earlier version back, the return by
 gradus's API too (below, "Settled in the task of the replacement"); the
 page of an own kit, with the card of its confirmation, its build and why it
-cannot be read (below, "Settled in the task of the page"); and «Наборы»
+cannot be read (below, "Settled in the task of the page"); «Наборы»
 with own kits among the others, and «Создать набор» (below, "Settled in the
-task of the list"). Not built yet: the tools that write a draft, its
-confirmation in the chat, the card in the IDE's place, the run of the
-example, the two triggers and the deletion.
+task of the list"); and what the lesson says of a kit gradus may not use now,
+in the IDE's place or over an IDE that runs (below, "Settled in the task of
+the IDE's place"). Not built yet: the tools that write a draft, its
+confirmation in the chat, the run of the example, the two triggers and the
+deletion.
 
 **Decision.**
 
@@ -9853,5 +9855,40 @@ the learner's own".
   of an example of a course does, and is taken from a page of gradus's own
   alone, now that of the kits too.
 
-**Not decided here.** The look of the card in the IDE's place: its board's. An exchange of
+**Settled in the task of the IDE's place**, on 2026-12-22, by the agent and the
+orchestrator of the work, from drawings; the look, with what was rejected of
+it, is in [draft/mockup/README.md](../draft/mockup/README.md), "The lesson on a
+kit gradus may not use now".
+
+- **A course whose kit gradus may not use keeps the IDE's area**, to say which of
+  the three it is and where to go; a course whose goal names no kit has none, as
+  before (entry 41). A kit is named by its folder, since one that cannot be read
+  or is gone has no other name; one of the binary, which this version of gradus
+  lacks, by its id.
+- **Over an IDE that runs it is a strip, not a card in its place**, and the frame
+  under it is not loaded again: the container goes on from files the learner
+  confirmed, and their edits are in it. A container of no web interface leaves
+  nothing to stand over, and has the card.
+- **The lesson asks when the learner comes back to it**, `GET
+  /api/courses/{id}/ide`, only in a course on a kit of their own, since gradus
+  watches no folder and the course's stream is woken by a confirmation or a
+  return of a version alone. Of the answer it takes only what is of the kit; all
+  else is the stream's, and so is the last word where the stream has spoken
+  meanwhile. It asks too where a build is refused for the kit; a start so refused
+  says it itself. The stream watches the builds of the kit while it is not
+  confirmed too: files put back by hand wake nobody, and the build after them is
+  still told.
+  Rejected: **a timer**, as on the page of a kit.
+- **The kit opens in a tab of its own**, so that the lesson stays with its IDE and
+  what is typed in it; the lesson goes on with nothing more to do once the kit is
+  confirmed there.
+- **The lesson's card of an image not built promises nothing of such a kit**: not
+  the exact versions and the checks, which are of the kits of the binary, but the
+  words its confirmation has over the action, by what the kit says of its hosts.
+- **A version confirmed while the container of an earlier one runs** takes its
+  place by the page's own start, right after the build, or at once where the
+  image is there: that is "the next start" above. The IDE is loaded anew then;
+  code-server saves the edits as they are typed, a second after the last.
+
+**Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

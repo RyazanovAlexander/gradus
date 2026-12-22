@@ -80,7 +80,7 @@ export function KitCard({
                 <Boundary card={card} />
                 <Files card={card} texts={texts} />
                 <Warning>
-                    <strong>{t.ownKit.warn}</strong> {warned(card, t)}
+                    <strong>{t.ownKit.warn}</strong> {warned(card.hosts, t)}
                 </Warning>
                 <div className="kit-confirm-act">
                     <div className="kit-confirm-buttons">
@@ -108,12 +108,12 @@ export function KitCard({
     );
 }
 
-/** What gradus says of the hosts of the build, by what the kit says of them. */
-function warned(card: OwnKitCard, t: Text): string {
-    if (card.hosts === null) {
+/** What gradus says of the hosts of the build, by what the kit says of them: null if nothing. */
+export function warned(hosts: readonly unknown[] | null, t: Text): string {
+    if (hosts === null) {
         return t.ownKit.warnUnsaid;
     }
-    return card.hosts.length === 0 ? t.ownKit.warnNothing : t.ownKit.warnNamed;
+    return hosts.length === 0 ? t.ownKit.warnNothing : t.ownKit.warnNamed;
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {

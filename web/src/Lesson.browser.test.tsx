@@ -12,10 +12,13 @@ import {
     type Course,
     CourseNotFound,
     type Entry,
+    type IDEState,
+    KitNotFound,
     type LessonTokens,
     NotShown,
     type OpenLesson,
     type Route,
+    ServerError,
     type Started,
     type StreamEvent,
     TutorBusy,
@@ -113,6 +116,8 @@ const renderLesson = ({
     check = vi.fn<LessonAct>(),
     finish = vi.fn<Confirm>(),
     start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { state: 'starting' } })),
+    build = vi.fn(),
+    readIDE = vi.fn(async (): Promise<IDEState> => ({ state: 'later' })),
     store = memory(),
     send = vi.fn(),
     readPaths = vi.fn(async () => []),
@@ -127,6 +132,8 @@ const renderLesson = ({
     check?: LessonAct;
     finish?: Confirm;
     start?: (id: string) => Promise<Started>;
+    build?: (kit: string) => Promise<Started>;
+    readIDE?: (id: string) => Promise<IDEState>;
     store?: Store;
     send?: (id: string, text: string) => Promise<Entry>;
     readPaths?: (id: string) => Promise<string[]>;
@@ -145,7 +152,8 @@ const renderLesson = ({
                 check={check}
                 startIDE={start}
                 store={store}
-                build={vi.fn()}
+                build={build}
+                readIDE={readIDE}
                 finish={finish}
                 send={send}
                 readPaths={readPaths}
@@ -1129,6 +1137,122 @@ describe('Lesson in the browser, the paths of the lesson’s files', () => {
         await opened({ readRoute: async () => withNone, readPaths });
         await screen.findByRole('region', { name: 'Урок не открыт' });
         expect(readPaths).not.toHaveBeenCalled();
+    });
+});
+
+describe('Lesson of a course on a kit of the learner’s own', () => {
+    const runs: IDEState = {
+        state: 'running',
+        kit: 'own-haskell',
+        interface: 'code-server',
+        address: `/ide/${course.id}/`,
+    };
+    const waits: IDEState = { state: 'no-kit', kit: 'own-haskell', why: 'unconfirmed' };
+    const returns = () => act(async () => void window.dispatchEvent(new Event('focus')));
+    const title = () => within(ide()).getByRole('heading', { level: 2 }).textContent;
+
+    it('keeps the IDE’s area for a kit gradus may not use, and goes on once the stream says it is confirmed', async () => {
+        const start = vi.fn(async (): Promise<Started> => ({ status: 202, state: { ...runs, state: 'starting' } }));
+        const s = await opened({ start });
+        await s.give({ kind: 'ide', ide: waits });
+        expect(title()).toBe('Набор курса ждёт подтверждения');
+        expect(menu('IDE').getAttribute('aria-pressed')).toBe('true');
+        expect(start).not.toHaveBeenCalled();
+        await s.give({ kind: 'ide', ide: { state: 'building', kit: 'own-haskell' } });
+        expect(title()).toBe('Среда собирается');
+        await s.give({ kind: 'ide', ide: { state: 'built', kit: 'own-haskell', interface: 'code-server' } });
+        await vi.waitFor(() => expect(start).toHaveBeenCalledExactlyOnceWith(course.id));
+        await s.give({ kind: 'ide', ide: runs });
+        expect(within(ide()).getByTitle('IDE урока')).not.toBeNull();
+    });
+
+    it('asks for the kit when the learner is back, says what changed over the IDE, and no longer once it is mended', async () => {
+        const readIDE = vi.fn(async (): Promise<IDEState> => ({ ...runs, why: 'unconfirmed' }));
+        const s = await opened({ readIDE });
+        await s.give({ kind: 'ide', ide: runs });
+        const frame = within(ide()).getByTitle('IDE урока');
+        expect(readIDE).not.toHaveBeenCalled();
+        await returns();
+        await vi.waitFor(() =>
+            expect(within(ide()).getByRole('status').textContent).toMatch(/^Набор курса ждёт подтверждения/),
+        );
+        expect(readIDE).toHaveBeenCalledExactlyOnceWith(course.id);
+        // The container has ended meanwhile, and the folder is gone.
+        readIDE.mockResolvedValueOnce({ ...waits, why: 'gone' });
+        await returns();
+        await vi.waitFor(() => expect(title()).toBe('Набора курса больше нет'));
+        // Not answered: what is shown stays.
+        readIDE.mockRejectedValueOnce(new Error('the server is gone'));
+        await returns();
+        await vi.waitFor(() => expect(readIDE).toHaveBeenCalledTimes(3));
+        expect(title()).toBe('Набора курса больше нет');
+        // The files as they were confirmed: the IDE again, though the stream has said nothing.
+        readIDE.mockResolvedValueOnce(runs);
+        await returns();
+        await vi.waitFor(() => expect(within(ide()).getByTitle('IDE урока')).not.toBeNull());
+        expect(within(ide()).getByRole('status').textContent).toBe('');
+        expect(frame.isConnected).toBe(false);
+    });
+
+    it('leaves to the stream what it says while the page asks, and every state that is not of the kit', async () => {
+        const answers: ((state: IDEState) => void)[] = [];
+        const readIDE = vi.fn(() => new Promise<IDEState>((resolve) => answers.push(resolve)));
+        const s = await opened({ readIDE });
+        await s.give({ kind: 'ide', ide: waits });
+        await returns();
+        await vi.waitFor(() => expect(answers).toHaveLength(1));
+        // Confirmed while the page asked: the answer is older.
+        await s.give({ kind: 'ide', ide: { state: 'building', kit: 'own-haskell' } });
+        await act(async () => answers[0]?.(waits));
+        expect(title()).toBe('Среда собирается');
+        await returns();
+        await vi.waitFor(() => expect(answers).toHaveLength(2));
+        await act(async () => answers[1]?.({ state: 'no-docker', kit: 'own-haskell' }));
+        expect(title()).toBe('Среда собирается');
+    });
+
+    it('asks nothing when the learner is back to a course on a kit of the binary, or on none', async () => {
+        const readIDE = vi.fn(async (): Promise<IDEState> => ({ state: 'later' }));
+        const readPaths = vi.fn(async () => []);
+        const s = await opened({ readIDE, readPaths });
+        for (const state of [{ ...runs, kit: 'go' }, { state: 'no-kit' }]) {
+            await s.give({ kind: 'ide', ide: state });
+            const reads = readPaths.mock.calls.length;
+            await returns();
+            await vi.waitFor(() => expect(readPaths.mock.calls.length).toBeGreaterThan(reads));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(readIDE).not.toHaveBeenCalled();
+    });
+
+    it('asks for the kit where its start or its build is refused for it', async () => {
+        const readIDE = vi.fn(async (): Promise<IDEState> => waits);
+        const start = vi.fn(async (): Promise<Started> => ({ status: 409, state: waits }));
+        const s = await opened({ readIDE, start });
+        await s.give({ kind: 'ide', ide: { state: 'built', kit: 'own-haskell', interface: 'code-server' } });
+        await vi.waitFor(() => expect(title()).toBe('Набор курса ждёт подтверждения'));
+        // The refusal says it all: nothing more is asked, and the next return starts the container of a
+        // kit that may be used again.
+        expect(readIDE).not.toHaveBeenCalled();
+        readIDE.mockResolvedValueOnce({ state: 'built', kit: 'own-haskell', interface: 'code-server' });
+        start.mockResolvedValueOnce({ status: 202, state: { ...runs, state: 'starting' } });
+        await returns();
+        await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+        expect(title()).toBe('IDE запускается');
+        cleanup();
+
+        for (const refused of [new ServerError(409, 'not confirmed', 'unconfirmed'), new KitNotFound('no kit')]) {
+            const build = vi.fn(async (): Promise<Started> => {
+                throw refused;
+            });
+            const again = await opened({ readIDE, build });
+            await again.give({ kind: 'ide', ide: { state: 'not-built', kit: 'own-haskell' } });
+            within(ide()).getByRole('button', { name: 'Собрать среду' }).click();
+            await vi.waitFor(() => expect(title()).toBe('Набор курса ждёт подтверждения'));
+            expect(build).toHaveBeenCalledExactlyOnceWith('own-haskell');
+            expect(within(ide()).queryByRole('alert')).toBeNull();
+            cleanup();
+        }
     });
 });
 

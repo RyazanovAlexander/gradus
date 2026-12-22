@@ -10,15 +10,28 @@
 // a build ends. Checking Docker again is a start too: with the image built it starts the container,
 // and otherwise the server answers with the image's state. The image is built only by the learner's
 // action here; a container that fell is started again only by theirs.
+//
+// A kit gradus may not use now — of the learner's own, not confirmed or not to be read, or gone
+// (DECISIONS.md, entry 45) — has a card too, which says so and leads to the kit. Over an IDE that runs
+// from the version confirmed earlier it is a strip, and the frame under it is not loaded again as the
+// strip comes and goes: the learner's edits are in it.
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import './theme.css';
 import './ide.css';
-import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
+import {
+    buildEnvironment as buildOnServer,
+    type IDEState,
+    type KitWhy,
+    type Started,
+    startIDE as startOnServer,
+} from './api';
 import { Output, Progress } from './Building';
 import { useText } from './i18n';
-import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
-import { comesAlone, crashedOf, factsOf, failedOf, tailOf, viewOf } from './ide';
+import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon, WaitsIcon } from './icons';
+import { comesAlone, crashedOf, factsOf, failedOf, kitSaid, tailOf, viewOf } from './ide';
+import { Said, warned } from './KitCard';
+import { ownFolder } from './paths';
 
 // What the frame of the kit's web interface may do (DECISIONS.md, entry 45), whose origin is not
 // gradus's: allow-same-origin leaves it that origin of its own, where code-server keeps its state
@@ -139,6 +152,10 @@ function Area({
     if (view === 'running' && shown.address) {
         return (
             <section aria-label={t.ide.label} className="ide ide-running">
+                {/* There with nothing to say too: a reader of the screen says what comes into it. */}
+                <div role="status" className="ide-strip-place">
+                    {shown.why !== undefined && <Strip why={shown.why} kit={shown.kit ?? ''} />}
+                </div>
                 <iframe
                     key={shown.address}
                     className="ide-frame"
@@ -161,6 +178,19 @@ function Area({
         </button>
     );
     switch (view) {
+        case 'kit': {
+            const why = shown.why ?? 'unconfirmed';
+            const { title, text, name, action, href } = kitSaid(why, shown.kit ?? '', t.ide);
+            return (
+                <Card icon={<EnvironmentWarningIcon />} title={title} fault={why !== 'unconfirmed'}>
+                    <p className="ide-text">
+                        <Said text={text} name={name} />
+                    </p>
+                    <KitLink className="ide-action" href={href} words={action} />
+                    <p className="ide-note">{t.ide.codeSafe}</p>
+                </Card>
+            );
+        }
         case 'no-docker':
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={t.ide.noDocker}>
@@ -186,7 +216,9 @@ function Area({
                     <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
-        case 'not-built':
+        case 'not-built': {
+            const hosts = shown.hosts ?? state?.hosts;
+            const own = ownFolder(shown.kit ?? state?.kit ?? '') !== null;
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
                     <p className="ide-text">
@@ -208,23 +240,29 @@ function Area({
                             </Fragment>
                         ))}
                     </dl>
-                    <div className="ide-hosts">
-                        <div className="ide-hosts-title">{t.ide.hosts}</div>
-                        <dl className="ide-hosts-list">
-                            {(shown.hosts ?? []).map(({ what, hosts }) => (
-                                <Fragment key={what}>
-                                    <dt>{what}</dt>
-                                    <dd>{hosts.join(', ')}</dd>
-                                </Fragment>
-                            ))}
-                        </dl>
-                    </div>
-                    <p className="ide-note">{t.ide.hostsNote}</p>
+                    {hosts !== undefined && hosts.length > 0 && (
+                        <div className="ide-hosts">
+                            <div className="ide-hosts-title">{t.ide.hosts}</div>
+                            <dl className="ide-hosts-list">
+                                {hosts.map(({ what, hosts }, i) => (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in kit.yaml's order, and two may share their words
+                                    <Fragment key={i}>
+                                        <dt>{what}</dt>
+                                        <dd>{hosts.join(', ')}</dd>
+                                    </Fragment>
+                                ))}
+                            </dl>
+                        </div>
+                    )}
+                    {/* The exact versions and the checks of sums are of the kits of the binary: gradus checks none
+                        of it in a kit of the learner's own, and says what its confirmation says (entry 45). */}
+                    <p className="ide-note">{own ? `${t.ownKit.warn} ${warned(hosts ?? null, t)}` : t.ide.hostsNote}</p>
                     {action(t.ide.build, () => void buildImage())}
                     {failed}
                     <p className="ide-note">{t.ide.buildingNote}</p>
                 </Card>
             );
+        }
         case 'building':
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.building}>
@@ -271,6 +309,34 @@ function Area({
                 </Card>
             );
     }
+}
+
+/**
+ * The way to the course's kit, or to the kits, in a tab of its own: the lesson keeps its IDE, with the
+ * edits in it, and what is typed in its chat, and asks for the kit anew once the learner is back.
+ */
+function KitLink({ className, href, words }: { className: string; href: string; words: string }) {
+    const t = useText();
+    return (
+        <a className={className} href={href} target="_blank" rel="noopener" title={t.ide.newTab}>
+            {words}
+        </a>
+    );
+}
+
+/** Over an IDE that runs: that gradus may not use the course's kit now, and the way to it. */
+function Strip({ why, kit }: { why: KitWhy; kit: string }) {
+    const t = useText();
+    const { title, action, href } = kitSaid(why, kit, t.ide);
+    return (
+        <div className={why === 'unconfirmed' ? 'ide-strip' : 'ide-strip ide-strip-fault'}>
+            <WaitsIcon />
+            <div className="ide-strip-words">
+                <span className="ide-strip-text">{`${title}. ${t.ide.livesOn}`}</span>
+                <KitLink className="ide-strip-link" href={href} words={action} />
+            </div>
+        </div>
+    );
 }
 
 /** A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what it says. */

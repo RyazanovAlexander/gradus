@@ -688,7 +688,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * whose state is no-kit; the kind of the kit's web interface — code-server, another, absent for none
  * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
  * its build and the names that widen the boundary of its container (entry 44), each absent where the
- * kit gives none.
+ * kit gives none; hosts that are none say that the kit's build downloads nothing. `why` is there while gradus may not use the kit the goal names (entry 45), beside
+ * no-kit or beside the state of a container that runs from the version confirmed earlier.
  */
 export type IDEState = {
     state: string;
@@ -704,7 +705,18 @@ export type IDEState = {
     hosts?: BuildHosts[];
     build?: BuildFacts;
     widen?: Widening[];
+    why?: KitWhy;
 };
+
+/**
+ * Why gradus may not use the kit a course's goal names (DECISIONS.md, entry 45): a kit of the learner's
+ * own not confirmed, or not to be read; or a kit, of the binary too, that is not there.
+ */
+export type KitWhy = 'unconfirmed' | 'unreadable' | 'gone';
+
+function isKitWhy(value: unknown): value is KitWhy {
+    return value === 'unconfirmed' || value === 'unreadable' || value === 'gone';
+}
 
 /**
  * What the build of a kit's image fetches and from which hosts (DECISIONS.md, entries 35 and 41), in the
@@ -736,6 +748,7 @@ function isIDEState(value: unknown): value is IDEState {
         hosts,
         build,
         widen,
+        why,
     } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
@@ -750,7 +763,8 @@ function isIDEState(value: unknown): value is IDEState {
         (iface === undefined || iface === 'code-server' || iface === 'web') &&
         (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
         (build === undefined || isBuildFacts(build)) &&
-        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening)))
+        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening))) &&
+        (why === undefined || isKitWhy(why))
     );
 }
 
@@ -784,6 +798,19 @@ function isStep(value: unknown): value is IDEState['step'] {
  * container from, or with Docker missing or refusing — the state of the image.
  */
 export type Started = { status: number; state: IDEState };
+
+/**
+ * Reads the state of the course's IDE as it is now, as the course's stream gives it: the stream is not
+ * woken by a change of the folder of the course's kit (DECISIONS.md, entry 45). It starts nothing.
+ */
+export async function getIDE(id: string): Promise<IDEState> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/ide`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isIDEState(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, CourseNotFound);
+}
 
 /**
  * Starts the course's IDE — the lesson's page that opens with the image built, or the learner's

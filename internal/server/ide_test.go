@@ -983,6 +983,19 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 	if got := stateOfIDE(testHost, "x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
 		t.Errorf("a kit of no web interface is %+v", got)
 	}
+	// A kit that says its build downloads nothing is told from one that says nothing of it (entry 45).
+	for _, c := range []struct {
+		hosts []kits.Host
+		want  bool
+	}{{nil, false}, {[]kits.Host{}, true}} {
+		body, err := json.Marshal(stateOfIDE(testHost, "x", notBuilt, kits.Kit{ID: "bare", Hosts: c.hosts}, language.English))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(body), `"hosts":[]`); got != c.want {
+			t.Errorf("of the hosts %#v the page is told %s", c.hosts, body)
+		}
+	}
 	// What widens the boundary (entry 44) is given beside the facts while the image is not built,
 	// the card of the build saying it, and not once it is.
 	wide := kit

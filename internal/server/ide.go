@@ -72,7 +72,8 @@ const idePrefix = "/ide/"
 // of the interface; the course's kit, whose image the lesson's page builds; the kind of its web
 // interface — code-server, another, or none, whose lessons show the IDE's area only while the
 // learner has something to do there —; and, while the image is not built, the hosts its build
-// reaches and the kit's facts of it, which the card of the build lists, in that language too, and
+// reaches, absent for a kit that says nothing of them and none for one that says it downloads
+// nothing, and the kit's facts of it, which the card of the build lists, in that language too, and
 // the names of gradus's short list that widen the boundary of the kit's container (DECISIONS.md,
 // entry 44), in gradus's order, which the card says in gradus's own words beside the boundary,
 // absent for none.
@@ -81,7 +82,7 @@ type ideState struct {
 	Address   string          `json:"address,omitempty"`
 	Kit       string          `json:"kit,omitempty"`
 	Interface string          `json:"interface,omitempty"`
-	Hosts     []hostView      `json:"hosts,omitempty"`
+	Hosts     []hostView      `json:"hosts,omitzero"`
 	Build     *buildView      `json:"build,omitempty"`
 	Widen     []kits.Widening `json:"widen,omitempty"`
 	Why       kits.Standing   `json:"why,omitempty"`
@@ -111,6 +112,9 @@ func stateOfIDE(host, id string, state image.State, kit kits.Kit, lang string) i
 	case container.Starting, container.Running, container.Crashed:
 		s.Address = "http://" + ideHost(id, host) + idePrefix + id + "/"
 	case image.NotBuilt:
+		if kit.Hosts != nil {
+			s.Hosts = make([]hostView, 0, len(kit.Hosts))
+		}
 		for _, host := range kit.Hosts {
 			s.Hosts = append(s.Hosts, hostView{What: host.What.In(lang), Hosts: host.Hosts})
 		}
@@ -248,13 +252,14 @@ func watchIDE(ctx context.Context, host string, ide IDE, env Environment, id str
 		var last []byte
 		for {
 			named := kitOf()
-			kit := named.Kit
-			// Watched before the state is asked, so that no change after it is missed.
-			if kit.ID != watched {
+			// Watched before the state is asked, so that no change after it is missed; and by the id, of a
+			// kit gradus may not run now too: its files put back by hand wake nobody, and the build after
+			// them must.
+			if named.ID != watched {
 				unbuilt()
-				built, unbuilt, watched = nil, func() {}, kit.ID
-				if kit.ID != "" {
-					built, unbuilt = env.Watch(kit.ID)
+				built, unbuilt, watched = nil, func() {}, named.ID
+				if named.ID != "" {
+					built, unbuilt = env.Watch(named.ID)
 				}
 			}
 			state := ideOf(ctx, ide, host, id, named, lang())

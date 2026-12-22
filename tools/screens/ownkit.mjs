@@ -5,6 +5,7 @@
 // that no check of the repository's own images takes its Dockerfile for one.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The name of the folder of the kit, which is its id without own-. */
 export const OWN_KIT = 'haskell';
@@ -162,6 +163,31 @@ export async function putOwnKits(url, courses) {
     await put(path.join(courses, 'kits', 'elixir'), elixir);
     await confirm(url, 'elixir');
     await put(path.join(courses, 'kits', NO_KIT), { 'kit.yaml': files['kit.yaml'] });
+}
+
+/** The kits of the repository, which a learner may copy into their own folder. */
+const KITS = fileURLToPath(new URL('../../kits/', import.meta.url));
+
+/**
+ * Puts a kit of the learner's own a course can be had on: the kit `from` of the repository, copied into
+ * the folder by the name of OWN_KIT, as the boards of the lesson name it, confirmed as it is. The commands
+ * of the tutor of the comparison are in its list, and the docker of the comparison builds nothing.
+ */
+export async function putCourseKit(url, courses, from) {
+    const folder = path.join(courses, 'kits', OWN_KIT);
+    await fs.rm(folder, { recursive: true, force: true });
+    await fs.cp(path.join(KITS, from), folder, { recursive: true });
+    const file = path.join(folder, 'kit.yaml');
+    const text = await fs.readFile(file, 'utf8');
+    await fs.writeFile(file, text.replace(/^id: .*$/m, `id: ${OWN_KIT}`));
+    return confirm(url, OWN_KIT);
+}
+
+/** Changes a file of that kit by hand, or with `back` puts it as it was confirmed. */
+export async function changeCourseKit(courses, { back = false } = {}) {
+    const file = path.join(courses, 'kits', OWN_KIT, 'prompt.md');
+    const text = (await fs.readFile(file, 'utf8')).replace(/\nA line more\.\n$/, '');
+    await fs.writeFile(file, back ? text : `${text}\nA line more.\n`);
 }
 
 /** Confirms the kit of the folder as it is, by gradus's API: its id in gradus. */

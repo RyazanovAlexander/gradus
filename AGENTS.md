@@ -162,7 +162,9 @@ chat opens too, or the IDE of the course's container in an iframe in the
 whole main area, or the card of its state in its place — Docker missing or
 out of reach, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
-the learner's action; and a panel that hides, with the lesson's tasks, their
+the learner's action, or, of a kit gradus may not use now — of the learner's
+own, not confirmed or not to be read, or gone —, the card that says so and leads
+to it, a strip over an IDE that runs from the version confirmed earlier; and a panel that hides, with the lesson's tasks, their
 steps marked as the tutor's verdict says and «Проверить» under them, and the
 chat from the lesson on; in all of it the tutor's code that names a file of
 the lesson is a link that shows the file in the IDE;
@@ -193,8 +195,8 @@ with the license texts kept for packages that ship none;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
-chat, of the course's page, of the lesson with its IDE and in each state of
-the IDE, of the finish, of «Наборы», with kits of the learner's own and with none, of
+chat, of the course's page, of the lesson with its IDE, in each state of
+the IDE and on a kit of the learner's own that waits, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
 built and not, of that of a kit of the learner's own, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens

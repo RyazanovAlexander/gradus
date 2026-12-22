@@ -565,7 +565,8 @@ later calls.
   /api/kits/{id}/confirm`, which builds the kit; what puts a draft in the
   place of a kit; and the return of the version it replaced, `POST
   /api/kits/{id}/previous`; the page of a kit, which has the confirmation
-  and the build; and their tiles in «Наборы»; no screen has the return yet, the
+  and the build; their tiles in «Наборы»; and what the lesson says of one
+  gradus may not use now; no screen has the return yet, the
   tutor writes no kit, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
@@ -573,7 +574,9 @@ later calls.
   hash of the whole folder, kept in `kits.json` beside `settings.json`; a
   file changed asks for the confirmation again, and until then a course of
   the kit has its chat, with no `run` and no new container, and its tutor
-  is told so, though no word of the kit. A command of the model takes the
+  is told so, though no word of the kit; its lesson says so in the IDE's
+  place, or in a strip over an IDE that runs from the version confirmed
+  earlier, leads to the kit, and asks again when the learner comes back. A command of the model takes the
   kit as it is when it comes, in the loop of an API and through `gradus
   mcp` alike, and runs in a container of the very version confirmed. A kit
   the tutor
