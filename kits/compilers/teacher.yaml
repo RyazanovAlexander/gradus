@@ -1,0 +1,87 @@
+# What the model may run (DECISIONS.md, entries 14 and 35): the commands of the toolchain, each a
+# start of a list of arguments, the flags that may follow it, and whether paths may follow those,
+# inside the folder it runs in. Anything else is refused. A flag that takes a value ends in "=" and
+# is given as --flag=value. A lesson is built by CMake through the kit's presets, which its
+# CMakePresets.json includes: `cmake --workflow --preset=clang` configures, builds and runs the
+# tests of one of them — those of GoogleTest and the programs the lesson's compiler compiles, each
+# compiled, made a program, run and compared, by the kit's program.cmake —, `ctest --preset=clang`
+# runs the tests built, one of them by --tests-regex=, and shows what the compiler wrote by -V, and
+# `cmake -P` of the kit's script of the check runs the workflows of two of them. The lesson's
+# compiler is no program of the toolchain: it runs through CTest, and under valgrind with paths
+# alone after it.
+# g++, gcc, clang++ and clang take their flags before their files: they compile, check, or show a
+# file's assembly, what the preprocessor made of it, or, for clang, its IR of LLVM; llc, opt, lli,
+# llvm-as and llvm-dis read and write a module of IR; qbe writes the assembly of a file of QBE's
+# language; bison and flex generate a parser and a lexer; objdump reads an object or a program,
+# valgrind runs a program of the lesson's folder under its checks, one the lesson's compiler made,
+# as ./build/clang/programs/compiler/name/name, or the compiler itself, named by the lesson's link
+# build; uname names the machine. A flag that writes a file — a compiler's -o — and the files
+# llc writes of itself beside its input, and bison, flex and a compiler's -S in the folder they run
+# in, are written in the folder the command runs in or under the link build; no flag rewrites a
+# lesson's file in place but those named.
+# Each command runs in the course's container, with its limit of time enforced inside it; the list
+# bounds which program runs, the container what that program reaches, and what CMake runs in turn:
+# the lesson's CMakeLists.txt, the compiler it builds, and the programs that compiler makes. The
+# limit is the longest a command may run, as the check builds a lesson, linked to LLVM, twice.
+limit: 4m
+commands:
+  - run: [cmake, --workflow]
+    flags: [--preset=, --fresh]
+  - run: [cmake, -P, /usr/local/share/compilers-lesson/check.cmake]
+  - run: [ctest]
+    flags: [--preset=, --output-on-failure, --stop-on-failure, --tests-regex=, --label-regex=, -V, --verbose]
+  - run: [g++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fverbose-asm, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -fno-pie, -no-pie, -masm=, -march=, -dM, -DNDEBUG, -I.]
+    paths: true
+  - run: [gcc]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -fverbose-asm, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -fno-pie, -no-pie, -masm=, -march=, -dM, -DNDEBUG, -I.]
+    paths: true
+  - run: [clang++]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -emit-llvm, -fno-discard-value-names, -Xclang, -disable-O0-optnone, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -fno-pie, -no-pie, -masm=, -march=, -DNDEBUG, -I.]
+    paths: true
+  - run: [clang]
+    flags: [-std=, -c, -S, -E, -o, -g, -O0, -O1, -O2, -O3, -Os, -Wall, -Wextra, -Wpedantic, -Werror, -fsyntax-only, -emit-llvm, -fno-discard-value-names, -Xclang, -disable-O0-optnone, -fno-asynchronous-unwind-tables, -fno-omit-frame-pointer, -fno-pie, -no-pie, -masm=, -march=, -DNDEBUG, -I.]
+    paths: true
+  - run: [llc]
+    flags: [-O0, -O1, -O2, -O3, -o, --filetype=, --mtriple=, --mcpu=, --mattr=, --relocation-model=, --x86-asm-syntax=, --regalloc=, --print-after-all, --print-before-all, --print-after=, --print-before=, --stop-after=, --stop-before=]
+    paths: true
+  - run: [opt]
+    flags: [-S, -o, --passes=, -O0, -O1, -O2, -O3, --print-after-all, --print-before-all, --print-after=, --print-before=, --print-changed, --print-changed=, --print-passes, --debug-pass-manager, --disable-output]
+    paths: true
+  - run: [lli]
+    flags: [--force-interpreter]
+    paths: true
+  - run: [llvm-as]
+    flags: [-o]
+    paths: true
+  - run: [llvm-dis]
+    flags: [-o]
+    paths: true
+  - run: [qbe]
+    flags: [-o]
+    paths: true
+  - run: [bison]
+    flags: [-o, -d, -v, --report=, -Wall, -Wcounterexamples, -Wcex, -Werror, --locations]
+    paths: true
+  - run: [flex]
+    flags: [-o, --noyywrap, --nounput, --noinput, --yylineno, -+, --c++, -i, --case-insensitive, -v, --verbose]
+    paths: true
+  - run: [objdump]
+    flags: [-d, -C, -S, -l, -r, -t, -h, --no-show-raw-insn, --no-addresses, --disassemble=, --disassembler-options=, --visualize-jumps]
+    paths: true
+  - run: [valgrind]
+    flags: [-q, --quiet, --tool=, --leak-check=, --track-origins=, --error-exitcode=, --num-callers=]
+    paths: true
+  - run: [clang-tidy]
+    flags: [--checks=, --warnings-as-errors=, --header-filter=, -p=, --quiet]
+    paths: true
+  - run: [clang-format, --dry-run]
+    flags: [--Werror, --style=]
+    paths: true
+  - run: [uname]
+    flags: [-m, -r]
+# The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
+# lesson, in a container of the kit: its front end's tests and its two compilers, by hand and on
+# LLVM, each compiling the programs of its tests/, built by clang++ and by g++ with AddressSanitizer
+# and UndefinedBehaviorSanitizer, and run.
+example: [cmake, -P, /usr/local/share/compilers-lesson/check.cmake]

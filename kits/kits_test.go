@@ -466,6 +466,7 @@ func TestTheKitsOfTheRepositoryHaveThreeExamples(t *testing.T) {
 		"llm":           {language.English: `(?i)\blanguage model`, language.Russian: `(?i)языков`},
 		"system-design": {language.English: `(?i)\bsystem design\b`, language.Russian: `(?i)проектировани. систем`},
 		"networks":      {language.English: `(?i)\bnetworks?\b`, language.Russian: `(?i)сет(?:и|ев)`},
+		"compilers":     {language.English: `(?i)\bcompilers?\b`, language.Russian: `(?i)компилятор`},
 	}
 	for _, kit := range kits.Builtin {
 		if len(kit.Examples) != 3 {

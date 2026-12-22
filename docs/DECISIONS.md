@@ -6375,6 +6375,10 @@ Built on 2026-12-22: the networks kit, `networks`, the first that widens
 its boundary by `namespaces` and `tun`, on the Python kit's steps word for
 word, whose lessons make networks of their own in the container by a
 library of the kit (below, "Decided in the task of the networks kit").
+Built on 2026-12-22: the compilers kit, `compilers`, on the C kit's steps
+up to GCC word for word and a step of Clang and LLVM of its own, whose
+lessons write a compiler by hand or on LLVM and QBE and test it by programs
+the compiler compiles (below, "Decided in the task of the compilers kit").
 
 **Decision.**
 
@@ -7908,6 +7912,110 @@ library of the kit (below, "Decided in the task of the networks kit").
   - **The picture** (the owner's): three hosts joined as a triangle,
     beside «Networks», in a violet of its own, #9457D6; chosen from five
     drawn in Claude Artifacts.
+
+  Decided in the task of the compilers kit, on 2026-12-22 — by the owner,
+  when the kit was planned, the language, the ready projects, the machine
+  of the assembly, the category and the picture; the rest by the agent, by
+  measure in a container of the course's flags, widened by `aslr`:
+  - **The courses make a compiler of a small language**, from its source
+    text to a program that runs: lexing, parsing, the syntax tree, names
+    and types, an IR in SSA, optimizations, code generation, the
+    allocation of registers, the calling convention and a runtime. The
+    learner goes all by hand, on a ready backend, or mixing both, as the
+    request and the goal confirmed say; the source language is the
+    tutor's choice by the goal. The compiler is written in C++26 or C23,
+    with the C++ kit's toolchain (the owner's); the ready projects are
+    LLVM, QBE, Bison and Flex (the owner's); the assembly written by hand
+    is that of the learner's machine, x86-64 or AArch64, by `uname -m`,
+    with no emulator (the owner's); its category is a new one,
+    «Compilers», `compilers` (the owner's), its name Compilers, its id
+    `compilers`. Rejected: **Python with llvmlite**, lighter and built by
+    CI, but with no pass of LLVM's own and no C++ API of LLVM; **Rust with
+    Cranelift**, a third toolchain and crates the container cannot
+    download, to be vendored in the image; **MLIR**, about 0.5 GB of
+    headers and libraries more, for compilers of domains of their own
+    rather than the stages above; **libgccjit**, a second build of GCC with
+    `--enable-host-shared` and the language jit, the C kit's step not
+    shared; **ANTLR**, its tool on a runtime of Java; **Tree-sitter**,
+    which parses for editors and makes no code; **one target, x86-64,
+    everywhere**, by qemu-user, Debian's 465 MB for every machine, with a
+    cross binutils and a C library of x86-64 for an arm64; **the code of
+    Crafting Interpreters, chibicc or Kaleidoscope in the image**, which a
+    lesson writes itself and the tutor knows; **extensions of the IDE for
+    LLVM's IR, QBE's language, Bison and Flex**, publishers of Open VSX of
+    a few thousand downloads, left to the owner.
+  - **The image takes the C kit's steps up to GCC word for word**, so that
+    GCC, the longest step, is built once for the C, C++, CPU and compilers
+    kits, and then a step of Clang of its own, which keeps from LLVM's
+    release, beside the C++ kit's programs of Clang, LLVM's headers, its
+    static libraries of every target, llvm-config, llc, opt, lli, llvm-as
+    and llvm-dis, so that the archive of 1.2 GB is downloaded once; gdb,
+    Valgrind, Clang on libstdc++, CMake, Ninja and GoogleTest follow, as
+    the C++ kit's, word for word; Bison 3.8.2, Flex 2.6.4 and zlib, zstd
+    and libxml2, which LLVM's libraries link against, from Debian's
+    snapshot; QBE 1.3, MIT, from c9x.me by sha256, built by GCC. Rejected:
+    **the C++ kit's steps word for word up to GoogleTest, LLVM's libraries
+    in a step after them**, which would download the archive twice for a
+    learner of this kit alone; **lld, llvm-mc and llvm-objdump**, some
+    320 MB, whose work GNU ld, as and objdump do.
+  - **LLVM is linked by llvm-config**, through the kit's
+    `lesson_link_llvm`: the release has no `libLLVM.so`, and its package of
+    CMake fails `find_package(LLVM)` unless every one of the release's 75
+    programs lies beside it. A target linked so is built with no RTTI, as
+    LLVM is; UndefinedBehaviorSanitizer leaves out its check of a dynamic
+    type then, with both compilers.
+  - **A lesson's programs are tests of CTest**, by the kit's
+    `lesson_add_programs` and `program.cmake`: the lesson's compiler
+    compiles each `tests/name.ext` as `compiler source -o file`, the file
+    of the kind the lesson names — the machine's assembly, QBE's language,
+    LLVM's IR, an object or C —, qbe, clang or cc makes a program of it,
+    linked with the lesson's runtime, and its standard output and its
+    status are compared with `name.expected` and `name.status`; a
+    `name.error` makes it a test of a program the compiler rejects. The
+    test's output shows what the compiler wrote, which `ctest -V` gives the
+    model: the lesson's compiler is no program of the list, and runs so,
+    or under valgrind with paths alone after it. Rejected: **LLVM's lit and
+    FileCheck**, which the release does not hold and which need Python,
+    which the image has not; **a runner of the kit's own on the list**,
+    which would run a program of the lesson as valgrind does already,
+    without what CTest compares. The compiler and its program write at
+    most 16 MiB a file, by `ulimit -f`, and their output is read from
+    files, cut at 16 KB, so that a program gone wrong fills neither the
+    container's `/tmp` nor the model's context.
+  - **The list** holds clang's `-Xclang -disable-O0-optnone`: Clang's `-O0`
+    marks each function `optnone`, which opt passes by, and IR Clang writes
+    for opt is the model's example of what a construct becomes; no other
+    flag follows `-Xclang` on the list. gdb is not on it: its `-ex` runs
+    any command.
+  - **Measured on 2026-12-22**, in the dev container — Linux 7.2.15,
+    x86-64, Docker 29.10.1 in Docker —, in a container of the course's
+    flags and the learner's uid: the example passes its 13 tests — five
+    of GoogleTest and four programs for each of its two compilers — under
+    `clang` and `gcc` in 8.8 seconds on 4 cores, calc_llvm, 46 MB under
+    the sanitizers, built and linked in about 2 seconds. A program the
+    compiler writes as QBE's language, as LLVM's IR, as C or as assembly
+    of absolute addresses with `-no-pie` is made and run; a program that
+    writes other than expected fails its test, showing both. The assembly
+    calc_asm writes for AArch64 is assembled by Clang for
+    aarch64-linux-gnu; it was not run, the machine having no emulator of
+    arm64. The image is 5.3 GB on the disk; 13½ minutes to build with no
+    cache on 20 threads, 6¾ from BuildKit's cache of GCC; about 2 GB
+    downloaded with the base; its build reaches snapshot.debian.org,
+    sourceware.org, github.com, release-assets.githubusercontent.com,
+    c9x.me, open-vsx.org and openvsx.eclipsecontent.org, as
+    `tools/hostlog` found them, the base already in Docker. On the model,
+    Claude Code 2.1.331 with `claude-opus-5-5`, a course of a compiler of
+    a small language of its own from scratch, by hand to x86-64 and then
+    on LLVM: the tutor chose `compilers` in the goal, built a route of 20
+    nodes, opened a lesson of the project — CMake through the kit's
+    presets, a test of GoogleTest that fails — and checked its two tasks
+    by the kit's check, `executed`; a second lesson, the grammar in EBNF,
+    opened. The first call of the lesson found no tool of gradus's and was
+    asked again; the calls before and after it found them. Not measured:
+    arm64, Docker Desktop.
+  - **The picture** (the owner's): a node and its children, as the syntax
+    tree of an expression, beside «Compilers», in a pink of its own,
+    #D9467A; chosen from five drawn in Claude Artifacts.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

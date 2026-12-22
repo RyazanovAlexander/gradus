@@ -1,0 +1,158 @@
+# The kit's description (DECISIONS.md, entries 36 and 41): its tile on the page of kits, its own
+# page, what the tutor is told of it before the goal, the card of the build of its image, and what
+# gradus needs to run the image. Seven fields required: id, the kit in its address — lowercase Latin
+# letters, digits and hyphens, a letter first, 64 at most —; name, one line; purpose, one line, and
+# description, a few sentences, each in both languages of the interface, en and ru (entry 24), whose
+# words are the interface's; categories, one or more, by which the page of kits filters its tiles,
+# each its key, of the rule of the id, and its name, one line in both languages, which every kit
+# that names the key names alike; tutor, a few sentences in English, as the teacher's prompt is:
+# what courses the kit serves and the facts a goal rests on, so that the tutor can choose it in the
+# draft of the goal; and examples, one to three courses the kit serves, for its page: each its
+# title, its level and the request a course may start from, one line each, and its topics, one or
+# more, each word in both languages — words for the learner, of which the tutor is told none. Five
+# optional, and no other: hosts, what the build of image/ fetches and from which hosts, which the
+# card of a build lists and `just proxy` checks by hand — a kit of this repository has them, which
+# `just ci-lint` checks —; steps, the names in English of the steps image/Dockerfile names in
+# Russian, beside the image, so that a word of the interface builds no image again; build, the facts
+# of the card of a build, each in both languages: what the environment holds, how long the build
+# takes, how much it downloads, how much it takes on the disk; and container, what gradus needs to
+# run the image: the relay to its web interface, a command of the image whose standard input and
+# output gradus joins to it, and, for code-server, the path of its user's settings.json, which
+# gradus writes in the theme of the interface; the paths the container writes besides /workspace and
+# /tmp, each a tmpfs of the learner's uid; and the path of the volume of the cache; and ci, false
+# for a kit whose image a stock runner of CI does not build in its time and memory, which CI then
+# skips and its author checks by `just check`, absent for every other. No version and no list of
+# commands: the versions are the image's, the commands teacher.yaml.
+id: compilers
+name: Compilers
+purpose:
+  en: "Write a compiler of your own: a lexer, a parser, IR and SSA, code generation — by hand or on LLVM and QBE."
+  ru: "Написать свой компилятор: лексер, парсер, IR и SSA, генерация кода — руками или на LLVM и QBE."
+description:
+  en: >-
+    A kit for courses on how a compiler is made, from the source text to a program that runs: the
+    lexer, the parser — recursive descent, Pratt's, or one Bison makes —, the syntax tree, names
+    and types, an intermediate representation in SSA, optimizations, code generation, the
+    allocation of registers, the calling convention and the runtime. You write your compiler in C++
+    or C in an IDE in the browser, all by hand down to the machine's assembly, or on a ready backend,
+    LLVM or QBE, or mixing both; the tutor checks it by running it: it compiles the lesson's test
+    programs, they run, and their output and exit status are compared with those expected. Both the
+    IDE and the checks run in the course's container on this machine, with no network.
+  ru: >-
+    Набор для курсов о том, как устроен компилятор, — от исходного текста до программы, которая
+    запускается: лексер, парсер — рекурсивным спуском, Пратта или от Bison, — синтаксическое дерево,
+    имена и типы, промежуточное представление в SSA, оптимизации, генерация кода, распределение
+    регистров, соглашение о вызовах и рантайм. Свой компилятор вы пишете на C++ или C в IDE в
+    браузере — всё руками, до ассемблера машины, или на готовом бэкенде, LLVM или QBE, или смешивая
+    оба пути; тьютор проверяет его запуском: компилятор собирает тестовые программы урока, они
+    запускаются, их вывод и код возврата сверяются с ожидаемыми. И IDE, и проверки работают в
+    контейнере курса на этой машине, без сети.
+categories:
+  - id: compilers
+    name: {en: Compilers, ru: Компиляторы}
+tutor: >-
+  Courses on making a compiler of a small language, from its source text to a program that runs:
+  lexing, parsing by recursive descent and by Pratt's method or by a parser Bison generates with a
+  lexer of Flex, the syntax tree, the resolution of names and the checking of types, an
+  intermediate representation in SSA, optimizations, code generation, the allocation of registers,
+  the calling convention and a runtime. The learner writes the compiler in C++26 or C23, built by
+  CMake with GCC 16 and Clang 23 and tested by GoogleTest under the sanitizers; it is checked by
+  the lesson's test programs, which it compiles and which then run, their output and exit status
+  compared with those expected. A course goes the way the learner asks for: all by hand down to the
+  assembly of the learner's machine, x86-64 or AArch64, assembled and linked by GNU binutils; or on
+  a ready backend — LLVM 23 by its C++ API, with llc, opt and lli, or QBE 1.3, a small backend whose
+  intermediate language is text —; or mixing both, a lexer and a parser by hand and LLVM behind
+  them. The source language is the tutor's choice by the learner's goal: a subset of C, a small
+  language of the course's own, a Lisp. The course's container has no network: no other library
+  or tool is downloaded there.
+examples:
+  - title: {en: "A compiler from scratch", ru: "Компилятор с нуля"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "I want to write a compiler of a small C-like language from scratch, by hand: lexer, parser, type checking and x86-64 assembly."
+      ru: "Хочу с нуля и руками написать компилятор маленького C-подобного языка: лексер, парсер, проверка типов и ассемблер x86-64."
+    topics:
+      - {en: "parsing", ru: "разбор"}
+      - {en: "type checking", ru: "проверка типов"}
+      - {en: "assembly", ru: "ассемблер"}
+  - title: {en: "A language on LLVM", ru: "Язык на LLVM"}
+    level: {en: "Intermediate", ru: "Средний"}
+    request:
+      en: "Teach me to build a compiler of my own language on LLVM: the front end by hand, LLVM's IR by IRBuilder, its optimizations and code generation."
+      ru: "Научи построить компилятор своего языка на LLVM: фронтенд руками, IR LLVM через IRBuilder, его оптимизации и генерация кода."
+    topics:
+      - {en: "LLVM IR", ru: "LLVM IR"}
+      - {en: "SSA", ru: "SSA"}
+      - {en: "optimizations", ru: "оптимизации"}
+  - title: {en: "The compiler's back end", ru: "Бэкенд компилятора"}
+    level: {en: "Advanced", ru: "Продвинутый"}
+    request:
+      en: "Go through a compiler's back end with me: SSA, the allocation of registers, the calling convention and instruction selection."
+      ru: "Разбери со мной бэкенд компилятора: SSA, распределение регистров, соглашение о вызовах и выбор инструкций."
+    topics:
+      - {en: "SSA", ru: "SSA"}
+      - {en: "register allocation", ru: "распределение регистров"}
+      - {en: "calling convention", ru: "соглашение о вызовах"}
+hosts:
+  - what: {en: code-server, ru: code-server}
+    hosts: [registry-1.docker.io, auth.docker.io, production.cloudfront.docker.com]
+  - what: {en: "gcc, make, Bison, Flex and libraries of the build", ru: "gcc, make, Bison, Flex и библиотеки сборки"}
+    hosts: [snapshot.debian.org]
+  - what: {en: "GCC, gdb and Valgrind", ru: "GCC, gdb и Valgrind"}
+    hosts: [sourceware.org]
+  - what: {en: "Clang and LLVM, CMake, Ninja, GoogleTest and CodeLLDB", ru: "Clang и LLVM, CMake, Ninja, GoogleTest и CodeLLDB"}
+    hosts: [github.com, release-assets.githubusercontent.com]
+  - what: {en: QBE, ru: QBE}
+    hosts: [c9x.me]
+  - what: {en: clangd extension, ru: Расширение clangd}
+    hosts: [open-vsx.org, openvsx.eclipsecontent.org]
+steps:
+  Без Copilot, sudo и fixuid: No Copilot, sudo or fixuid
+  gcc 14.2.0 и libc6-dev 2.41: gcc 14.2.0 and libc6-dev 2.41
+  Пакеты Debian для сборки: Debian's packages of the build
+  Bison, Flex и библиотеки LLVM: Bison, Flex and LLVM's libraries
+  Clang и LLVM 23.1.8: Clang and LLVM 23.1.8
+  Clang на libstdc++ GCC 16: Clang on GCC 16's libstdc++
+  CMake 4.5.2 и Ninja 1.13.2: CMake 4.5.2 and Ninja 1.13.2
+  Расширения clangd 0.6.0 и CodeLLDB 1.12.3: clangd 0.6.0 and CodeLLDB 1.12.3 extensions
+  Настройки code-server: code-server settings
+  Пресеты CMake урока: CMake presets of a lesson
+  Пользователь ученика: The learner's user
+build:
+  contents:
+    en: >-
+      The course’s environment is a container with an IDE and the tools of a compiler: code-server,
+      GCC 16 and Clang 23 with their sanitizers, LLVM 23 with llc, opt and lli, QBE, Bison and
+      Flex, CMake and Ninja, the GoogleTest library of tests, GNU binutils, clangd, the gdb and
+      CodeLLDB debuggers and Valgrind. In it you write the lesson’s compiler, and in it the tutor
+      runs the checks.
+    ru: >-
+      Среда курса — контейнер с IDE и инструментами компилятора: code-server, GCC 16 и Clang 23 с
+      их санитайзерами, LLVM 23 с llc, opt и lli, QBE, Bison и Flex, CMake и Ninja, библиотека
+      тестов GoogleTest, GNU binutils, clangd, отладчики gdb и CodeLLDB и Valgrind. В нём вы пишете
+      компилятор урока, и в нём тьютор запускает проверки.
+  time: {en: "10–30 minutes: GCC is built from its sources", ru: "10–30 минут: GCC собирается из исходников"}
+  download: {en: about 2 GB, ru: около 2 ГБ}
+  disk: {en: about 5 GB, ru: около 5 ГБ}
+# The relay is the Node of code-server's image, with a script of a few lines that joins its
+# standard input and output to code-server's socket, which start.sh opens; the home and the folder
+# of the socket are the container's tmpfs, and so is the folder where clangd writes the module std
+# it builds for the IDE, beside libstdc++'s std.cc (image/Dockerfile). No volume of a cache: nothing
+# of the kit keeps one. The boundary widened by aslr (DECISIONS.md, entry 44): gdb starts the
+# program it debugs, a program the lesson's compiler made among them, with its addresses not
+# randomized.
+container:
+  relay:
+    - /usr/lib/code-server/lib/node
+    - -e
+    - >-
+      const s=require("net").connect(process.argv[1]);process.stdin.pipe(s);s.pipe(process.stdout);s.on("error",e=>{process.stderr.write(e.message+"\n");process.exit(1)});s.on("close",()=>process.exit(0))
+    - /run/ide/ide.sock
+  codeServer:
+    settings: /home/coder/data/User/settings.json
+  tmpfs: [/home/coder, /run/ide, /usr/local/include/c++/16.2.0/bits/.cache]
+  widen: [aslr]
+# GCC builds from its sources in the image, as in the C, C++ and CPU kits', which a stock runner of
+# CI did not build in the 29 minutes of the test of a kit (2026-12-21). Its author checks it by
+# `just check`, from BuildKit's cache of the build or in about 15 minutes on 20 threads without it.
+ci: false
