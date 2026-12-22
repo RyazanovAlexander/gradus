@@ -656,7 +656,8 @@ describe('OwnKitPage of a kit confirmed', () => {
         await screen.findByText('Набор для курсов по Haskell.');
         say({ state: 'not-built' });
         act(() => screen.getByRole('button', { name: 'Собрать среду' }).click());
-        await confirmed();
+        expect(await confirmed()).toBeVisible();
+        expect(build).toHaveBeenCalledTimes(1);
     });
 });
 

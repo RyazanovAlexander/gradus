@@ -289,9 +289,9 @@ func TestOnlyALoopbackHostIsAnswered(t *testing.T) {
 func TestAPageAtAnotherNameOfThisMachineIsSentToLocalhost(t *testing.T) {
 	for host, want := range map[string]string{
 		"[::1]:9000": "http://localhost:9000", "[::1]": "http://localhost", "localhost.:9000": "http://localhost:9000",
-		"127.0.0.2:9000": "http://localhost:9000",
+		"127.0.0.2:9000": "http://localhost:9000", "[::1]:99999": "http://localhost",
 	} {
-		for _, path := range []string{"/", "/settings", "/kits?category=languages"} {
+		for _, path := range []string{"/", "/settings", "/kits?category=languages", "/?request=a%20b%2Fc"} {
 			response := get(t, http.MethodGet, host, path)
 			if got := response.Header.Get("Location"); response.StatusCode != http.StatusTemporaryRedirect || got != want+path {
 				t.Errorf("GET %s at host %q is %d to %q, want 307 to %q", path, host, response.StatusCode, got, want+path)

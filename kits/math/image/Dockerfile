@@ -111,7 +111,7 @@ RUN set -eu; \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --no-deps --no-cache-dir --no-compile \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
         --disable-pip-version-check ./*.whl); \
     python -m pip check; \
     python -m pytest --version | grep -qxF "pytest ${PYTEST_VERSION}"; \

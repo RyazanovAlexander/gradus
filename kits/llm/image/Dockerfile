@@ -92,7 +92,7 @@ RUN set -eu; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --no-deps --no-cache-dir --no-compile \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
         --disable-pip-version-check ./*.whl); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
@@ -365,7 +365,7 @@ RUN set -eu; \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --no-deps --no-cache-dir --no-compile \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
         --disable-pip-version-check ./*.whl); \
     rm -rf "$work"; \
     python -c 'import sys, torch; sys.exit(torch.__version__ != sys.argv[1] or torch.cuda.is_available())' "${TORCH_VERSION}+cpu"; \
@@ -428,7 +428,7 @@ RUN set -eu; \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --no-deps --no-cache-dir --no-compile \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
         --disable-pip-version-check ./*.whl); \
     python -m pip check; \
     python -c 'import sys, numpy, matplotlib, openai, pydantic; sys.exit([numpy.__version__, matplotlib.__version__, openai.__version__, pydantic.__version__] != sys.argv[1:])' \

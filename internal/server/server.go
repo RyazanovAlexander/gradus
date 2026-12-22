@@ -282,9 +282,9 @@ const htmlLang = `<html lang="en" data-theme="dark">`
 func pageOf(files fs.FS, lang, theme func() string) page {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !framesIDE(r.Host) {
-			to := *r.URL
-			to.Scheme, to.Host = "http", "localhost"+portOf(r.Host)
-			http.Redirect(w, r, to.String(), http.StatusTemporaryRedirect)
+			// Of the request the address takes the port, as a number, and what follows the host.
+			to := "http://localhost" + portOf(r.Host) + "/" + strings.TrimLeft(r.URL.RequestURI(), "/")
+			http.Redirect(w, r, to, http.StatusTemporaryRedirect)
 			return
 		}
 		body, err := fs.ReadFile(files, "index.html")

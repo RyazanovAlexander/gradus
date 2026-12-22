@@ -2,6 +2,7 @@ package server
 
 import (
 	"net"
+	"strconv"
 	"strings"
 )
 
@@ -41,14 +42,18 @@ func ideHost(id, host string) string {
 	return id + ideDomain + portOf(host)
 }
 
-// portOf is the port of the host, with its colon, and empty for none or for what is no number: a
+// portOf is the port of the host, with its colon, and empty for none or for what is no port: a
 // policy and an address are written with it.
 func portOf(host string) string {
 	_, port, err := net.SplitHostPort(host)
-	if err != nil || port == "" || strings.Trim(port, "0123456789") != "" {
+	if err != nil {
 		return ""
 	}
-	return ":" + port
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil {
+		return ""
+	}
+	return ":" + strconv.FormatUint(number, 10)
 }
 
 // framesIDE says whether a page of gradus asked for at host may frame the IDE of a course: at

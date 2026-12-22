@@ -121,7 +121,8 @@ func stateOfIDE(ctx context.Context, env Environment, host, id string, state ima
 	}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
-		s.Address = "http://" + ideHost(id, host) + idePrefix + id + "/"
+		address := url.URL{Scheme: "http", Host: ideHost(id, host), Path: idePrefix + id + "/"}
+		s.Address = address.String()
 	case image.NotBuilt:
 		if kit.Hosts != nil {
 			s.Hosts = make([]hostView, 0, len(kit.Hosts))
