@@ -51,6 +51,9 @@ type Kit struct {
 	// Example are the files of the kit's example/, a lesson, which Commands.Example passes; nil
 	// for a kit of the binary, which embeds no example.
 	Example fs.FS `yaml:"-"`
+	// Files are the files of the kit's folder, in the order of their paths: of a kit of the binary
+	// without its example. The tutor begins another kit from them.
+	Files []File `yaml:"-"`
 	// Confirmed is, of a kit of the learner's own, the hash of its files that the learner confirmed
 	// (DECISIONS.md, entry 45), of which this kit was made; "" for one not confirmed, which nothing
 	// builds or runs (Usable), and for a kit of the binary, which needs no confirmation. The registry

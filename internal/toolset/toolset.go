@@ -1,8 +1,9 @@
 // Package toolset is the tools of a call of the model (DECISIONS.md, entry 32): which the call has,
 // and the state they share, built from the course's journal. From the opening on they are the
-// chat's, remember, on the course's memory (entry 43), and those the caller adds, More; once the
-// course's goal is confirmed, change_route too, on the route as the journal leaves it,
-// start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
+// chat's, remember, on the course's memory (entry 43), those the caller adds, More, and read_kit and
+// write_kit, on the drafts of kits in the course's folder (entry 45), which a course on a kit of the
+// binary has no more; once the course's goal is confirmed, change_route too, on the route as the
+// journal leaves it, start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
 // the call, show_page, the page of the open lesson (entry 24), propose_finish, on the route (entry
 // 34), and the tools of execution, write_file, read_file and run, on the course's workspace/, run's
 // commands in the course's container (entry 35).
@@ -35,6 +36,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -57,6 +59,12 @@ type Set struct {
 	Route   *route.Graph
 	Lessons *lesson.Lessons
 	Kit     kits.Named
+}
+
+// WritesKits says whether the call has the tools that write a kit: before the goal, and on a course of
+// no kit or of one of the learner's own (DECISIONS.md, entry 45).
+func (s Set) WritesKits() bool {
+	return s.Kit.Standing != kits.Ready || s.Kit.Kit.Own()
 }
 
 // More are the tools a caller adds to those of a call, built on the same journal and on the set, whose
@@ -105,7 +113,9 @@ func (ex Execution) exec(folder string) workspace.Exec {
 // whose work ends with the context each is run in, the call's. write_file writes in the folder of the
 // lesson open when it writes. The draft of the goal names one of the kits a course may take, as now has
 // them, and run runs the commands of the course's kit, its list and its limit: with no kit that is
-// kits.Ready, as with a kit of no command, the call has no run (DECISIONS.md, entries 41 and 45).
+// kits.Ready, as with a kit of no command, the call has no run (DECISIONS.md, entries 41 and 45). The
+// tools that write a kit are given until the goal is confirmed, and after it unless the course is on a
+// kit of the binary.
 func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry, more More) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
@@ -117,7 +127,7 @@ func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry
 	}
 	tools := append(widget.Tools(kits.IDs(now.Kits)), notes.Tool())
 	if !widgets.Confirmed() {
-		return Set{Tools: append(tools, more.of(entries, Set{})...)}, nil
+		return Set{Tools: slices.Concat(tools, more.of(entries, Set{}), draft.Tools(kits.NewDrafts(folder, now)))}, nil
 	}
 	graph, err := route.Read(entries)
 	if err != nil {
@@ -137,6 +147,9 @@ func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry
 	})
 	set := Set{Route: graph, Lessons: lessons, Kit: named}
 	tools = append(tools, more.of(entries, set)...)
+	if set.WritesKits() {
+		tools = append(tools, draft.Tools(kits.NewDrafts(folder, now))...)
+	}
 	set.Tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
 	return set, nil
 }

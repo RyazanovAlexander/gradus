@@ -67,7 +67,7 @@ func TestACallOfAToolIsWrittenWithItsResult(t *testing.T) {
 		t.Errorf("the journal is\n%s\nwant\n%s", got, want)
 	}
 	req := p.Requests()[0]
-	if len(req.Tools) != len(widget.Tools([]string{kittest.ID}))+2 || req.Tools[0].Name != widget.Scale {
+	if len(req.Tools) != len(widget.Tools([]string{kittest.ID}))+4 || req.Tools[0].Name != widget.Scale {
 		t.Errorf("the call was given the tools %+v", req.Tools)
 	}
 	// The draft names the course.

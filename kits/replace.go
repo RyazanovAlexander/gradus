@@ -32,6 +32,9 @@ const (
 	keptFolder = ".kept"
 )
 
+// draftsFolder is the folder of the drafts of kits in the folder of the course that writes them.
+const draftsFolder = "kits"
+
 // The refusals of a replacement, beside those of a confirmation.
 var (
 	// ErrNoDraft is a draft the course does not hold.
@@ -52,6 +55,10 @@ type Previous struct {
 // that writes it, as strictly as a kit of the learner's folder: why it cannot be read is its Err. A
 // course with no such draft is ErrNoDraft.
 func (r *Registry) ReadDraft(course, id string) (Own, error) {
+	return readDraft(course, id)
+}
+
+func readDraft(course, id string) (Own, error) {
 	name, ok := ownName(id)
 	if !ok {
 		return Own{}, ErrNoDraft
@@ -72,8 +79,7 @@ func (r *Registry) ReadDraft(course, id string) (Own, error) {
 	if draft.Err = err; err != nil {
 		return draft, nil
 	}
-	draft.Files, draft.Hash = read.files, Hash(read.files)
-	draft.Kit, draft.Err = ownKit(name, read)
+	draft.make(name, read)
 	return draft, nil
 }
 
@@ -84,11 +90,10 @@ func openDrafts(course string) (*os.Root, error) {
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	const drafts = "kits"
-	if _, err := root.Lstat(drafts); err != nil {
+	if _, err := root.Lstat(draftsFolder); err != nil {
 		return nil, err
 	}
-	folder, _, err := openFolder(root, drafts)
+	folder, _, err := openFolder(root, draftsFolder)
 	return folder, err
 }
 

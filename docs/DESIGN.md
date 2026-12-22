@@ -468,14 +468,18 @@ The agent loop is the only place where the model runs.
   `previous`; `search_journal` only reads the journal — by a text, by a
   node, or a lesson whole (entry 43).
 
-Decided, not built yet (entry 45): **the tools that write a kit**, given
-until the goal is confirmed and after it while the course's kit is the
-learner's own or it has none — one reads files of a kit, one writes several
-files of a draft, begun from a kit there is or from nothing, one shows the
-draft as a card the learner confirms. They write in the draft of the
-course's folder alone, the kit's contract is told by them, not by the
-prompt, and the contents of a kit's files are left out of the context of
-later calls.
+- **A kit of the learner's own** (entry 45): `read_kit` and `write_kit`,
+  given until the goal is confirmed, and after it while the course's kit is
+  the learner's own or it has none. The first gives the contract of a kit's
+  folder, which no prompt holds, and files of a kit a course may take or of the
+  course's draft; the second writes several files of a draft, begun from such a
+  kit or from nothing, whole or by the replacement of a piece, and answers with
+  every fault gradus finds in the draft as a kit. They write in the draft of the
+  course's folder alone, and build and run nothing. A result is 34 KB at most,
+  since the engines cut a longer one. The contents of a kit's files are left out
+  of the context of later calls, which are told which drafts the course holds.
+  Decided, not built yet: the tool that shows the draft as a card the learner
+  confirms.
 
 ### Layer 4 · Disk
 
@@ -565,9 +569,10 @@ later calls.
   /api/kits/{id}/confirm`, which builds the kit; what puts a draft in the
   place of a kit; and the return of the version it replaced, `POST
   /api/kits/{id}/previous`; the page of a kit, which has the confirmation
-  and the build; their tiles in «Наборы»; and what the lesson says of one
-  gradus may not use now; no screen has the return yet, the
-  tutor writes no kit, and no example is run) lie outside the binary,
+  and the build; their tiles in «Наборы»; what the lesson says of one
+  gradus may not use now; and the tutor's tools that read a kit and write a
+  draft; no screen has the return yet, no draft is shown to the learner, and no
+  example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the

@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,12 +20,14 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
@@ -181,8 +185,10 @@ func chat() []string {
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, false)))
-	if names := s.tools(); !slices.Equal(names, chat()) {
-		t.Errorf("the tools are %q, want %q", names, chat())
+	want := append(chat(), draft.ReadName, draft.WriteName)
+	slices.Sort(want)
+	if names := s.tools(); !slices.Equal(names, want) {
+		t.Errorf("the tools are %q, want %q", names, want)
 	}
 	if text, failed := s.call("ask_text", `{"title":"Что вы писали на Go?"}`); failed || !strings.HasPrefix(text, "The field is shown") {
 		t.Errorf("the call gave %q, %v", text, failed)
@@ -352,6 +358,64 @@ func TestTheSubcommandHasAKitOfTheLearnersOwnOnceConfirmed(t *testing.T) {
 		t.Errorf("a goal of a kit not confirmed gave %q", text)
 	}
 	s.end()
+}
+
+// TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus: an engine writes a kit through the
+// server, an API in gradus: the same calls give the same words and the same files, in the course that
+// writes them alone (DECISIONS.md, entry 45).
+func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
+	calls := []struct{ name, input string }{
+		{draft.ReadName, `{"kit":"abacus"}`},
+		{draft.WriteName, `{"kit":"haskell","from":"abacus","files":[{"path":"example/one.txt","content":"1"}]}`},
+		{draft.WriteName, `{"kit":"own-haskell","edits":[{"path":"kit.yaml","old":"name: Abacus\n","new":"name: \n"}]}`},
+		{draft.ReadName, `{"kit":"own-haskell","paths":["kit.yaml","none"]}`},
+		{draft.WriteName, `{"kit":"own-haskell","files":[{"path":"Dockerfile","content":"FROM scratch"}]}`},
+	}
+	type told struct {
+		text   string
+		failed bool
+	}
+	engine, call := newCourse(t, false)
+	s := serve(t, serverArgs(engine, call))
+	var served []told
+	for _, c := range calls {
+		text, failed := s.call(c.name, c.input)
+		served = append(served, told{text, failed})
+	}
+	s.end()
+
+	api, call := newCourse(t, false)
+	entries, err := journal.ReadThrough(course.JournalPath(api), call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := toolset.For(api, toolset.Execution{}, kits.NewRegistry(builtin, "").Now(), entries, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range calls {
+		at := slices.IndexFunc(set.Tools, func(tool provider.Tool) bool { return tool.Name == c.name })
+		if text, failed := set.Tools[at].Run(t.Context(), json.RawMessage(c.input)); (told{text, failed}) != served[i] {
+			t.Errorf("%s %s gave\n%q, %v\nin gradus and\n%q, %v\nby the server", c.name, c.input, text, failed, served[i].text, served[i].failed)
+		}
+	}
+	if served[0].failed || served[1].failed || served[2].failed || served[3].failed || !served[4].failed {
+		t.Errorf("the calls gave %+v", served)
+	}
+	var hashes []string
+	for _, folder := range []string{engine, api} {
+		own, err := kits.NewDrafts(folder, kits.Snapshot{}).Draft("own-haskell")
+		if err != nil || own.Hash == "" {
+			t.Fatalf("the draft: %v, %+v", err, own)
+		}
+		hashes = append(hashes, own.Hash)
+		if _, err := os.Stat(filepath.Join(kits.OwnFolder(filepath.Dir(folder)))); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a draft made the folder of the learner's kits: %v", err)
+		}
+	}
+	if hashes[0] != hashes[1] {
+		t.Error("the drafts are not of the same files")
+	}
 }
 
 // ranContainers keep the commands run in them, each with its kit.

@@ -22,6 +22,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -79,11 +80,14 @@ const (
 	HTML Form = "html"
 )
 
-// forms are the files of each form of the description, English first, then Russian.
-var forms = []struct {
+// environmentForm is a form of the description and its files, English first, then Russian.
+type environmentForm struct {
 	form  Form
 	files [2]string
-}{
+}
+
+// forms are the forms of the description.
+var forms = []environmentForm{
 	{Markdown, [2]string{"README.md", "README.ru.md"}},
 	{HTML, [2]string{"README.html", "README.ru.html"}},
 }
@@ -254,15 +258,29 @@ func gather(fsys fs.FS, dir string) (contents, error) {
 }
 
 // kitOf is the kit of the folder named dir that holds what was read, strictly, as Read says: with
-// examples, the folder holds an example, and with none it may not.
+// examples, the folder holds an example, and with none it may not. It fails with the first of the
+// faults kitAndFaults finds.
 func kitOf(dir string, read contents, examples bool) (Kit, error) {
+	kit, faults := kitAndFaults(dir, read, examples)
+	if len(faults) > 0 {
+		return Kit{}, faults[0]
+	}
+	return kit, nil
+}
+
+// kitAndFaults is the kit of the folder, and every fault found in it, so that who writes a kit mends
+// them at once: of each file and of each folder at the top its own first one. With a fault the kit is
+// not whole.
+func kitAndFaults(dir string, read contents, examples bool) (Kit, []error) {
+	var faults []error
+	fail := func(format string, args ...any) { faults = append(faults, fmt.Errorf(format, args...)) }
 	folders := []string{imageFolder}
 	if examples {
 		folders = append(folders, exampleFolder)
 	}
 	for _, name := range read.folders {
 		if !slices.Contains(folders, name) {
-			return Kit{}, errFolder(name)
+			faults = append(faults, errFolder(name))
 		}
 	}
 	raw := map[string][]byte{}
@@ -271,58 +289,80 @@ func kitOf(dir string, read contents, examples bool) (Kit, error) {
 			continue
 		}
 		if !slices.Contains(contract, file.Path) {
-			return Kit{}, fmt.Errorf("the file %s is not one a kit holds", file.Path)
+			fail("the file %s is not one a kit holds", file.Path)
+			continue
 		}
 		raw[file.Path] = file.Content
 	}
 	for _, name := range contract {
 		if _, found := raw[name]; !found {
-			return Kit{}, fmt.Errorf("there is no %s", name)
+			fail("there is no %s", name)
 		}
 	}
-	kit, err := ReadKit(raw[descriptionFile])
-	if err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", descriptionFile, err)
+	var kit Kit
+	described := false
+	if content, found := raw[descriptionFile]; found {
+		var err error
+		if kit, err = ReadKit(content); err != nil {
+			fail("%s: %w", descriptionFile, err)
+		} else if described = true; kit.ID != dir {
+			fail("%s: the id is %q, not the name of its folder", descriptionFile, kit.ID)
+		}
 	}
-	if kit.ID != dir {
-		return Kit{}, fmt.Errorf("%s: the id is %q, not the name of its folder", descriptionFile, kit.ID)
+	kit.Files = slices.SortedFunc(slices.Values(read.files), byPath)
+	if content, found := raw[pictureFile]; found {
+		if err := ReadPicture(content); err != nil {
+			fail("%s: %w", pictureFile, err)
+		}
+		kit.Picture = content
 	}
-	if err := ReadPicture(raw[pictureFile]); err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", pictureFile, err)
+	if content, found := raw[promptFile]; found {
+		if kit.Prompt = string(content); strings.TrimSpace(kit.Prompt) == "" {
+			fail("%s: the prompt is blank", promptFile)
+		}
 	}
-	prompt := string(raw[promptFile])
-	if strings.TrimSpace(prompt) == "" {
-		return Kit{}, fmt.Errorf("%s: the prompt is blank", promptFile)
+	if content, found := raw[commandsFile]; found {
+		var err error
+		if kit.Commands, err = ReadList(content); err != nil {
+			fail("%s: %w", commandsFile, err)
+		}
 	}
-	commands, err := ReadList(raw[commandsFile])
-	if err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", commandsFile, err)
-	}
-	kit.Picture, kit.Prompt, kit.Commands = raw[pictureFile], prompt, commands
 	for _, name := range folders {
 		if !slices.Contains(read.folders, name) {
-			return Kit{}, fmt.Errorf("there is no folder %s", name)
+			fail("there is no folder %s", name)
 		}
 	}
-	image := read.under(imageFolder)
-	if kit.Environment, err = readEnvironment(image); err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+	if slices.Contains(read.folders, imageFolder) {
+		image := read.under(imageFolder)
+		var err error
+		if kit.Environment, err = readEnvironment(image); err != nil {
+			fail("%s: %w", imageFolder, err)
+		}
+		if kit.Image, err = readImage(image); err != nil {
+			fail("%s: %w", imageFolder, err)
+		} else if described {
+			faults = append(faults, checkImageOf(kit)...)
+		}
 	}
-	if kit.Image, err = readImage(image); err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
+	if examples && slices.Contains(read.folders, exampleFolder) && len(read.under(exampleFolder)) == 0 {
+		fail("%s: there is no file", exampleFolder)
 	}
-	for name := range kit.Steps {
+	return kit, faults
+}
+
+// checkImageOf are the faults of what the description of the kit says of its image: a step its
+// Dockerfile does not name, and code-server with no settings of it in the image.
+func checkImageOf(kit Kit) []error {
+	var faults []error
+	for _, name := range slices.Sorted(maps.Keys(kit.Steps)) {
 		if !slices.Contains(kit.Image.Marks, name) {
-			return Kit{}, fmt.Errorf("%s: the step %q is not one its %s names", descriptionFile, name, dockerfile)
+			faults = append(faults, fmt.Errorf("%s: the step %q is not one its %s names", descriptionFile, name, dockerfile))
 		}
 	}
 	if _, found := kit.Image.File(SettingsFile); kit.Container.CodeServer != nil && !found {
-		return Kit{}, fmt.Errorf("%s: code-server is named, and its image has no %s", descriptionFile, SettingsFile)
+		faults = append(faults, fmt.Errorf("%s: code-server is named, and its image has no %s", descriptionFile, SettingsFile))
 	}
-	if examples && len(read.under(exampleFolder)) == 0 {
-		return Kit{}, fmt.Errorf("%s: there is no file", exampleFolder)
-	}
-	return kit, nil
+	return faults
 }
 
 // errFolder is the refusal of a folder at the top of a kit's that the contract does not name.

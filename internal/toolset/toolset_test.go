@@ -17,6 +17,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -91,7 +92,7 @@ func TestTheChatHasItsToolsUntilTheGoalIsConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	set, err := For(store.Folder(id), Execution{}, kittest.Registry(t).Now(), entries, more)
-	if err != nil || !slices.Equal(names(set.Tools), chat) || set.Route != nil {
+	if err != nil || !slices.Equal(names(set.Tools), append(slices.Clone(chat), draft.ReadName, draft.WriteName)) || set.Route != nil {
 		t.Errorf("For before the goal is confirmed = %v, %v, %v", names(set.Tools), set.Route, err)
 	}
 
@@ -162,7 +163,7 @@ func TestLoadReadsTheJournalUpToTheCallAlone(t *testing.T) {
 	}
 	// Up to an earlier entry, before the goal was confirmed.
 	tools, err = Load(Server{Folder: store.Folder(id), Call: call - 2}, kittest.Registry(t).Now(), nil)
-	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+1 {
+	if err != nil || len(tools) != len(widget.Tools([]string{kittest.ID}))+3 {
 		t.Errorf("Load before the confirmation = %v, %v", names(tools), err)
 	}
 	if _, err := Load(Server{Folder: store.Folder(id), Call: call + 1}, kittest.Registry(t).Now(), nil); err == nil {

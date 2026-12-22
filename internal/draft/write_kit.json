@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kit"
+  ],
+  "properties": {
+    "kit": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "\\S"
+    },
+    "from": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "\\S"
+    },
+    "remove": {
+      "type": "array",
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "\\S"
+      }
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        }
+      }
+    },
+    "edits": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "old",
+          "new"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "old": {
+            "type": "string",
+            "maxLength": 65536,
+            "pattern": "\\S"
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        }
+      }
+    }
+  }
+}

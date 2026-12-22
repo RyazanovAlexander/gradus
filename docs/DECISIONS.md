@@ -1730,16 +1730,17 @@ quoted, the candidates and the probe this entry rests on.
   survey's probe: `--tools ""`, `--strict-mcp-config` with gradus's server
   alone, `--allowedTools` naming gradus's tools, `--setting-sources ""`,
   `--settings` with gradus's own alone, `--disable-slash-commands`,
-  `--system-prompt`, `--no-session-persistence`, a limit of turns, no prompts for permission. It runs in an empty directory
-  of gradus's own. Its `init` event is checked before the model's answer is
-  taken: any tool or MCP server that is not gradus's stops the call, and so
-  does any plugin but the built-in ones the check was written against, named
-  one by one, since a plugin may bring hooks, which run commands without a
-  tool call. The learner sees why the call stopped. Hooks of the user's and
-  the project's settings are not loaded (`--setting-sources ""`); managed
+  `--system-prompt`, `--no-session-persistence`, a limit of turns, no
+  prompts for permission. It runs in an empty directory of gradus's own.
+  Its `init` event is checked before the model's answer is taken: any tool
+  or MCP server that is not gradus's stops the call, and so does any
+  plugin but the built-in ones the check was written against, named one by
+  one, since a plugin may bring hooks, which run commands without a tool
+  call. The learner sees why the call stopped. Hooks of the user's and the
+  project's settings are not loaded (`--setting-sources ""`); managed
   settings belong to whoever administers the machine and stay outside the
-  lock. gradus accepts Claude Code from 2.1.331, the version probed, with no
-  upper bound: the check of `init` is what holds a later one.
+  lock. gradus accepts Claude Code from 2.1.331, the version probed, with
+  no upper bound: the check of `init` is what holds a later one.
 - **An engine's environment is gradus's choice.** gradus passes what the
   engine needs to run, unchanged and never reading what lies behind it —
   `PATH`, `HOME` and, if set, `CLAUDE_CONFIG_DIR`, where Claude Code finds its
@@ -9249,11 +9250,12 @@ gradus's API too (below, "Settled in the task of the replacement"); the
 page of an own kit, with the card of its confirmation, its build and why it
 cannot be read (below, "Settled in the task of the page"); «Наборы»
 with own kits among the others, and «Создать набор» (below, "Settled in the
-task of the list"); and what the lesson says of a kit gradus may not use now,
+task of the list"); what the lesson says of a kit gradus may not use now,
 in the IDE's place or over an IDE that runs (below, "Settled in the task of
-the IDE's place"). Not built yet: the tools that write a draft, its
-confirmation in the chat, the run of the example, the two triggers and the
-deletion.
+the IDE's place"); and two of the three tools of the tutor, which read a
+kit and write a draft (below, "Settled in the task of the tools"). Not built
+yet: the tool that shows the draft, its confirmation in the chat, the run of
+the example, the two triggers and the deletion.
 
 **Decision.**
 
@@ -9923,6 +9925,64 @@ kit gradus may not use now".
   place by the page's own start, right after the build, or at once where the
   image is there: that is "the next start" above. The IDE is loaded anew then;
   code-server saves the edits as they are typed, a second after the last.
+
+**Settled in the task of the tools**, on 2026-12-22, by the agent and the
+orchestrator of the work, after measurements of both engines and a probe on a
+real model through Claude Code 2.1.354.
+
+- **`read_kit` and `write_kit`**, package `internal/draft`, on the drafts of
+  package `kits`. The first gives, by a kit's id alone, the contract of a
+  kit's folder, the list of the kit's files and as many of their contents as
+  fit; by paths, those files; with no kit, the contract. The second begins a
+  draft, by `from`, as a copy of a kit of the list under the id of the draft,
+  and removes files, writes files whole and replaces a piece of a file the file
+  holds exactly once, in that order. The id is given with `own-` or without.
+- **The contract told ends with what is of the kits there are**: the keys of
+  their categories, of the kits a course may take alone, so that a kit takes a
+  key there is and not a second one of the same name; and the kits with
+  code-server, the least `Dockerfile` first, to begin from. The description of
+  the environment of the kit copied is left out of the copy: it is of another
+  image.
+- **Each file is written or refused by itself**, and the result says which, what
+  the draft holds, what of it is still as in a kit of the list, and what gradus
+  finds wrong in it, a fault for each part of the kit and not the first alone:
+  a call has 8 turns. Past the bounds of a kit's folder the whole call is
+  refused, with nothing written: which of the files to leave out is not
+  gradus's to choose. What is written is read back by the very reading of an own
+  kit. A draft is changed in memory first, then on the disk, file by file, each
+  whole; one that begins takes its place whole or not at all, so that a copy cut
+  short is not taken for a draft. With every file removed it is gone, and begins
+  again, from another kit if the tutor asks.
+- **Of an own kit not confirmed as it is now the tools say only that it is so**,
+  not a word of it, its file names and the keys of its categories among them. A
+  draft cannot begin from it, and one under its id begins only from another kit:
+  an empty draft in its place would be taken by the tutor for the kit.
+- **A result is 34 KB at most**, since the engines cut a longer one, and the model
+  cannot get back what was cut. Claude Code, measured, gives the first 2 KB of a
+  result past 50,000 characters, and names a file no tool of gradus's reads;
+  Codex, by its source, cuts the middle out of one past 10,000 tokens, which it
+  counts as 4 bytes each of the result as JSON, and a kit's files as JSON are up
+  to an eighth longer. What does not fit is named, and read by its path; a longer
+  file by pages. The description of a tool has a cap too, 4,096 characters in
+  Claude Code.
+  Rejected: **`MAX_MCP_OUTPUT_TOKENS`**, a variable of one engine's, where the
+  bound is needed for both.
+- **Later calls are given of a kit's files each path and size**, of the opening of
+  a course as of a lesson, and so is `search_journal`; and gradus says last,
+  while the call has these tools, which drafts the course holds and whether they
+  read as kits. The journal keeps the inputs whole, as it does those of every
+  tool.
+- **The probe**: asked for a kit of Haskell, the model read the contract and the
+  kit it chose to begin from, and wrote 17 files in one call of `write_kit` that
+  reads with no fault, in 4 turns and 185 of the 300 seconds, 25 thousand tokens
+  of output, its thinking counted. Built by hand, its image was made at the
+  first try and its example passed. A draft spoiled by hand was
+  mended in 27 seconds. So the limits of a call stay. An answer through
+  Anthropic's API is cut at 16,000 tokens, its thinking counted
+  (`internal/provider/anthropic`), and a call of a tool cut so is not run:
+  `write_kit` tells it, and that a draft may take several calls. Not tried on
+  that API.
+  Rejected: **a higher bound of an answer there**, for this one tool.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

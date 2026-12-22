@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -133,7 +134,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	chat := append(toolNames(widget.Tools([]string{kittest.ID})), memory.Name, SearchName)
 	// Before the goal is confirmed: the chat's tools, the teacher's prompt with the list of the kits,
 	// the learner's turn last.
-	if first := requests[0]; !slices.Equal(toolNames(first.Tools), chat) || first.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) ||
+	if first := requests[0]; !slices.Equal(toolNames(first.Tools), append(slices.Clone(chat), draft.ReadName, draft.WriteName)) || first.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) ||
 		first.Turns[len(first.Turns)-1].By != provider.Learner {
 		t.Errorf("the first call was given %v, %q, %+v", toolNames(first.Tools), first.System, first.Turns)
 	}

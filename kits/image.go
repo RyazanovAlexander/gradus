@@ -31,6 +31,18 @@ type File struct {
 	Content []byte
 }
 
+// IsText says whether the file is text: UTF-8 with no NUL.
+func (f File) IsText() bool {
+	return isText(f.Content)
+}
+
+// Describes says whether the file of a kit's folder is of the description of its environment.
+func (f File) Describes() bool {
+	return slices.ContainsFunc(forms, func(form environmentForm) bool {
+		return f.Path == imageFolder+"/"+form.files[0] || f.Path == imageFolder+"/"+form.files[1]
+	})
+}
+
 // dockerfile is the file of the image's build, at the top of the folder of the image.
 const dockerfile = "Dockerfile"
 

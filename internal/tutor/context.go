@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -324,6 +325,10 @@ func (h *history) given(seq int64) bool {
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none; a call left out is left out with its result.
+//
+// The contents of the files of a kit, which the tutor read or wrote in an earlier call, are left out
+// wherever the call is given, the opening among it, each path and its size staying; and a call that has
+// the tools that write a kit is told last, by gradus, which drafts the course holds (entry 45).
 func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
 	set, err := toolset.For(folder, ex, all, entries, Recall)
 	if err != nil {
@@ -356,6 +361,11 @@ func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []j
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 	} else {
 		req.System += "\n\n" + kits.Say(all.Kits)
+	}
+	if set.WritesKits() {
+		if said := draft.Say(kits.NewDrafts(folder, all).All()); said != "" {
+			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
+		}
 	}
 	return req, nil
 }
@@ -468,10 +478,14 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 		input := provider.Object(call.Input)
 		result, ok := h.results[entry.Seq]
 		if !ok {
-			result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
+			text := notShown
+			if call.Name == draft.WriteName {
+				text = draft.NoResult
+			}
+			result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: text, Failed: true}}
 		}
 		switch {
-		case t == shortened:
+		case t == shortened, draft.Is(call.Name):
 			input = shortInput(call.Name, input)
 			result.Result = shortResult(call.Name, input, result.Result)
 		case call.Name == pages.Name:
@@ -602,8 +616,8 @@ func leftOutSummary(n int) string {
 // shortInput is the input of a call of the tool named name in a shortened lesson: the content of
 // write_file, and the theory, the task, the steps and the summary of start_lesson, left out, each a
 // mark in its place — the steps one mark, of all of them, and the summary one that says the line of
-// the lesson it summarises holds it —; and the html of show_page, which is left out of a call in any
-// lesson.
+// the lesson it summarises holds it —; and the html of show_page and the contents of write_kit, which
+// are left out of a call in any lesson.
 func shortInput(name string, input json.RawMessage) json.RawMessage {
 	var fields []string
 	mark := leftOut
@@ -614,6 +628,8 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 		fields, mark = []string{"theory", "task"}, leftOutText
 	case pages.Name:
 		fields, mark = []string{"html"}, leftOutText
+	case draft.WriteName:
+		return draft.ShortInput(name, input)
 	default:
 		return input
 	}
@@ -644,8 +660,9 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 
 // shortResult is the result of a call of the tool named name, with the input, in a shortened lesson:
 // the output of run after the head that names the run, its command and its code of exit, and the
-// text of read_file left out, a mark in their place, and the result of search_journal, which it finds again. A result that failed is a refusal, short, and
-// stays; so does a run with no output, and one gradus cannot read so.
+// text of read_file left out, a mark in their place, the result of search_journal, which it finds
+// again, and the files of read_kit, which are left out in any lesson. A result that failed is a
+// refusal, short, and stays; so does a run with no output, and one gradus cannot read so.
 func shortResult(name string, input json.RawMessage, result *provider.ToolResult) *provider.ToolResult {
 	if result.Failed {
 		return result
@@ -662,6 +679,8 @@ func shortResult(name string, input json.RawMessage, result *provider.ToolResult
 		short.Text = leftOut(len(result.Text))
 	case SearchName:
 		short.Text = leftOutText(len(result.Text))
+	case draft.ReadName:
+		short.Text = draft.ShortResult(name, result.Text)
 	default:
 		return result
 	}

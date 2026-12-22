@@ -91,6 +91,9 @@ type Own struct {
 	// its example/ are among Files.
 	Kit Kit
 	Err error
+	// Faults are every fault of the files, of each part of the kit its first, Err the first of them: for
+	// the tutor that writes the kit. nil where the files could not all be read.
+	Faults []error
 	// mark is the learner's confirmation of the kit, of these files or of earlier ones; the zero mark
 	// for none.
 	mark mark
@@ -173,11 +176,10 @@ func (r *Registry) own() ([]Own, error) {
 		}
 		kit := Own{ID: ownPrefix + textOf(name), Err: err}
 		if err == nil {
-			kit.Files, kit.Hash = read.files, Hash(read.files)
-			if was, found := before[name]; found && was.Hash == kit.Hash {
+			if was, found := before[name]; found && was.Hash == Hash(read.files) {
 				kit = was
 			} else {
-				kit.Kit, kit.Err = ownKit(name, read)
+				kit.make(name, read)
 			}
 			known[name] = kit
 		}

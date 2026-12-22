@@ -51,7 +51,10 @@ the finish as a projection of the journal —, `internal/pages` the page of a
 lesson — `show_page`, the tutor's own HTML for a mechanism in motion, and the
 pages of the lessons as a projection of the journal —, `internal/memory` the
 course's memory — `remember`, the tutor's notes by key, and the memory as a
-projection of the journal —, all checked against their JSON Schema by
+projection of the journal —, `internal/draft` the tools that write a kit of
+the learner's own — `read_kit`, with the contract of a kit's folder, and
+`write_kit`, on the drafts of the course's folder, which `kits` reads and
+writes (entry 45) —, all checked against their JSON Schema by
 `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts

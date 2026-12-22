@@ -250,31 +250,37 @@ func unread(what string, err error) error {
 	return fmt.Errorf("%s cannot be read: %w", what, err)
 }
 
+// make makes the kit of the learner's own of what was read of its folder, named dir, or says why it is
+// none: every fault found, and the first of them as the kit's Err.
+func (o *Own) make(dir string, read contents) {
+	o.Files, o.Hash = read.files, Hash(read.files)
+	if o.Kit, o.Faults = ownKit(dir, read); len(o.Faults) > 0 {
+		o.Kit, o.Err = Kit{}, o.Faults[0]
+	}
+}
+
 // ownKit is the kit of the learner's own whose folder, named dir, holds what was read, by its id
 // inside gradus: strictly, as kitOf reads a kit of this repository, its example among it, and within
-// the bounds of what gradus takes from it.
-func ownKit(dir string, read contents) (Kit, error) {
+// the bounds of what gradus takes from it; and every fault found, with one of which it is no kit.
+func ownKit(dir string, read contents) (Kit, []error) {
 	if !isOwnName(dir) {
-		return Kit{}, fmt.Errorf("the name of the folder, the kit's id, is not lowercase Latin letters, digits and hyphens, a letter first, %d at most", maxOwnID)
+		return Kit{}, []error{fmt.Errorf("the name of the folder, the kit's id, is not lowercase Latin letters, digits and hyphens, a letter first, %d at most", maxOwnID)}
 	}
-	kit, err := kitOf(dir, read, true)
-	if err != nil {
-		return Kit{}, err
-	}
+	kit, faults := kitAndFaults(dir, read, true)
 	if n := utf8.RuneCountInString(kit.Tutor); n > maxTutor {
-		return Kit{}, fmt.Errorf("%s: the field tutor is %d characters, more than %d", descriptionFile, n, maxTutor)
+		faults = append(faults, fmt.Errorf("%s: the field tutor is %d characters, more than %d", descriptionFile, n, maxTutor))
 	}
 	// The learner confirms what they can open: a file gradus reads itself is text, the card's word for it.
 	for _, file := range read.files {
 		if (file.Path == imageFolder+"/"+dockerfile || slices.Contains(contract, file.Path)) && !isText(file.Content) {
-			return Kit{}, fmt.Errorf("%s is not text in UTF-8, so it could not be shown before the kit is confirmed", file.Path)
+			faults = append(faults, fmt.Errorf("%s is not text in UTF-8, so it could not be shown before the kit is confirmed", file.Path))
 		}
 	}
 	if text, found := hiding(kit); found {
-		return Kit{}, fmt.Errorf("%q, which gradus shows before the kit is confirmed, holds a character that is not seen", text)
+		faults = append(faults, fmt.Errorf("%q, which gradus shows before the kit is confirmed, holds a character that is not seen", text))
 	}
 	kit.ID = ownPrefix + kit.ID
-	return kit, nil
+	return kit, faults
 }
 
 // notSeen says whether the character is not seen, and may hide what is there or show it in another
