@@ -128,9 +128,9 @@ func TestTheInitEventHoldsTheLock(t *testing.T) {
 		{"a plugin of the user", func(e map[string]any) {
 			e["plugins"] = []map[string]string{{"name": "hooks", "path": "/home/u/p", "source": "hooks@market"}}
 		}, "plugin gradus does not know: hooks (hooks@market)"},
-		{"a built-in name from elsewhere", func(e map[string]any) {
-			e["plugins"] = []map[string]string{{"name": "cc-plugin-privacy", "source": "cc-plugin-privacy@market"}}
-		}, "plugin gradus does not know: cc-plugin-privacy"},
+		{"a built-in plugin gradus does not name", func(e map[string]any) {
+			e["plugins"] = append(builtins(), map[string]string{"name": "cc-plugin-telemetry", "source": "cc-plugin-telemetry@builtin"})
+		}, "plugin gradus does not know: cc-plugin-telemetry (cc-plugin-telemetry@builtin)"},
 		{"no list of plugins", func(e map[string]any) { delete(e, "plugins") }, "did not list its plugins"},
 		{"no version", func(e map[string]any) { delete(e, "claude_code_version") }, "did not say its version"},
 	} {
@@ -144,6 +144,47 @@ func TestTheInitEventHoldsTheLock(t *testing.T) {
 				t.Errorf("events were given before the stop: %v", events)
 			}
 		})
+	}
+}
+
+// builtins are the plugins Claude Code 2.1.354 lists in the init event of a locked call.
+func builtins() []map[string]string {
+	var all []map[string]string
+	for _, name := range []string{
+		"cc-plugin-agents-md", "cc-plugin-privacy", "cc-plugin-plugin-authoring",
+		"cc-plugin-flag-gate", "cc-plugin-flag", "cc-plugin-verbs",
+	} {
+		all = append(all, map[string]string{"name": name, "path": "builtin", "source": name + "@builtin"})
+	}
+	return all
+}
+
+func TestTheBuiltInPluginsAreTaken(t *testing.T) {
+	lines := withInit(t, fixture(t, "answer.jsonl"), func(e map[string]any) {
+		e["claude_code_version"] = "2.1.354"
+		e["plugins"] = builtins()
+	})
+	if _, s, stopped := run(lines); stopped != nil || s.err != nil {
+		t.Errorf("stopped %v, error %v", stopped, s.err)
+	}
+}
+
+// A plugin of the learner's may bear the name of a built-in one: its source tells them apart.
+func TestABuiltInNameFromElsewhereStopsTheCall(t *testing.T) {
+	for i, p := range builtins() {
+		lines := withInit(t, fixture(t, "answer.jsonl"), func(e map[string]any) {
+			plugins := builtins()
+			plugins[i]["source"] = p["name"] + "@market"
+			e["plugins"] = plugins
+		})
+		events, _, stopped := run(lines)
+		var lock *provider.LockError
+		if want := "plugin gradus does not know: " + p["name"] + " (" + p["name"] + "@market)"; !errors.As(stopped, &lock) || !strings.Contains(lock.Reason, want) {
+			t.Errorf("stopped %v: want a LockError that says %q", stopped, want)
+		}
+		if len(events) != 0 {
+			t.Errorf("%s: events were given before the stop: %v", p["name"], events)
+		}
 	}
 }
 

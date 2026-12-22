@@ -1864,6 +1864,26 @@ was built:**
   `cc-plugin-privacy`, as Claude Code 2.1.331 lists them. With no tool of
   gradus yet, the check takes no tool and no MCP server; gradus's own come
   with the change that brings its first tool.
+  **Amended on 2026-12-22**: Claude Code 2.1.354 loads three more, and every
+  call was stopped at the first of them. The check takes them too, each named
+  and from `@builtin`; what each does is its own description:
+  - `cc-plugin-flag-gate` "limits $.flag.value to built-in and official
+    plugins";
+  - `cc-plugin-flag` "pins every $.flag.value read but a live one to its first
+    answer for the session";
+  - `cc-plugin-verbs` is the words of the spinner and of the end of a turn.
+
+  They were examined under gradus's own switches. `claude plugin details`
+  counts no skill, agent, hook, MCP server or LSP server in any of the three.
+  The `init` event of a call locked by gradus's flags lists the six plugins
+  and no other, gradus's tools alone, its one server, and no skill and no
+  slash command, as on 2.1.331. A call of the first turn of a course, with
+  `claude-opus-5-6`, was answered with three calls of gradus's tools and
+  reached `api.anthropic.com:443` alone through `tools/hostlog`.
+  `cc-plugin-telemetry` is not taken: without the switches `claude plugin
+  list` shows it enabled, with them it is not listed and `init` does not
+  name it, so a call that shows it is one whose switches did not hold. The
+  least version stays 2.1.331.
 
 **Decided since by the owner, on 2026-12-08, when the first adapter of an
 API was built:**
