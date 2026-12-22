@@ -1,6 +1,6 @@
 // The kits of the learner's own the boards draft/mockup/KitOwn.dc.html and KitsOwn.dc.html draw
 // (DECISIONS.md, entry 45), which the comparison puts into the folder of the learner's kits: one as the
-// learner confirmed it before, and as it is now; one confirmed as it is; and a folder that is no kit. None
+// learner confirmed it before, and as it is now; one confirmed as it is, whose example has run; and a folder that is no kit. None
 // is ever built — the docker of the comparison is not a Docker —, and they lie here as text, so
 // that no check of the repository's own images takes its Dockerfile for one.
 import fs from 'node:fs/promises';
@@ -177,11 +177,14 @@ export async function changeDraft(courses) {
     }
 }
 
-/** Puts three kits there: that of putOwnKit, which waits, one confirmed, and one gradus cannot read. */
+/**
+ * Puts three kits there: that of putOwnKit, which waits, one confirmed, its example run to its end, and one
+ * gradus cannot read.
+ */
 export async function putOwnKits(url, courses) {
     await putOwnKit(url, courses);
     await put(path.join(courses, 'kits', 'elixir'), elixir);
-    await confirm(url, 'elixir');
+    await exampleEnded(url, await confirm(url, 'elixir'));
     await put(path.join(courses, 'kits', NO_KIT), { 'kit.yaml': files['kit.yaml'] });
 }
 
@@ -208,6 +211,26 @@ export async function changeCourseKit(courses, { back = false } = {}) {
     const file = path.join(courses, 'kits', OWN_KIT, 'prompt.md');
     const text = (await fs.readFile(file, 'utf8')).replace(/\nA line more\.\n$/, '');
     await fs.writeFile(file, back ? text : `${text}\nA line more.\n`);
+}
+
+/** Waits until the example of the kit with the id has ended, by its tile. */
+async function exampleEnded(url, id) {
+    for (let tries = 0; tries < 200; tries++) {
+        const { kits } = await (await fetch(new URL('api/kits', url))).json();
+        if (kits.some((kit) => kit.id === id && kit.example !== undefined)) {
+            return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`the example of the kit ${id} did not end`);
+}
+
+/** Takes how the example of the kit of the folder ended from its mark, as of a kit whose example has not run. */
+export async function forgetExample(courses, name) {
+    const file = path.join(courses, 'kits.json');
+    const marks = JSON.parse(await fs.readFile(file, 'utf8'));
+    delete marks.kits[`own-${name}`].example;
+    await fs.writeFile(file, JSON.stringify(marks));
 }
 
 /** Confirms the kit of the folder as it is, by gradus's API: its id in gradus. */

@@ -144,7 +144,7 @@ learner's action at `/api/environment/{kit}/example` —, its files in
 `.examples/` of the folder of courses while it runs, writes how it ended into
 the mark of the kit, which the state of the environment gives, the tile too, and
 the tutor is told in a line of one that did not pass, and keeps the end of its
-output in memory; no screen shows it yet.
+output in memory.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed, on a kit
 confirmed by its card and on a lesson asked for, checked or skipped, with the context put together from the
@@ -166,7 +166,7 @@ pictures, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish, of the kits it
 wrote and its ready replies, sends the learner's messages and answers,
 confirms the course's goal, its finish and a kit, by what the page of the kit
-shows, follows the build of that kit on its card, and hands a lesson in with
+shows, follows the build of that kit and the run of its example on its card, and hands a lesson in with
 «Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
@@ -189,7 +189,7 @@ the lesson is a link that shows the file in the IDE;
 each card with a menu «…» whose one item deletes the course after a
 dialog, as the same menu does on the course's page and in its chat; and
 «Наборы», the tiles of the kits built into the binary and of the learner's own,
-these with their mark and with what they wait for, filtered by their
+these with their mark and with what they wait for, or that their example did not pass, filtered by their
 categories and by whose they are, the filter in the page's address, with the
 action that opens the start screen on the beginning of a request for a new
 kit, and the page of a
@@ -200,8 +200,8 @@ interface, as the Go kit's diagram of layers is —, and what the tutor may
 run as a synopsis, and the page of a kit of the learner's own, a folder of
 `kits/` in the folder of courses, which says why gradus cannot read it, or
 shows what the learner confirms, each file opened in its place and every word
-of the kit as text alone, then builds its image on their action and follows the
-build; and «Настройки», at the bottom of the rail, with the card of
+of the kit as text alone, then builds its image on their action, follows the
+build and the run of the example and says how it ended; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
 and the cards of the language and of the theme of the interface, dark or
 light, whose colours are `web/src/theme.css`'s.

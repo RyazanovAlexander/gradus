@@ -388,6 +388,33 @@ test('the docker of the comparison answers in each of its modes as such a Docker
     assert.match(await run(inspect), /^sha256:/);
 });
 
+test('the docker of the comparison ends the example of a kit as it is told, and no command of a course', async (t) => {
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
+    const example = 'gradus-course-1000-kit-example-own-haskell-0123abcd';
+    const command = (name) =>
+        run(['exec', name, 'timeout', '-s', 'KILL', '120s', 'sh', '-c', 'x', 'sh', 'cabal', 'test']);
+    const lines = ['Error: [Cabal-7125]', "it's \\n $HOME"];
+    assert.equal(await command(example), '');
+    await fake.example('fails', lines);
+    await assert.rejects(command(example), { code: 1, stdout: `${lines.join('\n')}\n` });
+    assert.equal(await command('gradus-course-1000-x'), '');
+    // What gradus asks the container before the command is answered as ever.
+    assert.equal(await run(['exec', example, 'sh', '-c', 'command -v timeout >/dev/null 2>&1']), '');
+    await fake.example('refused', lines);
+    await assert.rejects(command(example), { code: 1, stderr: `${lines.join('\n')}\n` });
+    await fake.example('no-start', lines);
+    assert.equal(await run(['wait', example]), '127\n');
+    assert.equal(await run(['logs', '--tail', '50', example]), `${lines.join('\n')}\n`);
+    assert.equal(await run(['exec', '--interactive', example, 'relay'], 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    await fake.example('runs');
+    const child = execFile(path.join(fake.bin, 'docker'), ['exec', example, 'timeout', '-s', 'KILL', '120s', 'cabal']);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(child.exitCode, null);
+    child.kill();
+});
+
 test('the board of the lesson gives its workbench, and the boards of the build their output, in steps of gradus’s', async () => {
     const page = await workbench();
     assert.match(page, /^<!doctype html>/);

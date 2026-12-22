@@ -35,14 +35,14 @@ const (
 
 // State is the example of a kit as the interface takes it, in JSON: running, since when; ended, as
 // kits.CheckOutcome names it, with the code, when, and, while the gradus that ran it runs, the last lines
-// of what it wrote, or of the log of a container that did not start, with what failed; or unknown, with
-// why.
+// of what it wrote, or of the log of a container that did not start, none if it wrote nothing, with what
+// failed; or unknown, with why. Of an example an earlier gradus ran the lines are nil, and absent.
 type State struct {
 	State     string     `json:"state"`
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	Code      *int       `json:"code,omitempty"`
 	At        *time.Time `json:"at,omitempty"`
-	Output    []string   `json:"output,omitempty"`
+	Output    []string   `json:"output,omitzero"`
 	Error     string     `json:"error,omitempty"`
 }
 
@@ -284,9 +284,9 @@ const (
 )
 
 // lastOf are the last of the lines that are not blank, within the bounds; of a line past them all, its
-// end.
+// end. With none it is empty, not nil: that nothing was written is known.
 func lastOf(lines []string) []string {
-	var kept []string
+	kept := []string{}
 	left := maxBytes
 	for i := len(lines) - 1; i >= 0 && len(kept) < maxLines && left > 0; i-- {
 		line := strings.TrimRight(strings.ToValidUTF8(lines[i], "�"), "\r")

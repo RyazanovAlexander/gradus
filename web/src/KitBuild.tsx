@@ -2,13 +2,14 @@
 // action: what stands under its state — the step and the output while it builds, the last lines once it
 // failed, Docker missing or refusing —, with the action that builds it, builds it again or asks Docker
 // anew. On the page of the kit (OwnKit.tsx) and on the card of a draft confirmed in the chat (ChatKit.tsx).
-import { type ReactNode, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import './theme.css';
 import './ide.css';
 import './kitCard.css';
-import { type IDEState, KitNotFound, ServerError, type Started } from './api';
+import type { IDEState, Started } from './api';
 import { Output, Progress } from './Building';
+import { useAction } from './environment';
 import { useText } from './i18n';
 import { FileOpenIcon } from './icons';
 import { failedOf, tailOf, viewOf } from './ide';
@@ -44,30 +45,7 @@ export function KitBuild({
 }) {
     const t = useText();
     const view = viewOf(image);
-    // A failure is of the state its action was pressed in, and goes with it.
-    const [failure, setFailure] = useState<{ view: string; said: string } | null>(null);
-    const [busy, setBusy] = useState(false);
-    const pressed = useRef(false);
-    const press = (action: () => Promise<IDEState>, failed: string) => async () => {
-        if (pressed.current) {
-            return;
-        }
-        pressed.current = true;
-        setBusy(true);
-        setFailure(null);
-        try {
-            onState(await action());
-        } catch (error) {
-            if (error instanceof KitNotFound || (error instanceof ServerError && error.why !== '')) {
-                onRefused();
-            } else {
-                setFailure({ view, said: failed });
-            }
-        } finally {
-            pressed.current = false;
-            setBusy(false);
-        }
-    };
+    const { press, busy, failure } = useAction(view, onState, onRefused);
     const build = press(async () => (await server.build(id)).state, t.ide.buildFailed);
     const check = press(() => server.readEnvironment(id), t.ownKit.checkFailed);
     const action = (label: string, onClick: () => Promise<void>) => (
@@ -126,9 +104,9 @@ export function KitBuild({
                 </>
             )}
             {view === 'not-built' && action(t.ide.build, build)}
-            {failure?.view === view && (
+            {failure !== null && (
                 <p role="alert" className="ide-failure">
-                    {failure.said}
+                    {failure}
                 </p>
             )}
         </>

@@ -80,6 +80,9 @@ export const en = {
         own: 'Custom',
         create: 'Create a kit',
         createRequest: 'Create a new kit and a course on it. I want to learn ',
+        // How the example of a kit of the learner's own ended, on its tile, if it did not pass.
+        exampleFailed: 'Its example failed',
+        noStart: 'Its container did not start',
         unread: 'gradus cannot read this kit. Its page says why.',
         folderFault:
             'gradus could not read {}, the folder of your kits. Until it can, they are not in the list: the IDE of the courses on them does not start, and the tutor runs no commands.',
@@ -192,6 +195,36 @@ export const en = {
         stateFailed: 'Could not learn whether the image is built.',
         failedNote:
             'If the reason is in the kit, write to the tutor what is shown above: it will not learn of it by itself.',
+    },
+    // The example of a kit of the learner's own (DECISIONS.md, entry 45), on the card of the chat and on the
+    // kit's page: a kit of no command has its container started in its place. The words of an image built
+    // are said in one line with those of an example passed.
+    kitCheck: {
+        running: 'gradus is checking the kit: it runs its example.',
+        containerRunning: 'gradus is checking the kit: it starts its container.',
+        builtPassed: 'Image built, the kit’s example passed',
+        builtStarts: 'Image built, the kit’s container starts',
+        builtHerePassed: 'The image is built on this machine, the kit’s example passed',
+        builtHereStarts: 'The image is built on this machine, the kit’s container starts',
+        failed: 'The kit’s example failed',
+        exited: (code: number) => `Its command exited with code ${code}.`,
+        lastLines: 'The last lines of its output:',
+        harmless: 'Courses go on all the same, and the mistake may be in the example itself.',
+        timeout: (seconds: number) => {
+            const [count, one, many] =
+                seconds % 60 === 0 ? [seconds / 60, 'minute', 'minutes'] : [seconds, 'second', 'seconds'];
+            return `The kit’s example did not finish in ${count} ${count === 1 ? one : many}`;
+        },
+        stopped: 'gradus stopped its command. The computer may have been busy: check again.',
+        noStart: 'The kit’s container did not start',
+        noIDE: 'Until it does, the IDE of courses on this kit will not open.',
+        tellHere: 'If the kit is the cause, write to the tutor what is shown above.',
+        tellInCourse: 'If the kit is the cause, show these lines to the tutor in the chat of a course on this kit.',
+        outputGone: 'Check again to see its output.',
+        unchecked: 'The kit’s example has not been checked yet.',
+        containerUnchecked: 'The kit’s container has not been checked yet.',
+        check: 'Check',
+        unknown: 'The kit could not be checked.',
     },
     // What a kit's wider boundary opens (DECISIONS.md, entry 44), in gradus's own words, one sentence
     // for each name of the short list: on the kit's page, under the sentence on the image, and on

@@ -330,8 +330,12 @@ func (e *notRunError) Error() string {
 }
 
 // byDaemon says whether Docker's daemon refused, or docker did not reach it: nothing of the command, or
-// of the image, was tried.
+// of the image, was tried. A command may exit with 125 itself, as timeout does; Docker's own 125 comes
+// with Docker's words.
 func (e *notRunError) byDaemon() bool {
+	if e.Code == 125 {
+		return strings.HasPrefix(e.Output, "Error response from daemon") || strings.HasPrefix(e.Output, "docker: ")
+	}
 	return e.Code != 126 && e.Code != 127
 }
 

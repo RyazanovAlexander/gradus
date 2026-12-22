@@ -103,6 +103,9 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 <sc-if value="{{ kit.unread }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9B8F"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #FF9B8F"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Не читается</div>
 </sc-if>
+<sc-if value="{{ kit.failed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9B8F"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #FF9B8F"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Пример не прошёл</div>
+</sc-if>
 </div>
 </a>
 </sc-for>
@@ -180,7 +183,7 @@ const picture = (shapes) =>
 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="90" viewBox="0 0 150 90">' + shapes + '</svg>');
 const OWN = [
 {
-folder: 'elixir', name: 'Elixir', categories: [languages, functional],
+folder: 'elixir', name: 'Elixir', categories: [languages, functional], failed: true,
 purpose: { ru: 'Изучать Elixir: от сопоставления с образцом до процессов и OTP — с тестами и IEx.' },
 picture: picture('<path d="M75 8 C62 26 52 40 52 56 A23 23 0 0 0 98 56 C98 42 84 30 75 8 Z" fill="#8e5bb5"/><path d="M64 56 A11 11 0 0 0 75 67" fill="none" stroke="#d9c3ec" stroke-width="5" stroke-linecap="round"/>')
 },

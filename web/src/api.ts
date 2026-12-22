@@ -129,10 +129,21 @@ function isOwnStanding(value: unknown): value is OwnStanding {
 }
 
 /**
+ * How the example of a kit of the learner's own ended (DECISIONS.md, entry 45): its command passed, exited
+ * with another code, or did not end within the kit's limit; or the container of the kit did not start.
+ */
+export type ExampleOutcome = 'passed' | 'failed' | 'timeout' | 'no-start';
+
+function isExampleOutcome(value: unknown): value is ExampleOutcome {
+    return value === 'passed' || value === 'failed' || value === 'timeout' || value === 'no-start';
+}
+
+/**
  * A kit as its tile gives it (DECISIONS.md, entries 36, 41 and 45): its id, its name — the text of its
  * picture —, what it is for, and its categories, one or more, in the kit's order; and, for a kit of the
- * learner's own alone, what it is now, and the hash of its files, if they could be read. One that cannot
- * be read is named by its folder, and has no purpose and no category.
+ * learner's own alone, what it is now, the hash of its files, if they could be read, and, of one
+ * confirmed, how its example ended, if it has run. One that cannot be read is named by its folder, and has
+ * no purpose and no category.
  */
 export type KitTile = {
     id: string;
@@ -141,6 +152,7 @@ export type KitTile = {
     categories: KitCategory[];
     standing?: OwnStanding;
     hash?: string;
+    example?: ExampleOutcome;
 };
 
 /**
@@ -435,7 +447,7 @@ function isKitTile(value: unknown): value is KitTile {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { id, name, purpose, categories, standing, hash } = value as Record<string, unknown>;
+    const { id, name, purpose, categories, standing, hash, example } = value as Record<string, unknown>;
     return (
         typeof id === 'string' &&
         typeof name === 'string' &&
@@ -443,7 +455,8 @@ function isKitTile(value: unknown): value is KitTile {
         Array.isArray(categories) &&
         categories.every(isKitCategory) &&
         (standing === undefined || isOwnStanding(standing)) &&
-        (hash === undefined || typeof hash === 'string')
+        (hash === undefined || typeof hash === 'string') &&
+        (example === undefined || isExampleOutcome(example))
     );
 }
 
@@ -709,7 +722,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
  * its build and the names that widen the boundary of its container (entry 44), each absent where the
  * kit gives none; hosts that are none say that the kit's build downloads nothing. `why` is there while gradus may not use the kit the goal names (entry 45), beside
- * no-kit or beside the state of a container that runs from the version confirmed earlier.
+ * no-kit or beside the state of a container that runs from the version confirmed earlier. `example` is there
+ * in the state of the environment of a kit of the learner's own alone, its image built and its example run.
  */
 export type IDEState = {
     state: string;
@@ -727,7 +741,37 @@ export type IDEState = {
     build?: BuildFacts;
     widen?: Widening[];
     why?: KitWhy;
+    example?: ExampleState;
 };
+
+/**
+ * The example of a kit of the learner's own as gradus runs it (DECISIONS.md, entry 45): under way, or how it
+ * ended, with the code its command, or the container, exited with, if there is one; or not known, gradus
+ * having failed to run it, which says nothing of the kit. `output` is the last lines the command wrote, or
+ * the log of a container that did not start, empty if there were none; it is absent, as `error` is, once
+ * gradus was started again: it keeps the outcome alone. `error` is what failed, in English.
+ */
+export type ExampleState = {
+    state: 'running' | ExampleOutcome | 'unknown';
+    startedAt?: string;
+    at?: string;
+    code?: number;
+    output?: string[];
+    error?: string;
+};
+
+function isExampleState(value: unknown): value is ExampleState {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { state, startedAt, at, code, output, error } = value as Record<string, unknown>;
+    return (
+        (state === 'running' || state === 'unknown' || isExampleOutcome(state)) &&
+        [startedAt, at, error].every((text) => text === undefined || typeof text === 'string') &&
+        (code === undefined || typeof code === 'number') &&
+        (output === undefined || isStrings(output))
+    );
+}
 
 /**
  * Why gradus may not use the kit a course's goal names (DECISIONS.md, entry 45): a kit of the learner's
@@ -771,6 +815,7 @@ function isIDEState(value: unknown): value is IDEState {
         build,
         widen,
         why,
+        example,
     } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
@@ -787,7 +832,8 @@ function isIDEState(value: unknown): value is IDEState {
         (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
         (build === undefined || isBuildFacts(build)) &&
         (widen === undefined || (Array.isArray(widen) && widen.every(isWidening))) &&
-        (why === undefined || isKitWhy(why))
+        (why === undefined || isKitWhy(why)) &&
+        (example === undefined || isExampleState(example))
     );
 }
 
@@ -850,6 +896,15 @@ export async function startIDE(id: string): Promise<Started> {
  */
 export async function buildEnvironment(kit: string): Promise<Started> {
     return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/build`), KitNotFound);
+}
+
+/**
+ * Runs the example of the kit of the learner's own (DECISIONS.md, entry 45), again or for the first time, the
+ * learner's action: 202, with the state of its environment, the example running, one that runs already not
+ * begun twice; 409 with that state where it was not run, the image not there or gradus stopping.
+ */
+export async function runExample(kit: string): Promise<Started> {
+    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/example`), KitNotFound);
 }
 
 /**
@@ -1204,9 +1259,9 @@ export function watchCourse(
 export type WatchEnvironment = (kit: string, on: (state: IDEState | null) => void) => () => void;
 
 /**
- * Watches the state of the image of the kit through gradus's stream of it (DECISIONS.md, entry 35),
- * which gives it when it is opened and each time a build changes it; returns how to stop. The stream
- * ends once the kit is no longer one a course may take, and the browser, which comes again, is refused.
+ * Watches the state of the environment of the kit through gradus's stream of it (DECISIONS.md, entry 35),
+ * which gives it when it is opened and each time a build of its image, or a run of its example, changes it;
+ * returns how to stop. The stream ends once the kit is no longer one a course may take, and the browser, which comes again, is refused.
  */
 export function watchEnvironment(
     kit: string,

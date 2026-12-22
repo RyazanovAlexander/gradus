@@ -298,7 +298,7 @@ func TestHowTheExampleOfAKitEnds(t *testing.T) {
 		"a crash":         {err: crash(image.State{State: container.Crashed, ExitCode: &seven, Error: "it ended", Output: []string{"", "log"}}), want: State{State: "no-start", Code: &seven, Error: "it ended", Output: []string{"log"}}},
 		"no Docker":       {err: crash(image.State{State: image.NoDocker, Error: "no daemon"}), want: State{State: Unknown, Error: "no daemon"}, quiet: true},
 		"Docker refused":  {err: errors.New("docker exec did not run"), want: State{State: Unknown, Error: "docker exec did not run"}, quiet: true},
-		"nothing written": {want: State{State: "passed"}},
+		"nothing written": {want: State{State: "passed", Output: []string{}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t)
@@ -309,7 +309,7 @@ func TestHowTheExampleOfAKitEnds(t *testing.T) {
 			if c.want.State == "failed" {
 				c.want.Code = &c.res.Code
 			}
-			if !slices.Equal(got.Output, c.want.Output) || got.Error != c.want.Error || (got.Code == nil) != (c.want.Code == nil) || got.Code != nil && *got.Code != *c.want.Code {
+			if !slices.Equal(got.Output, c.want.Output) || !c.quiet && got.Output == nil || got.Error != c.want.Error || (got.Code == nil) != (c.want.Code == nil) || got.Code != nil && *got.Code != *c.want.Code {
 				t.Errorf("it ended %+v, want %+v", got, c.want)
 			}
 			if marked := b.now().Checked; (marked == nil) != c.quiet || marked != nil && string(marked.Outcome) != c.want.State {

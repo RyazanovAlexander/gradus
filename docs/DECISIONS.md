@@ -9261,8 +9261,9 @@ gradus's API, with the first of the two triggers (below, "Settled in the task
 of the card's confirmation"); and the card itself, drawn in the chat with its
 confirmation and the build (below, "Settled in the task of the card in the
 chat"); and the run of the example, its mark and gradus's API of it (below,
-"Settled in the task of the example"). Not built yet: the example on the
-card, on the tile and on the page, the second trigger and the deletion.
+"Settled in the task of the example"); and how it ended on the card, on the
+page and on the tile, with its check again (below, "Settled in the task of the
+example on the screens"). Not built yet: the second trigger and the deletion.
 
 **Decision.**
 
@@ -10166,6 +10167,35 @@ orchestrator of the work.
   while that version is the one confirmed. It calls nobody, and hinders no course.
 - **The earlier version of a kit goes once the image of the new one is built**, whatever
   its example does, as decided above.
+
+**Settled in the task of the example on the screens**, on 2026-12-22, by the agent
+and the orchestrator of the work.
+
+- **One part for the card of the chat and the page of the kit**, under the line on the
+  image: that the example runs, how it ended, what follows from it and the action that
+  runs it again, outlined, since what the learner came for is done. The words say that a
+  failure hinders no course, and that the mistake may be the example's own; of a container
+  that did not start, that the IDE will not open. Passed, it is a word more in the line on
+  the image, and no action. The page, where no tutor is, sends the learner to the chat of
+  a course on the kit.
+- **The tile has a line only of an example that did not pass**, in red, as of a kit that
+  cannot be read, and after what the learner is asked for: a kit that waits or cannot be
+  read says that alone. Rejected: **the line in the accent**, the colour of what waits for
+  the learner; and **a line of one that passed or has not run**: there is nothing to do.
+- **The last twelve lines are shown**, as of a build that failed, as text alone, of those
+  the server gives.
+- **Nothing written and nothing known are told apart**: `output` is there and empty for a
+  command that wrote nothing, and absent once gradus was started again, when the learner is
+  told to check again to see it.
+- **A kit of no command** is spoken of by its container, not by an example it has not.
+- **The stream of the environment is held while a build or the example runs**, and closed
+  after, on the page of the kit as on the card, one at a time: the check again and the
+  learner's return open it anew. The page held it as long as it was open before, one of
+  the six connections of the browser. What begins in another window is seen at the return.
+- **A reader of the screen hears** the state of the image and the first words on the
+  example, each a `status` that is there before it says anything; nothing moves the focus
+  but an action that takes itself away, to the name of the kit or the heading of its
+  environment.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

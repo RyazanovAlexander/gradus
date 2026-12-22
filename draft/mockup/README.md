@@ -56,10 +56,10 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonKitLives.dc.html` | 5j · Урок: IDE на прежней версии набора | the same while the container of the version confirmed earlier still runs: a strip over the IDE |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
-| `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, «Haskell», which waits for them, and a folder gradus cannot read |
+| `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, whose example did not pass, «Haskell», which waits for them, and a folder gradus cannot read |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its examples of courses, each with «Начать курс», its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `KitOwn.dc.html` | Свой набор: ждёт подтверждения | the page of a kit of the learner's own that waits for them, «Haskell»: its picture, its mark and what it waits for, and the card they confirm it by — what changed, what the tutor will run, what the build downloads, the container's boundary, every file, each opened in its place —, with «Подтвердить и собрать» |
-| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its ten states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building, built or not, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
+| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its sixteen states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building or not built, its example run or not and how it ended, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -1174,7 +1174,11 @@ where no script of it runs and nothing outside it loads.
   можно закрыть.»; «Образ не собрался», with the last lines and «Собрать
   снова»; «Образ ещё не собран», with «Собрать среду», or, with Docker missing
   or refusing, what `LessonNoDocker.dc.html` or `LessonNoAccess.dc.html` says
-  and «Проверить снова». Built, it stays where it is until the page is opened
+  and «Проверить снова». Built, the example of the kit stands under the line on the
+  image, in the words and the look of the card in the chat, `ChatKit.dc.html`, but for
+  their end, since no tutor is there: «…покажите эти строки тьютору в чате курса на этом
+  наборе.» Passed, the chip says it: «Образ собран на этой машине, пример набора прошёл».
+  An action that takes itself away leaves the focus at «Среда». Built, it stays where it is until the page is opened
   again, and then stands in its usual place.
 
 The comparison of the screens: the card, and a file with a character not seen
@@ -1206,9 +1210,19 @@ and the lesson's.
   **a kit over files the learner never confirmed** names the folder it replaces and
   where those files go.
 - **Confirmed**, the card is its head and the build: the step, the time and the bar,
-  with the output under «Вывод сборки», closed; «Образ собран», with «Открыть набор»;
-  «Образ не собрался», with the last lines, the word that the tutor does not know of
-  it, and «Собрать снова»; or that Docker is missing, with «Проверить снова».
+  with the output under «Вывод сборки», closed; «Образ не собрался», with the last
+  lines, the word that the tutor does not know of it, and «Собрать снова»; or that
+  Docker is missing, with «Проверить снова».
+- **Its image built**, «Образ собран» and «Открыть набор» stand in one line, and under
+  it the example of the kit, which gradus runs by itself: that it runs, muted; that it
+  did not pass, that it did not end within the kit's limit, or that the container did
+  not start, each in red, with the lines, what follows from it and «Проверить снова»;
+  that it has not run, muted, with «Проверить»; or that gradus could not run it, which
+  is no fault of the kit. Passed, it is told in the one line, «Образ собран, пример
+  набора прошёл», under which the link goes at 388 px. The action is outlined, not
+  filled: what the card is for is done. The lines are in the look of a failed build's,
+  the last twelve. Rejected: the failure in the accent, the colour of what waits for the
+  learner.
 - **Replaced** by a later card of the same kit, it is its head alone, muted, and a
   line that says the last card is the one confirmed; **out of date**, the draft
   changed after it, it says so on the ground of the warning, with «Попросить показать
@@ -1232,22 +1246,35 @@ what they did not see; every file in a line of its own, twice the height for a k
 - with the state of the image not learnt, «Не удалось узнать, собран ли образ.» under
   the head and «Открыть набор», with «Проверить снова»;
 - after an action that takes itself away the focus goes to the name of the kit, and
-  the state of the image is a `status`.
+  the state of the image is a `status`, and so is what is said first of the example;
+- gradus started again keeps how the example ended, not its lines: «Последние строки
+  вывода:» goes, and «Проверьте снова, чтобы увидеть вывод.» stands in the place of the
+  sentence on the tutor. Of a command that wrote nothing there are no lines either, and
+  that sentence stays;
+- a kit of no command has no example, and gradus starts its container alone: «Образ
+  собран, контейнер набора запускается», «gradus проверяет набор: запускает его
+  контейнер.» and «Контейнер набора ещё не проверен.»;
+- the limit is that of the kit, in minutes where they are whole: «в 1 минуту», «в 5
+  минут», «в 90 секунд»;
+- a check that could not be asked for: «Не удалось проверить. Попробуйте ещё раз.»
+  under the action.
 
 The comparison of the screens takes the card alone, cut out of the chat it stands
 in: at 772 px waiting, its files opened, out of date, replaced, confirmed with the
-image built, building, with the output shown and not, failed and with no Docker; at
-388 px, in the lesson, a new version, and its build failed. The kits are those of
+image building, with the output shown and not, failed and with no Docker, and built, with the
+example passed, running, failed, with no container, not run and not to be run; at
+388 px, in the lesson, a new version, its build failed, and its example passed and failed. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
 by hand. No departure. It does not take the kit over files never confirmed, whose
-look is the new version's, nor the skeleton, a moment between two events of a stream.
+look is the new version's, nor the skeleton, a moment between two events of a stream, nor
+an example past its limit, for which it would wait the two minutes of the kit.
 
 ### «Наборы» with the learner's own — `KitsOwn.dc.html`
 
 Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
 chosen by the agent from drawings of the variants. It is `Kits.dc.html` with
 three kits of the learner's own among those of `kits/`, each by the name of its
-folder: «Elixir», confirmed; «Haskell», which waits; and a folder, «Мой набор»,
+folder: «Elixir», confirmed, its example not passed; «Haskell», which waits; and a folder, «Мой набор»,
 gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.dc.html`.
 
 - **The mark** «Пользовательский», with the figure of a person in the accent,
@@ -1258,7 +1285,8 @@ gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.d
   added.
 - **What the kit waits for** is a line under what it is for, with the mark of a
   warning: «Ждёт подтверждения» in the accent, «Не читается» in red. A kit
-  confirmed has none. One that cannot be read has, in the place of its picture,
+  confirmed has none, but one whose example did not pass: «Пример не прошёл», in red
+  too, chosen over the accent, which is of what the learner is asked for. One that cannot be read has, in the place of its picture,
   a folder with a cross and `kits/` with the folder's name, no category, and
   «gradus не может прочитать этот набор. Причина — на его странице.»: the reason
   is long, and in English.
@@ -1283,6 +1311,9 @@ gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.d
   читается, их нет в списке: IDE курсов на них не запускается, а тьютор не
   выполняет команды.», with the reason;
 - the long name of a folder is cut after its third line;
+- «Контейнер не запустился», in the place of «Пример не прошёл», of a kit whose
+  container did not start. An example past its limit is one that did not pass; one that
+  passed, runs or has not run has no line;
 - the kits are read anew when the learner comes back to the page; what it shows
   stays until the answer, and where there is none.
 

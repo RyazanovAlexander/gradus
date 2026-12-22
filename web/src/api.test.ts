@@ -30,6 +30,7 @@ import {
     listCourses,
     listKits,
     NotShown,
+    runExample,
     ServerError,
     type StreamEvent,
     saveLanguage,
@@ -538,7 +539,7 @@ describe('checkLesson and skipLesson', () => {
     });
 });
 
-describe('startIDE and buildEnvironment', () => {
+describe('startIDE, buildEnvironment and runExample', () => {
     const building = {
         state: 'building',
         image: 'gradus-course:1000-1000-0123456789ab',
@@ -551,6 +552,7 @@ describe('startIDE and buildEnvironment', () => {
         for (const [act, path] of [
             [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
             [() => buildEnvironment('a/b'), '/api/environment/a%2Fb/build'],
+            [() => runExample('own-a/b'), '/api/environment/own-a%2Fb/example'],
         ] as const) {
             const fetch = answer(202, building);
             await expect(act()).resolves.toEqual({ status: 202, state: building });
@@ -599,10 +601,29 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
+            { state: 'built', example: null },
+            { state: 'built', example: { state: 'built' } },
+            { state: 'built', example: { state: 'failed', code: '1' } },
+            { state: 'built', example: { state: 'failed', output: [1] } },
+            { state: 'built', example: { state: 'no-start', error: 1 } },
+            { state: 'built', example: { state: 'running', startedAt: 1 } },
         ]) {
             answer(202, body);
             await expect(startIDE('x')).rejects.toMatchObject({ status: 202 });
         }
+        for (const example of [
+            { state: 'running', startedAt: '2026-12-22T12:00:00Z' },
+            { state: 'failed', code: 1, at: '2026-12-22T12:00:00Z', output: ['x'] },
+            { state: 'passed' },
+            { state: 'timeout', output: [] },
+            { state: 'no-start', error: 'x', output: [] },
+            { state: 'unknown', error: 'x' },
+        ]) {
+            answer(202, { state: 'built', example });
+            await expect(runExample('own-x')).resolves.toMatchObject({ state: { example } });
+        }
+        answer(404, { error: 'a kit of the binary' });
+        await expect(runExample('go')).rejects.toBeInstanceOf(KitNotFound);
         answer(503, { error: 'gradus is stopping' });
         await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
         answer(500, 'oops');
@@ -656,7 +677,8 @@ describe('listKits', () => {
             categories: [],
             standing,
         }));
-        const list = { kits: [...own, { ...own[0], hash: 'ab' }], fault: 'a link', marksFault: 'not JSON' };
+        const ended = ['passed', 'failed', 'timeout', 'no-start'].map((example) => ({ ...own[0], example }));
+        const list = { kits: [...own, { ...own[0], hash: 'ab' }, ...ended], fault: 'a link', marksFault: 'not JSON' };
         answer(200, list);
         await expect(listKits()).resolves.toEqual(list);
     });
@@ -680,6 +702,7 @@ describe('listKits', () => {
                 { id: 'go', name: 'Go', purpose: '', categories: [null] },
                 { ...tiles[0], standing: 'gone' },
                 { ...tiles[0], standing: 'ready', hash: 1 },
+                { ...tiles[0], standing: 'ready', example: 'running' },
                 null,
             ].map((tile) => ({ kits: [tile] })),
         ]) {

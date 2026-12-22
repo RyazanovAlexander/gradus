@@ -211,7 +211,7 @@ The agent loop is the only place where the model runs.
   the field, and «Цель курса», the draft of the goal the learner confirms. A
   kit the tutor wrote for the course is a card too (entry 45): what the
   learner confirms of it, as on the page of a kit, then the build of its
-  image; while the tutor writes it, the skeleton of the card. A
+  image and how its example ended; while the tutor writes it, the skeleton of the card. A
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM. The tutor's words are
   drawn by their Markdown, with TanStack Markdown, with no picture by its
@@ -311,16 +311,16 @@ The agent loop is the only place where the model runs.
   comparison (entry 26). Built by entry 45: the kits of the learner's own
   stand in the same grid, each by the name of its folder, whatever they are
   now, with the mark «Пользовательский» over the picture and, under what the
-  kit is for, that it waits for a confirmation or cannot be read, the
-  latter with its folder in the place of a picture; the filter has a button for
+  kit is for, that it waits for a confirmation, cannot be read or did not pass
+  its example, one not to be read with its folder in the place of a picture; the filter has a button for
   them, `/kits?own`; «Создать набор» opens the start screen with the beginning
   of a request; and what gradus cannot read, `kits.json` or the folder, is said
   over the filter. The page of one, with its mark: it says why the kit cannot be read, or shows what the
   learner confirms — what changed, the commands, the hosts, the boundary, every
-  file —, and, once they did, builds its image and follows the build. Both pages
-  ask anew when the learner comes back to them, for the folder is changed outside
-  gradus. Decided, not built yet: how the example ended, on the tile and on
-  the page, with its check again, and the deletion.
+  file —, and, once they did, builds its image, follows the build and the run of the
+  example after it, and says how it ended, with the last lines and its check again. Both
+  pages ask anew when the learner comes back to them, for the folder is changed outside
+  gradus. Decided, not built yet: the deletion.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -493,8 +493,8 @@ The agent loop is the only place where the model runs.
   files of the card while it may be confirmed, and else why it may not. The chat
   draws the card, in the course and in the lesson, by the parts of the page of a
   kit, `web/src/ChatKit.tsx` and `KitCard.tsx`: one that waits, with its
-  confirmation; one confirmed, with the build of its image while the kit in the
-  learner's folder is that very one; and one replaced or out of date, which
+  confirmation; one confirmed, with the build of its image and the check of its example
+  while the kit in the learner's folder is that very one; and one replaced or out of date, which
   confirms nothing.
 
 ### Layer 4 · Disk
@@ -589,8 +589,9 @@ The agent loop is the only place where the model runs.
   and the build; their tiles in «Наборы»; what the lesson says of one
   gradus may not use now; the tutor's tools that read a kit, write a
   draft and show it, and its card in the chat, with its confirmation and its
-  build; the run of the example, `internal/example`; no screen has the return
-  yet, nor says how the example ended) lie outside the binary,
+  build; the run of the example, `internal/example`, and how it ended, on the
+  card, on the page and on the tile, `web/src/KitCheck.tsx`; no screen has the return
+  yet) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the

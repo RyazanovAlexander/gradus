@@ -4,8 +4,8 @@
 // with the number of its kits —, and a tile for each kit shown — its picture, which the server gives from
 // the kit's own file and which names the kit, the kit's name its text, its categories, and what it is
 // for, with no name over it —, the whole tile a link to the kit's page. A kit of the learner's own has a
-// mark that says so, and a line when it waits to be confirmed or cannot be read; the words of it are
-// drawn as text alone. The address names what is shown, so that the browser's back from a kit returns to
+// mark that says so, and a line when it waits to be confirmed, cannot be read or, confirmed, did not pass its
+// own example; the words of it are drawn as text alone. The address names what is shown, so that the browser's back from a kit returns to
 // it. The page only shows the kits: it creates no course and chooses no kit, which the model chooses; the
 // action that creates a kit opens the start screen with the beginning of a request, since a kit is
 // written in the chat of a course.
@@ -19,7 +19,7 @@ import './kits.css';
 import './kitCard.css';
 import { type KitList, type KitTile, kitPicture, listKits } from './api';
 import { FolderFault, MarksFault } from './Faults';
-import { useLanguage, useText } from './i18n';
+import { type Text, useLanguage, useText } from './i18n';
 import { OwnIcon, UnreadFolderIcon, WaitsIcon } from './icons';
 import { type Choice, categoriesOf, choiceAsked, isOwn, kitsOf, kitsPathOf, own } from './kitCategories';
 import { kitPath, ownFolder, startPath } from './paths';
@@ -138,6 +138,7 @@ export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
 function Tile({ kit }: { kit: KitTile }) {
     const t = useText();
     const unread = kit.standing === 'unreadable';
+    const standing = standingOf(kit, t);
     return (
         <a className="kits-tile" href={kitPath(kit.id)}>
             <div className="kits-tile-art">
@@ -168,15 +169,37 @@ function Tile({ kit }: { kit: KitTile }) {
                     </div>
                 )}
                 <div className="kits-tile-purpose">{unread ? t.kits.unread : kit.purpose}</div>
-                {(unread || kit.standing === 'unconfirmed') && (
-                    <div className={unread ? 'kits-tile-standing kits-tile-unread' : 'kits-tile-standing'}>
+                {standing !== null && (
+                    <div className={standing.fault ? 'kits-tile-standing kits-tile-unread' : 'kits-tile-standing'}>
                         <WaitsIcon />
-                        {unread ? t.ownKit.unread : t.ownKit.waits}
+                        {standing.said}
                     </div>
                 )}
             </div>
         </a>
     );
+}
+
+/**
+ * What the tile of a kit of the learner's own says under what it is for: what the learner has to do before
+ * the kit is used, and only then how its example ended, if it did not pass. Null for any other.
+ */
+function standingOf(kit: KitTile, t: Text): { said: string; fault: boolean } | null {
+    switch (kit.standing) {
+        case 'unreadable':
+            return { said: t.ownKit.unread, fault: true };
+        case 'unconfirmed':
+            return { said: t.ownKit.waits, fault: false };
+    }
+    switch (kit.example) {
+        case 'failed':
+        case 'timeout':
+            return { said: t.kits.exampleFailed, fault: true };
+        case 'no-start':
+            return { said: t.kits.noStart, fault: true };
+        default:
+            return null;
+    }
 }
 
 /** A button of the filter: what it shows, how many kits, whether it is the one shown, and whether it has the mark of the learner's own. */

@@ -124,8 +124,8 @@ function KitBody({
     );
 }
 
-/** That the image is built on this machine, or not yet; nothing while it is not known. */
-export function Built({ image }: { image: Image }) {
+/** That the image is built on this machine, in the words `said` if they are given, or not yet; nothing while it is not known. */
+export function Built({ image, said }: { image: Image; said?: string | undefined }) {
     const t = useText();
     if (image === null) {
         return null;
@@ -133,7 +133,7 @@ export function Built({ image }: { image: Image }) {
     return (
         <span className="kit-chip">
             {image === 'built' && <CheckIcon />}
-            <span>{image === 'built' ? t.kit.built : t.kit.notBuilt}</span>
+            <span>{image === 'built' ? (said ?? t.kit.built) : t.kit.notBuilt}</span>
         </span>
     );
 }

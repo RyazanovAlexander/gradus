@@ -453,3 +453,24 @@ summary.kit-file-line:focus-visible {
     color: var(--text-secondary);
     cursor: default;
 }
+
+/*
+ * The check of the kit by its example, under the state of its image (KitCheck.tsx). What is said there first
+ * is a status, kept in the page while it says nothing, when it takes no place among the others.
+ */
+.kit-check:empty {
+    position: absolute;
+}
+
+.kit-check-quiet {
+    color: var(--text-secondary);
+}
+
+.kit-check-failed {
+    font-weight: 600;
+    color: var(--danger);
+}
+
+.kit-check-action {
+    align-self: flex-start;
+}

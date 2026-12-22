@@ -110,6 +110,9 @@ const building: IDEState = {
     output: ['downloading ghc'],
 };
 
+const running: IDEState = { state: 'built', example: { state: 'running' } };
+const failed: IDEState = { state: 'built', example: { state: 'failed', code: 1, output: ['wrong'] } };
+
 /** The kits gradus lists: that of the learner's own, ready by the hash. */
 const tiles = (hash = card.hash, standing = 'ready'): KitList =>
     ({
@@ -136,6 +139,7 @@ async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?:
         confirm: vi.fn(async () => confirmation),
         readEnvironment: vi.fn(async (): Promise<IDEState> => ({ state: 'not-built' })),
         build: vi.fn(async () => ({ status: 202, state: building })),
+        runExample: vi.fn(async () => ({ status: 202, state: running })),
         watch: vi.fn((_: string, told: (state: IDEState | null) => void) => {
             const stream = { say: told, open: true };
             streams.push(stream);
@@ -198,6 +202,9 @@ async function opened(list: Entry[], over: Partial<ChatKitServer> & { readKits?:
 
 const cards = () => screen.getAllByRole('region', { name: 'Haskell' });
 const theCard = () => within(cards().at(-1) as HTMLElement);
+/** The state of the image in a word, and what is said of the example of the kit under it. */
+const standing = () => theCard().getAllByRole('status')[0]?.textContent;
+const checked = () => theCard().getAllByRole('status')[1]?.textContent;
 const confirmButton = () => theCard().getByRole('button', { name: 'Подтвердить и собрать' });
 const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Сообщение тьютору' });
 const returns = async () => {
@@ -397,14 +404,14 @@ describe('ChatKit of a card confirmed', () => {
         expect(server.watch).toHaveBeenCalledWith(card.id, expect.any(Function));
         expect(server.files).not.toHaveBeenCalled();
         await say(building);
-        expect(theCard().getByRole('status').textContent).toBe('Образ собирается');
+        expect(standing()).toBe('Образ собирается');
         expect(theCard().getByText('Шаг 2 из 3: GHC')).toBeVisible();
         expect(theCard().getByText('downloading ghc')).not.toBeVisible();
         await userEvent.click(theCard().getByText('Вывод сборки'));
         expect(theCard().getByText('downloading ghc')).toBeVisible();
         expect(theCard().queryByRole('link')).toBeNull();
         await say({ state: 'built' });
-        expect(theCard().getByRole('status').textContent).toBe('Образ собран');
+        expect(standing()).toBe('Образ собран');
         const link = theCard().getByRole('link', { name: 'Открыть набор' });
         expect(link).toHaveAttribute('href', '/kits/own-haskell');
         expect(link).toHaveAttribute('target', '_blank');
@@ -414,7 +421,7 @@ describe('ChatKit of a card confirmed', () => {
     it('shows the last lines of a build that failed, and builds again', async () => {
         const { server, say, streams } = await opened(confirmed);
         await say({ state: 'failed', step: { n: 2, of: 3, name: 'GHC' }, output: ['no such file'], error: 'x' });
-        expect(theCard().getByRole('status').textContent).toBe('Образ не собрался');
+        expect(standing()).toBe('Образ не собрался');
         expect(theCard().getByText('no such file')).toBeVisible();
         expect(theCard().getByText(/^Если причина в наборе, напишите тьютору/)).toBeVisible();
         expect(streams.at(-1)?.open).toBe(false);
@@ -424,7 +431,7 @@ describe('ChatKit of a card confirmed', () => {
             again.click();
             again.click();
         });
-        await vi.waitFor(() => expect(theCard().getByRole('status').textContent).toBe('Образ собирается'));
+        await vi.waitFor(() => expect(standing()).toBe('Образ собирается'));
         expect(server.build).toHaveBeenCalledTimes(1);
         expect(streams.filter((stream) => stream.open)).toHaveLength(1);
         // The focus the action held is at the name of the kit.
@@ -490,16 +497,92 @@ describe('ChatKit of a card confirmed', () => {
     });
 });
 
+describe('ChatKit, the example of the kit', () => {
+    it('follows it over the stream of the build until it ends, and says in one line that it passed', async () => {
+        const { say, streams } = await opened(confirmed);
+        await say(building);
+        await say(running);
+        expect(standing()).toBe('Образ собран');
+        expect(checked()).toBe('gradus проверяет набор: выполняет его пример.');
+        expect(streams.map((stream) => stream.open)).toEqual([true]);
+        await say({ state: 'built', example: { state: 'passed', output: ['ok'] } });
+        expect(standing()).toBe('Образ собран, пример набора прошёл');
+        expect(checked()).toBe('');
+        expect(theCard().queryByRole('button')).toBeNull();
+        expect(theCard().getByRole('link', { name: 'Открыть набор' })).toBeVisible();
+        expect(streams.map((stream) => stream.open)).toEqual([false]);
+    });
+
+    it('checks again: one stream more, closed at the end, and the focus at the name of the kit', async () => {
+        const { server, say, streams } = await opened(confirmed);
+        await say(failed);
+        expect(checked()).toBe('Пример набора не прошёл');
+        expect(theCard().getByText('wrong')).toBeVisible();
+        expect(theCard().getByText(/напишите тьютору, что показано выше\.$/)).toBeVisible();
+        expect(streams.map((stream) => stream.open)).toEqual([false]);
+        const again = theCard().getByRole('button', { name: 'Проверить снова' });
+        again.focus();
+        act(() => {
+            again.click();
+            again.click();
+        });
+        await vi.waitFor(() => expect(checked()).toBe('gradus проверяет набор: выполняет его пример.'));
+        expect(server.runExample).toHaveBeenCalledExactlyOnceWith(card.id);
+        expect(document.activeElement).toBe(theCard().getByRole('heading', { name: 'Haskell' }));
+        expect(streams.map((stream) => stream.open)).toEqual([false, true]);
+        await say(running);
+        expect(streams.at(-1)?.open).toBe(true);
+        await say(failed);
+        expect(streams.some((stream) => stream.open)).toBe(false);
+        // Nothing moves the focus when the state changes by itself.
+        expect(document.activeElement).toBe(theCard().getByRole('heading', { name: 'Haskell' }));
+    });
+
+    it('says nothing of the example of another version, which is not the card’s', async () => {
+        const readKits = vi.fn(async () => tiles());
+        const { say, streams } = await opened(confirmed, { readKits });
+        await say({ ...running, version: card.hash });
+        readKits.mockImplementation(async () => tiles('b'.repeat(64)));
+        await say({ ...failed, version: 'b'.repeat(64) });
+        expect(checked()).toBe('');
+        expect(theCard().queryByText('wrong')).toBeNull();
+        expect(streams.some((stream) => stream.open)).toBe(false);
+    });
+
+    it('looks at the kit again where the check is refused', async () => {
+        const readKits = vi.fn(async () => tiles());
+        const { say } = await opened(confirmed, {
+            readKits,
+            runExample: vi.fn(() => Promise.reject(new ServerError(409, 'not confirmed', 'unconfirmed'))),
+        });
+        await say({ state: 'built' });
+        const asked = readKits.mock.calls.length;
+        await userEvent.click(theCard().getByRole('button', { name: 'Проверить' }));
+        expect(readKits).toHaveBeenCalledTimes(asked + 1);
+    });
+
+    it('wraps the way to the kit under the line that the example passed, in the narrow chat', async () => {
+        const { say } = await opened(confirmed);
+        await say({ state: 'built', example: { state: 'passed' } });
+        const line = theCard().getAllByRole('status')[0] as HTMLElement;
+        const link = theCard().getByRole('link', { name: 'Открыть набор' });
+        expect(link.getBoundingClientRect().top).toBeLessThan(line.getBoundingClientRect().bottom);
+        (cards()[0] as HTMLElement).style.width = '388px';
+        expect(link.getBoundingClientRect().top).toBeGreaterThan(line.getBoundingClientRect().bottom);
+        expect(link.getBoundingClientRect().left).toBe(line.getBoundingClientRect().left);
+    });
+});
+
 describe('ChatKit, what is on its way', () => {
     it('shows no build of another version of the kit, and looks at the kit again', async () => {
         const readKits = vi.fn(async () => tiles());
         const { say, streams } = await opened(confirmed, { readKits });
         await say({ ...building, version: card.hash });
-        expect(theCard().getByRole('status').textContent).toBe('Образ собирается');
+        expect(standing()).toBe('Образ собирается');
         const asked = readKits.mock.calls.length;
         readKits.mockImplementation(async () => tiles('b'.repeat(64)));
         await say({ ...building, version: 'b'.repeat(64) });
-        expect(theCard().getByRole('status').textContent).toBe('');
+        expect(standing()).toBe('');
         expect(theCard().getByRole('link', { name: 'Открыть набор' })).toBeVisible();
         expect(readKits).toHaveBeenCalledTimes(asked + 1);
         expect(streams.some((stream) => stream.open)).toBe(false);

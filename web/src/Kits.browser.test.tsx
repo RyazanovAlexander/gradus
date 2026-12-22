@@ -347,6 +347,48 @@ describe('Kits in the browser', () => {
         const choice = (name: RegExp) => screen.findByRole('button', { name });
         const returns = () => act(async () => void window.dispatchEvent(new Event('focus')));
 
+        it('says on the tile that the example of a kit did not pass, and only once nothing else is asked for', async () => {
+            const list = {
+                kits: [
+                    { ...ready, id: 'own-a', example: 'passed' as const },
+                    { ...ready, id: 'own-b', example: 'failed' as const },
+                    { ...ready, id: 'own-c', example: 'timeout' as const },
+                    { ...ready, id: 'own-d', example: 'no-start' as const },
+                    { ...ready, id: 'own-e' },
+                    { ...waits, id: 'own-f', example: 'failed' as const },
+                    { ...unread, id: 'own-g', example: 'failed' as const },
+                ],
+            };
+            const said = async (name: string) => {
+                render(
+                    <Frame screen={{ kind: 'kits' }}>
+                        <Kits readKits={async () => list} />
+                    </Frame>,
+                );
+                const tiles = within(await screen.findByRole('list', { name })).getAllByRole('link');
+                return tiles.map((tile) => tile.querySelector('.kits-tile-standing')?.textContent);
+            };
+            expect(await said('Наборы')).toEqual([
+                undefined,
+                'Пример не прошёл',
+                'Пример не прошёл',
+                'Контейнер не запустился',
+                undefined,
+                'Ждёт подтверждения',
+                'Не читается',
+            ]);
+            // In red, as a kit that cannot be read is.
+            const colour = (words: string) => getComputedStyle(screen.getAllByText(words)[0] as HTMLElement).color;
+            expect(colour('Пример не прошёл')).toBe(colour('Не читается'));
+            cleanup();
+            inEnglish();
+            expect((await said('Kits')).slice(1, 4)).toEqual([
+                'Its example failed',
+                'Its example failed',
+                'Its container did not start',
+            ]);
+        });
+
         it('marks them among the others, and says of each what the learner has to know', async () => {
             renderKits(async () => list);
             const [first, second, third, fourth] = await tiles();

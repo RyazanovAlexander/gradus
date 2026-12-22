@@ -4,7 +4,7 @@
   "boards": {
     "ChatKit.dc.html": {
       "expand": "fill",
-      "h": 8352,
+      "h": 11251,
       "is_interactive": true,
       "title": "Карточка набора в чате",
       "w": 1296,

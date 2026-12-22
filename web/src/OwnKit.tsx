@@ -2,7 +2,7 @@
 // it in draft/mockup/KitOwn.dc.html, and its README says in words for the states no board draws. A kit
 // that waits for the learner has its head and the card they confirm it by, and nothing the kit offers — no
 // example of a course, no description of its environment —: gradus tells nothing of it yet. Confirmed, it
-// is the page of a kit (Kit.tsx) with the build of its image, which is the learner's action here: its
+// is the page of a kit (Kit.tsx) with the build of its image, which is the learner's action here, and the check of its example: its
 // environment stands first when the page finds the image not built. A kit gradus cannot read has the
 // reason.
 //
@@ -26,12 +26,14 @@ import {
     KitNotFound,
     kitEnvironment,
     type OwnKitCard,
+    runExample,
     ServerError,
     type Started,
     type WatchEnvironment,
     watchEnvironment,
 } from './api';
 import { Output } from './Building';
+import { useEnvironment, useHeldFocus } from './environment';
 import { MarksFault } from './Faults';
 import { useLanguage, useText } from './i18n';
 import { BackIcon, OwnIcon, WaitsIcon } from './icons';
@@ -39,6 +41,7 @@ import { viewOf } from './ide';
 import { Built, Described, type EnvironmentAddress, Examples, type ReadEnvironment, type ReadKit, Runs } from './Kit';
 import { KitBuild } from './KitBuild';
 import { KitCard, KitPicture, Said, Warning } from './KitCard';
+import { KitCheck, passedOf, type RunExample } from './KitCheck';
 import { kitsBack } from './kitCategories';
 import { kitsPath, ownFolder } from './paths';
 import { useReturns } from './returns';
@@ -50,6 +53,7 @@ export type OwnKitServer = {
     readKit: ReadKit;
     readEnvironment: ReadEnvironment;
     build: (id: string) => Promise<Started>;
+    runExample: RunExample;
     watch: WatchEnvironment;
     environmentAddress: EnvironmentAddress;
 };
@@ -60,6 +64,7 @@ const gradus: OwnKitServer = {
     readKit: getKit,
     readEnvironment: getEnvironment,
     build: buildEnvironment,
+    runExample,
     watch: watchEnvironment,
     environmentAddress: kitEnvironment,
 };
@@ -74,9 +79,7 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
     const t = useText();
     const { language } = useLanguage();
     const [state, setState] = useState<State>({ kind: 'loading' });
-    // The state of the image, once the kit is confirmed; null while it is not known.
-    const [image, setImage] = useState<IDEState | null>(null);
-    // Grows each time the learner comes back, so that the state of the image is asked for anew too.
+    // Grows each time the learner comes back, so that the page of the kit is asked for anew too.
     const [visit, setVisit] = useState(0);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
@@ -164,15 +167,9 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
         };
     }, [ready, hash, id, server, visit]);
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: a visit, and other files, ask for the state anew
-    useEffect(() => {
-        if (!ready) {
-            setImage(null);
-            return;
-        }
-        // Broken for good, the kit is perhaps no longer confirmed: the page asks what it is.
-        return server.watch(id, (next) => (next === null ? void read() : setImage(next)));
-    }, [ready, hash, id, server, visit]);
+    // The state of the environment, once the kit is confirmed; null while it is not known. With its stream
+    // refused, the kit is perhaps no longer confirmed: the page asks what it is.
+    const { image, take, watchAgain } = useEnvironment({ id, hash }, ready, server.watch, () => void read());
 
     // The environment stands first on the page that finds the image not built, and stays there once it is:
     // the learner who follows the build is not left without it. The next page has it in its place.
@@ -206,7 +203,7 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
             const environment = await server.confirm(id, card.hash);
             // What was read before the confirmation says that the kit waits for it.
             last.current++;
-            setImage(environment);
+            take(environment);
             show({ kind: 'shown', confirmation: { id, standing: 'ready', card } });
             setLed((n) => n + 1);
         } catch (error) {
@@ -225,14 +222,17 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
 
     const card = confirmation?.card;
     const page = kit !== null && kit.hash === hash ? kit.kit : null;
-    const environment = image !== null && (
+    const environment = image !== null && card !== undefined && (
         <Environment
             key="environment"
-            id={id}
+            card={card}
             image={image}
             heading={lead}
             server={server}
-            onState={setImage}
+            onState={(next) => {
+                take(next);
+                watchAgain();
+            }}
             onRefused={() => void read()}
         >
             {page !== null && <Described kit={page} environmentAddress={server.environmentAddress} />}
@@ -357,10 +357,11 @@ function Head({
 /**
  * The environment of a kit the learner confirmed, on its page: the state of its image — building, failed,
  * not built, or Docker missing or refusing —, with the learner's action that builds it, builds it again or
- * asks Docker anew; and, once gradus gives it, the kit's description of it.
+ * asks Docker anew; built, how the example of the kit ended, with the action that checks it again; and, once
+ * gradus gives it, the kit's description of it.
  */
 function Environment({
-    id,
+    card,
     image,
     heading,
     server,
@@ -368,7 +369,7 @@ function Environment({
     onRefused,
     children,
 }: {
-    id: string;
+    card: OwnKitCard;
     image: IDEState;
     heading: RefObject<HTMLHeadingElement | null>;
     server: OwnKitServer;
@@ -378,8 +379,12 @@ function Environment({
 }) {
     const t = useText();
     const view = viewOf(image);
+    const passed = passedOf(image, card);
+    const ready = { passed: t.kitCheck.builtHerePassed, starts: t.kitCheck.builtHereStarts };
+    // An action takes itself away once it is pressed: the focus goes to the heading.
+    const focus = useHeldFocus(heading);
     return (
-        <section aria-label={t.kit.environmentLabel} className="kit-card">
+        <section aria-label={t.kit.environmentLabel} className="kit-card" {...focus}>
             <div className="kit-card-head">
                 <h2 ref={heading} tabIndex={-1} className="kit-card-title">
                     {t.kit.environment}
@@ -390,12 +395,16 @@ function Environment({
                             <span>{view === 'building' ? t.ownKit.building : t.ownKit.buildFailed}</span>
                         </span>
                     ) : (
-                        <Built image={image.state === 'built' ? 'built' : 'not-built'} />
+                        <Built
+                            image={image.state === 'built' ? 'built' : 'not-built'}
+                            said={passed === null ? undefined : ready[passed]}
+                        />
                     )}
                 </span>
             </div>
             <p>{t.ownKit.environmentLine}</p>
-            <KitBuild id={id} image={image} server={server} onState={onState} onRefused={onRefused} />
+            <KitBuild id={card.id} image={image} server={server} onState={onState} onRefused={onRefused} />
+            <KitCheck card={card} image={image} run={server.runExample} onState={onState} onRefused={onRefused} />
             {children}
         </section>
     );

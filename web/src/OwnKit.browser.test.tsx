@@ -79,23 +79,32 @@ const building: IDEState = {
     output: ['downloading'],
 };
 
+const running: IDEState = { state: 'built', example: { state: 'running' } };
+
 /** A server of the test's own: a kit that waits, unless the test says otherwise; `say` gives the page a state of the stream. */
 function serverOf(over: Partial<OwnKitServer> = {}) {
     let on: (state: IDEState | null) => void = () => {};
+    // Whether each stream of the environment asked for is open.
+    const streams: boolean[] = [];
     const server = {
         readConfirmation: vi.fn(async () => waiting),
         confirm: vi.fn(async () => building),
         readKit: vi.fn(async () => kit),
         readEnvironment: vi.fn(async (): Promise<IDEState> => ({ state: 'not-built' })),
         build: vi.fn(async () => ({ status: 202, state: building })),
+        runExample: vi.fn(async () => ({ status: 202, state: running })),
         watch: vi.fn((_: string, told: (state: IDEState | null) => void) => {
             on = told;
-            return () => {};
+            streams.push(true);
+            const mine = streams.length - 1;
+            return () => {
+                streams[mine] = false;
+            };
         }),
         environmentAddress: () => 'about:blank',
         ...over,
     };
-    return { server, say: (state: IDEState | null) => act(() => on(state)) };
+    return { server, streams, say: (state: IDEState | null) => act(() => on(state)) };
 }
 
 const open = (server: OwnKitServer, id = card.id) =>
@@ -107,6 +116,9 @@ const open = (server: OwnKitServer, id = card.id) =>
 
 const confirmed = () => screen.findByRole('button', { name: 'Подтвердить и собрать' });
 const environment = () => screen.findByRole('region', { name: 'Среда набора' });
+/** The state of the image in the chip, and what is said of the example of the kit. */
+const standing = (region: HTMLElement) => within(region).getAllByRole('status')[0]?.textContent;
+const checked = (region: HTMLElement) => within(region).getAllByRole('status')[1]?.textContent;
 const returns = () => act(async () => void window.dispatchEvent(new Event('focus')));
 
 /** The files of the card in order, each the text of its line. */
@@ -381,7 +393,7 @@ describe('OwnKitPage as the learner confirms the kit', () => {
         expect(follows()).toBeTruthy();
         expect(await within(region).findByText('Среда с GHC.')).toBeVisible();
         say({ state: 'built' });
-        expect(within(region).getByRole('status').textContent).toBe('Образ собран на этой машине');
+        expect(standing(region)).toBe('Образ собран на этой машине');
         expect(follows()).toBeTruthy();
         expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'Среда' }));
         expect(server.readConfirmation).toHaveBeenCalledTimes(1);
@@ -459,7 +471,56 @@ describe('OwnKitPage of a kit confirmed', () => {
         expect(screen.getByRole('link', { name: 'Начать курс' })).toBeVisible();
         expect(screen.getByRole('region', { name: 'Что запускает тьютор' })).toBeVisible();
         expect(screen.getByText('Пользовательский')).toBeVisible();
+        expect(within(region).getByRole('button').textContent).toBe('Проверить');
+    });
+
+    it('checks the kit by its example, over one stream, closed once it ended', async () => {
+        const { server, say, streams } = serverOf({ readConfirmation: vi.fn(async () => ready) });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say(building);
+        say(running);
+        const region = await environment();
+        expect(standing(region)).toBe('Образ собран на этой машине');
+        expect(checked(region)).toBe('gradus проверяет набор: выполняет его пример.');
+        expect(streams).toEqual([true]);
+        say({ state: 'built', example: { state: 'failed', code: 2, output: ['wrong'] } });
+        expect(streams).toEqual([false]);
+        expect(checked(region)).toBe('Пример набора не прошёл');
+        expect(within(region).getByText('wrong')).toBeVisible();
+        expect(within(region).getByText(/покажите эти строки тьютору в чате курса на этом наборе\.$/)).toBeVisible();
+        const again = within(region).getByRole('button', { name: 'Проверить снова' });
+        act(() => again.focus());
+        act(() => again.click());
+        await vi.waitFor(() => expect(checked(region)).toBe('gradus проверяет набор: выполняет его пример.'));
+        expect(server.runExample).toHaveBeenCalledExactlyOnceWith('own-haskell');
+        expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'Среда' }));
+        expect(streams).toEqual([false, true]);
+        say({ state: 'built', example: { state: 'passed' } });
+        expect(standing(region)).toBe('Образ собран на этой машине, пример набора прошёл');
         expect(within(region).queryByRole('button')).toBeNull();
+        expect(streams).toEqual([false, false]);
+    });
+
+    it('says of a kit of no command that its container starts', async () => {
+        const { server, say } = serverOf({
+            readConfirmation: vi.fn(async () => ({ ...ready, card: { ...card, commands: [], limitSeconds: 0 } })),
+        });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say({ state: 'built', example: { state: 'passed' } });
+        expect(standing(await environment())).toBe('Образ собран на этой машине, контейнер набора запускается');
+    });
+
+    it('shows nothing of the environment of another version, and asks what the kit is', async () => {
+        const { server, say } = serverOf({ readConfirmation: vi.fn(async () => ready) });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say({ ...running, version: card.hash });
+        await environment();
+        say({ ...running, version: 'b'.repeat(64) });
+        expect(screen.queryByRole('region', { name: 'Среда набора' })).toBeNull();
+        expect(server.readConfirmation).toHaveBeenCalledTimes(2);
     });
 
     it('builds the image again after a failure, once, and says what failed', async () => {
@@ -471,7 +532,7 @@ describe('OwnKitPage of a kit confirmed', () => {
         await screen.findByText('Набор для курсов по Haskell.');
         say({ state: 'failed', step: { n: 2, of: 4, name: '' }, output: ['curl: (22) 404'], exitCode: 1 });
         const region = await environment();
-        expect(within(region).getByRole('status').textContent).toBe('Образ не собрался');
+        expect(standing(region)).toBe('Образ не собрался');
         expect(within(region).getByText(/Сборка остановилась на шаге 2 из 4\. Последние строки/)).toBeVisible();
         expect(within(region).getByText('curl: (22) 404')).toBeVisible();
         const again = within(region).getByRole('button', { name: 'Собрать снова' });
@@ -489,12 +550,16 @@ describe('OwnKitPage of a kit confirmed', () => {
     });
 
     it('checks Docker again, and builds the image the learner asks for once it answers', async () => {
-        const { server, say } = serverOf({ readConfirmation: vi.fn(async () => ready) });
+        const { server, say, streams } = serverOf({ readConfirmation: vi.fn(async () => ready) });
         open(server);
         await screen.findByText('Набор для курсов по Haskell.');
         say({ state: 'no-access' });
         const region = await environment();
         expect(within(region).getByText('sudo usermod -aG docker $USER')).toBeVisible();
+        // Nothing is under way: the state is asked for anew when the learner comes back.
+        expect(streams).toEqual([false]);
+        await returns();
+        await vi.waitFor(() => expect(streams).toEqual([false, true]));
         say({ state: 'no-docker' });
         expect(within(region).getByText(/Набор подтверждён, но собрать его пока нельзя/)).toBeVisible();
         act(() => within(region).getByRole('button', { name: 'Проверить снова' }).click());

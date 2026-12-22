@@ -84,7 +84,7 @@ confirmed; the page and «Мои курсы» at the finish. «Наборы», a
 `Kits.dc.html` at 1440 × 900: the kits, a category of the filter pressed, the
 tooltip of «Наборы» and the panel open; and with kits of the learner's own,
 against `KitsOwn.dc.html` at 1440 × 1360: the three of
-`tools/screens/ownkit.mjs`, one confirmed, one that waits and one that cannot be
+`tools/screens/ownkit.mjs`, one confirmed whose example did not pass, one that waits and one that cannot be
 read, among the others, and alone, by their button of the filter. The page of the kit «Go», against `Kit.dc.html` at 1440 × 1240:
 the image built, the page and the panel open; and not built, its gradus
 started again with its Docker in that state, the board's chip drawn in the
@@ -93,10 +93,12 @@ against `KitOwn.dc.html` at 1440 × 1840: the kit of `tools/screens/ownkit.mjs`,
 confirmed and then changed in its folder, the card, and a file of it opened.
 The card of a kit the tutor wrote, alone, cut out of its chat, against
 `ChatKit.dc.html`, at 772 px in the chat of a course — waiting, its files opened,
-out of date, replaced by a later one; confirmed, its image built, building, with the
-output shown and not, failed, and with no Docker, its gradus started again with its
-Docker in that state —, and at 388 px in the chat of the lesson: a new version of a
-kit confirmed before, and that one confirmed there, its build failing.
+out of date, replaced by a later one; confirmed, its image building, with the
+output shown and not, failed, and with no Docker, and built, with its example passed,
+running, failed, with no container, not run and not to be run, its gradus started again
+with its Docker in that state —, and at 388 px in the chat of the lesson: a new version of
+a kit confirmed before, and that one confirmed there, its build failing, its example
+passed and failed.
 «Настройки», against `Settings.dc.html`
 at 1440 × 900: the page, the tooltip of «Настройки» and the panel open, its
 gradus given Claude Code on the page first. Each screen is drawn by a gradus of its own, in
