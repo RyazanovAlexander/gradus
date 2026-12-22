@@ -74,6 +74,9 @@ type Written struct {
 // done.
 var ErrTooMuch = errors.New("the draft would be past the bounds of a kit's folder")
 
+// ErrCut is a change of a draft that could not be written to its end: some of its files may be changed.
+var ErrCut = errors.New("the draft could not be written whole, and some of its files may be changed")
+
 // ID is the id inside gradus of the kit of the learner's own that the tutor names, with own- or without,
 // and whether the name may be that of one. A kit of the binary has no draft: its id alone names none.
 func (d *Drafts) ID(name string) (string, bool) {
@@ -192,7 +195,8 @@ func (d *Drafts) Same(draft Own) (id string, paths []string) {
 // the kit of the learner's own with the id; or, where there is none, empty. One with no file left is not
 // there. A file the contract has no place for, an edit whose piece is not there once, and the like are
 // refused each by itself; a change past the bounds, a kit to begin from that is not there or not
-// confirmed as it is, and a draft that cannot be read are refused whole, with nothing written.
+// confirmed as it is, and a draft that cannot be read are refused whole, with nothing written; a write
+// of a draft that was there that failed on the way is ErrCut.
 func (d *Drafts) Write(id string, change Change) (Written, error) {
 	name, ok := ownName(id)
 	if !ok {
@@ -224,7 +228,9 @@ func (d *Drafts) Write(id string, change Change) (Written, error) {
 		return Written{}, err
 	}
 	if len(before)+len(after) > 0 {
-		if err := d.put(name, before, after); err != nil {
+		if err := d.put(name, before, after); err != nil && begun {
+			return Written{}, fmt.Errorf("%w: %w", ErrCut, err)
+		} else if err != nil {
 			return Written{}, fmt.Errorf("the draft could not be written: %w", err)
 		}
 	}

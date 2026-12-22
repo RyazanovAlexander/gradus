@@ -9953,7 +9953,8 @@ real model through Claude Code 2.1.354.
   refused, with nothing written: which of the files to leave out is not
   gradus's to choose. What is written is read back by the very reading of an own
   kit. A draft is changed in memory first, then on the disk, file by file, each
-  whole; one that begins takes its place whole or not at all, so that a copy cut
+  whole, and a write that fails on the way says that some of them may be changed;
+  one that begins takes its place whole or not at all, so that a copy cut
   short is not taken for a draft. With every file removed it is gone, and begins
   again, from another kit if the tutor asks.
 - **Of an own kit not confirmed as it is now the tools say only that it is so**,

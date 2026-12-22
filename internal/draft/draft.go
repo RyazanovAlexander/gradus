@@ -455,6 +455,9 @@ func write(drafts *kits.Drafts, in writeInput) (string, bool) {
 		change.Edits = append(change.Edits, kits.Edit(edit))
 	}
 	done, err := drafts.Write(id, change)
+	if errors.Is(err, kits.ErrCut) {
+		return fmt.Sprintf("Of %s, %s. read_kit says what the draft holds now.", id, clip(err.Error())), true
+	}
 	if err != nil {
 		return "Nothing is written: " + clip(err.Error()) + ".", true
 	}

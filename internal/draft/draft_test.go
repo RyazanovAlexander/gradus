@@ -293,6 +293,25 @@ func TestWriteKitSaysWhatIsDoneAndEveryFault(t *testing.T) {
 	}
 }
 
+// A write that fails on the way has changed some of the files, and the tutor is told so, not that nothing
+// is written.
+func TestAWriteCutShortIsSaid(t *testing.T) {
+	b := newBench(t)
+	b.call(WriteName, in{"kit": "own-x", "files": files("image/dir/x", "x", "prompt.md", "x")})
+	// A folder the draft no longer needs stays for a file gradus passes over, and no file takes its name.
+	if err := os.WriteFile(filepath.Join(b.course, "kits", "x", "image", "dir", ".DS_Store"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text, failed := b.call(WriteName, in{"kit": "own-x", "remove": []string{"image/dir/x"}, "files": files("image/dir", "x")})
+	if !failed || !strings.HasPrefix(text, "Of own-x, the draft could not be written whole, and some of its files may be changed: ") {
+		t.Errorf("a write cut short gave %q, %v", text, failed)
+	}
+	holds(t, text, "read_kit says what the draft holds now.")
+	text, _ = b.call(ReadName, in{"kit": "own-x"})
+	holds(t, text, "the draft of this course: 1 files")
+	holdsNone(t, text, "image/dir/x")
+}
+
 // A result keeps its bound whatever the change: two hundred files of long paths, each refused or not.
 func TestTheResultsKeepTheirBound(t *testing.T) {
 	b := newBench(t)
