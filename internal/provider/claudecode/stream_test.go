@@ -438,7 +438,8 @@ func TestTheFlagsLockTheEngine(t *testing.T) {
 	got := New(Config{MaxTurns: 3}).args("/tmp/gradus-engine-1/system-prompt.md", "", nil)
 	want := []string{
 		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-		"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+		"--tools", "", "--strict-mcp-config", "--setting-sources", "",
+		"--settings", `{"crossSessionInbound":"refuse"}`, "--disable-slash-commands",
 		"--system-prompt-file", "/tmp/gradus-engine-1/system-prompt.md", "--no-session-persistence",
 		"--max-turns", "3", "--permission-prompts", "none",
 	}
@@ -452,7 +453,8 @@ func TestTheFlagsAskForTheModelTheLearnerChose(t *testing.T) {
 	want := []string{
 		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--tools", "", "--strict-mcp-config", "--model", "sonnet",
-		"--setting-sources", "", "--disable-slash-commands",
+		"--setting-sources", "",
+		"--settings", `{"crossSessionInbound":"refuse"}`, "--disable-slash-commands",
 		"--system-prompt-file", "/tmp/e/system-prompt.md", "--no-session-persistence",
 		"--max-turns", "3", "--permission-prompts", "none",
 	}
@@ -467,7 +469,8 @@ func TestTheFlagsGiveGradussServerAndAllowItsTools(t *testing.T) {
 		"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--tools", "", "--strict-mcp-config",
 		"--mcp-config", "/tmp/e/mcp.json", "--allowedTools", "mcp__gradus__ask_text,mcp__gradus__draft_goal",
-		"--setting-sources", "", "--disable-slash-commands",
+		"--setting-sources", "",
+		"--settings", `{"crossSessionInbound":"refuse"}`, "--disable-slash-commands",
 		"--system-prompt-file", "/tmp/e/system-prompt.md", "--no-session-persistence",
 		"--max-turns", "8", "--permission-prompts", "none",
 	}

@@ -1729,8 +1729,8 @@ quoted, the candidates and the probe this entry rests on.
 - **An engine is locked to gradus's tools.** Claude Code is started as in the
   survey's probe: `--tools ""`, `--strict-mcp-config` with gradus's server
   alone, `--allowedTools` naming gradus's tools, `--setting-sources ""`,
-  `--disable-slash-commands`, `--system-prompt`, `--no-session-persistence`,
-  a limit of turns, no prompts for permission. It runs in an empty directory
+  `--settings` with gradus's own alone, `--disable-slash-commands`,
+  `--system-prompt`, `--no-session-persistence`, a limit of turns, no prompts for permission. It runs in an empty directory
   of gradus's own. Its `init` event is checked before the model's answer is
   taken: any tool or MCP server that is not gradus's stops the call, and so
   does any plugin but the built-in ones the check was written against, named
@@ -1884,6 +1884,20 @@ was built:**
   list` shows it enabled, with them it is not listed and `init` does not
   name it, so a call that shows it is one whose switches did not hold. The
   least version stays 2.1.331.
+- **No other session speaks to the model of a call**, added on 2026-12-22.
+  Claude Code opens a socket for each of its processes, a `claude -p` too, by
+  which the other sessions of the same user of the machine send it messages,
+  and gives them to its model between the calls of tools
+  ([Cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging)).
+  gradus passes `--settings '{"crossSessionInbound":"refuse"}'`, which drops
+  them; a `refuse` of the learner's own settings is not read, since
+  `--setting-sources ""` leaves them out. Probed on 2.1.354 with a second
+  session that sent a line to a call of gradus waiting for a tool: without
+  the setting the model quoted the line and its sender, with it the model said
+  nothing had come, and the `init` event was the same. 2.1.331 has the
+  socket too and answers with the setting. The sender is not told of the
+  refusal. The socket's file, in `/tmp/cc-socks/`, is left after a call: it
+  is Claude Code's own, and gradus does not clean it.
 
 **Decided since by the owner, on 2026-12-08, when the first adapter of an
 API was built:**
