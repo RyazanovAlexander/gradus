@@ -328,10 +328,17 @@ func TestACallOfAToolOrAResultThatIsNotWrittenFailsTheCall(t *testing.T) {
 			events := []provider.Event{use, result, use, result}
 			tu := New(t.Context(), store, moving{path: path, events: events, away: c.away}, kittest.Kits(t))
 			tu.logf = (&logs{}).printf
+			// Watched before the call: while the call has its journal away, the course is not there.
+			w, err := tu.Watch(created.ID, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Close()
 			if _, err := tu.Send(created.ID, "Go"); err != nil {
 				t.Fatal(err)
 			}
-			end := waitEnded(t, tu, created.ID, 3)
+			written := untilEnded(t, w, 3)
+			end := ended(t, written[len(written)-1].(Entry))
 			if end.Outcome != OutcomeFailed || !strings.Contains(end.Detail, c.says) {
 				t.Errorf("the call ended %+v", end)
 			}
