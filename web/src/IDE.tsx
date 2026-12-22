@@ -10,14 +10,53 @@
 // a build ends. Checking Docker again is a start too: with the image built it starts the container,
 // and otherwise the server answers with the image's state. The image is built only by the learner's
 // action here; a container that fell is started again only by theirs.
+//
+// A kit gradus may not use now — of the learner's own, not confirmed or not to be read, or gone
+// (DECISIONS.md, entry 45) — has a card too, which says so and leads to the kit. Over an IDE that runs
+// from the version confirmed earlier it is a strip, and the frame under it is not loaded again as the
+// strip comes and goes: the learner's edits are in it.
+//
+// A failure of a kit of the learner's own — its build, or its container, which did not start when gradus
+// checked the kit either — has the learner's actions of the kit's card in the chat (KitFailure.tsx).
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import './theme.css';
 import './ide.css';
-import { buildEnvironment as buildOnServer, type IDEState, type Started, startIDE as startOnServer } from './api';
+import {
+    buildEnvironment as buildOnServer,
+    type IDEState,
+    type KitWhy,
+    putBackKit,
+    type Started,
+    startIDE as startOnServer,
+} from './api';
+import { Output, Progress } from './Building';
+import { useAction, useHeldFocus } from './environment';
 import { useText } from './i18n';
-import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon } from './icons';
-import { comesAlone, crashedOf, doneOf, elapsedOf, factsOf, failedOf, stepOf, tailOf, viewOf } from './ide';
+import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon, WaitsIcon } from './icons';
+import { comesAlone, crashedOf, factsOf, failedOf, kitSaid, tailOf, viewOf } from './ide';
+import { Said, warned } from './KitCard';
+import {
+    BuildFailed,
+    exampleFailureOf,
+    type Failure,
+    GiveButton,
+    giveFailedOf,
+    type PutBackKit,
+    type Telling,
+} from './KitFailure';
+import { ownFolder } from './paths';
+
+// What the frame of the kit's web interface may do (DECISIONS.md, entry 45), whose origin is not
+// gradus's: allow-same-origin leaves it that origin of its own, where code-server keeps its state
+// and its service worker. It may open a link in a tab of its own and save a file, and may neither
+// take the tab from gradus nor open a dialog over it.
+const SANDBOX =
+    'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
+
+// What a browser gives a frame of another origin only by the page's leave: the clipboard, which the
+// terminal's paste reads, and the layout of the learner's keyboard, by which code-server reads its keys.
+const ALLOWED = 'clipboard-read; clipboard-write; keyboard-map';
 
 /** Starts the IDE of the course with the id; by default on gradus's server. */
 export type StartIDE = (id: string) => Promise<Started>;
@@ -31,7 +70,8 @@ const Waiting = createContext<string | null>(null);
 /**
  * The IDE of the lesson, or the card of its state; waiting is the path of the lesson's files the
  * learner asked to show while the IDE did not run (DECISIONS.md, entry 35, the paths of the lesson's
- * files), which each card says will open.
+ * files), which each card says will open. `telling` is the tutor a failure of the course's kit is given to, null
+ * where there is none, and `refused` is told that the kit, or the failure, is another by now than the card shows.
  */
 export function IDE({
     waiting = null,
@@ -41,6 +81,9 @@ export function IDE({
     state: IDEState | null;
     start?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    telling?: Telling | null;
+    refused?: () => void;
     waiting?: string | null;
 }) {
     return (
@@ -55,11 +98,17 @@ function Area({
     state,
     start = startOnServer,
     build = buildOnServer,
+    putBack = putBackKit,
+    telling = null,
+    refused = () => {},
 }: {
     id: string;
     state: IDEState | null;
     start?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    telling?: Telling | null;
+    refused?: () => void;
 }) {
     const t = useText();
     // The state shown: the stream's, or an answer's that came after it.
@@ -105,7 +154,9 @@ function Area({
     const startContainer = press(() => start(id), t.ide.startFailed);
     // The image of the course's kit, which its state names (DECISIONS.md, entry 41).
     // An answer the card shows by itself is the image's alone, with no kit: the stream's names it.
-    const buildImage = press(() => build(shown?.kit ?? state?.kit ?? ''), t.ide.buildFailed);
+    const kit = shown?.kit ?? state?.kit ?? '';
+    const own = ownFolder(kit) !== null;
+    const buildImage = press(() => build(kit), t.ide.buildFailed);
 
     // Once each time the image is built — the screen came with it so, or a build ended —, whatever
     // the learner pressed meanwhile.
@@ -127,7 +178,18 @@ function Area({
     if (view === 'running' && shown.address) {
         return (
             <section aria-label={t.ide.label} className="ide ide-running">
-                <iframe key={shown.address} className="ide-frame" title={t.ide.label} src={shown.address} />
+                {/* There with nothing to say too: a reader of the screen says what comes into it. */}
+                <div role="status" className="ide-strip-place">
+                    {shown.why !== undefined && <Strip why={shown.why} kit={shown.kit ?? ''} />}
+                </div>
+                <iframe
+                    key={shown.address}
+                    className="ide-frame"
+                    title={t.ide.label}
+                    src={shown.address}
+                    sandbox={SANDBOX}
+                    allow={ALLOWED}
+                />
             </section>
         );
     }
@@ -142,6 +204,19 @@ function Area({
         </button>
     );
     switch (view) {
+        case 'kit': {
+            const why = shown.why ?? 'unconfirmed';
+            const { title, text, name, action, href } = kitSaid(why, shown.kit ?? '', t.ide);
+            return (
+                <Card icon={<EnvironmentWarningIcon />} title={title} fault={why !== 'unconfirmed'}>
+                    <p className="ide-text">
+                        <Said text={text} name={name} />
+                    </p>
+                    <KitLink className="ide-action" href={href} words={action} />
+                    <p className="ide-note">{t.ide.codeSafe}</p>
+                </Card>
+            );
+        }
         case 'no-docker':
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={t.ide.noDocker}>
@@ -167,7 +242,8 @@ function Area({
                     <p className="ide-note">{t.ide.chatWorks}</p>
                 </Card>
             );
-        case 'not-built':
+        case 'not-built': {
+            const hosts = shown.hosts ?? state?.hosts;
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.notBuilt}>
                     <p className="ide-text">
@@ -189,23 +265,29 @@ function Area({
                             </Fragment>
                         ))}
                     </dl>
-                    <div className="ide-hosts">
-                        <div className="ide-hosts-title">{t.ide.hosts}</div>
-                        <dl className="ide-hosts-list">
-                            {(shown.hosts ?? []).map(({ what, hosts }) => (
-                                <Fragment key={what}>
-                                    <dt>{what}</dt>
-                                    <dd>{hosts.join(', ')}</dd>
-                                </Fragment>
-                            ))}
-                        </dl>
-                    </div>
-                    <p className="ide-note">{t.ide.hostsNote}</p>
+                    {hosts !== undefined && hosts.length > 0 && (
+                        <div className="ide-hosts">
+                            <div className="ide-hosts-title">{t.ide.hosts}</div>
+                            <dl className="ide-hosts-list">
+                                {hosts.map(({ what, hosts }, i) => (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: the lines are in kit.yaml's order, and two may share their words
+                                    <Fragment key={i}>
+                                        <dt>{what}</dt>
+                                        <dd>{hosts.join(', ')}</dd>
+                                    </Fragment>
+                                ))}
+                            </dl>
+                        </div>
+                    )}
+                    {/* The exact versions and the checks of sums are of the kits of the binary: gradus checks none
+                        of it in a kit of the learner's own, and says what its confirmation says (entry 45). */}
+                    <p className="ide-note">{own ? `${t.ownKit.warn} ${warned(hosts ?? null, t)}` : t.ide.hostsNote}</p>
                     {action(t.ide.build, () => void buildImage())}
                     {failed}
                     <p className="ide-note">{t.ide.buildingNote}</p>
                 </Card>
             );
+        }
         case 'building':
             return (
                 <Card icon={<EnvironmentImageIcon />} title={t.ide.building}>
@@ -215,6 +297,27 @@ function Area({
                 </Card>
             );
         case 'failed': {
+            if (own) {
+                return (
+                    <Card icon={<EnvironmentWarningIcon />} title={t.ide.failed} fault>
+                        <BuildFailed
+                            kit={kit}
+                            image={shown}
+                            telling={telling}
+                            server={{ build, putBack }}
+                            onState={(next) => {
+                                if (comesAlone(next)) {
+                                    setShown(next);
+                                }
+                            }}
+                            // The course's stream gives the state of the version that is back.
+                            onReturned={() => {}}
+                            onRefused={refused}
+                        />
+                        <p className="ide-note">{t.ide.chatWorks}</p>
+                    </Card>
+                );
+            }
             const { said, lines } = failedOf(shown, t.ide);
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={t.ide.failed} fault>
@@ -229,8 +332,28 @@ function Area({
         }
         case 'crashed': {
             const { said, error } = crashedOf(shown, t.ide);
+            const title = codeServer ? t.ide.fallen : t.ide.fallenOther;
+            // The container did not start, and did not when gradus checked the kit either: the kit is at fault.
+            // One that ran and fell later may have fallen by what the learner ran there.
+            const never = own && shown.ran !== true && shown.example?.state === 'no-start';
+            const example = never ? exampleFailureOf(kit, shown) : null;
+            if (
+                example !== null &&
+                telling !== null &&
+                (shown.example?.output !== undefined || telling.given(example))
+            ) {
+                return (
+                    <Card icon={<EnvironmentWarningIcon />} title={title} fault>
+                        <p className="ide-text">{said}</p>
+                        <Output lines={[...(shown.error ? [shown.error] : []), ...tailOf(shown.output)]} label={null} />
+                        <NeverStarted failure={example} telling={telling} restart={startContainer} refused={refused} />
+                        {failed}
+                        <p className="ide-note">{t.ide.chatWorks}</p>
+                    </Card>
+                );
+            }
             return (
-                <Card icon={<EnvironmentWarningIcon />} title={codeServer ? t.ide.fallen : t.ide.fallenOther} fault>
+                <Card icon={<EnvironmentWarningIcon />} title={title} fault>
                     <p className="ide-text">{said}</p>
                     {error !== null && <Output lines={[error]} label={null} />}
                     <p className="ide-text">{codeServer ? t.ide.fallenText : t.ide.fallenOtherText}</p>
@@ -254,7 +377,94 @@ function Area({
     }
 }
 
-/** A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what it says. */
+/**
+ * What is said of a container of the course that never starts, by the check of its kit, and the learner's
+ * actions: to give the tutor the failure of that check, unless it has it, and to start the container again.
+ */
+function NeverStarted({
+    failure,
+    telling,
+    restart,
+    refused,
+}: {
+    failure: Failure;
+    telling: Telling;
+    restart: () => Promise<void>;
+    refused: () => void;
+}) {
+    const t = useText();
+    const given = telling.given(failure);
+    const { press, busy, failure: failed } = useAction(`${failure.at} ${given} ${telling.settled}`, () => {}, refused);
+    const again = press(async () => {
+        await restart();
+        return null;
+    }, t.ide.startFailed);
+    return (
+        <>
+            <p className="ide-text">
+                {`${t.kitFailure.crashed} ${given ? t.kitFailure.given : t.kitFailure.crashedNote}`}
+            </p>
+            <div className="kit-actions">
+                {!given && (
+                    <GiveButton
+                        filled
+                        muted={busy || telling.closed}
+                        onClick={press(async () => {
+                            await telling.give(failure);
+                            return null;
+                        }, giveFailedOf(t))}
+                    />
+                )}
+                <button
+                    type="button"
+                    className="chat-card-button"
+                    aria-disabled={busy}
+                    onClick={busy ? undefined : () => void again()}
+                >
+                    {t.ide.restart}
+                </button>
+            </div>
+            {failed !== null && (
+                <p role="alert" className="ide-failure">
+                    {failed}
+                </p>
+            )}
+        </>
+    );
+}
+
+/**
+ * The way to the course's kit, or to the kits, in a tab of its own: the lesson keeps its IDE, with the
+ * edits in it, and what is typed in its chat, and asks for the kit anew once the learner is back.
+ */
+function KitLink({ className, href, words }: { className: string; href: string; words: string }) {
+    const t = useText();
+    return (
+        <a className={className} href={href} target="_blank" rel="noopener" title={t.ide.newTab}>
+            {words}
+        </a>
+    );
+}
+
+/** Over an IDE that runs: that gradus may not use the course's kit now, and the way to it. */
+function Strip({ why, kit }: { why: KitWhy; kit: string }) {
+    const t = useText();
+    const { title, action, href } = kitSaid(why, kit, t.ide);
+    return (
+        <div className={why === 'unconfirmed' ? 'ide-strip' : 'ide-strip ide-strip-fault'}>
+            <WaitsIcon />
+            <div className="ide-strip-words">
+                <span className="ide-strip-text">{`${title}. ${t.ide.livesOn}`}</span>
+                <KitLink className="ide-strip-link" href={href} words={action} />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * A card of a state in the IDE's place: its mark, the name of the course's environment over its heading, and what
+ * it says. An action that takes itself away leaves the focus at the heading.
+ */
 function Card({
     icon,
     title,
@@ -267,14 +477,18 @@ function Card({
     children: ReactNode;
 }) {
     const t = useText();
+    const heading = useRef<HTMLHeadingElement>(null);
+    const focus = useHeldFocus(heading);
     return (
-        <section aria-label={t.ide.label} className="ide">
+        <section aria-label={t.ide.label} className="ide" {...focus}>
             <div className={fault ? 'ide-card ide-card-fault' : 'ide-card'}>
                 <div className="ide-head">
                     {icon}
                     <div className="ide-names">
                         <div className="ide-label">{t.ide.environment}</div>
-                        <h2 className="ide-title">{title}</h2>
+                        <h2 ref={heading} tabIndex={-1} className="ide-title">
+                            {title}
+                        </h2>
                     </div>
                 </div>
                 {children}
@@ -295,68 +509,5 @@ function WaitingLine() {
         <p className="ide-note ide-waiting">
             {t.ide.opens} <code className="ide-word">{waiting.slice(waiting.lastIndexOf('/') + 1)}</code>
         </p>
-    );
-}
-
-/** The step a build is at, how long it has run, and a bar of the steps it has done. */
-function Progress({ state }: { state: IDEState }) {
-    const t = useText();
-    const now = useNow();
-    const done = doneOf(state.step);
-    const began = state.startedAt === undefined ? Number.NaN : Date.parse(state.startedAt);
-    return (
-        <div className="ide-progress">
-            <div className="ide-step">
-                <span className="ide-step-name">{state.step ? stepOf(state.step, t.ide) : t.ide.began}</span>
-                {!Number.isNaN(began) && <span className="ide-elapsed">{elapsedOf(now - began)}</span>}
-            </div>
-            <div
-                role="progressbar"
-                aria-label={t.ide.progress}
-                aria-valuemin={0}
-                aria-valuemax={done?.of ?? 1}
-                aria-valuenow={done?.done ?? 0}
-                className="ide-bar"
-            >
-                <div className="ide-bar-done" style={{ width: done ? `${(done.done / done.of) * 100}%` : '0%' }} />
-            </div>
-        </div>
-    );
-}
-
-/** The time now, a second at a time. */
-function useNow(): number {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        const tick = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(tick);
-    }, []);
-    return now;
-}
-
-/** Lines of a build's output, or what failed, in monospace, wrapped; under a label, unless it is null. */
-function Output({ lines, label }: { lines: string[]; label?: string | null }) {
-    const t = useText();
-    if (lines.length === 0) {
-        return null;
-    }
-    const box = (
-        <div className="ide-output">
-            {lines.map((line, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the lines are drawn anew, in their order, each time
-                <div key={i} className="ide-output-line">
-                    {line}
-                </div>
-            ))}
-        </div>
-    );
-    if (label === null) {
-        return box;
-    }
-    return (
-        <div className="ide-output-block">
-            <div className="ide-output-label">{label ?? t.ide.output}</div>
-            {box}
-        </div>
     );
 }

@@ -12,6 +12,7 @@ import {
     lessonPagePath,
     lessonPath,
     openingPath,
+    ownFolder,
     pagePath,
     requestAsked,
     screenOf,
@@ -35,6 +36,14 @@ describe('paths', () => {
         expect(screenOf('/courses/x/lesson')).toEqual({ kind: 'lesson', id: 'x' });
     });
 
+    it('tells the folder of a kit of the learner from its id, and none of a kit of the binary', () => {
+        expect(ownFolder('own-haskell')).toBe('haskell');
+        expect(ownFolder('own-Мой набор')).toBe('Мой набор');
+        expect(ownFolder('own-own-x')).toBe('own-x');
+        expect(ownFolder('go')).toBeNull();
+        expect(screenOf('/kits/own-%D0%9C')).toEqual({ kind: 'kit', id: 'own-М' });
+    });
+
     it('gives the start screen with a request in its address, which it reads back whole', () => {
         const request = 'Хочу выучить Go & C++: с нуля?';
         expect(startPath(request)).toMatch(/^\/\?request=[^&#]+$/);
@@ -44,14 +53,17 @@ describe('paths', () => {
         const origin = 'http://127.0.0.1:8158';
         expect(cameFromKit(`${origin}/kits/go`, origin)).toBe(true);
         expect(cameFromKit(`${origin}/kits/system-design?x=1`, origin)).toBe(true);
+        // The page of the kits brings the beginning of a request for a new one, whatever it shows.
+        expect(cameFromKit(`${origin}/kits`, origin)).toBe(true);
+        expect(cameFromKit(`${origin}/kits?own`, origin)).toBe(true);
         for (const referrer of [
             '',
             'x',
-            `${origin}/kits`,
             `${origin}/courses/go`,
             `${origin}/kits/go/environment`,
             'http://127.0.0.1:9999/kits/go',
             'https://example.com/kits/go',
+            'https://example.com/kits',
         ]) {
             expect(cameFromKit(referrer, origin), referrer).toBe(false);
         }

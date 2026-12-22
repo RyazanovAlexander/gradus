@@ -116,3 +116,16 @@ func TestListString(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestTheLimitIsSaidInWholeSecondsRoundedUp(t *testing.T) {
+	for d, want := range map[time.Duration]int{
+		2 * time.Minute:         120,
+		1500 * time.Millisecond: 2,
+		500 * time.Millisecond:  1,
+		0:                       0,
+	} {
+		if got := (List{Limit: d}).LimitSeconds(); got != want {
+			t.Errorf("%v is %d seconds, want %d", d, got, want)
+		}
+	}
+}

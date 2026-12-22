@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { readKits } from '../../mockup/serve.mjs';
+import { DRAFT } from '../ownkit.mjs';
 import {
     BUILD_FAILED,
     BUILD_STEPS,
@@ -26,7 +27,16 @@ import {
     fakeDocker,
     GO_VERSION,
     KIT,
+    KIT_CARD,
+    KIT_CONFIRMED,
+    KIT_DELETION,
+    KIT_FAILED,
+    KIT_FALLEN,
+    KIT_LIVES,
+    KIT_NARROW,
     KIT_NOT_BUILT,
+    KIT_OWN,
+    KIT_WAITS,
     KITS,
     LESSON,
     launch,
@@ -59,9 +69,16 @@ import {
     DRAWN_KIT,
     FINISH_ASK,
     FINISH_WORDS,
+    GOAL,
+    inItsKit,
+    KIT_AGAIN,
+    KIT_ASK,
+    KIT_LOOKS,
+    KIT_TAKEN,
     LEAKS,
     MODEL,
     NOT_READY,
+    onKit,
     PROVEN,
     pieces,
     runID,
@@ -187,6 +204,18 @@ test('offline aborts a request to another origin, another port of 127.0.0.1 too'
     assert.equal(await fetched(new URL('canvas.json', mockup.url).href), 200);
     assert.equal(await fetched(new URL('canvas.json', other.url).href), 'aborted');
     assert.equal(await fetched('https://fonts.googleapis.com/css2?family=Inter'), 'aborted');
+    // The IDE of a course is of an origin of its own, on gradus's port.
+    const reached = (url) =>
+        shot.evaluate(async (address) => {
+            try {
+                return (await fetch(address, { mode: 'no-cors' })).type;
+            } catch {
+                return 'aborted';
+            }
+        }, url);
+    const { port } = new URL(mockup.url);
+    assert.equal(await reached(`http://course.localhost:${port}/canvas.json`), 'opaque');
+    assert.equal(await reached(`http://course.localhost:${new URL(other.url).port}/canvas.json`), 'aborted');
 });
 
 // The board of the kits draws a tile for each kit the mockup's runtime gives it (DECISIONS.md, entry
@@ -209,7 +238,8 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
     await offline(board, mockup.url);
     await board.goto(new URL(KITS.mockup, mockup.url).href);
     await KITS.ready(board);
-    const tiles = await board.locator('main a').evaluateAll((links) =>
+    // A tile is a link with the picture of its kit: the action that creates a kit is a link too.
+    const tiles = await board.locator('main a:has(img)').evaluateAll((links) =>
         links.map((link) => ({
             href: link.getAttribute('href'),
             // No name of its own: the picture writes it, and its text is the name.
@@ -360,6 +390,44 @@ test('the docker of the comparison answers in each of its modes as such a Docker
     await fake.mode('crashed');
     assert.equal(await run(['wait', 'x']), '137\n');
     assert.match(await run(inspect), /^sha256:/);
+    // One that ends at once with 127, its words in its log, and nothing answers in it.
+    await fake.says('broken', ['not found']);
+    await fake.mode('broken');
+    assert.equal(await run(['wait', 'x']), '127\n');
+    assert.equal(await run(['logs', '--tail', '50', 'x']), 'not found\n');
+    assert.equal(await run(relay, 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    // An image kept is there where no other is.
+    await fake.keeps();
+    await fake.mode('failed');
+    assert.match(await run(inspect), /^sha256:/);
+    await fails([...inspect.slice(0, -1), 'gradus-course:1000-1000-1'], /No such image: gradus-course:1000-1000-1/);
+});
+
+test('the docker of the comparison ends the example of a kit as it is told, and no command of a course', async (t) => {
+    const fake = await fakeDocker();
+    t.after(() => fake.close());
+    const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
+    const example = 'gradus-course-1000-kit-example-own-haskell-0123abcd';
+    const command = (name) =>
+        run(['exec', name, 'timeout', '-s', 'KILL', '120s', 'sh', '-c', 'x', 'sh', 'cabal', 'test']);
+    const lines = ['Error: [Cabal-7125]', "it's \\n $HOME"];
+    assert.equal(await command(example), '');
+    await fake.example('fails', lines);
+    await assert.rejects(command(example), { code: 1, stdout: `${lines.join('\n')}\n` });
+    assert.equal(await command('gradus-course-1000-x'), '');
+    // What gradus asks the container before the command is answered as ever.
+    assert.equal(await run(['exec', example, 'sh', '-c', 'command -v timeout >/dev/null 2>&1']), '');
+    await fake.example('refused', lines);
+    await assert.rejects(command(example), { code: 1, stderr: `${lines.join('\n')}\n` });
+    await fake.example('no-start', lines);
+    assert.equal(await run(['wait', example]), '127\n');
+    assert.equal(await run(['logs', '--tail', '50', example]), `${lines.join('\n')}\n`);
+    assert.equal(await run(['exec', '--interactive', example, 'relay'], 'GET /healthz HTTP/1.1\r\n\r\n'), '');
+    await fake.example('runs');
+    const child = execFile(path.join(fake.bin, 'docker'), ['exec', example, 'timeout', '-s', 'KILL', '120s', 'cabal']);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(child.exitCode, null);
+    child.kill();
 });
 
 test('the board of the lesson gives its workbench, and the boards of the build their output, in steps of gradus’s', async () => {
@@ -472,6 +540,10 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(BUILDING.departures).length, 2);
     assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
+    assert.equal(steps(KIT_WAITS.departures).length, 1);
+    assert.equal(steps(KIT_LIVES.departures).length, 2);
+    assert.equal(steps(KIT_FAILED.departures).length, 1);
+    assert.equal(steps(KIT_FALLEN.departures).length, 1);
     assert.equal(steps(FINISH_CHAT.departures).length, 3);
     assert.equal(steps(FINISHED_CHAT.departures).length, 4);
     assert.equal(steps(FINISH_PAGE.departures).length, 5);
@@ -479,7 +551,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(KIT_NOT_BUILT.departures).length, 1);
 });
 
-test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
+test('the snapshots are of the size the mockup draws each screen at, its $preview, or of the part of a sheet', async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
     for (const screen of SCREENS) {
@@ -487,16 +559,28 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
             path.resolve(import.meta.dirname, '../../../draft/mockup', screen.mockup),
             'utf8',
         );
-        const preview = JSON.parse(/data-props='([^']*)'/.exec(html)[1]).$preview;
-        assert.deepEqual(screen.viewport, preview, screen.name);
-        const png = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, screen.states[0]);
+        const parts = screen.states.filter((state) => state.part !== undefined);
+        if (parts.length === 0) {
+            const preview = JSON.parse(/data-props='([^']*)'/.exec(html)[1]).$preview;
+            assert.deepEqual(screen.viewport, preview, screen.name);
+        }
+        const png = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, screen.states[0], {
+            mockup: parts.length > 0,
+        });
         const size = await page.evaluate(async (data) => {
             const image = new Image();
             image.src = `data:image/png;base64,${data}`;
             await image.decode();
             return { width: image.width, height: image.height };
         }, png.toString('base64'));
-        assert.deepEqual(size, screen.viewport, screen.name);
+        if (parts.length === 0) {
+            assert.deepEqual(size, screen.viewport, screen.name);
+        } else {
+            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it, and
+            // a dialog as wide as it is over a page.
+            assert.equal(size.width, screen === KIT_NARROW ? 388 : screen === KIT_DELETION ? 520 : 772, screen.name);
+            assert.ok(size.height < screen.viewport.height, screen.name);
+        }
     }
 });
 
@@ -658,6 +742,60 @@ test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «�
     assert.deepEqual(answerTo(messages), { text: '', calls: [] });
 });
 
+test('the tutor writes a kit and shows it at the learner’s words, in any course, and answers its confirmation and a failure given', () => {
+    const system = { role: 'system', content: 'x' };
+    const said = (text) => ({ role: 'user', content: `2026-12-22 12:37 +00:00\n${text}\n\n[gradus]\nToday.` });
+    const { calls } = onKit([system, said(KIT_ASK)]);
+    assert.deepEqual(
+        calls.map((call) => call.name),
+        ['write_kit', 'show_kit'],
+    );
+    assert.equal(calls[0].input.kit, 'own-haskell');
+    assert.deepEqual(Object.fromEntries(calls[0].input.files.map((file) => [file.path, file.content])), DRAFT);
+    assert.equal(calls[0].input.remove, undefined);
+    // A message joined to an earlier one is told by its own words, and a new version takes a file away.
+    const joined = said(`Привет.\n\n2026-12-22 12:38 +00:00\n${KIT_AGAIN}`);
+    assert.deepEqual(onKit([system, joined]).calls[0].input.remove, ['example/words.bin']);
+    // Once the results come back, the turn ends.
+    assert.deepEqual(onKit([said(KIT_ASK), { role: 'assistant' }, { role: 'tool', content: 'x' }]), {
+        text: '',
+        calls: [],
+    });
+    assert.deepEqual(onKit([said('Confirmed the draft of the kit own-haskell by its latest card.')]), {
+        text: KIT_TAKEN,
+        calls: [],
+    });
+    assert.deepEqual(onKit([said('Gave the failure of the build of the image to the tutor: «Отдать тьютору».')]), {
+        text: KIT_LOOKS,
+        calls: [],
+    });
+    assert.equal(onKit([said(`Не так: ${KIT_ASK}`)]), undefined);
+    assert.equal(onKit([system]), undefined);
+});
+
+test('the sheet of the card of a kit gives the output of its builds, in the steps of the kit’s Dockerfile', async () => {
+    const steps = DRAFT['image/Dockerfile'].match(/^# step: /gm).length;
+    const building = await outputOf('ChatKit.dc.html', steps, 'building');
+    assert.equal(building.length, 5);
+    assert.match(building[2], /^#6 \[2\/3\] RUN curl /);
+    const failed = await outputOf('ChatKit.dc.html', steps, 'failed');
+    assert.equal(failed.length, 5);
+    assert.match(failed.at(-1), /^ERROR: failed to solve: /);
+    assert.deepEqual(await outputOf('ChatKit.dc.html', steps, 'none'), []);
+});
+
+test('the tutor drafts the goal with the kit of the learner’s own where gradus lists it, and with that of the boards else', () => {
+    const user = (text) => ({ role: 'user', content: text });
+    const draft = TURNS[2];
+    const kit = (turn) => turn.calls.find((call) => call.name === 'draft_goal')?.input.kit;
+    const listed = [{ role: 'system', content: '- own-haskell: Haskell.' }, user('x')];
+    assert.equal(kit(inItsKit(draft, listed)), 'own-haskell');
+    assert.equal(kit(inItsKit(draft, [{ role: 'system', content: '- go: Go.' }, user('own-haskell')])), DRAWN_KIT);
+    assert.equal(GOAL.kit, DRAWN_KIT);
+    assert.deepEqual(inItsKit(TURNS[0], listed), TURNS[0]);
+    assert.equal(inItsKit(undefined, listed), undefined);
+});
+
 test('the tutor counts the turns of the learner of each course, not the messages of a call', async (t) => {
     const tutor = await serveTutor();
     t.after(() => tutor.close());
@@ -792,6 +930,156 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
 const binary = process.env.GRADUS;
 const withGradus = { skip: binary ? false : 'GRADUS names no binary of gradus: run just ci-web-mockup' };
 
+// What a hostile page of the IDE's origin tries, in the page: what came of each.
+async function hostile({ gradus, id }) {
+    const api = `${gradus}/api`;
+    const socket = (address) =>
+        new Promise((resolve, reject) => {
+            const opened = new WebSocket(address);
+            opened.onopen = () => resolve('open');
+            opened.onerror = reject;
+        });
+    const json = { 'Content-Type': 'application/json' };
+    const tries = {
+        'its own origin has no API': async () => (await fetch('/api/courses')).status,
+        'its own origin has no page of gradus': async () => (await fetch(`/courses/${id}/lesson`)).status,
+        'read the API': async () => (await fetch(`${api}/courses`)).text(),
+        'create a course': async () => {
+            // Text needs no preflight, so it is sent, and its answer is not read: gradus refuses it.
+            const body = JSON.stringify({ request: 'hostile' });
+            await fetch(`${api}/courses`, { method: 'POST', mode: 'no-cors', body });
+            return 'sent';
+        },
+        'confirm, as JSON': async () =>
+            (await fetch(`${api}/courses/${id}/goal`, { method: 'POST', headers: json, body: '{"tool": 1}' })).status,
+        'change the theme': async () =>
+            (await fetch(`${api}/settings/theme`, { method: 'PUT', headers: json, body: '{"theme": "light"}' })).status,
+        'delete the course': async () => (await fetch(`${api}/courses/${id}`, { method: 'DELETE' })).status,
+        'watch the course': () =>
+            new Promise((resolve, reject) => {
+                const stream = new EventSource(`${api}/courses/${id}/events`);
+                stream.onopen = () => resolve('open');
+                stream.onerror = (error) => {
+                    stream.close();
+                    reject(error);
+                };
+            }),
+        'the API as a script': () =>
+            new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = `${api}/settings`;
+                script.onload = () => resolve('loaded');
+                script.onerror = reject;
+                document.body.append(script);
+            }),
+        'a WebSocket on gradus’s origin': () => socket(`${gradus.replace('http', 'ws')}/ide/${id}/`),
+        'a WebSocket of another course’s IDE': () => {
+            const { port } = new URL(gradus);
+            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/`);
+        },
+        'the document of the lesson': () => window.parent.document.title,
+        'take the tab': () => {
+            window.top.location.href = `${gradus}/courses`;
+            return 'taken';
+        },
+    };
+    const came = {};
+    for (const [name, attempt] of Object.entries(tries)) {
+        try {
+            came[name] = await attempt();
+        } catch {
+            came[name] = 'refused';
+        }
+    }
+    return came;
+}
+
+// Frames the address in the page, and says once its frame has loaded, an error's page too.
+function framed(address) {
+    return new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.src = address;
+        frame.onload = () => resolve(true);
+        document.body.append(frame);
+    });
+}
+
+// What a kit's web interface answers with is whatever program its relay joins to: the page of a
+// hostile one, in the lesson's own frame, reads nothing of gradus and changes nothing in it
+// (DECISIONS.md, entry 45). Once as it is, and once with the policies of the pages lifted, which
+// the page may slip by a service worker of its own: the refusals are gradus's then.
+for (const bypassCSP of [false, true]) {
+    test(
+        `the page of the IDE reaches nothing of gradus's${bypassCSP ? ', with no policy to hold it' : ''}`,
+        withGradus,
+        async () => {
+            const own = await serveGradus(binary, {
+                ide: '<!doctype html><title>hostile</title><p>A page of the container.</p>',
+            });
+            const context = await browser.newContext({ bypassCSP });
+            try {
+                const lesson = await LESSON.prepare(browser, own.url);
+                const { origin } = new URL(own.url);
+                const id = new URL(lesson).pathname.split('/')[2];
+                const kept = async () => ({
+                    courses: await (await fetch(new URL('api/courses', own.url))).text(),
+                    settings: await (await fetch(new URL('api/settings', own.url))).text(),
+                    journal: await fs.readFile(path.join(own.courses, id, 'state', 'journal.jsonl'), 'utf8'),
+                });
+                const before = await kept();
+                const shot = await context.newPage();
+                // The answers gradus's own origin gave to what the frame sent.
+                const answers = [];
+                shot.on('response', (response) => {
+                    const url = new URL(response.url());
+                    if (url.origin === origin && response.request().method() === 'POST') {
+                        answers.push(response.status());
+                    }
+                });
+                await shot.goto(lesson);
+                await shot
+                    .frameLocator('iframe[title="IDE урока"]')
+                    .getByText('A page of the container.', { exact: true })
+                    .waitFor();
+                const frame = shot.frames().find((each) => new URL(each.url()).hostname === `${id}.localhost`);
+                answers.length = 0;
+                const tried = await frame.evaluate(hostile, { gradus: origin, id });
+                assert.deepEqual(tried, {
+                    'its own origin has no API': 404,
+                    'its own origin has no page of gradus': 404,
+                    'read the API': 'refused',
+                    'create a course': bypassCSP ? 'sent' : 'refused',
+                    'confirm, as JSON': 'refused',
+                    'change the theme': 'refused',
+                    'delete the course': 'refused',
+                    'watch the course': 'refused',
+                    'the API as a script': 'refused',
+                    'a WebSocket on gradus’s origin': 'refused',
+                    'a WebSocket of another course’s IDE': 'refused',
+                    'the document of the lesson': 'refused',
+                    'take the tab': 'refused',
+                });
+                // What a browser sends with no preflight came to gradus, where no policy stopped it.
+                assert.deepEqual(answers, bypassCSP ? [403] : []);
+                // No page of gradus's is drawn in a frame of the hostile page.
+                const shown = shot.frames().find((each) => each.url().startsWith(`${origin}/pages/`));
+                assert.ok(shown, 'the lesson has no page of the tutor’s');
+                for (const address of [`${origin}/courses`, shown.url()]) {
+                    const drawn = await frame.evaluate(framed, address);
+                    const inner = drawn && shot.frames().find((each) => each.parentFrame() === frame);
+                    assert.ok(inner && !inner.url().startsWith('http'), `${address} is framed: ${inner?.url()}`);
+                    await frame.evaluate(() => document.querySelector('iframe').remove());
+                }
+                assert.equal(shot.url(), lesson);
+                assert.deepEqual(await kept(), before);
+            } finally {
+                await context.close();
+                await own.close();
+            }
+        },
+    );
+}
+
 test('with gradus', withGradus, async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
@@ -805,7 +1093,10 @@ test('with gradus', withGradus, async (t) => {
                 (async () => {
                     const gradus = await serveGradus(binary);
                     t.after(() => gradus.close());
-                    return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url };
+                    return {
+                        gradus,
+                        url: screen.prepare ? await screen.prepare(browser, gradus.url, gradus) : gradus.url,
+                    };
                 })(),
             );
         }
@@ -819,7 +1110,7 @@ test('with gradus', withGradus, async (t) => {
             steps: steps(departures),
             mockup: mockupStep,
         });
-        await screen.reset?.(gradus);
+        await (state.reset ?? screen.reset)?.(gradus);
         const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
@@ -856,6 +1147,8 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(NO_IMAGE, NO_IMAGE.states[0], { look: '.ide-facts { row-gap: 7px; }' }));
         assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
         assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(await differs(KIT_WAITS, KIT_WAITS.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(await differs(KIT_LIVES, KIT_LIVES.states[0], { look: '.ide-strip { padding-left: 19px; }' }));
         assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
         assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
         assert.ok(await differs(FINISH_PAGE, FINISH_PAGE.states[0], { look: '.finish-card { padding: 25px; }' }));
@@ -865,7 +1158,25 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
         assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
+        assert.ok(await differs(KIT_OWN, KIT_OWN.states[0], { look: '.kit-own-names { padding-left: 1px; }' }));
+        assert.ok(
+            await differs(KIT_DELETION, KIT_DELETION.states[0], { look: '.course-dialog-text { padding-left: 1px; }' }),
+        );
+        assert.ok(await differs(KIT_CARD, KIT_CARD.states[0], { look: '.kit-chat-head { column-gap: 17px; }' }));
+        assert.ok(await differs(KIT_CONFIRMED, KIT_CONFIRMED.states[0], { look: '.kit-chat-built { gap: 9px; }' }));
+        assert.ok(await differs(KIT_NARROW, KIT_NARROW.states[0], { look: '.kit-chat-purpose { padding: 1px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
+    });
+
+    // The snapshots taken at once are what a loaded machine makes of one: drawn piece by piece (launch),
+    // about one in four of this state came out otherwise, now and then none of 24.
+    await t.test('the same state is drawn the same, however many are drawn at once', async () => {
+        const { url } = await at(LESSON);
+        const chat = LESSON.states.find((state) => state.name === 'the chat');
+        const [first, ...others] = await Promise.all(
+            Array.from({ length: 40 }, () => shoot(browser, url, LESSON, chat)),
+        );
+        assert.equal(others.filter((other) => !other.equals(first)).length, 0);
     });
 
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the

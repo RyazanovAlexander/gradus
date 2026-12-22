@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // fakeEnv is the environment of the kits with no Docker: the state of each kit's image is what the
@@ -27,10 +29,25 @@ type fakeEnv struct {
 	onBuild image.State
 	builds  int
 	asked   int
+	// built is the kit built last.
+	built kits.Kit
+	// building is called as a build is asked for, before Docker has answered.
+	building func()
 	// watched are the kits watched, in their order.
 	watched  []string
 	watchers map[chan struct{}]struct{}
 	waitErr  error
+	// example is that of every kit, and examples how many times it was asked to run, which it does if
+	// runs says so.
+	example  *example.State
+	examples int
+	runs     bool
+	// previous is the version of every kit of the learner's own that can be put back.
+	previous *kits.Previous
+	// deleted are the kits asked to be deleted, and left and deleteErr what is answered.
+	deleted   []string
+	left      *image.Left
+	deleteErr error
 }
 
 const testImage = "gradus-course:1000-1000-abacus-0123456789ab"
@@ -44,18 +61,29 @@ func testEnv() *fakeEnv {
 	}
 }
 
-func (e *fakeEnv) State(_ context.Context, kit string) image.State {
+func (e *fakeEnv) Building(string) bool { return e.state.State == image.Building }
+
+func (e *fakeEnv) Delete(id string) (*image.Left, error) {
+	e.deleted = append(e.deleted, id)
+	return e.left, e.deleteErr
+}
+
+func (e *fakeEnv) State(_ context.Context, kit kits.Kit) image.State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
-	e.kits = append(e.kits, kit)
+	e.kits = append(e.kits, kit.ID)
 	return e.state
 }
 
-func (e *fakeEnv) Build(_ context.Context, kit string) image.State {
+func (e *fakeEnv) Build(_ context.Context, kit kits.Kit) image.State {
+	if e.building != nil {
+		e.building()
+	}
 	e.mu.Lock()
 	e.builds++
-	e.kits = append(e.kits, kit)
+	e.built = kit
+	e.kits = append(e.kits, kit.ID)
 	if e.onBuild.State == image.Building {
 		e.state = e.onBuild
 	}
@@ -63,6 +91,33 @@ func (e *fakeEnv) Build(_ context.Context, kit string) image.State {
 	e.mu.Unlock()
 	e.notify()
 	return state
+}
+
+func (e *fakeEnv) Example(kits.Kit) *example.State {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.example
+}
+
+// Failure is the state the test set, if it is of a build that failed.
+func (e *fakeEnv) Failure(kits.Kit) (image.State, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.state, e.state.State == image.Failed && e.state.ExitCode != nil
+}
+
+func (e *fakeEnv) Previous(context.Context, kits.Kit) *kits.Previous {
+	return e.previous
+}
+
+func (e *fakeEnv) RunExample(_ context.Context, _ kits.Kit) (image.State, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.examples++
+	if e.runs {
+		e.example = &example.State{State: example.Running}
+	}
+	return e.state, e.runs
 }
 
 func (e *fakeEnv) Watch(kit string) (<-chan struct{}, func()) {

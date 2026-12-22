@@ -18,10 +18,12 @@ import (
 )
 
 // paintExec is the fake's exec of these tests: what it is given on stdin is the settings written,
-// each write a line of the file paints, and its arguments in exec-args.
-const paintExec = `cat > "$dir/painted.next" && mv "$dir/painted.next" "$dir/painted"
+// each write a line of the file paints, and its arguments in exec-args. The settings come into their
+// place last, since the tests wait for them and read the rest then.
+const paintExec = `cat > "$dir/painted.next"
 echo painted >> "$dir/paints"
 printf '%s\n' "$@" > "$dir/exec-args"
+mv "$dir/painted.next" "$dir/painted"
 `
 
 // themed is a manager whose interface is in the theme the test sets, dark to begin with.
@@ -93,6 +95,23 @@ func TestTheIDEOfADarkInterfaceKeepsTheImagesSettings(t *testing.T) {
 		if strings.HasPrefix(call, "exec ") {
 			t.Errorf("docker %s: the image's settings are dark already", call)
 		}
+	}
+}
+
+// A kit of the learner's own need not set the theme: code-server would open in its own, a light one.
+func TestTheIDEOfAKitThatSetsNoThemeIsInTheDarkOfTheInterface(t *testing.T) {
+	m, _ := themed(t)
+	kit := testKit
+	kit.Image.Files = slices.Clone(kit.Image.Files)
+	kit.Image.Files[1].Content = []byte(`{"telemetry.telemetryLevel": "off"}`)
+	defer m.Hold(testCourse)()
+	if _, err := m.Start(context.Background(), testCourse, kit, filepath.Join(t.TempDir(), "workspace")); err != nil {
+		t.Fatal(err)
+	}
+	m.until(t, Running)
+	written, err := os.ReadFile(filepath.Join(m.docker.dir, "painted"))
+	if err != nil || !bytes.Contains(written, []byte(image.DarkIDE)) {
+		t.Errorf("the IDE's settings are %s, %v", written, err)
 	}
 }
 

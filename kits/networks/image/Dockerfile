@@ -93,8 +93,8 @@ RUN set -eu; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    python -m pip install --no-index --no-deps --no-cache-dir --no-compile --disable-pip-version-check \
-        --root-user-action=ignore "$work"/*.whl; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
+        --disable-pip-version-check ./*.whl); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
     printf '%s\n' '#!/bin/sh' \
@@ -221,8 +221,8 @@ RUN set -eu; \
         -o "$work/scapy-${SCAPY_VERSION}-py3-none-any.whl" \
         "https://files.pythonhosted.org/packages/b9/1e/f07107ed79e69a659f1ab65ee7894d71fc1cf15108cf475782d3979a480d/scapy-${SCAPY_VERSION}-py3-none-any.whl"; \
     echo "abf855145ee829a42b2eb28983cd6a0a52b12a31d3f861cb7be36791195ed9aa  ${work}/scapy-${SCAPY_VERSION}-py3-none-any.whl" | sha256sum --check --strict -; \
-    python -m pip install --no-index --no-deps --no-cache-dir --no-compile --disable-pip-version-check \
-        --root-user-action=ignore "$work"/*.whl; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
+        --disable-pip-version-check ./*.whl); \
     rm -rf "$work"; \
     python -c "import scapy; assert scapy.VERSION == '${SCAPY_VERSION}', scapy.VERSION"
 

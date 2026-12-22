@@ -1,7 +1,7 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
-// entries 29 and 32) — the course created, a message of the learner, an answer to a widget, the
-// goal confirmed, a lesson asked for, a solution handed in and a lesson skipped — it puts the
-// context of the call together from the course's journal, calls the provider with the tools of the
+// entries 29, 32 and 45) — the course created, a message of the learner, an answer to a widget, the
+// goal confirmed, a kit confirmed by its card, a failure of one given, a lesson asked for, a solution handed in and a lesson
+// skipped — it puts the context of the call together from the course's journal, calls the provider with the tools of the
 // call, package toolset, and writes into the journal what happened: the call started, each
 // message of the model, each call of a tool and its result, and how the call ended. Whoever watches
 // a course is given the entries as they are written, and between them the pieces of the text the
@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -86,13 +87,14 @@ type Tutor struct {
 	store    *course.Store
 	provider provider.Provider
 	system   string
-	// kits are the kits a course may take, those of the binary (DECISIONS.md, entry 41).
-	kits []kits.Kit
+	// kits is the registry of the kits a course may take (DECISIONS.md, entries 41 and 45).
+	kits *kits.Registry
 	now  func() time.Time
 	logf func(format string, args ...any)
-	// execution is how run reaches the course's container: in gradus itself, and through gradus's
-	// own address from gradus mcp. With neither, run is refused.
-	execution toolset.Execution
+	// containers are the courses' containers, and execution how run reaches the course's: in gradus
+	// itself by Run, and through gradus's own address from gradus mcp. With neither, run is refused.
+	containers Containers
+	execution  toolset.Execution
 
 	calls sync.WaitGroup
 
@@ -120,51 +122,49 @@ type room struct {
 }
 
 // New is the tutor of the courses of the store, calling the model through the provider; a course
-// takes one of the kits, all, those of the binary, as its goal names it. Its calls run in ctx, and
-// end once it is done.
-func New(ctx context.Context, store *course.Store, p provider.Provider, all []kits.Kit) *Tutor {
+// takes one of the kits of the registry, as its goal names it. Its calls run in ctx, and end once it
+// is done.
+func New(ctx context.Context, store *course.Store, p provider.Provider, registry *kits.Registry) *Tutor {
 	return &Tutor{
 		ctx:      ctx,
 		store:    store,
 		provider: p,
 		system:   teacher.Prompt,
-		kits:     all,
+		kits:     registry,
 		now:      time.Now,
 		logf:     log.Printf,
 		rooms:    map[string]*room{},
 	}
 }
 
-// Kits are the kits a course may take, those of the binary, in the order of their ids.
-func (t *Tutor) Kits() []kits.Kit {
+// Registry is the registry of the kits a course may take.
+func (t *Tutor) Registry() *kits.Registry {
 	return t.kits
 }
 
 // Kit is the kit of the course with the id, the one its goal confirmed last names (DECISIONS.md,
-// entry 41), and whether it has one: none before its goal is confirmed, nor while that goal names
-// no kit, or one of no kit of the binary.
-func (t *Tutor) Kit(id string) (kits.Kit, bool, error) {
+// entries 41 and 45), as the kits are now: kits.NoKit before its goal is confirmed and while that goal
+// names none, and usable only when it is kits.Ready.
+func (t *Tutor) Kit(id string) (kits.Named, error) {
+	name, err := t.KitID(id)
+	if err != nil {
+		return kits.Named{}, err
+	}
+	return t.kits.Now().Named(name), nil
+}
+
+// KitID is the id of the kit of the course with the id, whether gradus has the kit or not: "" for none.
+func (t *Tutor) KitID(id string) (string, error) {
 	entries, err := t.store.Entries(id)
 	if err != nil {
-		return kits.Kit{}, false, err
+		return "", err
 	}
 	widgets, err := widget.Read(entries)
 	if err != nil {
-		return kits.Kit{}, false, err
+		return "", err
 	}
-	name, ok := widgets.Kit()
-	if !ok {
-		return kits.Kit{}, false, nil
-	}
-	kit, ok := kits.Find(t.kits, name)
-	return kit, ok, nil
-}
-
-// Execute gives run, a tool of the tutor's calls, its way to the course's container: gradus's
-// containers, and gradus's own address for gradus mcp (package toolset). It is set before the first
-// call.
-func (t *Tutor) Execute(ex toolset.Execution) {
-	t.execution = ex
+	name, _ := widgets.Kit()
+	return name, nil
 }
 
 // Choose makes p the provider of the calls that start from now on, as the learner chose on the page
@@ -278,6 +278,133 @@ func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
 	})
 }
 
+// ConfirmKit is the learner's confirmation of the draft of a kit by its card, that of the call of show_kit
+// numbered tool, whose files have the hash (DECISIONS.md, entry 45): the draft takes the place of the
+// kit in the learner's folder, the confirmation is written into the course's journal, and the model is
+// called on it, with the kit in its list. The build is the caller's to start, and waits for no call.
+//
+// While a call of the course runs it is refused with ErrBusy, since the call may change the draft, and
+// none starts before it is done. A number that is no card is refused with draft.ErrNoCard, a card a later
+// one of its kit replaced with draft.ErrNotLatest, one confirmed with draft.ErrConfirmed, and a draft, or
+// what it replaces, that is no longer what the card said as kits.Registry.ConfirmDraft refuses it. A
+// refusal changes nothing.
+//
+// A kit confirmed whose entry could not be written is given with the error: its card still waits, and
+// the same confirmation, sent again, writes the entry, as it does after a stop of gradus between the two.
+func (t *Tutor) ConfirmKit(id string, tool int64, hash string) (journal.Entry, kits.Kit, error) {
+	var kit kits.Kit
+	entry, err := t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
+		card, err := confirmable(entries, tool, hash)
+		if err != nil {
+			return "", nil, err
+		}
+		if kit, err = t.kits.ConfirmDraft(t.store.Folder(id), card.ID, card.Hash, replacedBy(card)); err != nil {
+			return "", nil, err
+		}
+		return draft.TypeConfirmed, draft.Confirmed{Tool: tool, Kit: card.ID, Hash: card.Hash}, nil
+	})
+	return entry, kit, err
+}
+
+// StandingError is a kit of the learner's own refused because gradus may not use it now, as Standing says.
+type StandingError struct {
+	Standing kits.Standing
+}
+
+func (e *StandingError) Error() string {
+	switch e.Standing {
+	case kits.Unconfirmed:
+		return "the files of this kit, as they are now, are not confirmed"
+	case kits.Unreadable:
+		return "gradus cannot read this kit"
+	}
+	return "there is no such kit"
+}
+
+// GiveFailure is the learner's action that gives the tutor a failure of the build or of the example of the
+// kit with the id, whose files have the hash (DECISIONS.md, entry 45): it is written into the course's
+// journal, and the model is called on it. What failed is gradus's own word, which failure gives of the
+// kit, asking nothing of Docker, or draft.ErrNoFailure and draft.ErrLostOutput.
+//
+// The kit is the one the course's goal names, or one confirmed by a card of the course, while the course's
+// tutor may write kits: any other is refused with draft.ErrAnotherKit; one gradus may not use now with a
+// *StandingError, another version of it with kits.ErrAnotherHash, a failure given already,
+// which the tutor is given whole still (draft.AtHand), with draft.ErrGiven, and any while a call of the course runs with ErrBusy; a refusal is not written.
+func (t *Tutor) GiveFailure(id, kit, hash string, stage draft.Stage, failure func(kits.Kit, draft.Stage) (draft.Failed, error)) (journal.Entry, error) {
+	return t.write(id, func(entries []journal.Entry, widgets *widget.Widgets) (string, any, error) {
+		cards, err := draft.Read(entries)
+		if err != nil {
+			return "", nil, err
+		}
+		now := t.kits.Now()
+		name, _ := widgets.Kit()
+		writes := toolset.Set{Kit: now.Named(name)}.WritesKits()
+		named := now.Named(kit)
+		switch {
+		case !writes, kit != name && !cards.Took(kit):
+			return "", nil, draft.ErrAnotherKit
+		case named.Standing != kits.Ready:
+			return "", nil, &StandingError{Standing: named.Standing}
+		case named.Kit.Confirmed != hash:
+			return "", nil, kits.ErrAnotherHash
+		}
+		data, err := failure(named.Kit, stage)
+		if err != nil {
+			return "", nil, err
+		}
+		data.Kit, data.Hash, data.Stage = kit, hash, stage
+		lessons, err := lessonsIn(entries)
+		if err != nil {
+			return "", nil, err
+		}
+		held, err := draft.AtHand(entries, cut(lessons.All()).current())
+		if err != nil {
+			return "", nil, err
+		}
+		if held[kit].Same(data) {
+			return "", nil, draft.ErrGiven
+		}
+		return draft.TypeFailed, data, nil
+	})
+}
+
+// ShownKit is the kit whose card the call of show_kit numbered tool showed, with its files, which the
+// journal does not hold, while the learner may confirm it; else the refusal ConfirmKit would give, but
+// for a call that runs. It changes nothing.
+func (t *Tutor) ShownKit(id string, tool int64) (kits.Own, error) {
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return kits.Own{}, err
+	}
+	card, err := confirmable(entries, tool, "")
+	if err != nil {
+		return kits.Own{}, err
+	}
+	return t.kits.Shown(t.store.Folder(id), card.ID, card.Hash, replacedBy(card))
+}
+
+// confirmable is the card of the call numbered tool, if the journal lets the learner confirm it and its
+// files have the hash, any for "".
+func confirmable(entries []journal.Entry, tool int64, hash string) (kits.Card, error) {
+	cards, err := draft.Read(entries)
+	if err != nil {
+		return kits.Card{}, err
+	}
+	card, err := cards.Confirmable(tool)
+	if err == nil && hash != "" && hash != card.Hash {
+		err = kits.ErrAnotherHash
+	}
+	return card, err
+}
+
+// replacedBy is the hash of the version the card said the draft replaces, "" for none.
+func replacedBy(card kits.Card) string {
+	if card.Replaces == nil {
+		return ""
+	}
+	return card.Replaces.Hash
+}
+
 // Ask writes into the course's journal that the learner asked for the next lesson — the action that
 // continues the lesson, taken with no lesson open —, and calls the model on it, which opens one
 // (entry 32). It is refused with lesson.ErrNoGoal before a goal is confirmed, with lesson.ErrOpen
@@ -289,11 +416,7 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 		if !widgets.Confirmed() {
 			return "", nil, lesson.ErrNoGoal
 		}
-		graph, err := route.Read(entries)
-		if err != nil {
-			return "", nil, err
-		}
-		lessons, err := lesson.Read(entries, graph)
+		lessons, err := lessonsIn(entries)
 		if err != nil {
 			return "", nil, err
 		}
@@ -366,15 +489,20 @@ func (t *Tutor) Finish(id string, tool int64) (journal.Entry, error) {
 // confirmed among the reasons, lesson.ErrAnother with another, and lesson.ErrAnotherTask with
 // another task.
 func (t *Tutor) named(entries []journal.Entry, seq int64, step int) (lesson.Lesson, error) {
-	graph, err := route.Read(entries)
-	if err != nil {
-		return lesson.Lesson{}, err
-	}
-	lessons, err := lesson.Read(entries, graph)
+	lessons, err := lessonsIn(entries)
 	if err != nil {
 		return lesson.Lesson{}, err
 	}
 	return lessons.Named(seq, step)
+}
+
+// lessonsIn are the lessons of the journal.
+func lessonsIn(entries []journal.Entry) (*lesson.Lessons, error) {
+	graph, err := route.Read(entries)
+	if err != nil {
+		return nil, err
+	}
+	return lesson.Read(entries, graph)
 }
 
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,
@@ -531,11 +659,19 @@ type running struct {
 	// of a tool the provider gave for no call of it: the call ends with it, since the journal no
 	// longer holds all of the call.
 	lost error
-	// tools are the seqs of the call's calls of tools by the ids the provider gave them, until
-	// their results are written.
-	tools map[string]int64
+	// tools are the call's calls of tools by the ids the provider gave them, until their results are
+	// written.
+	tools map[string]used
 	// usage is the tokens the provider reported so far, added up; nil while it has reported none.
 	usage *provider.Usage
+	// drafted says that the call wrote a draft of a kit, which stays whatever the call ends with.
+	drafted bool
+}
+
+// used is a call of a tool: the seq of its entry, and the tool's name.
+type used struct {
+	seq  int64
+	name string
 }
 
 func (c *running) do() error {
@@ -545,13 +681,19 @@ func (c *running) do() error {
 		return err
 	}
 	folder := t.store.Folder(c.id)
-	req, err := request(folder, t.execution, t.kits, entries, t.system, t.now())
+	// The kits are those of one moment for the whole of the call: what it is told and what its tools
+	// take are of the same.
+	req, err := request(folder, t.execution, t.kits.Now(), entries, t.system, t.now())
 	if err != nil {
 		return err
 	}
 	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
-	// to this call's start (entry 32).
-	req.Server = toolset.ServerArgs(folder, c.call, t.execution.Gradus)
+	// to this call's start (entry 32), and gives the engine those of this request.
+	names := make([]string, len(req.Tools))
+	for i, tool := range req.Tools {
+		names[i] = tool.Name
+	}
+	req.Server = toolset.Server{Folder: folder, Call: c.call, Gradus: t.execution.Gradus, Tools: names}.Args()
 	return c.provider.Call(c.ctx, req, c.take)
 }
 
@@ -600,9 +742,9 @@ func (c *running) take(event provider.Event) {
 			return
 		}
 		if c.tools == nil {
-			c.tools = map[string]int64{}
+			c.tools = map[string]used{}
 		}
-		c.tools[e.ID] = entry.Seq
+		c.tools[e.ID] = used{entry.Seq, e.Name}
 	case provider.ToolResult:
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -618,7 +760,13 @@ func (c *running) take(event provider.Event) {
 			return
 		}
 		delete(c.tools, e.ID)
-		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: tool, Text: e.Text, Failed: e.Failed}); err != nil {
+		result := widget.Result{Call: c.call, Tool: tool.seq, Text: e.Text, Failed: e.Failed}
+		if tool.name == draft.ShowName && !e.Failed {
+			// gradus makes the card itself, whichever process ran the tool, of the files as they are now.
+			result.Card = draft.Card(kits.NewDrafts(t.store.Folder(c.id), t.kits.Now()), e.Text)
+		}
+		c.drafted = c.drafted || tool.name == draft.WriteName && !e.Failed
+		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, result); err != nil {
 			c.lost = fmt.Errorf("the result of a tool could not be written into the journal: %w", err)
 		}
 	case provider.Quota:
@@ -669,7 +817,7 @@ func (c *running) end(err error) {
 	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome, Usage: c.usage}
 	if outcome != OutcomeAnswered {
 		ended.Detail = err.Error()
-		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice())
+		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice(c.drafted))
 	}
 	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
 		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)

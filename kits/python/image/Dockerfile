@@ -89,8 +89,8 @@ RUN set -eu; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    python -m pip install --no-index --no-deps --no-cache-dir --no-compile --disable-pip-version-check \
-        --root-user-action=ignore "$work"/*.whl; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
+        --disable-pip-version-check ./*.whl); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
     printf '%s\n' '#!/bin/sh' \

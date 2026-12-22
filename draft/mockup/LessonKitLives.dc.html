@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Урок: IDE на прежней версии набора</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+input::placeholder{color:#A3ABB6;opacity:1}
+::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-thumb{background:rgba(121,121,121,0.4)}::-webkit-scrollbar-thumb:hover{background:rgba(100,100,100,0.7)}::-webkit-scrollbar-thumb:active{background:rgba(191,191,191,0.4)}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<div style="flex: 999 1 320px; min-width: 0; height: 100vh; display: flex; flex-direction: column">
+<header style="box-sizing: border-box; padding: 10px 16px; border-bottom: 1px solid #2F353E; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<a href="CourseHome.dc.html" aria-label="К странице курса" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M12.5 4.5 L7 10 L12.5 15.5"></path></svg></a>
+<div style="flex-grow: 1; display: flex; flex-direction: column">
+<div style="font-size: 13px; line-height: 18px; color: #A3ABB6">Конкурентность в Go</div>
+<h1 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Модель памяти и гонки данных</h1>
+</div>
+<div style="position: relative; flex-shrink: 0; display: flex"><button type="button" aria-label="Токены урока: 8&nbsp;669; Подписка: неделя — 93&nbsp;%" onMouseEnter="{{ showTokens }}" onMouseLeave="{{ hideTokens }}" onFocus="{{ showTokens }}" onBlur="{{ hideTokens }}" style="box-sizing: border-box; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 14px; border: 1px solid #2F353E; border-radius: 24px; background: {{tokensBg}}; color: #ECEEF1; font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M10 2.5 L16.5 6.25 V13.75 L10 17.5 L3.5 13.75 V6.25 Z"></path><path d="M10 6.5 V13.5 M7 8.25 L13 11.75 M13 8.25 L7 11.75"></path></svg><span>8,7&nbsp;тыс.</span><span style="font-size: 13px; color: #A3ABB6">+3,1&nbsp;тыс.</span><span style="width: 1px; align-self: stretch; margin: 12px 4px; background: #2F353E"></span><span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5.4 15.6 A6.5 6.5 0 1 1 14.6 15.6"></path><path d="M10 11 L13.2 7.6"></path><circle cx="10" cy="11" r="0.6"></circle></svg><span>93&nbsp;%</span></span></button><sc-if value="{{ tokensShown }}" hint-placeholder-val="{{ false }}"><div role="tooltip" style="position: absolute; right: 0; top: calc(100% + 6px); z-index: 3; box-sizing: border-box; width: max-content; min-width: 280px; padding: 12px 14px; border-radius: 14px; background: #23272E; border: 1px solid #3A414B; display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; font-size: 14px; line-height: 20px; white-space: nowrap"><span style="color: #A3ABB6">Открытие урока</span><span style="text-align: right; font-variant-numeric: tabular-nums">2&nbsp;721</span><span style="color: #A3ABB6">Чат, 1 ответ</span><span style="text-align: right; font-variant-numeric: tabular-nums">3&nbsp;137</span><span style="color: #A3ABB6">Проверки, 1</span><span style="text-align: right; font-variant-numeric: tabular-nums">2&nbsp;811</span><span style="padding-top: 6px; border-top: 1px solid #3A414B; color: #ECEEF1; font-weight: 600">Всего</span><span style="padding-top: 6px; border-top: 1px solid #3A414B; color: #ECEEF1; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums">8&nbsp;669</span><span style="grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: #A3ABB6">Из кэша прочитано 14&nbsp;400, не в сумме</span><span style="grid-column: 1 / -1; margin-top: 4px; padding-top: 10px; border-top: 1px solid #3A414B; color: #ECEEF1; font-weight: 600">Подписка</span><span style="color: #A3ABB6">Неделя</span><span style="text-align: right; font-variant-numeric: tabular-nums">93&nbsp;%</span><span style="grid-column: 1 / -1; margin-top: -4px; font-size: 13px; line-height: 18px; color: #A3ABB6">Сброс 20 дек. в 07:00</span><span style="color: #A3ABB6">5 часов</span><span style="text-align: right; font-variant-numeric: tabular-nums">41&nbsp;%</span><span style="grid-column: 1 / -1; margin-top: -4px; font-size: 13px; line-height: 18px; color: #A3ABB6">Сброс в 14:00</span></div></sc-if></div>
+<nav aria-label="Области урока" style="display: flex; align-items: center; gap: 12px">
+<div style="display: flex; gap: 2px; padding: 2px; border: 1px solid #2F353E; border-radius: 24px"><button type="button" aria-label="Урок" title="Урок" aria-pressed="{{ lessonPressed }}" onClick="{{ showLesson }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 22px; background: {{lessonBg}}; color: {{lessonFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M10 5.5 C8.3 4.2 5.8 3.8 3 4.2 V15.4 C5.8 15 8.3 15.4 10 16.7 C11.7 15.4 14.2 15 17 15.4 V4.2 C14.2 3.8 11.7 4.2 10 5.5 Z M10 5.5 V16.7"></path></svg></button><button type="button" aria-label="Страница" title="Страница" aria-pressed="{{ pagePressed }}" onClick="{{ showPage }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 22px; background: {{pageBg}}; color: {{pageFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect><path d="M8.5 7.5 L12.5 10 L8.5 12.5 Z"></path></svg></button><button type="button" aria-label="IDE" title="IDE" aria-pressed="{{ idePressed }}" onClick="{{ showIDE }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 22px; background: {{ideBg}}; color: {{ideFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M7 6 L3 10 L7 14 M13 6 L17 10 L13 14 M11.2 4.5 L8.8 15.5"></path></svg></button></div>
+<div style="display: flex; gap: 2px; padding: 2px; border: 1px solid #2F353E; border-radius: 24px"><button type="button" aria-label="Задачи" title="Задачи" aria-pressed="{{ tasksPressed }}" onClick="{{ showTasks }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 22px; background: {{tasksBg}}; color: {{tasksFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3.5 5.5 L5 7 L7.5 4.5 M3.5 11.5 L5 13 L7.5 10.5 M10 5.8 H16.5 M10 11.8 H16.5 M10 16 H16.5"></path></svg></button><button type="button" aria-label="Чат" title="Чат" aria-pressed="{{ chatPressed }}" onClick="{{ showChat }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 22px; background: {{chatBg}}; color: {{chatFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M4 4.5 H16 A1.5 1.5 0 0 1 17.5 6 V12.5 A1.5 1.5 0 0 1 16 14 H9 L5.5 16.8 V14 H4 A1.5 1.5 0 0 1 2.5 12.5 V6 A1.5 1.5 0 0 1 4 4.5 Z"></path></svg></button></div>
+<button type="button" aria-label="{{ panelName }}" title="{{ panelName }}" aria-pressed="{{ panelOpen }}" onClick="{{ togglePanel }}" style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #4A525E; border-radius: 22px; background: {{panelBg}}; color: {{panelFg}}; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect><path d="M12.5 3.5 V16.5"></path></svg></button>
+</nav>
+</header>
+<div style="flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch">
+<main style="flex: 999 1 480px; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+<div style="flex: 1 1 auto; min-height: 0; display: {{ideDisplay}}; flex-direction: column">
+<section aria-label="IDE урока" style="flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+<div role="status" style="flex-shrink: 0"><div style="box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid #2F353E; background: #2E2616; font-size: 14px; line-height: 20px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg><div style="flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px"><span style="flex: 1 1 280px; min-width: 0">Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой раньше, а тьютор пока не выполняет команды.</span><a href="KitOwn.dc.html" style="flex-shrink: 0; padding: 2px 0; color: #F2B866; font-weight: 600; text-decoration: none">Открыть набор</a></div></div></div>
+<div title="IDE урока: code-server в iframe" style="flex-grow: 1; min-height: 0; display: flex; flex-direction: column; background: #181818; color: #CCCCCC; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 22px">
+<div style="flex-grow: 1; min-height: 0; display: flex; align-items: stretch">
+<div style="flex: 0 0 48px; display: flex; flex-direction: column; background: #181818; border-right: 1px solid #2B2B2B">
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><path d="M4 7 H20 M4 12 H20 M4 17 H20"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid #D7D7D7; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #D7D7D7; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><path d="M9 3.5 H15 L19 7.5 V17.5 H9 Z"></path><path d="M15 3.5 V7.5 H19"></path><path d="M9 7 H5 V20.5 H15 V17.5"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><circle cx="10.5" cy="10.5" r="5.5"></circle><path d="M14.5 14.5 L20 20"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><circle cx="7" cy="5.5" r="2"></circle><circle cx="7" cy="18.5" r="2"></circle><circle cx="17" cy="8.5" r="2"></circle><path d="M7 7.5 V16.5 M17 10.5 C17 14 12 13 7.5 16.5"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><path d="M8 5 L18 12 L8 19 Z"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><rect x="4" y="11" width="7" height="7"></rect><rect x="11" y="11" width="7" height="7"></rect><rect x="4" y="4" width="7" height="7"></rect><rect x="14" y="2.5" width="7" height="7"></rect></svg></div>
+<div style="flex-grow: 1"></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="8.5" r="3.5"></circle><path d="M5 20 C6 15.5 18 15.5 19 20"></path></svg></div>
+<div style="height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; border-right: 2px solid transparent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #868686; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M5.6 18.4 L7.4 16.6 M16.6 7.4 L18.4 5.6"></path></svg></div>
+</div>
+<div style="flex: 0 0 220px; min-width: 0; display: flex; flex-direction: column; background: #181818; border-right: 1px solid #2B2B2B; font-size: 13px; line-height: 22px">
+<div style="display: flex; align-items: center; height: 35px; padding: 0 12px 0 20px; font-size: 11px; color: #CCCCCC"><span style="flex-grow: 1">EXPLORER</span><span style="letter-spacing: 1px">···</span></div>
+<div style="display: flex; align-items: center; gap: 2px; height: 22px; padding-left: 2px; font-size: 11px; font-weight: 700; color: #CCCCCC"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M4.5 6.5 L8 10 L11.5 6.5"></path></svg><span>WORKSPACE</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 16px; "><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 4.5 L10 8 L6.5 11.5"></path></svg><span>channels</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 16px; "><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 4.5 L10 8 L6.5 11.5"></path></svg><span>context</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 16px; "><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 4.5 L10 8 L6.5 11.5"></path></svg><span>goroutines</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 16px; "><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M4.5 6.5 L8 10 L11.5 6.5"></path></svg><span>memory-race</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 24px; background: #37373D; color: #FFFFFF; outline: 1px solid #0078D4; outline-offset: -1px"><span style="width: 16px; flex-shrink: 0"></span><span style="width: 16px; flex-shrink: 0; font-size: 9px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">GO</span><span>counter.go</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 24px; "><span style="width: 16px; flex-shrink: 0"></span><span style="width: 16px; flex-shrink: 0; font-size: 9px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">GO</span><span>counter_test.go</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 24px; "><span style="width: 16px; flex-shrink: 0"></span><span style="width: 16px; flex-shrink: 0; font-size: 10px; line-height: 16px; font-weight: 700; color: #E37933; text-align: center">≡</span><span>go.mod</span></div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding-left: 24px; "><span style="width: 16px; flex-shrink: 0"></span><span style="width: 16px; flex-shrink: 0; font-size: 10px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">M↓</span><span>task.md</span></div>
+<div style="flex-grow: 1"></div>
+<div style="display: flex; align-items: center; gap: 2px; height: 22px; padding-left: 2px; border-top: 1px solid #2B2B2B; font-size: 11px; font-weight: 700; color: #CCCCCC"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 4.5 L10 8 L6.5 11.5"></path></svg><span>OUTLINE</span></div>
+<div style="display: flex; align-items: center; gap: 2px; height: 22px; padding-left: 2px; border-top: 1px solid #2B2B2B; font-size: 11px; font-weight: 700; color: #CCCCCC"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: #CCCCCC; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round"><path d="M6.5 4.5 L10 8 L6.5 11.5"></path></svg><span>TIMELINE</span></div>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: nowrap; overflow: hidden; background: #181818; border-bottom: 1px solid #2B2B2B; font-size: 13px">
+<div style="display: flex; align-items: center; gap: 6px; height: 35px; box-sizing: border-box; padding: 0 12px 0 10px; border-right: 1px solid #2B2B2B; border-top: 1px solid #0078D4; background: #1F1F1F; color: #FFFFFF"><span style="width: 16px; flex-shrink: 0; font-size: 9px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">GO</span><span>counter.go</span><span style="width: 16px; text-align: center; color: #CCCCCC">×</span></div>
+<div style="display: flex; align-items: center; gap: 6px; height: 35px; box-sizing: border-box; padding: 0 12px 0 10px; border-right: 1px solid #2B2B2B; border-top: 1px solid transparent; background: #181818; color: #9D9D9D"><span style="width: 16px; flex-shrink: 0; font-size: 9px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">GO</span><span>counter_test.go</span><span style="width: 16px; text-align: center; color: transparent">×</span></div>
+<div style="display: flex; align-items: center; gap: 6px; height: 35px; box-sizing: border-box; padding: 0 12px 0 10px; border-right: 1px solid #2B2B2B; border-top: 1px solid transparent; background: #181818; color: #9D9D9D"><span style="width: 16px; flex-shrink: 0; font-size: 10px; line-height: 16px; font-weight: 700; color: #519ABA; text-align: center">M↓</span><span>task.md</span><span style="width: 16px; text-align: center; color: transparent">×</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 16px; background: #1F1F1F; font-size: 12px; color: #A9A9A9">memory-race <span>›</span> counter.go <span>›</span> <span style="color: #DCDCAA">Value</span></div>
+<div style="flex-grow: 1; min-height: 0; overflow: hidden; padding: 4px 0; background: #1F1F1F; color: #CCCCCC; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px">
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">1</span><span style="white-space: pre"><span style="color: #569CD6">package</span> <span style="color: #4EC9B0">counter</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">2</span><span style="white-space: pre"></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">3</span><span style="white-space: pre"><span style="color: #569CD6">import</span> <span style="color: #CE9178">"sync"</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">4</span><span style="white-space: pre"></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">5</span><span style="white-space: pre"><span style="color: #6A9955">// Counter считает события из многих горутин.</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">6</span><span style="white-space: pre"><span style="color: #569CD6">type</span> <span style="color: #4EC9B0">Counter</span> <span style="color: #569CD6">struct</span> {</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">7</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #9CDCFE">mu</span> <span style="color: #4EC9B0">sync</span>.<span style="color: #4EC9B0">Mutex</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">8</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #9CDCFE">n</span>  <span style="color: #4EC9B0">int</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">9</span><span style="white-space: pre">}</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">10</span><span style="white-space: pre"></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">11</span><span style="white-space: pre"><span style="color: #569CD6">func</span> (<span style="color: #9CDCFE">c</span> *<span style="color: #4EC9B0">Counter</span>) <span style="color: #DCDCAA">Inc</span>() {</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">12</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #9CDCFE">c</span>.<span style="color: #9CDCFE">mu</span>.<span style="color: #DCDCAA">Lock</span>()</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">13</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #9CDCFE">c</span>.<span style="color: #9CDCFE">n</span>++</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">14</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #9CDCFE">c</span>.<span style="color: #9CDCFE">mu</span>.<span style="color: #DCDCAA">Unlock</span>()</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">15</span><span style="white-space: pre">}</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">16</span><span style="white-space: pre"></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">17</span><span style="white-space: pre"><span style="color: #6A9955">// Value возвращает текущее значение.</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">18</span><span style="white-space: pre"><span style="color: #569CD6">func</span> (<span style="color: #9CDCFE">c</span> *<span style="color: #4EC9B0">Counter</span>) <span style="color: #DCDCAA">Value</span>() <span style="color: #4EC9B0">int</span> {</span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; box-shadow: inset 0 0 0 1px #282828"><span style="width: 32px; flex-shrink: 0; text-align: right; color: #CCCCCC">19</span><span style="white-space: pre"><span style="padding-left: 4ch"></span><span style="color: #569CD6">return</span> <span style="color: #9CDCFE">c</span>.<span style="color: #9CDCFE">n</span></span></div>
+<div style="display: flex; gap: 20px; min-height: 19px; "><span style="width: 32px; flex-shrink: 0; text-align: right; color: #6E7681">20</span><span style="white-space: pre">}</span></div>
+</div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; background: #181818; border-top: 1px solid #2B2B2B">
+<div style="display: flex; align-items: center; gap: 20px; padding: 0 16px; font-size: 11px">
+<div style="display: flex; align-items: center; height: 35px; box-sizing: border-box; border-bottom: 1px solid transparent; color: #9D9D9D">PROBLEMS</div>
+<div style="display: flex; align-items: center; height: 35px; box-sizing: border-box; border-bottom: 1px solid transparent; color: #9D9D9D">OUTPUT</div>
+<div style="display: flex; align-items: center; height: 35px; box-sizing: border-box; border-bottom: 1px solid transparent; color: #9D9D9D">DEBUG CONSOLE</div>
+<div style="display: flex; align-items: center; height: 35px; box-sizing: border-box; border-bottom: 1px solid #0078D4; color: #E7E7E7">TERMINAL</div>
+<div style="display: flex; align-items: center; height: 35px; box-sizing: border-box; border-bottom: 1px solid transparent; color: #9D9D9D">PORTS</div>
+<div style="flex-grow: 1"></div>
+<div style="font-size: 12px; color: #9D9D9D">bash</div>
+</div>
+<div style="overflow: hidden; padding: 4px 16px 8px; color: #CCCCCC; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre">coder@3f9c2a71d4e8:/workspace$ cd memory-race</div>
+<div style="min-height: 18px; white-space: pre">coder@3f9c2a71d4e8:/workspace/memory-race$ go test -race ./...</div>
+<div style="min-height: 18px; white-space: pre">==================</div>
+<div style="min-height: 18px; white-space: pre">WARNING: DATA RACE</div>
+<div style="min-height: 18px; white-space: pre">Read at 0x00c000012345 by goroutine 9:</div>
+<div style="min-height: 18px; white-space: pre">  counter.(*Counter).Value()</div>
+<div style="min-height: 18px; white-space: pre">      /workspace/memory-race/counter.go:19 +0x3c</div>
+<div style="min-height: 18px; white-space: pre"></div>
+<div style="min-height: 18px; white-space: pre">Previous write at 0x00c000012345 by goroutine 8:</div>
+<div style="min-height: 18px; white-space: pre">  counter.(*Counter).Inc()</div>
+<div style="min-height: 18px; white-space: pre">      /workspace/memory-race/counter.go:13 +0x5a</div>
+<div style="min-height: 18px; white-space: pre">==================</div>
+<div style="min-height: 18px; white-space: pre">--- FAIL: TestCounterConcurrent (0.00s)</div>
+<div style="min-height: 18px; white-space: pre">    testing.go:1617: race detected during execution of test</div>
+<div style="min-height: 18px; white-space: pre">FAIL</div>
+<div style="min-height: 18px; white-space: pre">FAIL	counter	0.014s</div>
+<div style="min-height: 18px; white-space: pre">FAIL</div>
+<div style="min-height: 18px; white-space: pre">coder@3f9c2a71d4e8:/workspace/memory-race$ <span style="background: #CCCCCC"> </span></div>
+</div>
+</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; height: 22px; padding: 0 12px; background: #181818; border-top: 1px solid #2B2B2B; font-size: 12px; color: #CCCCCC">
+<span>⊗ 0  ⚠ 0</span>
+<div style="flex-grow: 1"></div>
+<span>Ln 19, Col 13</span>
+<span>Tab Size: 4</span>
+<span>UTF-8</span>
+<span>LF</span>
+<span>{ } Go</span>
+<span>1.27.4</span>
+</div>
+</div>
+</section>
+</div>
+<sc-if value="{{ pageShown }}">
+<section aria-label="Страница урока" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column">
+<div style="flex-shrink: 0; box-sizing: border-box; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid #2F353E; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+<h2 style="flex: 1 1 200px; min-width: 0; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere">Две горутины и один счётчик</h2>
+</div>
+<div title="Страница урока: страница учителя в iframe" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column"><div style="flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding: 24px 32px; overflow: auto; display: flex; flex-direction: column; gap: 20px; background: #0E1A26; color: #E3EAF2; font-family: system-ui, sans-serif; font-size: 15px; line-height: 22px"><svg viewBox="0 0 760 270" role="img" aria-label="G1 и G2 читают счётчик n" width="760" height="270" style="display: block; max-width: 100%; height: auto; font-family: system-ui, sans-serif"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8FA8C8"></path></marker></defs><rect x="30" y="30" width="240" height="210" rx="14" fill="#13283A" stroke="#FFC857" stroke-width="2"></rect><text x="50" y="62" font-size="18" font-weight="700" fill="#FFC857">G1</text><text x="50" y="104" font-size="16" fill="#FFC857" font-weight="600">читает n → 5</text><text x="50" y="140" font-size="16" fill="#5D7189">n + 1 = 6</text><text x="50" y="176" font-size="16" fill="#5D7189">пишет n ← 6</text><rect x="490" y="30" width="240" height="210" rx="14" fill="#13283A" stroke="#4FD1C5" stroke-width="2"></rect><text x="510" y="62" font-size="18" font-weight="700" fill="#4FD1C5">G2</text><text x="510" y="104" font-size="16" fill="#4FD1C5" font-weight="600">читает n → 5</text><text x="510" y="140" font-size="16" fill="#5D7189">n + 1 = 6</text><text x="510" y="176" font-size="16" fill="#5D7189">пишет n ← 6</text><rect x="320" y="90" width="120" height="96" rx="12" fill="#1E3550" stroke="#8FA8C8" stroke-width="2"></rect><text x="380" y="116" text-anchor="middle" font-size="14" fill="#8FA8C8">n</text><text x="380" y="164" text-anchor="middle" font-size="40" font-weight="700" fill="#E3EAF2">5</text><path d="M320 138 L276 106" stroke="#8FA8C8" stroke-width="2" fill="none" marker-end="url(#arrow)"></path><path d="M440 138 L484 106" stroke="#8FA8C8" stroke-width="2" fill="none" marker-end="url(#arrow)"></path></svg><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><button type="button" style="min-height: 36px; padding: 0 16px; border: 1px solid #3B5878; border-radius: 8px; background: #17324A; color: #E3EAF2; font: inherit; font-size: 14px; cursor: pointer">← Назад</button><button type="button" style="min-height: 36px; padding: 0 16px; border: 1px solid #3B5878; border-radius: 8px; background: #17324A; color: #E3EAF2; font: inherit; font-size: 14px; cursor: pointer">Дальше →</button><span style="color: #9FB3C8; font-variant-numeric: tabular-nums">Шаг 2 из 4</span></div><p style="margin: 0; max-width: 640px">G2 читает n, пока G1 ещё не записала 6: обе горутины видят 5, и одна прибавка потеряется.</p></div></div>
+</section>
+</sc-if>
+<sc-if value="{{ lessonShown }}">
+<section aria-label="Урок" style="flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding: 28px 32px 48px; overflow-y: auto; display: flex; flex-direction: row; align-items: flex-start; justify-content: center">
+<div style="width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 13px; line-height: 22px; color: #F2B866">Урок · текущий узел</div>
+<h2 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Модель памяти и гонки данных</h2>
+</div>
+<div style="min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 26px"><p style="margin: 0px 0 0">Гонка данных — это <strong style="font-weight: 600">два обращения</strong> к одной переменной из разных горутин без синхронизации, когда хотя бы одно из них запись.</p><p style="margin: 14px 0 0">Защищать нужно и чтение: мьютекс, взятый только при записи, гонку не убирает.</p><div style="position: relative; margin: 14px 0 0"><pre style="margin: 0; overflow-x: auto; padding: 10px 12px; border: 1px solid #2F353E; border-radius: 8px; background: #1F1F1F; tab-size: 4"><code style="padding: 0; border-radius: 6px; color: #CCCCCC; white-space: pre; overflow-wrap: normal; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px"><span style="color: #569CD6">func</span> (c <span style="color: #D4D4D4">*</span>Counter) <span style="color: #DCDCAA">Inc</span>() {
+	c.mu.<span style="color: #DCDCAA">Lock</span>()
+	c.n<span style="color: #D4D4D4">++</span>
+	c.mu.<span style="color: #DCDCAA">Unlock</span>()
+}</code></pre></div><p style="margin: 14px 0 0">Найти гонку помогает детектор:</p><div style="position: relative; margin: 14px 0 0"><pre style="margin: 0; overflow-x: auto; padding: 10px 12px; border: 1px solid #2F353E; border-radius: 8px; background: #1F1F1F; tab-size: 4"><code style="padding: 0; border-radius: 6px; color: #CCCCCC; white-space: pre; overflow-wrap: normal; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px"><span style="color: #DCDCAA">go</span> test -race ./...</code></pre></div></div>
+<div style="padding: 16px; border: 1px solid #2F353E; border-radius: 16px; background: #181B20">
+<div style="margin-bottom: 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: #A3ABB6">Тьютор, при открытии урока</div>
+<div style="min-width: 0; overflow-wrap: anywhere"><p style="margin: 0px 0 0">Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через <code style="padding: 1px 5px; border-radius: 6px; background: #23272E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px">time.Sleep</code>.</p></div>
+</div>
+</div>
+</section>
+</sc-if>
+</main>
+<sc-if value="{{ panelOpen }}">
+<aside aria-label="Панель урока" style="flex: 1 1 420px; min-width: 0; min-height: 0; box-sizing: border-box; border-left: 1px solid #2F353E; background: #14171B; display: flex; flex-direction: column">
+<div role="tablist" aria-label="Панель урока" style="flex-shrink: 0; display: flex; gap: 4px; margin: 16px 16px 0; padding: 4px; border: 1px solid #2F353E; border-radius: 24px; background: #181B20">
+<button type="button" role="tab" aria-selected="{{ tasksSelected }}" onClick="{{ showTasks }}" style="flex: 1 1 0; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-radius: 20px; background: {{tasksTabBg}}; color: {{tasksTabFg}}; font: inherit; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3.5 5.5 L5 7 L7.5 4.5 M3.5 11.5 L5 13 L7.5 10.5 M10 5.8 H16.5 M10 11.8 H16.5 M10 16 H16.5"></path></svg><span>Задачи</span></button>
+<button type="button" role="tab" aria-selected="{{ chatSelected }}" onClick="{{ showChat }}" style="flex: 1 1 0; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-radius: 20px; background: {{chatTabBg}}; color: {{chatTabFg}}; font: inherit; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M4 4.5 H16 A1.5 1.5 0 0 1 17.5 6 V12.5 A1.5 1.5 0 0 1 16 14 H9 L5.5 16.8 V14 H4 A1.5 1.5 0 0 1 2.5 12.5 V6 A1.5 1.5 0 0 1 4 4.5 Z"></path></svg><span>Чат</span></button>
+</div>
+<sc-if value="{{ tasksShown }}">
+<section aria-label="Задачи" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column">
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; padding: 16px 16px 0">
+<div style="font-size: 13px; color: #F2B866">Урок · текущий узел</div>
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Модель памяти и гонки данных</h2>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px 16px">
+<div>
+<div style="margin-bottom: 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: #A3ABB6">Об уроке</div>
+<div style="min-width: 0; overflow-wrap: anywhere"><p style="margin: 0px 0 0">Тест <code style="padding: 1px 5px; border-radius: 6px; background: #23272E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px">TestCounterConcurrent</code> падает под детектором гонок.</p></div>
+</div>
+<ol aria-label="Задачи урока" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px">
+<li style="display: flex; gap: 12px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px"><span role="img" aria-label="Сделана" style="width: 22px; height: 22px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid #F2B866; border-radius: 11px; background: #F2B866; color: #A3ABB6; font-size: 12px; line-height: 1; font-weight: 600"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" style="flex-shrink: 0; fill: none; stroke: #0F1114; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M2.5 6.2 L5 8.6 L9.5 3.6"></path></svg></span><div style="min-width: 0; overflow-wrap: anywhere; flex: 1 1 auto; color: #A3ABB6"><p style="margin: 0px 0 0">Запустите <code style="padding: 1px 5px; border-radius: 6px; background: #23272E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px">go test -race</code> и найдите гонку в <code style="padding: 1px 5px; border-radius: 6px; background: #23272E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px; text-decoration: underline dotted #A3ABB6; text-decoration-thickness: 1px; text-underline-offset: 4px">counter.go</code>.</p></div></li>
+<li style="display: flex; gap: 12px; padding: 8px 10px; border: 1px solid #2F353E; border-radius: 12px; background: #181B20"><span style="width: 22px; height: 22px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid #F2B866; border-radius: 11px; color: #F2B866; font-size: 12px; line-height: 1; font-weight: 600">2</span><div style="min-width: 0; overflow-wrap: anywhere; flex: 1 1 auto"><p style="margin: 0px 0 0">Исправьте её.</p></div></li>
+</ol>
+<p style="margin: 0; padding: 0 10px 0 44px; font-size: 13px; line-height: 18px; color: #A3ABB6">Ещё 1 задача</p>
+</div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid #2F353E">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Проверить</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Пропустить</button>
+<span style="margin-left: auto; font-size: 13px; color: #A3ABB6">Задача 2 из 3</span>
+</div>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ chatShown }}">
+<section aria-label="Чат с тьютором" style="flex: 1 1 auto; min-width: 0; min-height: 0; box-sizing: border-box; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px">
+<a href="Main.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: #F2B866; text-decoration: none">Весь разговор</a>
+<div style="display: flex; flex-direction: column; gap: 14px"><div style="min-width: 0; overflow-wrap: anywhere"><p style="margin: 0px 0 0">Добавил в маршрут узел «sync.Cond»: в задаче с ограниченной очередью вы будили ожидающие горутины через <code style="padding: 1px 5px; border-radius: 6px; background: #23272E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px">time.Sleep</code>.</p></div></div>
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 14px; border-top: 1px solid #2F353E"><div style="min-width: 0; overflow-wrap: anywhere"><p style="margin: 0px 0 0">Гонку вы нашли верно. Теперь исправьте её: тест под детектором пока падает.</p></div><section aria-label="Вердикт" style="box-sizing: border-box; padding: 16px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #A3ABB6">Вердикт · задача 1 из 3 · на глаз</div><div style="font-size: 28px; line-height: 34px; font-weight: 600; color: #F2B866">Верно</div></section></div>
+<div style="align-self: flex-end; max-width: 90%; box-sizing: border-box; padding: 10px 16px; border-radius: 22px; background: #23272E">Почему без -race тест проходит?</div>
+<div style="display: flex; flex-direction: column; gap: 14px"><div style="min-width: 0; overflow-wrap: anywhere"><p style="margin: 0px 0 0">Гонка не обязана проявиться в каждом запуске: тест сравнивает только итоговое число, а оно обычно сходится. Попробуйте сначала ответить в task.md сами. Если нужно, добавлю в маршрут узел про happens-before.</p></div><section aria-label="Страница урока" style="box-sizing: border-box; padding: 16px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #A3ABB6">Страница урока</div><div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px"><h2 style="flex: 1 1 160px; min-width: 0; margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere">Две горутины и один счётчик</h2><button type="button" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid #4A525E; border-radius: 18px; background: transparent; color: #ECEEF1; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer"><span>Открыть</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M4 9 H14 M10 5 L14 9 L10 13"></path></svg></button></div></section></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 44px; padding: 0 16px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-size: 14px; cursor: pointer">Я застрял</button>
+<button type="button" style="min-height: 44px; padding: 0 16px; border: 1px solid #4A525E; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; font-size: 14px; cursor: pointer">Это я знаю</button>
+</div>
+<div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 20px; border-radius: 28px; background: #1C2026; border: 1px solid #2F353E">
+<label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Сообщение тьютору</label>
+<input id="ask" type="text" placeholder="Напишите тьютору" style="flex: 1 1 120px; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 0; border: 0; outline-offset: 6px; background: transparent; color: #ECEEF1; font: inherit">
+<button type="button" aria-label="Отправить" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #F2B866; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" style="fill: none; stroke: #0F1114; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 14.5 V3.5 M4.5 8 L9 3.5 L13.5 8"></path></svg></button>
+</div>
+</div>
+</section>
+</sc-if>
+</aside>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":944}}'>
+class Component extends DCLogic {
+state = { main: 'ide', panel: true, tab: 'tasks', tokens: false };
+renderVals() {
+const s = this.state;
+const light = (on) => (on ? '#ECEEF1' : 'transparent');
+const ink = (on) => (on ? '#0F1114' : '#ECEEF1');
+const tasks = s.panel && s.tab === 'tasks';
+const chat = s.panel && s.tab === 'chat';
+return {
+lessonPressed: s.main === 'lesson',
+idePressed: s.main === 'ide',
+tasksPressed: tasks,
+chatPressed: chat,
+panelOpen: s.panel,
+panelName: s.panel ? 'Скрыть панель' : 'Показать панель',
+lessonBg: light(s.main === 'lesson'),
+lessonFg: ink(s.main === 'lesson'),
+ideBg: light(s.main === 'ide'),
+ideFg: ink(s.main === 'ide'),
+pagePressed: s.main === 'page',
+pageBg: light(s.main === 'page'),
+pageFg: ink(s.main === 'page'),
+pageShown: s.main === 'page',
+tasksBg: light(tasks),
+tasksFg: ink(tasks),
+chatBg: light(chat),
+chatFg: ink(chat),
+panelBg: light(s.panel),
+panelFg: ink(s.panel),
+ideDisplay: s.main === 'ide' ? 'flex' : 'none',
+lessonShown: s.main === 'lesson',
+tasksShown: s.tab === 'tasks',
+chatShown: s.tab === 'chat',
+tasksSelected: s.tab === 'tasks',
+chatSelected: s.tab === 'chat',
+tasksTabBg: s.tab === 'tasks' ? '#ECEEF1' : 'transparent',
+tasksTabFg: s.tab === 'tasks' ? '#0F1114' : '#A3ABB6',
+chatTabBg: s.tab === 'chat' ? '#ECEEF1' : 'transparent',
+chatTabFg: s.tab === 'chat' ? '#0F1114' : '#A3ABB6',
+showLesson: () => this.setState({ main: 'lesson' }),
+showIDE: () => this.setState({ main: 'ide' }),
+showPage: () => this.setState({ main: 'page' }),
+showTasks: () => this.setState({ panel: true, tab: 'tasks' }),
+showChat: () => this.setState({ panel: true, tab: 'chat' }),
+togglePanel: () => this.setState({ panel: !this.state.panel }),
+tokensShown: s.tokens,
+tokensBg: s.tokens ? '#23272E' : 'transparent',
+showTokens: () => this.setState({ tokens: true }),
+hideTokens: () => this.setState({ tokens: false })
+};
+}
+}
+</script>
+</body>
+</html>

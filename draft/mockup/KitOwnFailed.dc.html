@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Свой набор: образ не собрался</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}summary:hover{background:#23272E}
+details[open] .arrow{transform:rotate(90deg)}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Разделы" style="position: sticky; top: 0; height: 100vh; align-self: flex-start; z-index: 1; flex: 0 0 64px; box-sizing: border-box; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="position: relative; margin-bottom: 8px">
+<button type="button" aria-label="Открыть панель" aria-expanded="false" onClick="{{ toggle }}" onMouseEnter="{{ onToggle }}" onMouseLeave="{{ off }}" onFocus="{{ onToggle }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgToggle}}; color: #ECEEF1; cursor: pointer"><sc-if value="{{ logoShown }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg></sc-if><sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16 M11.5 8 L13.5 10 L11.5 12"></path></svg></sc-if></button>
+<sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Открыть панель</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="CourseList.dc.html" aria-label="Мои курсы" onMouseEnter="{{ onCourses }}" onMouseLeave="{{ off }}" onFocus="{{ onCourses }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgCourses}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg></a>
+<sc-if value="{{ tipCourses }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Мои курсы</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="Kits.dc.html" aria-label="Наборы" onMouseEnter="{{ onKits }}" onMouseLeave="{{ off }}" onFocus="{{ onKits }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: #23272E; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg></a>
+<sc-if value="{{ tipKits }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Наборы</div>
+</sc-if>
+</div>
+<div style="position: relative; margin-top: auto">
+<a href="Settings.dc.html" aria-label="Настройки" onMouseEnter="{{ onSettings }}" onMouseLeave="{{ off }}" onFocus="{{ onSettings }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgSettings}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M15.57 8.05 L17.5 8.75 L17.5 11.25 L15.57 11.95 A5.9 5.9 0 0 1 15.31 12.56 L16.18 14.42 L14.42 16.18 L12.56 15.31 A5.9 5.9 0 0 1 11.95 15.57 L11.25 17.5 L8.75 17.5 L8.05 15.57 A5.9 5.9 0 0 1 7.44 15.31 L5.58 16.18 L3.82 14.42 L4.69 12.56 A5.9 5.9 0 0 1 4.43 11.95 L2.5 11.25 L2.5 8.75 L4.43 8.05 A5.9 5.9 0 0 1 4.69 7.44 L3.82 5.58 L5.58 3.82 L7.44 4.69 A5.9 5.9 0 0 1 8.05 4.43 L8.75 2.5 L11.25 2.5 L11.95 4.43 A5.9 5.9 0 0 1 12.56 4.69 L14.42 3.82 L16.18 5.58 L15.31 7.44 Z"></path><circle cx="10" cy="10" r="2.5"></circle></svg></a>
+<sc-if value="{{ tipSettings }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Настройки</div>
+</sc-if>
+</div>
+</nav>
+</sc-if>
+<sc-if value="{{ sideOpen }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Разделы" style="position: sticky; top: 0; height: 100vh; align-self: flex-start; z-index: 1; flex: 1 1 280px; max-width: 320px; box-sizing: border-box; padding: 16px 12px; background: #181B20; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px; padding-left: 10px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg>
+<div style="flex-grow: 1; font-size: 20px; line-height: 28px; font-weight: 600">gradus</div>
+<button type="button" aria-label="Свернуть панель" aria-expanded="true" onClick="{{ toggle }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #23272E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="CourseList.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg><span>Мои курсы</span></a>
+<a href="Kits.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; color: #ECEEF1; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg><span>Наборы</span></a>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 4px">
+<a href="Settings.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M15.57 8.05 L17.5 8.75 L17.5 11.25 L15.57 11.95 A5.9 5.9 0 0 1 15.31 12.56 L16.18 14.42 L14.42 16.18 L12.56 15.31 A5.9 5.9 0 0 1 11.95 15.57 L11.25 17.5 L8.75 17.5 L8.05 15.57 A5.9 5.9 0 0 1 7.44 15.31 L5.58 16.18 L3.82 14.42 L4.69 12.56 A5.9 5.9 0 0 1 4.43 11.95 L2.5 11.25 L2.5 8.75 L4.43 8.05 A5.9 5.9 0 0 1 4.69 7.44 L3.82 5.58 L5.58 3.82 L7.44 4.69 A5.9 5.9 0 0 1 8.05 4.43 L8.75 2.5 L11.25 2.5 L11.95 4.43 A5.9 5.9 0 0 1 12.56 4.69 L14.42 3.82 L16.18 5.58 L15.31 7.44 Z"></path><circle cx="10" cy="10" r="2.5"></circle></svg><span>Настройки</span></a>
+</div>
+</nav>
+</sc-if>
+
+<main style="flex: 999 1 320px; min-width: 0; box-sizing: border-box; padding: 32px 24px 40px; display: flex; flex-direction: column; align-items: center">
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<a href="Kits.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: #A3ABB6; text-decoration: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M10 3.5 L5.5 8 L10 12.5"></path></svg><span>Наборы</span></a>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: flex-start; gap: 14px">
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px"><h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">Haskell</h1><span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 8px; background: #23272E; font-size: 13px; line-height: 18px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #F2B866"><circle cx="8" cy="5" r="2.75"></circle><path d="M2.75 14 C3 10.9 5.2 9.5 8 9.5 S13 10.9 13.25 14"></path></svg>Пользовательский</span></div>
+<div style="position: relative; flex-shrink: 0; margin: -2px 0; display: inline-flex">
+<button type="button" aria-label="Действия с набором «Haskell»" aria-expanded="{{ menuExpanded }}" onClick="{{ toggleMenu }}" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #2F353E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: currentColor; stroke: none"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg></button>
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+<div role="menu" style="position: absolute; right: 0; top: 46px; z-index: 3; width: 248px; box-sizing: border-box; padding: 6px; border-radius: 14px; background: #23272E; border: 1px solid #3A414B; display: flex; flex-direction: column">
+<a href="KitDeletion.dc.html" role="menuitem" onMouseEnter="{{ onDelete }}" onMouseLeave="{{ off }}" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: {{ bgDelete }}; color: #FF9B8F; text-decoration: none">Удалить</a>
+</div>
+</sc-if>
+</div>
+</div>
+<div style="color: #A3ABB6">Изучать Haskell: от функций и типов до монад — с тестами и GHCi.</div>
+</div>
+</div>
+<section aria-label="Среда набора" style="box-sizing: border-box; min-width: 0; padding: 20px 24px 24px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px"><h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Среда</h2><span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 12px; background: #23272E; font-size: 13px; line-height: 18px"><span>Образ не собрался</span></span></div>
+<p style="margin: 0">Образ контейнера курса gradus собирает на этой машине — один раз для всех курсов набора, по вашему действию.</p>
+<p style="margin: 0">Сборка остановилась на шаге 2 из 3. Последние строки её вывода:</p>
+<div style="overflow-x: auto; padding: 10px 14px; border-radius: 12px; background: #0B0D10; border: 1px solid #2F353E; color: #D5DAE3; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px">
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 [2/3] RUN curl -fsSL https://downloads.haskell.org/ghcup/x86_64-linux-ghcup -o /usr/local/bin/ghcup …</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 3.398 [ Error ] [GHCup-00140] Unable to download file: https://downloads.haskell.org/~ghc/9.12.2/ghc-9.12.2-x86_64-deb12-linux.tar.xz</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">#6 ERROR: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">------</div>
+<div style="min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere">ERROR: failed to solve: process "/bin/sh -c curl -fsSL …" did not complete successfully: exit code: 1</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #F2B866; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Собрать снова</button>
+<button type="button" style="min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: #F2B866; font: inherit; font-weight: 600; cursor: pointer">Вернуть прежнюю версию</button>
+</div>
+<p style="margin: 0">Программа внутри контейнера может отключить у себя случайное размещение адресов в памяти, ASLR, — так работают ThreadSanitizer, MemorySanitizer и отладчик gdb.</p>
+</section>
+<p style="margin: 0">Набор для курсов по Haskell.</p>
+<section aria-label="Курсы с этим набором" style="box-sizing: border-box; min-width: 0; padding: 20px 24px 24px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Курсы с этим набором</h2>
+<p style="margin: 0">Примеры запросов. Тьютор уточнит цель в чате и составит маршрут под вас.</p>
+<ul aria-label="Примеры курсов" style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+<li style="box-sizing: border-box; min-width: 0; padding: 16px; border-radius: 14px; background: #0F1114; border: 1px solid #2F353E; display: flex; flex-direction: column; align-items: flex-start; gap: 10px"><span style="padding: 2px 8px; border-radius: 10px; background: #17202E; color: #8DB8FF; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase">С нуля</span><h3 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Haskell с нуля</h3><p style="margin: 0; flex-grow: 1; color: #A3ABB6; font-size: 14px; line-height: 20px">«Хочу выучить Haskell с нуля.»</p><ul aria-label="Темы" style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px"><li style="padding: 1px 8px; border-radius: 10px; border: 1px solid #2F353E; color: #A3ABB6; font-size: 12px; line-height: 18px">типы</li></ul><a href="Start.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: #F2B866; color: #0F1114; font-weight: 600; text-decoration: none">Начать курс</a></li>
+</ul>
+</section>
+<section aria-label="Что запускает тьютор" style="box-sizing: border-box; min-width: 0; padding: 20px 24px 24px; border-radius: 16px; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Что запускает тьютор</h2>
+<p style="margin: 0">Тьютор запускает в контейнере курса только эти команды, с этими флагами. Другую команду или другой флаг gradus не запустит.</p>
+<div style="overflow-x: auto; padding: 16px 20px; border-radius: 12px; background: #0F1114; border: 1px solid #2F353E; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 14px; line-height: 24px">
+<div style="min-width: 560px; display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 12px">
+<div style="display: contents"><span style="color: #4A525E">$</span><span style="white-space: nowrap; font-weight: 500">cabal test</span><span style="color: #F2B866"><span style="white-space: nowrap">[--offline]</span> <span style="white-space: nowrap">[--test-options=<span style="color: #A3ABB6">…</span>]</span></span></div>
+<div style="display: contents"><span style="color: #4A525E">$</span><span style="white-space: nowrap; font-weight: 500">cabal build</span><span style="color: #F2B866"><span style="white-space: nowrap">[--offline]</span></span></div>
+<div style="display: contents"><span style="color: #4A525E">$</span><span style="white-space: nowrap; font-weight: 500">runghc</span><span style="color: #F2B866"><span style="white-space: nowrap">[-Wall]</span> <span style="white-space: nowrap; color: #A3ABB6">[пути…]</span></span></div>
+<div style="grid-column: 1 / -1; margin-top: 8px; color: #A3ABB6"># каждая — в контейнере курса, без сети, не больше 2 минут</div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 14px; line-height: 20px; color: #A3ABB6"><span><code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; color: #ECEEF1">[ ]</code> — можно не писать</span><span><code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; color: #ECEEF1">=…</code> — со значением: <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; color: #ECEEF1">-count=1</code></span><span><code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; color: #ECEEF1">пути</code> — папки, файлы и пакеты внутри папки, где запущена команда</span></div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+state = { open: false, tip: null, menu: false };
+renderVals() {
+const s = this.state;
+const hover = '#23272E';
+const on = (k) => () => this.setState({ tip: k });
+const bg = (k) => (s.tip === k ? hover : 'transparent');
+return {
+railOpen: !s.open,
+sideOpen: s.open,
+toggle: () => this.setState({ open: !this.state.open, tip: null }),
+tipToggle: s.tip === 'toggle',
+logoShown: s.tip !== 'toggle',
+tipCourses: s.tip === 'courses',
+tipKits: s.tip === 'kits',
+onToggle: on('toggle'),
+onCourses: on('courses'),
+onKits: on('kits'),
+onSettings: on('settings'),
+tipSettings: s.tip === 'settings',
+bgSettings: s.tip === 'settings' ? hover : 'transparent',
+off: () => this.setState({ tip: null }),
+menuOpen: s.menu,
+menuExpanded: String(s.menu),
+toggleMenu: () => this.setState({ menu: !this.state.menu }),
+onDelete: on('delete'),
+bgDelete: s.tip === 'delete' ? '#2F353E' : 'transparent',
+bgToggle: bg('toggle'),
+bgCourses: bg('courses')
+};
+}
+}
+</script>
+</body>
+</html>

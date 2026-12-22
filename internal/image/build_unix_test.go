@@ -51,7 +51,7 @@ image)
         cat "$dir/images" 2>/dev/null || true ;;
     rm)
         echo "$*" >> "$dir/calls"
-        if [ -f "$dir/rm-waits" ]; then touch "$dir/removing"; while :; do sleep 0.02; done; fi
+        if [ -f "$dir/rm-waits" ]; then touch "$dir/removing"; while [ ! -f "$dir/rm-goes" ]; do sleep 0.02; done; fi
         refused=$(awk -F '\t' -v ref="$3" '$1 == ref { print $2 }' "$dir/rm-refuses" 2>/dev/null)
         if [ -n "$refused" ]; then printf '%%b\n' "$refused" >&2; exit 1; fi ;;
     *)
@@ -251,6 +251,10 @@ func TestAFailedBuildSaysWhereAndIsBuiltAgain(t *testing.T) {
  > [3/9] RUN set -eu; apt-get update:
 #7 0.512 Err:1 http://snapshot.debian.org trixie InRelease
 ------
+Dockerfile:20
+--------------------
+  20 | >>> RUN set -eu; apt-get update
+--------------------
 ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100`, 1))
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
@@ -266,6 +270,9 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get up
 	}
 	if last := failed.Output[len(failed.Output)-1]; !strings.HasPrefix(last, "ERROR: failed to build") {
 		t.Errorf("the tail ends with %q", last)
+	}
+	if slices.Contains(failed.Output, "Dockerfile:20") {
+		t.Errorf("the tail repeats the Dockerfile: %q", failed.Output)
 	}
 	// It stays failed while this gradus runs, Docker asked anew each time.
 	if again := b.State(context.Background()); again.State != Failed || again.Step.N != 3 {
@@ -408,14 +415,11 @@ func TestAStepWithNoMarkIsNamedByItsInstruction(t *testing.T) {
 	}
 }
 
-// The builders of the kits: each kit's image by its own builder, a kit there is none of failed, and
-// a watch told of a change of any kit's build.
-func TestTheKitsHaveABuilderEach(t *testing.T) {
-	f := newFakeDocker(t)
-	other := fixture
-	other.ID = "counters"
+// builders are the builders of the kits through the fake, their builds waited for at the test's end.
+func builders(t *testing.T, f *fakeDocker) (context.Context, *Builders) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	bs := NewBuilders(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000}, []kits.Kit{fixture, other})
+	bs := NewBuilders(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000})
 	t.Cleanup(func() {
 		cancel()
 		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
@@ -424,17 +428,33 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if bs.Of("beads").Kit() != "beads" || bs.Of("counters").Kit() != "counters" || bs.Of("none") != nil {
+	return ctx, bs
+}
+
+// changedImage is the kit with another file in its image, and so another version.
+func changedImage(kit kits.Kit, content string) kits.Kit {
+	kit.Image.Files = append(slices.Clone(kit.Image.Files), kits.File{Path: "z", Content: []byte(content)})
+	return kit
+}
+
+// The builders of the kits: each kit's image by its own builder, no kit failed, and a watch told of a
+// change of its own kit's build alone.
+func TestTheKitsHaveABuilderEach(t *testing.T) {
+	f := newFakeDocker(t)
+	other := fixture
+	other.ID = "counters"
+	ctx, bs := builders(t, f)
+	if beads, counters := bs.Of(fixture), bs.Of(other); beads.Kit() != "beads" || counters.Kit() != "counters" || bs.Of(other) != counters {
 		t.Fatal("the builders are not one for each kit")
 	}
-	if !strings.Contains(bs.Image("counters"), "-counters-") || bs.Image("beads") == bs.Image("counters") || bs.Image("none") != "" {
-		t.Errorf("the images are %q and %q", bs.Image("beads"), bs.Image("counters"))
+	if !strings.Contains(bs.Image(other), "-counters-") || bs.Image(fixture) == bs.Image(other) || bs.Image(kits.Kit{}) != "" {
+		t.Errorf("the images are %q and %q", bs.Image(fixture), bs.Image(other))
 	}
-	if got := bs.State(ctx, "beads"); got.State != NotBuilt || got.Image != bs.Image("beads") {
+	if got := bs.State(ctx, fixture); got.State != NotBuilt || got.Image != bs.Image(fixture) {
 		t.Errorf("the state of beads is %+v", got)
 	}
-	for _, got := range []State{bs.State(ctx, "none"), bs.Build(ctx, "none")} {
-		if got.State != Failed || got.Error != "gradus has no kit none" {
+	for _, got := range []State{bs.State(ctx, kits.Kit{}), bs.Build(ctx, kits.Kit{})} {
+		if got.State != Failed || got.Error != "the image is of no kit" {
 			t.Errorf("the state of no kit is %+v", got)
 		}
 	}
@@ -443,7 +463,7 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 	none, stopNone := bs.Watch("none")
 	stopNone()
 	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
-	if got := bs.Build(ctx, "counters"); got.State != Building {
+	if got := bs.Build(ctx, other); got.State != Building {
 		t.Errorf("the build of counters began as %+v", got)
 	}
 	select {
@@ -462,7 +482,60 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 	}
 	stopBeads()
 	f.write("go", "")
-	until(t, bs.Of("counters"), is(Built))
+	until(t, bs.Of(other), is(Built))
+}
+
+// A version of a kit is built by a builder of its own, from the bytes it was made of: a build goes on
+// while another version is asked for and built, those who watch the kit are told of both, and the
+// builder of an earlier version is forgotten once it does not build.
+func TestAVersionOfAKitHasABuilderOfItsOwn(t *testing.T) {
+	f := newFakeDocker(t)
+	ctx, bs := builders(t, f)
+	first, second := changedImage(fixture, "1"), changedImage(fixture, "2")
+	if bs.Image(first) == bs.Image(second) {
+		t.Fatalf("both versions have the image %s", bs.Image(first))
+	}
+	changed, stop := bs.Watch("beads")
+	defer stop()
+	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
+	building := bs.Of(first)
+	if got := bs.Build(ctx, first); got.State != Building || got.Image != bs.Image(first) {
+		t.Fatalf("the build of the first version began as %+v", got)
+	}
+	if got := bs.State(ctx, second); got.State != NotBuilt || got.Image != bs.Image(second) {
+		t.Errorf("while the first version builds, the second is %+v", got)
+	}
+	if got := bs.State(ctx, first); got.State != Building || bs.Of(first) != building {
+		t.Errorf("the build of the first version was lost to the second: %+v", got)
+	}
+	drain(changed)
+	if got := bs.Build(ctx, second); got.State != Building || got.Image != bs.Image(second) {
+		t.Errorf("the build of the second version began as %+v", got)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Error("the build of the second version was not told to the watcher of the kit")
+	}
+	f.write("go", "")
+	until(t, building, is(Built))
+	if err := bs.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	bs.State(ctx, changedImage(fixture, "3"))
+	if n := len(bs.byKit["beads"].byVersion); n != 1 {
+		t.Errorf("%d builders of the kit are kept, want that of the version asked for last", n)
+	}
+}
+
+func drain(changed <-chan struct{}) {
+	for {
+		select {
+		case <-changed:
+		case <-time.After(200 * time.Millisecond):
+			return
+		}
+	}
 }
 
 func TestTheBuildEndsWithGradus(t *testing.T) {
@@ -515,7 +588,7 @@ func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
 	// docker answers the probe, and is gone when the build starts.
 	b.cli.Binary = filepath.Join(t.TempDir(), "gone")
 	b.starting.Lock()
-	run := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	run := newBuild(b.ctx)
 	b.mu.Lock()
 	b.last = run
 	b.mu.Unlock()
@@ -528,7 +601,7 @@ func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
 
 	t.Setenv("PATH", t.TempDir())
 	b.cli.Binary = ""
-	run = &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	run = newBuild(b.ctx)
 	b.run(run)
 	if got := run.state(b.tag, b.kit.Image.Marks); got.State != Failed || got.Error != docker.ErrNotFound.Error() {
 		t.Errorf("the state is %+v", got)
@@ -539,7 +612,7 @@ func TestAWatchStops(t *testing.T) {
 	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000, Kit: fixture})
 	changed, stop := b.Watch()
 	stop()
-	b.notify()
+	b.shared.notify()
 	select {
 	case <-changed:
 		t.Error("a watch stopped was told of a change")
@@ -569,6 +642,50 @@ func TestTheErrorCutsTheCommandShort(t *testing.T) {
 	}
 	if got := lastError(tail[:2], 1); !strings.HasPrefix(got, `ERROR: process "/bin/sh -c set -eu; яя`) || !strings.HasSuffix(got, `…" did not complete successfully: exit code: 100`) {
 		t.Errorf("the vertex's error is %s", got)
+	}
+}
+
+// A failed build ends with what its step wrote: the lines of the Dockerfile and the command, which Docker repeats
+// after it, whole and up to three times, are taken off and cut short, or they alone would be the last lines the
+// pages show and all that fits what the tutor is given.
+func TestAFailedBuildEndsWithTheWordsOfItsStep(t *testing.T) {
+	const short = "/bin/sh -c set -eu; ghcup install ghc"
+	long := "/bin/sh -c set -eu; " + strings.Repeat("a", 2*maxLine)
+	cut := "/bin/sh -c set -eu; " + strings.Repeat("a", shownCommand-20) + "…"
+	for command, shown := range map[string]string{short: short, long: cut} {
+		output := "#8 [5/9] RUN " + command[len("/bin/sh -c "):] + "\n" +
+			"#8 9.1 [ Error ] ./configure exited with 1\n" +
+			"#8 ERROR: process \"" + command + "\" did not complete successfully: exit code: 1\n" +
+			"------\n" +
+			" > [5/9] RUN " + command[len("/bin/sh -c "):] + ":\n" +
+			"9.1 [ Error ] ./configure exited with 1\n" +
+			"------\n" +
+			"Dockerfile:73\n" +
+			"--------------------\n" +
+			"  72 |     # step: GHC\n" +
+			"  73 | >>> RUN " + command + "\n" +
+			"--------------------\n" +
+			"ERROR: failed to build: failed to solve: process \"" + command + "\" did not complete successfully: exit code: 1\n"
+		var tail []string
+		readLines(strings.NewReader(output), func(line string) { tail = append(tail, line) })
+		got := ownWords(tail)
+		if len(got) != 8 || got[1] != "#8 9.1 [ Error ] ./configure exited with 1" || got[5] != "9.1 [ Error ] ./configure exited with 1" || got[6] != "------" {
+			t.Fatalf("the output is kept as\n%s", strings.Join(got, "\n"))
+		}
+		for i, begins := range map[int]string{2: "#8 ERROR: process \"", 7: "ERROR: failed to build: failed to solve: process \""} {
+			if !strings.HasPrefix(got[i], begins+shown) || len(got[i]) > len(begins)+len(cut)+60 {
+				t.Errorf("the error is kept as %s", got[i])
+			}
+		}
+		if !strings.HasPrefix(got[4], " > [5/9] RUN set -eu; ") || len(got[4]) > 120 {
+			t.Errorf("the step is told again as %s", got[4])
+		}
+	}
+	// Of what is not Docker's whole excerpt nothing is taken off, nor of what a step wrote like it.
+	for _, tail := range [][]string{{"Dockerfile:1", "and no rule"}, {"#8 0.1 Dockerfile:1", "#8 0.1 --------------------", "ERROR: no"}} {
+		if got := ownWords(tail); !slices.Equal(got, tail) {
+			t.Errorf("%q is kept as %q", tail, got)
+		}
 	}
 }
 

@@ -1,0 +1,549 @@
+/*
+ * The look of a kit of the learner's own: the head of its page and the card they confirm it by, the
+ * styles of draft/mockup/KitOwn.dc.html, value for value, with the colours of theme.css. The card is as
+ * wide as its place — a page, a chat —, not as the window.
+ */
+
+.kit-icon {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.kit-word {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+/* The head: the picture of a kit that waits, beside its name with its marks and what it is for. */
+.kit-own-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+}
+
+.kit-own-picture {
+    flex-shrink: 0;
+    width: 112px;
+    height: 72px;
+    border-radius: 12px;
+    background: var(--hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kit-own-picture img {
+    display: block;
+    max-width: 88%;
+    max-height: 88%;
+}
+
+.kit-own-names {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Beside the picture, or under it in a narrow place. */
+.kit-own-head .kit-own-names {
+    flex: 1 1 260px;
+}
+
+/* The name with its marks, and at the right edge the menu of the kit, no higher than the line of the name. */
+.kit-own-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.kit-own-row .course-menu {
+    margin: -2px 0;
+}
+
+.kit-own-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+}
+
+.kit-own-title .kit-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* That the kit is the learner's, not to be taken for a category, which is outlined. */
+.kit-own {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 8px;
+    background: var(--hover);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+.kit-own .kit-icon {
+    color: var(--accent-text);
+}
+
+.kit-standing {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent-text);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+.kit-standing-unread {
+    color: var(--danger);
+}
+
+.kit-unread {
+    border-color: var(--danger);
+}
+
+.kit-unread .kit-card-title {
+    color: var(--danger);
+}
+
+/* A heading the learner's action leads to: the focus is there for a reader of the screen, not drawn. */
+.kit-card-title:focus {
+    outline: none;
+}
+
+.kit-warning {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--accent-ground);
+}
+
+.kit-warning > div {
+    min-width: 0;
+}
+
+.kit-warning .kit-icon {
+    margin-top: 1px;
+    color: var(--accent-text);
+}
+
+.kit-warning strong,
+.kit-changes strong,
+.kit-widened strong {
+    font-weight: 600;
+}
+
+.kit-warning-reason {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+/* The card, its parts one under another. */
+.kit-confirm {
+    container-type: inline-size;
+}
+
+.kit-confirm-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.kit-confirm-head,
+.kit-confirm-part {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kit-confirm-title {
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+}
+
+.kit-confirm-note {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+
+/* The files that differ from those confirmed before, in the colour of what is added. */
+.kit-changes {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--added-ground);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kit-changes dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+}
+
+.kit-changes-line,
+.kit-confirm-host {
+    display: contents;
+}
+
+.kit-changes dt {
+    color: var(--text-secondary);
+}
+
+.kit-changes dd {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 16px;
+}
+
+/* A line of a command goes on under its words: the card does not scroll sideways. */
+.kit-confirm-terminal {
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 22px;
+}
+
+.kit-confirm-command {
+    padding-left: 18px;
+    text-indent: -18px;
+    overflow-wrap: anywhere;
+}
+
+.kit-confirm-command .kit-terminal-command,
+.kit-confirm-command .kit-terminal-part {
+    white-space: normal;
+}
+
+/* The words are the kit's own, of any length: they leave the hosts their room, and in a narrow card the
+   hosts stand under them. */
+.kit-confirm .ide-hosts-list {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+}
+
+.kit-confirm .ide-hosts-list dt,
+.kit-confirm .ide-hosts-list dd {
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 480px) {
+    .kit-confirm .ide-hosts-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.kit-confirm-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 20px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-confirm-fact {
+    color: var(--text-secondary);
+}
+
+.kit-widened {
+    padding-left: 14px;
+    border-left: 3px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* The files, each a line that opens the contents under it. */
+.kit-files {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--page);
+}
+
+.kit-file + .kit-file {
+    border-top: 1px solid var(--border);
+}
+
+/* The marks of a file wrap under its name, not under the arrow; its size stays at the right of the first line. */
+.kit-file-line {
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    list-style: none;
+}
+
+summary.kit-file-line {
+    cursor: pointer;
+}
+
+summary.kit-file-line::-webkit-details-marker {
+    display: none;
+}
+
+summary.kit-file-line:hover {
+    background: var(--hover);
+}
+
+summary.kit-file-line:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+}
+
+.kit-file-open {
+    color: var(--text-secondary);
+}
+
+.kit-file-line .kit-file-open {
+    margin-top: 4px;
+}
+
+.kit-file[open] > summary .kit-file-open {
+    transform: rotate(90deg);
+}
+
+/* A file that does not open keeps its name in the line of the others, past the arrow. */
+.kit-file-closed {
+    padding-left: 36px;
+}
+
+/* The files the learner need not look for, under one line in the chat: its arrow alone turns as it opens. */
+.kit-files-more {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-files-rest > .kit-file {
+    border-top: 1px solid var(--border);
+}
+
+/* The output of a build under way in the chat, out of sight until it is opened. */
+.kit-build-output > .ide-output {
+    margin-top: 10px;
+}
+
+.kit-build-output > summary {
+    width: fit-content;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.kit-build-output > summary::-webkit-details-marker {
+    display: none;
+}
+
+.kit-build-output > summary:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+.kit-build-output[open] > summary .kit-file-open {
+    transform: rotate(90deg);
+}
+
+.kit-file-name {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+}
+
+.kit-file-mark {
+    color: var(--added);
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+.kit-file-unseen {
+    color: var(--danger);
+}
+
+.kit-file-binary {
+    color: var(--text-secondary);
+}
+
+.kit-file-size {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.kit-confirm .kit-file-note {
+    padding: 8px 14px 10px;
+    color: var(--danger);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.kit-file-text {
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    background: var(--console);
+    color: var(--console-text);
+}
+
+.kit-file-text:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+}
+
+/* The parts of a long text out of sight are not drawn until they are in it; each is cut at its box, so the room beside the text is its own. */
+.kit-file-text pre {
+    margin: 0;
+    padding: 0 14px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    content-visibility: auto;
+    contain-intrinsic-height: auto 3600px;
+}
+
+.kit-file-text mark {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--danger);
+    color: var(--on-danger);
+}
+
+.kit-confirm-act {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kit-confirm-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* While the learner's action is on its way, it is not one that may be pressed again. */
+.kit-card .ide-action[aria-disabled="true"],
+.kit-chat .ide-action[aria-disabled="true"],
+.ide-card .ide-action[aria-disabled="true"] {
+    background: var(--hover);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+/*
+ * The check of the kit by its example, under the state of its image (KitCheck.tsx). What is said there first
+ * is a status, kept in the page while it says nothing, when it takes no place among the others.
+ */
+.kit-check:empty {
+    position: absolute;
+}
+
+.kit-check-quiet {
+    color: var(--text-secondary);
+}
+
+.kit-check-failed {
+    font-weight: 600;
+    color: var(--danger);
+}
+
+/*
+ * What the learner does about a failure (KitFailure.tsx): the actions in a row, the quiet one of them under
+ * the others where the place is narrow, and its second step, in the look of what a kit asks for beside the usual.
+ */
+.kit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.kit-put-back,
+.kit-put-back-leave {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.kit-put-back:hover {
+    color: var(--accent-text-hover);
+}
+
+.kit-put-back-leave {
+    padding: 0 10px;
+    color: var(--text-secondary);
+}
+
+.kit-put-back-leave:hover {
+    color: var(--text);
+}
+
+.kit-put-back[aria-disabled="true"],
+.kit-put-back-leave[aria-disabled="true"] {
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.kit-put-back-step {
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 0 14px;
+    border: 0;
+    border-left: 3px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kit-put-back-step strong {
+    font-weight: 600;
+}
+
+/* The question takes the focus as it opens: for a reader of the screen, not drawn. */
+.kit-put-back-step:focus {
+    outline: none;
+}

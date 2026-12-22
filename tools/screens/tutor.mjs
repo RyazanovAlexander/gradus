@@ -11,6 +11,9 @@
 // it as it calls any API of the format, with -provider openai and -base-url (DECISIONS.md, entry
 // 27), and runs its tools in its own loop, so what it draws is what a real model would make of the
 // same words and calls.
+// Where the learner has a kit of their own of ownkit.mjs confirmed, it drafts the goal with that one.
+// Asked for a kit in the words of KIT_ASK, in any course and at any turn, it writes the draft of the one
+// draft/mockup/ChatKit.dc.html draws and shows it; and it answers its confirmation.
 // It takes no package, and keeps nothing but how many turns of the learner it has answered in each
 // course.
 //
@@ -23,6 +26,8 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+
+import { DRAFT, NOT_TEXT, OWN_KIT } from './ownkit.mjs';
 
 /** The steps of the mockup's scale, and the step it draws for each of its topics. */
 export const STEPS = ['не знаком', 'слышал', 'пользуюсь с подсказкой', 'пользуюсь уверенно', 'объясню другому'];
@@ -508,8 +513,83 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
     return { text: '', calls: [] };
 }
 
+/** The name of the kit of the learner's own in gradus's list of the kits, which the tutor drafts a goal with where it is there. */
+const OWN = `own-${OWN_KIT}`;
+
+/** What the learner writes for a kit, on no board: as the request of a course, and once they have confirmed one before. */
+export const KIT_ASK = 'Хочу выучить Haskell с нуля.';
+export const KIT_AGAIN = 'Обнови GHC в наборе Haskell.';
+
+/** The tutor's words with the card of a kit, and on its confirmation, on no board either. */
+export const KIT_WORDS = 'Готового набора для Haskell нет, поэтому я написал его. Посмотрите карточку.';
+export const KIT_TAKEN = 'Набор подтверждён.';
+
+/** The tutor's words on a failure of the kit given, on no board either: no card follows them, so the one given stays. */
+export const KIT_LOOKS = 'Смотрю, что пошло не так.';
+
 /** What opens a text of gradus's own joined to a message of the learner's, as gradus joins it. */
 const GRADUS = '\n\n[gradus]\n';
+
+/** The line of the time a message of the learner was written, which opens it. */
+const WRITTEN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}\n/m;
+
+/** How gradus tells the learner's confirmation of a draft of a kit. */
+const CONFIRMED = 'Confirmed the draft of the kit ';
+
+/** How gradus tells that the learner gave a failure of the kit to the tutor. */
+const GAVE = 'Gave the failure of ';
+
+/**
+ * What the tutor answers to a message on a kit of the learner's own, by its words, whatever the turn: the
+ * draft written whole and shown, begun of nothing or as the kit in the learner's folder is, its file that is
+ * no text taken away; the confirmation, and a failure given, a few words. Undefined for any other message.
+ */
+export function onKit(messages) {
+    const content = messages.findLast((m) => m?.role === 'user')?.content;
+    if (typeof content !== 'string') {
+        return undefined;
+    }
+    // The last of the learner's messages gradus joined, each under the time it was written, with no text of gradus's.
+    const last = content.split(GRADUS)[0].split(WRITTEN).at(-1);
+    const done = !isNewTurn(messages);
+    if (last.startsWith(CONFIRMED)) {
+        return { text: done ? '' : KIT_TAKEN, calls: [] };
+    }
+    if (last.startsWith(GAVE)) {
+        return { text: done ? '' : KIT_LOOKS, calls: [] };
+    }
+    const again = last.startsWith(KIT_AGAIN);
+    if (!again && !last.startsWith(KIT_ASK)) {
+        return undefined;
+    }
+    const files = Object.entries(DRAFT).map(([path, content]) => ({ path, content }));
+    return done
+        ? { text: '', calls: [] }
+        : {
+              text: KIT_WORDS,
+              calls: [
+                  { name: 'write_kit', input: { kit: OWN, ...(again ? { remove: [NOT_TEXT] } : {}), files } },
+                  { name: 'show_kit', input: { kit: OWN } },
+              ],
+          };
+}
+
+/**
+ * The turn in the course of the messages: where the learner has a kit of their own confirmed, which the
+ * system prompt lists then, the goal is drafted with it; else the turn as it is.
+ */
+export function inItsKit(turn, messages) {
+    const listed = messages.some((m) => m?.role === 'system' && String(m.content).includes(OWN));
+    if (turn === undefined || !listed) {
+        return turn;
+    }
+    return {
+        ...turn,
+        calls: turn.calls.map((call) =>
+            call.name === 'draft_goal' ? { ...call, input: { ...call.input, kit: OWN } } : call,
+        ),
+    };
+}
 
 /**
  * The server of the tutor. POST /v1/chat/completions answers the learner's turn, as answerTo says,
@@ -547,8 +627,11 @@ export function createTutor() {
         const course = JSON.stringify(
             typeof first?.content === 'string' ? first.content.split(GRADUS)[0] : (first?.content ?? null),
         );
-        const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + (isNewTurn(messages) ? 1 : 0);
-        const turn = answerTo(messages, turns);
+        // A turn on a kit is none of the mockup's conversation, and is not counted.
+        const kit = onKit(messages);
+        const next = isNewTurn(messages) && kit === undefined ? 1 : 0;
+        const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + next;
+        const turn = kit ?? inItsKit(answerTo(messages, turns), messages);
         if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(

@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/RyazanovAlexander/gradus/internal/disk"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -114,9 +115,8 @@ func Load(dir string) (Settings, bool, error) {
 	return s, true, nil
 }
 
-// Save writes the settings into the folder of courses, making it if it is not there: whole, into a
-// file beside it first, then in its place, so that a gradus stopped while it writes leaves the old
-// settings or the new, never half of them.
+// Save writes the settings into the folder of courses, making it if it is not there: whole, the old
+// ones or the new, never half of them (disk.Replace).
 func Save(dir string, s Settings) error {
 	if err := os.MkdirAll(dir, journal.DirMode); err != nil {
 		return err
@@ -125,23 +125,7 @@ func Save(dir string, s Settings) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dir, "."+FileName+"-*")
-	if err != nil {
-		return err
-	}
-	written := file.Name()
-	defer func() { _ = os.Remove(written) }()
-	_, err = file.Write(append(body, '\n'))
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(written, filepath.Join(dir, FileName))
+	return disk.Replace(filepath.Join(dir, FileName), append(body, '\n'))
 }
 
 // Build is the provider of a choice, or a *ChoiceError that says why it cannot be called.

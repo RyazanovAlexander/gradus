@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -73,6 +74,38 @@ func TestTheRoutesPartSaysTheLimitsOfACall(t *testing.T) {
 	}
 }
 
+// The teacher's part for a kit of the learner's own names the tools that write one, says the limits of a
+// call as its providers hold them (DECISIONS.md, entries 27 and 45).
+func TestTheKitsPartNamesItsToolsAndTheLimits(t *testing.T) {
+	said := strings.Join(strings.Fields(teacher.Kit), " ")
+	for _, name := range []string{draft.ReadName, draft.WriteName, draft.ShowName, widget.Goal} {
+		if !strings.Contains(said, "`"+name+"`") {
+			t.Errorf("the teacher's part for a kit does not name %s", name)
+		}
+	}
+	limits := fmt.Sprintf("at most %d turns, %d calls of tools and %d minutes", min(api.MaxTurns, claudecode.DefaultMaxTurns), codex.DefaultMaxCalls,
+		int(min(api.DefaultTimeout, claudecode.DefaultTimeout, codex.DefaultTimeout).Minutes()))
+	if !strings.Contains(said, limits) {
+		t.Errorf("the teacher's part for a kit does not say %q", limits)
+	}
+}
+
+// The teacher's part for a kit says the facts of a failure of its build or of its example (DECISIONS.md, entry
+// 45): it calls nobody by itself, what the learner can do beside it without the tutor, the learner may give it,
+// and the draft after it begins as the kit they confirmed, which its card and their confirmation replace.
+func TestTheKitsPartSaysWhatAFailureGivenIs(t *testing.T) {
+	said := strings.Join(strings.Fields(teacher.Kit), " ")
+	want := "neither calls anybody when it ends or fails. Until the image is built a lesson has no IDE and no `run`. Beside " +
+		"a build that failed the learner has an action that builds the same files again and, while the image of the version " +
+		"before is there, one that puts that version back; beside an example that failed, one that runs it again. They may " +
+		"also give you a failure of either: it is a turn of theirs, and after it gradus says what failed and gives the end " +
+		"of its output. A draft you write then begins as the kit they confirmed, and a card and their confirmation follow it " +
+		"as before."
+	if !strings.Contains(said, want) {
+		t.Errorf("the teacher's part for a kit does not say %q", want)
+	}
+}
+
 // The teacher's part for the route names the tool that proposes the finish and the mark `said`, and
 // says the facts of the finish and of "I know this" (DECISIONS.md, entry 34): no rule of what comes
 // first, which is the model's by the goal.
@@ -116,7 +149,7 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 // limits of a call of entry 27 —, not by a line of the prompt.
 func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "the list of the kits": kits.Say(kits.Builtin)}
+	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "kit.md": teacher.Kit, "the list of the kits": kits.Say(kits.Builtin)}
 	for _, kit := range kits.Builtin {
 		texts["kits/"+kit.ID+"/prompt.md"] = kit.Prompt
 		texts["kits/"+kit.ID+"/kit.yaml, tutor"] = kit.Tutor

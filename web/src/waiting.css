@@ -65,6 +65,42 @@
     border-radius: 12px;
 }
 
+/* The skeleton of the card of a kit in the chat, of the sizes of its head (kitChat.css): the picture, three lines beside it, two under it and a block. */
+.waiting-kit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+}
+
+.waiting-kit-picture {
+    flex-shrink: 0;
+    width: 96px;
+    height: 62px;
+    border-radius: 12px;
+}
+
+.waiting-kit-names {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.waiting-kit-label {
+    width: 20%;
+}
+
+.waiting-kit-name {
+    width: 45%;
+    margin: 0;
+}
+
+.waiting-kit-block {
+    height: 72px;
+}
+
 /* A thin bar with an amber piece running along it. */
 .waiting-bar {
     display: flex;

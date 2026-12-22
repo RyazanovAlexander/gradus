@@ -1,8 +1,9 @@
 /*
- * The look of the menu of a course's actions and of the dialog that deletes the course: the button
- * of three dots and its menu of draft/mockup/CourseList.dc.html, value for value, and the dialog
- * after that of a new course of draft/mockup/Courses.dc.html, the button that deletes in the colour
- * of that action (DECISIONS.md, entry 37).
+ * The look of the menu of a course's actions, or of a kit's of the learner's own, and of the dialog that
+ * deletes either (DeleteMenu.tsx): the button of three dots and its menu of
+ * draft/mockup/CourseList.dc.html, value for value, and the dialog after that of a new course of
+ * draft/mockup/Courses.dc.html, the button that deletes in the colour of that action (DECISIONS.md, entries
+ * 37 and 45); and what the dialog of a kit says, of draft/mockup/KitDeletion.dc.html.
  */
 
 .course-menu {
@@ -70,10 +71,19 @@
     color: var(--danger);
 }
 
-/* The dialog, over the page dimmed. The browser shows it only while it is open. */
+.course-menu-item[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/*
+ * The dialog, over the page dimmed. The browser shows it only while it is open. In a low window it scrolls
+ * within itself: the page under it does not.
+ */
 .course-dialog {
     width: 100%;
     max-width: min(520px, calc(100% - 32px));
+    max-height: calc(100% - 112px);
     box-sizing: border-box;
     margin: 96px auto auto;
     padding: 28px;
@@ -107,6 +117,11 @@
     font-weight: 600;
 }
 
+/* The title takes the focus once a deletion is over: for a reader of the screen, not drawn. */
+.course-dialog-title:focus {
+    outline: none;
+}
+
 .course-dialog-close {
     width: 44px;
     height: 44px;
@@ -132,9 +147,56 @@
     gap: 10px;
 }
 
+/* With nothing to say yet it takes no room, but stays for a reader of the screen, who hears what comes into it. */
+.course-dialog-text:empty {
+    margin-bottom: -22px;
+}
+
 .course-dialog-line {
     margin: 0;
     color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.course-dialog-line code {
+    color: var(--text);
+}
+
+/* The courses on the kit, each in a line of its own that is cut, and how many more there are. */
+.kit-deletion-courses {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kit-deletion-courses li {
+    overflow: hidden;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: var(--hover);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kit-deletion-courses .kit-deletion-more {
+    background: transparent;
+    color: var(--text-secondary);
+}
+
+/* The names in Docker of what may be left of the kit. */
+.kit-deletion-names {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--page);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .course-dialog-failed {
@@ -180,8 +242,14 @@
     opacity: 0.6;
 }
 
-/* While the course is deleted its button keeps its width: the ring turns where the word stood. */
-.course-dialog-delete > * {
+.course-dialog-again {
+    display: inline-grid;
+    place-items: center;
+}
+
+/* While the deletion runs its button keeps its width: the ring turns where the word stood. */
+.course-dialog-delete > *,
+.course-dialog-again > * {
     grid-area: 1 / 1;
 }
 

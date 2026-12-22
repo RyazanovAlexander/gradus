@@ -5,7 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -13,18 +18,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
 	"github.com/RyazanovAlexander/gradus/internal/memory"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // newCourse is a course with a draft of the goal, confirmed if asked, and the start of a call after
@@ -175,8 +185,10 @@ func chat() []string {
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, false)))
-	if names := s.tools(); !slices.Equal(names, chat()) {
-		t.Errorf("the tools are %q, want %q", names, chat())
+	want := append(chat(), draft.ReadName, draft.WriteName, draft.ShowName)
+	slices.Sort(want)
+	if names := s.tools(); !slices.Equal(names, want) {
+		t.Errorf("the tools are %q, want %q", names, want)
 	}
 	if text, failed := s.call("ask_text", `{"title":"Что вы писали на Go?"}`); failed || !strings.HasPrefix(text, "The field is shown") {
 		t.Errorf("the call gave %q, %v", text, failed)
@@ -232,6 +244,195 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	s.end()
 }
 
+// TestTheSubcommandOffersNoKitOfTheLearnersOwn: gradus mcp finds the learner's own kits beside the
+// course's folder, starts whatever their state, and offers none of them in the draft of the goal.
+func TestTheSubcommandOffersNoKitOfTheLearnersOwn(t *testing.T) {
+	folder, call := newCourse(t, false)
+	own := kits.OwnFolder(filepath.Dir(folder))
+	kittest.PutOwn(t, own, "haskell")
+	kittest.PutOwn(t, own, "broken")
+	if err := os.Remove(filepath.Join(own, "broken", "kit.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s := serve(t, serverArgs(folder, call))
+	goal := func(kit string) string {
+		return `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"` + kit + `"}`
+	}
+	for _, kit := range []string{"own-haskell", "haskell", "own-broken"} {
+		if text, failed := s.call(widget.Goal, goal(kit)); !failed {
+			t.Errorf("a goal of the kit %s gave %q", kit, text)
+		}
+	}
+	if text, failed := s.call(widget.Goal, goal(kittest.ID)); failed {
+		t.Errorf("a goal of a kit a course may take gave %q", text)
+	}
+	s.end()
+}
+
+// TestTheSubcommandHasAKitOfTheLearnersOwnOnceConfirmed: a kit of the learner's own the learner
+// confirmed is offered in the draft of the goal, and its course has run, which gradus's own API runs;
+// one that is not, as its files are when the call begins, has no run, and nothing of it is said.
+func TestTheSubcommandHasAKitOfTheLearnersOwnOnceConfirmed(t *testing.T) {
+	folder, call := newCourse(t, false)
+	own := kits.OwnFolder(filepath.Dir(folder))
+	kittest.PutOwn(t, own, "haskell")
+	registry := kits.NewRegistry(builtin, own)
+	confirm := func() {
+		t.Helper()
+		kit, _ := registry.Now().OwnKit("own-haskell")
+		if _, err := registry.Confirm(kit.ID, kit.Hash); err != nil {
+			t.Fatal(err)
+		}
+	}
+	confirm()
+	const goal = `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"own-haskell"}`
+	s := serve(t, serverArgs(folder, call))
+	if text, failed := s.call(widget.Goal, goal); failed {
+		t.Errorf("a goal of a kit confirmed gave %q", text)
+	}
+	s.end()
+
+	// The course's goal names it, and gradus answers for its containers.
+	store := course.NewStore(filepath.Dir(folder))
+	id := filepath.Base(folder)
+	add := func(by journal.Author, typ string, data any) int64 {
+		t.Helper()
+		entry, err := store.Append(id, by, typ, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry.Seq
+	}
+	tool := add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: widget.Goal, Input: json.RawMessage(goal)})
+	add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: "shown"})
+	add(journal.Gradus, tutor.TypeCallEnded, tutor.CallEnded{Call: call, Outcome: tutor.OutcomeAnswered})
+	next := add(journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: add(journal.Learner, widget.TypeConfirmed, widget.Confirmed{Tool: tool}), Provider: "fake"})
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(folder), "lesson"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tu := tutor.New(t.Context(), store, &fake.Provider{}, registry)
+	containers := &ranContainers{}
+	tu.Execute(containers, "")
+	gradus := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in workspace.RunInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || r.URL.Path != "/api/courses/"+id+"/run" {
+			t.Errorf("gradus is asked %s: %v", r.URL.Path, err)
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		result, err := tu.Run(r.Context(), id, in)
+		if err != nil {
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(result)
+	}))
+	defer gradus.Close()
+	s = serve(t, toolset.Server{Folder: folder, Call: next, Gradus: gradus.URL}.Args())
+	const count = `{"command":["abacus","count","."],"dir":"lesson"}`
+	if text, failed := s.call(workspace.RunName, count); failed || !slices.Equal(containers.ran, []string{"own-haskell abacus count ."}) {
+		t.Errorf("a command gave %q; ran %q", text, containers.ran)
+	}
+	// A file changes under the server: the command that follows is refused, and says which kit it is.
+	list := filepath.Join(own, "haskell", "teacher.yaml")
+	content, err := os.ReadFile(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(list, append(content, "# more\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text, failed := s.call(workspace.RunName, count)
+	if !failed || len(containers.ran) != 1 || strings.Contains(text, "Abacus") ||
+		!strings.Contains(text, `the learner's own kit "own-haskell", whose files, as they are now, the learner has not confirmed`) {
+		t.Errorf("of a kit changed the command gave %q; ran %q", text, containers.ran)
+	}
+	s.end()
+
+	// The server of the call after it has no run at all.
+	s = serve(t, toolset.Server{Folder: folder, Call: next, Gradus: gradus.URL}.Args())
+	if tools := s.tools(); slices.Contains(tools, workspace.RunName) {
+		t.Errorf("of a kit not confirmed the tools are %v", tools)
+	}
+	if text, failed := s.call(widget.Goal, goal); !failed {
+		t.Errorf("a goal of a kit not confirmed gave %q", text)
+	}
+	s.end()
+}
+
+// TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus: an engine writes a kit through the
+// server, an API in gradus: the same calls give the same words and the same files, in the course that
+// writes them alone, and gradus makes the same card of them (DECISIONS.md, entry 45).
+func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
+	calls := []struct{ name, input string }{
+		{draft.ReadName, `{"kit":"abacus"}`},
+		{draft.WriteName, `{"kit":"haskell","from":"abacus","files":[{"path":"example/one.txt","content":"1"}]}`},
+		{draft.WriteName, `{"kit":"own-haskell","edits":[{"path":"kit.yaml","old":"name: Abacus\n","new":"name: \n"}]}`},
+		{draft.ReadName, `{"kit":"own-haskell","paths":["kit.yaml","none"]}`},
+		{draft.WriteName, `{"kit":"own-haskell","files":[{"path":"Dockerfile","content":"FROM scratch"}]}`},
+		{draft.ShowName, `{"kit":"own-haskell"}`},
+		{draft.WriteName, `{"kit":"own-haskell","edits":[{"path":"kit.yaml","old":"name: \n","new":"name: Haskell\n"}]}`},
+		{draft.ShowName, `{"kit":"own-haskell"}`},
+	}
+	type told struct {
+		text   string
+		failed bool
+	}
+	engine, call := newCourse(t, false)
+	s := serve(t, serverArgs(engine, call))
+	var served []told
+	for _, c := range calls {
+		text, failed := s.call(c.name, c.input)
+		served = append(served, told{text, failed})
+	}
+	s.end()
+
+	api, call := newCourse(t, false)
+	entries, err := journal.ReadThrough(course.JournalPath(api), call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := toolset.For(api, toolset.Execution{}, kits.NewRegistry(builtin, "").Now(), entries, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range calls {
+		at := slices.IndexFunc(set.Tools, func(tool provider.Tool) bool { return tool.Name == c.name })
+		if text, failed := set.Tools[at].Run(t.Context(), json.RawMessage(c.input)); (told{text, failed}) != served[i] {
+			t.Errorf("%s %s gave\n%q, %v\nin gradus and\n%q, %v\nby the server", c.name, c.input, text, failed, served[i].text, served[i].failed)
+		}
+	}
+	if served[0].failed || served[1].failed || served[2].failed || served[3].failed || !served[4].failed ||
+		!served[5].failed || !strings.Contains(served[5].text, "kit.yaml: ") || served[6].failed || served[7].failed {
+		t.Errorf("the calls gave %+v", served)
+	}
+	var hashes []string
+	for _, folder := range []string{engine, api} {
+		own, err := kits.NewDrafts(folder, kits.Snapshot{}).Draft("own-haskell")
+		if err != nil || own.Hash == "" {
+			t.Fatalf("the draft: %v, %+v", err, own)
+		}
+		hashes = append(hashes, own.Hash)
+		if card := draft.Card(kits.NewDrafts(folder, kits.Snapshot{}), served[7].text); card == nil || card.Hash != own.Hash || card.Name != "Haskell" {
+			t.Errorf("the card is %+v", card)
+		}
+		if _, err := os.Stat(filepath.Join(kits.OwnFolder(filepath.Dir(folder)))); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a draft made the folder of the learner's kits: %v", err)
+		}
+	}
+	if hashes[0] != hashes[1] {
+		t.Error("the drafts are not of the same files")
+	}
+}
+
+// ranContainers keep the commands run in them, each with its kit.
+type ranContainers struct{ ran []string }
+
+func (c *ranContainers) Exec(_ context.Context, _ string, kit kits.Kit, _, _ string, argv []string, _ time.Duration) (container.Result, error) {
+	c.ran = append(c.ran, kit.ID+" "+strings.Join(argv, " "))
+	return container.Result{Output: "ok\n"}, nil
+}
+
 func TestTheSubcommandTakesTheCourseAndTheCall(t *testing.T) {
 	cases := map[string][]string{
 		"no arguments":     nil,
@@ -268,5 +469,5 @@ func TestTheSubcommandFailsOnAJournalItCannotRead(t *testing.T) {
 
 // serverArgs are the server's arguments for a call on the course, with no address of gradus.
 func serverArgs(folder string, call int64) []string {
-	return toolset.ServerArgs(folder, call, "")
+	return toolset.Server{Folder: folder, Call: call}.Args()
 }

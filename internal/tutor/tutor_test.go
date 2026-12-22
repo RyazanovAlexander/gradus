@@ -54,7 +54,7 @@ func (l *logs) String() string {
 func newTutor(t *testing.T, p provider.Provider) (*Tutor, context.CancelFunc, *logs) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p, kittest.Kits(t))
+	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	t.Cleanup(func() {
@@ -161,7 +161,7 @@ func TestACourseCreatedCallsTheModelOnItsRequest(t *testing.T) {
 		t.Fatalf("the model was called %d times", len(requests))
 	}
 	req := requests[0]
-	if req.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) || req.Now.IsZero() {
+	if req.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t))+"\n\n"+teacher.Kit || req.Now.IsZero() {
 		t.Errorf("the request is %+v", req)
 	}
 	if len(req.Turns) != 1 || req.Turns[0].By != provider.Learner || req.Turns[0].Text != "Конкурентность в Go" ||
@@ -368,7 +368,7 @@ func TestEachEndOfACallIsWrittenWithItsOutcome(t *testing.T) {
 			if end.Outcome != want || end.Detail != err.Error() || end.Model != "" {
 				t.Errorf("the call ended %+v, want %s with %q", end, want, err)
 			}
-			if log := l.String(); !strings.Contains(log, err.Error()) || !strings.Contains(log, want.advice()) {
+			if log := l.String(); !strings.Contains(log, err.Error()) || !strings.Contains(log, want.advice(false)) {
 				t.Errorf("the log is %q", log)
 			}
 		})
@@ -698,7 +698,7 @@ func TestAMessageOfTheModelThatIsNotWrittenFailsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, losing{path: path}, kittest.Kits(t))
+	tu := New(t.Context(), store, losing{path: path}, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	// Watched before the call: while the call has its journal away, the course is not there.
@@ -731,7 +731,7 @@ func TestTheEndOfACallThatIsNotWrittenIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})}, kittest.Kits(t))
+	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})}, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	if _, err := tu.Send(created.ID, "Go"); err != nil {

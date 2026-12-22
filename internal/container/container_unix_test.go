@@ -28,7 +28,7 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
-// down. Its `docker ps` lists what the file ps holds; `run` writes its arguments down, copies the
+// down. Its `docker ps` lists what the file ps holds; `stop` ends the container's program; `run` writes its arguments down, copies the
 // profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
 // holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
 // into exit-<name>; `logs` gives the file logs; `info` gives the memory the file info holds, 8 GiB
@@ -40,11 +40,12 @@ dir='%s'
 echo "$*" >> "$dir/calls"
 case "$1" in
 ps) cat "$dir/ps" 2>/dev/null ;;
-rm) shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
+rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
 info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
     cat "$dir/info" 2>/dev/null || echo 8589934592 ;;
 volume) echo "$3" ;;
+stop) echo "$4" >> "$dir/stopped"; touch "$dir/gone-$4" ;;
 run)
     prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
     rm -f "$dir/gone-$name" "$dir/exit-$name"
@@ -123,8 +124,10 @@ func (f *fakeDocker) lines(name string) []string {
 
 // fakeImages is an image whose state the test sets.
 type fakeImages struct {
-	mu       sync.Mutex
-	state    image.State
+	mu    sync.Mutex
+	state image.State
+	// asked is called each time the state is asked, as Docker is.
+	asked    func()
 	watchers map[chan struct{}]struct{}
 }
 
@@ -150,18 +153,31 @@ var testKit = kits.Kit{
 	},
 }
 
-// State is the state of the image of the kit of these tests; any other kit's is not there.
-func (f *fakeImages) State(_ context.Context, kit string) image.State {
-	if kit != testKit.ID {
-		return image.State{State: image.Failed, Error: "gradus has no kit " + kit}
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.state
+// ownKit is the kit of these tests as one of the learner's own, confirmed as the version whose files have
+// the hash; "" for one not confirmed.
+func ownKit(hash string) kits.Kit {
+	kit := testKit
+	kit.ID, kit.Home, kit.Confirmed = "own-beads", "0123abcd", hash
+	return kit
 }
 
-func (f *fakeImages) Image(kit string) string {
-	if kit != testKit.ID {
+// State is the state of the image of the kit of these tests, the learner's own among them; any other
+// kit's is not there.
+func (f *fakeImages) State(_ context.Context, kit kits.Kit) image.State {
+	if strings.TrimPrefix(kit.ID, "own-") != testKit.ID {
+		return image.State{State: image.Failed, Error: "gradus has no kit " + kit.ID}
+	}
+	f.mu.Lock()
+	asked, state := f.asked, f.state
+	f.mu.Unlock()
+	if asked != nil {
+		asked()
+	}
+	return state
+}
+
+func (f *fakeImages) Image(kit kits.Kit) string {
+	if strings.TrimPrefix(kit.ID, "own-") != testKit.ID {
 		return ""
 	}
 	return testTag
@@ -218,7 +234,12 @@ type managed struct {
 	images *fakeImages
 	code   *fakeCodeServer
 	quit   context.CancelFunc
+	// confirmed is the hash of the version of a kit of the learner's own confirmed now.
+	confirmed atomic.Value
 }
+
+// deleted is what confirmed holds once the kit is deleted.
+const deleted = "deleted"
 
 func manager(t *testing.T, grace time.Duration) *managed {
 	t.Helper()
@@ -226,7 +247,18 @@ func manager(t *testing.T, grace time.Duration) *managed {
 	images := &fakeImages{state: image.State{State: image.Built, Image: testTag}, watchers: map[chan struct{}]struct{}{}}
 	code := newFakeCodeServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	m := NewManager(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Images: images, Grace: grace})
+	made := &managed{docker: f, images: images, code: code, quit: cancel}
+	m := NewManager(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Images: images, Grace: grace, Named: func(id string) kits.Named {
+		hash, _ := made.confirmed.Load().(string)
+		switch hash {
+		case "":
+			return kits.Named{ID: id, Standing: kits.Unconfirmed}
+		case deleted:
+			return kits.Named{ID: id, Standing: kits.Gone}
+		}
+		return kits.Named{ID: id, Standing: kits.Ready, Kit: ownKit(hash)}
+	}})
+	made.Manager = m
 	m.dial = func(ctx context.Context, _ *box) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", code.srv.Listener.Addr().String())
 	}
@@ -238,7 +270,7 @@ func manager(t *testing.T, grace time.Duration) *managed {
 			t.Error(err)
 		}
 	})
-	return &managed{Manager: m, docker: f, images: images, code: code, quit: cancel}
+	return made
 }
 
 // until waits for the state of the course to be want, and gives it.
@@ -514,14 +546,14 @@ func TestAnotherKitStopsTheContainer(t *testing.T) {
 	defer stop()
 	drain(changed)
 
-	m.Rekit(testCourse, testKit)
+	m.Rekit(testCourse, testKit.ID)
 	told(t, changed)
 	if m.State(context.Background(), testCourse, testKit).State != Running || len(m.docker.lines("removed")) != 0 {
 		t.Fatal("the same kit stopped the container")
 	}
 
 	other := kits.Kit{ID: "abacus"}
-	m.Rekit(testCourse, other)
+	m.Rekit(testCourse, other.ID)
 	told(t, changed)
 	m.removed(t, 1)
 	if got := m.State(context.Background(), testCourse, other); got.State != image.Failed || !strings.Contains(got.Error, "no kit abacus") {
@@ -549,14 +581,14 @@ func TestAnotherKitStopsTheContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
-	m.Rekit(testCourse, kits.Kit{})
+	m.Rekit(testCourse, "")
 	m.removed(t, 3)
 	if got := m.State(context.Background(), testCourse, kits.Kit{}); got.State != NoKit {
 		t.Errorf("a course of no kit is %+v", got)
 	}
 
 	// A course nothing is kept of is told nothing, and nothing is made of it.
-	m.Rekit("2026-12-10-120000-none", other)
+	m.Rekit("2026-12-10-120000-none", other.ID)
 	m.mu.Lock()
 	_, kept := m.courses["2026-12-10-120000-none"]
 	m.mu.Unlock()
@@ -684,7 +716,7 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 	m.docker.write("exit-"+Name(1000, testCourse), "3\n")
 	crashed := m.until(t, Crashed)
 	if crashed.ExitCode == nil || *crashed.ExitCode != 3 || crashed.Error != "the container's start ended with 3" ||
-		!slices.Equal(crashed.Output, []string{"[info] code-server started", "Error: out of memory"}) || crashed.Image != testTag {
+		!slices.Equal(crashed.Output, []string{"[info] code-server started", "Error: out of memory"}) || crashed.Image != testTag || !crashed.Ran {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	m.removed(t, 1)
@@ -700,6 +732,26 @@ func TestAContainerThatEndsByItselfHasCrashed(t *testing.T) {
 		t.Fatalf("a start after the crash gave %+v, %v", state, err)
 	}
 	m.until(t, Running)
+}
+
+// A container that ends before its web interface answers never ran, and the crash does not say it did.
+func TestAContainerThatEndsBeforeItAnswersNeverRan(t *testing.T) {
+	m := manager(t, time.Minute)
+	defer m.Hold(testCourse)()
+	m.code.down.Store(true)
+	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	// Its web interface is asked only once the container is started.
+	for deadline := time.Now().Add(5 * time.Second); m.code.requests.Load() == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the web interface was not asked")
+		}
+	}
+	m.docker.write("exit-"+Name(1000, testCourse), "127\n")
+	if crashed := m.until(t, Crashed); crashed.ExitCode == nil || *crashed.ExitCode != 127 || crashed.Ran {
+		t.Errorf("the crash is %+v", crashed)
+	}
 }
 
 func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
@@ -783,7 +835,7 @@ func TestACodeServerThatDoesNotAnswerHasCrashed(t *testing.T) {
 		t.Fatal(err)
 	}
 	crashed := m.until(t, Crashed)
-	if crashed.Error != "the kit's web interface did not answer in 300ms" {
+	if crashed.Error != "the kit's web interface did not answer in 300ms" || crashed.Ran {
 		t.Errorf("the crash is %+v", crashed)
 	}
 	if m.code.requests.Load() < 2 {
@@ -926,7 +978,7 @@ func TestTheContainersAGradusBeforeLeftAreRemoved(t *testing.T) {
 	// a gradus that runs stays.
 	want := []string{
 		`ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --format {{.ID}} {{.Label "io.gradus.pid"}}`,
-		"rm --force aaa ccc ddd",
+		"rm --force --volumes aaa ccc ddd",
 	}
 	if got := f.lines("calls"); !slices.Equal(got, want) {
 		t.Errorf("the calls are\n%q\nwant\n%q", got, want)
@@ -1177,8 +1229,8 @@ func TestAHaltOfAContainerReplacedStopsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
-	old := m.runningBox(testCourse, bareKit.ID)
-	m.Rekit(testCourse, kits.Kit{})
+	old := m.runningBox(testCourse, bareKit)
+	m.Rekit(testCourse, "")
 	m.removed(t, 1)
 	if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
 		t.Fatal(err)

@@ -33,13 +33,13 @@ func TestACourseWithNoKitIsToldSoAndChoosesOne(t *testing.T) {
 	c.end()
 	c.learner(course.TypeMessage, map[string]string{"text": "Продолжим"})
 
-	all := kittest.Kits(t)
+	all := kittest.Registry(t).Now()
 	req, err := request("/course", toolset.Execution{}, all, c.entries, teacher.Prompt, c.at)
 	if err != nil {
 		t.Fatal(err)
 	}
 	said := req.Turns[len(req.Turns)-1]
-	if req.System != teacher.Prompt+"\n\n"+kits.Say(all)+"\n\n"+teacher.Route || said.By != provider.Gradus ||
+	if req.System != teacher.Prompt+"\n\n"+kits.Say(all.Kits)+"\n\n"+teacher.Route+"\n\n"+teacher.Kit || said.By != provider.Gradus ||
 		!strings.HasSuffix(said.Text, "The goal confirmed last names no kit: it was confirmed before a course had one. "+
 			"Until the learner confirms a draft of the goal that names one of the kits, the course has no subject's part of "+
 			"the prompt and no run.") {
@@ -67,7 +67,7 @@ func TestACourseWithNoKitIsToldSoAndChoosesOne(t *testing.T) {
 	}
 
 	// A goal that names a kit this gradus does not have is said so.
-	req, err = request("/course", toolset.Execution{}, kits.Builtin, c.entries, teacher.Prompt, c.at)
+	req, err = request("/course", toolset.Execution{}, kits.NewRegistry(kits.Builtin, "").Now(), c.entries, teacher.Prompt, c.at)
 	if err != nil {
 		t.Fatal(err)
 	}

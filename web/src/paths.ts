@@ -2,7 +2,7 @@
 // 36): the start screen at /, the list of the courses at /courses, a course at /courses/{id} — its
 // page, once its route has a node, else the server sends the browser on to its chat —, its lesson
 // at /courses/{id}/lesson, which the server sends on so too, the course's chat at
-// /courses/{id}/chat, the kits built into gradus at /kits, a kit at /kits/{id} and the settings of
+// /courses/{id}/chat, the kits at /kits, a kit at /kits/{id} and the settings of
 // gradus at /settings.
 
 /** The list of the courses. */
@@ -26,11 +26,17 @@ export const lessonPagePath = (id: string, seq: number) => `${lessonPath(id)}?pa
  */
 export const pagePath = (id: string, seq: number) => `/pages/${encodeURIComponent(id)}/${seq}`;
 
-/** The kits built into gradus. */
+/** The kits: those built into gradus and the learner's own. */
 export const kitsPath = '/kits';
 
 /** The page of the kit with the id. */
 export const kitPath = (id: string) => `${kitsPath}/${encodeURIComponent(id)}`;
+
+/**
+ * The name of the folder of a kit of the learner's own, from its id, which gradus makes of the name with
+ * own- before it (DECISIONS.md, entry 45); null for a kit built into gradus, whose id never begins so.
+ */
+export const ownFolder = (id: string) => (id.startsWith('own-') ? id.slice('own-'.length) : null);
 
 /** The settings of gradus. */
 export const settingsPath = '/settings';
@@ -107,7 +113,8 @@ export const replacePage: Open = (path) => window.location.replace(path);
 
 /**
  * The start screen with the request in its field (DECISIONS.md, entry 41, "Decided in the task of
- * the examples of courses"): the address an example of a course on a kit's page leads to.
+ * the examples of courses"): the address an example of a course on a kit's page leads to, and the action
+ * that creates a kit on the page of the kits.
  */
 export const startPath = (request: string) => `/?${new URLSearchParams({ request })}`;
 
@@ -118,13 +125,15 @@ export function requestAsked(search: string): string | null {
 }
 
 /**
- * Whether the learner came from a kit's page of gradus's own origin, the one page whose examples
- * bring a request to the start screen: another site's link cannot put a request into its field.
+ * Whether the learner came from a page of gradus's own that brings a request to the start screen: a kit's,
+ * by its examples, or that of the kits, by the action that creates one (DECISIONS.md, entry 45). Another
+ * site's link cannot put a request into its field.
  */
 export function cameFromKit(referrer: string, origin: string): boolean {
     if (!URL.canParse(referrer)) {
         return false;
     }
     const came = new URL(referrer);
-    return came.origin === origin && screenOf(came.pathname).kind === 'kit';
+    const { kind } = screenOf(came.pathname);
+    return came.origin === origin && (kind === 'kit' || kind === 'kits');
 }

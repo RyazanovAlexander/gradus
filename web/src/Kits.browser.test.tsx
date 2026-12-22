@@ -2,21 +2,23 @@
 // leading to its page; the kit's name, what it is for, its description, the state of the image,
 // built or not, by the heading of its environment, and the kit's own description of the
 // environment — Markdown drawn, HTML framed and dressed in the theme —, and what the tutor may run as
-// a synopsis; and what each page says when the kit is not there or cannot be read. The look is that
-// of draft/mockup/Kits.dc.html and Kit.dc.html; the comparison by snapshots, tools/screens/, holds
+// a synopsis; and what each page says when the kit is not there or cannot be read. Among the kits, those
+// of the learner's own, with their mark and what they wait for, asked anew when the learner comes back.
+// The look is that of draft/mockup/Kits.dc.html, KitsOwn.dc.html and Kit.dc.html; the comparison by snapshots, tools/screens/, holds
 // the rest of it. The server is the test's own.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
-import { type IDEState, type Kit, KitNotFound, type KitTile } from './api';
+import { type IDEState, type Kit, type KitList, KitNotFound, type KitTile } from './api';
 import { Frame } from './Frame';
 import { texts } from './i18n';
 import { type EnvironmentAddress, KitPage, type ReadEnvironment, type ReadKit } from './Kit';
+import type { KitDeletionServer } from './KitDeletion';
 import { Kits, type ReadKits } from './Kits';
 import css from './kits.css?raw';
 import { inEnglish, noRussianWords } from './languages.setup';
-import { requestAsked } from './paths';
+import { requestAsked, screenOf } from './paths';
 import { markTheme } from './theme';
 
 const limitWords = texts.ru.kit.limit;
@@ -77,10 +79,10 @@ const kit: Kit = {
     widen: [],
 };
 
-const renderKits = (readKits: ReadKits = async () => [tile]) =>
+const renderKits = (readKits: ReadKits = async () => ({ kits: [tile] }), deletion?: KitDeletionServer) =>
     render(
         <Frame screen={{ kind: 'kits' }}>
-            <Kits readKits={readKits} />
+            <Kits readKits={readKits} {...(deletion && { deletion })} />
         </Frame>,
     );
 
@@ -143,7 +145,7 @@ describe('Kits in the browser', () => {
                 { id: 'systems', name: 'Системное программирование' },
             ],
         };
-        renderKits(async () => [tile, other]);
+        renderKits(async () => ({ kits: [tile, other] }));
         expect(screen.getByRole('heading', { level: 1, name: 'Наборы' }).checkVisibility()).toBe(true);
         const line = screen.getByText(
             'Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.',
@@ -172,10 +174,19 @@ describe('Kits in the browser', () => {
             '/api/kits/rust-1/picture',
         ]);
         expect(pictures.map((each) => each?.getAttribute('alt'))).toEqual(['Go', 'Rust']);
-        // The page only shows the kits: no button but those of the filter, and no link but the tiles.
+        // The page only shows the kits: no button but those of the filter, and no link but the tiles and that
+        // to the start screen, with the beginning of a request for a new kit.
         const filter = screen.getByRole('group', { name: 'Категории наборов' });
         expect(within(screen.getByRole('main')).getAllByRole('button')).toEqual(within(filter).getAllByRole('button'));
-        expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
+        const [create, ...others] = within(screen.getByRole('main')).getAllByRole('link');
+        expect(others).toEqual(tiles);
+        expect(create?.textContent).toBe('Создать набор');
+        expect(requestAsked(create?.getAttribute('href')?.slice(1) ?? '')).toBe(
+            'Создай новый набор и курс на нём. Хочу изучить ',
+        );
+        // No mark and no button of the learner's own kits with none of them.
+        expect(screen.queryByText('Пользовательский')).toBeNull();
+        expect(screen.queryByRole('button', { name: /Пользовательские/ })).toBeNull();
     });
 
     it('draws a tile as the board does: the picture in the middle of its field over what the kit is for, secondary', async () => {
@@ -222,7 +233,7 @@ describe('Kits in the browser', () => {
             buttons.filter((each) => each.getAttribute('aria-pressed') === 'true');
 
         it('has «Все» and a button for each category, most kits first, then by name, each with its number of kits', async () => {
-            renderKits(async () => kitsOfFour);
+            renderKits(async () => ({ kits: kitsOfFour }));
             const buttons = await filterButtons();
             expect(buttons.map((each) => each.textContent)).toEqual([
                 'Все4',
@@ -235,7 +246,7 @@ describe('Kits in the browser', () => {
         });
 
         it('shows the kits of the category pressed, a kit of two in both, and names it in the address', async () => {
-            renderKits(async () => kitsOfFour);
+            renderKits(async () => ({ kits: kitsOfFour }));
             const [all, mathematicsButton, languagesButton] = await filterButtons();
             mathematicsButton?.click();
             await vi.waitFor(() => expect(shown()).toEqual(['/kits/lean', '/kits/math']));
@@ -254,20 +265,20 @@ describe('Kits in the browser', () => {
 
         it('opens on the category its address names, and on all of them for one no kit names', async () => {
             window.history.replaceState(null, '', '/kits?category=databases');
-            renderKits(async () => kitsOfFour);
+            renderKits(async () => ({ kits: kitsOfFour }));
             let buttons = await filterButtons();
             expect(pressed(buttons).map((each) => each.textContent)).toEqual(['Базы данных1']);
             expect(shown()).toEqual(['/kits/sql']);
             cleanup();
             window.history.replaceState(null, '', '/kits?category=cooking');
-            renderKits(async () => kitsOfFour);
+            renderKits(async () => ({ kits: kitsOfFour }));
             buttons = await filterButtons();
             expect(pressed(buttons)).toEqual([buttons[0]]);
             expect(shown()).toHaveLength(4);
         });
 
         it('is drawn as the board draws it: a row of rounded buttons, the one shown filled with the colour of the text', async () => {
-            renderKits(async () => kitsOfFour);
+            renderKits(async () => ({ kits: kitsOfFour }));
             const [all, other] = await filterButtons();
             const on = getComputedStyle(all as HTMLElement);
             expect(on.backgroundColor).toBe(textColour);
@@ -300,6 +311,388 @@ describe('Kits in the browser', () => {
         renderKits(async () => Promise.reject(new Error('down')));
         expect((await screen.findByRole('alert')).textContent).toBe('Не удалось загрузить наборы. Обновите страницу.');
         expect(screen.queryByRole('list', { name: 'Наборы' })).toBeNull();
+    });
+
+    describe('with kits of the learner’s own', () => {
+        const languages = { id: 'languages', name: 'Языки программирования' };
+        const ready: KitTile = {
+            id: 'own-elixir',
+            name: 'Elixir',
+            purpose: 'Изучать Elixir.',
+            categories: [languages],
+            standing: 'ready',
+            hash: 'e1',
+        };
+        // The words of a kit are text, whatever they look like; a key of a category may be that of the address.
+        const waits: KitTile = {
+            id: 'own-haskell',
+            name: '<b>Haskell</b>',
+            purpose: '<img src=x onerror=alert(1)> **Haskell**',
+            categories: [{ id: 'own', name: '<i>Функции</i>' }],
+            standing: 'unconfirmed',
+            hash: 'h1',
+        };
+        const folder = 'Мой набор?#%2F';
+        const unread: KitTile = {
+            id: `own-${folder}`,
+            name: folder,
+            purpose: '',
+            categories: [],
+            standing: 'unreadable',
+        };
+        const list = { kits: [ready, tile, waits, unread] };
+        const start = window.location.href;
+        afterEach(() => window.history.replaceState(null, '', start));
+
+        const tiles = async () => within(await screen.findByRole('list', { name: 'Наборы' })).getAllByRole('link');
+        const choice = (name: RegExp) => screen.findByRole('button', { name });
+        const returns = () => act(async () => void window.dispatchEvent(new Event('focus')));
+
+        it('says on the tile that the example of a kit did not pass, and only once nothing else is asked for', async () => {
+            const list = {
+                kits: [
+                    { ...ready, id: 'own-a', example: 'passed' as const },
+                    { ...ready, id: 'own-b', example: 'failed' as const },
+                    { ...ready, id: 'own-c', example: 'timeout' as const },
+                    { ...ready, id: 'own-d', example: 'no-start' as const },
+                    { ...ready, id: 'own-e' },
+                    { ...waits, id: 'own-f', example: 'failed' as const },
+                    { ...unread, id: 'own-g', example: 'failed' as const },
+                ],
+            };
+            const said = async (name: string) => {
+                render(
+                    <Frame screen={{ kind: 'kits' }}>
+                        <Kits readKits={async () => list} />
+                    </Frame>,
+                );
+                const tiles = within(await screen.findByRole('list', { name })).getAllByRole('link');
+                return tiles.map((tile) => tile.querySelector('.kits-tile-standing')?.textContent);
+            };
+            expect(await said('Наборы')).toEqual([
+                undefined,
+                'Пример не прошёл',
+                'Пример не прошёл',
+                'Контейнер не запустился',
+                undefined,
+                'Ждёт подтверждения',
+                'Не читается',
+            ]);
+            // In red, as a kit that cannot be read is.
+            const colour = (words: string) => getComputedStyle(screen.getAllByText(words)[0] as HTMLElement).color;
+            expect(colour('Пример не прошёл')).toBe(colour('Не читается'));
+            cleanup();
+            inEnglish();
+            expect((await said('Kits')).slice(1, 4)).toEqual([
+                'Its example failed',
+                'Its example failed',
+                'Its container did not start',
+            ]);
+        });
+
+        it('marks them among the others, and says of each what the learner has to know', async () => {
+            renderKits(async () => list);
+            const [first, second, third, fourth] = await tiles();
+            expect(first).toHaveAccessibleName('Elixir Пользовательский Языки программирования Изучать Elixir.');
+            expect(second?.textContent).toBe(`Языки программирования${tile.purpose}`);
+            expect(third?.textContent).toBe(
+                'Пользовательский<i>Функции</i><img src=x onerror=alert(1)> **Haskell**Ждёт подтверждения',
+            );
+            expect(third?.querySelectorAll('img, b, i')).toHaveLength(1);
+            expect(third?.querySelector('img')?.alt).toBe('<b>Haskell</b>');
+            expect(third?.querySelector('img')?.getAttribute('src')).toBe('/api/kits/own-haskell/picture?files=h1');
+            // One that cannot be read has its folder in the place of a picture, and an address of one segment.
+            expect(fourth?.textContent).toBe(
+                `kits/${folder}Пользовательскийgradus не может прочитать этот набор. Причина — на его странице.Не читается`,
+            );
+            expect(fourth?.querySelector('img')).toBeNull();
+            const address = new URL((fourth as HTMLAnchorElement).href);
+            expect([screenOf(address.pathname), address.search, address.hash]).toEqual([
+                { kind: 'kit', id: `own-${folder}` },
+                '',
+                '',
+            ]);
+            // The mark is on the page's ground, not outlined as a category is; the two states differ in colour.
+            const mark = within(first as HTMLElement).getByText('Пользовательский');
+            expect(getComputedStyle(mark).backgroundColor).toBe('rgb(15, 17, 20)');
+            expect(getComputedStyle(mark).borderStyle).toBe('none');
+            expect(getComputedStyle(screen.getByText('Ждёт подтверждения')).color).toBe(accentColour);
+            expect(getComputedStyle(screen.getByText('Не читается')).color).toBe('rgb(255, 155, 143)');
+        });
+
+        it('has a button for them right after «Все», which its address names apart from a category of any key', async () => {
+            renderKits(async () => list);
+            const own = await choice(/^Пользовательские/);
+            const filter = within(screen.getByRole('group', { name: 'Категории наборов' }));
+            expect(filter.getAllByRole('button').map((each) => each.textContent)).toEqual([
+                'Все4',
+                'Пользовательские3',
+                'Языки программирования2',
+                '<i>Функции</i>1',
+            ]);
+            act(() => own.click());
+            expect((await tiles()).map((each) => each.getAttribute('href'))).toEqual(
+                [ready, waits, unread].map(({ id }) => `/kits/${encodeURIComponent(id)}`),
+            );
+            expect(window.location.search).toBe('?own');
+            act(() => filter.getByRole('button', { name: /Функции/ }).click());
+            expect(await tiles()).toHaveLength(1);
+            expect(window.location.search).toBe('?category=own');
+            expect(own.getAttribute('aria-pressed')).toBe('false');
+            cleanup();
+            window.history.replaceState(null, '', '/kits?own');
+            renderKits(async () => list);
+            expect((await choice(/^Пользовательские/)).getAttribute('aria-pressed')).toBe('true');
+            expect(await tiles()).toHaveLength(3);
+            cleanup();
+            // With none of them left the address shows all the kits.
+            renderKits();
+            expect((await choice(/^Все/)).getAttribute('aria-pressed')).toBe('true');
+            expect(await tiles()).toHaveLength(1);
+        });
+
+        it('asks anew when the learner comes back, with the focus and the page where they were', async () => {
+            await page.viewport(700, 500);
+            const many = Array.from({ length: 6 }, (_, n) => ({ ...tile, id: `go-${n}` }));
+            const readKits = vi.fn<ReadKits>(async () => ({ kits: [...many, waits] }));
+            renderKits(readKits);
+            const link = (await tiles()).at(-1) as HTMLElement;
+            link.focus();
+            const at = document.scrollingElement?.scrollTop;
+            expect(at).toBeGreaterThan(0);
+            readKits.mockImplementation(async () => ({
+                kits: [...many, { ...waits, standing: 'ready', hash: 'h2' }, unread],
+            }));
+            await returns();
+            await vi.waitFor(() => expect(screen.queryByText('Ждёт подтверждения')).toBeNull());
+            expect(readKits).toHaveBeenCalledTimes(2);
+            expect((await tiles()).at(-2)).toBe(link);
+            expect(document.activeElement).toBe(link);
+            expect(document.scrollingElement?.scrollTop).toBe(at);
+            expect(link.querySelector('img')?.getAttribute('src')).toBe('/api/kits/own-haskell/picture?files=h2');
+            expect(screen.getByText('Не читается')).toBeVisible();
+        });
+
+        describe('the menu that deletes one', () => {
+            const goes = { courses: [], docker: true, building: false, kept: false };
+            const serverOf = (over: Partial<KitDeletionServer> = {}) => ({
+                read: vi.fn<KitDeletionServer['read']>(async () => goes),
+                remove: vi.fn<KitDeletionServer['remove']>(async () => null),
+                ...over,
+            });
+            const menus = () => screen.getAllByRole('button', { name: /^Действия с набором/ });
+            /** Opens the menu numbered so, asks to delete the kit, and waits for what goes with it. */
+            const ask = async (n: number) => {
+                await userEvent.click(menus()[n] as HTMLElement);
+                await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+                await act(async () => {});
+                return screen.getByRole('dialog');
+            };
+            const confirm = async (dialog: HTMLElement) =>
+                act(async () => within(dialog).getByRole('button', { name: 'Удалить' }).click());
+
+            it('is beside the tile of each of them, and of no kit of gradus', async () => {
+                renderKits(async () => list, serverOf());
+                const links = await tiles();
+                expect(menus().map((each) => each.getAttribute('aria-label'))).toEqual(
+                    [ready, waits, unread].map(({ name }) => `Действия с набором «${name}»`),
+                );
+                for (const [n, at] of [0, 2, 3].entries()) {
+                    const link = links[at] as HTMLElement;
+                    expect(link.contains(menus()[n] as HTMLElement)).toBe(false);
+                    expect(link.parentElement).toBe(menus()[n]?.closest('li'));
+                }
+                expect(links[1]?.parentElement?.querySelector('button')).toBeNull();
+                // In the corner of the picture, a press on it is not one on the tile.
+                const art = links[0]?.querySelector('.kits-tile-art')?.getBoundingClientRect() as DOMRect;
+                const box = menus()[0]?.getBoundingClientRect() as DOMRect;
+                expect([box.top - art.top, art.right - box.right]).toEqual([8, 8]);
+            });
+
+            it('follows its tile by the keyboard, and Enter opens the tile or the menu, not both', async () => {
+                renderKits(async () => list, serverOf());
+                const link = (await tiles())[0] as HTMLElement;
+                const followed = vi.fn((event: Event) => event.preventDefault());
+                link.addEventListener('click', followed);
+                link.focus();
+                await userEvent.keyboard('{Enter}');
+                expect(followed).toHaveBeenCalledOnce();
+                await userEvent.keyboard('{Tab}');
+                expect(document.activeElement).toBe(menus()[0]);
+                await userEvent.keyboard('{Enter}');
+                const item = screen.getByRole('menuitem', { name: 'Удалить' });
+                expect(document.activeElement).toBe(item);
+                // Over the tiles near it, none of which cuts it.
+                const box = item.getBoundingClientRect();
+                expect(item.contains(document.elementFromPoint(box.left + 4, box.bottom - 4))).toBe(true);
+                await userEvent.keyboard('{Escape}');
+                expect(screen.queryByRole('menu')).toBeNull();
+                expect(document.activeElement).toBe(menus()[0]);
+                await userEvent.keyboard('{Tab}');
+                expect(document.activeElement).toBe((await tiles())[1]);
+                expect(followed).toHaveBeenCalledOnce();
+            });
+
+            it('keeps the kit the learner did not delete, the focus on its button, and asks what the kits are', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                const server = serverOf();
+                renderKits(readKits, server);
+                await tiles();
+                await ask(1);
+                expect(server.read).toHaveBeenCalledExactlyOnceWith('own-haskell');
+                await userEvent.keyboard('{Escape}');
+                await vi.waitFor(() => expect(document.activeElement).toBe(menus()[1]));
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(server.remove).not.toHaveBeenCalled();
+                await vi.waitFor(() => expect(readKits).toHaveBeenCalledTimes(2));
+                expect(await tiles()).toHaveLength(4);
+            });
+
+            it('drops the tile of the kit deleted at once, the focus going to the one in its place', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                const server = serverOf();
+                renderKits(readKits, server);
+                await tiles();
+                // The answer to what the kits are now is on its way still.
+                readKits.mockImplementation(() => new Promise(() => {}));
+                await confirm(await ask(0));
+                expect(server.remove).toHaveBeenCalledExactlyOnceWith('own-elixir');
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(await tiles()).toHaveLength(3);
+                expect(readKits).toHaveBeenCalledTimes(2);
+                expect(document.activeElement).toBe((await tiles())[0]);
+                // The last one: the focus goes to the last that is left. A kit not read is named by its folder.
+                const dialog = await ask(1);
+                expect(dialog.textContent).toContain(`Набор «${folder}» будет стёрт целиком: папка kits/${folder} со`);
+                await confirm(dialog);
+                expect(server.remove).toHaveBeenLastCalledWith(unread.id);
+                expect(document.activeElement).toBe((await tiles())[1]);
+            });
+
+            it('says what is left in Docker though the kit has left the page by then', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                renderKits(
+                    readKits,
+                    serverOf({ remove: async () => ({ images: ['gradus-course:x'], silent: false }) }),
+                );
+                await tiles();
+                const dialog = await ask(0);
+                readKits.mockImplementation(async () => ({ kits: [tile, waits, unread] }));
+                await returns();
+                await vi.waitFor(async () => expect(await tiles()).toHaveLength(3));
+                await confirm(dialog);
+                expect(screen.getByRole('dialog', { name: 'Набор удалён' }).textContent).toContain('gradus-course:x');
+                await act(async () => within(dialog).getAllByRole('button', { name: 'Закрыть' })[1]?.click());
+                const [first] = await tiles();
+                await vi.waitFor(() => expect(document.activeElement).toBe(first));
+                expect(screen.queryByRole('dialog')).toBeNull();
+            });
+
+            it('shows all the kits once the last one the filter showed is deleted', async () => {
+                window.history.replaceState(null, '', '/kits?own');
+                const readKits = vi.fn<ReadKits>(async () => ({ kits: [ready, tile] }));
+                renderKits(readKits, serverOf());
+                expect(await tiles()).toHaveLength(1);
+                readKits.mockImplementation(async () => ({ kits: [tile] }));
+                await confirm(await ask(0));
+                expect((await choice(/^Все/)).getAttribute('aria-pressed')).toBe('true');
+                expect(screen.queryByRole('button', { name: /^Пользовательские/ })).toBeNull();
+                expect((await tiles()).map((each) => each.getAttribute('href'))).toEqual(['/kits/go']);
+                expect(document.activeElement).toBe((await tiles())[0]);
+            });
+        });
+
+        it('keeps the tiles when it could not ask anew, and takes the answers in their order', async () => {
+            const readKits = vi.fn<ReadKits>(async () => list);
+            renderKits(readKits);
+            await tiles();
+            readKits.mockRejectedValueOnce(new Error('down'));
+            await returns();
+            await vi.waitFor(() => expect(readKits).toHaveBeenCalledTimes(2));
+            expect(await tiles()).toHaveLength(4);
+            expect(screen.queryByRole('alert')).toBeNull();
+            let late: (list: KitList) => void = () => {};
+            readKits.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+            await returns();
+            await vi.waitFor(() => expect(readKits).toHaveBeenCalledTimes(3));
+            readKits.mockImplementation(async () => ({ kits: [tile, ready] }));
+            await returns();
+            await vi.waitFor(async () => expect(await tiles()).toHaveLength(2));
+            await act(async () => late(list));
+            expect(await tiles()).toHaveLength(2);
+        });
+
+        it('shows the kits once they can be read, after they could not', async () => {
+            const readKits = vi.fn<ReadKits>(async () => list);
+            readKits.mockRejectedValueOnce(new Error('down'));
+            renderKits(readKits);
+            await screen.findByRole('alert');
+            await returns();
+            expect(await tiles()).toHaveLength(4);
+            expect(screen.queryByRole('alert')).toBeNull();
+        });
+
+        it('says over the filter that the confirmations, or the folder of the kits, could not be read, and why', async () => {
+            renderKits(async () => ({ kits: [tile, waits], marksFault: 'unknown field "x"' }));
+            const said = await screen.findByText(/ни один ваш набор не подтверждён/);
+            expect(said.textContent).toContain('kits.json');
+            expect(said.textContent).toContain('Причина: unknown field "x"');
+            const filter = screen.getByRole('group', { name: 'Категории наборов' });
+            expect(said.compareDocumentPosition(filter)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+            cleanup();
+            renderKits(async () => ({ kits: [tile], fault: 'permission denied' }));
+            const folderSaid = await screen.findByText(/не смог прочитать папку/);
+            expect(folderSaid.textContent).toContain('Причина: permission denied');
+            expect(await tiles()).toHaveLength(1);
+        });
+
+        it('fits a narrow page, with names of any length', async () => {
+            await page.viewport(360, 800);
+            const long = 'я'.repeat(200);
+            renderKits(async () => ({
+                kits: [
+                    { ...waits, purpose: long, categories: [{ id: 'long', name: long }] },
+                    { ...unread, id: `own-${long}` },
+                ],
+            }));
+            const all = await tiles();
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+            for (const each of all) {
+                expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth);
+            }
+            const art = all[1]?.querySelector('.kits-tile-art') as HTMLElement;
+            expect(art.scrollHeight).toBeLessThanOrEqual(art.clientHeight);
+        });
+
+        it('is in English, in the light theme too', async () => {
+            inEnglish();
+            markTheme('light');
+            const words = { purpose: 'Learn it.', categories: [{ id: 'languages', name: 'Programming languages' }] };
+            const english = [
+                { ...tile, ...words },
+                { ...waits, ...words, name: 'Haskell' },
+                { ...unread, id: 'own-x', name: 'x' },
+            ];
+            renderKits(async () => ({ kits: english, fault: 'a link', marksFault: 'no JSON' }));
+            const list = await screen.findByRole('list', { name: 'Kits' });
+            expect(
+                within(list)
+                    .getAllByRole('link')
+                    .map((each) => each.textContent),
+            ).toEqual([
+                'Programming languagesLearn it.',
+                'CustomProgramming languagesLearn it.Waits to be confirmed',
+                'kits/xCustomgradus cannot read this kit. Its page says why.Cannot be read',
+            ]);
+            expect(screen.getByRole('button', { name: 'Custom 2' })).toBeVisible();
+            const create = screen.getByRole('link', { name: 'Create a kit' });
+            expect(requestAsked(create.getAttribute('href')?.slice(1) ?? '')).toBe(
+                'Create a new kit and a course on it. I want to learn ',
+            );
+            expect(getComputedStyle(screen.getByText('Waits to be confirmed')).color).toBe('rgb(165, 98, 12)');
+            expect(getComputedStyle(screen.getByText('Cannot be read')).color).toBe('rgb(200, 56, 42)');
+            noRussianWords();
+        });
     });
 
     it('lights «Наборы» on the rail as the current page', () => {
@@ -669,13 +1062,12 @@ describe('KitPage in the browser', () => {
 
     it('is drawn in English on a page given in English, the kits and a kit', async () => {
         inEnglish();
-        renderKits(async () => [
-            {
-                ...tile,
-                purpose: 'Go courses: the tutor checks your solutions by running them.',
-                categories: [{ id: 'languages', name: 'Programming languages' }],
-            },
-        ]);
+        const english = {
+            ...tile,
+            purpose: 'Go courses: the tutor checks your solutions by running them.',
+            categories: [{ id: 'languages', name: 'Programming languages' }],
+        };
+        renderKits(async () => ({ kits: [english] }));
         await screen.findByRole('list', { name: 'Kits' });
         expect(
             within(screen.getByRole('group', { name: 'Categories of the kits' }))

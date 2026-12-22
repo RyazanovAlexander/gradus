@@ -3,8 +3,9 @@
 // the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
 // finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
 // and build the image of its container (entry 35), and to watch what happens in one; and to read
-// the kits built into gradus and the state of the image of the courses' containers (entry 36); and to
-// read and change the learner's settings, what the model is called through (entry 27). The server
+// the kits, built into gradus and the learner's own, and the state of the image of the courses' containers
+// (entry 36), and what a kit of the learner's own is, to confirm it (entry 45); and to read and change the
+// learner's settings, what the model is called through (entry 27). The server
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
@@ -118,10 +119,47 @@ function isListed(value: unknown): value is ListedCourse {
 export type KitCategory = { id: string; name: string };
 
 /**
- * A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name —
- * the text of its picture —, what it is for, and its categories, one or more, in the kit's order.
+ * What a kit of the learner's own is now (DECISIONS.md, entry 45): confirmed as it is, waiting for it, or
+ * not to be read.
  */
-export type KitTile = { id: string; name: string; purpose: string; categories: KitCategory[] };
+export type OwnStanding = 'ready' | 'unconfirmed' | 'unreadable';
+
+function isOwnStanding(value: unknown): value is OwnStanding {
+    return value === 'ready' || value === 'unconfirmed' || value === 'unreadable';
+}
+
+/**
+ * How the example of a kit of the learner's own ended (DECISIONS.md, entry 45): its command passed, exited
+ * with another code, or did not end within the kit's limit; or the container of the kit did not start.
+ */
+export type ExampleOutcome = 'passed' | 'failed' | 'timeout' | 'no-start';
+
+function isExampleOutcome(value: unknown): value is ExampleOutcome {
+    return value === 'passed' || value === 'failed' || value === 'timeout' || value === 'no-start';
+}
+
+/**
+ * A kit as its tile gives it (DECISIONS.md, entries 36, 41 and 45): its id, its name — the text of its
+ * picture —, what it is for, and its categories, one or more, in the kit's order; and, for a kit of the
+ * learner's own alone, what it is now, the hash of its files, if they could be read, and, of one
+ * confirmed, how its example ended, if it has run. One that cannot be read is named by its folder, and has
+ * no purpose and no category.
+ */
+export type KitTile = {
+    id: string;
+    name: string;
+    purpose: string;
+    categories: KitCategory[];
+    standing?: OwnStanding;
+    hash?: string;
+    example?: ExampleOutcome;
+};
+
+/**
+ * The kits, and why, in English, the folder of the learner's own or their confirmations could not be read,
+ * if they could not.
+ */
+export type KitList = { kits: KitTile[]; fault?: string; marksFault?: string };
 
 /** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
@@ -170,17 +208,21 @@ function isWidening(value: unknown): value is Widening {
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
 
-/** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
-export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
+/**
+ * The address of the picture of the kit's tile, an SVG file the server gives from the kit's own; with the
+ * hash of the files of a kit of the learner's own, so that the browser asks for it anew once they change.
+ */
+export const kitPicture = (id: string, hash?: string) =>
+    `/api/kits/${encodeURIComponent(id)}/picture${hash === undefined ? '' : `?files=${encodeURIComponent(hash)}`}`;
 
 /** The address of the description of the kit's environment in HTML, in the language of the interface. */
 export const kitEnvironment = (id: string) => `/kits/${encodeURIComponent(id)}/environment`;
 
-/** Reads the kits built into gradus, in the order the server gives them. */
-export async function listKits(): Promise<KitTile[]> {
+/** Reads the kits, those built into gradus and the learner's own, in the order the server gives them. */
+export async function listKits(): Promise<KitList> {
     const response = await fetch('/api/kits');
     const body: unknown = await response.json().catch(() => null);
-    if (response.ok && Array.isArray(body) && body.every(isKitTile)) {
+    if (response.ok && isKitList(body)) {
         return body;
     }
     const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
@@ -201,17 +243,301 @@ export async function getKit(id: string): Promise<Kit> {
     throw new ServerError(response.status, said || `the server answered ${response.status}`);
 }
 
+/** Words of a kit in each language of the interface. */
+export type Words = Record<Language, string>;
+
+/**
+ * A file of a kit of the learner's own as its card lists it (DECISIONS.md, entry 45): its path, its
+ * size in bytes and its sha256; whether it is text, which the card opens; and whether that text holds
+ * characters that are not seen.
+ */
+export type OwnKitFile = { path: string; size: number; hash: string; text: boolean; unseen: boolean };
+
+/**
+ * The version a kit takes the place of, by the hash of its files, whether the learner confirmed it, and
+ * how the files of the two differ, by their paths.
+ */
+export type OwnKitChanges = {
+    hash: string;
+    confirmed: boolean;
+    added: string[];
+    changed: string[];
+    removed: string[];
+};
+
+/**
+ * What the learner is shown of a kit of their own before they confirm it, in both languages, with the
+ * hash the confirmation names: the hosts of its build are null if the kit does not say them, and none if
+ * it says that it downloads nothing; replaces is null for a kit never confirmed, and for one confirmed as
+ * it is; of a draft, null where the learner's folder holds no such kit, or one of the very same files.
+ */
+export type OwnKitCard = {
+    id: string;
+    hash: string;
+    name: string;
+    purpose: Words;
+    picture: string;
+    commands: KitCommand[];
+    limitSeconds: number;
+    hosts: { what: Words; hosts: string[] }[] | null;
+    build: { contents: Words; time: Words; download: Words; disk: Words };
+    widen: Widening[];
+    files: OwnKitFile[];
+    replaces: OwnKitChanges | null;
+};
+
+/**
+ * A kit of the learner's own as it is now (DECISIONS.md, entry 45): confirmed, waiting for it, or not to
+ * be read, with why, in English; the card and the contents of its files that are text, of one gradus
+ * reads; and why the learner's confirmations cannot be read, if they cannot — then no kit of their own is
+ * confirmed.
+ */
+export type KitConfirmation = {
+    id: string;
+    standing: OwnStanding;
+    error?: string;
+    card?: OwnKitCard;
+    texts?: Record<string, string>;
+    marksFault?: string;
+};
+
+/** Reads what the kit of the learner's own with the id is now. */
+export async function getConfirmation(id: string): Promise<KitConfirmation> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/confirmation`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isKitConfirmation(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    if (response.status === 404) {
+        throw new KitNotFound(said || 'there is no such kit');
+    }
+    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+}
+
+/**
+ * Confirms the kit of the learner's own by the hash of the files they were shown, and builds it: the
+ * learner's one action (DECISIONS.md, entry 45). The answer is the state of its image, whatever Docker
+ * says. Refused, it throws ServerError with why: `changed`, the files being others by now, or
+ * `unreadable`.
+ */
+export async function confirmKit(id: string, hash: string): Promise<IDEState> {
+    return changeKit(id, 'confirm', { hash });
+}
+
+/**
+ * Puts the earlier version of the kit of the learner's own back, by the hash of its files, in the place of
+ * the version whose files have the hash `replaces`, which is deleted: the learner's one action (DECISIONS.md,
+ * entry 45). The answer is the state of the environment of the version that is back, whose image was kept.
+ * Refused, it throws ServerError with why: `changed`, the files in its place being others by now, `none`,
+ * no version kept, or `unreadable`; and so when gradus may not use the version that is back.
+ */
+export async function putBackKit(id: string, hash: string, replaces: string): Promise<IDEState> {
+    return changeKit(id, 'previous', { hash, replaces });
+}
+
+async function changeKit(id: string, action: 'confirm' | 'previous', asked: unknown): Promise<IDEState> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(asked),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isIDEState(body)) {
+        return body;
+    }
+    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
+    const why = typeof body === 'object' && body !== null && 'why' in body ? String(body.why) : '';
+    const message = said || `the server answered ${response.status}`;
+    if (response.status === 404) {
+        throw new KitNotFound(message);
+    }
+    throw new ServerError(response.status, message, why);
+}
+
+/**
+ * What the learner is told before they delete a kit of their own (DECISIONS.md, entry 45): the courses on it,
+ * those changed last first, which stay; whether Docker may hold something of it; whether its image is being
+ * built now; and whether gradus keeps files of it they never confirmed, which go with it.
+ */
+export type KitDeletion = {
+    courses: { id: string; name: string }[];
+    docker: boolean;
+    building: boolean;
+    kept: boolean;
+};
+
+/**
+ * What of a kit deleted may be in Docker still, by the names there: its images, where Docker was `silent` and
+ * did not say which there are by the shape of their names, ending with an asterisk, and the volume of its cache.
+ */
+export type KitLeft = { images: string[]; volume?: string; silent: boolean };
+
+/** Reads what goes with the kit of the learner's own with the id. */
+export async function getKitDeletion(id: string): Promise<KitDeletion> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/deletion`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isKitDeletion(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, KitNotFound);
+}
+
+/**
+ * Deletes the kit of the learner's own with the id, for good (DECISIONS.md, entry 45), and answers once it is
+ * over, in up to a minute: null, or what may be left of it in Docker, the kit deleted all the same. Asked for
+ * again, it removes what is left. One that is not there throws KitNotFound.
+ */
+export async function deleteKit(id: string): Promise<KitLeft | null> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (response.status === 204) {
+        return null;
+    }
+    const body: unknown = await response.json().catch(() => null);
+    const left = typeof body === 'object' && body !== null && 'left' in body ? body.left : null;
+    if (response.ok && isKitLeft(left)) {
+        return left;
+    }
+    throw refusalOf(response, body, KitNotFound);
+}
+
+function isKitDeletion(value: unknown): value is KitDeletion {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { courses, docker, building, kept } = value as Record<string, unknown>;
+    return (
+        Array.isArray(courses) &&
+        courses.every((each) => typeof each?.id === 'string' && typeof each?.name === 'string') &&
+        [docker, building, kept].every((each) => typeof each === 'boolean')
+    );
+}
+
+function isKitLeft(value: unknown): value is KitLeft {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { images, volume, silent } = value as Record<string, unknown>;
+    return isStrings(images) && (volume === undefined || typeof volume === 'string') && typeof silent === 'boolean';
+}
+
+function isKitConfirmation(value: unknown): value is KitConfirmation {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, standing, error, card, texts, marksFault } = value as Record<string, unknown>;
+    return (
+        typeof id === 'string' &&
+        isOwnStanding(standing) &&
+        (error === undefined || typeof error === 'string') &&
+        (standing === 'unreadable' ? card === undefined : isOwnKitCard(card)) &&
+        (texts === undefined || isTexts(texts)) &&
+        (marksFault === undefined || typeof marksFault === 'string')
+    );
+}
+
+/** The contents of the files of a kit that are text, by their paths. */
+function isTexts(value: unknown): value is Record<string, string> {
+    return (
+        typeof value === 'object' && value !== null && Object.values(value).every((text) => typeof text === 'string')
+    );
+}
+
+function isWords(value: unknown): value is Words {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const words = value as Record<string, unknown>;
+    return languages.every((language) => typeof words[language] === 'string');
+}
+
+export function isOwnKitCard(value: unknown): value is OwnKitCard {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { id, hash, name, purpose, picture, commands, limitSeconds, hosts, build, widen, files, replaces } =
+        value as Record<string, unknown>;
+    return (
+        [id, hash, name, picture].every((text) => typeof text === 'string') &&
+        isWords(purpose) &&
+        Array.isArray(commands) &&
+        commands.every(isKitCommand) &&
+        typeof limitSeconds === 'number' &&
+        (hosts === null || (Array.isArray(hosts) && hosts.every(isOwnKitHosts))) &&
+        typeof build === 'object' &&
+        build !== null &&
+        ['contents', 'time', 'download', 'disk'].every((fact) => isWords((build as Record<string, unknown>)[fact])) &&
+        Array.isArray(widen) &&
+        widen.every(isWidening) &&
+        Array.isArray(files) &&
+        files.every(isOwnKitFile) &&
+        (replaces === null || isOwnKitChanges(replaces))
+    );
+}
+
+function isOwnKitHosts(value: unknown): boolean {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { what, hosts } = value as Record<string, unknown>;
+    return isWords(what) && isStrings(hosts);
+}
+
+function isOwnKitFile(value: unknown): value is OwnKitFile {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { path, size, hash, text, unseen } = value as Record<string, unknown>;
+    return (
+        typeof path === 'string' &&
+        typeof size === 'number' &&
+        typeof hash === 'string' &&
+        typeof text === 'boolean' &&
+        typeof unseen === 'boolean'
+    );
+}
+
+function isOwnKitChanges(value: unknown): value is OwnKitChanges {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { hash, confirmed, added, changed, removed } = value as Record<string, unknown>;
+    return (
+        typeof hash === 'string' &&
+        typeof confirmed === 'boolean' &&
+        isStrings(added) &&
+        isStrings(changed) &&
+        isStrings(removed)
+    );
+}
+
+function isKitList(value: unknown): value is KitList {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { kits, fault, marksFault } = value as Record<string, unknown>;
+    return (
+        Array.isArray(kits) &&
+        kits.every(isKitTile) &&
+        (fault === undefined || typeof fault === 'string') &&
+        (marksFault === undefined || typeof marksFault === 'string')
+    );
+}
+
 function isKitTile(value: unknown): value is KitTile {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { id, name, purpose, categories } = value as Record<string, unknown>;
+    const { id, name, purpose, categories, standing, hash, example } = value as Record<string, unknown>;
     return (
         typeof id === 'string' &&
         typeof name === 'string' &&
         typeof purpose === 'string' &&
         Array.isArray(categories) &&
-        categories.every(isKitCategory)
+        categories.every(isKitCategory) &&
+        (standing === undefined || isOwnStanding(standing)) &&
+        (hash === undefined || typeof hash === 'string') &&
+        (example === undefined || isExampleOutcome(example))
     );
 }
 
@@ -467,30 +793,81 @@ function isLesson(value: unknown): value is OpenLesson {
  * The state of the course's IDE (DECISIONS.md, entry 35), as GET /api/courses/{id}/ide and the event
  * ide of the course's stream give it: while the course has no container, the state of the image of
  * the containers — Docker missing or refusing, the image not built, building, built or failed —; then
- * the container's — starting, running or crashed —, with the address of its iframe; and the name of
- * the image, unless there is none on this system. A build has its step, the k-th of n by its name,
- * when it began and the last lines of its output; one that failed, and a container that crashed,
- * the code docker or the container exited with and what failed. The course's kit, whose image it
- * is (entry 41), absent for a course whose goal names none, whose state is no-kit; the kind of the
- * kit's web interface — code-server, another, absent for none —; and, while the image is not built,
- * what its build fetches from which hosts, the kit's facts of its build and the names that widen the
- * boundary of its container (entry 44), each absent where the kit gives none.
+ * the container's — starting, running or crashed —, with the address of its iframe, on an origin of
+ * the IDE's own (entry 45); and the name of the image, unless there is none on this system. A build
+ * has its step, the k-th of n by its name, when it began and the last lines of its output; one that
+ * failed, and a container that crashed, the code docker or the container exited with and what
+ * failed; and the hash of the files of a kit of the learner's own the state is of, as they confirmed
+ * them. The course's kit, whose image it is (entry 41), absent for a course whose goal names none,
+ * whose state is no-kit; the kind of the kit's web interface — code-server, another, absent for none
+ * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
+ * its build and the names that widen the boundary of its container (entry 44), each absent where the
+ * kit gives none; hosts that are none say that the kit's build downloads nothing. `why` is there while gradus may not use the kit the goal names (entry 45), beside
+ * no-kit or beside the state of a container that runs from the version confirmed earlier. Of a kit of the
+ * learner's own alone, `example` is there in the state of its environment, its image built and its example
+ * run, and beside a container of a course that crashed, of which `ran` says that its web interface had
+ * answered: it fell later; and `previous`, beside a build that failed, is the
+ * version that can be put back and used at once.
  */
 export type IDEState = {
     state: string;
     image?: string;
+    version?: string;
     step?: { n: number; of: number; name: string };
     startedAt?: string;
     output?: string[];
     exitCode?: number;
     error?: string;
+    ran?: boolean;
     address?: string;
     kit?: string;
     interface?: 'code-server' | 'web';
     hosts?: BuildHosts[];
     build?: BuildFacts;
     widen?: Widening[];
+    why?: KitWhy;
+    example?: ExampleState;
+    previous?: { hash: string; standing: 'ready' };
 };
+
+/**
+ * The example of a kit of the learner's own as gradus runs it (DECISIONS.md, entry 45): under way, or how it
+ * ended, with the code its command, or the container, exited with, if there is one; or not known, gradus
+ * having failed to run it, which says nothing of the kit. `output` is the last lines the command wrote, or
+ * the log of a container that did not start, empty if there were none; it is absent, as `error` is, once
+ * gradus was started again: it keeps the outcome alone. `error` is what failed, in English.
+ */
+export type ExampleState = {
+    state: 'running' | ExampleOutcome | 'unknown';
+    startedAt?: string;
+    at?: string;
+    code?: number;
+    output?: string[];
+    error?: string;
+};
+
+function isExampleState(value: unknown): value is ExampleState {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { state, startedAt, at, code, output, error } = value as Record<string, unknown>;
+    return (
+        (state === 'running' || state === 'unknown' || isExampleOutcome(state)) &&
+        [startedAt, at, error].every((text) => text === undefined || typeof text === 'string') &&
+        (code === undefined || typeof code === 'number') &&
+        (output === undefined || isStrings(output))
+    );
+}
+
+/**
+ * Why gradus may not use the kit a course's goal names (DECISIONS.md, entry 45): a kit of the learner's
+ * own not confirmed, or not to be read; or a kit, of the binary too, that is not there.
+ */
+export type KitWhy = 'unconfirmed' | 'unreadable' | 'gone';
+
+function isKitWhy(value: unknown): value is KitWhy {
+    return value === 'unconfirmed' || value === 'unreadable' || value === 'gone';
+}
 
 /**
  * What the build of a kit's image fetches and from which hosts (DECISIONS.md, entries 35 and 41), in the
@@ -511,33 +888,48 @@ function isIDEState(value: unknown): value is IDEState {
     const {
         state,
         image,
+        version,
         step,
         startedAt,
         output,
         exitCode,
         error,
+        ran,
         address,
         kit,
         interface: iface,
         hosts,
         build,
         widen,
+        why,
+        example,
+        previous,
     } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
         (image === undefined || typeof image === 'string') &&
+        (version === undefined || typeof version === 'string') &&
         (step === undefined || isStep(step)) &&
         (startedAt === undefined || typeof startedAt === 'string') &&
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
+        (ran === undefined || typeof ran === 'boolean') &&
         (address === undefined || typeof address === 'string') &&
         (kit === undefined || typeof kit === 'string') &&
         (iface === undefined || iface === 'code-server' || iface === 'web') &&
         (hosts === undefined || (Array.isArray(hosts) && hosts.every(isBuildHosts))) &&
         (build === undefined || isBuildFacts(build)) &&
-        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening)))
+        (widen === undefined || (Array.isArray(widen) && widen.every(isWidening))) &&
+        (why === undefined || isKitWhy(why)) &&
+        (example === undefined || isExampleState(example)) &&
+        (previous === undefined || isPrevious(previous))
     );
+}
+
+function isPrevious(value: unknown): value is IDEState['previous'] {
+    const { hash, standing } = (value ?? {}) as Record<string, unknown>;
+    return typeof hash === 'string' && standing === 'ready';
 }
 
 function isBuildFacts(value: unknown): value is BuildFacts {
@@ -572,6 +964,19 @@ function isStep(value: unknown): value is IDEState['step'] {
 export type Started = { status: number; state: IDEState };
 
 /**
+ * Reads the state of the course's IDE as it is now, as the course's stream gives it: the stream is not
+ * woken by a change of the folder of the course's kit (DECISIONS.md, entry 45). It starts nothing.
+ */
+export async function getIDE(id: string): Promise<IDEState> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/ide`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isIDEState(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, CourseNotFound);
+}
+
+/**
  * Starts the course's IDE — the lesson's page that opens with the image built, or the learner's
  * action that checks Docker again or restarts a container that crashed —: the server starts the
  * course's container unless one starts or runs.
@@ -585,7 +990,16 @@ export async function startIDE(id: string): Promise<Started> {
  * lesson's page of a course of the kit —, or builds it again after a build that failed.
  */
 export async function buildEnvironment(kit: string): Promise<Started> {
-    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/build`));
+    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/build`), KitNotFound);
+}
+
+/**
+ * Runs the example of the kit of the learner's own (DECISIONS.md, entry 45), again or for the first time, the
+ * learner's action: 202, with the state of its environment, the example running, one that runs already not
+ * begun twice; 409 with that state where it was not run, the image not there or gradus stopping.
+ */
+export async function runExample(kit: string): Promise<Started> {
+    return started(await postEmpty(`/api/environment/${encodeURIComponent(kit)}/example`), KitNotFound);
 }
 
 /**
@@ -599,8 +1013,7 @@ export async function getEnvironment(kit: string): Promise<IDEState> {
     if (response.ok && isIDEState(body)) {
         return body;
     }
-    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
-    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+    throw refusalOf(response, body, KitNotFound);
 }
 
 /**
@@ -655,16 +1068,21 @@ function postEmpty(path: string): Promise<Response> {
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 }
 
-async function started(response: Response): Promise<Started> {
+/** What the server refused or failed with: Missing for a 404, else its status and, for a refusal it names, why. */
+function refusalOf(response: Response, body: unknown, Missing: new (message: string) => Error): Error {
+    const { error, why } = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+    const said = typeof error === 'string' && error !== '' ? error : `the server answered ${response.status}`;
+    return response.status === 404
+        ? new Missing(said)
+        : new ServerError(response.status, said, typeof why === 'string' ? why : '');
+}
+
+async function started(response: Response, Missing: new (message: string) => Error = CourseNotFound): Promise<Started> {
     const body: unknown = await response.json().catch(() => null);
     if ([200, 202, 409].includes(response.status) && isIDEState(body)) {
         return { status: response.status, state: body };
     }
-    const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
-    if (response.status === 404) {
-        throw new CourseNotFound(said || 'there is no such course');
-    }
-    throw new ServerError(response.status, said || `the server answered ${response.status}`);
+    throw refusalOf(response, body, Missing);
 }
 
 function isGoal(value: unknown): value is GoalInput {
@@ -739,6 +1157,59 @@ export async function confirmGoal(id: string, tool: number): Promise<Entry> {
  */
 export async function confirmFinish(id: string, tool: number): Promise<Entry> {
     return post(id, 'finish', { tool });
+}
+
+/**
+ * What the learner may open on the card of a draft of a kit (DECISIONS.md, entry 45), which the journal
+ * holds with no contents: the contents of its files that are text, by their paths, of the very files of the
+ * card's hash; and why the learner's confirmations cannot be read, if they cannot.
+ */
+export type DraftFiles = { hash: string; texts: Record<string, string>; marksFault?: string };
+
+/**
+ * Reads the files of the draft whose card the call of show_kit numbered tool showed. It is refused, with
+ * why, as the confirmation of the card would be, so that the card says that it no longer holds before the
+ * learner acts: `replaced`, `confirmed`, `changed`, `unreadable` or `none`.
+ */
+export async function getDraftFiles(id: string, tool: number): Promise<DraftFiles> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/kit/${tool}`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isDraftFiles(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, CourseNotFound);
+}
+
+function isDraftFiles(value: unknown): value is DraftFiles {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { hash, texts, marksFault } = value as Record<string, unknown>;
+    return typeof hash === 'string' && isTexts(texts) && (marksFault === undefined || typeof marksFault === 'string');
+}
+
+/**
+ * Confirms the draft of a kit by the card the call of show_kit numbered tool showed, and the hash of its
+ * files — the learner's one action, which builds it too (DECISIONS.md, entry 45) —: the server puts the
+ * draft into the place of the kit, writes the entry and calls the tutor, and answers once Docker has, by
+ * when the course's stream may have given the entry. Refused, 409, it writes nothing: with the word that
+ * names why, as getDraftFiles, or with none while the tutor answers.
+ */
+export async function confirmDraft(id: string, tool: number, hash: string): Promise<Entry> {
+    return post(id, 'kit', { tool, hash });
+}
+
+/**
+ * Gives the tutor of the course the failure of the build, or of the example, of the kit of the learner's own
+ * whose files have the hash: the learner's one action (DECISIONS.md, entry 45), which calls the tutor. What
+ * failed gradus knows itself. While the tutor answers it is refused, TutorBusy with no why; and with one:
+ * `given`, the tutor has it already, or that the failure, the kit or its output is no longer there to give.
+ */
+export async function giveFailure(
+    id: string,
+    { kit, hash, stage }: { kit: string; hash: string; stage: 'build' | 'example' },
+): Promise<Entry> {
+    return post(id, 'kit/failure', { kit, hash, stage });
 }
 
 /**
@@ -888,6 +1359,34 @@ export function watchCourse(
     });
     source.addEventListener('error', () => {
         on({ kind: source.readyState === closedState ? 'closed' : 'lost' });
+    });
+    return () => source.close();
+}
+
+/** What the stream of the environment of a kit gives: its state, each time it changes, or null, broken for good. */
+export type WatchEnvironment = (kit: string, on: (state: IDEState | null) => void) => () => void;
+
+/**
+ * Watches the state of the environment of the kit through gradus's stream of it (DECISIONS.md, entry 35),
+ * which gives it when it is opened and each time a build of its image, or a run of its example, changes it;
+ * returns how to stop. The stream ends once the kit is no longer one a course may take, and the browser, which comes again, is refused.
+ */
+export function watchEnvironment(
+    kit: string,
+    on: (state: IDEState | null) => void,
+    open: (url: string) => Source = (url) => new EventSource(url),
+): () => void {
+    const source = open(`/api/environment/${encodeURIComponent(kit)}/events`);
+    source.addEventListener('state', (event: Event) => {
+        const data = parse((event as MessageEvent).data);
+        if (isIDEState(data)) {
+            on(data);
+        }
+    });
+    source.addEventListener('error', () => {
+        if (source.readyState === closedState) {
+            on(null);
+        }
     });
     return () => source.close();
 }

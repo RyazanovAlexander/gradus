@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -23,18 +24,20 @@ const toolsCommand = "mcp"
 var builtin = kits.Builtin
 
 // serveTools serves the tools of a call over stdin and stdout until the engine closes them, and
-// says on stderr why it could not. It takes the course's folder, the call and gradus's own address,
-// `-course DIR -call N -gradus URL`, as gradus wrote them into the engine's configuration for the
+// says on stderr why it could not. It takes the course's folder, the call, gradus's own address and
+// the names of the call's tools, `-course DIR -call N -gradus URL -tools A,B`, as gradus wrote them into the engine's configuration for the
 // call: it reads the course's journal once, up to the call's start, and serves the tools of the
-// call on it, which keep what they do in this process's memory, as long as the call (entry 32); its
+// call on it, which keep what they do in this process's memory, as long as the call (entry 32); the
+// learner's own kits it finds beside the course's folder (entry 45), once too; its
 // run asks gradus, at that address, to run the command in the course's container (entry 35).
 func serveTools(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	folder, call, gradus, err := toolset.ParseServerArgs(args)
+	server, err := toolset.ParseServerArgs(args)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitUsage
 	}
-	tools, err := toolset.Load(folder, call, toolset.Execution{Gradus: gradus}, builtin, tutor.Recall)
+	registry := kits.NewRegistry(builtin, kits.OwnFolder(filepath.Dir(server.Folder)))
+	tools, err := toolset.Load(server, registry.Now(), tutor.Recall)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gradus %s: %v\n", toolsCommand, err)
 		return exitError

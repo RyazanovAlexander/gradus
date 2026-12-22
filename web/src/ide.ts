@@ -1,18 +1,21 @@
 // What the lesson's screen makes of the state of the course's IDE (DECISIONS.md, entry 35), as the
 // boards of the lesson with the IDE draw it (draft/mockup/README.md, "The lesson with the IDE"):
 // which card takes the IDE's place, or the IDE itself; the step of a build, how long it has run and
-// how far it is; the last lines of its output; what a failed build and a fallen container say; and
-// which states the screen takes from an answer of the server, not only from the course's stream.
-// This file holds no look.
-import type { IDEState } from './api';
+// how far it is; the last lines of its output; what a failed build and a fallen container say; what is
+// said of a kit gradus may not use now; and which states the screen takes from an answer of the
+// server, not only from the course's stream. This file holds no look.
+import type { IDEState, KitWhy } from './api';
 import type { Text } from './i18n';
+import { kitPath, kitsPath, ownFolder } from './paths';
 
 /**
  * What stands in the IDE's place: Docker missing or not answering, the learner's user not in its
  * group, the image not built, building, failed; the container starting — or about to be, the image
- * built —, the IDE running, the container fallen; nothing while the state is not known.
+ * built —, the IDE running, the container fallen; that gradus may not use the course's kit now
+ * (DECISIONS.md, entry 45); nothing while the state is not known.
  */
 export type View =
+    | 'kit'
     | 'no-docker'
     | 'no-access'
     | 'not-built'
@@ -23,8 +26,15 @@ export type View =
     | 'crashed'
     | 'unknown';
 
-/** The view of the state: the image built is the container about to start, which the screen asks for. */
+/**
+ * The view of the state: the image built is the container about to start, which the screen asks for. A kit
+ * gradus may not use takes the IDE's place, but not that of an IDE that runs from the version confirmed
+ * earlier, or is about to: the learner's code is under their hands there.
+ */
 export function viewOf(state: IDEState | null): View {
+    if (state?.why !== undefined && !lives(state)) {
+        return 'kit';
+    }
     switch (state?.state) {
         case 'no-docker':
         case 'no-access':
@@ -39,6 +49,37 @@ export function viewOf(state: IDEState | null): View {
             return 'starting';
         default:
             return 'unknown';
+    }
+}
+
+/** Whether the course's container starts or runs with a web interface to show. */
+function lives(state: IDEState): boolean {
+    return state.interface !== undefined && (state.state === 'starting' || state.state === 'running');
+}
+
+/**
+ * What the lesson says of a kit gradus may not use now (DECISIONS.md, entry 45), in the words given: its
+ * heading; its text, with {} where the kit is named, and that name — of a kit of the learner's own its
+ * folder, since one that cannot be read or is gone has no other —; and where its action leads: to the
+ * kit's page, or, of a kit that is gone, which has none, to the kits.
+ */
+export function kitSaid(why: KitWhy, kit: string, say: Text['ide']) {
+    const folder = ownFolder(kit);
+    const name = folder === null ? kit : `kits/${folder}`;
+    const page = { action: say.openKit, href: kitPath(kit) };
+    switch (why) {
+        case 'unconfirmed':
+            return { title: say.kitWaits, text: say.kitWaitsText, name, ...page };
+        case 'unreadable':
+            return { title: say.kitUnreadable, text: say.kitUnreadableText, name, ...page };
+        case 'gone':
+            return {
+                title: say.kitGone,
+                text: folder === null ? say.kitAbsentText : say.kitGoneText,
+                name,
+                action: say.openKits,
+                href: kitsPath,
+            };
     }
 }
 
@@ -114,10 +155,11 @@ export function crashedOf(state: IDEState, say: Text['ide']): { said: string; er
  * kit with a web interface has it always; a kit with none has it only while the learner has
  * something to do there — Docker to install or reach, the image to build, its build to follow or a
  * fallen container to start again —, and not once the image is built and the container starts or
- * runs, which the tutor's commands start. While the state is not known yet, the area is there.
+ * runs, which the tutor's commands start. A course whose kit gradus may not use now has it, to say so
+ * (entry 45). While the state is not known yet, the area is there.
  */
 export function hasArea(state: IDEState | null): boolean {
-    if (state === null) {
+    if (state === null || state.why !== undefined) {
         return true;
     }
     if (state.state === 'no-kit') {

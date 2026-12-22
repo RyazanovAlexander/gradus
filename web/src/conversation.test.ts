@@ -2,7 +2,7 @@
 // screen says about each outcome of a call, and the line of the share of the subscription.
 import { describe, expect, it } from 'vitest';
 
-import type { Entry, StreamEvent } from './api';
+import type { Entry, OwnKitCard, StreamEvent } from './api';
 import {
     advice,
     arranged,
@@ -16,7 +16,9 @@ import {
     finishMarkOf,
     fromLesson,
     goalOf,
+    isGiven,
     keptVerdict,
+    kitMarkOf,
     lessonOf,
     markOf,
     nameOf,
@@ -31,6 +33,7 @@ import {
     turnsOf,
     verdictFolder,
     verdictTask,
+    writesKits,
 } from './conversation';
 import { texts } from './i18n';
 
@@ -171,10 +174,113 @@ describe('reduce', () => {
             entry(6, 'call.ended', { call: 5, outcome: 'timeout' }),
         ]);
         expect(state.items.filter((item) => item.kind === 'outcome')).toEqual([
-            { kind: 'outcome', seq: 3, outcome: 'unreachable', detail: 'dial tcp: refused' },
-            { kind: 'outcome', seq: 6, outcome: 'timeout', detail: '' },
+            { kind: 'outcome', seq: 3, outcome: 'unreachable', detail: 'dial tcp: refused', drafted: false },
+            { kind: 'outcome', seq: 6, outcome: 'timeout', detail: '', drafted: false },
         ]);
         expect(state.call).toBe(0);
+    });
+
+    it('says of a call that ended whether it wrote a draft of a kit, and not of the call after it', () => {
+        const write = (seq: number, call: number, failed: boolean) => [
+            entry(seq, 'call.tool', { call, name: 'write_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(seq + 1, 'call.result', { call, tool: seq, text: 'said', failed }),
+        ];
+        const state = run([
+            ...answered.slice(0, 2),
+            ...write(3, 2, false),
+            ...write(5, 2, true),
+            entry(7, 'call.ended', { call: 2, outcome: 'timeout' }),
+            entry(8, 'message.sent', { text: 'Продолжай' }, 'learner'),
+            entry(9, 'call.started', { cause: 8 }),
+            ...write(10, 9, true),
+            entry(12, 'call.tool', { call: 9, name: 'write_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(13, 'call.ended', { call: 9, outcome: 'turns' }),
+        ]);
+        expect(state.items.filter((item) => item.kind === 'outcome')).toMatchObject([
+            { seq: 7, drafted: true },
+            { seq: 13, drafted: false },
+        ]);
+        expect(state.items).toHaveLength(4);
+    });
+
+    it('waits for the call a kit confirmed starts, and draws no message of it', () => {
+        const before = run([
+            ...answered.slice(0, 2),
+            entry(3, 'call.tool', { call: 2, name: 'offer_replies', input: { replies: ['Да'] } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, failed: false }),
+            entry(5, 'call.tool', { call: 2, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(6, 'call.result', { call: 2, tool: 5, text: 'shown', failed: false, card: { id: 'own-haskell' } }),
+            entry(7, 'call.ended', { call: 2, outcome: 'answered' }),
+        ]);
+        expect(before).toMatchObject({ call: 0, replies: { texts: ['Да'] } });
+        const confirmed = run(
+            [entry(8, 'kit.confirmed', { tool: 5, kit: 'own-haskell', hash: '9f86' }, 'learner')],
+            before,
+        );
+        expect(confirmed).toMatchObject({ last: 8, call: null, replies: null });
+        expect(confirmed.items).toEqual(before.items);
+        expect(run([entry(9, 'call.started', { cause: 8 })], confirmed).call).toBe(9);
+    });
+
+    it('waits for the call a failure of a kit given starts, keeps what was given, and draws no message of it', () => {
+        const before = run([
+            ...answered.slice(0, 2),
+            entry(3, 'call.tool', { call: 2, name: 'offer_replies', input: { replies: ['Да'] } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, failed: false }),
+            entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+        ]);
+        const failure = { kit: 'own-haskell', hash: '9f86', stage: 'build', at: '2026-12-22T12:00:00.123456789Z' };
+        const given = run([entry(6, 'kit.failed', { ...failure, code: 1, output: 'wrong' }, 'learner')], before);
+        expect(given).toMatchObject({ last: 6, call: null, replies: null, kitFailures: [failure] });
+        expect(given.items).toEqual(before.items);
+        const again = run(
+            [entry(7, 'call.started', { cause: 6 }), entry(8, 'kit.failed', { kit: 'own-x', later: {} }, 'learner')],
+            given,
+        );
+        const bare = { kit: 'own-x', hash: '', stage: '', at: '' };
+        expect(again.kitFailures).toEqual([failure, bare]);
+        // It is that very one, not another of the same files, nor one of the same moment at another stage.
+        const next = { ...failure, at: '2026-12-22T12:05:00Z' };
+        expect(isGiven(given, failure)).toBe(true);
+        const others = [
+            next,
+            { ...failure, stage: 'example' },
+            { ...failure, hash: 'a' },
+            { ...failure, kit: 'own-x' },
+        ];
+        expect(others.map((other) => isGiven(given, other))).toEqual([false, false, false, false]);
+        // The next failure of the kit takes the place of the one before; a card confirmed, and a lesson
+        // opened, end them.
+        expect(run([entry(9, 'kit.failed', next, 'learner')], again).kitFailures).toEqual([bare, next]);
+        const confirmed = entry(9, 'kit.confirmed', { tool: 5, kit: 'own-haskell', hash: 'aa' }, 'learner');
+        expect(run([confirmed], again).kitFailures).toEqual([bare]);
+        const start = { node: 'a', title: 'A', dir: '01-a', theory: 'T', task: 'T' };
+        const opened = run(
+            [
+                entry(9, 'call.tool', { call: 7, name: 'start_lesson', input: start }, 'model'),
+                entry(10, 'call.result', { call: 7, tool: 9, text: 'opened', failed: false }),
+            ],
+            again,
+        );
+        expect(opened).toMatchObject({ lessons: [9], kitFailures: [] });
+    });
+
+    it('knows whether the tutor writes kits: until a goal is confirmed, and of one of the learner’s own', () => {
+        const goal = (kit?: string) => {
+            const input = { subject: 'Go', why: 'a', term: 'b', finish: ['c'], ...(kit === undefined ? {} : { kit }) };
+            return run([
+                ...answered.slice(0, 2),
+                entry(3, 'call.tool', { call: 2, name: 'draft_goal', input }, 'model'),
+                entry(4, 'call.result', { call: 2, tool: 3, text: 'shown', failed: false }),
+                entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+            ]);
+        };
+        const confirmed = entry(6, 'goal.confirmed', { tool: 3 }, 'learner');
+        expect(writesKits(empty)).toBe(true);
+        expect(writesKits(goal('go'))).toBe(true);
+        expect(writesKits(run([confirmed], goal('go')))).toBe(false);
+        expect(writesKits(run([confirmed], goal('own-haskell')))).toBe(true);
+        expect(writesKits(run([confirmed], goal()))).toBe(true);
     });
 
     it('drops the message being written when its call ends without writing it', () => {
@@ -382,17 +488,33 @@ describe('advice', () => {
             'stopped',
             'failed',
         ];
-        const said = outcomes.map((outcome) => advice(outcome, ru));
+        const said = outcomes.map((outcome) => advice(outcome, false, ru));
         expect(new Set(said).size).toBe(outcomes.length);
-        expect(advice('something-new', ru)).toBe(advice('failed', ru));
-        expect(advice('toString', ru)).toBe(advice('failed', ru));
-        expect(advice('unauthorized', ru)).toContain('GRADUS_API_KEY');
-        expect(advice('unreachable', ru)).toContain('-base-url');
+        expect(advice('something-new', false, ru)).toBe(advice('failed', false, ru));
+        expect(advice('toString', true, ru)).toBe(advice('failed', false, ru));
+        expect(advice('unauthorized', false, ru)).toContain('GRADUS_API_KEY');
+        expect(advice('unreachable', false, ru)).toContain('-base-url');
         // In English, as many words, each its own.
-        expect(new Set(outcomes.map((outcome) => advice(outcome, en))).size).toBe(outcomes.length);
-        expect(advice('unauthorized', en)).toBe(
+        expect(new Set(outcomes.map((outcome) => advice(outcome, false, en))).size).toBe(outcomes.length);
+        expect(advice('unauthorized', false, en)).toBe(
             'The provider did not accept the key. Set the key in GRADUS_API_KEY or check the one set, and restart gradus.',
         );
+    });
+
+    it('asks for nothing shorter of a call cut short once it had written a draft of a kit', () => {
+        for (const [say, shorter, goOn] of [
+            [ru, 'короче', '«Продолжай»'],
+            [en, 'shorter', '“Go on”'],
+        ] as const) {
+            for (const outcome of ['turns', 'timeout']) {
+                expect(advice(outcome, false, say)).toContain(shorter);
+                expect(advice(outcome, true, say)).not.toContain(shorter);
+                expect(advice(outcome, true, say)).toContain(goOn);
+            }
+            expect(advice('turns', true, say)).not.toBe(advice('timeout', true, say));
+            // Another end is said as it is without a draft.
+            expect(advice('unreachable', true, say)).toBe(advice('unreachable', false, say));
+        }
     });
 });
 
@@ -1170,5 +1292,102 @@ describe('the finish', () => {
         );
         expect(state.goal).toBe(19);
         expect(finishMarkOf(state, 14)).toBe('replaced');
+    });
+});
+
+describe('reduce, the drafts of kits', () => {
+    const words = { en: 'a', ru: 'б' };
+    const card = (id: string, hash = 'aa'): OwnKitCard => ({
+        id,
+        hash,
+        name: 'Haskell',
+        purpose: words,
+        picture: '<svg/>',
+        commands: [],
+        limitSeconds: 120,
+        hosts: null,
+        build: { contents: words, time: words, download: words, disk: words },
+        widen: [],
+        files: [],
+        replaces: null,
+    });
+    const calling = [
+        entry(1, 'course.created', { request: 'Haskell' }, 'learner'),
+        entry(2, 'call.started', { cause: 1, provider: 'openai' }),
+    ];
+    const shows = (seq: number, call: number, of: unknown, failed = false) => [
+        entry(seq, 'call.tool', { call, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'x', failed, ...(of === null ? {} : { card: of }) }),
+    ];
+
+    it('draws a card once its result has brought it, among the words of the turn', () => {
+        const state = run([
+            ...calling,
+            ...shows(3, 2, card('own-haskell')),
+            entry(5, 'call.message', { call: 2, text: 'Посмотрите набор.' }, 'model'),
+        ]);
+        expect(state.kits[3]).toEqual(card('own-haskell'));
+        const turn = state.items.at(-1);
+        expect(turn?.kind === 'turn' && arranged(state, turn.parts, null)).toEqual([
+            { kind: 'kit', seq: 3 },
+            { kind: 'text', seq: 5, text: 'Посмотрите набор.' },
+        ]);
+        // One refused, one with no card and one of another shape are none.
+        for (const none of [
+            shows(3, 2, card('own-haskell'), true),
+            shows(3, 2, null),
+            shows(3, 2, { id: 'own-haskell' }),
+        ]) {
+            const other = run([...calling, ...none]);
+            expect(other.kits).toEqual({});
+            const parts = other.items.at(-1);
+            expect(parts?.kind === 'turn' && arranged(other, parts.parts, null)).toEqual([]);
+        }
+    });
+
+    it('tells the latest card of each kit, those replaced, and those confirmed, which stay so', () => {
+        const state = run([
+            ...calling,
+            ...shows(3, 2, card('own-haskell')),
+            ...shows(5, 2, card('own-elixir')),
+            ...shows(7, 2, card('own-haskell', 'bb')),
+        ]);
+        expect([3, 5, 7].map((seq) => kitMarkOf(state, seq))).toEqual(['replaced', 'waits', 'waits']);
+        const confirmed = run(
+            [
+                entry(9, 'call.ended', { call: 2, outcome: 'answered' }),
+                entry(10, 'kit.confirmed', { tool: 7, kit: 'own-haskell', hash: 'bb' }, 'learner'),
+                entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+                ...shows(12, 11, card('own-haskell', 'cc')),
+            ],
+            state,
+        );
+        expect(confirmed.kitsConfirmed).toEqual([7]);
+        expect([3, 5, 7, 12].map((seq) => kitMarkOf(confirmed, seq))).toEqual([
+            'replaced',
+            'waits',
+            'confirmed',
+            'waits',
+        ]);
+        // The confirmation is a turn of the learner that a call follows; one of no card is none.
+        const turned = run([entry(10, 'kit.confirmed', { tool: 7 }, 'learner')], state);
+        expect(turned).toMatchObject({ call: null, items: state.items });
+        expect(run([entry(10, 'kit.confirmed', { tool: 4 }, 'learner')], state).kitsConfirmed).toEqual([]);
+    });
+
+    it('tells that the tutor works on a kit from its first read or write until the card or the end of the call', () => {
+        const uses = (seq: number, name: string) => entry(seq, 'call.tool', { call: 2, name, input: {} }, 'model');
+        expect(run(calling).kitting).toBe(0);
+        const reads = run([...calling, uses(3, 'read_kit')]);
+        expect(reads.kitting).toBe(2);
+        expect(run([...calling, uses(3, 'write_kit')]).kitting).toBe(2);
+        // A draft refused to be shown is worked on still.
+        const refused = run(shows(4, 2, null, true), reads);
+        expect(refused.kitting).toBe(2);
+        expect(run([entry(6, 'call.ended', { call: 2, outcome: 'interrupted' })], refused).kitting).toBe(0);
+        const shown = run(shows(4, 2, card('own-haskell')), reads);
+        expect(shown.kitting).toBe(0);
+        // Once the card stands, a read more in the call is not waited for.
+        expect(run([uses(6, 'read_kit')], shown).kitting).toBe(0);
     });
 });

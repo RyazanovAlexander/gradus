@@ -7,6 +7,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { Frame } from './Frame';
 import { texts } from './i18n';
+import { startPath } from './paths';
 import { Start } from './Start';
 import css from './start.css?raw';
 
@@ -293,14 +294,31 @@ describe('Start in the browser', () => {
             for (const cameFrom of [
                 '',
                 'https://example.com/kits/go',
+                'https://example.com/kits',
                 `${window.location.origin}/courses`,
-                `${window.location.origin}/kits`,
                 'not an address',
             ]) {
                 renderSending(undefined, cameFrom);
                 expect(field().value, cameFrom).toBe('');
                 expect(document.activeElement, cameFrom).toBe(document.body);
                 expect(window.location.search, cameFrom).toBe(`?request=${encodeURIComponent(request)}`);
+                cleanup();
+            }
+        });
+
+        it('takes the beginning of a request from the page of the kits, with its last space, to go on from', async () => {
+            for (const lang of ['ru', 'en'] as const) {
+                document.documentElement.lang = lang;
+                const beginning = texts[lang].kits.createRequest;
+                window.history.replaceState(window.history.state, '', startPath(beginning).slice(1));
+                const { fetch } = renderSending(undefined, `${window.location.origin}/kits?own`);
+                const input = screen.getByRole<HTMLTextAreaElement>('textbox');
+                expect(input.value).toBe(beginning);
+                expect(document.activeElement).toBe(input);
+                await userEvent.keyboard('Haskell');
+                expect(input.value).toBe(`${beginning}Haskell`);
+                expect(window.location.search).toBe('');
+                expect(fetch).not.toHaveBeenCalled();
                 cleanup();
             }
         });

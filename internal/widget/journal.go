@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // The types of the entries of the tools and the widgets (DECISIONS.md, entry 30: a new kind of
@@ -35,12 +36,15 @@ type ToolCall struct {
 }
 
 // Result is the data of TypeResult: the seq of the call of the model and of the call of the tool,
-// the text the model was given, and whether the input was refused, in which case nothing is shown.
+// the text the model was given, and whether the input was refused, in which case nothing is shown. Card
+// is of a call of show_kit alone (DECISIONS.md, entry 45): the card of the draft of a kit gradus shows the
+// learner, which the model is not given; nil if gradus shows none, and in a journal older than it.
 type Result struct {
-	Call   int64  `json:"call"`
-	Tool   int64  `json:"tool"`
-	Text   string `json:"text"`
-	Failed bool   `json:"failed"`
+	Call   int64      `json:"call"`
+	Tool   int64      `json:"tool"`
+	Text   string     `json:"text"`
+	Failed bool       `json:"failed"`
+	Card   *kits.Card `json:"card,omitempty"`
 }
 
 // Answered is the data of TypeAnswered: the seq of the call of the widget's tool, and the answer.

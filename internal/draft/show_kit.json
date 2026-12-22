@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kit"],
+  "properties": {
+    "kit": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "\\S"
+    }
+  }
+}

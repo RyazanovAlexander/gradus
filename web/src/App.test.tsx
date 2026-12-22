@@ -48,6 +48,12 @@ describe('App', () => {
         expect(html).not.toContain('start-title');
     });
 
+    it('opens the page of a kit of the learner at its path, in the frame', () => {
+        const html = renderToStaticMarkup(<App path="/kits/own-haskell" language="ru" />);
+        expect(html).toContain('<main class="kit">');
+        expect(html).not.toContain('start-title');
+    });
+
     it('is in English with no language given, as with no page to give it', () => {
         const html = renderToStaticMarkup(<App path="/" />);
         expect(html).toContain('<nav aria-label="Sections" class="rail">');

@@ -24,6 +24,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -47,8 +48,8 @@ var cli = docker.CLI{}
 // the kit the tests run in (goKit) built, from BuildKit's cache if it has it.
 func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders {
 	t.Helper()
-	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, kits.Builtin)
-	build(t, ctx, all.Of(goKit(t).ID))
+	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
+	build(t, ctx, all.Of(goKit(t)))
 	return all
 }
 
@@ -129,17 +130,28 @@ type gradus struct {
 
 func startGradus(t *testing.T, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
 	t.Helper()
+	return startGradusOn(t, filepath.Join(t.TempDir(), "courses"), images, uid, gid, grace)
+}
+
+// startGradusOn is startGradus over the folder of courses, with the learner's own kits in it.
+func startGradusOn(t *testing.T, courses string, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
-	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	tu := tutor.New(ctx, store, &fake.Provider{}, kits.Builtin)
+	registry := kits.NewRegistry(kits.Builtin, kits.OwnFolder(courses))
+	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace,
+		Named: func(id string) kits.Named { return registry.Now().Named(id) }})
+	store := course.NewStore(courses)
+	tu := tutor.New(ctx, store, &fake.Provider{}, registry)
+	tu.Execute(manager, "")
+	env := example.New(ctx, images, registry, courses)
+	env.Execute(manager)
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	g := &gradus{addr: listener.Addr().String(), store: store, manager: manager, stop: cancel, served: make(chan error, 1)}
 	go func() {
-		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
+		g.served <- server.Serve(ctx, listener, tu, env, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -211,7 +223,13 @@ func (g *gradus) page(t *testing.T, id string) func() {
 	return func() { _ = response.Body.Close() }
 }
 
-// upgrade asks gradus for a WebSocket of code-server with the headers, and gives the status.
+// ideHost is the host of the origin of the course's IDE.
+func (g *gradus) ideHost(id string) string {
+	return id + ".localhost" + g.addr[strings.LastIndex(g.addr, ":"):]
+}
+
+// upgrade asks gradus for a WebSocket of code-server, at the host of the course's IDE unless the
+// headers name another, with the headers, and gives the status.
 func (g *gradus) upgrade(t *testing.T, id string, header map[string]string) int {
 	t.Helper()
 	conn, err := net.Dial("tcp", g.addr)
@@ -219,7 +237,7 @@ func (g *gradus) upgrade(t *testing.T, id string, header map[string]string) int 
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	host := g.addr
+	host := g.ideHost(id)
 	if h, ok := header["Host"]; ok {
 		host = h
 	}
@@ -251,7 +269,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Setenv(name, "dummy-of-the-test")
 	}
 	images := builtImage(t, context.Background(), uid, gid)
-	dockerOut(t, "image", "inspect", images.Image(goKit(t).ID))
+	dockerOut(t, "image", "inspect", images.Image(goKit(t)))
 
 	// Containers a gradus before left: of this uid and a gradus that has ended, removed when gradus
 	// starts; of this uid and a gradus that runs — a process of the test's own —, or of another uid,
@@ -273,7 +291,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	for name, labels := range map[string][2]int{ours: {uid, ended.Process.Pid}, live: {uid, livingGradus.Process.Pid}, theirs: {uid + 1, ended.Process.Pid}} {
 		dockerOut(t, "create", "--name", name, "--label", container.Label,
 			"--label", container.UIDLabel+"="+strconv.Itoa(labels[0]), "--label", container.PIDLabel+"="+strconv.Itoa(labels[1]),
-			"--network", "none", "--entrypoint", "true", images.Image(goKit(t).ID))
+			"--network", "none", "--entrypoint", "true", images.Image(goKit(t)))
 		t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	}
 
@@ -299,7 +317,8 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	if state := g.ide(t, id); state["state"] != image.Built || state["address"] != nil {
 		t.Errorf("before a start the IDE is %v", state)
 	}
-	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", nil).StatusCode; got != http.StatusServiceUnavailable || exists(t, name) {
+	ofIDE := map[string]string{"Host": g.ideHost(id)}
+	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", ofIDE).StatusCode; got != http.StatusServiceUnavailable || exists(t, name) {
 		t.Errorf("the bridge before a start is %d, and a container is there: %v", got, exists(t, name))
 	}
 
@@ -308,34 +327,38 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Fatalf("the start is %d, want 202", got)
 	}
 	running := g.until(t, id, container.Running, 2*time.Minute)
-	if running["address"] != "/ide/"+id+"/" {
+	if running["address"] != "http://"+g.ideHost(id)+"/ide/"+id+"/" {
 		t.Errorf("the running IDE is %v, want its address", running)
 	}
 
 	// The workbench of code-server through the bridge, with its own headers, not gradus's.
-	workbench := g.request(t, http.MethodGet, "/ide/"+id+"/?folder=/workspace", "", nil)
+	workbench := g.request(t, http.MethodGet, "/ide/"+id+"/?folder=/workspace", "", ofIDE)
 	body, _ := io.ReadAll(workbench.Body)
 	if workbench.StatusCode != http.StatusOK || !strings.Contains(string(body), "workbench") {
 		t.Errorf("the workbench is %d:\n%.300s", workbench.StatusCode, body)
 	}
-	// code-server's policy as it gave it, and only the bridge's frame-ancestors beside it.
-	if policies := workbench.Header.Values("Content-Security-Policy"); len(policies) != 2 || !strings.Contains(policies[0], "script-src") ||
-		policies[1] != "frame-ancestors 'self'" || workbench.Header.Get("X-Frame-Options") != "SAMEORIGIN" {
-		t.Errorf("the workbench's policies are %q, and X-Frame-Options %q", policies, workbench.Header.Get("X-Frame-Options"))
+	// code-server's policy as it gave it, and only the bridge's two beside it.
+	_, port, _ := net.SplitHostPort(g.addr)
+	if policies := workbench.Header.Values("Content-Security-Policy"); len(policies) != 3 || !strings.Contains(policies[0], "script-src") ||
+		policies[1] != "frame-ancestors 'self' http://127.0.0.1:"+port+" http://localhost:"+port || !strings.HasPrefix(policies[2], "default-src 'self' ") {
+		t.Errorf("the workbench's policies are %q", policies)
+	}
+	// It is on the origin of the IDE alone.
+	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", nil).StatusCode; got != http.StatusNotFound {
+		t.Errorf("the bridge on gradus's own origin is %d, want 404", got)
 	}
 
 	// Host and Origin.
 	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", map[string]string{"Host": "evil.example:" + strings.Split(g.addr, ":")[1]}).StatusCode; got != http.StatusMisdirectedRequest {
 		t.Errorf("the bridge at a foreign Host is %d, want 421", got)
 	}
-	if got := g.upgrade(t, id, map[string]string{"Origin": "http://" + g.addr}); got != http.StatusSwitchingProtocols {
-		t.Errorf("a WebSocket of gradus's own page is %d, want 101", got)
+	if got := g.upgrade(t, id, map[string]string{"Origin": "http://" + g.ideHost(id)}); got != http.StatusSwitchingProtocols {
+		t.Errorf("a WebSocket of the IDE's own page is %d, want 101", got)
 	}
-	_, port, _ := net.SplitHostPort(g.addr)
-	if got := g.upgrade(t, id, map[string]string{"Host": "localhost:" + port, "Origin": "http://localhost:" + port}); got != http.StatusSwitchingProtocols {
-		t.Errorf("a WebSocket of gradus's own page at localhost is %d, want 101", got)
+	if got := g.upgrade(t, id, map[string]string{"Host": g.addr, "Origin": "http://" + g.addr}); got != http.StatusNotFound {
+		t.Errorf("a WebSocket on gradus's own origin is %d, want 404", got)
 	}
-	for _, header := range []map[string]string{{}, {"Origin": "null"}, {"Origin": "http://127.0.0.1:1"}, {"Origin": "https://evil.example"}} {
+	for _, header := range []map[string]string{{}, {"Origin": "null"}, {"Origin": "http://" + g.addr}, {"Origin": "http://127.0.0.1:1"}, {"Origin": "https://evil.example"}} {
 		if got := g.upgrade(t, id, header); got != http.StatusForbidden {
 			t.Errorf("a WebSocket with %v is %d, want 403", header, got)
 		}
@@ -349,7 +372,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, "x.html"), []byte("<script>alert(1)</script>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	file := g.request(t, http.MethodGet, "/ide/"+id+"/vscode-remote-resource?path=/workspace/x.html", "", nil)
+	file := g.request(t, http.MethodGet, "/ide/"+id+"/vscode-remote-resource?path=/workspace/x.html", "", ofIDE)
 	if policy := file.Header.Get("Content-Security-Policy"); file.StatusCode != http.StatusOK || !strings.Contains(policy, "sandbox") ||
 		file.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("a file of workspace/ is %d with %q and %q", file.StatusCode, policy, file.Header.Get("X-Content-Type-Options"))
@@ -430,7 +453,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	// A container that ends by itself has crashed, with its code and its log; it is started again.
 	dockerOut(t, "kill", name)
 	crashed := g.until(t, id, container.Crashed, 30*time.Second)
-	if crashed["exitCode"] != float64(137) || crashed["address"] != "/ide/"+id+"/" || crashed["output"] == nil {
+	if crashed["exitCode"] != float64(137) || crashed["address"] != "http://"+g.ideHost(id)+"/ide/"+id+"/" || crashed["output"] == nil {
 		t.Errorf("the crash is %v", crashed)
 	}
 	if got := g.request(t, http.MethodPost, "/api/courses/"+id+"/ide", "{}", nil).StatusCode; got != http.StatusAccepted {
@@ -683,7 +706,13 @@ func goKit(t *testing.T) kits.Kit {
 // 41).
 func chooseKit(t *testing.T, store *course.Store, id string) {
 	t.Helper()
-	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": goKit(t).ID})
+	chooseKitOf(t, store, id, goKit(t).ID)
+}
+
+// chooseKitOf is chooseKit with the kit of the id.
+func chooseKitOf(t *testing.T, store *course.Store, id, kit string) {
+	t.Helper()
+	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": kit})
 	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: draft})
 	if err != nil {
 		t.Fatal(err)

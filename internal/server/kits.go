@@ -1,19 +1,43 @@
 package server
 
 import (
-	"math"
+	"cmp"
 	"net/http"
-	"time"
+	"slices"
 
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// kitTile is a tile of the page of kits (DECISIONS.md, entries 36 and 41), with the kit's
-// categories, in the order the kit names them, by which the page filters its tiles; GET /api/kits
-// gives them all:
+// kitList is what the page of kits shows, as GET /api/kits gives it (DECISIONS.md, entries 36, 41 and
+// 45): the tiles of the kits of the binary and of the learner's own, whatever the state of these; why
+// the folder of the learner's own could not be read, if it could not, and none of them is among the
+// tiles then; and why their confirmations could not be, if they could not, and none is confirmed then.
+// Both are in English, as the errors of a build are:
 //
-//	[{"id": "go", "name": "Go", "purpose": "…",
-//	  "categories": [{"id": "languages", "name": "Programming languages"}]}]
+//	{"kits": [{"id": "go", "name": "Go", "purpose": "…",
+//	           "categories": [{"id": "languages", "name": "Programming languages"}]},
+//	          {"id": "own-haskell", "name": "Haskell", …, "standing": "unconfirmed", "hash": "9f86…"}],
+//	 "fault": "…", "marksFault": "…"}
+type kitList struct {
+	Kits       []listedKit `json:"kits"`
+	Fault      string      `json:"fault,omitempty"`
+	MarksFault string      `json:"marksFault,omitempty"`
+}
+
+// listedKit is a tile of kitList. That of a kit of the learner's own alone says what the kit is now —
+// kits.Ready, kits.Unconfirmed or kits.Unreadable —, and the hash of its files, by which the page asks
+// for its picture anew once they change; and, of one that is ready, how its example ended. Of one gradus cannot read there is the name of its folder,
+// with no purpose and no category: the page of the kit says why.
+type listedKit struct {
+	kitTile
+	Standing kits.Standing `json:"standing,omitempty"`
+	Hash     string        `json:"hash,omitempty"`
+	// Example is how the example of a kit that is ready ended, when gradus ran it last.
+	Example kits.CheckOutcome `json:"example,omitempty"`
+}
+
+// kitTile is a kit in a few words, with its categories, in the order the kit names them, by which the
+// page of kits filters its tiles.
 type kitTile struct {
 	ID         string        `json:"id"`
 	Name       string        `json:"name"`
@@ -49,7 +73,7 @@ type kitPage struct {
 	Description  string          `json:"description"`
 	Environment  *kitEnvironment `json:"environment"`
 	Examples     []kitExample    `json:"examples"`
-	Commands     []kitCommand    `json:"commands"`
+	Commands     []kits.Command  `json:"commands"`
 	LimitSeconds int             `json:"limitSeconds"`
 	Widen        []kits.Widening `json:"widen"`
 }
@@ -78,41 +102,38 @@ type kitEnvironment struct {
 const environmentPolicy = "sandbox allow-same-origin; default-src 'none'; style-src 'unsafe-inline'; " +
 	"img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
-// kitCommand is a command of a kit's teacher.yaml as the kit's page gives it.
-type kitCommand struct {
-	Run   []string `json:"run"`
-	Flags []string `json:"flags"`
-	Paths bool     `json:"paths"`
-}
+// picturePolicy is that of the picture of a kit opened as a page of its own, which a kit of the
+// learner's own not confirmed has too (DECISIONS.md, entry 45): no script runs in it, nothing loads,
+// and no page frames it.
+const picturePolicy = "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
-// routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
-// of: their tiles, a kit by its id — their words in the language of the interface, lang — and the
-// picture of its tile, an SVG file of the kit's own, 404 for a kit that is not there; the
-// description of a kit's environment in HTML, at /kits/{id}/environment, 404 for a kit that is not
-// there or has none; and the pages of the interface that show them, the page of the kits at /kits
-// and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course. The kits
-// are the tutor's, those a course may take (DECISIONS.md, entry 41).
-func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string) {
+// routeKits adds the kits, as they are at each request, now, which the page of kits shows and launches
+// nothing of: their tiles, with those of the learner's own whatever their state, and the picture of a
+// tile, an SVG file of the kit's own, 404 for a kit that is not there or cannot be read; a kit by its
+// id, and the description of its environment in HTML, at /kits/{id}/environment, 404 for a kit that is
+// not there or has none — the words of all in the language of the interface, lang —; and the pages of
+// the interface that show them, the page of the kits at /kits and the page of a kit at /kits/{id}, 404
+// for a kit that is not there, as for a course. A kit by its id is one a course may take (DECISIONS.md,
+// entries 41 and 45): one of the learner's own is not until they confirm it, on its page, which is
+// there for a kit that waits for it or cannot be read too (routeConfirmation).
+func routeKits(mux *http.ServeMux, page page, now func() kits.Snapshot, lang func() string) {
+	all := func() []kits.Kit { return now().Kits }
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
 	})
 	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, found := kits.Find(all, r.PathValue("id")); !found {
+		if now().Named(r.PathValue("id")).Standing == kits.Gone {
 			http.NotFound(w, r)
 			return
 		}
 		page(w, r)
 	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
-		tiles := make([]kitTile, 0, len(all))
-		for _, kit := range all {
-			tiles = append(tiles, tileOf(kit, lang()))
-		}
-		writeJSON(w, http.StatusOK, tiles)
+		writeJSON(w, http.StatusOK, listOf(now(), lang()))
 	})
 	mux.HandleFunc("GET /api/kits/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kits.Find(all, id)
+		kit, found := kits.Find(all(), id)
 		if !found {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
@@ -121,16 +142,21 @@ func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string
 	})
 	mux.HandleFunc("GET /api/kits/{id}/picture", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kits.Find(all, id)
+		shown := now()
+		kit, found := kits.Find(shown.Kits, id)
+		if own, is := shown.OwnKit(id); is {
+			kit, found = own.Kit, own.Err == nil
+		}
 		if !found {
-			writeError(w, http.StatusNotFound, "there is no kit "+id)
+			writeError(w, http.StatusNotFound, "there is no picture of a kit "+id)
 			return
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("Content-Security-Policy", picturePolicy)
 		_, _ = w.Write(kit.Picture)
 	})
 	mux.HandleFunc("GET /kits/{id}/environment", func(w http.ResponseWriter, r *http.Request) {
-		kit, found := kits.Find(all, r.PathValue("id"))
+		kit, found := kits.Find(all(), r.PathValue("id"))
 		if !found || kit.Environment.Form != kits.HTML {
 			http.NotFound(w, r)
 			return
@@ -144,6 +170,40 @@ func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string
 	})
 }
 
+// listOf is what the page of kits shows of the snapshot, in the language of the interface. The kits are
+// in the order of their ids, a kit of the learner's own by the name of its folder, among those of the
+// binary and after one of the same name.
+func listOf(now kits.Snapshot, lang string) kitList {
+	list := kitList{Kits: make([]listedKit, 0, len(now.Kits)+len(now.Own))}
+	for _, kit := range now.Kits {
+		if !kit.Own() {
+			list.Kits = append(list.Kits, listedKit{kitTile: tileOf(kit, lang)})
+		}
+	}
+	for _, own := range now.Own {
+		tile := tileOf(own.Kit, lang)
+		if own.Err != nil {
+			tile.ID, tile.Name = own.ID, kits.FolderOf(own.ID)
+		}
+		named := now.Named(own.ID)
+		listed := listedKit{kitTile: tile, Standing: named.Standing, Hash: own.Hash}
+		if named.Standing == kits.Ready && named.Kit.Checked != nil {
+			listed.Example = named.Kit.Checked.Outcome
+		}
+		list.Kits = append(list.Kits, listed)
+	}
+	slices.SortStableFunc(list.Kits, func(a, b listedKit) int {
+		return cmp.Compare(kits.FolderOf(a.ID), kits.FolderOf(b.ID))
+	})
+	if now.Fault != nil {
+		list.Fault = unreadFolder(now.Fault).Error()
+	}
+	if now.MarksFault != nil {
+		list.MarksFault = now.MarksFault.Error()
+	}
+	return list
+}
+
 // serveKit writes the page of the kit in the language of the interface.
 func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 	var environment *kitEnvironment
@@ -152,14 +212,6 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 		environment = &kitEnvironment{Form: kits.Markdown, Text: kit.Environment.Text.In(lang)}
 	case kits.HTML:
 		environment = &kitEnvironment{Form: kits.HTML}
-	}
-	commands := make([]kitCommand, 0, len(kit.Commands.Commands))
-	for _, command := range kit.Commands.Commands {
-		flags := command.Flags
-		if flags == nil {
-			flags = []string{}
-		}
-		commands = append(commands, kitCommand{Run: command.Run, Flags: flags, Paths: command.Paths})
 	}
 	examples := make([]kitExample, 0, len(kit.Examples))
 	for _, example := range kit.Examples {
@@ -176,16 +228,10 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 		Description:  kit.Description.In(lang),
 		Environment:  environment,
 		Examples:     examples,
-		Commands:     commands,
-		LimitSeconds: wholeSeconds(kit.Commands.Limit),
+		Commands:     kit.Commands.Said(),
+		LimitSeconds: kit.Commands.LimitSeconds(),
 		Widen:        kit.Container.Widened(),
 	})
-}
-
-// wholeSeconds is the duration in whole seconds, a fraction of one rounded up: a limit of half a
-// second is not said to be none.
-func wholeSeconds(d time.Duration) int {
-	return int(math.Ceil(d.Seconds()))
 }
 
 // tileOf is the tile of the kit in the language of the interface.

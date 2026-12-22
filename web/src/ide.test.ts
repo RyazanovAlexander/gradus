@@ -10,6 +10,7 @@ import {
     factsOf,
     failedOf,
     hasArea,
+    kitSaid,
     stepOf,
     TAIL,
     tailOf,
@@ -27,6 +28,60 @@ describe('viewOf', () => {
         expect(viewOf({ state: 'starting' })).toBe('starting');
         expect(viewOf({ state: 'later' })).toBe('unknown');
         expect(viewOf(null)).toBe('unknown');
+    });
+});
+
+describe('a kit gradus may not use now', () => {
+    const whys = ['unconfirmed', 'unreadable', 'gone'] as const;
+
+    it('takes the IDE’s place, but not that of an IDE that runs from the version confirmed earlier', () => {
+        for (const why of whys) {
+            expect(viewOf({ state: 'no-kit', kit: 'own-haskell', why })).toBe('kit');
+            for (const state of ['starting', 'running']) {
+                const lives = { state, kit: 'own-haskell', why };
+                expect(viewOf({ ...lives, interface: 'code-server' })).toBe(state);
+                expect(viewOf({ ...lives, interface: 'web' })).toBe(state);
+                // A container of no web interface has nothing to leave in its place.
+                expect(viewOf(lives)).toBe('kit');
+            }
+        }
+        expect(viewOf({ state: 'no-kit' })).toBe('unknown');
+    });
+
+    it('has an area to be said in, though a course of no kit has none', () => {
+        for (const why of whys) {
+            expect(hasArea({ state: 'no-kit', kit: 'own-haskell', why })).toBe(true);
+            expect(hasArea({ state: 'running', kit: 'own-haskell', why })).toBe(true);
+        }
+    });
+
+    it('is named by its folder, and leads to its page, or to the kits where it has none', () => {
+        expect(kitSaid('unconfirmed', 'own-haskell', en)).toEqual({
+            title: 'The course’s kit waits to be confirmed',
+            text: en.kitWaitsText,
+            name: 'kits/haskell',
+            action: 'Open the kit',
+            href: '/kits/own-haskell',
+        });
+        // A folder whose name is no id.
+        expect(kitSaid('unreadable', 'own-Мой набор', ru)).toMatchObject({
+            title: 'Набор курса не читается',
+            name: 'kits/Мой набор',
+            href: `/kits/${encodeURIComponent('own-Мой набор')}`,
+        });
+        expect(kitSaid('gone', 'own-haskell', ru)).toMatchObject({
+            text: ru.kitGoneText,
+            name: 'kits/haskell',
+            action: 'Открыть «Наборы»',
+            href: '/kits',
+        });
+        // One of the binary, which another version of gradus had: it has no folder to put back.
+        expect(kitSaid('gone', 'forth', ru)).toMatchObject({ text: ru.kitAbsentText, name: 'forth', href: '/kits' });
+        for (const said of [ru, en]) {
+            for (const text of [said.kitWaitsText, said.kitUnreadableText, said.kitGoneText, said.kitAbsentText]) {
+                expect(text.split('{}')).toHaveLength(2);
+            }
+        }
     });
 });
 

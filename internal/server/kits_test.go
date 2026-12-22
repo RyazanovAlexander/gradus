@@ -8,11 +8,12 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -48,7 +49,7 @@ func TestTheKitsAreTheirTiles(t *testing.T) {
 			}
 			tiles = append(tiles, kitTile{ID: kit.ID, Name: kit.Name, Purpose: kit.Purpose.In(lang), Categories: categories})
 		}
-		want, err := json.Marshal(tiles)
+		want, err := json.Marshal(map[string][]kitTile{"kits": tiles})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,7 +193,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	if want := examplesIn(kit, language.English); !slices.EqualFunc(page.Examples, want, sameExample) {
 		t.Errorf("the examples of %s are %+v, want %+v", kit.ID, page.Examples, want)
 	}
-	if page.LimitSeconds != wholeSeconds(kit.Commands.Limit) {
+	if page.LimitSeconds != kit.Commands.LimitSeconds() {
 		t.Errorf("the limit of %s is %d seconds, want its teacher.yaml's, %v", kit.ID, page.LimitSeconds, kit.Commands.Limit)
 	}
 	if len(page.Commands) != len(kit.Commands.Commands) {
@@ -223,6 +224,57 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	}
 }
 
+// The kits of the learner's own stand among those of the binary, each by the name of its folder, with what
+// it is now, whatever its state (DECISIONS.md, entry 45): one that waits for the learner in its own words,
+// one gradus cannot read by its folder alone, which may be named as no kit is. A folder put there is
+// seen at the next request.
+func TestTheKitsOfTheLearnersOwnAreAmongTheTiles(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "kits")
+	registry := kits.NewRegistry(kittest.Kits(t), folder)
+	handler := Handler(tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, registry), testEnv(), testIDE(), inRussian())
+	ids := func(list kitList) []string {
+		ids := make([]string, 0, len(list.Kits))
+		for _, tile := range list.Kits {
+			ids = append(ids, tile.ID)
+		}
+		return ids
+	}
+	builtin := ids(listed(t, handler))
+	if len(builtin) != len(kittest.Kits(t)) || !slices.IsSorted(builtin) {
+		t.Fatalf("with no kit of the learner's own the tiles are %q", builtin)
+	}
+
+	const strange = "Мой набор?#%2F"
+	kittest.PutOwn(t, folder, kittest.ID)
+	kittest.PutOwn(t, folder, "go-more")
+	if err := os.MkdirAll(filepath.Join(folder, strange), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	list := listed(t, handler)
+	got := ids(list)
+	// After the kit of its name, after go and before what follows it, and last.
+	if want := []string{kittest.ID, "own-" + kittest.ID}; !slices.Equal(got[:2], want) {
+		t.Errorf("the tiles begin with %q, want %q", got[:2], want)
+	}
+	if at := slices.Index(got, "own-go-more"); at < 1 || got[at-1] != "go" || got[len(got)-1] != "own-"+strange || len(got) != len(builtin)+3 {
+		t.Errorf("the tiles are %q", got)
+	}
+	kit := withTheKitOfTheTests(t)
+	if tile := list.Kits[1]; tile.Name != kit.Name || tile.Purpose != kit.Purpose.Ru || len(tile.Categories) != len(kit.Categories) ||
+		tile.Standing != kits.Unconfirmed || len(tile.Hash) != 64 {
+		t.Errorf("the tile of a kit that waits is %+v", tile)
+	}
+	if tile := list.Kits[0]; tile.Standing != "" || tile.Hash != "" {
+		t.Errorf("the tile of a kit of the binary is %+v", tile)
+	}
+	if tile := list.Kits[len(list.Kits)-1]; tile.Name != strange || tile.Standing != kits.Unreadable || tile.Purpose != "" || tile.Categories == nil || len(tile.Categories) != 0 {
+		t.Errorf("the tile of a kit that cannot be read is %+v", tile)
+	}
+	if response := getFrom(t, handler, http.MethodGet, testHost, "/kits/"+url.PathEscape("own-"+strange)); response.StatusCode != http.StatusOK {
+		t.Errorf("the page of the kit that cannot be read is %d", response.StatusCode)
+	}
+}
+
 // The kit of the tests, whose commands are none of another kit's, is given with its own.
 func TestTheKitOfTheTestsIsGivenWithItsOwnCommands(t *testing.T) {
 	kit := withTheKitOfTheTests(t)
@@ -245,6 +297,38 @@ func TestAKitGivesWhatWidensItsBoundary(t *testing.T) {
 	}
 }
 
+// The picture of a kit, one of the learner's own not confirmed among them, runs nothing and loads nothing
+// where it is opened as a page (DECISIONS.md, entry 45).
+func TestTheKitsPictureIsSandboxed(t *testing.T) {
+	o := withOwnKit(t)
+	want, err := os.ReadFile(filepath.Join(o.folder, "kit.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"own-haskell", kittest.ID} {
+		response := getFrom(t, o.handler, http.MethodGet, testHost, "/api/kits/"+id+"/picture")
+		for header, value := range map[string]string{
+			"Content-Security-Policy": "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+			"X-Content-Type-Options":  "nosniff",
+			"Cache-Control":           "no-cache",
+		} {
+			if got := response.Header.Values(header); !slices.Equal(got, []string{value}) {
+				t.Errorf("%s of the picture of %s is %q, want %q", header, id, got, value)
+			}
+		}
+		if body := served(t, response, "image/svg+xml"); !bytes.Equal(body, want) {
+			t.Errorf("the picture of %s is %s", id, body)
+		}
+	}
+	// One gradus cannot read has none.
+	if err := os.WriteFile(filepath.Join(o.folder, "kit.svg"), []byte("<svg><script/></svg>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if response := getFrom(t, o.handler, http.MethodGet, testHost, "/api/kits/own-haskell/picture"); response.StatusCode != http.StatusNotFound {
+		t.Errorf("the picture of a kit that cannot be read is %d", response.StatusCode)
+	}
+}
+
 func TestTheKitsPictureIsItsFile(t *testing.T) {
 	withTheKitOfTheTests(t)
 	for _, kit := range kittest.Kits(t) {
@@ -263,7 +347,7 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 	for _, path := range []string{"/api/kits/nope", "/api/kits/Abacus", "/api/kits/" + kit.ID + "%2Fx", "/api/kits/nope/picture", "/api/kits/" + kit.ID + "%2Fx/picture"} {
 		response := get(t, http.MethodGet, "127.0.0.1:8158", path)
 		body, _ := io.ReadAll(response.Body)
-		if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), `"error":"there is no kit `) {
+		if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), `"error":"there is no `) {
 			t.Errorf("%s: %d %s, want 404", path, response.StatusCode, body)
 		}
 	}
@@ -275,7 +359,7 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 // withKit is gradus's handler whose tutor has the one kit, kit, with the settings set.
 func withKit(t *testing.T, kit kits.Kit, set *fakeSettings) http.Handler {
 	t.Helper()
-	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, []kits.Kit{kit})
+	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, kits.NewRegistry([]kits.Kit{kit}, ""))
 	return Handler(tu, testEnv(), testIDE(), set)
 }
 
@@ -339,18 +423,6 @@ func TestTheDescriptionOfAnEnvironmentThatIsNotThereIsNotFound(t *testing.T) {
 	}
 	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID+"/environment"); response.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST the environment: %d, want 405", response.StatusCode)
-	}
-}
-
-func TestTheLimitIsInWholeSecondsRoundedUp(t *testing.T) {
-	for d, want := range map[time.Duration]int{
-		2 * time.Minute:         120,
-		1500 * time.Millisecond: 2,
-		500 * time.Millisecond:  1,
-	} {
-		if got := wholeSeconds(d); got != want {
-			t.Errorf("%v is %d seconds, want %d", d, got, want)
-		}
 	}
 }
 

@@ -203,11 +203,16 @@ func (e *Engine) Call(ctx context.Context, req provider.Request, emit func(provi
 // errEnded is the cause of a call's processes stopped once its result is taken.
 var errEnded = errors.New("the call has its result")
 
+// settings are the settings gradus gives Claude Code. Each of its processes has a socket by which the
+// learner's other sessions of Claude Code send it messages, and passes them to the model: they are
+// refused, so that gradus alone speaks to the model of a call (entry 27).
+const settings = `{"crossSessionInbound":"refuse"}`
+
 // args are Claude Code's flags: print mode with a stream of events; no tool of its own; no MCP
 // server but gradus's, from the configuration at config, with its tools allowed, and none at all
-// for a call with no tools; no settings of the user or the project, no skills, gradus's system
-// prompt from its file, no session kept, the limit of turns and no prompts for permission (entry
-// 27); and the model the learner chose, if they chose one.
+// for a call with no tools; no settings of the user or the project, but gradus's own, no skills,
+// gradus's system prompt from its file, no session kept, the limit of turns and no prompts for
+// permission (entry 27); and the model the learner chose, if they chose one.
 func (e *Engine) args(system, config string, tools []string) []string {
 	args := []string{
 		"-p",
@@ -227,6 +232,7 @@ func (e *Engine) args(system, config string, tools []string) []string {
 	}
 	return append(args,
 		"--setting-sources", "",
+		"--settings", settings,
 		"--disable-slash-commands",
 		"--system-prompt-file", system,
 		"--no-session-persistence",

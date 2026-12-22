@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -183,5 +185,22 @@ func TestTheKeyGoesToTheAPIGradusStartedWith(t *testing.T) {
 		if got := sameAPI(c.s, started); got != c.same {
 			t.Errorf("%+v: sameAPI is %v", c.s, got)
 		}
+	}
+}
+
+// A gradus that starts gives a kit of the learner's own back whose replacement another was stopped in.
+func TestAStartRecoversTheLearnersKits(t *testing.T) {
+	courses := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(courses, "kits", ".replaced", "haskell"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	var stdout, stderr bytes.Buffer
+	if code := run(ctx, []string{"-port", "0", "-courses", courses, "-provider", "openai", "-base-url", "http://127.0.0.1:9", "-model", "none"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("the exit code is %d: %s", code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(courses, "kits", "haskell")); err != nil {
+		t.Error(err)
 	}
 }

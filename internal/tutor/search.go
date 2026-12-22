@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -135,8 +136,8 @@ func Recall(entries []journal.Entry, set toolset.Set) []provider.Tool {
 
 // words are the words of the entry the search by a text reads, who wrote them, and the tool of a
 // call of one: the learner's request, messages and answers, the tutor's words, and the inputs of
-// its calls of tools but the search's own, the content of write_file and the html of show_page left
-// out. An entry of another type, or one it cannot read, has none.
+// its calls of tools but the search's own, the content of write_file, the html of show_page and the
+// contents of write_kit left out. An entry of another type, or one it cannot read, has none.
 func (h *history) words(entry journal.Entry) (by provider.Role, tool, text string, ok bool) {
 	switch entry.Type {
 	case course.TypeCreated:
@@ -169,6 +170,8 @@ func (h *history) words(entry journal.Entry) (by provider.Role, tool, text strin
 			delete(in, "content")
 		case pages.Name:
 			delete(in, "html")
+		case draft.WriteName:
+			return provider.Tutor, call.Name, string(draft.Words(call.Name, call.Input)), true
 		}
 		return provider.Tutor, call.Name, plain(in), true
 	}

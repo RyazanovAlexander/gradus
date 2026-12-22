@@ -155,7 +155,7 @@ func TestAContainerThatIsNotThereIsRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.until(t, Running)
-	gone := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) echo 'Error response from daemon: No such container: x' >&2; touch \"$dir/gone-$3\"; exit 1; ", 1)
+	gone := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) echo 'Error response from daemon: No such container: x' >&2; touch \"$dir/gone-$4\"; exit 1; ", 1)
 	m.docker.script(gone)
 	if err := m.Remove(context.Background(), testCourse); err != nil {
 		t.Fatalf("the removal of a container that is not there gave %v", err)

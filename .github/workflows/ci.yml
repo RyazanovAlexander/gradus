@@ -302,7 +302,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/image-built
-          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
+          key: image-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/disk/**', 'internal/container/**', 'internal/example/**', 'internal/server/**', 'internal/tutor/run.go', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
 
       - name: Go of the toolchain stage
         if: steps.built.outputs.cache-hit != 'true'
@@ -350,7 +350,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/kit-built
-          key: kit-${{ runner.os }}-${{ runner.arch }}-${{ matrix.kit }}-${{ hashFiles(format('kits/{0}/**', matrix.kit), 'internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/container/**', 'internal/server/**', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
+          key: kit-${{ runner.os }}-${{ runner.arch }}-${{ matrix.kit }}-${{ hashFiles(format('kits/{0}/**', matrix.kit), 'internal/image/**', 'internal/kittest/**', 'internal/docker/**', 'internal/disk/**', 'internal/container/**', 'internal/example/**', 'internal/server/**', 'internal/tutor/run.go', 'internal/workspace/**', 'kits/*.go', 'teacher/**', 'go.mod', 'go.sum', '.github/workflows/ci.yml', '.github/actions/go/**') }}
 
       - name: Go of the toolchain stage
         if: steps.built.outputs.cache-hit != 'true'

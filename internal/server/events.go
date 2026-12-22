@@ -87,10 +87,10 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	}
 	id := r.PathValue("id")
 	defer ide.Hold(id)()
-	ideStates, stopIDE := watchIDE(r.Context(), ide, env, id, func() kits.Kit {
+	ideStates, stopIDE := watchIDE(r.Context(), r.Host, ide, env, id, func() kits.Named {
 		// A journal that cannot be read is the stream's to say: the IDE is of no kit meanwhile.
-		kit, _ := kitOf(tu, id)
-		return kit
+		named, _ := tu.Kit(id)
+		return named
 	}, lang)
 	defer stopIDE()
 	for _, event := range watch.Backlog {

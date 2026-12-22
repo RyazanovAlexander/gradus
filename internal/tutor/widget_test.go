@@ -67,7 +67,7 @@ func TestACallOfAToolIsWrittenWithItsResult(t *testing.T) {
 		t.Errorf("the journal is\n%s\nwant\n%s", got, want)
 	}
 	req := p.Requests()[0]
-	if len(req.Tools) != len(widget.Tools([]string{kittest.ID}))+2 || req.Tools[0].Name != widget.Scale {
+	if len(req.Tools) != len(widget.Tools([]string{kittest.ID}))+5 || req.Tools[0].Name != widget.Scale {
 		t.Errorf("the call was given the tools %+v", req.Tools)
 	}
 	// The draft names the course.
@@ -326,12 +326,19 @@ func TestACallOfAToolOrAResultThatIsNotWrittenFailsTheCall(t *testing.T) {
 			}
 			path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
 			events := []provider.Event{use, result, use, result}
-			tu := New(t.Context(), store, moving{path: path, events: events, away: c.away}, kittest.Kits(t))
+			tu := New(t.Context(), store, moving{path: path, events: events, away: c.away}, kittest.Registry(t))
 			tu.logf = (&logs{}).printf
+			// Watched before the call: while the call has its journal away, the course is not there.
+			w, err := tu.Watch(created.ID, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Close()
 			if _, err := tu.Send(created.ID, "Go"); err != nil {
 				t.Fatal(err)
 			}
-			end := waitEnded(t, tu, created.ID, 3)
+			written := untilEnded(t, w, 3)
+			end := ended(t, written[len(written)-1].(Entry))
 			if end.Outcome != OutcomeFailed || !strings.Contains(end.Detail, c.says) {
 				t.Errorf("the call ended %+v", end)
 			}
@@ -355,7 +362,7 @@ func TestTheContextPairsEveryCallOfAToolWithAResult(t *testing.T) {
 	call := func(seq int64, name, input string) journal.Entry {
 		return entry(seq, journal.Model, widget.TypeTool, widget.ToolCall{Call: 2, Name: name, Input: json.RawMessage(input)})
 	}
-	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), []journal.Entry{
+	req, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), []journal.Entry{
 		entry(1, journal.Learner, course.TypeCreated, course.Created{Request: "Go"}),
 		entry(2, journal.Gradus, TypeCallStarted, CallStarted{Cause: 1, Provider: "fake"}),
 		// A call of a tool whose result a crash left unwritten.
@@ -426,7 +433,7 @@ func TestAJournalOfWidgetsThatCannotBeReadFailsTheContext(t *testing.T) {
 		"a result of no call":        {created, entry(2, widget.TypeResult, widget.Result{Tool: 9})},
 		"a confirmation of no draft": {created, scale, entry(3, widget.TypeConfirmed, widget.Confirmed{Tool: 2})},
 	} {
-		if _, err := request("/course", toolset.Execution{}, kittest.Kits(t), journal, "system", at); err == nil {
+		if _, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), journal, "system", at); err == nil {
 			t.Errorf("%s: the context is put together", name)
 		}
 	}

@@ -37,10 +37,13 @@ import {
     confirmGoal,
     type Entry,
     getCourse,
+    getIDE,
     getPaths,
     getRoute,
+    giveFailure,
     type LessonPage,
     NotShown,
+    putBackKit,
     sendMessage,
     showPath,
     skipLesson,
@@ -63,11 +66,13 @@ import {
 import { ChatSeparator, useChatWidth } from './ChatSeparator';
 import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
-import { fromLesson, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
+import { fromLesson, isGiven, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
+import { type ReadIDE, useCourseIDE } from './courseIDE';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
 import { hasArea } from './ide';
+import { type Failure, type GiveFailure, type PutBackKit, useTelling } from './KitFailure';
 import { pathOf } from './lessonPaths';
 import { Markdown } from './Markdown';
 import { chatPath, coursePath, type Open, pagePath, replacePage } from './paths';
@@ -137,6 +142,9 @@ export function Lesson({
     skip = skipLesson,
     startIDE = startOnServer,
     build = buildEnvironment,
+    putBack = putBackKit,
+    give = giveFailure,
+    readIDE = getIDE,
     store = browserStore(),
     readPaths = getPaths,
     showIn = showPath,
@@ -156,6 +164,9 @@ export function Lesson({
     skip?: LessonAct;
     startIDE?: StartIDE;
     build?: BuildEnvironment;
+    putBack?: PutBackKit;
+    give?: GiveFailure;
+    readIDE?: ReadIDE;
     store?: Store;
     readPaths?: (id: string) => Promise<string[]>;
     showIn?: (id: string, path: string) => Promise<string>;
@@ -165,6 +176,10 @@ export function Lesson({
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
+    // The IDE's state: the stream's, and what the page asks of a kit of the learner's own (courseIDE.ts).
+    const { state: ideState, heed, askAnew } = useCourseIDE(id, conversation.ide, readIDE);
+    const startHere = useCallback<StartIDE>((course) => heed(startIDE(course)), [heed, startIDE]);
+    const buildHere = useCallback<BuildEnvironment>((kit) => heed(build(kit)), [heed, build]);
     // Each refusal of the ask for a lesson, of the check or of the skip reads the route again: a
     // lesson may have been opened or closed since.
     const [stale, setStale] = useState(0);
@@ -187,6 +202,9 @@ export function Lesson({
     // The solution handed in or the lesson skipped from the tasks, until the stream gives its entry:
     // the chat's field waits for the call it starts, as it does for its own cards.
     const [handing, setHanding] = useState<number | null>(null);
+    // The failure of the course's kit being given from the IDE's place: the field waits for its entry alone, as
+    // it does when the chat's card gives one.
+    const [giving, setGiving] = useState<Failure | null>(null);
     // A turn of the learner's on its way from the chat: the tasks' actions are closed meanwhile, as
     // the chat's own cards are.
     const [chatWaiting, setChatWaiting] = useState(false);
@@ -286,11 +304,12 @@ export function Lesson({
     // The paths of the lesson's files (DECISIONS.md, entry 35, decided on 2026-12-14): the paths the
     // course's environment shows, read while a lesson is open — again after the entries of the
     // journal, which a file the tutor wrote or a run comes with, a quarter of a second after the last
-    // of a burst, and when the window takes the focus back, the learner's terminal in the IDE having
-    // written its own. A read that fails keeps the paths known. The paths read, and the path that
-    // waits, are the open lesson's: another lesson, or none, has none of them.
+    // of a burst, when the window takes the focus back, the learner's terminal in the IDE having
+    // written its own, and once the course's kit may be used again, or no longer (entry 45). A read
+    // that fails keeps the paths known. The paths read, and the path that waits, are the open
+    // lesson's: another lesson, or none, has none of them.
     const [known, setKnown] = useState<{ of: number; paths: ReadonlySet<string> } | null>(null);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the entries of the journal read the paths again
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the entries of the journal, and the kit, read the paths again
     useEffect(() => {
         if (lessonSeq === null) {
             return;
@@ -309,7 +328,7 @@ export function Lesson({
             window.clearTimeout(later);
             window.removeEventListener('focus', load);
         };
-    }, [id, readPaths, lessonSeq, conversation.last]);
+    }, [id, readPaths, lessonSeq, conversation.last, ideState?.why]);
 
     // A path asked for while the environment did not run waits for it, the last one asked: it is
     // shown once the IDE runs, and the card of the IDE's state says so meanwhile. Only the answer to
@@ -337,11 +356,12 @@ export function Lesson({
         [id, showIn],
     );
     const waitingPath = waiting !== null && waiting.of === lessonSeq ? waiting.path : null;
-    const ideRunning = conversation.ide?.state === 'running';
+    const ideRunning = ideState?.state === 'running';
     // A course whose goal names no kit gradus has has no container, and its lesson no IDE; a kit with
     // no web interface has the area only while the learner has something to do there (DECISIONS.md,
-    // entry 41, hasArea): no area of it, no item of the menu, and no code of the lesson a link to it.
-    const noIDE = !hasArea(conversation.ide ?? null);
+    // entry 41, hasArea): no area of it, no item of the menu, and no code of the lesson a link to it. A
+    // kit gradus may not use now keeps it, to say so (entry 45).
+    const noIDE = !hasArea(ideState);
     useEffect(() => {
         if (noIDE && main === 'ide') {
             setMain('lesson');
@@ -395,6 +415,7 @@ export function Lesson({
     /** Writes the check or the skip of the tasks, the chat's field waiting for it. */
     const hand = async (write: () => Promise<Entry>) => {
         setHanding(0);
+        setGiving(null);
         try {
             const entry = await write();
             setHanding(entry.seq);
@@ -409,6 +430,16 @@ export function Lesson({
         setTab(next);
         setPanel(true);
     };
+
+    // The tutor a failure of the course's kit is given to: its answer, and the card of the mended kit, come to
+    // the chat, which is opened on it.
+    const waitsFor = giving !== null && isGiven(conversation, giving) ? null : handing;
+    const telling = useTelling(conversation, conversation.call !== 0 || lost || chatWaiting, async (failure) => {
+        const given = hand(() => give(id, failure));
+        setGiving(failure);
+        await given;
+        show('chat');
+    });
 
     return (
         <div className="lesson">
@@ -500,9 +531,12 @@ export function Lesson({
                                     <div className="lesson-area" hidden={main !== 'ide'}>
                                         <IDE
                                             id={id}
-                                            state={conversation.ide}
-                                            start={startIDE}
-                                            build={build}
+                                            state={ideState}
+                                            start={startHere}
+                                            build={buildHere}
+                                            putBack={putBack}
+                                            telling={telling}
+                                            refused={askAnew}
                                             waiting={waitingPath}
                                         />
                                     </div>
@@ -670,10 +704,11 @@ export function Lesson({
                                 finish={finish}
                                 check={check}
                                 skip={skip}
+                                give={give}
                                 stale={again}
                                 from={from}
                                 leaves={lesson?.seq ?? null}
-                                waitsFor={handing}
+                                waitsFor={waitsFor}
                                 onWaiting={setChatWaiting}
                                 showPage={showPage}
                                 fresh={fresh}

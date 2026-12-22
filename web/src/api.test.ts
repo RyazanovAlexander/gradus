@@ -9,22 +9,32 @@ import {
     ChoiceRefused,
     CourseNotFound,
     checkLesson,
+    confirmDraft,
     confirmFinish,
     confirmGoal,
+    confirmKit,
     createCourse,
     deleteCourse,
+    deleteKit,
+    getConfirmation,
     getCourse,
+    getDraftFiles,
     getEnvironment,
+    getIDE,
     getKit,
+    getKitDeletion,
     getPaths,
     getRoute,
     getSettings,
+    giveFailure,
     KitNotFound,
     kitEnvironment,
     kitPicture,
     listCourses,
     listKits,
     NotShown,
+    putBackKit,
+    runExample,
     ServerError,
     type StreamEvent,
     saveLanguage,
@@ -36,6 +46,7 @@ import {
     startIDE,
     TutorBusy,
     watchCourse,
+    watchEnvironment,
 } from './api';
 
 const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
@@ -532,7 +543,7 @@ describe('checkLesson and skipLesson', () => {
     });
 });
 
-describe('startIDE and buildEnvironment', () => {
+describe('startIDE, buildEnvironment and runExample', () => {
     const building = {
         state: 'building',
         image: 'gradus-course:1000-1000-0123456789ab',
@@ -545,6 +556,7 @@ describe('startIDE and buildEnvironment', () => {
         for (const [act, path] of [
             [() => startIDE('../x'), '/api/courses/..%2Fx/ide'],
             [() => buildEnvironment('a/b'), '/api/environment/a%2Fb/build'],
+            [() => runExample('own-a/b'), '/api/environment/own-a%2Fb/example'],
         ] as const) {
             const fetch = answer(202, building);
             await expect(act()).resolves.toEqual({ status: 202, state: building });
@@ -593,16 +605,65 @@ describe('startIDE and buildEnvironment', () => {
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'running', address: 1 },
+            { state: 'built', example: null },
+            { state: 'built', example: { state: 'built' } },
+            { state: 'built', example: { state: 'failed', code: '1' } },
+            { state: 'built', example: { state: 'failed', output: [1] } },
+            { state: 'built', example: { state: 'no-start', error: 1 } },
+            { state: 'built', example: { state: 'running', startedAt: 1 } },
+            { state: 'failed', previous: null },
+            { state: 'failed', previous: { hash: 1, standing: 'ready' } },
+            { state: 'failed', previous: { hash: '9f86', standing: 'gone' } },
         ]) {
             answer(202, body);
             await expect(startIDE('x')).rejects.toMatchObject({ status: 202 });
         }
+        for (const example of [
+            { state: 'running', startedAt: '2026-12-22T12:00:00Z' },
+            { state: 'failed', code: 1, at: '2026-12-22T12:00:00Z', output: ['x'] },
+            { state: 'passed' },
+            { state: 'timeout', output: [] },
+            { state: 'no-start', error: 'x', output: [] },
+            { state: 'unknown', error: 'x' },
+        ]) {
+            answer(202, { state: 'built', example });
+            await expect(runExample('own-x')).resolves.toMatchObject({ state: { example } });
+        }
+        const previous = { hash: '9f86', standing: 'ready' };
+        answer(409, { state: 'failed', exitCode: 1, previous });
+        await expect(buildEnvironment('own-x')).resolves.toMatchObject({ state: { previous } });
+        answer(404, { error: 'a kit of the binary' });
+        await expect(runExample('go')).rejects.toBeInstanceOf(KitNotFound);
         answer(503, { error: 'gradus is stopping' });
         await expect(startIDE('x')).rejects.toMatchObject({ status: 503, message: 'gradus is stopping' });
         answer(500, 'oops');
         await expect(buildEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
         answer(404, { error: 'there is no course x' });
         await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
+        // Of a kit of the learner's own, why its environment is refused.
+        answer(409, { error: 'not confirmed', why: 'unconfirmed' });
+        await expect(buildEnvironment('own-x')).rejects.toMatchObject({ status: 409, why: 'unconfirmed' });
+        answer(404, { error: 'there is no kit own-x' });
+        await expect(buildEnvironment('own-x')).rejects.toBeInstanceOf(KitNotFound);
+    });
+});
+
+describe('getIDE', () => {
+    it('reads the state of the course’s IDE, with why its kit may not be used', async () => {
+        for (const why of ['unconfirmed', 'unreadable', 'gone']) {
+            const fetch = answer(200, { state: 'no-kit', kit: 'own-haskell', why });
+            await expect(getIDE('../x')).resolves.toEqual({ state: 'no-kit', kit: 'own-haskell', why });
+            expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/ide');
+        }
+    });
+
+    it('fails with what the server said, on a course that is not there and on an answer that is no state', async () => {
+        answer(404, { error: 'there is no course x' });
+        await expect(getIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
+        answer(500, 'oops');
+        await expect(getIDE('x')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
+        answer(200, { state: 'no-kit', why: 'ready' });
+        await expect(getIDE('x')).rejects.toBeInstanceOf(ServerError);
     });
 });
 
@@ -616,24 +677,44 @@ describe('listKits', () => {
         },
     ];
 
-    it('reads the kits in the order the server gives them', async () => {
-        const fetch = answer(200, tiles);
-        await expect(listKits()).resolves.toEqual(tiles);
+    it('reads the kits in the order the server gives them, and what could not be read', async () => {
+        const fetch = answer(200, { kits: tiles });
+        await expect(listKits()).resolves.toEqual({ kits: tiles });
         expect(fetch).toHaveBeenCalledWith('/api/kits');
+        const own = ['ready', 'unconfirmed', 'unreadable'].map((standing) => ({
+            ...tiles[0],
+            id: `own-${standing}`,
+            categories: [],
+            standing,
+        }));
+        const ended = ['passed', 'failed', 'timeout', 'no-start'].map((example) => ({ ...own[0], example }));
+        const list = { kits: [...own, { ...own[0], hash: 'ab' }, ...ended], fault: 'a link', marksFault: 'not JSON' };
+        answer(200, list);
+        await expect(listKits()).resolves.toEqual(list);
     });
 
     it('fails with what the server said, or on an answer that is not a list of kits', async () => {
         answer(500, { error: 'down' });
         await expect(listKits()).rejects.toMatchObject({ status: 500, message: 'down' });
         for (const body of [
-            tiles[0],
-            [{ id: 'go', name: 'Go' }],
-            [{ id: 1, name: 'Go', purpose: '' }],
-            [{ id: 'go', name: 'Go', purpose: '' }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: 'languages' }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: [null] }],
-            [null],
+            tiles,
+            null,
+            {},
+            { kits: tiles[0] },
+            { kits: tiles, fault: 1 },
+            { kits: tiles, marksFault: null },
+            ...[
+                { id: 'go', name: 'Go' },
+                { id: 1, name: 'Go', purpose: '' },
+                { id: 'go', name: 'Go', purpose: '' },
+                { id: 'go', name: 'Go', purpose: '', categories: 'languages' },
+                { id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] },
+                { id: 'go', name: 'Go', purpose: '', categories: [null] },
+                { ...tiles[0], standing: 'gone' },
+                { ...tiles[0], standing: 'ready', hash: 1 },
+                { ...tiles[0], standing: 'ready', example: 'running' },
+                null,
+            ].map((tile) => ({ kits: [tile] })),
         ]) {
             answer(200, body);
             await expect(listKits()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
@@ -670,6 +751,7 @@ describe('getKit', () => {
     it('gives the address of the picture of a kit, its id escaped into one segment', () => {
         expect(kitPicture('go')).toBe('/api/kits/go/picture');
         expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+        expect(kitPicture('own-haskell', '9f86')).toBe('/api/kits/own-haskell/picture?files=9f86');
     });
 
     it("gives the address of the description of a kit's environment, its id escaped into one segment", () => {
@@ -741,6 +823,278 @@ describe('getKit', () => {
     });
 });
 
+describe('getConfirmation and confirmKit', () => {
+    const words = { en: 'a', ru: 'а' };
+    const card = {
+        id: 'own-haskell',
+        hash: 'aa',
+        name: 'Haskell',
+        purpose: words,
+        picture: '<svg/>',
+        commands: [{ run: ['cabal', 'test'], flags: ['--offline'], paths: false }],
+        limitSeconds: 120,
+        hosts: [{ what: words, hosts: ['hackage.haskell.org'] }],
+        build: { contents: words, time: words, download: words, disk: words },
+        widen: ['aslr'],
+        files: [{ path: 'image/Dockerfile', size: 5, hash: 'bb', text: true, unseen: false }],
+        replaces: { hash: 'cc', confirmed: true, added: [], changed: ['image/Dockerfile'], removed: [] },
+    };
+    const waiting = {
+        id: 'own-haskell',
+        standing: 'unconfirmed',
+        hash: 'aa',
+        card,
+        texts: { 'image/Dockerfile': 'FROM ' },
+    };
+
+    it('reads what a kit of the learner is, the id escaped into one segment', async () => {
+        const fetch = answer(200, waiting);
+        await expect(getConfirmation('own-Мой набор')).resolves.toEqual(waiting);
+        expect(fetch).toHaveBeenCalledWith(`/api/kits/${encodeURIComponent('own-Мой набор')}/confirmation`);
+        for (const shown of [
+            // The kit does not say its hosts, or says there are none; it was never confirmed before.
+            { ...waiting, card: { ...card, hosts: null, replaces: null } },
+            { ...waiting, card: { ...card, hosts: [] }, marksFault: 'it is not a file' },
+            { ...waiting, standing: 'ready' },
+            { id: 'own-ocaml', standing: 'unreadable', error: 'kit.yaml: no' },
+        ]) {
+            answer(200, shown);
+            await expect(getConfirmation('own-haskell')).resolves.toEqual(shown);
+        }
+    });
+
+    it('does not take an answer that is not one', async () => {
+        for (const body of [
+            '<!doctype html>',
+            null,
+            { ...waiting, id: 1 },
+            { ...waiting, standing: 'gone' },
+            { ...waiting, card: undefined },
+            { ...waiting, error: 1 },
+            { ...waiting, marksFault: 1 },
+            { ...waiting, texts: null },
+            { ...waiting, texts: { a: 1 } },
+            { id: 'own-ocaml', standing: 'unreadable', card },
+            ...[
+                { hash: 1 },
+                { purpose: 'a' },
+                { purpose: { en: 'a' } },
+                { commands: [{ run: 'cabal' }] },
+                { limitSeconds: '2m' },
+                { hosts: undefined },
+                { hosts: ['a'] },
+                { hosts: [null] },
+                { build: null },
+                { build: { ...card.build, time: 'a' } },
+                { widen: ['network'] },
+                { files: [null] },
+                { files: [{ ...card.files[0], size: '5' }] },
+                { replaces: 'aa' },
+                { replaces: { hash: 'cc' } },
+                { replaces: { ...card.replaces, confirmed: undefined } },
+            ].map((over) => ({ ...waiting, card: { ...card, ...over } })),
+        ]) {
+            answer(200, body);
+            await expect(getConfirmation('own-haskell')).rejects.toMatchObject({ status: 200 });
+        }
+        answer(404, { error: 'there is no kit of your own' });
+        await expect(getConfirmation('own-none')).rejects.toEqual(new KitNotFound('there is no kit of your own'));
+        answer(500, { error: 'the disk' });
+        await expect(getConfirmation('own-haskell')).rejects.toEqual(new ServerError(500, 'the disk'));
+    });
+
+    it('confirms the very files, by their hash, and gives the state of the image', async () => {
+        const fetch = answer(202, { state: 'building' });
+        await expect(confirmKit('own-../x', 'aa')).resolves.toEqual({ state: 'building' });
+        expect(fetch).toHaveBeenCalledWith('/api/kits/own-..%2Fx/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"hash":"aa"}',
+        });
+        answer(200, { state: 'no-docker' });
+        await expect(confirmKit('own-haskell', 'aa')).resolves.toEqual({ state: 'no-docker' });
+    });
+
+    it('says why a confirmation was refused', async () => {
+        answer(409, { error: 'the files are others', why: 'changed' });
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toMatchObject({ status: 409, why: 'changed' });
+        answer(404, { error: 'there is no such kit' });
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toEqual(new KitNotFound('there is no such kit'));
+        answer(500, 'oops');
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toMatchObject({
+            status: 500,
+            why: '',
+            message: 'the server answered 500',
+        });
+    });
+});
+
+describe('getKitDeletion and deleteKit', () => {
+    const id = 'own-a\\b/../c d';
+    const path = '/api/kits/own-a%5Cb%2F..%2Fc%20d';
+    const goes = { courses: [{ id: 'c', name: 'Go' }], docker: true, building: false, kept: false };
+
+    it('read what goes with the kit, its id encoded in the address', async () => {
+        const fetch = answer(200, goes);
+        await expect(getKitDeletion(id)).resolves.toEqual(goes);
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(`${path}/deletion`);
+    });
+
+    it.each([
+        null,
+        {},
+        { ...goes, courses: null },
+        { ...goes, courses: [{ id: 'c' }] },
+        { ...goes, courses: [null] },
+        { ...goes, kept: 'no' },
+        'not JSON',
+    ])('refuse an answer that is not that, %j', async (body) => {
+        answer(200, body);
+        await expect(getKitDeletion('own-x')).rejects.toMatchObject({ status: 200 });
+    });
+
+    it('delete the kit, with nothing left, or say what is', async () => {
+        const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+        vi.stubGlobal('fetch', fetch);
+        await expect(deleteKit(id)).resolves.toBeNull();
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(path, { method: 'DELETE' });
+        const left = { images: ['a', 'b'], volume: 'v', error: 'no answer', silent: true };
+        answer(200, { left });
+        await expect(deleteKit('own-x')).resolves.toEqual(left);
+        answer(200, { left: { images: [], silent: false } });
+        await expect(deleteKit('own-x')).resolves.toEqual({ images: [], silent: false });
+    });
+
+    it.each([null, {}, { left: null }, { left: { images: [1], silent: true } }, { left: { images: [], volume: 1 } }])(
+        'take no other answer for a deletion, %j',
+        async (body) => {
+            answer(200, body);
+            await expect(deleteKit('own-x')).rejects.toMatchObject({ status: 200 });
+        },
+    );
+
+    it('fail with what the server said, and with KitNotFound of a kit that is not there', async () => {
+        for (const ask of [getKitDeletion, deleteKit]) {
+            answer(404, { error: 'there is no such kit' });
+            await expect(ask('own-x')).rejects.toBeInstanceOf(KitNotFound);
+            answer(500, { error: 'permission denied' });
+            await expect(ask('own-x')).rejects.toMatchObject({ status: 500, message: 'permission denied' });
+        }
+    });
+});
+
+describe('putBackKit and giveFailure', () => {
+    it('put the earlier version of a kit back in the place of the one that did not build', async () => {
+        const fetch = answer(200, { state: 'built', version: 'bb' });
+        await expect(putBackKit('own-../x', 'bb', 'aa')).resolves.toEqual({ state: 'built', version: 'bb' });
+        expect(fetch).toHaveBeenCalledWith('/api/kits/own-..%2Fx/previous', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"hash":"bb","replaces":"aa"}',
+        });
+        // The version is back, and gradus may not use it: the page asks what the kit is.
+        answer(200, { why: 'unconfirmed' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ why: 'unconfirmed' });
+        answer(409, { error: 'no version is kept', why: 'none' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ status: 409, why: 'none' });
+        answer(404, { error: 'there is no such kit' });
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toBeInstanceOf(KitNotFound);
+        answer(500, 'oops');
+        await expect(putBackKit('own-x', 'bb', 'aa')).rejects.toMatchObject({ status: 500, why: '' });
+    });
+
+    it('give a failure to the tutor of a course, and say why it is not given', async () => {
+        const entry = { seq: 9, at: 'now', by: 'learner', type: 'kit.failed', data: {} };
+        const fetch = answer(201, entry);
+        const failure = { kit: 'own-x', hash: 'aa', stage: 'build', at: 'then' } as const;
+        await expect(giveFailure('x', failure)).resolves.toEqual(entry);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/kit/failure', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"kit":"own-x","hash":"aa","stage":"build"}',
+        });
+        answer(409, { error: 'the tutor has it', why: 'given' });
+        await expect(giveFailure('x', failure)).rejects.toMatchObject({ why: 'given' });
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = giveFailure('x', failure);
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ why: '' });
+    });
+});
+
+describe('getDraftFiles and confirmDraft', () => {
+    it('read the files of a card, and nothing else as them', async () => {
+        const files = { hash: 'aa', texts: { 'image/Dockerfile': 'FROM ' } };
+        const fetch = answer(200, files);
+        await expect(getDraftFiles('../x', 7)).resolves.toEqual(files);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/kit/7');
+        answer(200, { ...files, marksFault: 'it is not a file' });
+        await expect(getDraftFiles('x', 7)).resolves.toEqual({ ...files, marksFault: 'it is not a file' });
+        for (const body of [null, 'oops', { hash: 'aa' }, { ...files, texts: { a: 1 } }, { ...files, marksFault: 1 }]) {
+            answer(200, body);
+            await expect(getDraftFiles('x', 7)).rejects.toMatchObject({ status: 200, why: '' });
+        }
+    });
+
+    it('confirm a card by its call and the hash of its files, and return the entry', async () => {
+        const confirmed = {
+            seq: 9,
+            at: '2026-12-22T15:31:00.000+03:00',
+            by: 'learner',
+            type: 'kit.confirmed',
+            data: {},
+        };
+        const fetch = answer(201, confirmed);
+        await expect(confirmDraft('x', 7, 'aa')).resolves.toEqual(confirmed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/kit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":7,"hash":"aa"}',
+        });
+    });
+
+    it('say why they are refused, and with no word that the tutor is still answering', async () => {
+        for (const ask of [() => getDraftFiles('x', 7), () => confirmDraft('x', 7, 'aa')]) {
+            answer(409, { error: 'the files are others', why: 'changed' });
+            await expect(ask()).rejects.toMatchObject({ status: 409, why: 'changed' });
+            answer(404, { error: 'there is no such course' });
+            await expect(ask()).rejects.toBeInstanceOf(CourseNotFound);
+        }
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = confirmDraft('x', 7, 'aa');
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ why: '' });
+    });
+});
+
+describe('watchEnvironment', () => {
+    it('gives each state of the image, and null once the stream is broken for good', () => {
+        const source = new FakeSource();
+        const states: unknown[] = [];
+        let address = '';
+        const stop = watchEnvironment(
+            'own-../x',
+            (state) => states.push(state),
+            (url) => {
+                address = url;
+                return source;
+            },
+        );
+        expect(address).toBe('/api/environment/own-..%2Fx/events');
+        source.emit('state', { state: 'building' });
+        source.emit('state', { state: 1 });
+        source.emit('state', 'no');
+        // Broken, the browser comes again by itself; closed, it does not.
+        source.emit('error');
+        expect(states).toEqual([{ state: 'building' }]);
+        source.readyState = 2;
+        source.emit('error');
+        expect(states).toEqual([{ state: 'building' }, null]);
+        stop();
+        expect(source.closed).toBe(true);
+    });
+});
+
 describe('getEnvironment', () => {
     it("reads the state of the kit's image", async () => {
         const fetch = answer(200, { state: 'built', image: 'gradus-course:1000-1000-0' });
@@ -753,6 +1107,10 @@ describe('getEnvironment', () => {
         await expect(getEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
         await expect(getEnvironment('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        answer(409, { error: 'not confirmed', why: 'unconfirmed' });
+        await expect(getEnvironment('own-x')).rejects.toMatchObject({ status: 409, why: 'unconfirmed' });
+        answer(404, { error: 'there is no kit own-x' });
+        await expect(getEnvironment('own-x')).rejects.toBeInstanceOf(KitNotFound);
     });
 });
 

@@ -19,7 +19,6 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
-	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -118,7 +117,7 @@ func lessonCalls() []*fake.Provider {
 func toLesson(t *testing.T, s *staged) (*Tutor, string, lesson.Lesson) {
 	t.Helper()
 	tu, _, _ := newTutor(t, s)
-	tu.Execute(toolset.Execution{Containers: &courseContainers{}})
+	tu.Execute(&courseContainers{}, "")
 	created, err := tu.Create("Go")
 	if err != nil {
 		t.Fatal(err)

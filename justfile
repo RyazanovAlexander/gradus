@@ -343,8 +343,12 @@ mockup-test:
 # IDE, the finish, the kits and the page of a kit, and the settings — against draft/mockup/Start.dc.html,
 # Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Lesson.dc.html and the
 # boards of its states, LessonNoDocker, LessonNoAccess, LessonNoImage, LessonBuilding,
-# LessonBuildFailed, LessonStarting and LessonFallen, FinishChat.dc.html, FinishHome.dc.html and
-# FinishList.dc.html, Kits.dc.html and Kit.dc.html, and Settings.dc.html, which tools/mockup/ serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
+# LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
+# LessonKitWaits and LessonKitLives, and that failed, LessonKitFailed and LessonKitFallen,
+# FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, Kits.dc.html, KitsOwn.dc.html,
+# Kit.dc.html, KitOwn.dc.html and KitOwnFailed.dc.html, the dialog that deletes a kit with the sheet of
+# its states, KitDeletion.dc.html, the card of a kit
+# in the chat with the sheet of its states, ChatKit.dc.html, and Settings.dc.html, which tools/mockup/ serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
 # each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
 # answers in the mockup's words, runs a docker program of the comparison's own, which answers as a
 # Docker in the state a screen draws and gives the board's workbench in place of the live IDE, and

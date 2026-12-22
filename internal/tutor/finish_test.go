@@ -148,7 +148,7 @@ func TestAFinishOfAnOlderLessonIsSaidByGradus(t *testing.T) {
 	}
 	// The proposal of the second lesson, an older one by now, confirmed in the sixth.
 	c.add("learner", finish.TypeConfirmed, finish.Confirmed{Tool: proposals[1]})
-	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), c.entries, "system", c.at)
+	req, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), c.entries, "system", c.at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestAFinishOfTheCurrentLessonNamesItsProposal(t *testing.T) {
 	proposal := c.tool(finish.Name, map[string]string{"summary": "Финиш"}, "The proposal is shown.")
 	c.end()
 	c.add("learner", finish.TypeConfirmed, finish.Confirmed{Tool: proposal})
-	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), c.entries, "system", c.at)
+	req, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), c.entries, "system", c.at)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -121,10 +121,10 @@ func (c Container) Interface() string {
 // and each optional: what the environment holds, a few sentences, and, one line each, how long the
 // build takes, how much it downloads and how much the image takes on the disk.
 type Build struct {
-	Contents language.Words `yaml:"contents"`
-	Time     language.Words `yaml:"time"`
-	Download language.Words `yaml:"download"`
-	Disk     language.Words `yaml:"disk"`
+	Contents language.Words `yaml:"contents" json:"contents"`
+	Time     language.Words `yaml:"time" json:"time"`
+	Download language.Words `yaml:"download" json:"download"`
+	Disk     language.Words `yaml:"disk" json:"disk"`
 }
 
 // mounted are the paths gradus mounts itself in every container: no path of a kit's may be one of

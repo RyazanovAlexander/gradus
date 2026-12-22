@@ -290,7 +290,7 @@ func settledSize(req provider.Request) int {
 
 func longRequest(t *testing.T, entries []journal.Entry) provider.Request {
 	t.Helper()
-	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	req, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), entries, teacher.Prompt, time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -931,7 +931,7 @@ func TestAnEntryOfALessonNotGivenIsReadAllTheSame(t *testing.T) {
 	entries := writeLongCourse(t, 14, false)
 	i := slices.IndexFunc(entries, func(e journal.Entry) bool { return e.Type == lesson.TypeChecked })
 	entries[i].Type = "lesson.unknown"
-	if _, err := request("/course", toolset.Execution{}, kittest.Kits(t), entries, teacher.Prompt, time.Now()); err == nil || !strings.Contains(err.Error(), "which gradus does not know") {
+	if _, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), entries, teacher.Prompt, time.Now()); err == nil || !strings.Contains(err.Error(), "which gradus does not know") {
 		t.Errorf("an entry of an unknown type in the first lesson gives %v", err)
 	}
 }

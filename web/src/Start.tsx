@@ -5,12 +5,12 @@
 // at once: the focus goes beyond the mockup, which leaves it on the example. It is the frame's
 // <main>.
 //
-// A request may come in the address, `/?request=` and its text, from an example of a course on a
-// kit's page of gradus's own origin, as the browser's referrer names it (DECISIONS.md, entry 41,
-// "Decided in the task of the examples of courses"); one that another site's link brings is not
-// taken. The field opens with it, the focus there and the caret at its end, as an example of this
+// A request may come in the address, `/?request=` and its text, from a page of gradus's own origin, as
+// the browser's referrer names it: from an example of a course on a kit's page (DECISIONS.md, entry 41,
+// "Decided in the task of the examples of courses"), or the beginning of one from the action that
+// creates a kit on the page of the kits (entry 45); one that another site's link brings is not taken. The field opens with it, the focus there and the caret at its end, as an example of this
 // screen puts its own, and the address is replaced by the screen's own, so that a reload opens the
-// field empty and the browser's back returns to the kit. Nothing is sent: the learner edits the
+// field empty and the browser's back returns to the kit, or to the kits. Nothing is sent: the learner edits the
 // request and starts the course.
 //
 // Sending the request, by the button that starts the course or by Enter — Shift+Enter breaks its
@@ -43,7 +43,7 @@ export function Start({
 }) {
     const t = useText();
     const examples = t.start.examples;
-    // The request the address brought from a kit's page, read once, as the page opened.
+    // The request the address brought from a page of the kits, read once, as the page opened.
     const [asked] = useState(() =>
         typeof window === 'undefined' || !cameFromKit(cameFrom, window.location.origin)
             ? null

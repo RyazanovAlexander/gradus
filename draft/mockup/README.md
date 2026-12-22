@@ -52,9 +52,18 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonBuildFailed.dc.html` | 5f · Урок: сборка не удалась | the build failed: the tail of its output and «Собрать снова» |
 | `LessonStarting.dc.html` | 5g · Урок: IDE запускается | the course's container starting |
 | `LessonFallen.dc.html` | 5h · Урок: IDE остановилась | the course's container fallen, and «Перезапустить» |
+| `LessonKitWaits.dc.html` | 5i · Урок: набор ждёт подтверждения | the lesson of a course whose kit, one of the learner's own, waits to be confirmed, in the IDE's place, and «Открыть набор» |
+| `LessonKitLives.dc.html` | 5j · Урок: IDE на прежней версии набора | the same while the container of the version confirmed earlier still runs: a strip over the IDE |
+| `LessonKitFailed.dc.html` | 5k · Урок: свой набор не собрался | the lesson of a course on a kit of the learner's own whose image did not build, in the IDE's place: «Отдать тьютору», «Собрать снова» and «Вернуть прежнюю версию» |
+| `LessonKitFallen.dc.html` | 5l · Урок: контейнер своего набора не запускается | the same with the container of the kit ending as it starts: «Отдать тьютору» and «Перезапустить» |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
-| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit |
+| `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
+| `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, whose example did not pass, «Haskell», which waits for them, and a folder gradus cannot read |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its examples of courses, each with «Начать курс», its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
+| `KitOwn.dc.html` | Свой набор: ждёт подтверждения | the page of a kit of the learner's own that waits for them, «Haskell»: its picture, its mark and what it waits for, and the card they confirm it by — what changed, what the tutor will run, what the build downloads, the container's boundary, every file, each opened in its place —, with «Подтвердить и собрать» |
+| `KitOwnFailed.dc.html` | Свой набор: образ не собрался | the page of the same kit once it is confirmed and its image did not build: the lines, «Собрать снова» and «Вернуть прежнюю версию», over what every kit's page has |
+| `KitDeletion.dc.html` | Удаление своего набора | not a screen, but the dialog that deletes a kit of the learner's own, in each of its ten states: what goes with the kit, with no course on it, three, many, and of one never confirmed; what goes with it asked for, and not learnt; the deletion under way, and failed; and the kit deleted with Docker silent or refusing |
+| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its twenty-one states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building or not built, its example run or not and how it ended, a failure of either given to the tutor, the earlier version put back, the kit deleted, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -83,7 +92,9 @@ its place. Their rail was taken off on 2026-12-13, by the owner's remark
 on the lesson, and on the same day, by another remark, they were drawn anew
 in three areas: the top line with a menu of icons, the lesson or the IDE in
 the main area, and a panel of the tasks and the chat. See "The lesson with
-the IDE".
+the IDE". On 2026-12-22, by entry 45, two more joined them, of a kit of the
+learner's own that waits to be confirmed: "The lesson on a kit gradus may not
+use now".
 
 The two boards of the kits were drawn here on 2026-12-13, by entry 36:
 `Kits.dc.html`, the published board, redrawn with no button on its tile,
@@ -95,7 +106,18 @@ course's page, the cards, the chips. See "«Наборы»". On 2026-12-16, by e
 of `kits/`, and the chip of the image in `Kit.dc.html` moved from Docker's
 frame to the heading «Среда». On 2026-12-17, by the owner's word, the tile
 lost the kit's name, which its picture already writes, and its line says
-what the kit is for in place of the line every kit repeated.
+what the kit is for in place of the line every kit repeated. On 2026-12-22,
+by entry 45, `KitOwn.dc.html`, the page of a kit of the learner's own, joined
+them, and then `KitsOwn.dc.html`, «Наборы» with kits of the learner's own;
+the same day `Kits.dc.html` took «Создать набор», and `ChatKit.dc.html`, the
+card of a kit the tutor wrote, was drawn: not a screen but a sheet of its states,
+which `canvas.json` took left of the other boards of the kits. See "The card of a kit in the chat".
+It took the actions on a failure the same day, with three boards more:
+`KitOwnFailed.dc.html`, `LessonKitFailed.dc.html` and `LessonKitFallen.dc.html`. See
+"A kit of the learner's own that failed". And with the deletion the same day a sheet of
+the states of its dialog joined them, `KitDeletion.dc.html`, left of the other boards of the
+kits, and the menu «…» stands on `KitsOwn.dc.html`, `KitOwn.dc.html` and
+`KitOwnFailed.dc.html`. See "The deletion of a kit of the learner's own".
 
 The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
 by entry 39: not a screen, but the six places where the learner waits for
@@ -150,7 +172,7 @@ How it is made:
 - [serve.mjs](../../tools/mockup/serve.mjs) listens on 127.0.0.1 alone, takes
   no package and serves the screens, `canvas.json` and nothing else. At
   `/support.js`, the script every screen names in its head, it gives gradus's
-  runtime. At `/kits.js`, which `Kits.dc.html` names in its head, it gives
+  runtime. At `/kits.js`, which `Kits.dc.html` and `KitsOwn.dc.html` name in their heads, it gives
   the kits of the repository, `kits/`, as `DC_KITS`, read by Go as gradus
   reads them ([tools/mockup/kits](../../tools/mockup/kits/main.go), entry 41).
 - [runtime.js](../../tools/mockup/runtime.js) does what these files use of
@@ -171,11 +193,12 @@ The start screen, «Мои курсы», the course's chat, the course's page, t
 lesson with the IDE, the finish and «Наборы» are also the reference of a
 check: `just ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
 `CourseList.dc.html`, `Main.dc.html`, `CourseHome.dc.html`,
-`Lesson.dc.html` and the seven boards of its states, `FinishChat.dc.html`,
-`FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html` and
-`Kit.dc.html` beside gradus's start screen, list of courses with none and
+`Lesson.dc.html`, the seven boards of its states, the two of its kit
+that waits to be confirmed and the two of its kit that failed, `FinishChat.dc.html`,
+`FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html`, `KitsOwn.dc.html`,
+`Kit.dc.html`, `KitOwn.dc.html`, `KitOwnFailed.dc.html`, the dialogs of `KitDeletion.dc.html` and the cards of `ChatKit.dc.html` beside gradus's start screen, list of courses with none and
 with two, chat, course's page, lesson with the IDE and in each state of it,
-finish, kits and page of a kit, the chat with the mockup's conversation, the
+finish, kits, with the learner's own and without, page of a kit and page of a kit of the learner's own, the dialog that deletes one, and the card of a kit in the chat, the chat with the mockup's conversation, the
 page with the mockup's route, the lesson the mockup's, its IDE the board's
 drawing of code-server's workbench, the finish the mockup's, and the kit's
 image built and not, and fails where a pixel differs, but for the departures the owner decided, which
@@ -770,9 +793,11 @@ goal, and, on the chat's tab, «Отправить» muted —; the board holds 
 screen to the window itself since the lesson is in three areas; the Go of
 gradus's Dockerfile in the step of the build, 1.27.5 for the board's 1.27.4;
 and the board's
-workbench laid out a whole number of pixels wide, as the page of the iframe
-is, beside the panel — its main area is 1019.453125 px wide, the window's
-1440 but the panel's 420.546875. In the comparison the iframe
+workbench drawn in a frame of another origin, as gradus draws it since the
+IDE has an origin of its own (entry 45), and so laid out a whole number of
+pixels wide, as the page of the iframe is, beside the panel — its main area
+is 1019.453125 px wide, the window's 1440 but the panel's 420.546875. In the
+comparison the iframe
 shows the board's drawing of the workbench, which gradus's bridge gives
 from a docker of the comparison's own, and the board of the build is
 drawn at its moment, a minute and three seconds after the build began.
@@ -897,7 +922,8 @@ Drawn by entry 36 of [docs/DECISIONS.md](../../docs/DECISIONS.md): «Набор�
 only shows the kits built into the binary, and creates, chooses, builds and
 launches nothing. Neither board has a button of an action: the buttons of
 «Наборы» only filter its tiles (entry 41, "Decided in the task of the
-kits' categories"), and «Начать курс» of an example of a course on a kit
+kits' categories"), and «Создать набор», since 2026-12-22 (entry 45; below,
+"«Наборы» with the learner's own"), and «Начать курс» of an example of a course on a kit
 only opens the start screen with its request (entry 41, "Decided in the
 task of the examples of courses").
 
@@ -1090,6 +1116,392 @@ drawn in a frame differs by a shade from one drawn on the page (entry 41). The d
 the rail and in the panel in the secondary colour, and with no highlight
 under the pointer, while it had no screen, are gone with them.
 
+### A kit of the learner's own — `KitOwn.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of each place at its size. The board is the
+page of a kit whose folder the learner put into `kits/` by hand, «Haskell»,
+which they confirmed before and which has changed since. From the top:
+
+- the way back, as on the page of any kit; the kit's picture on the ground of a
+  tile's picture, 112 by 72; its name, and beside it «Пользовательский», a
+  filled mark with a figure of a person in the accent, and «Ждёт
+  подтверждения» in the accent, with the mark of a warning; under them what
+  the kit is for. The mark is filled, and a category is outlined, so that one
+  is not taken for the other. Rejected: a line in the accent, the colour of
+  «Ждёт подтверждения»; a blue strip, the colour of what the tutor added;
+- «Проверьте набор», a card of one column, whose parts are: where the kit lies
+  and that gradus does nothing with it yet; «Набор изменился после прошлого
+  подтверждения», on the ground of what is added, with the files changed, new
+  and removed, only for a kit confirmed before; «Что сможет запускать тьютор»,
+  the synopsis of its commands, a long line going on under its words; «Что
+  скачает сборка», the hosts, the time and the size, and «Так говорит сам
+  набор.»; «Граница контейнера», in gradus's words, with those of each name of
+  `widen` beside a line of the accent; «Файлы набора»; the warning, on the
+  ground of the accent, right over the action, the last thing read before it;
+  the action, «Подтвердить и собрать», and what exactly it confirms. Rejected:
+  two columns, which part in height once a file is open, and are one in the
+  chat all the same;
+- a file is a line: an arrow, its path, its marks — «изменён» and «новый» in the
+  colour of what is added, «невидимые знаки» in red, «не текст» — and its size
+  at the right. The whole line opens the contents under it, on the console's
+  ground, 360 pixels high at most, scrolled inside. A character that is not
+  seen is drawn by its code, `U+202E`, on red, with a line over the contents
+  that says so. In a narrow place the marks wrap under the path. A file that is
+  not text does not open.
+
+The page of a kit that waits has nothing else: no example with «Начать курс»
+and no description of its environment, the kit's own words.
+
+The kit's words — its name, what it is for, the hosts, the time and the size,
+its paths and its files — are drawn as text alone, and its picture as an image,
+where no script of it runs and nothing outside it loads.
+
+**What no board draws**, in words:
+
+- the warning says, of a kit that names no hosts, «Откуда она скачивает, набор
+  не говорит.», and of one that says there are none, «Набор говорит, что она
+  ничего не скачивает, но gradus этого не проверяет.»; and «Что скачает сборка»
+  has one line for each, «Набор не говорит, что и откуда скачивает сборка.» and
+  «Набор говорит, что сборка ничего не скачивает.» A kit of no command has
+  «Тьютор ничего не запускает: команд в наборе нет.»;
+- files changed while the learner read the card: the card is drawn anew, with
+  «Файлы набора изменились, пока вы читали. Карточка обновлена: посмотрите её
+  ещё раз.» under its heading, in the look of the warning, and the page goes
+  there, whether the confirmation was refused or the learner came back to the
+  page: the action confirms no card they were not led to;
+- `kits.json` gradus cannot read: the same look over the card, what follows
+  from it, and the reason;
+- a kit gradus cannot read: its name is that of its folder, «Не читается» in
+  red in the place of «Ждёт подтверждения», no picture, and a card with a red
+  edge, «gradus не может прочитать набор», with the reason as the output of a
+  build is drawn, in English, and where to mend it;
+- a kit confirmed is the page of a kit, `Kit.dc.html`, with the mark beside
+  its name. Until its image is built, «Среда» stands first, and the page scrolls
+  to it once the learner confirmed. Its chip and what is under it: «Образ
+  собирается», the step, the time, the bar and the output as
+  `LessonBuilding.dc.html` draws them, and «Сборка идёт и без этой страницы. Её
+  можно закрыть.»; «Образ не собрался», with the last lines and «Собрать
+  снова»; «Образ ещё не собран», with «Собрать среду», or, with Docker missing
+  or refusing, what `LessonNoDocker.dc.html` or `LessonNoAccess.dc.html` says
+  and «Проверить снова». Built, the example of the kit stands under the line on the
+  image, in the words and the look of the card in the chat, `ChatKit.dc.html`, but for
+  their end, since no tutor is there: «…покажите эти строки тьютору в чате курса на этом
+  наборе.» Passed, the chip says it: «Образ собран на этой машине, пример набора прошёл».
+  An action that takes itself away leaves the focus at «Среда». Built, it stays where it is until the page is opened
+  again, and then stands in its usual place.
+
+The comparison of the screens: the card, and a file with a character not seen
+opened. The kit is that of [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs),
+which the board follows by hand. No departure.
+
+### The card of a kit in the chat — `ChatKit.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of each state. The tutor shows the learner the
+kit it wrote as a card in its turn, in the chat of the course and in that of the
+lesson. The board is a sheet of the card's states, each at 772 and at 388 px, the
+widths of the two chats, and not a screen: the chat around it is `Main.dc.html`'s
+and the lesson's.
+
+- **The head**, in every state: the picture of the kit, on the ground of a tile's
+  picture; «Набор», and at the right what the card is now — «ждёт подтверждения»,
+  «подтверждён», «заменён», «устарел» —, where «Цель курса» has its mark; the name
+  and what the kit is for.
+- **It waits.** The parts of the page of a kit, `KitOwn.dc.html`, in its words and
+  look: what the tutor will run, what the build downloads, the container's boundary,
+  the files, the warning over the action, «Подтвердить и собрать» and what it
+  confirms. Every command is in sight, never folded. Of the files,
+  `image/Dockerfile` stands by itself, with those that hold characters not seen; the
+  others are under one line, «Ещё 8 файлов», with their size. Beside the action is
+  «Попросить изменить», which opens the field with «Изменить в наборе: ».
+- **A new version** of a kit confirmed before says so in the look of what is added,
+  with the files changed, new and removed, and that every course on the kit gets it;
+  **a kit over files the learner never confirmed** names the folder it replaces and
+  where those files go.
+- **Confirmed**, the card is its head and the build: the step, the time and the bar,
+  with the output under «Вывод сборки», closed; «Образ не собрался», with the last
+  lines and the actions of "A kit of the learner's own that failed"; or that
+  Docker is missing, with «Проверить снова».
+- **Its image built**, «Образ собран» and «Открыть набор» stand in one line, and under
+  it the example of the kit, which gradus runs by itself: that it runs, muted; that it
+  did not pass, that it did not end within the kit's limit, or that the container did
+  not start, each in red, with the lines, what follows from it, «Отдать тьютору» and «Проверить снова»;
+  that it has not run, muted, with «Проверить»; or that gradus could not run it, which
+  is no fault of the kit. Passed, it is told in the one line, «Образ собран, пример
+  набора прошёл», under which the link goes at 388 px. The actions are outlined, not
+  filled: what the card is for is done. The lines are in the look of a failed build's,
+  the last twelve. Rejected: the failure in the accent, the colour of what waits for the
+  learner.
+- **Replaced** by a later card of the same kit, it is its head alone, muted, and a
+  line that says the last card is the one confirmed; **out of date**, the draft
+  changed after it, it says so on the ground of the warning, with «Попросить показать
+  снова», which opens the field with «Покажи набор ещё раз. ».
+- **While the tutor works on the kit**, the skeleton of the card stands in its place:
+  "Waiting for the tutor".
+
+Rejected: the commands folded past the first ones, since the learner would confirm
+what they did not see; every file in a line of its own, twice the height for a kit of
+32 files; a board of a whole screen for each state.
+
+**What no board draws**, in words:
+
+- a card confirmed once, when the kit in the learner's folder is another version by
+  now, or a later card of the course was confirmed: its head and «Открыть набор»,
+  with nothing of an image. A card whose image is not built has «Образ ещё не собран» and «Собрать среду», and Docker that
+  refuses the learner, what the page of the kit says;
+- the files not read: «Не удалось прочитать файлы набора, поэтому подтвердить его
+  пока нельзя. Обновите страницу.», the action muted; until they are read it is muted
+  too, and while the tutor answers both actions are;
+- with the state of the image not learnt, «Не удалось узнать, собран ли образ.» under
+  the head and «Открыть набор», with «Проверить снова»;
+- after an action that takes itself away the focus goes to the name of the kit, and
+  the state of the image is a `status`, and so is what is said first of the example;
+- gradus started again keeps how the example ended, not its lines: «Последние строки
+  вывода:» goes, and «Проверьте снова, чтобы увидеть вывод.» stands in the place of the
+  sentence on the tutor. Of a command that wrote nothing there are no lines either, and
+  that sentence stays;
+- a kit of no command has no example, and gradus starts its container alone: «Образ
+  собран, контейнер набора запускается», «gradus проверяет набор: запускает его
+  контейнер.» and «Контейнер набора ещё не проверен.»;
+- the limit is that of the kit, in minutes where they are whole: «в 1 минуту», «в 5
+  минут», «в 90 секунд»;
+- a check that could not be asked for: «Не удалось проверить. Попробуйте ещё раз.»
+  under the action.
+
+The comparison of the screens takes the card alone, cut out of the chat it stands
+in: at 772 px waiting, its files opened, out of date, replaced, confirmed with the
+image building, with the output shown and not, and with no Docker, and built, with the
+example passed, running, failed, given to the tutor, with no container, not run and not to be run;
+a new version, its build failed, the return of the earlier one asked for, the failure given and
+the earlier version put back; at 388 px, in the lesson, a new version, its build failed, the
+return asked for and the failure given, and its example passed and failed; and at both the kit
+deleted. The kits are those of
+[tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
+by hand. No departure. It does not take the kit over files never confirmed, whose
+look is the new version's, nor the skeleton, a moment between two events of a stream, nor
+an example past its limit, for which it would wait the two minutes of the kit.
+
+### «Наборы» with the learner's own — `KitsOwn.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of the variants. It is `Kits.dc.html` with
+three kits of the learner's own among those of `kits/`, each by the name of its
+folder: «Elixir», confirmed, its example not passed; «Haskell», which waits; and a folder, «Мой набор»,
+gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.dc.html`.
+
+- **The mark** «Пользовательский», with the figure of a person in the accent,
+  lies over the upper left corner of the picture, on the ground of the page: a
+  category is outlined and stands under the picture, so one is not taken for the
+  other. Rejected: a line in the accent over the categories, the colour of «Ждёт
+  подтверждения»; a blue strip under the picture, the colour of what the tutor
+  added.
+- **What the kit waits for** is a line under what it is for, with the mark of a
+  warning: «Ждёт подтверждения» in the accent, «Не читается» in red. A kit
+  confirmed has none, but one whose example did not pass: «Пример не прошёл», in red
+  too, chosen over the accent, which is of what the learner is asked for. One that cannot be read has, in the place of its picture,
+  a folder with a cross and `kits/` with the folder's name, no category, and
+  «gradus не может прочитать этот набор. Причина — на его странице.»: the reason
+  is long, and in English.
+- **The filter** has «Пользовательские», with the same figure, right after «Все»,
+  only where there are such kits. «Все» and the categories count them too, and a
+  category only they name has its button. Pressed, the figure takes the colour of
+  the button's words.
+- **«Создать набор»**, on this board and on `Kits.dc.html`, stands to the right
+  of the title, in the look of «Новый курс» of «Мои курсы», and opens the start
+  screen. Rejected: a tile at the end of the grid, which has to be scrolled to,
+  and which the filter would hide or mix with the kits.
+
+**What no board draws**, in words:
+
+- the start screen after «Создать набор» is `Start.dc.html` with «Создай новый
+  набор и курс на нём. Хочу изучить » in its field, the caret at the end and
+  nothing sent. The address forgets it at once, so a reload opens the field empty
+  and the browser's back returns to the kits;
+- `kits.json` gradus cannot read, over the filter: the same words, in the same
+  look, as on the page of a kit; and the folder of the kits it cannot read, so
+  too: «gradus не смог прочитать папку `kits` с вашими наборами. Пока она не
+  читается, их нет в списке: IDE курсов на них не запускается, а тьютор не
+  выполняет команды.», with the reason;
+- the long name of a folder is cut after its third line;
+- «Контейнер не запустился», in the place of «Пример не прошёл», of a kit whose
+  container did not start. An example past its limit is one that did not pass; one that
+  passed, runs or has not run has no line;
+- the kits are read anew when the learner comes back to the page; what it shows
+  stays until the answer, and where there is none.
+
+The comparison of the screens: all the kits, and the learner's own alone, their
+button pressed. The kits are those of
+[tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board
+follows by hand. No departure.
+
+### The lesson on a kit gradus may not use now — `LessonKitWaits.dc.html`, `LessonKitLives.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of the places. The course's goal names a kit
+of the learner's own, the folder `kits/haskell`, whose files have changed. All
+but the main area is the boards' of the lesson with the IDE; the panel's tasks,
+«Проверить» and the chat work.
+
+- **`LessonKitWaits.dc.html`**, no container of the kit: a card in the IDE's
+  place, as those of its other states. «Набор курса ждёт подтверждения»; «Набор
+  `kits/haskell` сейчас не подтверждён: обычно потому, что его файлы
+  изменились. Пока вы его не подтвердите, IDE не запускается, а тьютор не
+  выполняет команды.»; «Открыть набор», the page of the kit; «Чат с тьютором
+  работает и без IDE. Код урока цел: его файлы лежат в папке курса.» The words
+  do not say that the files did change: a `kits.json` that cannot be read
+  leaves a kit not confirmed too. The code of a task that names a file has no
+  line under it: nothing shows a file then.
+- **`LessonKitLives.dc.html`**, the container of the version confirmed earlier
+  still running: the IDE stays, and over it a strip on the ground of the accent,
+  «Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой
+  раньше, а тьютор пока не выполняет команды.», with «Открыть набор» at its
+  right. Rejected: the card in the place of a living IDE, which would take the
+  learner's code from under their hands.
+
+**What no board draws**, in words:
+
+- the image of a kit of the learner's own not built, the card of
+  `LessonNoImage.dc.html`, but for its promise of exact versions and checks, which
+  gradus does not make of such a kit: in its place stand the words over the
+  action of the kit's own card («Сборка выполнит Dockerfile набора с доступом в
+  интернет и в вашу локальную сеть. …»), and the hosts are listed only where the
+  kit names them;
+- a kit gradus cannot read, the same card, its mark and «Среда курса» in red, as
+  of a state that stops the IDE through a fault: «Набор курса не читается»;
+  «gradus не может прочитать набор `kits/haskell`. Причина — на его странице.
+  Когда набор прочитается, курс продолжится.»; «Открыть набор»;
+- a kit that is gone, in red too: «Набора курса больше нет»; «Папки
+  `kits/haskell` нет среди ваших наборов. Верните её на место, и курс
+  продолжится. Или попросите тьютора в чате пересмотреть цель: он выберет другой
+  набор.»; «Открыть «Наборы»», for it has no page. Of a kit of the binary, which
+  another version of gradus had, by its id: «В этой версии gradus нет набора
+  `forth`. Запустите версию, где он есть, и курс продолжится. …»;
+- the strip of either, its mark in red: the card's heading, then the same words
+  on the version confirmed earlier;
+- while the container starts, the card of `LessonStarting.dc.html`, with no
+  strip: a few seconds later the IDE runs, and the strip comes;
+- in a narrow place the strip's link stands under its words;
+- the link opens in a tab of its own, with a hint that says so: the lesson keeps
+  its IDE, the edits in it and what is typed in the chat;
+- the frame of the IDE is not loaded again as the strip comes and goes. Once
+  another version is confirmed, the page starts its container as it starts any —
+  after its build, if it needs one —, and the IDE of the earlier version goes;
+- the lesson asks for the kit when the learner comes back to it, as the page of a
+  kit does. It is not told of a change of the folder while the learner stays in
+  the lesson, nor where they come back from another window right into the IDE's
+  frame, whose focus is not the page's: the strip comes with their next return to
+  the page.
+
+The comparison of the screens: the card, and the strip. The course is had on a
+copy of the kit «Go» under the name of the boards
+([tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs)). The departures are
+the lesson's: the course's name, and the workbench in a frame of another origin.
+
+### A kit of the learner's own that failed — `ChatKit.dc.html`, `LessonKitFailed.dc.html`, `LessonKitFallen.dc.html`, `KitOwnFailed.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the orchestrator of the work from drawings of each place. What the learner does
+about a failure is on the card of the kit in the chat, in the IDE's place in the lesson
+and on the page of the kit, in the same words.
+
+- **The image did not build**, on the card and in the lesson: under the lines «Причина
+  может быть в Dockerfile набора. Тьютор получит шаг, код выхода и конец вывода, поправит
+  набор и покажет новую карточку. Если не ответил один из адресов, соберите снова: пройденные
+  шаги Docker сохранил.»; then «Отдать тьютору», filled, «Собрать снова», outlined, and, as
+  a link, «Вернуть прежнюю версию», only where the version replaced has its image still.
+- **The return asks once more** in its place, under the other actions, by a line of the accent at its left:
+  «Вернуть прежнюю версию?», «Вернётся прежняя версия набора, собирать её не нужно. Та, что
+  не собралась, удалится.», «Вернуть» and «Отмена». The other actions stay over it. Rejected:
+  a dialog over the page, since nothing is lost that the tutor could not write again.
+- **Put back**, the card in the chat has «Открыть набор» and «Прежняя версия снова на месте,
+  неудачная удалена.»; the lesson goes on with its IDE, and the page of the kit shows the
+  image that is there.
+- **Given to the tutor**, the sentence and the action give way to «Эта ошибка у тьютора.
+  Поправленный набор придёт в чат новой карточкой, её нужно будет подтвердить.»; «Собрать
+  снова» and the return stay.
+- **The example did not pass**, or passed its limit, or its container did not start:
+  «Отдать тьютору» beside «Проверить снова», both outlined, and the same sentence once given.
+  They stand in a row, and one under another where the words do not fit.
+- **In the lesson, the container ends as it starts**, `LessonKitFallen.dc.html`, as it did
+  for the example: «Код урока цел: сохранённые файлы лежат в папке курса. Контейнер не
+  запустился и при проверке набора. Тьютор получит код и конец вывода, поправит набор и
+  покажет новую карточку в чате.»; «Отдать тьютору», filled, and «Перезапустить», outlined.
+- **On the page of the kit**, `KitOwnFailed.dc.html`, no tutor is there: «Собрать снова»,
+  filled, and the return.
+
+**What no board draws**, in words:
+
+- «Отдать тьютору» is not there, nor its sentence, where gradus would refuse it: the build
+  ended with no code of a step, the tutor of the course does not write kits, as in a course on
+  a kit of the binary, or the lines went with an earlier gradus. «Собрать снова» is filled then;
+- while the tutor answers, «Отдать тьютору» is muted. Refused for that all the same:
+  «Сейчас не отдать: тьютор ещё отвечает.»; not given for another reason: «Не удалось отдать
+  ошибку. Попробуйте ещё раз.»; not put back: «Не удалось вернуть прежнюю версию. Попробуйте
+  ещё раз.», each under the actions, in red. Where the kit is another by now, the place asks
+  what it is, and shows that;
+- one of the actions at a time: while one is on its way all are muted;
+- the second step takes the focus as it opens; «Отмена» and Escape close it, and the focus
+  goes back to «Вернуть прежнюю версию». An action that takes itself away leaves the focus at
+  the name of the kit, at «Среда», or at the heading of the card in the IDE's place;
+- in the lesson a failure given opens the chat in the panel, where the tutor answers;
+- the card says that the earlier version is back until the page is opened again; then it is
+  a card whose kit is another version by now: its head and «Открыть набор»;
+- a container of such a kit that had started and ended later, or whose example had passed, is the card of
+  `LessonFallen.dc.html`, with «Перезапустить» alone: nothing says the kit is at fault.
+
+The comparison of the screens: the states of the card as "The card of a kit in the chat"
+lists them; the two boards of the lesson, whose course is had on a copy of the kit «Go»
+under the name of the boards, the first with the kit of
+[tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs) confirmed in its place; and the page.
+The departure of the lesson's boards is the lesson's: the course's name.
+
+### The deletion of a kit of the learner's own — `KitDeletion.dc.html`, `KitsOwn.dc.html`, `KitOwn.dc.html`, `ChatKit.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of each state in both themes. The learner deletes a kit
+of their own by the menu a course has ("«Мои курсы», with courses"), and a dialog of the same
+look asks first. A kit of gradus has no menu.
+
+- **On the tile** the button «…» stands in the upper right corner of the picture, 8 px from its
+  edges, the mark «Пользовательский» at the left. It is no part of the link the tile is. The
+  menu opens under it, at its right edge, over the tiles below. **On the page** it stands at
+  the right end of the line of the name. Every kit of the learner's own has it: one that waits,
+  one gradus cannot read, one whose image did not build.
+- **The dialog**, 520 px, says what goes: the kit's name, its folder in the code font and, in
+  Docker, its image and cache; of a kit Docker holds nothing of, the folder alone; the files of it
+  gradus kept, never confirmed; and that the build of its image is interrupted. Then the
+  courses on it, five at most, those changed last first, each a line on a ground that is cut, «и ещё
+  7 курсов» under them; and what becomes of them: they stay, with no IDE and no commands until a
+  goal with another kit. «Отмена», outlined, and «Удалить», filled with the colour of a deletion.
+- **What goes with it is asked as the dialog opens**: until the answer two lines of a
+  skeleton stand there, and «Удалить» is muted. Not learnt: «Не удалось узнать, что уйдёт
+  вместе с набором. Попробуйте ещё раз.» in red, with «Попробовать ещё раз», outlined, in the place
+  of «Удалить».
+- **Under way**, a ring in «Удалить», and nothing closes the dialog. **Not deleted**, a line in
+  red over the actions, and «Удалить» may be pressed again.
+- **Deleted, but Docker did not answer, or refused**: the same dialog, «Набор удалён», with the names
+  in Docker of what may be left, in a block of code, and what gradus does about it. «Закрыть» and
+  «Попробовать ещё раз», both outlined: nothing here is of danger any more.
+- **The card of the kit in the chat** is then the head of a card replaced, pale, with no mark, and
+  «Набора больше нет» in the place of the state of its image: no «Открыть набор», no action.
+
+**What no board draws**, in words:
+
+- the focus is on «Отмена» as the dialog opens, and at its title once an action of it is over; closed
+  with nothing deleted, it is on «…» again; after a deletion, on the tile in the place of the one
+  that went, or on the last;
+- «Наборы» drop the tile at once. With the last kit of the learner's own the filter goes to «Все»;
+- the page of the kit leaves for «Наборы», with the filter it was opened from;
+- what was left asked for again and not removed: «Не удалось убрать остальное. Попробуйте ещё раз.»;
+- «Удалить» of the menu is muted while the earlier version is put back, or the kit is confirmed;
+- in a low window the dialog scrolls within itself; a long name of a kit goes on to the next line.
+
+The comparison of the screens: the menu open on a tile and on the page of the kit that waits; the
+dialog alone in each state but that of the skeleton, a moment, gradus's answers given by the
+comparison; and the card at 772 and at 388 px, its kit deleted by the gradus of the comparison. No
+departure.
+
 ### «Настройки» — `Settings.dc.html`
 
 Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
@@ -1168,8 +1580,13 @@ its own for each place, with no counter of the time (DECISIONS.md, entry
 - **A picture being drawn**, a block of SVG the tutor still writes: the
   frame of a picture, 16 : 7, with a sketch of two boxes and a link drawn in
   it again and again, the shine passing.
-- **A course being deleted**: the quarter of a ring turning in «Удалить»,
-  which keeps its width, in the button's colour.
+- **A course being deleted**, and a kit of the learner's own since 2026-12-22: the quarter
+  of a ring turning in «Удалить», which keeps its width, in the button's colour.
+- **A kit being written**, in the chat, since 2026-12-22 (entry 45): the skeleton
+  of its card — the picture, the name, a line of its purpose and the rows under
+  them —, with the same shine, under the tutor's words from the first time it reads or writes a
+  kit until the card stands there or the call ends. `ChatKit.dc.html` draws it,
+  beside the card.
 
 Each place is a `status` whose words, the old line, a screen reader reads
 and no one sees, given once the status is in the page; the button of the
@@ -1528,7 +1945,10 @@ entry 7 holds.
      goal, and the learner confirms it with the goal, which shows it as
      «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
      tiles from the kits' files, and the page of a kit shows the kit's own
-     description of its environment. Kits the learner writes are deferred.
+     description of its environment. Kits the learner writes are deferred;
+     decided since, on 2026-12-22, by entry 45: drawn and built are their tiles
+     in the same grid, marked «Пользовательский», the card of a kit on its page
+     and in the IDE's place, «Создать набор», and the card in the chat.
    - Built on 2026-12-16: the board's tiles from `kits/`, by the mockup's
      runtime, and the kit's description of its environment on its page,
      the Go kit's in HTML, with the state of the image by «Среда».
@@ -1542,7 +1962,8 @@ entry 7 holds.
    - Decided otherwise on 2026-12-09, entry 35: code-server, in an iframe
      on the lesson's page beside the chat, served by gradus under `/ide/`
      of its own origin from a container of the course; the only editor, and
-     no lesson is worked without it.
+     no lesson is worked without it. Since 2026-12-22 of an origin of the
+     course's own, which no screen shows (entry 45).
    - Drawn on 2026-12-09, the frame of the lesson, with what the owner
      decided for it: the IDE takes the whole main area, and neither the
      lesson's folder nor the runs of the last check stay beside it; its

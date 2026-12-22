@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -70,6 +71,14 @@ func (c cut) of(seq int64) (tier, int) {
 		return lined, i
 	}
 	return dropped, i
+}
+
+// current is the seq of the call that opened the current lesson, 0 while there is none.
+func (c cut) current() int64 {
+	if len(c) == 0 {
+		return 0
+	}
+	return c[len(c)-1].Seq
 }
 
 // dropped is how many lessons the context does not give.
@@ -165,6 +174,8 @@ type history struct {
 	results map[int64]provider.Turn
 	changes map[int][]route.Brief
 	files   lessonPaths
+	// failures are the failures of kits given whole, by the kit.
+	failures map[string]draft.Given
 
 	// settled is what the journal held at the current lesson's first entry, of which the turns before
 	// it are told (entry 43): its widgets, which say which drafts of the goal were confirmed then, its
@@ -204,7 +215,11 @@ func readHistory(entries []journal.Entry, set toolset.Set) (*history, error) {
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			h.results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}}
+			result := &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}
+			if call, _ := h.widgets.Call(data.Tool); call.Name == draft.ShowName && !data.Failed && data.Card == nil {
+				result.Text, result.Failed = draft.NoCard, true
+			}
+			h.results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: result}
 		case widget.TypeTool:
 			_, i := h.lessons.of(entry.Seq)
 			if i < 0 {
@@ -222,6 +237,9 @@ func readHistory(entries []journal.Entry, set toolset.Set) (*history, error) {
 				h.files.write(i, entry.Seq, call.Input)
 			}
 		}
+	}
+	if h.failures, err = draft.AtHand(entries, h.lessons.current()); err != nil {
+		return nil, err
 	}
 	return h, h.settle()
 }
@@ -281,7 +299,7 @@ func (h *history) given(seq int64) bool {
 // request is the context of a call, put together from the course's journal (entries 29, 32, 33 and
 // 43): the system prompt, the conversation in order with the time of each turn, now, and the tools
 // of the call, on the course in the folder. The request, the messages of the learner, the answers
-// to the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of
+// to the widgets, the goal confirmed, a kit confirmed by its card, a failure of a kit given, a lesson asked for, a solution handed in with the snapshot of
 // its folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the
 // model and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's
 // id of the call; the starts and ends of calls, and a line cut off that gradus set aside, are no
@@ -306,15 +324,16 @@ func (h *history) given(seq int64) bool {
 // A confirmation of a draft of the goal, or of a proposal of the finish, whose call is not given
 // gives its words with it.
 //
-// Until the goal is confirmed, the system prompt adds the list of the kits, all, one of which the
-// draft of the goal names (entry 41). Once it is, the system prompt adds the teacher's part for the
+// Until the goal is confirmed, the system prompt adds the list of the kits a course may take, as all
+// has them, one of which the draft of the goal names (entry 41). Once it is, the system prompt adds the teacher's part for the
 // route and the lesson and the subject's part, that of the course's kit, and the conversation ends
 // with a turn of gradus's: the route as it stands, with the last verdict on each node and the node
 // of the open lesson marked, the open lesson, and each finish confirmed and whether the goal
 // confirmed last has one (entry 34); an older lesson's finish confirmed is said there alone. A
-// course whose goal names no kit of the binary — confirmed before the kits — has no subject's part
-// and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, that
-// the goal names no kit, so that the tutor drafts it again with one.
+// course whose goal names no kit it may use — confirmed before the kits, or naming a kit of the learner's
+// own that is not confirmed as it is, cannot be read or is gone (entry 45) — has no subject's part
+// and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, which
+// it is, so that the tutor drafts the goal again with one, or the learner confirms the kit.
 //
 // The turns before the current lesson's first entry are settled: they stay the same, byte for byte,
 // in every call until another lesson opens, and a provider puts them where its cache holds them;
@@ -323,7 +342,16 @@ func (h *history) given(seq int64) bool {
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none; a call left out is left out with its result.
-func request(folder string, ex toolset.Execution, all []kits.Kit, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
+//
+// The contents of the files of a kit, which the tutor read or wrote in an earlier call, are left out
+// wherever the call is given, the opening among it, each path and its size staying; and a call that has
+// the tools that write a kit has the teacher's part for it last in its system prompt, and is told last,
+// by gradus, which drafts the course holds (entry 45). Of a card of a draft it is given what show_kit
+// said, or, where gradus made no card after it, that none was shown. A failure of a kit given is the
+// learner's turn and one of gradus's after it, which holds what the programs wrote, as data, only while it
+// is the last of its kit in the current lesson, or in the opening before the first, and the kit was not
+// confirmed again after it; so a call that ended with no answer leaves it to the next one.
+func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
 	set, err := toolset.For(folder, ex, all, entries, Recall)
 	if err != nil {
 		return provider.Request{}, err
@@ -345,16 +373,26 @@ func request(folder string, ex toolset.Execution, all []kits.Kit, entries []jour
 		}
 		open, _ := set.Lessons.Open()
 		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
-		if set.Kit != nil {
-			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Prompt
-			said += "\n\n" + sayKit(*set.Kit)
+		if set.Kit.Standing == kits.Ready {
+			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Kit.Prompt
+			about, err := sayKit(set.Kit.Kit, entries)
+			if err != nil {
+				return provider.Request{}, err
+			}
+			said += "\n\n" + about
 		} else {
-			req.System += "\n\n" + kits.Say(all) + "\n\n" + teacher.Route
-			said += "\n\n" + sayNoKit(h.widgets)
+			req.System += "\n\n" + kits.Say(all.Kits) + "\n\n" + teacher.Route
+			said += "\n\n" + sayNoKit(set.Kit)
 		}
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 	} else {
-		req.System += "\n\n" + kits.Say(all)
+		req.System += "\n\n" + kits.Say(all.Kits)
+	}
+	if set.WritesKits() {
+		req.System += "\n\n" + teacher.Kit
+		if said := draft.Say(kits.NewDrafts(folder, all).All()); said != "" {
+			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
+		}
 	}
 	return req, nil
 }
@@ -467,10 +505,14 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 		input := provider.Object(call.Input)
 		result, ok := h.results[entry.Seq]
 		if !ok {
-			result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: notShown, Failed: true}}
+			text := notShown
+			if call.Name == draft.WriteName {
+				text = draft.NoResult
+			}
+			result = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: id, Text: text, Failed: true}}
 		}
 		switch {
-		case t == shortened:
+		case t == shortened, draft.Is(call.Name):
 			input = shortInput(call.Name, input)
 			result.Result = shortResult(call.Name, input, result.Result)
 		case call.Name == pages.Name:
@@ -527,6 +569,30 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 			}
 		}
 		turn.By, turn.Text = provider.Learner, finish.SayConfirmed(data.Tool, summary)
+	case draft.TypeConfirmed:
+		// In an older lesson, as a lesson asked for: the list of the kits says what a course may take.
+		var data draft.Confirmed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		turn.By, turn.Text = provider.Learner, draft.SayConfirmed(data)
+	case draft.TypeFailed:
+		var data draft.Failed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		said := draft.SayFailedShort(data)
+		if t == whole && h.failures[data.Kit].Seq == entry.Seq {
+			said = draft.SayFailed(data)
+		}
+		turn.By, turn.Text = provider.Learner, draft.SayGiven(data)
+		return []provider.Turn{turn, {By: provider.Gradus, At: entry.At, Text: said}}, nil
 	case lesson.TypeAsked:
 		if t == lined {
 			return nil, nil
@@ -562,20 +628,37 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 }
 
 // sayKit is what gradus tells the tutor of the course's kit, the one its goal confirmed last names: a
-// later draft of the goal names it again to keep it (DECISIONS.md, entry 41).
-func sayKit(kit kits.Kit) string {
-	return fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+// later draft of the goal names it again to keep it (DECISIONS.md, entry 41); and of one of the learner's
+// own, that its files are not those of the last card of it confirmed in the course, and that its example did
+// not pass (entry 45).
+func sayKit(kit kits.Kit, entries []journal.Entry) (string, error) {
+	said := fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+	if kit.Own() {
+		cards, err := draft.Read(entries)
+		if err != nil {
+			return "", err
+		}
+		if other := cards.SayOther(kit.ID, kit.Confirmed); other != "" {
+			said += " " + other
+		}
+	}
+	if failed := kit.Checked.Say(); failed != "" {
+		said += " " + failed
+	}
+	return said, nil
 }
 
-// sayNoKit is what gradus tells the tutor of a course whose goal names no kit of the binary: none,
-// as a goal confirmed before the kits, or one this gradus does not have (DECISIONS.md, entry 41).
-func sayNoKit(widgets *widget.Widgets) string {
-	const until = " Until the learner confirms a draft of the goal that names one of the kits, the course has no " +
-		"subject's part of the prompt and no run."
-	if id, ok := widgets.Kit(); ok {
-		return fmt.Sprintf("The goal confirmed last names the kit %q, which this gradus does not have.", id) + until
+// sayNoKit is what gradus tells the tutor of a course whose goal names no kit it may use: none, as a
+// goal confirmed before the kits, or one this gradus does not have (DECISIONS.md, entry 41); or a kit
+// of the learner's own that is not confirmed, cannot be read or is gone (entry 45), which serves the
+// course again once that has changed. It says nothing of what the kit's files hold.
+func sayNoKit(named kits.Named) string {
+	why := named.Why()
+	until := " Until the learner confirms a draft of the goal that names one of the kits, the course has no "
+	if (kits.Kit{ID: named.ID}).Own() {
+		until = " Until that changes, or the learner confirms a draft of the goal that names one of the kits, the course has no "
 	}
-	return "The goal confirmed last names no kit: it was confirmed before a course had one." + until
+	return strings.ToUpper(why[:1]) + why[1:] + "." + until + "subject's part of the prompt and no run."
 }
 
 // leftOut is the mark of gradus's in the place of what a shortened lesson leaves out of a file or of
@@ -599,8 +682,8 @@ func leftOutSummary(n int) string {
 // shortInput is the input of a call of the tool named name in a shortened lesson: the content of
 // write_file, and the theory, the task, the steps and the summary of start_lesson, left out, each a
 // mark in its place — the steps one mark, of all of them, and the summary one that says the line of
-// the lesson it summarises holds it —; and the html of show_page, which is left out of a call in any
-// lesson.
+// the lesson it summarises holds it —; and the html of show_page and the contents of write_kit, which
+// are left out of a call in any lesson.
 func shortInput(name string, input json.RawMessage) json.RawMessage {
 	var fields []string
 	mark := leftOut
@@ -611,6 +694,8 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 		fields, mark = []string{"theory", "task"}, leftOutText
 	case pages.Name:
 		fields, mark = []string{"html"}, leftOutText
+	case draft.WriteName:
+		return draft.ShortInput(name, input)
 	default:
 		return input
 	}
@@ -641,8 +726,9 @@ func shortInput(name string, input json.RawMessage) json.RawMessage {
 
 // shortResult is the result of a call of the tool named name, with the input, in a shortened lesson:
 // the output of run after the head that names the run, its command and its code of exit, and the
-// text of read_file left out, a mark in their place, and the result of search_journal, which it finds again. A result that failed is a refusal, short, and
-// stays; so does a run with no output, and one gradus cannot read so.
+// text of read_file left out, a mark in their place, the result of search_journal, which it finds
+// again, and the files of read_kit, which are left out in any lesson. A result that failed is a
+// refusal, short, and stays; so does a run with no output, and one gradus cannot read so.
 func shortResult(name string, input json.RawMessage, result *provider.ToolResult) *provider.ToolResult {
 	if result.Failed {
 		return result
@@ -659,6 +745,8 @@ func shortResult(name string, input json.RawMessage, result *provider.ToolResult
 		short.Text = leftOut(len(result.Text))
 	case SearchName:
 		short.Text = leftOutText(len(result.Text))
+	case draft.ReadName:
+		short.Text = draft.ShortResult(name, result.Text)
 	default:
 		return result
 	}

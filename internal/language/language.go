@@ -33,8 +33,8 @@ func Check(language string) error {
 //	  en: Go courses: the tutor checks your solutions by running them.
 //	  ru: the same, in Russian
 type Words struct {
-	En string `yaml:"en"`
-	Ru string `yaml:"ru"`
+	En string `yaml:"en" json:"en"`
+	Ru string `yaml:"ru" json:"ru"`
 }
 
 // In is the text in the language: Russian in Russian, English in any other.

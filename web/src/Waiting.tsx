@@ -1,7 +1,7 @@
 // The places where the learner waits for the tutor, drawn by motion rather than by a line of words
 // (DECISIONS.md, entry 39, the owner's choice of 2026-12-15): each place has a look of its own —
-// three dots where the tutor's words will stand, the skeleton of a lesson, a bar under the actions
-// of a check, the frame of a picture — and a ring that turns inside a button. Each is a status whose
+// three dots where the tutor's words will stand, the skeleton of a lesson and of the card of a kit, a
+// bar under the actions of a check, the frame of a picture — and a ring that turns inside a button. Each is a status whose
 // words, the line that stood there before, are read by a screen reader and not drawn; the motion is
 // hidden from it. Nothing moves when the system asks for less motion (waiting.css).
 //
@@ -49,6 +49,26 @@ export function WaitingLesson({ label }: { label: string }) {
             <span className="waiting-bone waiting-bone-line" aria-hidden="true" />
             <span className="waiting-bone waiting-bone-line waiting-bone-short" aria-hidden="true" />
             <span className="waiting-bone waiting-bone-code" aria-hidden="true" />
+        </div>
+    );
+}
+
+/** The skeleton of the card of a kit, the shine passing over it: a kit the tutor reads or writes, for minutes. */
+export function WaitingKit({ label }: { label: string }) {
+    return (
+        <div role="status" className="chat-card waiting-kit">
+            <Said words={label} />
+            <span className="waiting-kit-head" aria-hidden="true">
+                <span className="waiting-bone waiting-kit-picture" />
+                <span className="waiting-kit-names">
+                    <span className="waiting-bone waiting-bone-line waiting-kit-label" />
+                    <span className="waiting-bone waiting-bone-title waiting-kit-name" />
+                    <span className="waiting-bone waiting-bone-line" />
+                </span>
+            </span>
+            <span className="waiting-bone waiting-bone-line" aria-hidden="true" />
+            <span className="waiting-bone waiting-bone-line waiting-bone-short" aria-hidden="true" />
+            <span className="waiting-bone waiting-kit-block" aria-hidden="true" />
         </div>
     );
 }

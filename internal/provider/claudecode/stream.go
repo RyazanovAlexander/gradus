@@ -20,8 +20,11 @@ const LeastVersion = "2.1.331"
 // any other one stops the call (entry 27).
 var builtinPlugins = []string{
 	"cc-plugin-agents-md",
+	"cc-plugin-flag",
+	"cc-plugin-flag-gate",
 	"cc-plugin-plugin-authoring",
 	"cc-plugin-privacy",
+	"cc-plugin-verbs",
 }
 
 // A message Claude Code writes itself, about an error, rather than the model: it names the error

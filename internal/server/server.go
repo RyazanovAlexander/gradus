@@ -52,14 +52,10 @@ var contentTypes = map[string]string{
 	".svg": "image/svg+xml",
 }
 
-// The headers of every answer. The policy lets the page load only from this server, so a page
-// that asks the network for anything is refused by the browser, not only left unwritten. An image
-// may also be a data: — a picture of SVG the tutor's text holds, which the page makes of the text
-// itself and the browser draws loading nothing (DECISIONS.md, entry 24).
+// The headers of every answer of gradus's own, but its policy (ownPolicy).
 var headers = map[string]string{
-	"Cache-Control":           "no-cache",
-	"Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
-	"X-Content-Type-Options":  "nosniff",
+	"Cache-Control":          "no-cache",
+	"X-Content-Type-Options": "nosniff",
 }
 
 // Listen opens the port on 127.0.0.1 and on no other address; 0 leaves the choice of a free port
@@ -76,17 +72,19 @@ func Listen(port int) (net.Listener, error) {
 // /courses/{id}/chat, at its lesson, /courses/{id}/lesson, at the page of the kits, /kits, and at
 // the page of each kit, /kits/{id}, at the page of the settings, /settings, the files the page loads
 // at /assets/ — and those of the interface on the courses, at /api/courses, on the environment
-// of each kit, at /api/environment/{kit}, on the kits built into the binary, at /api/kits, and on
+// of each kit, at /api/environment/{kit}, on the kits a course may take, at /api/kits, where the learner
+// confirms one of their own, and on
 // the learner's settings, at /api/settings; the pages the tutor wrote for its lessons, each at
-// /pages/{id}/{seq} with a policy of its own that sandboxes it; the IDE
-// of each course, code-server in its container, at /ide/{id}/; and gradus mcp's request to run a
-// command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path.
+// /pages/{id}/{seq} with a policy of its own that sandboxes it; and gradus mcp's request to run a
+// command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path. The
+// IDE of each course, code-server in its container, is at /ide/{id}/ of an origin of its own
+// (bridge).
 func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	return handler(web.Dist(), tu, env, ide, set)
 }
 
 // handler answers from the files of a build, index.html and assets/, from the courses and from the
-// course's environment, and by the IDE of a course at /ide/.
+// course's environment, and by the IDE of a course on the origin of the IDE.
 //
 // A page of another site, open in the learner's browser, can send a request to 127.0.0.1 too. It
 // cannot read the answer, but a request that changes something would be done: a course created or
@@ -94,10 +92,12 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handl
 // request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
 // by an Origin that is not the Host.
 //
-// The bridge of /ide/ is checked as the rest — its Host, and the site of a request but GET —, and
-// its WebSockets besides (bridge); but its answers are code-server's, with their headers as they
-// are, not gradus's: the policy of gradus's own pages would refuse the workbench its frame and
-// replace the one code-server gives a file of workspace/.
+// The origin of a course's IDE (ideCourse) has the bridge alone, and gradus's own names all the rest,
+// where there is no /ide/ (DECISIONS.md, entry 45). To gradus's API the IDE is another site as any
+// is. The bridge is checked as the rest — its Host, and the site of a request but GET —, and its
+// WebSockets besides (bridge); but its answers are code-server's, with their headers as they are,
+// not gradus's: the policy of gradus's own pages would refuse the workbench its frame and replace
+// the one code-server gives a file of workspace/.
 func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
 	mux := http.NewServeMux()
 	page := pageOf(files, set.Language, set.Theme)
@@ -117,18 +117,21 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
 	routeCourses(mux, page, tu, ide, env, set.Language)
-	routeEnvironment(mux, env, tu.Kits(), set.Language)
-	routeKits(mux, page, tu.Kits(), set.Language)
+	registry := tu.Registry()
+	routeEnvironment(mux, env, registry.Now, set.Language)
+	routeKits(mux, page, registry.Now, set.Language)
+	routeConfirmation(mux, registry, env, ide, set.Language)
+	routeKitDeletion(mux, tu, env)
 	routeSettings(mux, page, set, ide)
-	routeIDE(mux, tu, ide, set.Language)
-	routeRun(mux, tu, ide)
-	routeShow(mux, tu, ide, set.Language)
+	routeIDE(mux, tu, ide, env, set.Language)
+	routeRun(mux, tu)
+	routeShow(mux, tu, ide, env, set.Language)
 	routePages(mux, tu)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(mux)))
-	bridged := loopbackHost(protection.Handler(bridge(tu, ide)))
+	bridged := protection.Handler(bridge(tu, ide))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, idePrefix) {
+		if _, ofIDE := ideCourse(r.Host); ofIDE {
 			bridged.ServeHTTP(w, r)
 			return
 		}
@@ -152,13 +155,15 @@ func withHeaders(next http.Handler) http.Handler {
 		for name, value := range headers {
 			w.Header().Set(name, value)
 		}
+		w.Header().Set("Content-Security-Policy", ownPolicy(r.Host))
 		next.ServeHTTP(w, r)
 	})
 }
 
-// loopbackHost answers only a request addressed to this machine by its name: localhost or a
-// loopback address, with any port, since the editor may forward the port to another one. A page
-// of another site whose name an attacker points at 127.0.0.1 sends its own name, and gets 421.
+// loopbackHost answers only a request addressed to this machine by its name: localhost — a name
+// under it is an IDE's (ideCourse) — or a loopback address, with any port, since the editor may
+// forward the port to another one. A page of another site whose name an attacker points at 127.0.0.1
+// sends its own name, and gets 421.
 func loopbackHost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopbackHost(r.Host) {
@@ -272,9 +277,16 @@ const htmlLang = `<html lang="en" data-theme="dark">`
 // interface reads from <html lang> and <html data-theme> at its start, before it draws a word or a
 // colour: lang gives "en" or "ru", and theme "dark" or "light", which the settings alone hold, so
 // nothing but those is written into the page. A build that does not open as htmlLang is answered as
-// it is, in English and dark.
+// it is, in English and dark. A page asked for at a name of this machine that may not frame the IDE of
+// a course is sent to localhost, on the same port (framesIDE).
 func pageOf(files fs.FS, lang, theme func() string) page {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !framesIDE(r.Host) {
+			// Of the request the address takes the port, as a number, and what follows the host.
+			to := "http://localhost" + portOf(r.Host) + "/" + strings.TrimLeft(r.URL.RequestURI(), "/")
+			http.Redirect(w, r, to, http.StatusTemporaryRedirect)
+			return
+		}
 		body, err := fs.ReadFile(files, "index.html")
 		if err != nil {
 			http.NotFound(w, r)

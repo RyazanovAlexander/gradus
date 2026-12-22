@@ -150,7 +150,8 @@ describe('The dialog that deletes a course', () => {
         // The button loses the focus, so a status of the dialog, there from the start, says it.
         expect(within(dialog).getByRole('status').textContent).toBe('Удаляется…');
         expect((within(dialog).getByRole('button', { name: 'Отмена' }) as HTMLButtonElement).disabled).toBe(true);
-        await userEvent.keyboard('{Escape}');
+        // The browser would close it on the second Escape, whatever the page says to the first.
+        await userEvent.keyboard('{Escape}{Escape}{Escape}');
         expect((dialog as HTMLDialogElement).open).toBe(true);
         expect(deleted).not.toHaveBeenCalled();
         done();
@@ -175,6 +176,7 @@ describe('The dialog that deletes a course', () => {
         await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
         const alert = await within(dialog).findByRole('alert');
         expect(alert.textContent).toBe('Не удалось удалить курс. Попробуйте ещё раз.');
+        expect(document.activeElement).toBe(within(dialog).getByRole('heading', { name: 'Удалить курс?' }));
         expect(deleted).not.toHaveBeenCalled();
         await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
         await vi.waitFor(() => expect(deleted).toHaveBeenCalledOnce());

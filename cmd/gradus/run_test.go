@@ -36,7 +36,7 @@ func TestTheServerRunsACommandThroughGradus(t *testing.T) {
 	}))
 	defer gradus.Close()
 
-	s := serve(t, toolset.ServerArgs(folder, call, gradus.URL))
+	s := serve(t, toolset.Server{Folder: folder, Call: call, Gradus: gradus.URL}.Args())
 	text, failed := s.call(workspace.RunName, `{"command":["abacus","check","-strict","."],"dir":"lesson"}`)
 	if failed || !strings.Contains(text, "abacus check -strict . exited with code 0. Its output:\nok  \tlesson\t1.2s\n") {
 		t.Errorf("run gave %q, %v", text, failed)

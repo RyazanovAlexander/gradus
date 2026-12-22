@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Каталог наборов: свои наборы</title>
+<script src="./kits.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#F2B866}a:hover{color:#FFD08A}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+<sc-if value="{{ railOpen }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Разделы" style="position: sticky; top: 0; height: 100vh; align-self: flex-start; z-index: 1; flex: 0 0 64px; box-sizing: border-box; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="position: relative; margin-bottom: 8px">
+<button type="button" aria-label="Открыть панель" aria-expanded="false" onClick="{{ toggle }}" onMouseEnter="{{ onToggle }}" onMouseLeave="{{ off }}" onFocus="{{ onToggle }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgToggle}}; color: #ECEEF1; cursor: pointer"><sc-if value="{{ logoShown }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg></sc-if><sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16 M11.5 8 L13.5 10 L11.5 12"></path></svg></sc-if></button>
+<sc-if value="{{ tipToggle }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Открыть панель</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="CourseList.dc.html" aria-label="Мои курсы" onMouseEnter="{{ onCourses }}" onMouseLeave="{{ off }}" onFocus="{{ onCourses }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgCourses}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg></a>
+<sc-if value="{{ tipCourses }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Мои курсы</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<a href="Kits.dc.html" aria-label="Наборы" aria-current="page" onMouseEnter="{{ onKits }}" onMouseLeave="{{ off }}" onFocus="{{ onKits }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; background: #23272E; color: #ECEEF1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg></a>
+<sc-if value="{{ tipKits }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Наборы</div>
+</sc-if>
+</div>
+<div style="position: relative; margin-top: auto">
+<a href="Settings.dc.html" aria-label="Настройки" onMouseEnter="{{ onSettings }}" onMouseLeave="{{ off }}" onFocus="{{ onSettings }}" onBlur="{{ off }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: {{bgSettings}}; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M15.57 8.05 L17.5 8.75 L17.5 11.25 L15.57 11.95 A5.9 5.9 0 0 1 15.31 12.56 L16.18 14.42 L14.42 16.18 L12.56 15.31 A5.9 5.9 0 0 1 11.95 15.57 L11.25 17.5 L8.75 17.5 L8.05 15.57 A5.9 5.9 0 0 1 7.44 15.31 L5.58 16.18 L3.82 14.42 L4.69 12.56 A5.9 5.9 0 0 1 4.43 11.95 L2.5 11.25 L2.5 8.75 L4.43 8.05 A5.9 5.9 0 0 1 4.69 7.44 L3.82 5.58 L5.58 3.82 L7.44 4.69 A5.9 5.9 0 0 1 8.05 4.43 L8.75 2.5 L11.25 2.5 L11.95 4.43 A5.9 5.9 0 0 1 12.56 4.69 L14.42 3.82 L16.18 5.58 L15.31 7.44 Z"></path><circle cx="10" cy="10" r="2.5"></circle></svg></a>
+<sc-if value="{{ tipSettings }}" hint-placeholder-val="{{ false }}">
+<div role="tooltip" style="position: absolute; left: 56px; top: 5px; z-index: 2; white-space: nowrap; padding: 6px 14px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-size: 14px; font-weight: 500">Настройки</div>
+</sc-if>
+</div>
+</nav>
+</sc-if>
+<sc-if value="{{ sideOpen }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Разделы" style="position: sticky; top: 0; height: 100vh; align-self: flex-start; z-index: 1; flex: 1 1 280px; max-width: 320px; box-sizing: border-box; padding: 16px 12px; background: #181B20; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px; padding-left: 10px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex-shrink: 0; fill: none; stroke: #F2B866; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round"><path d="M3 20 H9 V14 H15 V8 H21"></path></svg>
+<div style="flex-grow: 1; font-size: 20px; line-height: 28px; font-weight: 600">gradus</div>
+<button type="button" aria-label="Свернуть панель" aria-expanded="true" onClick="{{ toggle }}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: #23272E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="14" height="12" rx="2.5"></rect><path d="M8 4 V16"></path></svg></button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="CourseList.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M3 7 L10 3.5 L17 7 L10 10.5 Z"></path><path d="M3 11 L10 14.5 L17 11"></path></svg><span>Мои курсы</span></a>
+<a href="Kits.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: #23272E; color: #ECEEF1; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><rect x="3.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="3.5" width="5" height="5" rx="1.5"></rect><rect x="3.5" y="11.5" width="5" height="5" rx="1.5"></rect><rect x="11.5" y="11.5" width="5" height="5" rx="1.5"></rect></svg><span>Наборы</span></a>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 4px">
+<a href="Settings.dc.html" style="text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; font: inherit; text-align: left; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M15.57 8.05 L17.5 8.75 L17.5 11.25 L15.57 11.95 A5.9 5.9 0 0 1 15.31 12.56 L16.18 14.42 L14.42 16.18 L12.56 15.31 A5.9 5.9 0 0 1 11.95 15.57 L11.25 17.5 L8.75 17.5 L8.05 15.57 A5.9 5.9 0 0 1 7.44 15.31 L5.58 16.18 L3.82 14.42 L4.69 12.56 A5.9 5.9 0 0 1 4.43 11.95 L2.5 11.25 L2.5 8.75 L4.43 8.05 A5.9 5.9 0 0 1 4.69 7.44 L3.82 5.58 L5.58 3.82 L7.44 4.69 A5.9 5.9 0 0 1 8.05 4.43 L8.75 2.5 L11.25 2.5 L11.95 4.43 A5.9 5.9 0 0 1 12.56 4.69 L14.42 3.82 L16.18 5.58 L15.31 7.44 Z"></path><circle cx="10" cy="10" r="2.5"></circle></svg><span>Настройки</span></a>
+</div>
+</nav>
+</sc-if>
+<main style="flex: 999 1 320px; min-width: 0; box-sizing: border-box; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; container-type: inline-size">
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">Наборы</h1>
+<a href="Start.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: #ECEEF1; color: #0F1114; font-weight: 500; text-decoration: none">Создать набор</a>
+</div>
+<div style="width: max-content; max-width: min(100cqw, calc(50cqw + 520px)); color: #A3ABB6">Набор — готовая среда для предмета: инструменты, IDE и настройки тьютора. Курс под вашу цель тьютор строит поверх набора.</div>
+</div>
+<div role="group" aria-label="Категории наборов" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for each="{{ filters }}" as="filter">
+<button type="button" aria-pressed="{{ filter.pressed }}" onClick="{{ filter.pick }}" onMouseEnter="{{ filter.enter }}" onMouseLeave="{{ off }}" style="box-sizing: border-box; min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid {{ filter.border }}; border-radius: 18px; background: {{ filter.ground }}; color: {{ filter.colour }}; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer"><sc-if value="{{ filter.own }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: {{ filter.iconColour }}"><circle cx="8" cy="5" r="2.75"></circle><path d="M2.75 14 C3 10.9 5.2 9.5 8 9.5 S13 10.9 13.25 14"></path></svg></sc-if>{{ filter.name }}<span style="color: {{ filter.countColour }}; opacity: {{ filter.countOpacity }}; font-variant-numeric: tabular-nums">{{ filter.count }}</span></button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px">
+<sc-for each="{{ kits }}" as="kit">
+<div style="position: relative; display: grid">
+<a href="{{ kit.page }}" style="border-radius: 16px; overflow: hidden; background: #181B20; border: 1px solid #2F353E; display: flex; flex-direction: column; color: #ECEEF1; text-decoration: none">
+<div style="position: relative; height: 150px; display: flex; align-items: center; justify-content: center; background: #23272E">
+<sc-if value="{{ kit.picture }}" hint-placeholder-val="{{ true }}">
+<img alt="{{ kit.name }}" loading="lazy" src="{{ kit.picture }}" style="display: block; max-width: 100%; max-height: 100%">
+</sc-if>
+<sc-if value="{{ kit.unread }}" hint-placeholder-val="{{ false }}">
+<div style="box-sizing: border-box; max-width: 100%; padding: 18px 18px 0; display: flex; flex-direction: column; align-items: center; gap: 6px"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: #8F98A4"><path d="M5 11 H15 L18.5 14.5 H35 V31 H5 Z"></path><path d="M16 20 L24 26 M24 20 L16 26"></path></svg><code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #A3ABB6">kits/{{ kit.folder }}</code></div>
+</sc-if>
+<sc-if value="{{ kit.own }}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 8px; background: #0F1114; font-size: 12px; line-height: 18px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #F2B866"><circle cx="8" cy="5" r="2.75"></circle><path d="M2.75 14 C3 10.9 5.2 9.5 8 9.5 S13 10.9 13.25 14"></path></svg>Пользовательский</span>
+</sc-if>
+</div>
+<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ kit.read }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for each="{{ kit.categories }}" as="category">
+<span style="padding: 1px 8px; border: 1px solid #4A525E; border-radius: 10px; color: #A3ABB6; font-size: 12px; line-height: 18px; font-weight: 600">{{ category.name.ru }}</span>
+</sc-for>
+</div>
+</sc-if>
+<div style="color: #A3ABB6">{{ kit.purpose.ru }}</div>
+<sc-if value="{{ kit.waits }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #F2B866"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #F2B866"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Ждёт подтверждения</div>
+</sc-if>
+<sc-if value="{{ kit.unread }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9B8F"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #FF9B8F"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Не читается</div>
+</sc-if>
+<sc-if value="{{ kit.failed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9B8F"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #FF9B8F"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Пример не прошёл</div>
+</sc-if>
+</div>
+</a>
+<sc-if value="{{ kit.own }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; right: 9px; top: 9px; display: inline-flex">
+<button type="button" aria-label="Действия с набором «{{ kit.name }}»" aria-expanded="{{ kit.expanded }}" onClick="{{ kit.toggleMenu }}" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #2F353E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: currentColor; stroke: none"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg></button>
+<sc-if value="{{ kit.menu }}" hint-placeholder-val="{{ false }}">
+<div role="menu" style="position: absolute; right: 0; top: 46px; z-index: 3; width: 248px; box-sizing: border-box; padding: 6px; border-radius: 14px; background: #23272E; border: 1px solid #3A414B; display: flex; flex-direction: column">
+<a href="KitDeletion.dc.html" role="menuitem" onMouseEnter="{{ onDelete }}" onMouseLeave="{{ off }}" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: {{ bgDelete }}; color: #FF9B8F; text-decoration: none">Удалить</a>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
+class Component extends DCLogic {
+state = { open: false, tip: null, category: null, own: false, menu: null };
+renderVals() {
+const s = this.state;
+const hover = '#23272E';
+const on = (k) => () => this.setState({ tip: k });
+const bg = (k) => (s.tip === k ? hover : 'transparent');
+// The kits of the learner's own among those of the repository, each by the name of its folder.
+const at = (kit) => kit.folder || kit.id;
+const all = [...(globalThis.DC_KITS || []), ...OWN.map((kit) => ({ ...kit, own: true }))]
+.map((kit) => ({
+...kit, read: !kit.unread, page: kit.own ? 'KitOwn.dc.html' : 'Kit.dc.html',
+menu: kit.own && s.menu === kit.folder, expanded: String(s.menu === kit.folder), toggleMenu: () => this.setState({ menu: s.menu === kit.folder ? null : kit.folder, tip: null })
+}))
+.sort((a, b) => (at(a) < at(b) ? -1 : 1));
+// The filter: all of them, the learner's own, then each category of the kits once, most kits
+// first, then by its name; the one shown filled with the colour of the text.
+const found = new Map();
+for (const kit of all) {
+for (const c of kit.categories) {
+const was = found.get(c.id);
+found.set(c.id, { id: c.id, name: c.name.ru, count: (was ? was.count : 0) + 1 });
+}
+}
+const categories = [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+const button = (id, name, count, own = false) => {
+const pressed = s.category === id && s.own === own;
+const tip = 'filter:' + own + id;
+return {
+name, count, own, pressed: String(pressed),
+iconColour: pressed ? 'inherit' : '#F2B866',
+pick: () => this.setState({ category: id, own }),
+enter: on(tip),
+ground: pressed ? '#ECEEF1' : s.tip === tip ? hover : 'transparent',
+border: pressed ? '#ECEEF1' : '#2F353E',
+colour: pressed ? '#0F1114' : '#ECEEF1',
+countColour: pressed ? 'inherit' : '#A3ABB6',
+countOpacity: pressed ? 0.7 : 1
+};
+};
+return {
+filters: [button(null, 'Все', all.length), button(null, 'Пользовательские', OWN.length, true), ...categories.map((c) => button(c.id, c.name, c.count))],
+kits: s.own ? all.filter((kit) => kit.own) : s.category === null ? all : all.filter((kit) => kit.categories.some((c) => c.id === s.category)),
+railOpen: !s.open,
+sideOpen: s.open,
+toggle: () => this.setState({ open: !this.state.open, tip: null }),
+tipToggle: s.tip === 'toggle',
+logoShown: s.tip !== 'toggle',
+tipNew: s.tip === 'new',
+tipCourses: s.tip === 'courses',
+tipKits: s.tip === 'kits',
+onToggle: on('toggle'),
+onNew: on('new'),
+onCourses: on('courses'),
+onKits: on('kits'),
+onSettings: on('settings'),
+tipSettings: s.tip === 'settings',
+bgSettings: s.tip === 'settings' ? hover : 'transparent',
+off: () => this.setState({ tip: null }),
+onDelete: on('delete'),
+bgDelete: s.tip === 'delete' ? '#2F353E' : 'transparent',
+bgToggle: bg('toggle'),
+bgNew: bg('new'),
+bgCourses: bg('courses')
+};
+}
+}
+// The kits of the learner's own, drawn by hand, as tools/screens/ownkit.mjs puts them into their folder.
+const languages = { id: 'languages', name: { ru: 'Языки программирования' } };
+const functional = { id: 'functional', name: { ru: 'Функциональное программирование' } };
+const picture = (shapes) =>
+'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="90" viewBox="0 0 150 90">' + shapes + '</svg>');
+const OWN = [
+{
+folder: 'elixir', name: 'Elixir', categories: [languages, functional], failed: true,
+purpose: { ru: 'Изучать Elixir: от сопоставления с образцом до процессов и OTP — с тестами и IEx.' },
+picture: picture('<path d="M75 8 C62 26 52 40 52 56 A23 23 0 0 0 98 56 C98 42 84 30 75 8 Z" fill="#8e5bb5"/><path d="M64 56 A11 11 0 0 0 75 67" fill="none" stroke="#d9c3ec" stroke-width="5" stroke-linecap="round"/>')
+},
+{
+folder: 'haskell', name: 'Haskell', categories: [languages, functional], waits: true,
+purpose: { ru: 'Изучать Haskell: от функций и типов до монад — с тестами и GHCi.' },
+picture: picture('<path d="M12 14 H30 L52 45 L30 76 H12 L34 45 Z" fill="#7a6bb0"/><path d="M40 14 H58 L102 76 H84 L70 57 L56 76 H40 L62 45 Z" fill="#9b8ad6"/><path d="M84 32 H136 V44 H92 Z M98 50 H136 V62 H106 Z" fill="#9b8ad6"/>')
+},
+{
+folder: 'Мой набор', name: 'Мой набор', categories: [], unread: true,
+purpose: { ru: 'gradus не может прочитать этот набор. Причина — на его странице.' }
+}
+];
+</script>
+</body>
+</html>
