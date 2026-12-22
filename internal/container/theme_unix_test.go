@@ -18,10 +18,12 @@ import (
 )
 
 // paintExec is the fake's exec of these tests: what it is given on stdin is the settings written,
-// each write a line of the file paints, and its arguments in exec-args.
-const paintExec = `cat > "$dir/painted.next" && mv "$dir/painted.next" "$dir/painted"
+// each write a line of the file paints, and its arguments in exec-args. The settings come into their
+// place last, since the tests wait for them and read the rest then.
+const paintExec = `cat > "$dir/painted.next"
 echo painted >> "$dir/paints"
 printf '%s\n' "$@" > "$dir/exec-args"
+mv "$dir/painted.next" "$dir/painted"
 `
 
 // themed is a manager whose interface is in the theme the test sets, dark to begin with.
