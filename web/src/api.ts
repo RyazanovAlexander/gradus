@@ -3,8 +3,9 @@
 // the tutor a message, to answer a widget, to confirm a draft of the goal or a proposal of the
 // finish (entry 34), to ask for the next lesson, to hand in its solution or skip it, to start its IDE
 // and build the image of its container (entry 35), and to watch what happens in one; and to read
-// the kits built into gradus and the state of the image of the courses' containers (entry 36), and what
-// a kit of the learner's own is, to confirm it (entry 45); and to read and change the learner's settings, what the model is called through (entry 27). The server
+// the kits, built into gradus and the learner's own, and the state of the image of the courses' containers
+// (entry 36), and what a kit of the learner's own is, to confirm it (entry 45); and to read and change the
+// learner's settings, what the model is called through (entry 27). The server
 // answers in JSON, and an error as {"error": "…"}; it streams a course's events as server-sent
 // events.
 
@@ -118,10 +119,35 @@ function isListed(value: unknown): value is ListedCourse {
 export type KitCategory = { id: string; name: string };
 
 /**
- * A kit built into gradus as its tile gives it (DECISIONS.md, entries 36 and 41): its id, its name —
- * the text of its picture —, what it is for, and its categories, one or more, in the kit's order.
+ * What a kit of the learner's own is now (DECISIONS.md, entry 45): confirmed as it is, waiting for it, or
+ * not to be read.
  */
-export type KitTile = { id: string; name: string; purpose: string; categories: KitCategory[] };
+export type OwnStanding = 'ready' | 'unconfirmed' | 'unreadable';
+
+function isOwnStanding(value: unknown): value is OwnStanding {
+    return value === 'ready' || value === 'unconfirmed' || value === 'unreadable';
+}
+
+/**
+ * A kit as its tile gives it (DECISIONS.md, entries 36, 41 and 45): its id, its name — the text of its
+ * picture —, what it is for, and its categories, one or more, in the kit's order; and, for a kit of the
+ * learner's own alone, what it is now, and the hash of its files, if they could be read. One that cannot
+ * be read is named by its folder, and has no purpose and no category.
+ */
+export type KitTile = {
+    id: string;
+    name: string;
+    purpose: string;
+    categories: KitCategory[];
+    standing?: OwnStanding;
+    hash?: string;
+};
+
+/**
+ * The kits, and why, in English, the folder of the learner's own or their confirmations could not be read,
+ * if they could not.
+ */
+export type KitList = { kits: KitTile[]; fault?: string; marksFault?: string };
 
 /** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
 export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
@@ -170,17 +196,21 @@ function isWidening(value: unknown): value is Widening {
 /** The server has no kit with the id. */
 export class KitNotFound extends Error {}
 
-/** The address of the picture of the kit's tile, an SVG file the server gives from the kit's own. */
-export const kitPicture = (id: string) => `/api/kits/${encodeURIComponent(id)}/picture`;
+/**
+ * The address of the picture of the kit's tile, an SVG file the server gives from the kit's own; with the
+ * hash of the files of a kit of the learner's own, so that the browser asks for it anew once they change.
+ */
+export const kitPicture = (id: string, hash?: string) =>
+    `/api/kits/${encodeURIComponent(id)}/picture${hash === undefined ? '' : `?files=${encodeURIComponent(hash)}`}`;
 
 /** The address of the description of the kit's environment in HTML, in the language of the interface. */
 export const kitEnvironment = (id: string) => `/kits/${encodeURIComponent(id)}/environment`;
 
-/** Reads the kits built into gradus, in the order the server gives them. */
-export async function listKits(): Promise<KitTile[]> {
+/** Reads the kits, those built into gradus and the learner's own, in the order the server gives them. */
+export async function listKits(): Promise<KitList> {
     const response = await fetch('/api/kits');
     const body: unknown = await response.json().catch(() => null);
-    if (response.ok && Array.isArray(body) && body.every(isKitTile)) {
+    if (response.ok && isKitList(body)) {
         return body;
     }
     const said = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : '';
@@ -243,7 +273,7 @@ export type OwnKitCard = {
  */
 export type KitConfirmation = {
     id: string;
-    standing: 'ready' | 'unconfirmed' | 'unreadable';
+    standing: OwnStanding;
     error?: string;
     card?: OwnKitCard;
     texts?: Record<string, string>;
@@ -296,7 +326,7 @@ function isKitConfirmation(value: unknown): value is KitConfirmation {
     const { id, standing, error, card, texts, marksFault } = value as Record<string, unknown>;
     return (
         typeof id === 'string' &&
-        (standing === 'ready' || standing === 'unconfirmed' || standing === 'unreadable') &&
+        isOwnStanding(standing) &&
         (error === undefined || typeof error === 'string') &&
         (standing === 'unreadable' ? card === undefined : isOwnKitCard(card)) &&
         (texts === undefined ||
@@ -369,17 +399,32 @@ function isOwnKitChanges(value: unknown): value is OwnKitChanges {
     return typeof hash === 'string' && isStrings(added) && isStrings(changed) && isStrings(removed);
 }
 
+function isKitList(value: unknown): value is KitList {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { kits, fault, marksFault } = value as Record<string, unknown>;
+    return (
+        Array.isArray(kits) &&
+        kits.every(isKitTile) &&
+        (fault === undefined || typeof fault === 'string') &&
+        (marksFault === undefined || typeof marksFault === 'string')
+    );
+}
+
 function isKitTile(value: unknown): value is KitTile {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { id, name, purpose, categories } = value as Record<string, unknown>;
+    const { id, name, purpose, categories, standing, hash } = value as Record<string, unknown>;
     return (
         typeof id === 'string' &&
         typeof name === 'string' &&
         typeof purpose === 'string' &&
         Array.isArray(categories) &&
-        categories.every(isKitCategory)
+        categories.every(isKitCategory) &&
+        (standing === undefined || isOwnStanding(standing)) &&
+        (hash === undefined || typeof hash === 'string')
     );
 }
 

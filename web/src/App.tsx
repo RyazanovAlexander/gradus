@@ -1,10 +1,9 @@
 // The interface of gradus: the frame of the screens, with the rail and its panel, around the screen
 // of the page's path (paths.ts) — the list of the courses, the page of a course, its chat and its
-// lesson, which the server gives only for a course that is there, the kits built into gradus and
-// the page of a kit, of the binary or of the learner's own, which the server gives only for a kit that is
-// there, the settings of gradus, and
-// the start screen at any other — in the language of the interface the page was given in, which the
-// page of the settings changes for them all (i18n.tsx), and in the theme the page was given in,
+// lesson, which the server gives only for a course that is there, the kits and the page of a kit, of
+// the binary or of the learner's own, which the server gives only for a kit that is there, the
+// settings of gradus, and the start screen at any other — in the language of the interface the page
+// was given in, which the page of the settings changes for them all (i18n.tsx), and in the theme the page was given in,
 // which the page of the settings changes in place (theme.ts).
 import { getSettings } from './api';
 import { Chat } from './Chat';

@@ -53,14 +53,17 @@ describe('paths', () => {
         const origin = 'http://127.0.0.1:8158';
         expect(cameFromKit(`${origin}/kits/go`, origin)).toBe(true);
         expect(cameFromKit(`${origin}/kits/system-design?x=1`, origin)).toBe(true);
+        // The page of the kits brings the beginning of a request for a new one, whatever it shows.
+        expect(cameFromKit(`${origin}/kits`, origin)).toBe(true);
+        expect(cameFromKit(`${origin}/kits?own`, origin)).toBe(true);
         for (const referrer of [
             '',
             'x',
-            `${origin}/kits`,
             `${origin}/courses/go`,
             `${origin}/kits/go/environment`,
             'http://127.0.0.1:9999/kits/go',
             'https://example.com/kits/go',
+            'https://example.com/kits',
         ]) {
             expect(cameFromKit(referrer, origin), referrer).toBe(false);
         }

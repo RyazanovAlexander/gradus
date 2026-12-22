@@ -92,6 +92,15 @@
       "x": -1520,
       "y": 1020
     },
+    "KitsOwn.dc.html": {
+      "expand": "fill",
+      "h": 1360,
+      "is_interactive": true,
+      "title": "Каталог наборов: свои наборы",
+      "w": 1440,
+      "x": -3040,
+      "y": 1020
+    },
     "Lesson.dc.html": {
       "expand": "fill",
       "h": 944,
@@ -233,6 +242,7 @@
     "Waiting.dc.html",
     "Start.dc.html",
     "Kits.dc.html",
+    "KitsOwn.dc.html",
     "Kit.dc.html",
     "KitOwn.dc.html",
     "Settings.dc.html",

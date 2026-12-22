@@ -222,7 +222,8 @@ test('the board of the kits draws a tile for each kit, an invented one too', asy
     await offline(board, mockup.url);
     await board.goto(new URL(KITS.mockup, mockup.url).href);
     await KITS.ready(board);
-    const tiles = await board.locator('main a').evaluateAll((links) =>
+    // A tile is a link with the picture of its kit: the action that creates a kit is a link too.
+    const tiles = await board.locator('main a:has(img)').evaluateAll((links) =>
         links.map((link) => ({
             href: link.getAttribute('href'),
             // No name of its own: the picture writes it, and its text is the name.

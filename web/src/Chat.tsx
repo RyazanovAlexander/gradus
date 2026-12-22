@@ -81,7 +81,16 @@ import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
 import type { ReadKits } from './Kits';
 import { Markdown } from './Markdown';
-import { coursePath, coursesPath, lessonPagePath, type Open, openPage, pagePath, replacePage } from './paths';
+import {
+    coursePath,
+    coursesPath,
+    lessonPagePath,
+    type Open,
+    openPage,
+    ownFolder,
+    pagePath,
+    replacePage,
+} from './paths';
 import { LessonTokens } from './Tokens';
 import { WaitingDots } from './Waiting';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
@@ -208,7 +217,8 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
 
 /**
  * The names of the kits by their ids, read once a draft of the goal names a kit (DECISIONS.md, entry
- * 41): empty until they are read, and if they could not be, when the card names the kit by its id.
+ * 41), one of the learner's own not confirmed too (entry 45): empty until they are read, and if they could
+ * not be, when the card names the kit by its id, or one of the learner's own by its folder.
  */
 function useKitNames(conversation: Conversation, readKits: ReadKits): ReadonlyMap<string, string> {
     const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
@@ -219,7 +229,7 @@ function useKitNames(conversation: Conversation, readKits: ReadKits): ReadonlyMa
         }
         let current = true;
         readKits().then(
-            (tiles) => current && setNames(new Map(tiles.map((tile) => [tile.id, tile.name]))),
+            ({ kits }) => current && setNames(new Map(kits.map((kit) => [kit.id, kit.name]))),
             () => {},
         );
         return () => {
@@ -848,7 +858,7 @@ function drawCard(
         <GoalCard
             key={seq}
             goal={goal}
-            kit={goal.kit === undefined ? undefined : (on.kitNames.get(goal.kit) ?? goal.kit)}
+            kit={goal.kit === undefined ? undefined : (on.kitNames.get(goal.kit) ?? ownFolder(goal.kit) ?? goal.kit)}
             mark={markOf(conversation, seq)}
             last={on.last}
             closed={on.closed}

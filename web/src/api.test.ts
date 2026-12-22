@@ -624,24 +624,42 @@ describe('listKits', () => {
         },
     ];
 
-    it('reads the kits in the order the server gives them', async () => {
-        const fetch = answer(200, tiles);
-        await expect(listKits()).resolves.toEqual(tiles);
+    it('reads the kits in the order the server gives them, and what could not be read', async () => {
+        const fetch = answer(200, { kits: tiles });
+        await expect(listKits()).resolves.toEqual({ kits: tiles });
         expect(fetch).toHaveBeenCalledWith('/api/kits');
+        const own = ['ready', 'unconfirmed', 'unreadable'].map((standing) => ({
+            ...tiles[0],
+            id: `own-${standing}`,
+            categories: [],
+            standing,
+        }));
+        const list = { kits: [...own, { ...own[0], hash: 'ab' }], fault: 'a link', marksFault: 'not JSON' };
+        answer(200, list);
+        await expect(listKits()).resolves.toEqual(list);
     });
 
     it('fails with what the server said, or on an answer that is not a list of kits', async () => {
         answer(500, { error: 'down' });
         await expect(listKits()).rejects.toMatchObject({ status: 500, message: 'down' });
         for (const body of [
-            tiles[0],
-            [{ id: 'go', name: 'Go' }],
-            [{ id: 1, name: 'Go', purpose: '' }],
-            [{ id: 'go', name: 'Go', purpose: '' }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: 'languages' }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] }],
-            [{ id: 'go', name: 'Go', purpose: '', categories: [null] }],
-            [null],
+            tiles,
+            null,
+            {},
+            { kits: tiles[0] },
+            { kits: tiles, fault: 1 },
+            { kits: tiles, marksFault: null },
+            ...[
+                { id: 'go', name: 'Go' },
+                { id: 1, name: 'Go', purpose: '' },
+                { id: 'go', name: 'Go', purpose: '' },
+                { id: 'go', name: 'Go', purpose: '', categories: 'languages' },
+                { id: 'go', name: 'Go', purpose: '', categories: [{ id: 'languages' }] },
+                { id: 'go', name: 'Go', purpose: '', categories: [null] },
+                { ...tiles[0], standing: 'gone' },
+                { ...tiles[0], standing: 'ready', hash: 1 },
+                null,
+            ].map((tile) => ({ kits: [tile] })),
         ]) {
             answer(200, body);
             await expect(listKits()).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
@@ -678,6 +696,7 @@ describe('getKit', () => {
     it('gives the address of the picture of a kit, its id escaped into one segment', () => {
         expect(kitPicture('go')).toBe('/api/kits/go/picture');
         expect(kitPicture('../x')).toBe('/api/kits/..%2Fx/picture');
+        expect(kitPicture('own-haskell', '9f86')).toBe('/api/kits/own-haskell/picture?files=9f86');
     });
 
     it("gives the address of the description of a kit's environment, its id escaped into one segment", () => {

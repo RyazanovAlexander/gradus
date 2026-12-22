@@ -390,6 +390,16 @@ export function OwnIcon() {
     );
 }
 
+/** A folder that cannot be read. */
+export function UnreadFolderIcon() {
+    return (
+        <svg aria-hidden="true" className="kit-icon" width="40" height="40" viewBox="0 0 40 40">
+            <path d="M5 11 H15 L18.5 14.5 H35 V31 H5 Z" />
+            <path d="M16 20 L24 26 M24 20 L16 26" />
+        </svg>
+    );
+}
+
 /** What waits for the learner's look, or goes wrong without it. */
 export function WaitsIcon({ size = 16 }: { size?: number }) {
     return (

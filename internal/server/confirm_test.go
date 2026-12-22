@@ -72,6 +72,25 @@ func (o *ownKit) change() {
 	}
 }
 
+// tile is the tile of the kit on the page of kits.
+func (o *ownKit) tile() listedKit {
+	o.t.Helper()
+	list := listed(o.t, o.handler)
+	at := slices.IndexFunc(list.Kits, func(tile listedKit) bool { return tile.ID == "own-haskell" })
+	if at < 0 {
+		o.t.Fatalf("the tiles are %+v", list.Kits)
+	}
+	return list.Kits[at]
+}
+
+// listed is what the page of kits shows.
+func listed(t *testing.T, handler http.Handler) kitList {
+	t.Helper()
+	var list kitList
+	answer(t, getFrom(t, handler, http.MethodGet, testHost, "/api/kits"), http.StatusOK, &list)
+	return list
+}
+
 // course is a course whose goal names the kit, with a folder lesson.
 func (o *ownKit) course() string {
 	o.t.Helper()
@@ -103,13 +122,16 @@ func TestTheLearnerConfirmsAKitOfTheirOwn(t *testing.T) {
 	if again := o.shown(); again.Standing != kits.Ready || again.Card.Hash != shown.Card.Hash {
 		t.Errorf("confirmed, the learner is shown %s", again.Standing)
 	}
-	if tiles := served(t, getFrom(t, o.handler, http.MethodGet, testHost, "/api/kits"), jsonType); !strings.Contains(string(tiles), `"own-haskell"`) {
-		t.Errorf("the tiles are %s", tiles)
+	if tile := o.tile(); tile.Standing != kits.Ready || tile.Hash != shown.Card.Hash {
+		t.Errorf("confirmed, the tile is %+v", tile)
 	}
 	answer(t, getFrom(t, o.handler, http.MethodGet, testHost, "/api/environment/own-haskell"), http.StatusOK, &state)
 
 	// A file changed asks for it again, and the card says what changed.
 	o.change()
+	if tile := o.tile(); tile.Standing != kits.Unconfirmed || tile.Hash == shown.Card.Hash {
+		t.Errorf("changed, the tile is %+v", tile)
+	}
 	if again := o.shown(); again.Standing != kits.Unconfirmed || again.Card.Replaces == nil || again.Card.Replaces.Hash != shown.Card.Hash ||
 		!slices.Equal(again.Card.Replaces.Changed, []string{"teacher.yaml"}) {
 		t.Errorf("changed, the learner is shown %s, %+v", again.Standing, again.Card)
@@ -128,6 +150,10 @@ func TestAKitSaysThatItsFolderCannotBeRead(t *testing.T) {
 	}
 	if err := os.WriteFile(folder, nil, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if list := listed(t, o.handler); len(list.Kits) != len(kittest.Kits(t)) || list.MarksFault != "" ||
+		!strings.HasPrefix(list.Fault, "the folder of your own kits cannot be read: ") || strings.Contains(list.Fault, folder) {
+		t.Errorf("the page of kits shows %+v", list)
 	}
 	shown := o.shown()
 	if shown.Standing != kits.Unreadable || !strings.HasPrefix(shown.Error, "the folder of your own kits cannot be read: ") ||
@@ -151,6 +177,9 @@ func TestAKitSaysThatTheConfirmationsCannotBeRead(t *testing.T) {
 	shown := o.shown()
 	if shown.Standing != kits.Unconfirmed || !strings.Contains(shown.MarksFault, "kitz") {
 		t.Errorf("the learner is shown %s, %q", shown.Standing, shown.MarksFault)
+	}
+	if list := listed(t, o.handler); list.MarksFault != shown.MarksFault || list.Fault != "" || o.tile().Standing != kits.Unconfirmed {
+		t.Errorf("the page of kits shows %+v", list)
 	}
 	var state image.State
 	o.confirm(shown.Hash, http.StatusAccepted, &state)

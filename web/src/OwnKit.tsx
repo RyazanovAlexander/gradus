@@ -32,13 +32,13 @@ import {
     watchEnvironment,
 } from './api';
 import { Output, Progress } from './Building';
+import { MarksFault } from './Faults';
 import { useLanguage, useText } from './i18n';
 import { BackIcon, OwnIcon, WaitsIcon } from './icons';
 import { failedOf, tailOf, viewOf } from './ide';
 import { Built, Described, type EnvironmentAddress, Examples, type ReadEnvironment, type ReadKit, Runs } from './Kit';
 import { KitCard, Said, Warning } from './KitCard';
 import { kitsBack } from './kitCategories';
-import { MarksFault } from './MarksFault';
 import { kitsPath, ownFolder } from './paths';
 import { useReturns } from './returns';
 

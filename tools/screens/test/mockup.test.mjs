@@ -5,9 +5,9 @@
 // draft/mockup/CourseHome.dc.html, its route built by the same tutor, the list of the courses with
 // courses against draft/mockup/CourseList.dc.html, the lesson against draft/mockup/Lesson.dc.html,
 // opened by the same tutor, and with each state of its IDE against the board that draws it, the
-// finish against the boards of the finish, and the kits and the page of a kit, its image built and
-// not, and of a kit of the learner's own, against draft/mockup/Kits.dc.html, Kit.dc.html and
-// KitOwn.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
+// finish against the boards of the finish, and the kits, with none of the learner's own and with
+// some, and the page of a kit, its image built and not, and of a kit of the learner's own, against
+// draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
 // recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one

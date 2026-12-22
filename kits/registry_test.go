@@ -230,6 +230,28 @@ func TestTheFolderOfTheLearnersKits(t *testing.T) {
 
 // What is no kit in the folder is passed over; what a system or an editor leaves in a kit's folder is
 // neither read nor hashed.
+// A name of a folder may be no UTF-8, which JSON holds as U+FFFD for each such byte: the id tells the
+// bytes, so that it stays one kit's, and finds it, however it is sent.
+func TestAFolderWhoseNameIsNoTextHasAnIDOfText(t *testing.T) {
+	s := newShelf(t)
+	for _, name := range []string{"caf\xe8", "caf\xe9"} {
+		if err := os.Mkdir(filepath.Join(s.dir, name), 0o755); err != nil {
+			t.Skipf("this file system holds no such name: %v", err)
+		}
+	}
+	now := kits.NewRegistry(kits.Builtin, s.dir).Now()
+	var ids []string
+	for _, own := range now.Own {
+		ids = append(ids, own.ID)
+		if found, is := now.OwnKit(own.ID); !is || found.Err == nil {
+			t.Errorf("the kit %q: found %v, its fault %v, want it found and unreadable", own.ID, is, found.Err)
+		}
+	}
+	if want := []string{`own-caf\xe8`, `own-caf\xe9`}; !slices.Equal(ids, want) {
+		t.Errorf("the ids are %q, want %q", ids, want)
+	}
+}
+
 func TestWhatIsLeftInAFolderIsPassedOver(t *testing.T) {
 	s := newShelf(t)
 	s.put("haskell")
@@ -313,6 +335,10 @@ func TestAKitOfTheLearnersOwnIsReadStrictly(t *testing.T) {
 		"a name not seen":          {func(s shelf) { s.write("haskell/image/a\u202eb", "") }, `the name "image/a\u202eb" is not UTF-8, or holds a character that is not seen`},
 		"a name of two lines":      {func(s shelf) { s.write("haskell/image/a\nb", "") }, `the name "image/a\nb" is not UTF-8, or holds a character that is not seen`},
 		"a name of two paragraphs": {func(s shelf) { s.write("haskell/image/a\u2029b", "") }, `the name "image/a\u2029b" is not UTF-8, or holds a character that is not seen`},
+		"a category by an escape": {func(s shelf) {
+			s.edit("haskell/kit.yaml", "ru: Арифметика", `ru: "Ариф\u202eметика"`)
+		},
+			`"Ариф\u202eметика", which gradus shows before the kit is confirmed, holds a character that is not seen`},
 		"a command by an escape": {func(s shelf) { s.edit("haskell/teacher.yaml", "[abacus, count]", `[abacus, "count\u202e"]`) },
 			`"count\u202e", which gradus shows before the kit is confirmed, holds a character that is not seen`},
 		"a flag by an escape": {func(s shelf) { s.edit("haskell/teacher.yaml", "flags: [-strict]", `flags: [-strict, "-a\u200bb"]`) },

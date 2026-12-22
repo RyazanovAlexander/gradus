@@ -1,6 +1,7 @@
-// The kit of the learner's own the board draft/mockup/KitOwn.dc.html draws (DECISIONS.md, entry 45), which
-// the comparison puts into the folder of the learner's kits: as the learner confirmed it before, and as it
-// is now. It is never built — the docker of the comparison is not a Docker —, and lies here as text, so
+// The kits of the learner's own the boards draft/mockup/KitOwn.dc.html and KitsOwn.dc.html draw
+// (DECISIONS.md, entry 45), which the comparison puts into the folder of the learner's kits: one as the
+// learner confirmed it before, and as it is now; one confirmed as it is; and a folder that is no kit. None
+// is ever built — the docker of the comparison is not a Docker —, and they lie here as text, so
 // that no check of the repository's own images takes its Dockerfile for one.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -111,6 +112,28 @@ const before = {
     'example/src/Lesson.hs': null,
 };
 
+/** A kit the learner confirmed as it is: that above, but for what its tile shows. */
+const elixir = {
+    ...files,
+    'kit.yaml': files['kit.yaml']
+        .replace('id: haskell', 'id: elixir')
+        .replace('name: Haskell', 'name: Elixir')
+        .replace(
+            /^ {2}en: "Learn Haskell.*$/m,
+            '  en: "Learn Elixir: from pattern matching to processes and OTP, with tests and IEx."',
+        )
+        .replace(
+            /^ {2}ru: "Изучать Haskell.*$/m,
+            '  ru: "Изучать Elixir: от сопоставления с образцом до процессов и OTP — с тестами и IEx."',
+        ),
+    'kit.svg': lines(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="90" viewBox="0 0 150 90"><path d="M75 8 C62 26 52 40 52 56 A23 23 0 0 0 98 56 C98 42 84 30 75 8 Z" fill="#8e5bb5"/><path d="M64 56 A11 11 0 0 0 75 67" fill="none" stroke="#d9c3ec" stroke-width="5" stroke-linecap="round"/></svg>',
+    ),
+};
+
+/** The name of a folder that cannot be a kit's. */
+const NO_KIT = 'Мой набор';
+
 async function put(folder, of) {
     await fs.rm(folder, { recursive: true, force: true });
     for (const [name, content] of Object.entries(of)) {
@@ -127,8 +150,23 @@ async function put(folder, of) {
  */
 export async function putOwnKit(url, courses) {
     const folder = path.join(courses, 'kits', OWN_KIT);
-    const id = `own-${OWN_KIT}`;
     await put(folder, { ...files, ...before });
+    const id = await confirm(url, OWN_KIT);
+    await put(folder, files);
+    return id;
+}
+
+/** Puts three kits there: that of putOwnKit, which waits, one confirmed, and one gradus cannot read. */
+export async function putOwnKits(url, courses) {
+    await putOwnKit(url, courses);
+    await put(path.join(courses, 'kits', 'elixir'), elixir);
+    await confirm(url, 'elixir');
+    await put(path.join(courses, 'kits', NO_KIT), { 'kit.yaml': files['kit.yaml'] });
+}
+
+/** Confirms the kit of the folder as it is, by gradus's API: its id in gradus. */
+async function confirm(url, name) {
+    const id = `own-${name}`;
     const asked = await fetch(new URL(`api/kits/${id}/confirmation`, url));
     const { hash } = await asked.json();
     const confirmed = await fetch(new URL(`api/kits/${id}/confirm`, url), {
@@ -137,8 +175,7 @@ export async function putOwnKit(url, courses) {
         body: JSON.stringify({ hash }),
     });
     if (!confirmed.ok) {
-        throw new Error(`the kit was not confirmed: ${confirmed.status} ${await confirmed.text()}`);
+        throw new Error(`the kit ${name} was not confirmed: ${confirmed.status} ${await confirmed.text()}`);
     }
-    await put(folder, files);
     return id;
 }

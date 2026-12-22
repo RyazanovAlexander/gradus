@@ -9209,14 +9209,15 @@ the binary and the learner's own, package `kits` (below, "Settled in the
 task of the registry"); the IDE of every kit on an origin of its course's
 own (below, "Settled in the task of the origin"); the confirmation of a
 kit put into the folder by hand, by gradus's API, with the refusal of any
-other (below, "Settled in the task of the confirmation"); and what puts a
+other (below, "Settled in the task of the confirmation"); what puts a
 draft in the place of a kit and the earlier version back, the return by
-gradus's API too (below, "Settled in the task of the replacement"); and the
+gradus's API too (below, "Settled in the task of the replacement"); the
 page of an own kit, with the card of its confirmation, its build and why it
-cannot be read (below, "Settled in the task of the page"). Not
-built yet: the tools that write a draft, its confirmation in the chat, the
-marks in «Наборы» and in the IDE's place, the run of the example, the two
-triggers and the deletion.
+cannot be read (below, "Settled in the task of the page"); and «Наборы»
+with own kits among the others, and «Создать набор» (below, "Settled in the
+task of the list"). Not built yet: the tools that write a draft, its
+confirmation in the chat, the card in the IDE's place, the run of the
+example, the two triggers and the deletion.
 
 **Decision.**
 
@@ -9816,6 +9817,41 @@ learner's own".
 - **A `kits.json` that cannot be read is said on the page too**, over the card,
   with what the next confirmation does to the other kits.
 
-**Not decided here.** The look of the tile of an own kit and of the card in the
-IDE's place: their boards'. An exchange of
+**Settled in the task of the list**, on 2026-12-22, by the agent and the
+orchestrator of the work, from drawings; the look, with what was rejected of
+it, is in [draft/mockup/README.md](../draft/mockup/README.md), "«Наборы» with
+the learner's own".
+
+- **`GET /api/kits` is one answer of what «Наборы» shows**: `kits`, the tiles,
+  that of an own kit with what it is now, `standing`, and the hash of its
+  files; `fault`, why the folder of the kits cannot be read; `marksFault`, why
+  `kits.json` cannot. An own kit that waits is among them in its own words,
+  and one gradus cannot read by its folder alone, whose name may be no id. The
+  chat takes the names of the kits from the same answer, so the card of a goal
+  names an own kit not confirmed by its name too, and one with none by its
+  folder. A byte of a folder's name that is not UTF-8 is written `\xe9` in the
+  id: JSON would hold every such byte as one character, and the id would lead
+  nowhere.
+- **An own kit stands by the name of its folder**, not by its id, whose
+  `own-` would gather them all between two kits of the binary: `haskell`
+  between `go` and `lean`, and a copy of a kit of the binary right after it.
+- **The picture of a kit not confirmed is given at an address of its own**, as
+  every kit's: an image runs no script of it, and opened as a page it has a
+  policy of a sandbox under which nothing runs or loads. The reading of a kit
+  refuses a picture that would do either already (entry 41). The address of an
+  own kit's picture has the hash of its files, so that the page takes the new
+  one once they change.
+- **The categories of an own kit are among what is shown before the
+  confirmation**, so a name of one that holds a character not seen is refused,
+  as the kit's name is.
+- **The filter's address of own kits is `/kits?own`**, which no key of a
+  category can be taken for.
+- **The page asks anew when the learner comes back to it**, as the page of a kit
+  does, and never by a timer; a failure to ask leaves the tiles shown.
+- **«Создать набор» opens the start screen with the beginning of a request**,
+  the caret after it, and sends nothing: it comes in the address, as the request
+  of an example of a course does, and is taken from a page of gradus's own
+  alone, now that of the kits too.
+
+**Not decided here.** The look of the card in the IDE's place: its board's. An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

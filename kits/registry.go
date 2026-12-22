@@ -2,6 +2,7 @@ package kits
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
@@ -78,7 +80,7 @@ type Snapshot struct {
 // Own is a kit of the learner's own as its folder was found.
 type Own struct {
 	// ID is the id of the kit inside gradus: own- and the name of its folder. The name of a folder that
-	// is no kit's may be no id at all, and then Err says so.
+	// is no kit's may be no id at all, and then Err says so; its bytes that are no UTF-8 are escaped.
 	ID string
 	// Files are the files of the folder, in the order of their paths, and Hash their hash, which any
 	// change of them changes; nil and "" if they could not all be read.
@@ -169,7 +171,7 @@ func (r *Registry) own() ([]Own, error) {
 				continue
 			}
 		}
-		kit := Own{ID: ownPrefix + name, Err: err}
+		kit := Own{ID: ownPrefix + textOf(name), Err: err}
 		if err == nil {
 			kit.Files, kit.Hash = read.files, Hash(read.files)
 			if was, found := before[name]; found && was.Hash == kit.Hash {
@@ -185,6 +187,20 @@ func (r *Registry) own() ([]Own, error) {
 	r.known = known
 	r.mu.Unlock()
 	return own, nil
+}
+
+// textOf is the name of a folder as text: each byte of it that is no UTF-8 as \xe9, since JSON would hold
+// every such byte as the same character, and the id would find no kit.
+func textOf(name string) string {
+	var b strings.Builder
+	for i, c := range name {
+		if _, size := utf8.DecodeRuneInString(name[i:]); c == utf8.RuneError && size == 1 {
+			fmt.Fprintf(&b, `\x%02x`, name[i])
+			continue
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
 }
 
 // kitFolders are the names in root that are of kits, sorted: its folders and links, but those that

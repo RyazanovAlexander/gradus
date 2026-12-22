@@ -20,8 +20,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// No kit of the learner's own is shown among those a course may take, built or run before the learner
-// confirms it (DECISIONS.md, entry 45): gradus says that it is not confirmed, or cannot be read, and a
+// No kit of the learner's own is given to a course, built or run before the learner confirms it (DECISIONS.md, entry 45): gradus says that it is not confirmed, or cannot be read, and a
 // course whose goal names it is as one with no kit, Docker not asked; its folder is no course.
 func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
@@ -50,7 +49,15 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/kits/"+id); response.StatusCode != page {
 			t.Errorf("the page of %s is %d, want %d", id, response.StatusCode, page)
 		}
-		for _, path := range []string{"/kits/" + id + "/environment", "/api/kits/" + id, "/api/kits/" + id + "/picture"} {
+		// Its tile shows it, and its picture, of a kit gradus reads.
+		picture := http.StatusNotFound
+		if id == "own-haskell" {
+			picture = http.StatusOK
+		}
+		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/kits/"+id+"/picture"); response.StatusCode != picture {
+			t.Errorf("the picture of %s is %d, want %d", id, response.StatusCode, picture)
+		}
+		for _, path := range []string{"/kits/" + id + "/environment", "/api/kits/" + id} {
 			if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
 				t.Errorf("%s is %d, want 404", path, response.StatusCode)
 			}
@@ -75,10 +82,6 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 			}
 		}
 	}
-	if tiles := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType); strings.Contains(string(tiles), "own-") {
-		t.Errorf("the tiles are %s", tiles)
-	}
-
 	created, err := store.Create("Haskell")
 	if err != nil {
 		t.Fatal(err)

@@ -60,7 +60,7 @@ async function opened({
     answer = vi.fn<AnswerWidget>(),
     confirm = vi.fn<Confirm>(),
     read = vi.fn(async () => course),
-    readKits = vi.fn<ReadKits>(async () => []),
+    readKits = vi.fn<ReadKits>(async () => ({ kits: [] })),
 }: {
     send?: Send;
     answer?: AnswerWidget;
@@ -349,10 +349,30 @@ describe('the cards of the widgets', () => {
 });
 
 describe('«Цель курса»', () => {
+    it('names a kit of the learner’s own by its name, confirmed or not, and by its folder with no name', async () => {
+        const own = { purpose: '', categories: [] };
+        const readKits = vi.fn<ReadKits>(async () => ({
+            kits: [
+                { ...own, id: 'own-haskell', name: 'Haskell', standing: 'unconfirmed' },
+                { ...own, id: 'own-ocaml', name: 'ocaml', standing: 'unreadable' },
+            ],
+        }));
+        await showing(
+            ['own-haskell', 'own-ocaml', 'own-gone'].flatMap((kit, n) =>
+                tool(4 + 2 * n, 2, 'draft_goal', { ...goal('Чистые функции'), kit }),
+            ),
+            { readKits },
+        );
+        const cards = screen.getAllByRole('region', { name: 'Цель курса' });
+        await vi.waitFor(() => expect(cards[0]?.textContent).toContain('НаборHaskell'));
+        expect(cards[1]?.textContent).toContain('Наборocaml');
+        expect(cards[2]?.textContent).toContain('Наборgone');
+    });
+
     it('names its kit by its name, or by its id while the name is not known', async () => {
-        const readKits = vi.fn<ReadKits>(async () => [
-            { id: 'abacus', name: 'Abacus', purpose: 'Устный счёт', categories: [] },
-        ]);
+        const readKits = vi.fn<ReadKits>(async () => ({
+            kits: [{ id: 'abacus', name: 'Abacus', purpose: 'Устный счёт', categories: [] }],
+        }));
         await showing(
             [
                 ...tool(4, 2, 'draft_goal', { ...goal('Устный счёт'), kit: 'abacus' }),
@@ -370,7 +390,7 @@ describe('«Цель курса»', () => {
 
     it('draws the draft, names the course by it, and confirms it', async () => {
         const confirm = vi.fn<Confirm>(async () => entry(91, 'goal.confirmed', {}, 'learner'));
-        const readKits = vi.fn<ReadKits>(async () => []);
+        const readKits = vi.fn<ReadKits>(async () => ({ kits: [] }));
         const s = await showing(
             [
                 entry(3, 'call.message', { call: 2, text: 'Вот как я понял задачу.' }, 'model'),

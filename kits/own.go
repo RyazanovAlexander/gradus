@@ -31,6 +31,12 @@ func (k Kit) Own() bool {
 	return strings.HasPrefix(k.ID, ownPrefix)
 }
 
+// FolderOf is the name of the folder of the kit with the id: that of a kit of the learner's own, whatever
+// the name, and the id itself of a kit of the binary.
+func FolderOf(id string) string {
+	return strings.TrimPrefix(id, ownPrefix)
+}
+
 // ownName is the name of the folder of the kit of the learner's own with the id, and whether it is the
 // id of one.
 func ownName(id string) (string, bool) {
@@ -278,12 +284,15 @@ func notSeen(c rune) bool {
 	return unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
-// hiding is the first of the texts of the kit's card that holds a character that is not seen, and
+// hiding is the first of the texts of the kit's card and of its tile that holds a character that is not seen, and
 // whether there is one. YAML may write it by an escape, "\u202e", so that the file holds none and the
 // card would show another command than the one that runs. The facts of the build may be of several
 // lines.
 func hiding(kit Kit) (string, bool) {
 	texts := []string{kit.Name, kit.Purpose.En, kit.Purpose.Ru}
+	for _, category := range kit.Categories {
+		texts = append(texts, category.Name.En, category.Name.Ru)
+	}
 	for _, command := range kit.Commands.Commands {
 		texts = append(append(texts, command.Run...), command.Flags...)
 	}

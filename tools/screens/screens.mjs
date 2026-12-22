@@ -5,9 +5,9 @@
 //
 // The screens are the start screen, the list of the courses with no course and with courses, the
 // course's chat, the course's page, the lesson with its IDE and in each state of the IDE, and the
-// finish — the chat, the page and the list of the courses at it —, and the kits built into gradus
-// and the page of a kit, its image built and not, and of a kit of the learner's own that waits to be
-// confirmed. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
+// finish — the chat, the page and the list of the courses at it —, and the kits, those built into
+// gradus alone and with the learner's own among them, and the page of a kit, its image built and not, and
+// of a kit of the learner's own that waits to be confirmed. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
 // OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
 // widgets, and the learner's words and answers are given as the mockup has them; once the goal is
 // confirmed, the tutor builds the mockup's route, and the chat opens the course's page; the action
@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { createServer } from '../mockup/serve.mjs';
-import { putOwnKit } from './ownkit.mjs';
+import { putOwnKit, putOwnKits } from './ownkit.mjs';
 import {
     ANSWER,
     ANSWER_TO_SCALE,
@@ -1574,19 +1574,32 @@ const kitsPanel = {
 };
 
 /**
- * The number of the kits a page of the kits draws: the board's, those the mockup's runtime gives it
- * from kits/, DC_KITS; gradus's, those its server gives.
+ * The number of the kits a page of the kits draws with a picture: the board's, those the mockup's runtime
+ * gives it from kits/, DC_KITS, and the `own` it draws by hand; gradus's, those its server gives, but one
+ * that cannot be read.
  */
-const kitsDrawn = (page) =>
-    page.evaluate(async () => {
+const kitsDrawn = (page, own) =>
+    page.evaluate(async (own) => {
         if (!location.pathname.endsWith('.dc.html')) {
-            return (await (await fetch('/api/kits')).json()).length;
+            const { kits } = await (await fetch('/api/kits')).json();
+            return kits.filter(({ standing }) => standing !== 'unreadable').length;
         }
         if (!Array.isArray(globalThis.DC_KITS)) {
             throw new Error('the board has no kits: /kits.js of the mockup could not give them');
         }
-        return globalThis.DC_KITS.length;
-    });
+        return globalThis.DC_KITS.length + own;
+    }, own);
+
+/**
+ * Waits for the page of the kits: a tile for each kit, its picture over what the kit is for, with no name
+ * of its own; the pictures, gradus's from its server and the board's from the runtime, drawn.
+ */
+const kitsReady = async (page, own = 0) => {
+    await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
+    const count = await kitsDrawn(page, own);
+    await page.waitForFunction((n) => document.querySelectorAll('main a img').length === n && n > 0, count);
+    await picturesDrawn(page);
+};
 
 /**
  * The page of the kits, draft/mockup/Kits.dc.html, against gradus's page of the kits built into it,
@@ -1598,14 +1611,7 @@ export const KITS = {
     name: '«Наборы»',
     mockup: 'Kits.dc.html',
     viewport: { width: 1440, height: 900 },
-    ready: async (page) => {
-        await page.getByRole('heading', { level: 1, name: 'Наборы' }).waitFor();
-        const count = await kitsDrawn(page);
-        // A tile for each kit, its picture over what the kit is for, with no name of its own; the
-        // pictures, gradus's from its server and the board's from the runtime, drawn.
-        await page.waitForFunction((n) => document.querySelectorAll('main a img').length === n && n > 0, count);
-        await picturesDrawn(page);
-    },
+    ready: (page) => kitsReady(page),
     prepare: async (_browser, url) => kits(url),
     departures: [],
     states: [
@@ -1629,6 +1635,37 @@ export const KITS = {
         },
         { name: 'the tooltip of «Наборы»', act: hover('Наборы') },
         kitsPanel,
+    ],
+};
+
+/**
+ * The page of the kits with those of the learner's own among them, draft/mockup/KitsOwn.dc.html
+ * (DECISIONS.md, entry 45): the three of ownkit.mjs, one confirmed, one that waits and one gradus cannot
+ * read, which the board draws by hand. No departure.
+ */
+export const KITS_OWN = {
+    name: '«Наборы» with the learner’s own',
+    mockup: 'KitsOwn.dc.html',
+    viewport: { width: 1440, height: 1360 },
+    ready: (page) => kitsReady(page, 2),
+    prepare: async (_browser, url, { courses }) => {
+        await putOwnKits(url, courses);
+        return kits(url);
+    },
+    departures: [],
+    states: [
+        { name: 'all the kits', act: async () => {} },
+        {
+            // Their button of the filter pressed and still under the pointer: the three of them alone.
+            name: 'the learner’s own alone',
+            act: async (page) => {
+                const button = page.getByRole('button', { name: /^Пользовательские/ });
+                await button.click();
+                await page.getByText('Не читается', { exact: true }).waitFor();
+                await page.waitForFunction(() => document.querySelectorAll('main a img').length === 2);
+                await picturesDrawn(page);
+            },
+        },
     ],
 };
 
@@ -1809,6 +1846,7 @@ export const SCREENS = [
     FINISH_PAGE,
     FINISH_LIST,
     KITS,
+    KITS_OWN,
     KIT,
     KIT_NOT_BUILT,
     KIT_OWN,

@@ -77,6 +77,12 @@ export const en = {
         list: 'Kits',
         categories: 'Categories of the kits',
         all: 'All',
+        own: 'Custom',
+        create: 'Create a kit',
+        createRequest: 'Create a new kit and a course on it. I want to learn ',
+        unread: 'gradus cannot read this kit. Its page says why.',
+        folderFault:
+            'gradus could not read {}, the folder of your kits. Until it can, they are not in the list: the IDE of the courses on them does not start, and the tutor runs no commands.',
     },
     kit: {
         back: 'Kits',

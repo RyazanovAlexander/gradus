@@ -1,5 +1,5 @@
 /*
- * The look of the kits and of an open kit: the styles of draft/mockup/Kits.dc.html and
+ * The look of the kits and of an open kit: the styles of draft/mockup/Kits.dc.html, KitsOwn.dc.html and
  * Kit.dc.html, value for value, with the colours of frame.css. The tiles are a list, each a link.
  */
 
@@ -43,6 +43,27 @@
     gap: 8px;
 }
 
+/* The title, and the action that creates a kit to the right of it, as on the list of the courses. */
+.kits-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.kits-new {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 12px;
+    background: var(--text);
+    color: var(--page);
+    font-weight: 500;
+    text-decoration: none;
+}
+
 .kits-title,
 .kit-title {
     margin: 0;
@@ -74,8 +95,9 @@
 }
 
 /*
- * The filter of the kits by their categories: all of them, then a button for each category, each
- * with the number of its kits; the one shown is filled with the colour of the text.
+ * The filter of the kits: all of them, the learner's own, with the mark of their tiles, if there are any,
+ * then a button for each category, each with the number of its kits; the one shown is filled with the
+ * colour of the text. The name of a category of an own kit may be longer than the page is wide.
  */
 .kits-filter {
     min-width: 0;
@@ -101,6 +123,7 @@
     font: inherit;
     font-size: 14px;
     line-height: 20px;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 
@@ -156,6 +179,7 @@
 
 /* The kit's picture, over what it is for, at its own size and in the middle. */
 .kits-tile-art {
+    position: relative;
     height: 150px;
     display: flex;
     align-items: center;
@@ -169,7 +193,81 @@
     max-height: 100%;
 }
 
+/*
+ * That the kit is the learner's, over the corner of its picture, on the page's ground: a category is
+ * outlined, and stands under the picture.
+ */
+.kits-tile-own {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 8px;
+    background: var(--page);
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+}
+
+.kits-tile-own .kit-icon {
+    color: var(--accent-text);
+}
+
+/* In the place of the picture of a kit gradus cannot read: its folder, whose name may be long. */
+.kits-tile-folder {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 18px 18px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.kits-tile-folder .kit-icon {
+    stroke-width: 2;
+    color: var(--quiet);
+}
+
+/* The mark of the learner's own kits in the filter, over the text's colour once pressed. */
+.kits-filter-button:not([aria-pressed="true"]) .kit-icon {
+    color: var(--accent-text);
+}
+
+.kits-tile-folder .kit-word {
+    display: -webkit-box;
+    /* What is cut past the third line cuts no edge of a letter at the side. */
+    padding: 0 2px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    color: var(--text-secondary);
+    text-align: center;
+    unicode-bidi: isolate;
+}
+
+/* What the learner has to do with the kit, under what it is for. */
+.kits-tile-standing {
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent-text);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+}
+
+.kits-tile-unread {
+    color: var(--danger);
+}
+
 .kits-tile-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 16px 18px 18px;
     display: flex;
     flex-direction: column;

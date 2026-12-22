@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { KitTile } from './api';
-import { categoriesOf, categoryAsked, kitsBack, kitsOf, kitsPathOf } from './kitCategories';
+import { categoriesOf, choiceAsked, kitsBack, kitsOf, kitsPathOf, own } from './kitCategories';
 
 const languages = { id: 'languages', name: 'Языки программирования' };
 const mathematics = { id: 'mathematics', name: 'Математика' };
@@ -50,6 +50,14 @@ describe('the kits of a category', () => {
         expect(kitsOf(kits, null)).toEqual(kits);
         expect(kitsOf(kits, 'cooking')).toEqual([]);
     });
+
+    it('are not the learner’s own, whatever they are now, which a category of the same key is not', () => {
+        const mine = kits.map((each, n) => (n < 3 ? each : { ...each, standing: 'unreadable' as const }));
+        const named = [...mine, kit('x', { id: 'own', name: 'Свои' })];
+        expect(kitsOf(named, own).map(({ id }) => id)).toEqual(['sql', 'system-design', 'math']);
+        expect(kitsOf(named, 'own').map(({ id }) => id)).toEqual(['x']);
+        expect(kitsOf(kits, own)).toEqual([]);
+    });
 });
 
 describe('the address of the page of kits', () => {
@@ -57,11 +65,21 @@ describe('the address of the page of kits', () => {
         expect(kitsPathOf(null)).toBe('/kits');
         expect(kitsPathOf('system-design')).toBe('/kits?category=system-design');
         expect(kitsPathOf('a b&c')).toBe('/kits?category=a%20b%26c');
-        expect(categoryAsked('?category=a%20b%26c')).toBe('a b&c');
-        expect(categoryAsked('?category=languages&x=1')).toBe('languages');
-        expect(categoryAsked('')).toBeNull();
-        expect(categoryAsked('?category=')).toBeNull();
-        expect(categoryAsked('?page=2')).toBeNull();
+        expect(choiceAsked('?category=a%20b%26c')).toBe('a b&c');
+        expect(choiceAsked('?category=languages&x=1')).toBe('languages');
+        expect(choiceAsked('')).toBeNull();
+        expect(choiceAsked('?category=')).toBeNull();
+        expect(choiceAsked('?page=2')).toBeNull();
+    });
+
+    it('names the learner’s own kits apart from a category of any key', () => {
+        expect(kitsPathOf(own)).toBe('/kits?own');
+        expect(choiceAsked('?own')).toBe(own);
+        expect(choiceAsked('?own=')).toBe(own);
+        const long = `own&category=x#?%/${'я'.repeat(500)}`;
+        for (const key of ['own', long]) {
+            expect(choiceAsked(new URL(kitsPathOf(key), 'http://x').search)).toBe(key);
+        }
     });
 });
 
@@ -70,6 +88,7 @@ describe('the way back from a kit', () => {
 
     it('returns to the category the page of kits showed, of this origin alone', () => {
         expect(kitsBack(`${origin}/kits?category=databases`, origin)).toBe('/kits?category=databases');
+        expect(kitsBack(`${origin}/kits?own`, origin)).toBe('/kits?own');
         expect(kitsBack(`${origin}/kits`, origin)).toBe('/kits');
         expect(kitsBack(`${origin}/kits?category=`, origin)).toBe('/kits');
     });

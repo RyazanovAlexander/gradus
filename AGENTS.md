@@ -13,7 +13,7 @@ courses — a deletion interrupts the call of the model, removes the
 course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits a course may take at `/api/kits` and their pages at `/kits`, with
+kits, those built into the binary and the learner's own, at `/api/kits` and their pages at `/kits`, with
 the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
 `/api/kits/{id}/confirmation` and takes its confirmation, which builds it,
@@ -169,8 +169,11 @@ the lesson is a link that shows the file in the IDE;
 «Мои курсы», the list of the courses, and with none what a course is,
 each card with a menu «…» whose one item deletes the course after a
 dialog, as the same menu does on the course's page and in its chat; and
-«Наборы», the tiles of the kits built into the binary, filtered by their
-categories, the filter in the page's address, and the page of a
+«Наборы», the tiles of the kits built into the binary and of the learner's own,
+these with their mark and with what they wait for, filtered by their
+categories and by whose they are, the filter in the page's address, with the
+action that opens the start screen on the beginning of a request for a new
+kit, and the page of a
 kit, with whether its image is built and the kit's own description of its
 environment, from its `image/` — Markdown drawn as the tutor's words, or
 HTML in a frame with no script, dressed in the theme and the colours of the
@@ -191,7 +194,8 @@ with the license texts kept for packages that ship none;
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
-the IDE, of the finish, of «Наборы», of the page of a kit, its image
+the IDE, of the finish, of «Наборы», with kits of the learner's own and with none, of
+the page of a kit, its image
 built and not, of that of a kit of the learner's own, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,

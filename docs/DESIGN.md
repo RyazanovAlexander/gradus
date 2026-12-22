@@ -305,15 +305,19 @@ The agent loop is the only place where the model runs.
   learner's own, no image built there. A kit that is not there is not found, 404, as a course that is not
   there. Built as the mockup's boards draw it, the board of the kits taking
   its tiles from `kits/`, the board of a kit's diagram framed for the
-  comparison (entry 26). Built by entry 45: a kit of the learner's own
-  they confirmed stands in the same grid; and the page of one, with its mark,
-  «Пользовательский»: it says why the kit cannot be read, or shows what the
+  comparison (entry 26). Built by entry 45: the kits of the learner's own
+  stand in the same grid, each by the name of its folder, whatever they are
+  now, with the mark «Пользовательский» over the picture and, under what the
+  kit is for, that it waits for a confirmation or cannot be read, the
+  latter with its folder in the place of a picture; the filter has a button for
+  them, `/kits?own`; «Создать набор» opens the start screen with the beginning
+  of a request; and what gradus cannot read, `kits.json` or the folder, is said
+  over the filter. The page of one, with its mark: it says why the kit cannot be read, or shows what the
   learner confirms — what changed, the commands, the hosts, the boundary, every
-  file —, and, once they did, builds its image and follows the build. It asks
-  anew when the learner comes back to it, for the folder is changed outside
-  gradus. Decided, not built yet: the mark on the tile, and one that waits for a
-  confirmation or cannot be read in the grid; the example checked again and the
-  deletion, on the page; «Создать набор», which leads to the start screen.
+  file —, and, once they did, builds its image and follows the build. Both pages
+  ask anew when the learner comes back to them, for the folder is changed outside
+  gradus. Decided, not built yet: the example checked again and the
+  deletion, on the page.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -520,7 +524,8 @@ later calls.
   The model chooses the kit of a course by the field `kit` of `draft_goal`,
   from the list of the kits gradus adds to the prompt before the goal, and
   the learner confirms it with the goal (entries 29 and 41). The server
-  gives the kits' tiles at `/api/kits`, a tile's picture at
+  gives the kits' tiles at `/api/kits`, the learner's own among them (entry
+  45), a tile's picture at
   `/api/kits/{id}/picture` and a kit at `/api/kits/{id}`: its description,
   and the commands and the limit of `teacher.yaml`; the interface shows
   them at `/kits` and `/kits/{id}`, with the state of the kit's image from
@@ -559,8 +564,8 @@ later calls.
   confirmation, `GET /api/kits/{id}/confirmation` and `POST
   /api/kits/{id}/confirm`, which builds the kit; what puts a draft in the
   place of a kit; and the return of the version it replaced, `POST
-  /api/kits/{id}/previous`; and the page of a kit, which has the confirmation
-  and the build; no screen has the return yet, the
+  /api/kits/{id}/previous`; the page of a kit, which has the confirmation
+  and the build; and their tiles in «Наборы»; no screen has the return yet, the
   tutor writes no kit, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
