@@ -6371,6 +6371,10 @@ Built on 2026-12-21: the kit of the hardware's concurrency, `cpu`, the
 first whose lessons measure, on the C++ kit's steps word for word, with
 perf, hwloc and Google Benchmark, widened by `aslr` and `perf` (below,
 "Decided in the task of the kit of the hardware's concurrency").
+Built on 2026-12-22: the networks kit, `networks`, the first that widens
+its boundary by `namespaces` and `tun`, on the Python kit's steps word for
+word, whose lessons make networks of their own in the container by a
+library of the kit (below, "Decided in the task of the networks kit").
 
 **Decision.**
 
@@ -7816,6 +7820,94 @@ perf, hwloc and Google Benchmark, widened by `aslr` and `perf` (below,
   - **The picture** (the owner's): two cores writing to neighbouring
     cells of one line of the cache of four, beside «CPU», in a gold of
     its own, #C08A1E; chosen from five drawn in Claude Artifacts.
+
+  Decided in the task of the networks kit, on 2026-12-22 — by the owner,
+  when the kit was planned, the language, where the captures come from,
+  the category, the name and the picture; the rest by the agent, by
+  measure in a container of the course's flags, widened by `namespaces`
+  and `tun` (entry 44):
+  - **The courses are computer networks**: the models of OSI and TCP/IP,
+    addresses and subnets, routing, ARP, UDP and TCP — the handshake, the
+    window, retransmissions, congestion control —, DNS, HTTP, TLS and
+    sockets. The learner's programs are Python, with the Python kit's
+    toolchain (the owner's); its category is a new one, «Networks»,
+    `networks` (the owner's), its name Networks, its id `networks`. The
+    captures are the lessons' own, made in their networks: the image
+    holds none (the owner's). Rejected: **Go** and **C** as the language
+    of the lessons — Go has no library of packets of scapy's reach, and
+    C's image is the C kit's GCC, `ci: false`; **captures of others**,
+    each of its own licence and host of the build.
+  - **The image is the Python kit's up to Ruff, word for word**, then
+    scapy 2.8.0, GPL-2.0, PyPI's wheel by sha256, and the tools of a
+    network, Debian's from the snapshot of the Linux kit by exact
+    versions: iproute2, iputils, traceroute, mtr, tcpdump, tshark,
+    termshark, nftables, iptables, conntrack, ethtool, dig, dnsmasq,
+    openssl, netcat, socat, iperf3, nmap and BIRD 2. The system's resolver
+    reads `/etc/hosts` alone, by `hosts: files` of `nsswitch.conf`.
+    Rejected: **FRR**, which wants groups of its own and `/var/tmp`, and
+    **nginx**, whose workers take a uid the lab has not: Python's servers
+    and dnsmasq serve a lesson, BIRD routes.
+  - **netlab, a library of the kit in Python**, makes a lesson's network:
+    a lab is `unshare -Urn` holding a user namespace and a network, a host
+    `unshare -n` inside it, a link a veth pair, a switch a host with a
+    bridge; a program runs on a host by `nsenter -U -n
+    --preserve-credentials`, so that the process that makes the lab, a
+    test of pytest, changes no namespace of its own, and every process of
+    the lab stays in its process group, which the limit of time of a
+    command ends; closing, the lab ends every process of its networks, a
+    daemon that left the group among them, so a server of a lesson runs
+    in the foreground — dnsmasq by `--no-daemon`, as a lab gives it no
+    group to change to. Captures by tcpdump `-Z root --immediate-mode`.
+    The model's list reaches a lab through `python`, a script or a test of
+    the lesson, and reads its captures by `tshark -r`, `tcpdump -r` and
+    `capinfos`, `-r` last of their flags so that the capture is a path
+    inside the folder, with long flags or flags of no value, since a flag
+    of theirs whose value is apart is not on a list. Rejected: **a lab
+    left between commands**, re-entered by a pid, which would need
+    `nsenter` on the list, a door to any program; **`os.unshare` in the
+    test's own process**, which a thread of pytest's makes fail.
+  - **Measured on 2026-12-22**, in the dev container — Linux 7.2.15,
+    x86-64, Docker 29.10.1 in Docker, no AppArmor —, the learner's uid
+    in a lab: hosts, veth, routes across a host as a router, ping,
+    arping, tracepath, traceroute, mtr, tcpdump and tshark live and from
+    a file, `tc netem` — a delay of 50 ms in each ping —, nftables of
+    filter and NAT, iptables, conntrack, a TUN by `ip tuntap`, scapy's
+    `sr1`, packet sockets, dnsmasq answering `dig @`, TLS of a
+    certificate authority of the lesson read in clear by tshark from
+    `SSLKEYLOGFILE`, iperf3 at about 60 Gbit/s on a veth, nmap's scans of
+    connect and of SYN, BIRD 2 putting a route in the kernel, IPv6 of a
+    local prefix. Not: the container's `/proc/sys` is read-only in every
+    network, so a sysctl is never written; IPv4 forwards in every host as
+    the machine does, on with Docker, IPv6 forwards nowhere; TCP's
+    congestion control is cubic or, by a socket, reno; `ip netns` mounts;
+    tcpdump as root of a lab drops to its own user, of no uid there, but
+    by `-Z root`; with no `--preserve-credentials` nsenter fails on
+    `setgroups`. `/etc/resolv.conf` is Docker's, read-only, its servers
+    out of any lab: with DNS in `nsswitch.conf`, a host of a route by
+    default waited 5 seconds on a name, Python's `HTTPServer` among them.
+    A lab outlives the `docker exec` that made it, unless its group is
+    ended. The example passes its three tests in 1.4 seconds. The image is
+    2.4 GB on the disk; 79 seconds to build with the base in Docker and
+    no cache, about 55 MB downloaded more than the Python kit's image,
+    whose card says about 500 MB with the base; its build reaches
+    github.com, release-assets.githubusercontent.com,
+    files.pythonhosted.org, open-vsx.org, openvsx.eclipsecontent.org and
+    snapshot.debian.org, as `tools/hostlog` found them. On the model,
+    Claude Code 2.1.331 with `claude-opus-5-5`, a course on TCP from
+    inside: the tutor chose `networks` in the goal, opened a lesson of a
+    lab — two hosts, then a router between two subnets — on netlab, and
+    checked its three tasks by `python -m pytest` and `python stand.py`
+    in the container, `executed`. Not measured: arm64, Ubuntu's AppArmor,
+    Docker Desktop.
+  - **The example skips its tests of a lab where the machine refuses a
+    user namespace**, by `netlab.available()`, its test of the loopback
+    passing everywhere: a machine of Ubuntu whose AppArmor keeps them from
+    a container has the loopback alone (entry 44, "The cost"). On such a
+    runner of CI the kit's job passes with no lab run, which the log of
+    its example says, «1 passed, 2 skipped»; a row of the plan's debt.
+  - **The picture** (the owner's): three hosts joined as a triangle,
+    beside «Networks», in a violet of its own, #9457D6; chosen from five
+    drawn in Claude Artifacts.
 
 - **The loose coupling is proved three ways**:
   - the commit of a new kit changes only its folder and the documents of

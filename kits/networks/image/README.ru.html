@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Среда набора Networks</title>
+<style>
+/*
+ * The environment of the networks kit, the kit's own description of it (DECISIONS.md, entry 41): the
+ * browser over the frames of this machine, Docker and the course's container, the image's layers
+ * in the container, each with the steps of the kit's Dockerfile on it, and what is mounted. gradus
+ * shows it in a frame of its own, with no script, and gives it the theme of the interface, as
+ * data-theme on its root, and the interface's colours as variables: --text, --border and the rest.
+ * The colours of the layers are the kit's own, in each theme.
+ */
+:root {
+    --layer-ide: #262c37;
+    --layer-tools: #1f2b3b;
+    --layer-toolchain: #1a2840;
+    --layer-network: #2c2340;
+    --layer-system: #2a2740;
+    --layer-block: rgba(255, 255, 255, 0.06);
+    --python: #6a9fd8;
+    --network: #b48ae8;
+}
+:root[data-theme="light"] {
+    --layer-ide: #e8ebf0;
+    --layer-tools: #dfe8f3;
+    --layer-toolchain: #d3e1f1;
+    --layer-network: #ebe2f6;
+    --layer-system: #e6e3f3;
+    --layer-block: rgba(255, 255, 255, 0.7);
+    --python: #3776ab;
+    --network: #9457d6;
+}
+html,
+body {
+    margin: 0;
+}
+body {
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 22px;
+}
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.icon,
+.logo {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.icon.accent {
+    stroke: var(--accent-text);
+}
+.icon.network {
+    stroke: var(--network);
+}
+.icon.python {
+    stroke: var(--python);
+}
+.icon.arrow {
+    stroke: var(--outline);
+}
+.logo {
+    stroke: var(--accent-text);
+    stroke-width: 2.5;
+}
+.diagram {
+    display: flex;
+    flex-direction: column;
+}
+.browser {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-bottom: 6px;
+}
+.actor {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    line-height: 20px;
+}
+.frame {
+    min-width: 0;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.machine {
+    border: 1px dashed var(--outline);
+}
+.docker {
+    background: var(--field);
+    border: 1px solid var(--border);
+}
+.container {
+    border: 1.5px solid var(--accent);
+    background: rgba(242, 184, 102, 0.03);
+}
+.frame-head {
+    min-height: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+.frame-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.guard {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+}
+.layers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.layer {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+.layer-ide {
+    background: var(--layer-ide);
+}
+.layer-tools {
+    background: var(--layer-tools);
+}
+.layer-toolchain {
+    background: var(--layer-toolchain);
+}
+.layer-network {
+    background: var(--layer-network);
+}
+.layer-system {
+    background: var(--layer-system);
+}
+.layer-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+}
+.blocks,
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.block {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--layer-block);
+    font-size: 14px;
+    line-height: 20px;
+}
+.dim {
+    color: var(--text-secondary);
+}
+/* A narrow frame puts a layer's blocks under its name: a window of about 640 pixels. */
+@media (max-width: 480px) {
+    .layer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>
+</head>
+<body>
+<div class="diagram">
+<div class="browser"><span class="actor"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 7.5 H17.5"/></svg>Браузер, страница урока</span><svg aria-hidden="true" class="icon arrow" width="12" height="22" viewBox="0 0 12 22"><path d="M6 1 V20 M1.5 15.5 L6 20.5 L10.5 15.5"/></svg></div>
+<div class="frame machine">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="10.5" rx="2"/><path d="M7 17 H13 M10 14 V17"/></svg>Эта машина</span></div>
+<div class="frame docker">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M10 2.5 L17 6.25 V13.75 L10 17.5 L3 13.75 V6.25 Z M3 6.25 L10 10 L17 6.25 M10 10 V17.5"/></svg>Docker</span></div>
+<div class="frame container">
+<div class="frame-head"><span class="frame-name"><svg aria-hidden="true" class="icon accent" width="18" height="18" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="4" rx="1.2"/><rect x="3" y="8" width="14" height="4" rx="1.2"/><rect x="3" y="13" width="14" height="4" rx="1.2"/></svg>Контейнер курса</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M3 10 H17 M10 3 C7.5 6 7.5 14 10 17 M10 3 C12.5 6 12.5 14 10 17 M4 4 L16 16"/></svg>без сети наружу</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9 V6.5 A3 3 0 0 1 13 6.5 V9"/></svg>только чтение</span><span class="guard"><svg aria-hidden="true" class="icon accent" width="16" height="16" viewBox="0 0 20 20"><path d="M10 2.5 L16 5 V9.5 C16 13.5 13.5 16 10 17.5 C6.5 16 4 13.5 4 9.5 V5 Z"/></svg>без прав root</span></div>
+<ul aria-label="Слои образа" class="layers">
+<li class="layer layer-ide"><span class="layer-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M8 8 L6 10 L8 12 M12 8 L14 10 L12 12"/></svg>IDE</span><ul class="blocks"><li class="block">code-server 4.149.1</li><li class="block">Настройки code-server</li></ul></li>
+<li class="layer layer-tools"><span class="layer-name"><svg aria-hidden="true" class="icon python" width="18" height="18" viewBox="0 0 20 20"><path d="M7.5 2.5 V6 M12.5 2.5 V6 M5 6 H15 V9 A5 5 0 0 1 5 9 Z M10 14 V17.5"/></svg>Инструменты</span><ul class="blocks"><li class="block">Расширение basedpyright 1.40.2</li><li class="block">Расширения Python 2026.14.0 и debugpy 2026.6.0</li><li class="block">Расширение Ruff 2026.100.0</li></ul></li>
+<li class="layer layer-network"><span class="layer-name"><svg aria-hidden="true" class="icon network" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="4" r="2"/><circle cx="4" cy="15.5" r="2"/><circle cx="16" cy="15.5" r="2"/><path d="M9 5.8 L5 13.7 M11 5.8 L15 13.7 M6 15.5 H14"/></svg>Сеть</span><ul class="blocks"><li class="block">Сетевые инструменты Debian 13</li><li class="block">scapy 2.8.0</li><li class="block">Библиотека netlab</li></ul></li>
+<li class="layer layer-toolchain"><span class="layer-name"><svg aria-hidden="true" class="icon python" width="18" height="18" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M6 8 L8.5 10 L6 12 M10.5 12.5 H14"/></svg>Python</span><ul class="blocks"><li class="block">Python 3.15.3 с pip</li><li class="block">pytest 9.2.0 и basedpyright 1.40.2</li></ul></li>
+<li class="layer layer-system"><span class="layer-name"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="5.5" rx="1.5"/><rect x="3" y="11" width="14" height="5.5" rx="1.5"/><path d="M6 6.25 H6.01 M6 13.75 H6.01"/></svg>Система</span><ul class="blocks"><li class="block">Без Copilot, sudo и fixuid</li><li class="block">Пользователь ученика</li></ul></li>
+</ul>
+<div class="foot"><span class="block dim"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M2.5 5.5 H8 L9.5 7 H17.5 V15.5 H2.5 Z"/></svg>/workspace ← workspace/ курса</span><span class="block dim"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><ellipse cx="10" cy="5" rx="6" ry="2.2"/><path d="M4 5 V15 C4 16.2 6.7 17.2 10 17.2 C13.3 17.2 16 16.2 16 15 V5 M4 10 C4 11.2 6.7 12.2 10 12.2 C13.3 12.2 16 11.2 16 10"/></svg>/cache ← кэш инструментов</span></div>
+</div>
+</div>
+<div class="foot"><span class="block"><svg aria-hidden="true" class="logo" width="18" height="18" viewBox="0 0 24 24"><path d="M3 20 H9 V14 H15 V8 H21"/></svg>gradus</span><span class="block"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 20 20"><path d="M2.5 5.5 H8 L9.5 7 H17.5 V15.5 H2.5 Z"/></svg>workspace/ курса</span></div>
+</div>
+</div>
+</body>
+</html>
