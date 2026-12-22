@@ -158,6 +158,7 @@ jobs:
         with:
           name: screens
           path: .screens/
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
 
