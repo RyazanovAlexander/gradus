@@ -275,7 +275,7 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 // withKit is gradus's handler whose tutor has the one kit, kit, with the settings set.
 func withKit(t *testing.T, kit kits.Kit, set *fakeSettings) http.Handler {
 	t.Helper()
-	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, []kits.Kit{kit})
+	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, kits.NewRegistry([]kits.Kit{kit}, ""))
 	return Handler(tu, testEnv(), testIDE(), set)
 }
 

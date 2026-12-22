@@ -81,7 +81,13 @@ one. A test with Docker builds the image of a kit, starts its container
 and passes its example there: on a change of gradus's code, of the kit of
 the tests and of the one its tests run in; on a change of a kit's folder,
 of that kit, on a runner of CI of its own; a kit whose `kit.yaml` says
-`ci: false` is checked by `just check` alone.
+`ci: false` is checked by `just check` alone. The registry of `kits`
+gives the kits as they are when asked, a snapshot nothing changes: those
+of the binary, which a course may take, and beside them the learner's own
+(entry 45), folders of the same contract in `kits/` of the folder of
+courses, their ids begun with `own-`, each read anew within its bounds,
+no link followed, with the hash of its files or the reason it cannot be
+read; none of them is yet shown, offered to the tutor, built or run.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the

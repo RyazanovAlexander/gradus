@@ -86,8 +86,8 @@ type Tutor struct {
 	store    *course.Store
 	provider provider.Provider
 	system   string
-	// kits are the kits a course may take, those of the binary (DECISIONS.md, entry 41).
-	kits []kits.Kit
+	// kits is the registry of the kits a course may take (DECISIONS.md, entries 41 and 45).
+	kits *kits.Registry
 	now  func() time.Time
 	logf func(format string, args ...any)
 	// execution is how run reaches the course's container: in gradus itself, and through gradus's
@@ -120,29 +120,29 @@ type room struct {
 }
 
 // New is the tutor of the courses of the store, calling the model through the provider; a course
-// takes one of the kits, all, those of the binary, as its goal names it. Its calls run in ctx, and
-// end once it is done.
-func New(ctx context.Context, store *course.Store, p provider.Provider, all []kits.Kit) *Tutor {
+// takes one of the kits of the registry, as its goal names it. Its calls run in ctx, and end once it
+// is done.
+func New(ctx context.Context, store *course.Store, p provider.Provider, registry *kits.Registry) *Tutor {
 	return &Tutor{
 		ctx:      ctx,
 		store:    store,
 		provider: p,
 		system:   teacher.Prompt,
-		kits:     all,
+		kits:     registry,
 		now:      time.Now,
 		logf:     log.Printf,
 		rooms:    map[string]*room{},
 	}
 }
 
-// Kits are the kits a course may take, those of the binary, in the order of their ids.
+// Kits are the kits a course may take now, in the order of their ids.
 func (t *Tutor) Kits() []kits.Kit {
-	return t.kits
+	return t.kits.Now().Kits
 }
 
 // Kit is the kit of the course with the id, the one its goal confirmed last names (DECISIONS.md,
 // entry 41), and whether it has one: none before its goal is confirmed, nor while that goal names
-// no kit, or one of no kit of the binary.
+// no kit, or one that no course may take.
 func (t *Tutor) Kit(id string) (kits.Kit, bool, error) {
 	entries, err := t.store.Entries(id)
 	if err != nil {
@@ -156,7 +156,7 @@ func (t *Tutor) Kit(id string) (kits.Kit, bool, error) {
 	if !ok {
 		return kits.Kit{}, false, nil
 	}
-	kit, ok := kits.Find(t.kits, name)
+	kit, ok := kits.Find(t.Kits(), name)
 	return kit, ok, nil
 }
 
@@ -545,7 +545,9 @@ func (c *running) do() error {
 		return err
 	}
 	folder := t.store.Folder(c.id)
-	req, err := request(folder, t.execution, t.kits, entries, t.system, t.now())
+	// The kits are those of one moment for the whole of the call: what it is told and what its tools
+	// take are of the same.
+	req, err := request(folder, t.execution, t.Kits(), entries, t.system, t.now())
 	if err != nil {
 		return err
 	}

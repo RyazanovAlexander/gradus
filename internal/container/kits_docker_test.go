@@ -39,7 +39,7 @@ func TestEveryKitRunsItsExample(t *testing.T) {
 	}
 	t.Logf("the kits checked: %v", kits.IDs(all))
 	ctx, cancel := context.WithCancel(context.Background())
-	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, all)
+	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images})
 	t.Cleanup(func() {
 		cancel()
@@ -52,7 +52,7 @@ func TestEveryKitRunsItsExample(t *testing.T) {
 	for _, kit := range all {
 		t.Run(kit.ID, func(t *testing.T) {
 			kittest.SkipOffCI(t, kit)
-			build(t, ctx, images.Of(kit.ID))
+			build(t, ctx, images.Of(kit))
 			id := "example-" + kit.ID
 			name := container.Name(uid, id)
 			t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })

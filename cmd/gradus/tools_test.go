@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // newCourse is a course with a draft of the goal, confirmed if asked, and the start of a call after
@@ -228,6 +230,31 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	}
 	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":""}`); !failed || !strings.Contains(text, "no lesson is open") {
 		t.Errorf("write_file after the verdict gave %q, %v", text, failed)
+	}
+	s.end()
+}
+
+// TestTheSubcommandOffersNoKitOfTheLearnersOwn: gradus mcp finds the learner's own kits beside the
+// course's folder, starts whatever their state, and offers none of them in the draft of the goal.
+func TestTheSubcommandOffersNoKitOfTheLearnersOwn(t *testing.T) {
+	folder, call := newCourse(t, false)
+	own := kits.OwnFolder(filepath.Dir(folder))
+	kittest.PutOwn(t, own, "haskell")
+	kittest.PutOwn(t, own, "broken")
+	if err := os.Remove(filepath.Join(own, "broken", "kit.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s := serve(t, serverArgs(folder, call))
+	goal := func(kit string) string {
+		return `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"` + kit + `"}`
+	}
+	for _, kit := range []string{"own-haskell", "haskell", "own-broken"} {
+		if text, failed := s.call(widget.Goal, goal(kit)); !failed {
+			t.Errorf("a goal of the kit %s gave %q", kit, text)
+		}
+	}
+	if text, failed := s.call(widget.Goal, goal(kittest.ID)); failed {
+		t.Errorf("a goal of a kit a course may take gave %q", text)
 	}
 	s.end()
 }

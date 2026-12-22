@@ -3,81 +3,128 @@ package image
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// Builders are the builders of the images of the kits, one for each (DECISIONS.md, entry 41): the
-// lesson's page asks for the image of its course's kit, the page of a kit for its own.
+// Builders are the builders of the images of the kits, one for each version of a kit (DECISIONS.md,
+// entries 41 and 45): the lesson's page asks for the image of its course's kit, the page of a kit for
+// its own. A builder is made when the image of its kit is first asked for, and holds the kit it was
+// made of: a kit of the learner's own changed on the disk meanwhile is another version, of another
+// builder.
 type Builders struct {
-	byKit map[string]*Builder
+	ctx context.Context
+	cfg Config
+
+	mu    sync.Mutex
+	byKit map[string]*kitBuilders
 }
 
-// NewBuilders are the builders of the images of the kits ks for the uid and gid of cfg, whose kit
-// each takes from ks, and whose builds end when ctx does.
-func NewBuilders(ctx context.Context, cfg Config, ks []kits.Kit) *Builders {
-	bs := &Builders{byKit: map[string]*Builder{}}
-	for _, kit := range ks {
-		each := cfg
-		each.Kit = kit
-		bs.byKit[kit.ID] = NewBuilder(ctx, each)
+// kitBuilders are the builders of the versions of one kit, by the hash of what the image is built from.
+type kitBuilders struct {
+	shared    *shared
+	byVersion map[string]*versionBuilder
+}
+
+// versionBuilder is the builder of a version, and how many requests to build are in it now.
+type versionBuilder struct {
+	*Builder
+	requests int
+}
+
+// NewBuilders are the builders of the images of the kits for the uid and gid of cfg, whose kit is that
+// of each request, and whose builds end when ctx does.
+func NewBuilders(ctx context.Context, cfg Config) *Builders {
+	return &Builders{ctx: ctx, cfg: cfg, byKit: map[string]*kitBuilders{}}
+}
+
+// Of is the builder of the image of the kit as it is given, which is then the kit's current version:
+// whoever asks has the kit as it is now, one put back to an earlier version too.
+func (bs *Builders) Of(kit kits.Kit) *Builder {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	return bs.of(kit).Builder
+}
+
+// of is Of; mu is held. A new version's builder takes the place of those of the earlier ones, but one
+// that builds or is asked to.
+func (bs *Builders) of(kit kits.Kit) *versionBuilder {
+	each := bs.each(kit.ID)
+	version := Hash(kit)
+	if b, found := each.byVersion[version]; found {
+		each.shared.ask(b.Builder)
+		return b
 	}
-	return bs
+	for earlier, b := range each.byVersion {
+		if b.requests == 0 && !b.busy() {
+			delete(each.byVersion, earlier)
+		}
+	}
+	cfg := bs.cfg
+	cfg.Kit = kit
+	b := &versionBuilder{Builder: newVersionBuilder(bs.ctx, cfg, each.shared)}
+	each.byVersion[version] = b
+	each.shared.ask(b.Builder)
+	return b
 }
 
-// Of is the builder of the image of the kit with the id, nil if there is no such kit.
-func (bs *Builders) Of(kit string) *Builder {
-	return bs.byKit[kit]
-}
-
-// noKit is the state of the image of a kit there is none of.
-func noKit(kit string) State {
-	return State{State: Failed, Error: "gradus has no kit " + kit}
+// each are the builders of the kit with the id; mu is held.
+func (bs *Builders) each(kit string) *kitBuilders {
+	each, found := bs.byKit[kit]
+	if !found {
+		each = &kitBuilders{shared: newShared(), byVersion: map[string]*versionBuilder{}}
+		bs.byKit[kit] = each
+	}
+	return each
 }
 
 // State is the state of the image of the kit, as its builder says it.
-func (bs *Builders) State(ctx context.Context, kit string) State {
-	b := bs.Of(kit)
-	if b == nil {
-		return noKit(kit)
-	}
-	return b.State(ctx)
+func (bs *Builders) State(ctx context.Context, kit kits.Kit) State {
+	return bs.Of(kit).State(ctx)
 }
 
 // Build starts the build of the image of the kit, as its builder does.
-func (bs *Builders) Build(ctx context.Context, kit string) State {
-	b := bs.Of(kit)
-	if b == nil {
-		return noKit(kit)
-	}
+func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
+	bs.mu.Lock()
+	b := bs.of(kit)
+	b.requests++
+	bs.mu.Unlock()
+	defer func() {
+		bs.mu.Lock()
+		b.requests--
+		bs.mu.Unlock()
+	}()
 	return b.Build(ctx)
 }
 
-// Image is the name and tag of the image of the kit, empty if there is none.
-func (bs *Builders) Image(kit string) string {
-	b := bs.Of(kit)
-	if b == nil {
-		return ""
-	}
-	return b.Image()
+// Image is the name and tag of the image of the kit, empty if there is none on this system.
+func (bs *Builders) Image(kit kits.Kit) string {
+	return bs.Of(kit).Image()
 }
 
-// Watch gives a channel that has a value whenever the state of the build of the kit's image
-// changes, at most one waiting, and a function that stops it: a page of a course, or of a kit, is
-// told of its own kit's build alone, not woken by another's (DECISIONS.md, entry 41). A kit there is
-// none of never changes.
+// Watch gives a channel that has a value whenever the state of a build of the image of the kit with
+// the id changes, whatever its version, at most one waiting, and a function that stops it: a page of
+// a course, or of a kit, is told of its own kit's builds alone, not woken by another's (DECISIONS.md,
+// entry 41).
 func (bs *Builders) Watch(kit string) (<-chan struct{}, func()) {
-	b := bs.Of(kit)
-	if b == nil {
-		return make(chan struct{}), func() {}
-	}
-	return b.Watch()
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	return bs.each(kit).shared.watch()
 }
 
 // Wait waits for the builds under way, which end when gradus stops, until ctx ends.
 func (bs *Builders) Wait(ctx context.Context) error {
+	bs.mu.Lock()
+	var all []*Builder
+	for _, each := range bs.byKit {
+		for _, b := range each.byVersion {
+			all = append(all, b.Builder)
+		}
+	}
+	bs.mu.Unlock()
 	var errs []error
-	for _, b := range bs.byKit {
+	for _, b := range all {
 		errs = append(errs, b.Wait(ctx))
 	}
 	return errors.Join(errs...)

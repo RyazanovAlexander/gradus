@@ -91,28 +91,28 @@ type kitCommand struct {
 // description of a kit's environment in HTML, at /kits/{id}/environment, 404 for a kit that is not
 // there or has none; and the pages of the interface that show them, the page of the kits at /kits
 // and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course. The kits
-// are the tutor's, those a course may take (DECISIONS.md, entry 41).
-func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string) {
+// are the tutor's, those a course may take (DECISIONS.md, entry 41), all, as they are at each request.
+func routeKits(mux *http.ServeMux, page page, all func() []kits.Kit, lang func() string) {
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
 	})
 	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, found := kits.Find(all, r.PathValue("id")); !found {
+		if _, found := kits.Find(all(), r.PathValue("id")); !found {
 			http.NotFound(w, r)
 			return
 		}
 		page(w, r)
 	})
 	mux.HandleFunc("GET /api/kits", func(w http.ResponseWriter, _ *http.Request) {
-		tiles := make([]kitTile, 0, len(all))
-		for _, kit := range all {
+		tiles := []kitTile{}
+		for _, kit := range all() {
 			tiles = append(tiles, tileOf(kit, lang()))
 		}
 		writeJSON(w, http.StatusOK, tiles)
 	})
 	mux.HandleFunc("GET /api/kits/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kits.Find(all, id)
+		kit, found := kits.Find(all(), id)
 		if !found {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
@@ -121,7 +121,7 @@ func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string
 	})
 	mux.HandleFunc("GET /api/kits/{id}/picture", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		kit, found := kits.Find(all, id)
+		kit, found := kits.Find(all(), id)
 		if !found {
 			writeError(w, http.StatusNotFound, "there is no kit "+id)
 			return
@@ -130,7 +130,7 @@ func routeKits(mux *http.ServeMux, page page, all []kits.Kit, lang func() string
 		_, _ = w.Write(kit.Picture)
 	})
 	mux.HandleFunc("GET /kits/{id}/environment", func(w http.ResponseWriter, r *http.Request) {
-		kit, found := kits.Find(all, r.PathValue("id"))
+		kit, found := kits.Find(all(), r.PathValue("id"))
 		if !found || kit.Environment.Form != kits.HTML {
 			http.NotFound(w, r)
 			return

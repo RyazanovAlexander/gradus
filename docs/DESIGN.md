@@ -542,10 +542,13 @@ later calls.
   earlier versions for the uid, of those of no kit and of the volume of the
   cache of one uid, by their tags, an image a container was made of kept,
   said in gradus's log.
-- **The learner's own kits** (entry 45; decided, not built yet) lie outside
-  the binary, `kits/<id>/` of the folder of courses, of the same contract,
-  each known inside gradus as `own-<id>`. gradus builds, runs and tells the
-  model nothing of one until the learner confirms its very files, by the
+- **The learner's own kits** (entry 45; **built today**: the registry, which
+  reads them each time the kits are asked for, by the bounds of entry 45,
+  and holds each with its hash or the reason it cannot be read; nothing
+  shows, builds, runs or offers one yet) lie outside the binary,
+  `kits/<id>/` of the folder of courses, of the same contract, each known
+  inside gradus as `own-<id>`. gradus builds, runs and tells the model
+  nothing of one until the learner confirms its very files, by the
   hash of the whole folder, kept in `kits.json` beside `settings.json`; a
   file changed asks for the confirmation again, and until then a course of
   the kit has its chat, with no `run` and no container. A kit the tutor

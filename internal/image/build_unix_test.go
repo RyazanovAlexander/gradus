@@ -51,7 +51,7 @@ image)
         cat "$dir/images" 2>/dev/null || true ;;
     rm)
         echo "$*" >> "$dir/calls"
-        if [ -f "$dir/rm-waits" ]; then touch "$dir/removing"; while :; do sleep 0.02; done; fi
+        if [ -f "$dir/rm-waits" ]; then touch "$dir/removing"; while [ ! -f "$dir/rm-goes" ]; do sleep 0.02; done; fi
         refused=$(awk -F '\t' -v ref="$3" '$1 == ref { print $2 }' "$dir/rm-refuses" 2>/dev/null)
         if [ -n "$refused" ]; then printf '%%b\n' "$refused" >&2; exit 1; fi ;;
     *)
@@ -408,14 +408,11 @@ func TestAStepWithNoMarkIsNamedByItsInstruction(t *testing.T) {
 	}
 }
 
-// The builders of the kits: each kit's image by its own builder, a kit there is none of failed, and
-// a watch told of a change of any kit's build.
-func TestTheKitsHaveABuilderEach(t *testing.T) {
-	f := newFakeDocker(t)
-	other := fixture
-	other.ID = "counters"
+// builders are the builders of the kits through the fake, their builds waited for at the test's end.
+func builders(t *testing.T, f *fakeDocker) (context.Context, *Builders) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	bs := NewBuilders(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000}, []kits.Kit{fixture, other})
+	bs := NewBuilders(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000})
 	t.Cleanup(func() {
 		cancel()
 		waiting, stop := context.WithTimeout(context.Background(), 15*time.Second)
@@ -424,17 +421,33 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if bs.Of("beads").Kit() != "beads" || bs.Of("counters").Kit() != "counters" || bs.Of("none") != nil {
+	return ctx, bs
+}
+
+// changedImage is the kit with another file in its image, and so another version.
+func changedImage(kit kits.Kit, content string) kits.Kit {
+	kit.Image.Files = append(slices.Clone(kit.Image.Files), kits.File{Path: "z", Content: []byte(content)})
+	return kit
+}
+
+// The builders of the kits: each kit's image by its own builder, no kit failed, and a watch told of a
+// change of its own kit's build alone.
+func TestTheKitsHaveABuilderEach(t *testing.T) {
+	f := newFakeDocker(t)
+	other := fixture
+	other.ID = "counters"
+	ctx, bs := builders(t, f)
+	if beads, counters := bs.Of(fixture), bs.Of(other); beads.Kit() != "beads" || counters.Kit() != "counters" || bs.Of(other) != counters {
 		t.Fatal("the builders are not one for each kit")
 	}
-	if !strings.Contains(bs.Image("counters"), "-counters-") || bs.Image("beads") == bs.Image("counters") || bs.Image("none") != "" {
-		t.Errorf("the images are %q and %q", bs.Image("beads"), bs.Image("counters"))
+	if !strings.Contains(bs.Image(other), "-counters-") || bs.Image(fixture) == bs.Image(other) || bs.Image(kits.Kit{}) != "" {
+		t.Errorf("the images are %q and %q", bs.Image(fixture), bs.Image(other))
 	}
-	if got := bs.State(ctx, "beads"); got.State != NotBuilt || got.Image != bs.Image("beads") {
+	if got := bs.State(ctx, fixture); got.State != NotBuilt || got.Image != bs.Image(fixture) {
 		t.Errorf("the state of beads is %+v", got)
 	}
-	for _, got := range []State{bs.State(ctx, "none"), bs.Build(ctx, "none")} {
-		if got.State != Failed || got.Error != "gradus has no kit none" {
+	for _, got := range []State{bs.State(ctx, kits.Kit{}), bs.Build(ctx, kits.Kit{})} {
+		if got.State != Failed || got.Error != "the image is of no kit" {
 			t.Errorf("the state of no kit is %+v", got)
 		}
 	}
@@ -443,7 +456,7 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 	none, stopNone := bs.Watch("none")
 	stopNone()
 	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
-	if got := bs.Build(ctx, "counters"); got.State != Building {
+	if got := bs.Build(ctx, other); got.State != Building {
 		t.Errorf("the build of counters began as %+v", got)
 	}
 	select {
@@ -462,7 +475,60 @@ func TestTheKitsHaveABuilderEach(t *testing.T) {
 	}
 	stopBeads()
 	f.write("go", "")
-	until(t, bs.Of("counters"), is(Built))
+	until(t, bs.Of(other), is(Built))
+}
+
+// A version of a kit is built by a builder of its own, from the bytes it was made of: a build goes on
+// while another version is asked for and built, those who watch the kit are told of both, and the
+// builder of an earlier version is forgotten once it does not build.
+func TestAVersionOfAKitHasABuilderOfItsOwn(t *testing.T) {
+	f := newFakeDocker(t)
+	ctx, bs := builders(t, f)
+	first, second := changedImage(fixture, "1"), changedImage(fixture, "2")
+	if bs.Image(first) == bs.Image(second) {
+		t.Fatalf("both versions have the image %s", bs.Image(first))
+	}
+	changed, stop := bs.Watch("beads")
+	defer stop()
+	f.write("build.sh", gated("#4 [1/9] FROM base", "", 0))
+	building := bs.Of(first)
+	if got := bs.Build(ctx, first); got.State != Building || got.Image != bs.Image(first) {
+		t.Fatalf("the build of the first version began as %+v", got)
+	}
+	if got := bs.State(ctx, second); got.State != NotBuilt || got.Image != bs.Image(second) {
+		t.Errorf("while the first version builds, the second is %+v", got)
+	}
+	if got := bs.State(ctx, first); got.State != Building || bs.Of(first) != building {
+		t.Errorf("the build of the first version was lost to the second: %+v", got)
+	}
+	drain(changed)
+	if got := bs.Build(ctx, second); got.State != Building || got.Image != bs.Image(second) {
+		t.Errorf("the build of the second version began as %+v", got)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Error("the build of the second version was not told to the watcher of the kit")
+	}
+	f.write("go", "")
+	until(t, building, is(Built))
+	if err := bs.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	bs.State(ctx, changedImage(fixture, "3"))
+	if n := len(bs.byKit["beads"].byVersion); n != 1 {
+		t.Errorf("%d builders of the kit are kept, want that of the version asked for last", n)
+	}
+}
+
+func drain(changed <-chan struct{}) {
+	for {
+		select {
+		case <-changed:
+		case <-time.After(200 * time.Millisecond):
+			return
+		}
+	}
 }
 
 func TestTheBuildEndsWithGradus(t *testing.T) {
@@ -539,7 +605,7 @@ func TestAWatchStops(t *testing.T) {
 	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000, Kit: fixture})
 	changed, stop := b.Watch()
 	stop()
-	b.notify()
+	b.shared.notify()
 	select {
 	case <-changed:
 		t.Error("a watch stopped was told of a change")

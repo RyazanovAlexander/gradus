@@ -48,7 +48,7 @@ func TestAKitWidensItsBoundary(t *testing.T) {
 	perf.Container.Widen = []kits.Widening{kits.Perf}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, []kits.Kit{kit})
+	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images})
 	t.Cleanup(func() {
 		cancel()
@@ -58,7 +58,7 @@ func TestAKitWidensItsBoundary(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	build(t, ctx, images.Of(kit.ID))
+	build(t, ctx, images.Of(kit))
 
 	// start starts the container of the course of the id, of the kit, on the folder work, and waits
 	// for it to run.

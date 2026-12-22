@@ -3,9 +3,11 @@ package kits
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -23,7 +25,7 @@ type Image struct {
 	Marks []string
 }
 
-// File is a file of the context of a kit's image.
+// File is a file of a kit's folder, or of the context of its image, by its path there, with slashes.
 type File struct {
 	Path    string
 	Content []byte
@@ -32,11 +34,10 @@ type File struct {
 // dockerfile is the file of the image's build, at the top of the folder of the image.
 const dockerfile = "Dockerfile"
 
-// readImage reads the image of a kit from the folder of its image, dir: every file of it, in
-// every folder of it, but the files of the description of the environment, at its top. A folder of
-// the image with no Dockerfile at its top, a file that is not a plain file, or a Dockerfile whose
-// marks fail readMarks fails it.
-func readImage(fsys fs.FS, dir string) (Image, error) {
+// readImage reads the image of a kit from the files of the folder of its image: every one but those
+// of the description of the environment, at its top. An image with no Dockerfile at its top, or a
+// Dockerfile whose marks fail readMarks, fails it.
+func readImage(files []File) (Image, error) {
 	described := map[string]bool{}
 	for _, form := range forms {
 		for _, name := range form.files {
@@ -44,36 +45,39 @@ func readImage(fsys fs.FS, dir string) (Image, error) {
 		}
 	}
 	var image Image
-	err := fs.WalkDir(fsys, dir, func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
+	for _, file := range files {
+		if !described[file.Path] {
+			image.Files = append(image.Files, file)
 		}
-		relative := strings.TrimPrefix(name, dir+"/")
-		if described[relative] {
-			return nil
-		}
-		if !entry.Type().IsRegular() {
-			return fmt.Errorf("%s is not a file", relative)
-		}
-		content, err := fs.ReadFile(fsys, name)
-		if err != nil {
-			return err
-		}
-		image.Files = append(image.Files, File{Path: relative, Content: content})
-		return nil
-	})
-	if err != nil {
-		return Image{}, err
 	}
-	slices.SortFunc(image.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(image.Files, byPath)
 	at := slices.IndexFunc(image.Files, func(f File) bool { return f.Path == dockerfile })
 	if at < 0 {
 		return Image{}, errors.New("there is no " + dockerfile)
 	}
+	var err error
 	if image.Marks, err = readMarks(image.Files[at].Content); err != nil {
 		return Image{}, fmt.Errorf("%s: %w", dockerfile, err)
 	}
 	return image, nil
+}
+
+// byPath is the order of files by their paths.
+func byPath(a, b File) int {
+	return strings.Compare(a.Path, b.Path)
+}
+
+// Hash is the sha256 of the files, in hex, each by its path, its length and its contents, in the
+// order given, which is that of their paths: a file changed, added or taken away is another hash.
+func Hash(files []File) string {
+	sum := sha256.New()
+	for _, file := range files {
+		sum.Write([]byte(file.Path))
+		sum.Write([]byte{0})
+		sum.Write(binary.BigEndian.AppendUint64(nil, uint64(len(file.Content))))
+		sum.Write(file.Content)
+	}
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 // Dockerfile is the content of the image's Dockerfile.

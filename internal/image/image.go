@@ -9,9 +9,6 @@ package image
 import (
 	"archive/tar"
 	"bytes"
-	"crypto/sha256"
-	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -45,14 +42,7 @@ const hashLength = 12
 // is another hash. The description of the kit's environment is no file of the context, and a word
 // changed in it changes no hash (entry 41).
 func Hash(kit kits.Kit) string {
-	sum := sha256.New()
-	for _, file := range kit.Image.Files {
-		sum.Write([]byte(file.Path))
-		sum.Write([]byte{0})
-		sum.Write(binary.BigEndian.AppendUint64(nil, uint64(len(file.Content))))
-		sum.Write(file.Content)
-	}
-	return hex.EncodeToString(sum.Sum(nil))
+	return kits.Hash(kit.Image.Files)
 }
 
 // Tag is the image of the kit built from the files of hash for the uid and gid:

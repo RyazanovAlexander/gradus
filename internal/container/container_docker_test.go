@@ -47,8 +47,8 @@ var cli = docker.CLI{}
 // the kit the tests run in (goKit) built, from BuildKit's cache if it has it.
 func builtImage(t *testing.T, ctx context.Context, uid, gid int) *image.Builders {
 	t.Helper()
-	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid}, kits.Builtin)
-	build(t, ctx, all.Of(goKit(t).ID))
+	all := image.NewBuilders(ctx, image.Config{Docker: cli, UID: uid, GID: gid})
+	build(t, ctx, all.Of(goKit(t)))
 	return all
 }
 
@@ -132,7 +132,7 @@ func startGradus(t *testing.T, images *image.Builders, uid, gid int, grace time.
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
 	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	tu := tutor.New(ctx, store, &fake.Provider{}, kits.Builtin)
+	tu := tutor.New(ctx, store, &fake.Provider{}, kits.NewRegistry(kits.Builtin, ""))
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -251,7 +251,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Setenv(name, "dummy-of-the-test")
 	}
 	images := builtImage(t, context.Background(), uid, gid)
-	dockerOut(t, "image", "inspect", images.Image(goKit(t).ID))
+	dockerOut(t, "image", "inspect", images.Image(goKit(t)))
 
 	// Containers a gradus before left: of this uid and a gradus that has ended, removed when gradus
 	// starts; of this uid and a gradus that runs — a process of the test's own —, or of another uid,
@@ -273,7 +273,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	for name, labels := range map[string][2]int{ours: {uid, ended.Process.Pid}, live: {uid, livingGradus.Process.Pid}, theirs: {uid + 1, ended.Process.Pid}} {
 		dockerOut(t, "create", "--name", name, "--label", container.Label,
 			"--label", container.UIDLabel+"="+strconv.Itoa(labels[0]), "--label", container.PIDLabel+"="+strconv.Itoa(labels[1]),
-			"--network", "none", "--entrypoint", "true", images.Image(goKit(t).ID))
+			"--network", "none", "--entrypoint", "true", images.Image(goKit(t)))
 		t.Cleanup(func() { _, _ = cli.Run(context.Background(), "rm", "--force", name) })
 	}
 

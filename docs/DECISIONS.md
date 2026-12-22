@@ -9197,7 +9197,10 @@ changed, the triggers, the tools, the example, the card and the bounds.
 What the agent settled is marked so. It decides what entry 41 deferred,
 and amends entries 7, 8, 27, 29, 30, 35, 36, 37 and 41. The owner read it,
 with the earlier version of a kit kept until the new one is built, and
-accepted it the same day. Nothing of it is built yet.
+accepted it the same day. Built on 2026-12-22: the registry of the kits of
+the binary and the learner's own, package `kits`, whose own kits nothing
+takes yet — no goal names one, no page shows one, and none is built or run
+(below, "Settled in the task of the registry").
 
 **Decision.**
 
@@ -9500,6 +9503,45 @@ accepted it the same day. Nothing of it is built yet.
 - **A course's code in the browser**: until the task of the origin decides,
   what a kit's interface may load from the internet in the learner's
   browser is not bounded, though its container has no network.
+
+**Settled in the task of the registry**, on 2026-12-22, by the agent.
+
+- **The folder is read each time the kits are asked for**: at each request
+  of a page, once at the start of a call of the model, once by
+  `gradus mcp`. A kit of the size of this repository's takes a third of a
+  millisecond, one at the bounds some seven. Rejected: **watching the
+  folder**, a dependency and a second truth beside the disk; **the time and
+  the size of the files as a sign that they changed**, which can miss a
+  change, and saves a millisecond.
+- **What is given is a snapshot**, which nothing changes: a call, a build
+  and a container hold the kit they began with, by its bytes. The hash is
+  the sha256 of the files in the order of their paths, each by its path, its
+  length and its contents, as that of an image's context is; the modes of
+  files are not in it, since gradus uses none.
+- **Two bounds more**: 200 folders inside a kit, since folders of no file
+  would else be read without end past the bound of the files; and a name of
+  a file or a folder is UTF-8 with no control or format character, which the
+  card could not show as it is — a name that reads otherwise than it is
+  written, or on two lines.
+- **`example/` is required of every own kit**, one of no command too: entry
+  41's reading of a kit of this repository asks it of each, and this entry
+  names no other rule. A folder that holds no file is as none.
+- **`kits/` itself may be a link**, as the folder of courses may: it is
+  where the learner put it, and no tool of the model writes there. Nothing
+  below it may.
+- **A folder in `kits/` whose name is no id is a kit that cannot be read**,
+  shown with the reason, not passed over.
+- **Two categories of two keys and one name stay two**: only a key makes
+  categories one, and a second button of the same name is a blemish, not a
+  fault of a kit.
+- **The log says one thing**, that `kits/` itself cannot be read, once
+  until the reason changes; why a kit cannot be read is the kit's, for its
+  page.
+- **Only a build of the version of a kit asked for last removes its other
+  images**: the build of a version replaced, ending after that of a newer
+  one, or after an earlier version was put back, whose image is there and
+  needs no build, would take the image in use for an earlier one, and
+  remove it. What the late build left goes with the kit's next build.
 
 **Not decided here.** The look of the mark, of the card and of the states of
 an own kit: their boards'. The origin of the IDE: above. An exchange of

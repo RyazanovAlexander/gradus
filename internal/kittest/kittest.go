@@ -40,6 +40,36 @@ func Kits(t testing.TB) []kits.Kit {
 	return sorted(t, kits.Builtin, own(t))
 }
 
+// Registry is the registry of Kits, as gradus's of the kits of the binary, with none of the learner's
+// own.
+func Registry(t testing.TB) *kits.Registry {
+	t.Helper()
+	return kits.NewRegistry(Kits(t), "")
+}
+
+// PutOwn puts the kit of the tests into dir, a folder of the learner's own kits, which is made, as the
+// kit of the id: its folder named so, and its kit.yaml.
+func PutOwn(t testing.TB, dir, id string) {
+	t.Helper()
+	kit, err := fs.Sub(Folder(), ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(dir, id)
+	if err := os.CopyFS(folder, kit); err != nil {
+		t.Fatal(err)
+	}
+	description := filepath.Join(folder, "kit.yaml")
+	raw, err := os.ReadFile(description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := strings.Replace(string(raw), "id: "+ID+"\n", "id: "+id+"\n", 1)
+	if err := os.WriteFile(description, []byte(said), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Examples are the kits of the repository, read from its folder kits/ each with its example, which
 // the binary does not embed, and the kit of the tests with its own, in the order of their ids.
 func Examples(t testing.TB) []kits.Kit {

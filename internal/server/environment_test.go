@@ -16,6 +16,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/docker"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // fakeEnv is the environment of the kits with no Docker: the state of each kit's image is what the
@@ -44,18 +45,18 @@ func testEnv() *fakeEnv {
 	}
 }
 
-func (e *fakeEnv) State(_ context.Context, kit string) image.State {
+func (e *fakeEnv) State(_ context.Context, kit kits.Kit) image.State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
-	e.kits = append(e.kits, kit)
+	e.kits = append(e.kits, kit.ID)
 	return e.state
 }
 
-func (e *fakeEnv) Build(_ context.Context, kit string) image.State {
+func (e *fakeEnv) Build(_ context.Context, kit kits.Kit) image.State {
 	e.mu.Lock()
 	e.builds++
-	e.kits = append(e.kits, kit)
+	e.kits = append(e.kits, kit.ID)
 	if e.onBuild.State == image.Building {
 		e.state = e.onBuild
 	}

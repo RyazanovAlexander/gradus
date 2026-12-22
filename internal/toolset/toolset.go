@@ -201,7 +201,7 @@ func loopback(address string) bool {
 
 // Load are the tools of the call numbered call on the course in the folder: its journal read up to
 // the call's start, and nothing after it, which gradus may be writing while it is read; the kits,
-// all, are those of the binary, and more adds its own, as For has them.
+// all, are those a course may take, and more adds its own, as For has them.
 func Load(folder string, call int64, ex Execution, all []kits.Kit, more More) ([]provider.Tool, error) {
 	entries, err := journal.ReadThrough(course.JournalPath(folder), call)
 	if err != nil {

@@ -151,17 +151,17 @@ var testKit = kits.Kit{
 }
 
 // State is the state of the image of the kit of these tests; any other kit's is not there.
-func (f *fakeImages) State(_ context.Context, kit string) image.State {
-	if kit != testKit.ID {
-		return image.State{State: image.Failed, Error: "gradus has no kit " + kit}
+func (f *fakeImages) State(_ context.Context, kit kits.Kit) image.State {
+	if kit.ID != testKit.ID {
+		return image.State{State: image.Failed, Error: "gradus has no kit " + kit.ID}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.state
 }
 
-func (f *fakeImages) Image(kit string) string {
-	if kit != testKit.ID {
+func (f *fakeImages) Image(kit kits.Kit) string {
+	if kit.ID != testKit.ID {
 		return ""
 	}
 	return testTag

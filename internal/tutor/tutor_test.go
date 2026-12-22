@@ -54,7 +54,7 @@ func (l *logs) String() string {
 func newTutor(t *testing.T, p provider.Provider) (*Tutor, context.CancelFunc, *logs) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p, kittest.Kits(t))
+	tu := New(ctx, course.NewStore(filepath.Join(t.TempDir(), "courses")), p, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	t.Cleanup(func() {
@@ -698,7 +698,7 @@ func TestAMessageOfTheModelThatIsNotWrittenFailsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, losing{path: path}, kittest.Kits(t))
+	tu := New(t.Context(), store, losing{path: path}, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	// Watched before the call: while the call has its journal away, the course is not there.
@@ -731,7 +731,7 @@ func TestTheEndOfACallThatIsNotWrittenIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
-	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})}, kittest.Kits(t))
+	tu := New(t.Context(), store, stubborn{go_: make(chan struct{})}, kittest.Registry(t))
 	l := &logs{}
 	tu.logf = l.printf
 	if _, err := tu.Send(created.ID, "Go"); err != nil {

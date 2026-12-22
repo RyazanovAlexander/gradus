@@ -45,8 +45,14 @@ func earlierTags(uid int, kit string) (ofKit, ofNoKit *regexp.Regexp) {
 
 // prune removes the images of the kit's earlier versions for the uid, those of no kit, and the
 // volume of the cache of the uid alone, and says so in the log. It runs after a build that ended
-// with the image in Docker, and stops with gradus.
+// with the image in Docker, and stops with gradus. Once another version of the kit was asked for after
+// this one, it removes nothing: this version is then replaced (DECISIONS.md, entry 45), by a newer one
+// or by an earlier one put back, whose image would leave as another version's. What the build of the
+// version replaced made stays until the next build that ends well.
 func (b *Builder) prune() {
+	if !b.shared.current(b) {
+		return
+	}
 	images, err := b.earlier()
 	if b.ctx.Err() != nil {
 		return
@@ -55,7 +61,8 @@ func (b *Builder) prune() {
 		b.logf("gradus: the images of earlier versions of the kit %s were not looked for: %s", b.kit.ID, oneLine(err))
 	}
 	for _, image := range images {
-		if b.ctx.Err() != nil {
+		// The image of the version that replaced this one meanwhile may be among them.
+		if b.ctx.Err() != nil || !b.shared.current(b) {
 			return
 		}
 		b.removeImage(image)

@@ -1,0 +1,239 @@
+package kits
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"syscall"
+	"unicode"
+	"unicode/utf8"
+)
+
+// What follows reads a kit of the learner's own (DECISIONS.md, entry 45): a folder of the contract of
+// a kit of this repository, its example among it, which the learner put in place or the model wrote,
+// and which is not trusted. It is read into memory once, and the kit is made of what was read, never
+// of the disk again.
+
+// ownPrefix begins the id of every kit of the learner's own inside gradus, and of no kit of the
+// binary, so that the two never meet: the folder kits/haskell/, whose kit.yaml says `id: haskell`, is
+// own-haskell.
+const ownPrefix = "own-"
+
+// Own says whether the kit is of the learner's own, and not of the binary.
+func (k Kit) Own() bool {
+	return strings.HasPrefix(k.ID, ownPrefix)
+}
+
+// The bounds of the folder of a kit of the learner's own.
+const (
+	maxFiles   = 200
+	maxFolders = 200
+	// maxFile bounds a file, but one the contract names at the top of the folder: maxContract.
+	maxFile     = 256 << 10
+	maxContract = 64 << 10
+	maxAll      = 1 << 20
+	// maxOwnID is the longest id its kit.yaml may give, which leaves room for ownPrefix in kitID.
+	maxOwnID = 60
+	// maxTutor is the longest its `tutor` may be, in characters: the prompt of every course before its
+	// goal holds it.
+	maxTutor = 2000
+)
+
+// left says whether the name is of a file a system or an editor leaves behind it in a folder, which is
+// no file of the kit: it is neither read nor hashed.
+func left(name string) bool {
+	return name == ".DS_Store" || name == "Thumbs.db" || name == "desktop.ini" ||
+		strings.HasPrefix(name, "._") || strings.HasSuffix(name, ".swp") || strings.HasSuffix(name, "~")
+}
+
+// errChanged is a file or a folder that is no longer the one that was looked at.
+var errChanged = errors.New("the folder changed while it was read")
+
+// readOwn reads the folder name of root, that of a kit of the learner's own: every file of it, in the
+// order of their paths, but those left names. It follows no link and reads plain files alone, within
+// the bounds. A folder changed while it is read is read once more.
+func readOwn(root *os.Root, name string) (contents, error) {
+	read, err := readOwnOnce(root, name)
+	if errors.Is(err, errChanged) {
+		read, err = readOwnOnce(root, name)
+	}
+	return read, err
+}
+
+func readOwnOnce(root *os.Root, name string) (contents, error) {
+	info, err := root.Lstat(name)
+	switch {
+	case err != nil:
+		return contents{}, unread("the folder", err)
+	case info.Mode()&fs.ModeSymlink != 0:
+		return contents{}, errors.New("the folder is a link, and gradus follows none")
+	case !info.IsDir():
+		return contents{}, errChanged
+	}
+	folder, err := root.OpenRoot(name)
+	if err != nil {
+		return contents{}, unread("the folder", err)
+	}
+	defer func() { _ = folder.Close() }()
+	if opened, err := folder.Stat("."); err != nil || !os.SameFile(info, opened) {
+		return contents{}, errChanged
+	}
+	r := ownReader{root: folder}
+	if err := r.folder(".", info); err != nil {
+		return contents{}, err
+	}
+	slices.SortFunc(r.read.files, byPath)
+	return r.read, nil
+}
+
+// ownReader reads the folder of a kit, root, into read, and counts what it read against the bounds.
+type ownReader struct {
+	root    *os.Root
+	read    contents
+	files   int
+	folders int
+	size    int
+}
+
+// batch is how many names of a folder are read at a time, so that a folder of any number of them is
+// refused at the bound, not read whole first.
+const batch = 256
+
+// folder reads the folder at, by its path in the kit's, "." for the kit's own, info being what was
+// looked at there. At the top a folder the contract does not name fails the kit before anything of it
+// is read, so that its reason is named, not a bound; and one that holds no file is as none.
+func (r *ownReader) folder(at string, info fs.FileInfo) error {
+	f, err := r.root.Open(at)
+	if err != nil {
+		return unread(at, err)
+	}
+	defer func() { _ = f.Close() }()
+	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
+		return errChanged
+	}
+	for {
+		entries, err := f.ReadDir(batch)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return unread(at, err)
+		}
+		for _, entry := range entries {
+			if err := r.entry(at, entry.Name()); err != nil {
+				return err
+			}
+		}
+		if err != nil || len(entries) == 0 {
+			return nil
+		}
+	}
+}
+
+// entry reads what the folder at holds by the name, a file or a folder.
+func (r *ownReader) entry(at, name string) error {
+	p := path.Join(at, name)
+	info, err := r.root.Lstat(p)
+	if err != nil {
+		return unread(p, err)
+	}
+	if !info.IsDir() && left(name) {
+		return nil
+	}
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, func(c rune) bool { return unicode.In(c, unicode.Cc, unicode.Cf) }) {
+		return fmt.Errorf("the name %q is not UTF-8, or holds a character that is not seen", p)
+	}
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		return fmt.Errorf("%s is a link, and gradus follows none", p)
+	case info.IsDir():
+		if at == "." && name != imageFolder && name != exampleFolder {
+			return errFolder(name)
+		}
+		if r.folders++; r.folders > maxFolders {
+			return fmt.Errorf("the kit holds more than %d folders", maxFolders)
+		}
+		before := r.files
+		if err := r.folder(p, info); err != nil {
+			return err
+		}
+		if at == "." && r.files > before {
+			r.read.folders = append(r.read.folders, name)
+		}
+		return nil
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%s is not a file", p)
+	}
+	if r.files++; r.files > maxFiles {
+		return fmt.Errorf("the kit holds more than %d files", maxFiles)
+	}
+	content, err := r.file(p, info)
+	if err != nil {
+		return err
+	}
+	if r.size += len(content); r.size > maxAll {
+		return fmt.Errorf("the files of the kit are more than %d KB in all", maxAll>>10)
+	}
+	r.read.files = append(r.read.files, File{Path: p, Content: content})
+	return nil
+}
+
+// file reads the file at the path p, info being what was looked at there. It is opened without
+// blocking, so that one made a pipe meanwhile does not hold the reading up.
+func (r *ownReader) file(p string, info fs.FileInfo) ([]byte, error) {
+	f, err := r.root.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, unread(p, err)
+	}
+	defer func() { _ = f.Close() }()
+	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
+		return nil, errChanged
+	}
+	bound := maxFile
+	if slices.Contains(contract, p) {
+		bound = maxContract
+	}
+	content, err := io.ReadAll(io.LimitReader(f, int64(bound)+1))
+	if err != nil {
+		return nil, unread(p, err)
+	}
+	if len(content) > bound {
+		return nil, fmt.Errorf("%s is larger than %d KB", p, bound>>10)
+	}
+	return content, nil
+}
+
+// unread says that what, a path in the kit's folder or the folder, could not be read, and why, with no
+// path of the learner's disk; what is no longer there has changed.
+func unread(what string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return errChanged
+	}
+	if failed := new(fs.PathError); errors.As(err, &failed) {
+		err = failed.Err
+	}
+	if what == "." {
+		what = "the folder"
+	}
+	return fmt.Errorf("%s cannot be read: %w", what, err)
+}
+
+// ownKit is the kit of the learner's own whose folder, named dir, holds what was read, by its id
+// inside gradus: strictly, as kitOf reads a kit of this repository, its example among it, and within
+// the bounds of what gradus takes from it.
+func ownKit(dir string, read contents) (Kit, error) {
+	if !kitID.MatchString(dir) || len(dir) > maxOwnID {
+		return Kit{}, fmt.Errorf("the name of the folder, the kit's id, is not lowercase Latin letters, digits and hyphens, a letter first, %d at most", maxOwnID)
+	}
+	kit, err := kitOf(dir, read, true)
+	if err != nil {
+		return Kit{}, err
+	}
+	if n := utf8.RuneCountInString(kit.Tutor); n > maxTutor {
+		return Kit{}, fmt.Errorf("%s: the field tutor is %d characters, more than %d", descriptionFile, n, maxTutor)
+	}
+	kit.ID = ownPrefix + kit.ID
+	return kit, nil
+}

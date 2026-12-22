@@ -111,9 +111,63 @@ type Builder struct {
 	// starting holds a request to build for its probe of Docker, so that two do not both start.
 	starting sync.Mutex
 
+	// shared is what the builder has with those of the other versions of its kit.
+	shared *shared
+
+	mu   sync.Mutex
+	last *build
+}
+
+// shared is what the builders of the versions of one kit share: those who watch the kit's builds, and
+// the builder of the version asked for last, whose build alone removes what other versions left
+// (prune); nil for a builder with no other beside it.
+type shared struct {
 	mu       sync.Mutex
-	last     *build
+	asked    *Builder
 	watchers map[chan struct{}]struct{}
+}
+
+func newShared() *shared {
+	return &shared{watchers: map[chan struct{}]struct{}{}}
+}
+
+// ask says that the version of the builder is asked for: its state, its image or its build.
+func (s *shared) ask(b *Builder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asked = b
+}
+
+// current says whether no other version of the kit was asked for after the builder's.
+func (s *shared) current(b *Builder) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked == nil || s.asked == b
+}
+
+// watch gives a channel that has a value whenever the state of a build changes, at most one waiting,
+// and a function that stops it.
+func (s *shared) watch() (<-chan struct{}, func()) {
+	changed := make(chan struct{}, 1)
+	s.mu.Lock()
+	s.watchers[changed] = struct{}{}
+	s.mu.Unlock()
+	return changed, func() {
+		s.mu.Lock()
+		delete(s.watchers, changed)
+		s.mu.Unlock()
+	}
+}
+
+func (s *shared) notify() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for changed := range s.watchers {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}
 }
 
 // build is one run of `docker build`, under way or ended.
@@ -133,7 +187,12 @@ type build struct {
 // NewBuilder is the builder of the image of the kit of cfg for its uid and gid, whose builds end
 // when ctx does.
 func NewBuilder(ctx context.Context, cfg Config) *Builder {
-	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, logf: log.Printf, watchers: map[chan struct{}]struct{}{}}
+	return newVersionBuilder(ctx, cfg, newShared())
+}
+
+// newVersionBuilder is NewBuilder, for a kit whose other versions have builders too.
+func newVersionBuilder(ctx context.Context, cfg Config, shared *shared) *Builder {
+	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, logf: log.Printf, shared: shared}
 	b.broken = b.prepare()
 	return b
 }
@@ -234,7 +293,7 @@ func (b *Builder) Build(ctx context.Context) State {
 	b.last = run
 	state := run.state(b.tag, b.kit.Image.Marks)
 	b.mu.Unlock()
-	b.notify()
+	b.shared.notify()
 	go b.run(run)
 	return state
 }
@@ -319,7 +378,7 @@ func (b *Builder) take(run *build, line string) {
 		run.tail = append(run.tail[:0], run.tail[len(run.tail)-tailLines:]...)
 	}
 	b.mu.Unlock()
-	b.notify()
+	b.shared.notify()
 }
 
 // end ends the build with docker's exit code, or with nil and the error that kept it from one; a
@@ -333,7 +392,7 @@ func (b *Builder) end(run *build, exitCode *int, err string) {
 		run.err = lastError(run.tail, *exitCode)
 	}
 	b.mu.Unlock()
-	b.notify()
+	b.shared.notify()
 }
 
 // loaded is why the image is not in Docker's store after a build that ended well, empty if it is.
@@ -431,25 +490,21 @@ func (r *build) state(tag string, marks []string) State {
 // Watch gives a channel that has a value whenever the state of the build changes, at most one
 // waiting, and a function that stops it.
 func (b *Builder) Watch() (<-chan struct{}, func()) {
-	changed := make(chan struct{}, 1)
-	b.mu.Lock()
-	b.watchers[changed] = struct{}{}
-	b.mu.Unlock()
-	return changed, func() {
-		b.mu.Lock()
-		delete(b.watchers, changed)
-		b.mu.Unlock()
-	}
+	return b.shared.watch()
 }
 
-func (b *Builder) notify() {
+// busy says whether a build is under way, or what it removes of earlier versions.
+func (b *Builder) busy() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for changed := range b.watchers {
-		select {
-		case changed <- struct{}{}:
-		default:
-		}
+	if b.last == nil {
+		return false
+	}
+	select {
+	case <-b.last.done:
+		return false
+	default:
+		return true
 	}
 }
 

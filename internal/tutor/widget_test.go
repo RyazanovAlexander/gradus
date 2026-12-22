@@ -326,7 +326,7 @@ func TestACallOfAToolOrAResultThatIsNotWrittenFailsTheCall(t *testing.T) {
 			}
 			path := filepath.Join(store.Dir(), created.ID, "state", "journal.jsonl")
 			events := []provider.Event{use, result, use, result}
-			tu := New(t.Context(), store, moving{path: path, events: events, away: c.away}, kittest.Kits(t))
+			tu := New(t.Context(), store, moving{path: path, events: events, away: c.away}, kittest.Registry(t))
 			tu.logf = (&logs{}).printf
 			// Watched before the call: while the call has its journal away, the course is not there.
 			w, err := tu.Watch(created.ID, 0)

@@ -108,9 +108,9 @@ var courseID = regexp.MustCompile(`^[0-9a-z-]+$`)
 // entry 41), and their states: *image.Builders is it.
 type Images interface {
 	// State is the state of the kit's image, Docker asked anew unless a build runs.
-	State(ctx context.Context, kit string) image.State
+	State(ctx context.Context, kit kits.Kit) image.State
 	// Image is the name and tag of the kit's image, empty if there is none on this system.
-	Image(kit string) string
+	Image(kit kits.Kit) string
 }
 
 // NoKit is the state of a course whose goal names no kit this gradus has: it has no container, and
@@ -310,7 +310,7 @@ func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.Stat
 	if kit.ID == "" {
 		return image.State{State: NoKit}
 	}
-	return m.images.State(ctx, kit.ID)
+	return m.images.State(ctx, kit)
 }
 
 // Start starts the container of the course with the id, whose kit is kit, from the kit's image, on
@@ -331,11 +331,11 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 		return image.State{State: NoKit}, nil
 	}
 	// Docker is asked outside the lock: it may take its time.
-	state := m.images.State(ctx, kit.ID)
+	state := m.images.State(ctx, kit)
 	if state.State != image.Built {
 		return state, nil
 	}
-	tag := m.images.Image(kit.ID)
+	tag := m.images.Image(kit)
 	workspacePath, err := filepath.Abs(folder)
 	if err != nil {
 		return image.State{}, err

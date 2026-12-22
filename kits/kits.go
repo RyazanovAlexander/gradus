@@ -12,11 +12,14 @@
 // a container of the kit. The binary embeds every part of a kit's folder but its example, which
 // gradus never reads while it runs, and which Go cannot embed where it is a module of its own, as
 // the Go kit's is: the tests read the examples from the repository's folder, by ReadRepository.
+//
+// A kit of the learner's own (entry 45) is a folder of the same contract, its example among it, in the
+// folder of courses: Registry reads it there, within bounds and trusting nothing of it (own.go), and
+// gives it beside the kits of the binary.
 package kits
 
 import (
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -168,42 +171,113 @@ func CheckCategories(ks []Kit) error {
 	return nil
 }
 
+// contents are what the folder of a kit holds, read: its files, each by its path in the folder with
+// slashes, and the names of the folders at its top. The kit is made of them (kitOf), not of the
+// disk, however they were read.
+type contents struct {
+	files   []File
+	folders []string
+}
+
+// under are the files of the folder dir at the top of the kit's, each by its path in dir.
+func (c contents) under(dir string) []File {
+	var files []File
+	for _, file := range c.files {
+		if name, found := strings.CutPrefix(file.Path, dir+"/"); found {
+			files = append(files, File{Path: name, Content: file.Content})
+		}
+	}
+	return files
+}
+
 // readKit reads the kit of the folder dir of fsys, with its example or with none.
 func readKit(fsys fs.FS, dir string, examples bool) (Kit, error) {
-	entries, err := fs.ReadDir(fsys, dir)
+	read, err := gather(fsys, dir)
 	if err != nil {
 		return Kit{}, err
 	}
-	names := make([]string, 0, len(entries))
-	image, example := false, false
+	kit, err := kitOf(dir, read, examples)
+	if err != nil || !examples {
+		return kit, err
+	}
+	if kit.Example, err = fs.Sub(fsys, dir+"/"+exampleFolder); err != nil {
+		return Kit{}, err
+	}
+	return kit, nil
+}
+
+// gather reads the folder dir of fsys, a kit's: the files at its top, and every file of the folders
+// the contract names. Another folder is named and not read, since it fails the kit. A file that is
+// not a plain one fails it.
+func gather(fsys fs.FS, dir string) (contents, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return contents{}, err
+	}
+	var read contents
 	for _, entry := range entries {
-		if entry.IsDir() {
-			switch {
-			case entry.Name() == imageFolder:
-				image = true
-			case entry.Name() == exampleFolder && examples:
-				example = true
-			default:
-				return Kit{}, fmt.Errorf("the folder %s is not one a kit holds", entry.Name())
+		top := entry.Name()
+		if !entry.IsDir() {
+			if !entry.Type().IsRegular() {
+				return contents{}, fmt.Errorf("%s is not a file", top)
 			}
+			content, err := fs.ReadFile(fsys, dir+"/"+top)
+			if err != nil {
+				return contents{}, err
+			}
+			read.files = append(read.files, File{Path: top, Content: content})
 			continue
 		}
-		names = append(names, entry.Name())
-	}
-	for _, name := range names {
-		if !slices.Contains(contract, name) {
-			return Kit{}, fmt.Errorf("the file %s is not one a kit holds", name)
+		read.folders = append(read.folders, top)
+		if top != imageFolder && top != exampleFolder {
+			continue
+		}
+		err := fs.WalkDir(fsys, dir+"/"+top, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			if !entry.Type().IsRegular() {
+				return fmt.Errorf("%s is not a file", strings.TrimPrefix(name, dir+"/"+top+"/"))
+			}
+			content, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return err
+			}
+			read.files = append(read.files, File{Path: strings.TrimPrefix(name, dir+"/"), Content: content})
+			return nil
+		})
+		if err != nil {
+			return contents{}, fmt.Errorf("%s: %w", top, err)
 		}
 	}
-	for _, name := range contract {
-		if !slices.Contains(names, name) {
-			return Kit{}, fmt.Errorf("there is no %s", name)
+	return read, nil
+}
+
+// kitOf is the kit of the folder named dir that holds what was read, strictly, as Read says: with
+// examples, the folder holds an example, and with none it may not.
+func kitOf(dir string, read contents, examples bool) (Kit, error) {
+	folders := []string{imageFolder}
+	if examples {
+		folders = append(folders, exampleFolder)
+	}
+	for _, name := range read.folders {
+		if !slices.Contains(folders, name) {
+			return Kit{}, errFolder(name)
 		}
 	}
 	raw := map[string][]byte{}
+	for _, file := range read.files {
+		if strings.Contains(file.Path, "/") {
+			continue
+		}
+		if !slices.Contains(contract, file.Path) {
+			return Kit{}, fmt.Errorf("the file %s is not one a kit holds", file.Path)
+		}
+		raw[file.Path] = file.Content
+	}
 	for _, name := range contract {
-		if raw[name], err = fs.ReadFile(fsys, dir+"/"+name); err != nil {
-			return Kit{}, err
+		if _, found := raw[name]; !found {
+			return Kit{}, fmt.Errorf("there is no %s", name)
 		}
 	}
 	kit, err := ReadKit(raw[descriptionFile])
@@ -225,13 +299,16 @@ func readKit(fsys fs.FS, dir string, examples bool) (Kit, error) {
 		return Kit{}, fmt.Errorf("%s: %w", commandsFile, err)
 	}
 	kit.Picture, kit.Prompt, kit.Commands = raw[pictureFile], prompt, commands
-	if !image {
-		return Kit{}, fmt.Errorf("there is no folder %s", imageFolder)
+	for _, name := range folders {
+		if !slices.Contains(read.folders, name) {
+			return Kit{}, fmt.Errorf("there is no folder %s", name)
+		}
 	}
-	if kit.Environment, err = readEnvironment(fsys, dir+"/"+imageFolder); err != nil {
+	image := read.under(imageFolder)
+	if kit.Environment, err = readEnvironment(image); err != nil {
 		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
 	}
-	if kit.Image, err = readImage(fsys, dir+"/"+imageFolder); err != nil {
+	if kit.Image, err = readImage(image); err != nil {
 		return Kit{}, fmt.Errorf("%s: %w", imageFolder, err)
 	}
 	for name := range kit.Steps {
@@ -242,63 +319,36 @@ func readKit(fsys fs.FS, dir string, examples bool) (Kit, error) {
 	if _, found := kit.Image.File(SettingsFile); kit.Container.CodeServer != nil && !found {
 		return Kit{}, fmt.Errorf("%s: code-server is named, and its image has no %s", descriptionFile, SettingsFile)
 	}
-	if !examples {
-		return kit, nil
-	}
-	if !example {
-		return Kit{}, fmt.Errorf("there is no folder %s", exampleFolder)
-	}
-	if kit.Example, err = readExample(fsys, dir+"/"+exampleFolder); err != nil {
-		return Kit{}, fmt.Errorf("%s: %w", exampleFolder, err)
+	if examples && len(read.under(exampleFolder)) == 0 {
+		return Kit{}, fmt.Errorf("%s: there is no file", exampleFolder)
 	}
 	return kit, nil
 }
 
-// readExample reads the example of a kit, the folder dir of fsys: the folder of a lesson, which a
-// test gives a container of the kit as a lesson's folder of its workspace/. A folder of no file, or
-// a file that is not a plain file, fails it.
-func readExample(fsys fs.FS, dir string) (fs.FS, error) {
-	files := 0
-	err := fs.WalkDir(fsys, dir, func(name string, entry fs.DirEntry, err error) error {
-		switch {
-		case err != nil || entry.IsDir():
-			return err
-		case !entry.Type().IsRegular():
-			return fmt.Errorf("%s is not a file", strings.TrimPrefix(name, dir+"/"))
-		}
-		files++
-		return nil
-	})
-	switch {
-	case err != nil:
-		return nil, err
-	case files == 0:
-		return nil, errors.New("there is no file")
-	}
-	return fs.Sub(fsys, dir)
+// errFolder is the refusal of a folder at the top of a kit's that the contract does not name.
+func errFolder(name string) error {
+	return fmt.Errorf("the folder %s is not one a kit holds", name)
 }
 
-// readEnvironment reads the description of a kit's environment from the folder of its image, dir:
-// README.md and README.ru.md, or README.html and README.ru.html, or neither (DECISIONS.md, entry
-// 41). A description in both forms, one in a language and not in the other, or a file that is
+// readEnvironment reads the description of a kit's environment from the files of the folder of its
+// image: README.md and README.ru.md, or README.html and README.ru.html, or neither (DECISIONS.md,
+// entry 41). A description in both forms, one in a language and not in the other, or a file that is
 // blank fails it. The folder's other files are the context of the image's build, which this does not
 // read.
-func readEnvironment(fsys fs.FS, dir string) (Environment, error) {
+func readEnvironment(files []File) (Environment, error) {
 	found := Environment{}
 	for _, form := range forms {
 		var text [2]string
 		present := 0
 		for i, name := range form.files {
-			raw, err := fs.ReadFile(fsys, dir+"/"+name)
-			switch {
-			case errors.Is(err, fs.ErrNotExist):
+			at := slices.IndexFunc(files, func(file File) bool { return file.Path == name })
+			if at < 0 {
 				continue
-			case err != nil:
-				return Environment{}, err
-			case strings.TrimSpace(string(raw)) == "":
+			}
+			text[i] = string(files[at].Content)
+			if strings.TrimSpace(text[i]) == "" {
 				return Environment{}, fmt.Errorf("%s is blank", name)
 			}
-			text[i] = string(raw)
 			present++
 		}
 		switch {
