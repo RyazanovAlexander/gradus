@@ -244,6 +244,29 @@ func (r *Registry) Previous(own Own) (Previous, bool) {
 	return previous, true
 }
 
+// PreviousKit is the kit Previous tells of, as it would be put back, and whether there is one to be used
+// at once: gradus reads it, and the learner had confirmed those very files.
+func (r *Registry) PreviousKit(own Own) (Kit, bool) {
+	name, ok := ownName(own.ID)
+	root, err := os.OpenRoot(r.folder)
+	if !ok || err != nil {
+		return Kit{}, false
+	}
+	defer func() { _ = root.Close() }()
+	read, err := readOwn(root, path.Join(previousFolder, name))
+	if err != nil {
+		return Kit{}, false
+	}
+	previous := Own{ID: own.ID}
+	previous.make(name, read)
+	confirmed := own.mark.of(previous.Hash)
+	if previous.Err != nil || confirmed == nil || previous.Hash == own.Hash {
+		return Kit{}, false
+	}
+	previous.mark = *confirmed
+	return previous.confirmed(), true
+}
+
 // PutBack puts the version of the kit with the id that a draft replaced, whose files have the hash, back
 // in the place of the one there, whose files have the hash replaces, "" for none, and gives the kit as
 // it is then: Ready, if the learner had confirmed those very files, else waiting for it. The version it

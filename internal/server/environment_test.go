@@ -42,6 +42,8 @@ type fakeEnv struct {
 	example  *example.State
 	examples int
 	runs     bool
+	// previous is the version of every kit of the learner's own that can be put back.
+	previous *kits.Previous
 }
 
 const testImage = "gradus-course:1000-1000-abacus-0123456789ab"
@@ -84,6 +86,17 @@ func (e *fakeEnv) Example(kits.Kit) *example.State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.example
+}
+
+// Failure is the state the test set, if it is of a build that failed.
+func (e *fakeEnv) Failure(kits.Kit) (image.State, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.state, e.state.State == image.Failed && e.state.ExitCode != nil
+}
+
+func (e *fakeEnv) Previous(context.Context, kits.Kit) *kits.Previous {
+	return e.previous
 }
 
 func (e *fakeEnv) RunExample(_ context.Context, _ kits.Kit) (image.State, bool) {

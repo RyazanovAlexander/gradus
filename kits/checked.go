@@ -46,7 +46,21 @@ func (c *Checked) Say() string {
 	if c == nil {
 		return ""
 	}
-	how, so := "", "The mistake may be in the kit or in the example alone, and courses on the kit go on."
+	how, so := c.How(), "The mistake may be in the kit or in the example alone, and courses on the kit go on."
+	switch c.Outcome {
+	case ExampleFailed, TimedOut:
+	case NotStarted:
+		so = "Until it does, a lesson on the kit has no IDE and no command runs."
+	default:
+		return ""
+	}
+	return fmt.Sprintf("gradus ran the kit's example on the learner's machine, and it did not pass: %s. %s", how, so)
+}
+
+// How is how an example that did not pass ended, as a clause: the same words for the tutor wherever it is
+// told of it.
+func (c *Checked) How() string {
+	how := "it ended as " + strconv.Quote(string(c.Outcome))
 	switch c.Outcome {
 	case ExampleFailed:
 		how = "its command failed"
@@ -54,14 +68,11 @@ func (c *Checked) Say() string {
 		how = "its command was stopped at the kit's limit of time"
 	case NotStarted:
 		how = "the kit's container did not start or did not last"
-		so = "Until it does, a lesson on the kit has no IDE and no command runs."
-	default:
-		return ""
 	}
 	if c.Code != nil {
 		how += ", exit code " + strconv.Itoa(*c.Code)
 	}
-	return fmt.Sprintf("gradus ran the kit's example on the learner's machine, and it did not pass: %s. %s", how, so)
+	return how
 }
 
 // Checked writes how the example of the kit ended into the mark of its confirmation. Of a version that is

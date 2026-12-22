@@ -11,8 +11,10 @@ The code of the product has just begun: `cmd/gradus` is the binary and
 from the binary (`just run`), lists, creates, reads and deletes the
 courses — a deletion interrupts the call of the model, removes the
 course's container and erases its folder whole —, takes the
-learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
-finish confirmed, streams what happens in a course over SSE and gives the
+learner's messages, «Продолжить урок», «Проверить», «Пропустить», a kit of
+the tutor's confirmed by its card and a failure of its build or its example
+given to the tutor, at `/api/courses/{id}/kit/failure`, which no screen
+sends yet, and the finish confirmed, streams what happens in a course over SSE and gives the
 kits, those built into the binary and the learner's own, at `/api/kits` and their pages at `/kits`, with
 the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
@@ -57,8 +59,9 @@ projection of the journal —, `internal/draft` the tools that write a kit of
 the learner's own — `read_kit`, with the contract of a kit's folder,
 `write_kit`, on the drafts of the course's folder, which `kits` reads and
 writes, and `show_kit`, after which gradus keeps the draft's card in the
-journal, with the tool's result, and the cards shown and confirmed as a
-projection of the journal (entry 45) —, all checked against their JSON Schema by
+journal, with the tool's result, the cards shown and confirmed as a
+projection of the journal, and a failure of a kit given to the tutor, with the
+words it is told in (entry 45) —, all checked against their JSON Schema by
 `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts

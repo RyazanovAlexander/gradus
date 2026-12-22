@@ -135,6 +135,12 @@ export type Conversation = {
     /** The cards confirmed, in order, by the seq of the call of show_kit. */
     kitsConfirmed: number[];
     /**
+     * The failures of kits the tutor deals with now (DECISIONS.md, entry 45), whose output gradus gives it
+     * whole: the last given of each kit, until a card of the kit is confirmed or another lesson opens. Such
+     * a failure gradus takes no second time.
+     */
+    kitFailures: KitFailure[];
+    /**
      * The call in which the tutor works on a kit: from its first read_kit or write_kit until it shows a
      * card, or ends; 0 for none.
      */
@@ -170,6 +176,13 @@ export type Conversation = {
     settled: number;
 };
 
+/**
+ * A failure of a kit of the learner's own given to the tutor: of the build or of the example of the version
+ * whose files have the hash. `at` is, letter for letter, the `startedAt` of the state of that build, or the
+ * `at` of that example: another failure has another.
+ */
+export type KitFailure = { kit: string; hash: string; stage: string; at: string };
+
 export const empty: Conversation = {
     last: 0,
     items: [],
@@ -189,6 +202,7 @@ export const empty: Conversation = {
     writes: {},
     kits: {},
     kitsConfirmed: [],
+    kitFailures: [],
     kitting: 0,
     checks: [],
     passed: [],
@@ -404,7 +418,19 @@ function take(state: Conversation, entry: Entry): Conversation {
             // 45): not drawn, as a confirmation of the goal is not: the card says it.
             const tool = number(data, 'tool');
             const kitsConfirmed = state.kits[tool] === undefined ? state.kitsConfirmed : [...state.kitsConfirmed, tool];
-            return { ...next, call: null, replies: null, kitsConfirmed };
+            const kitFailures = state.kitFailures.filter((failure) => failure.kit !== data.kit);
+            return { ...next, call: null, replies: null, kitsConfirmed, kitFailures };
+        }
+        case 'kit.failed': {
+            // A failure of a kit given to the tutor, the learner's turn, which calls it: not drawn.
+            const given = {
+                kit: text(data, 'kit'),
+                hash: text(data, 'hash'),
+                stage: text(data, 'stage'),
+                at: text(data, 'at'),
+            };
+            const kitFailures = [...state.kitFailures.filter((failure) => failure.kit !== given.kit), given];
+            return { ...next, call: null, replies: null, kitFailures };
         }
         case 'finish.confirmed': {
             // The confirmation of the finish, the learner's turn, which calls no model
@@ -463,7 +489,7 @@ function shown(state: Conversation, tool: number, call: number, ok: boolean): Co
             return { ...next, drafts: [...state.drafts, tool] };
         case 'start_lesson':
             // In the order of their calls, as gradus keeps the lessons: the last is that of the latest call.
-            return { ...next, lessons: [...state.lessons, tool].sort((a, b) => a - b) };
+            return { ...next, lessons: [...state.lessons, tool].sort((a, b) => a - b), kitFailures: [] };
         case 'propose_finish':
             // In the order of their calls, as gradus keeps them: only the latest may be confirmed.
             return { ...next, proposals: [...state.proposals, tool].sort((a, b) => a - b) };

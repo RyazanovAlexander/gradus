@@ -73,6 +73,14 @@ func (c cut) of(seq int64) (tier, int) {
 	return dropped, i
 }
 
+// current is the seq of the call that opened the current lesson, 0 while there is none.
+func (c cut) current() int64 {
+	if len(c) == 0 {
+		return 0
+	}
+	return c[len(c)-1].Seq
+}
+
 // dropped is how many lessons the context does not give.
 func (c cut) dropped() int {
 	return max(len(c)-1-near-window, 0)
@@ -166,6 +174,8 @@ type history struct {
 	results map[int64]provider.Turn
 	changes map[int][]route.Brief
 	files   lessonPaths
+	// failures are the failures of kits given whole, by the kit.
+	failures map[string]draft.Given
 
 	// settled is what the journal held at the current lesson's first entry, of which the turns before
 	// it are told (entry 43): its widgets, which say which drafts of the goal were confirmed then, its
@@ -228,6 +238,9 @@ func readHistory(entries []journal.Entry, set toolset.Set) (*history, error) {
 			}
 		}
 	}
+	if h.failures, err = draft.AtHand(entries, h.lessons.current()); err != nil {
+		return nil, err
+	}
 	return h, h.settle()
 }
 
@@ -286,7 +299,7 @@ func (h *history) given(seq int64) bool {
 // request is the context of a call, put together from the course's journal (entries 29, 32, 33 and
 // 43): the system prompt, the conversation in order with the time of each turn, now, and the tools
 // of the call, on the course in the folder. The request, the messages of the learner, the answers
-// to the widgets, the goal confirmed, a kit confirmed by its card, a lesson asked for, a solution handed in with the snapshot of
+// to the widgets, the goal confirmed, a kit confirmed by its card, a failure of a kit given, a lesson asked for, a solution handed in with the snapshot of
 // its folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the
 // model and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's
 // id of the call; the starts and ends of calls, and a line cut off that gradus set aside, are no
@@ -334,7 +347,10 @@ func (h *history) given(seq int64) bool {
 // wherever the call is given, the opening among it, each path and its size staying; and a call that has
 // the tools that write a kit has the teacher's part for it last in its system prompt, and is told last,
 // by gradus, which drafts the course holds (entry 45). Of a card of a draft it is given what show_kit
-// said, or, where gradus made no card after it, that none was shown.
+// said, or, where gradus made no card after it, that none was shown. A failure of a kit given is the
+// learner's turn and one of gradus's after it, which holds what the programs wrote, as data, only while it
+// is the last of its kit in the current lesson, or in the opening before the first, and the kit was not
+// confirmed again after it; so a call that ended with no answer leaves it to the next one.
 func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
 	set, err := toolset.For(folder, ex, all, entries, Recall)
 	if err != nil {
@@ -559,6 +575,20 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 			return nil, nil
 		}
 		turn.By, turn.Text = provider.Learner, draft.SayConfirmed(data)
+	case draft.TypeFailed:
+		var data draft.Failed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		said := draft.SayFailedShort(data)
+		if t == whole && h.failures[data.Kit].Seq == entry.Seq {
+			said = draft.SayFailed(data)
+		}
+		turn.By, turn.Text = provider.Learner, draft.SayGiven(data)
+		return []provider.Turn{turn, {By: provider.Gradus, At: entry.At, Text: said}}, nil
 	case lesson.TypeAsked:
 		if t == lined {
 			return nil, nil

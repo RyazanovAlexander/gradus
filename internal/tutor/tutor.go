@@ -1,6 +1,6 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
 // entries 29, 32 and 45) — the course created, a message of the learner, an answer to a widget, the
-// goal confirmed, a kit confirmed by its card, a lesson asked for, a solution handed in and a lesson
+// goal confirmed, a kit confirmed by its card, a failure of one given, a lesson asked for, a solution handed in and a lesson
 // skipped — it puts the context of the call together from the course's journal, calls the provider with the tools of the
 // call, package toolset, and writes into the journal what happened: the call started, each
 // message of the model, each call of a tool and its result, and how the call ended. Whoever watches
@@ -297,6 +297,68 @@ func (t *Tutor) ConfirmKit(id string, tool int64, hash string) (journal.Entry, k
 	return entry, kit, err
 }
 
+// StandingError is a kit of the learner's own refused because gradus may not use it now, as Standing says.
+type StandingError struct {
+	Standing kits.Standing
+}
+
+func (e *StandingError) Error() string {
+	switch e.Standing {
+	case kits.Unconfirmed:
+		return "the files of this kit, as they are now, are not confirmed"
+	case kits.Unreadable:
+		return "gradus cannot read this kit"
+	}
+	return "there is no such kit"
+}
+
+// GiveFailure is the learner's action that gives the tutor a failure of the build or of the example of the
+// kit with the id, whose files have the hash (DECISIONS.md, entry 45): it is written into the course's
+// journal, and the model is called on it. What failed is gradus's own word, which failure gives of the
+// kit, asking nothing of Docker, or draft.ErrNoFailure and draft.ErrLostOutput.
+//
+// The kit is the one the course's goal names, or one confirmed by a card of the course, while the course's
+// tutor may write kits: any other is refused with draft.ErrAnotherKit; one gradus may not use now with a
+// *StandingError, another version of it with kits.ErrAnotherHash, a failure given already,
+// which the tutor is given whole still (draft.AtHand), with draft.ErrGiven, and any while a call of the course runs with ErrBusy; a refusal is not written.
+func (t *Tutor) GiveFailure(id, kit, hash string, stage draft.Stage, failure func(kits.Kit, draft.Stage) (draft.Failed, error)) (journal.Entry, error) {
+	return t.write(id, func(entries []journal.Entry, widgets *widget.Widgets) (string, any, error) {
+		cards, err := draft.Read(entries)
+		if err != nil {
+			return "", nil, err
+		}
+		now := t.kits.Now()
+		name, _ := widgets.Kit()
+		writes := toolset.Set{Kit: now.Named(name)}.WritesKits()
+		named := now.Named(kit)
+		switch {
+		case !writes, kit != name && !cards.Took(kit):
+			return "", nil, draft.ErrAnotherKit
+		case named.Standing != kits.Ready:
+			return "", nil, &StandingError{Standing: named.Standing}
+		case named.Kit.Confirmed != hash:
+			return "", nil, kits.ErrAnotherHash
+		}
+		data, err := failure(named.Kit, stage)
+		if err != nil {
+			return "", nil, err
+		}
+		data.Kit, data.Hash, data.Stage = kit, hash, stage
+		lessons, err := lessonsIn(entries)
+		if err != nil {
+			return "", nil, err
+		}
+		held, err := draft.AtHand(entries, cut(lessons.All()).current())
+		if err != nil {
+			return "", nil, err
+		}
+		if held[kit].Same(data) {
+			return "", nil, draft.ErrGiven
+		}
+		return draft.TypeFailed, data, nil
+	})
+}
+
 // ShownKit is the kit whose card the call of show_kit numbered tool showed, with its files, which the
 // journal does not hold, while the learner may confirm it; else the refusal ConfirmKit would give, but
 // for a call that runs. It changes nothing.
@@ -345,11 +407,7 @@ func (t *Tutor) Ask(id string) (journal.Entry, error) {
 		if !widgets.Confirmed() {
 			return "", nil, lesson.ErrNoGoal
 		}
-		graph, err := route.Read(entries)
-		if err != nil {
-			return "", nil, err
-		}
-		lessons, err := lesson.Read(entries, graph)
+		lessons, err := lessonsIn(entries)
 		if err != nil {
 			return "", nil, err
 		}
@@ -422,15 +480,20 @@ func (t *Tutor) Finish(id string, tool int64) (journal.Entry, error) {
 // confirmed among the reasons, lesson.ErrAnother with another, and lesson.ErrAnotherTask with
 // another task.
 func (t *Tutor) named(entries []journal.Entry, seq int64, step int) (lesson.Lesson, error) {
-	graph, err := route.Read(entries)
-	if err != nil {
-		return lesson.Lesson{}, err
-	}
-	lessons, err := lesson.Read(entries, graph)
+	lessons, err := lessonsIn(entries)
 	if err != nil {
 		return lesson.Lesson{}, err
 	}
 	return lessons.Named(seq, step)
+}
+
+// lessonsIn are the lessons of the journal.
+func lessonsIn(entries []journal.Entry) (*lesson.Lessons, error) {
+	graph, err := route.Read(entries)
+	if err != nil {
+		return nil, err
+	}
+	return lesson.Read(entries, graph)
 }
 
 // write writes the learner's entry that entryOf gives from the course's journal and its widgets,

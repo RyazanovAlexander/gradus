@@ -624,3 +624,66 @@ func TestTheBoundsOfAnOutput(t *testing.T) {
 		t.Errorf("of an error %d bytes are kept", len(got))
 	}
 }
+
+// The version a confirmation replaced can be put back at once while its image is in Docker: not once the
+// new version is built, nor when Docker does not say, nor when the version is another by now.
+func TestTheVersionThatCanBePutBack(t *testing.T) {
+	b := newBench(t)
+	first := b.confirm("", "")
+	b.env.Build(t.Context(), first)
+	b.ends("passed")
+	if previous := b.env.Previous(t.Context(), first); previous != nil {
+		t.Errorf("of the first version there is an earlier one, %+v", previous)
+	}
+	course, err := course.NewStore(b.courses).Create("Haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	replace := func(line string) kits.Kit {
+		t.Helper()
+		now := b.registry.Now()
+		folder := filepath.Join(b.courses, course.ID)
+		dockerfile, err := os.ReadFile(filepath.Join(kits.OwnFolder(b.courses), "haskell", "image", "Dockerfile"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		written, err := kits.NewDrafts(folder, now).Write(ownID, kits.Change{Files: []kits.File{{Path: "image/Dockerfile", Content: append(dockerfile, line...)}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		kit, err := b.registry.ConfirmDraft(folder, ownID, written.Draft.Hash, b.now().Confirmed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return kit
+	}
+	second := replace("# second\n")
+	b.put("fail", "")
+	b.env.Build(t.Context(), second)
+	if previous := b.env.Previous(t.Context(), second); previous == nil || *previous != (kits.Previous{Hash: first.Confirmed, Standing: kits.Ready}) {
+		t.Errorf("the version that can be put back is %+v", previous)
+	}
+	if previous := b.env.Previous(t.Context(), first); previous != nil {
+		t.Errorf("beside a version replaced there is %+v", previous)
+	}
+	// Of two replaced before a build the first is kept, the one that did build.
+	third := replace("# third\n")
+	if previous := b.env.Previous(t.Context(), third); previous == nil || previous.Hash != first.Confirmed {
+		t.Errorf("replaced twice, the version that can be put back is %+v", previous)
+	}
+	images, err := os.ReadFile(filepath.Join(b.docker, "images"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.drop("images")
+	if previous := b.env.Previous(t.Context(), third); previous != nil {
+		t.Errorf("with no image of it there is %+v", previous)
+	}
+	b.put("images", string(images))
+	script, _ := os.ReadFile(filepath.Join(b.docker, "docker.sh"))
+	b.put("docker.sh", "echo no daemon >&2; exit 1\n")
+	if previous := b.env.Previous(t.Context(), third); previous != nil {
+		t.Errorf("with a Docker that does not say there is %+v", previous)
+	}
+	b.put("docker.sh", string(script))
+}

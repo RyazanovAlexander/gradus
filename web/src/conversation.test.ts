@@ -220,6 +220,40 @@ describe('reduce', () => {
         expect(run([entry(9, 'call.started', { cause: 8 })], confirmed).call).toBe(9);
     });
 
+    it('waits for the call a failure of a kit given starts, keeps what was given, and draws no message of it', () => {
+        const before = run([
+            ...answered.slice(0, 2),
+            entry(3, 'call.tool', { call: 2, name: 'offer_replies', input: { replies: ['Да'] } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, failed: false }),
+            entry(5, 'call.ended', { call: 2, outcome: 'answered' }),
+        ]);
+        const failure = { kit: 'own-haskell', hash: '9f86', stage: 'build', at: '2026-12-22T12:00:00.123456789Z' };
+        const given = run([entry(6, 'kit.failed', { ...failure, code: 1, output: 'wrong' }, 'learner')], before);
+        expect(given).toMatchObject({ last: 6, call: null, replies: null, kitFailures: [failure] });
+        expect(given.items).toEqual(before.items);
+        const again = run(
+            [entry(7, 'call.started', { cause: 6 }), entry(8, 'kit.failed', { kit: 'own-x', later: {} }, 'learner')],
+            given,
+        );
+        const bare = { kit: 'own-x', hash: '', stage: '', at: '' };
+        expect(again.kitFailures).toEqual([failure, bare]);
+        // The next failure of the kit takes the place of the one before; a card confirmed, and a lesson
+        // opened, end them.
+        const next = { ...failure, at: '2026-12-22T12:05:00Z' };
+        expect(run([entry(9, 'kit.failed', next, 'learner')], again).kitFailures).toEqual([bare, next]);
+        const confirmed = entry(9, 'kit.confirmed', { tool: 5, kit: 'own-haskell', hash: 'aa' }, 'learner');
+        expect(run([confirmed], again).kitFailures).toEqual([bare]);
+        const start = { node: 'a', title: 'A', dir: '01-a', theory: 'T', task: 'T' };
+        const opened = run(
+            [
+                entry(9, 'call.tool', { call: 7, name: 'start_lesson', input: start }, 'model'),
+                entry(10, 'call.result', { call: 7, tool: 9, text: 'opened', failed: false }),
+            ],
+            again,
+        );
+        expect(opened).toMatchObject({ lessons: [9], kitFailures: [] });
+    });
+
     it('drops the message being written when its call ends without writing it', () => {
         const state = run([
             ...answered.slice(0, 2),

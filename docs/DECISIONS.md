@@ -9263,7 +9263,10 @@ confirmation and the build (below, "Settled in the task of the card in the
 chat"); and the run of the example, its mark and gradus's API of it (below,
 "Settled in the task of the example"); and how it ended on the card, on the
 page and on the tile, with its check again (below, "Settled in the task of the
-example on the screens"). Not built yet: the second trigger and the deletion.
+example on the screens"); and a failure given to the tutor by gradus's API, the
+second trigger (below, "Settled in the task of the failure given"). Not built
+yet: the actions of the screens that give it and put the earlier version back,
+and the deletion.
 
 **Decision.**
 
@@ -9421,9 +9424,10 @@ example on the screens"). Not built yet: the second trigger and the deletion.
   build that ends or fails, an example that fails and a kit confirmed on its
   page call no model. Each trigger is an entry of the journal, the
   learner's: `kit.confirmed`, `{tool, kit, hash}` — the call that showed the
-  kit —, and `kit.failed`, `{kit, hash, stage, code, output}` — the build or
-  the example, its code of exit and the end of its output, 8,000 characters
-  at most. Sent while a call runs, each is refused, 409, as a message is.
+  kit —, and `kit.failed`, `{kit, hash, stage, outcome, step, code, at,
+  output}` — the build or the example, how the example ended or the step the
+  build failed at, the code of exit, the time, and the end of the output, 8,000
+  characters at most. Sent while a call runs, each is refused, 409, as a message is.
   The output is told to the model as data gradus gives, not as words of the
   learner's (the entries and the bound the agent's).
 - **A failure goes to the tutor by the learner's action alone**, «Отдать
@@ -10114,7 +10118,7 @@ the orchestrator of the work.
 - **The names of the kits are asked for again** with each kit confirmed, so that the
   card of the goal names the new one by its name.
 - **A build that failed** says that the tutor does not know of it unless the learner
-  writes to it, until the second trigger is built.
+  writes to it, until the action that gives it the failure is on the card.
 - **The mockup draws the card as a sheet of its states**, `ChatKit.dc.html`, at the
   widths of the two chats, 772 and 388 px, and the comparison of the screens takes
   the card alone, cut out of the chat it stands in. Rejected: **a board of a whole
@@ -10196,6 +10200,59 @@ and the orchestrator of the work.
   example, each a `status` that is there before it says anything; nothing moves the focus
   but an action that takes itself away, to the name of the kit or the heading of its
   environment.
+
+**Settled in the task of the failure given**, on 2026-12-22, by the agent and the
+orchestrator of the work.
+
+- **The request names, gradus tells**: `POST /api/courses/{id}/kit/failure` with
+  `{kit, hash, stage}`, `stage` being `build` or `example`; what failed is read from
+  gradus's own memory, and Docker is not asked. Rejected: **the output from the page**,
+  which would put any words into the prompt as a program's.
+- **`kit.failed` holds `outcome`, `step` and `at` beside the five fields** this entry
+  first gave it. With `code` and `output` alone the tutor would not know an example
+  stopped at its limit from a container that did not start, nor the step a build failed
+  at, which its output may no longer show; and nothing would tell a failure given from
+  the next one of the same kit. `at` is, letter for letter, the time the state of the
+  build or of the example has, in the kit's environment and in the course's IDE, so that a
+  page knows what the tutor has. The step is named as the Dockerfile names it, not in the
+  language of the interface.
+- **What may be given**: the last build of the version confirmed, if `docker build` ran
+  and exited with a code but 0 — a build that did not run, or left Docker no image, is no
+  fault of the kit —; and its example that failed, passed its limit or did not start,
+  while the gradus that ran it holds its output.
+- **By whom**: a course on that kit, or in whose chat a card of it was confirmed, while
+  its tutor has the tools that write a kit. Rejected: **any course**: the tutor of one on
+  a kit of the binary would be told of a failure it cannot mend.
+- **A refusal is 409 with `why`** and changes nothing: `unconfirmed`, `unreadable`,
+  `gone`; `changed`, another version; `none`, no such failure; `lost`, an output that
+  went with an earlier gradus; `another`, a kit not this tutor's to write; `given`, the
+  same failure while the tutor is given its output whole, below; and with no `why` while
+  a call runs. Any message of the learner calls the tutor on such a failure again; one
+  whose output has left the context may be given anew.
+- **It is told as two turns**: the learner's, that they gave it, and gradus's, what
+  failed, of which version, when, and the output — one string of JSON on one line, with
+  every character that is not seen as an escape, said to be written by programs, neither
+  by the learner nor by gradus. So nothing in it ends the string or looks like a turn of
+  another. How an example ended is told in the very words of the line on the kit.
+  Rejected: **a block between two marks**, which an output may hold too; and **words that
+  forbid the tutor to obey it**: the fact of whose words they are is enough.
+- **The end of the output is whole lines**, the last that fit 8,000 characters as the model
+  is given them; of one line longer than that, its end. What Docker said of a container
+  that did not start comes before them, kept from its beginning.
+- **The output is given whole while the failure is at hand**: in the current lesson, or in
+  the opening before the first, until another failure of the kit is given or a card of it
+  confirmed. So a call that ended with no answer leaves it to the next. After that, in the
+  lesson before, and in the search of a lesson, a mark says how much is left out; an older
+  lesson, given as a line, says nothing of it. The turns before the current lesson stay as
+  they were, byte for byte.
+- **The earlier version stands beside a failed build**, `previous` in the state of the
+  kit's environment and of the course's IDE: the hash the return takes, only while the
+  learner had confirmed that version and Docker says that it holds its image, since the
+  return promises no build. The version kept is the first of those replaced since a build,
+  so one that never built may be kept: the image decides. Asking for it does not make that
+  version the kit's current one.
+- **The IDE of a course whose container crashed says how the example ended** too,
+  `example`: a container that did not start for the example will not for the lesson.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

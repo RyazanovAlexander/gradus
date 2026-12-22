@@ -24,6 +24,12 @@ type Environment interface {
 	// Example is the example of the kit as it is: under way, or how it ended; nil for one that has not
 	// run, and for a kit of the binary.
 	Example(kit kits.Kit) *example.State
+	// Failure is the build of the image of the kit that failed by the kit's own fault, as gradus
+	// remembers it, and whether there is one; Docker is not asked.
+	Failure(kit kits.Kit) (image.State, bool)
+	// Previous is the version of the kit of the learner's own that can be put back in the place of this
+	// one and used at once, its image in Docker still; nil for none.
+	Previous(ctx context.Context, kit kits.Kit) *kits.Previous
 	// RunExample runs the example of the kit, unless it runs already, and gives the state of the kit's
 	// image and whether the example runs: with no image there it does not.
 	RunExample(ctx context.Context, kit kits.Kit) (image.State, bool)
@@ -65,7 +71,8 @@ func routeEnvironment(mux *http.ServeMux, env Environment, now func() kits.Snaps
 	}
 	mux.HandleFunc("GET /api/environment/{kit}", func(w http.ResponseWriter, r *http.Request) {
 		if kit, ok := kitOf(w, r); ok {
-			writeJSON(w, http.StatusOK, environmentOf(env, env.State(r.Context(), kit), kit, lang()))
+			waitForDocker(w)
+			writeJSON(w, http.StatusOK, environmentOf(r.Context(), env, env.State(r.Context(), kit), kit, lang()))
 		}
 	})
 	mux.HandleFunc("POST /api/environment/{kit}/build", func(w http.ResponseWriter, r *http.Request) {
@@ -85,8 +92,9 @@ func routeEnvironment(mux *http.ServeMux, env Environment, now func() kits.Snaps
 	})
 }
 
-// waitForDocker lets the answer be written however long Docker takes to say how it is, which has a
-// limit of its own, as long as the server's to write an answer.
+// waitForDocker lets the answer be written however long Docker takes to say how it is: each question put
+// to it has a limit of its own, as long as the server's to write an answer, and an answer may take
+// several.
 func waitForDocker(w http.ResponseWriter) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 }
@@ -104,7 +112,7 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 		return
 	}
 	waitForDocker(w)
-	state := environmentOf(env, env.Build(r.Context(), kit), kit, lang)
+	state := environmentOf(r.Context(), env, env.Build(r.Context(), kit), kit, lang)
 	switch state.State.State {
 	case image.Building:
 		writeJSON(w, http.StatusAccepted, state)
@@ -135,7 +143,7 @@ func runExample(w http.ResponseWriter, r *http.Request, env Environment, kit kit
 	if !runs {
 		status = http.StatusConflict
 	}
-	writeJSON(w, status, environmentOf(env, state, kit, lang))
+	writeJSON(w, status, environmentOf(r.Context(), env, state, kit, lang))
 }
 
 // streamEnvironment is the state of the kit's environment, as server-sent events, until the page
@@ -158,7 +166,7 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 		if named.Standing != kits.Ready {
 			return errGoneKit
 		}
-		if err := stream.send("state", "", environmentOf(env, env.State(r.Context(), named.Kit), named.Kit, lang())); err != nil {
+		if err := stream.send("state", "", environmentOf(r.Context(), env, env.State(r.Context(), named.Kit), named.Kit, lang())); err != nil {
 			return err
 		}
 		return stream.flush()
@@ -203,19 +211,33 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 
 // environmentState is the state of the environment of a kit, as GET /api/environment/{kit} gives it:
 // that of its image, and, once the image is there, of the example of a kit of the learner's own,
-// absent while it has not run.
+// absent while it has not run; and, beside a failed build, the version of such a kit that can be put
+// back and used at once, absent for none.
 type environmentState struct {
 	image.State
-	Example *example.State `json:"example,omitempty"`
+	Example  *example.State `json:"example,omitempty"`
+	Previous *kits.Previous `json:"previous,omitempty"`
 }
 
 // environmentOf is the environment of the kit whose image has the state, in the language of the interface.
-func environmentOf(env Environment, state image.State, kit kits.Kit, lang string) environmentState {
+func environmentOf(ctx context.Context, env Environment, state image.State, kit kits.Kit, lang string) environmentState {
 	s := environmentState{State: stateIn(state, kit, lang)}
-	if state.State == image.Built {
+	switch state.State {
+	case image.Built:
 		s.Example = env.Example(kit)
+	case image.Failed:
+		s.Previous = previousOf(ctx, env, kit)
 	}
 	return s
+}
+
+// previousOf is the version the learner may put back beside a failed build of the kit; the binary's
+// kits have none.
+func previousOf(ctx context.Context, env Environment, kit kits.Kit) *kits.Previous {
+	if !kit.Own() {
+		return nil
+	}
+	return env.Previous(ctx, kit)
 }
 
 // stateIn is the state of the kit's image with the name of its step in the language of the

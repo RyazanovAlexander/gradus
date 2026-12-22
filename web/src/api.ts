@@ -722,8 +722,10 @@ function isLesson(value: unknown): value is OpenLesson {
  * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
  * its build and the names that widen the boundary of its container (entry 44), each absent where the
  * kit gives none; hosts that are none say that the kit's build downloads nothing. `why` is there while gradus may not use the kit the goal names (entry 45), beside
- * no-kit or beside the state of a container that runs from the version confirmed earlier. `example` is there
- * in the state of the environment of a kit of the learner's own alone, its image built and its example run.
+ * no-kit or beside the state of a container that runs from the version confirmed earlier. Of a kit of the
+ * learner's own alone, `example` is there in the state of its environment, its image built and its example
+ * run, and beside a container of a course that crashed; and `previous`, beside a build that failed, is the
+ * version that can be put back and used at once.
  */
 export type IDEState = {
     state: string;
@@ -742,6 +744,7 @@ export type IDEState = {
     widen?: Widening[];
     why?: KitWhy;
     example?: ExampleState;
+    previous?: { hash: string; standing: 'ready' };
 };
 
 /**
@@ -816,6 +819,7 @@ function isIDEState(value: unknown): value is IDEState {
         widen,
         why,
         example,
+        previous,
     } = value as Record<string, unknown>;
     return (
         typeof state === 'string' &&
@@ -833,8 +837,14 @@ function isIDEState(value: unknown): value is IDEState {
         (build === undefined || isBuildFacts(build)) &&
         (widen === undefined || (Array.isArray(widen) && widen.every(isWidening))) &&
         (why === undefined || isKitWhy(why)) &&
-        (example === undefined || isExampleState(example))
+        (example === undefined || isExampleState(example)) &&
+        (previous === undefined || isPrevious(previous))
     );
+}
+
+function isPrevious(value: unknown): value is IDEState['previous'] {
+    const { hash, standing } = (value ?? {}) as Record<string, unknown>;
+    return typeof hash === 'string' && standing === 'ready';
 }
 
 function isBuildFacts(value: unknown): value is BuildFacts {

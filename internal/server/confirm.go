@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/RyazanovAlexander/gradus/internal/draft"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -115,7 +116,8 @@ func confirmKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	ide.Wake()
 	// The page that asked may go before Docker answers: the kit is confirmed, and its build with it.
 	waitForDocker(w)
-	state := environmentOf(env, env.Build(context.WithoutCancel(r.Context()), kit), kit, lang)
+	ctx := context.WithoutCancel(r.Context())
+	state := environmentOf(ctx, env, env.Build(ctx, kit), kit, lang)
 	status := http.StatusOK
 	if state.State.State == image.Building {
 		status = http.StatusAccepted
@@ -123,9 +125,13 @@ func confirmKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	writeJSON(w, status, state)
 }
 
-// refuseKit answers why a kit of the learner's own was not confirmed or not put back.
+// refuseKit answers why a kit of the learner's own was not confirmed or not put back, or a failure of it
+// not given.
 func refuseKit(w http.ResponseWriter, err error) {
+	standing := new(tutor.StandingError)
 	switch {
+	case errors.As(err, &standing):
+		writeRefusal(w, err.Error(), string(standing.Standing))
 	case errors.Is(err, kits.ErrNoOwn):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, kits.ErrAnotherHash):
@@ -171,7 +177,8 @@ func putBackKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	}
 	// Asked for, the version is the kit's current one: a build of the other removes nothing of it.
 	waitForDocker(w)
-	writeJSON(w, http.StatusOK, environmentOf(env, env.State(context.WithoutCancel(r.Context()), named.Kit), named.Kit, lang))
+	ctx := context.WithoutCancel(r.Context())
+	writeJSON(w, http.StatusOK, environmentOf(ctx, env, env.State(ctx, named.Kit), named.Kit, lang))
 }
 
 // draftFiles is what the learner may open on the card of a draft, as GET /api/courses/{id}/kit/{tool} gives
@@ -247,6 +254,72 @@ func confirmDraft(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	waitForDocker(w)
 	env.Build(context.WithoutCancel(r.Context()), kit)
 	writeJSON(w, http.StatusCreated, entry)
+}
+
+// giveFailure takes {"kit": "…", "hash": "…", "stage": "build"}, or "example", the kit of the learner's own
+// and the hash of its files, and is their one action that gives the tutor of the course the failure of the
+// kit's build, or of its example, as gradus remembers it (DECISIONS.md, entry 45): kit.failed is written,
+// which calls the model, and the answer is 201 with the entry. The page sends nothing of what failed.
+//
+// While the tutor answers it is refused, 409; and 409 with why: "unconfirmed", "unreadable" and "gone", a
+// kit gradus may not use now, "changed", another version of it by now, "none", no such failure of the
+// kit's own fault now, "lost", an example whose output went with an earlier gradus, "another", a kit this
+// course's tutor does not write, and "given", a failure the tutor has. A refusal changes nothing.
+func giveFailure(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, env Environment) {
+	var body struct {
+		Kit   string      `json:"kit"`
+		Hash  string      `json:"hash"`
+		Stage draft.Stage `json:"stage"`
+	}
+	const shape = `{"kit": "…", "hash": "…", "stage": "build"}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Kit == "" || body.Hash == "" || body.Stage != draft.Build && body.Stage != draft.Example {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape+", stage being build or example")
+		return
+	}
+	entry, err := tu.GiveFailure(r.PathValue("id"), body.Kit, body.Hash, body.Stage, func(kit kits.Kit, stage draft.Stage) (draft.Failed, error) {
+		if stage == draft.Example {
+			return exampleFailure(env.Example(kit))
+		}
+		state, failed := env.Failure(kit)
+		if !failed {
+			return draft.Failed{}, draft.ErrNoFailure
+		}
+		return buildFailure(state), nil
+	})
+	if err != nil {
+		refuseKit(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, entry)
+}
+
+// buildFailure is a build that failed as the journal holds it, the name of its step as the Dockerfile
+// gives it.
+func buildFailure(state image.State) draft.Failed {
+	data := draft.Failed{Code: state.ExitCode, At: state.StartedAt, Output: draft.Tail("", state.Output)}
+	if state.Step != nil {
+		data.Step = draft.StepNamed(state.Step.N, state.Step.Of, state.Step.Name)
+	}
+	return data
+}
+
+// exampleFailure is an example that did not pass as the journal holds it, what Docker said of a container
+// that did not start before what the container wrote; or why there is none to give.
+func exampleFailure(state *example.State) (draft.Failed, error) {
+	if state == nil || state.At == nil {
+		return draft.Failed{}, draft.ErrNoFailure
+	}
+	switch outcome := kits.CheckOutcome(state.State); outcome {
+	case kits.ExampleFailed, kits.TimedOut, kits.NotStarted:
+		if state.Output == nil {
+			return draft.Failed{}, draft.ErrLostOutput
+		}
+		return draft.Failed{Outcome: outcome, Code: state.Code, At: *state.At, Output: draft.Tail(state.Error, state.Output)}, nil
+	}
+	return draft.Failed{}, draft.ErrNoFailure
 }
 
 // writeRefusal answers 409 with the error and the word the interface tells it by, why.

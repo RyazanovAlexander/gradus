@@ -15,6 +15,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -86,6 +87,10 @@ type ideState struct {
 	Build     *buildView      `json:"build,omitempty"`
 	Widen     []kits.Widening `json:"widen,omitempty"`
 	Why       kits.Standing   `json:"why,omitempty"`
+	// Example and Previous are of a kit of the learner's own (entry 45): how its example ended, beside a
+	// container that crashed, and the version that can be put back, beside a build that failed.
+	Example  *example.State `json:"example,omitempty"`
+	Previous *kits.Previous `json:"previous,omitempty"`
 }
 
 // hostView is what a kit's build fetches and from which hosts, as the card of a build lists them.
@@ -105,9 +110,15 @@ type buildView struct {
 }
 
 // stateOfIDE is the state of the IDE of the course for a page of gradus asked for at host, whose port
-// is the address's.
-func stateOfIDE(host, id string, state image.State, kit kits.Kit, lang string) ideState {
+// is the address's, env giving what stands beside a failure.
+func stateOfIDE(ctx context.Context, env Environment, host, id string, state image.State, kit kits.Kit, lang string) ideState {
 	s := ideState{State: stateIn(state, kit, lang), Kit: kit.ID, Interface: kit.Container.Interface()}
+	switch state.State {
+	case image.Failed:
+		s.Previous = previousOf(ctx, env, kit)
+	case container.Crashed:
+		s.Example = env.Example(kit)
+	}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
 		s.Address = "http://" + ideHost(id, host) + idePrefix + id + "/"
@@ -138,13 +149,13 @@ func stateOfIDE(host, id string, state image.State, kit kits.Kit, lang string) i
 // kit that is ready, or of none, as the containers say; of one gradus may not run now, that of its
 // container if it lives — started from files the learner confirmed, it goes on to its ordinary end —,
 // and else no-kit, Docker not asked (DECISIONS.md, entry 45).
-func ideOf(ctx context.Context, ide IDE, host, id string, named kits.Named, lang string) ideState {
+func ideOf(ctx context.Context, ide IDE, env Environment, host, id string, named kits.Named, lang string) ideState {
 	if named.Standing == kits.Ready || named.Standing == kits.NoKit {
-		return stateOfIDE(host, id, ide.State(ctx, id, named.Kit), named.Kit, lang)
+		return stateOfIDE(ctx, env, host, id, ide.State(ctx, id, named.Kit), named.Kit, lang)
 	}
 	s := ideState{State: image.State{State: container.NoKit}, Kit: named.ID}
 	if state, kit, lives := ide.Living(id, named.ID); lives {
-		s = stateOfIDE(host, id, state, kit, lang)
+		s = stateOfIDE(ctx, env, host, id, state, kit, lang)
 	}
 	s.Why = named.Standing
 	return s
@@ -152,7 +163,7 @@ func ideOf(ctx context.Context, ide IDE, host, id string, named kits.Named, lang
 
 // routeIDE adds what the screen asks of a course's IDE: its state, and its start, in the language of
 // the interface, lang.
-func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) {
+func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
 	mux.HandleFunc("GET /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if !tu.Store().Has(id) {
@@ -164,10 +175,11 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) 
 			fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, ideOf(r.Context(), ide, r.Host, id, named, lang()))
+		waitForDocker(w)
+		writeJSON(w, http.StatusOK, ideOf(r.Context(), ide, env, r.Host, id, named, lang()))
 	})
 	mux.HandleFunc("POST /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
-		startIDE(w, r, tu, ide, lang())
+		startIDE(w, r, tu, ide, env, lang())
 	})
 }
 
@@ -180,7 +192,7 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string) 
 // gradus stops. The body is JSON though it says nothing, as
 // for the request of the next lesson (askLesson): a page of another site cannot send JSON without
 // a preflight.
-func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, lang string) {
+func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang string) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
 		return
@@ -190,6 +202,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 		fail(w, course.ErrNotFound)
 		return
 	}
+	waitForDocker(w)
 	var state ideState
 	for tries := 1; ; tries++ {
 		named, err := tu.Kit(id)
@@ -198,7 +211,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 			return
 		}
 		if named.Standing != kits.Ready && named.Standing != kits.NoKit {
-			state = ideOf(r.Context(), ide, r.Host, id, named, lang)
+			state = ideOf(r.Context(), ide, env, r.Host, id, named, lang)
 			break
 		}
 		started, err := ide.Start(r.Context(), id, named.Kit, course.WorkspacePath(tu.Store().Folder(id)))
@@ -214,7 +227,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 			fail(w, err)
 			return
 		}
-		state = stateOfIDE(r.Host, id, started, named.Kit, lang)
+		state = stateOfIDE(r.Context(), env, r.Host, id, started, named.Kit, lang)
 		break
 	}
 	status := http.StatusConflict
@@ -262,7 +275,7 @@ func watchIDE(ctx context.Context, host string, ide IDE, env Environment, id str
 					built, unbuilt = env.Watch(named.ID)
 				}
 			}
-			state := ideOf(ctx, ide, host, id, named, lang())
+			state := ideOf(ctx, ide, env, host, id, named, lang())
 			if ctx.Err() != nil {
 				return
 			}

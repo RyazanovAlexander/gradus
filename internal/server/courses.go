@@ -27,7 +27,7 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
 // one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to read the files
-// of a kit the tutor shows and to confirm it, to ask for the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
+// of a kit the tutor shows and to confirm it, to give the tutor a failure of a kit, to ask for the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
 func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
@@ -70,6 +70,9 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env E
 	})
 	mux.HandleFunc("POST /api/courses/{id}/kit", func(w http.ResponseWriter, r *http.Request) {
 		confirmDraft(w, r, tu, ide, env)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/kit/failure", func(w http.ResponseWriter, r *http.Request) {
+		giveFailure(w, r, tu, env)
 	})
 	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
 		askLesson(w, r, tu)
@@ -322,7 +325,8 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 // refusals are the refusals, 409, that the answer names by a word, `why`, so that the screen says which it
 // is: of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
 // confirmed already, from another page, say, or a later goal was confirmed after it —, and of a kit by its
-// card (entry 45), where a later card replaced it, or it is confirmed already.
+// card (entry 45), where a later card replaced it, or it is confirmed already, and of a failure of a kit
+// given to the tutor (giveFailure).
 var refusals = []struct {
 	err error
 	why string
@@ -332,6 +336,10 @@ var refusals = []struct {
 	{finish.ErrBeforeGoal, "before-goal"},
 	{draft.ErrNotLatest, "replaced"},
 	{draft.ErrConfirmed, "confirmed"},
+	{draft.ErrNoFailure, "none"},
+	{draft.ErrLostOutput, "lost"},
+	{draft.ErrAnotherKit, "another"},
+	{draft.ErrGiven, "given"},
 }
 
 // fail answers with the status the error of the store or the tutor means; a fault of the disk is

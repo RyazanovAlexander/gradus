@@ -170,6 +170,21 @@ func (e *Environment) Example(kit kits.Kit) *State {
 	return &State{State: string(marked.Outcome), Code: marked.Code, At: &marked.At}
 }
 
+// Previous is the version of the kit of the learner's own that its confirmation replaced, if it can be put
+// back in the place of this one and used at once: the learner had confirmed it, and Docker holds its image
+// still; nil for none, and when Docker does not say.
+func (e *Environment) Previous(ctx context.Context, kit kits.Kit) *kits.Previous {
+	own, found := e.registry.Now().OwnKit(kit.ID)
+	if !found || own.Hash != kit.Confirmed {
+		return nil
+	}
+	previous, found := e.registry.PreviousKit(own)
+	if !found || !e.Holds(ctx, previous) {
+		return nil
+	}
+	return &kits.Previous{Hash: previous.Confirmed, Standing: kits.Ready}
+}
+
 // begin takes the example of the kit for running, unless it runs already or the kit is no more the version
 // confirmed, and gives what starts it, once,
 // after the run of another version, given up, has ended with its container, and whether it runs.

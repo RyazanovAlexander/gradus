@@ -354,7 +354,7 @@ const maxName = 255
 // checkOwnPath checks the path of a file of a kit's folder: with slashes, inside the folder, where the
 // contract has a place for it, and of names that are kept, seen and read back.
 func checkOwnPath(p string) error {
-	if !utf8.ValidString(p) || strings.ContainsFunc(p, notSeen) {
+	if !utf8.ValidString(p) || strings.ContainsFunc(p, NotSeen) {
 		return errors.New("the path is not UTF-8, or holds a character that is not seen")
 	}
 	if !fs.ValidPath(p) || p == "." || strings.ContainsAny(p, `\:`) {

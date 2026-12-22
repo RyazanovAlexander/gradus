@@ -129,6 +129,9 @@ func TestADraftTakesThePlaceOfTheKit(t *testing.T) {
 	if !found || previous != (kits.Previous{Hash: first, Standing: kits.Ready}) {
 		t.Fatalf("the earlier version is %+v, %v", previous, found)
 	}
+	if kit, found := r.PreviousKit(own); !found || kit.ID != haskell || kit.Confirmed != first || !kit.Usable() {
+		t.Errorf("the earlier version is the kit %s of %q, %v", kit.ID, kit.Confirmed, found)
+	}
 	named, err := r.PutBack(haskell, first, third)
 	if err != nil || named.Standing != kits.Ready || named.Kit.Confirmed != first {
 		t.Fatalf("put back, the kit is %s of %q, %v", named.Standing, named.Kit.Confirmed, err)
@@ -136,6 +139,9 @@ func TestADraftTakesThePlaceOfTheKit(t *testing.T) {
 	d.holds("put back", map[string]string{"place": first})
 	if _, found := r.Previous(only(t, r)); found {
 		t.Error("put back, there is an earlier version still")
+	}
+	if _, found := r.PreviousKit(only(t, r)); found {
+		t.Error("put back, there is an earlier kit still")
 	}
 	if _, err := r.PutBack(haskell, first, first); !errors.Is(err, kits.ErrNoPrevious) {
 		t.Errorf("put back again: %v", err)
@@ -284,6 +290,9 @@ func TestAReplacementRefused(t *testing.T) {
 	d.write(".previous/haskell/prompt.md", "Another.\n")
 	putBack(haskell, first, second, kits.ErrAnotherHash)
 	changed, _ := r.Previous(only(t, r))
+	if kit, found := r.PreviousKit(only(t, r)); found || kit.ID != "" {
+		t.Errorf("an earlier version never confirmed is to be used at once: %s", kit.ID)
+	}
 	if named, err := r.PutBack(haskell, changed.Hash, second); err != nil || named.Standing != kits.Unconfirmed {
 		t.Errorf("changed by hand and put back, it is %s, %v", named.Standing, err)
 	}

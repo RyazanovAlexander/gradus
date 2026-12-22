@@ -172,7 +172,7 @@ func (r *ownReader) entry(at, name string) error {
 	if !info.IsDir() && left(name) {
 		return nil
 	}
-	if !utf8.ValidString(name) || strings.ContainsFunc(name, notSeen) {
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, NotSeen) {
 		return fmt.Errorf("the name %q is not UTF-8, or holds a character that is not seen", p)
 	}
 	switch {
@@ -283,10 +283,10 @@ func ownKit(dir string, read contents) (Kit, []error) {
 	return kit, faults
 }
 
-// notSeen says whether the character is not seen, and may hide what is there or show it in another
+// NotSeen says whether the character is not seen, and may hide what is there or show it in another
 // order or on another line: one of control or of format, a break of a line or of a paragraph, or one
 // Unicode has a program draw as nothing, a selector of a variation among them.
-func notSeen(c rune) bool {
+func NotSeen(c rune) bool {
 	return unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
@@ -313,7 +313,7 @@ func hiding(kit Kit) (string, bool) {
 		}
 	}
 	for _, text := range texts {
-		if strings.ContainsFunc(text, notSeen) {
+		if strings.ContainsFunc(text, NotSeen) {
 			return text, true
 		}
 	}

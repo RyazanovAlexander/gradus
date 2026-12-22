@@ -946,7 +946,7 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 		}
 	}
 	// Once the image is there, no host is listed: the card of the build is gone.
-	if got := stateOfIDE(testHost, "x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
 		t.Errorf("the state built is %+v", got)
 	}
 }
@@ -964,23 +964,23 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 		Container: kits.Container{Relay: []string{"relay"}, CodeServer: &kits.CodeServer{Settings: "/s.json"}},
 	}
 	notBuilt := image.State{State: image.NotBuilt}
-	if got := stateOfIDE(testHost, "x", notBuilt, kit, language.Russian); got.Interface != "code-server" || got.Build == nil ||
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kit, language.Russian); got.Interface != "code-server" || got.Build == nil ||
 		*got.Build != (buildView{Contents: "Грифельная доска.", Disk: "1 ГБ"}) {
 		t.Errorf("in Russian the state is %+v, %+v", got, got.Build)
 	}
-	if got := stateOfIDE(testHost, "x", notBuilt, kit, language.English); got.Build == nil || got.Build.Contents != "A slate." || got.Build.Time != "" {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kit, language.English); got.Build == nil || got.Build.Contents != "A slate." || got.Build.Time != "" {
 		t.Errorf("in English the facts are %+v", got.Build)
 	}
-	if got := stateOfIDE(testHost, "x", image.State{State: container.Running}, kit, language.English); got.Build != nil || got.Interface != "code-server" {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: container.Running}, kit, language.English); got.Build != nil || got.Interface != "code-server" {
 		t.Errorf("a container running is %+v", got)
 	}
 	web := kit
 	web.Container.CodeServer = nil
 	web.Build = kits.Build{}
-	if got := stateOfIDE(testHost, "x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
 		t.Errorf("a kit of another interface and no facts is %+v", got)
 	}
-	if got := stateOfIDE(testHost, "x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
 		t.Errorf("a kit of no web interface is %+v", got)
 	}
 	// A kit that says its build downloads nothing is told from one that says nothing of it (entry 45).
@@ -988,7 +988,7 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 		hosts []kits.Host
 		want  bool
 	}{{nil, false}, {[]kits.Host{}, true}} {
-		body, err := json.Marshal(stateOfIDE(testHost, "x", notBuilt, kits.Kit{ID: "bare", Hosts: c.hosts}, language.English))
+		body, err := json.Marshal(stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kits.Kit{ID: "bare", Hosts: c.hosts}, language.English))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1000,10 +1000,10 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 	// the card of the build saying it, and not once it is.
 	wide := kit
 	wide.Container.Widen = []kits.Widening{kits.TUN, kits.Namespaces}
-	if got := stateOfIDE(testHost, "x", notBuilt, wide, language.English); !slices.Equal(got.Widen, []kits.Widening{kits.Namespaces, kits.TUN}) {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, wide, language.English); !slices.Equal(got.Widen, []kits.Widening{kits.Namespaces, kits.TUN}) {
 		t.Errorf("a kit that widens its boundary, not built, gives %q", got.Widen)
 	}
-	if got := stateOfIDE(testHost, "x", image.State{State: image.Built}, wide, language.English); got.Widen != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: image.Built}, wide, language.English); got.Widen != nil {
 		t.Errorf("a kit that widens its boundary, built, gives %q", got.Widen)
 	}
 }

@@ -121,12 +121,12 @@ func isText(content []byte) bool {
 	return utf8.Valid(content) && !bytes.ContainsRune(content, 0)
 }
 
-// unseen says whether the text, of any number of lines, holds a character that is notSeen — but for the
+// unseen says whether the text, of any number of lines, holds a character that is NotSeen — but for the
 // end of a line, for the tab, and the mark of the byte order an editor may write first.
 func unseen(content []byte) bool {
 	content = bytes.TrimPrefix(content, []byte("\xef\xbb\xbf"))
 	content = bytes.ReplaceAll(content, []byte("\r\n"), []byte("\n"))
 	return bytes.ContainsFunc(content, func(c rune) bool {
-		return c != '\n' && c != '\t' && notSeen(c)
+		return c != '\n' && c != '\t' && NotSeen(c)
 	})
 }

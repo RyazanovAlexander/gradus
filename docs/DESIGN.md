@@ -490,7 +490,12 @@ The agent loop is the only place where the model runs.
   that showed it and the hash: the draft takes the kit's place, the entry
   `kit.confirmed` is written, the model is called on it and the image built,
   neither waiting for the other. `GET /api/courses/{id}/kit/{tool}` gives the
-  files of the card while it may be confirmed, and else why it may not. The chat
+  files of the card while it may be confirmed, and else why it may not. A failure of
+  the build or of the example of a kit goes to the tutor by `POST
+  /api/courses/{id}/kit/failure`, with the kit, the hash and the stage: gradus writes
+  `kit.failed` with what it remembers of it — the step or the outcome, the code, the
+  time and the end of the output —, and calls the model, which is told it as gradus's
+  data. No screen has that action yet. The chat
   draws the card, in the course and in the lesson, by the parts of the page of a
   kit, `web/src/ChatKit.tsx` and `KitCard.tsx`: one that waits, with its
   confirmation; one confirmed, with the build of its image and the check of its example
@@ -607,7 +612,8 @@ The agent loop is the only place where the model runs.
   writes is a draft, `kits/<id>/` of the course's folder, until it is
   confirmed; then it takes the place of the kit there, whose version is
   kept in `kits/.previous/<id>/` until the new one is built, and can be put
-  back with no build. A gradus stopped in the middle leaves no kit confirmed
+  back with no build; the state of the environment, and of a course's IDE, names it,
+  `previous`, beside a build that failed, while its image is there. A gradus stopped in the middle leaves no kit confirmed
   whose files the learner did not confirm, and files they never confirmed
   are never erased by a replacement, but kept in `kits/.kept/`. After the build of one gradus runs its example in a
   container of the kit made for it, of the boundary and the limits of a course's,

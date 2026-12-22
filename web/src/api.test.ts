@@ -607,6 +607,9 @@ describe('startIDE, buildEnvironment and runExample', () => {
             { state: 'built', example: { state: 'failed', output: [1] } },
             { state: 'built', example: { state: 'no-start', error: 1 } },
             { state: 'built', example: { state: 'running', startedAt: 1 } },
+            { state: 'failed', previous: null },
+            { state: 'failed', previous: { hash: 1, standing: 'ready' } },
+            { state: 'failed', previous: { hash: '9f86', standing: 'gone' } },
         ]) {
             answer(202, body);
             await expect(startIDE('x')).rejects.toMatchObject({ status: 202 });
@@ -622,6 +625,9 @@ describe('startIDE, buildEnvironment and runExample', () => {
             answer(202, { state: 'built', example });
             await expect(runExample('own-x')).resolves.toMatchObject({ state: { example } });
         }
+        const previous = { hash: '9f86', standing: 'ready' };
+        answer(409, { state: 'failed', exitCode: 1, previous });
+        await expect(buildEnvironment('own-x')).resolves.toMatchObject({ state: { previous } });
         answer(404, { error: 'a kit of the binary' });
         await expect(runExample('go')).rejects.toBeInstanceOf(KitNotFound);
         answer(503, { error: 'gradus is stopping' });

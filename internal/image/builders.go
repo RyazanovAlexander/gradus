@@ -111,6 +111,46 @@ func (bs *Builders) State(ctx context.Context, kit kits.Kit) State {
 	return bs.Of(kit).State(ctx)
 }
 
+// Failure is the build of the image of the kit that failed, if the last one ended so by the kit's own
+// fault, as far as gradus knows: docker build ran, and exited with a code but 0; what kept it from
+// running, or its image from Docker, is no fault of the kit. It is what State gives, but Docker is not
+// asked, and the version is not taken for the kit's current one.
+func (bs *Builders) Failure(kit kits.Kit) (State, bool) {
+	b := bs.found(kit)
+	if b == nil {
+		return State{}, false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.last == nil || b.last.running || b.last.exitCode == nil || *b.last.exitCode == 0 {
+		return State{}, false
+	}
+	return b.last.state(b.tag, b.kit.Image.Marks), true
+}
+
+// found is the builder of the version of the kit, if one was asked for.
+func (bs *Builders) found(kit kits.Kit) *Builder {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	if each, asked := bs.byKit[kit.ID]; asked && kit.Usable() {
+		if b, asked := each.byVersion[Hash(kit)]; asked {
+			return b.Builder
+		}
+	}
+	return nil
+}
+
+// Holds says whether Docker holds the image of the kit, which is not taken for the kit's current
+// version; false too when Docker does not say.
+func (bs *Builders) Holds(ctx context.Context, kit kits.Kit) bool {
+	tag, err := Tag(bs.cfg.UID, bs.cfg.GID, kit.ID, Hash(kit))
+	if err != nil || !kit.Usable() {
+		return false
+	}
+	exists, err := bs.cfg.Docker.ImageExists(ctx, tag)
+	return err == nil && exists
+}
+
 // Build starts the build of the image of the kit, as its builder does. An image there already is as one
 // built: Config.Built is told of it.
 func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
