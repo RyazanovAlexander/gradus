@@ -202,6 +202,8 @@ func TestMarksThatCannotBeReadConfirmNothing(t *testing.T) {
 		strings.Replace(string(good), `"confirmedAt"`, `"when"`, 1),
 		strings.Replace(string(good), hash, hash[1:], 1),
 		strings.Replace(string(good), "own-haskell", "haskell", 1),
+		strings.Replace(string(good), `"confirmedAt"`, `"previous": {"hash": "none"}, "confirmedAt"`, 1),
+		strings.Replace(string(good), `"confirmedAt"`, `"previous": {"hash": "`+hash+`", "previous": {"hash": "`+hash+`"}}, "confirmedAt"`, 1),
 	} {
 		said.Reset()
 		if err := os.WriteFile(s.marksOf(), []byte(content), 0o600); err != nil {

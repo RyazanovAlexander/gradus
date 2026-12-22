@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,17 +27,48 @@ const MarksFile = "kits.json"
 // marks are what MarksFile holds, by the ids of the kits inside gradus:
 //
 //	{"kits": {"own-haskell": {
-//	  "hash": "9f86…", "confirmedAt": "2026-12-22T10:00:00Z", "files": {"kit.yaml": "2c26…", …}}}}
+//	  "hash": "9f86…", "confirmedAt": "2026-12-22T10:00:00Z", "files": {"kit.yaml": "2c26…", …},
+//	  "previous": {"hash": …}}}}
 type marks struct {
 	Kits map[string]mark `json:"kits"`
 }
 
+// set puts the mark in the place of the kit's, nil for none.
+func (m *marks) set(id string, to *mark) {
+	if to == nil {
+		delete(m.Kits, id)
+		return
+	}
+	if m.Kits == nil {
+		m.Kits = map[string]mark{}
+	}
+	m.Kits[id] = *to
+}
+
 // mark is a confirmation: the hash of the files the learner confirmed, when, and the sha256 of each of
-// them by its path, by which the next confirmation says what changed since.
+// them by its path, by which the next confirmation says what changed since; and the mark of the
+// version kept to be put back, if the learner had confirmed that one. The mark confirms nothing of it
+// where it lies, and may outlive it.
 type mark struct {
 	Hash        string            `json:"hash"`
 	ConfirmedAt time.Time         `json:"confirmedAt"`
 	Files       map[string]string `json:"files"`
+	Previous    *mark             `json:"previous,omitempty"`
+}
+
+// of is the confirmation of the files with the hash, that of the kit or of its earlier version, alone;
+// nil if the mark holds none.
+func (m mark) of(hash string) *mark {
+	switch {
+	case hash == "":
+		return nil
+	case m.Hash == hash:
+		m.Previous = nil
+		return &m
+	case m.Previous != nil && m.Previous.Hash == hash:
+		return m.Previous
+	}
+	return nil
 }
 
 var hexHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -68,7 +100,9 @@ func loadMarks(path string) (marks, error) {
 		return marks{}, errors.New("something follows the marks")
 	}
 	for id, mark := range m.Kits {
-		if !kitID.MatchString(id) || !strings.HasPrefix(id, ownPrefix) || !hexHash.MatchString(mark.Hash) {
+		earlier := mark.Previous
+		if !kitID.MatchString(id) || !strings.HasPrefix(id, ownPrefix) || !hexHash.MatchString(mark.Hash) ||
+			earlier != nil && (!hexHash.MatchString(earlier.Hash) || earlier.Previous != nil) {
 			return marks{}, fmt.Errorf("the mark of %q is not one of gradus's", id)
 		}
 	}
@@ -92,12 +126,12 @@ var (
 // ErrNoOwn. A mark that could not be written is an error, and confirms nothing. Marks gradus could not
 // read are written anew, with this one alone.
 func (r *Registry) Confirm(id, hash string) (Kit, error) {
-	if r.folder == "" || !strings.HasPrefix(id, ownPrefix) {
+	name, ok := ownName(id)
+	if r.folder == "" || !ok {
 		return Kit{}, ErrNoOwn
 	}
-	r.confirming.Lock()
-	defer r.confirming.Unlock()
-	defer lockFolder(filepath.Dir(r.folder))()
+	s, release := r.hold(name)
+	defer release()
 	now, m := r.now()
 	own, found := now.OwnKit(id)
 	switch {
@@ -110,23 +144,46 @@ func (r *Registry) Confirm(id, hash string) (Kit, error) {
 	case own.Hash != hash:
 		return Kit{}, ErrAnotherHash
 	}
-	kit := own.Kit
-	kit.Confirmed = own.Hash
-	if m.Kits[id].Hash == own.Hash {
-		return kit, nil
+	return r.confirm(s, name, own, m)
+}
+
+// confirm writes the mark of the kit as it lies in the folder name, unless it is there already, m being
+// the marks, and gives the kit confirmed.
+func (r *Registry) confirm(s shelf, name string, own Own, m marks) (Kit, error) {
+	was := m.Kits[own.ID]
+	if was.Hash != own.Hash {
+		earlier, _ := s.hash(path.Join(previousFolder, name))
+		m.set(own.ID, r.markOf(own, was, earlier))
+		if err := r.save(m); err != nil {
+			return Kit{}, err
+		}
 	}
-	if m.Kits == nil {
-		m.Kits = map[string]mark{}
+	return own.confirmed(), nil
+}
+
+// markOf is the mark of the version confirmed now, was being the kit's mark before, and earlier the
+// hash of the version kept to be put back, "" for none.
+func (r *Registry) markOf(own Own, was mark, earlier string) *mark {
+	now := &mark{Hash: own.Hash, ConfirmedAt: r.clock().UTC(), Files: hashes(own.Files)}
+	if earlier != own.Hash {
+		now.Previous = was.of(earlier)
 	}
-	m.Kits[id] = mark{Hash: own.Hash, ConfirmedAt: r.clock().UTC(), Files: hashes(own.Files)}
+	return now
+}
+
+// save writes the marks.
+func (r *Registry) save(m marks) error {
 	content, err := json.MarshalIndent(m, "", "  ")
+	if err == nil && r.step != nil {
+		err = r.step("mark")
+	}
+	if err == nil {
+		err = disk.Replace(r.marksPath(), append(content, '\n'))
+	}
 	if err != nil {
-		return Kit{}, err
+		return fmt.Errorf("the confirmation could not be written: %w", err)
 	}
-	if err := disk.Replace(r.marksPath(), append(content, '\n')); err != nil {
-		return Kit{}, fmt.Errorf("the confirmation could not be written: %w", err)
-	}
-	return kit, nil
+	return nil
 }
 
 // marksPath is the path of MarksFile, beside the folder of the kits.

@@ -341,3 +341,95 @@ func TestAStartTakesTheKitAgain(t *testing.T) {
 		t.Errorf("of a kit changed meanwhile the IDE is %+v", got)
 	}
 }
+
+// The learner puts the version a draft replaced back, with no build: the state of its environment is
+// the answer, the courses are told, and what they are shown says whether there is such a version. One
+// they had never confirmed waits for it, and says so.
+func TestTheLearnerPutsAnEarlierVersionBack(t *testing.T) {
+	o := withOwnKit(t)
+	created, err := o.store.Create("Haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := o.store.Folder(created.ID)
+	// draft puts another version over the kit, from the course, and gives the hashes of the two.
+	draft := func() (earlier, now string) {
+		t.Helper()
+		earlier = o.shown().Card.Hash
+		drafts := filepath.Join(folder, "kits")
+		kittest.PutOwn(t, drafts, "haskell")
+		at := filepath.Join(drafts, "haskell", "prompt.md")
+		if err := os.WriteFile(at, []byte("Another.\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		read, err := o.tu.Registry().ReadDraft(folder, "own-haskell")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := o.tu.Registry().ConfirmDraft(folder, "own-haskell", read.Hash, earlier); err != nil {
+			t.Fatal(err)
+		}
+		return earlier, read.Hash
+	}
+	const path = "/api/kits/own-haskell/previous"
+	putBack := func(hash, replaces string, status int, value any) {
+		t.Helper()
+		answer(t, postTo(t, o.handler, path, `{"hash":"`+hash+`","replaces":"`+replaces+`"}`, nil), status, value)
+	}
+	if o.shown().Previous != nil {
+		t.Error("a kit replaced by none has an earlier version")
+	}
+
+	byHand, now := draft()
+	if shown := o.shown(); shown.Previous == nil || *shown.Previous != (kits.Previous{Hash: byHand, Standing: kits.Unconfirmed}) {
+		t.Fatalf("the earlier version is %+v", shown.Previous)
+	}
+	var refused map[string]string
+	for _, body := range []string{`{}`, `{"hash":"` + byHand + `"}`, `{"replaces":""}`, `{"hash":"` + byHand + `","replaces":null}`} {
+		answer(t, postTo(t, o.handler, path, body, nil), http.StatusBadRequest, &refused)
+	}
+	for _, id := range []string{kittest.ID, "haskell"} {
+		answer(t, postTo(t, o.handler, "/api/kits/"+id+"/previous", `{"hash":"`+byHand+`","replaces":""}`, nil), http.StatusNotFound, &refused)
+	}
+	if response := postTo(t, o.handler, path, `{"hash":"`+byHand+`","replaces":"`+now+`"}`, map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"}); response.StatusCode != http.StatusForbidden {
+		t.Errorf("another site's request is %d, want 403", response.StatusCode)
+	}
+	if putBack(byHand, byHand, http.StatusConflict, &refused); refused["why"] != "changed" {
+		t.Errorf("files changed since are refused with %v", refused)
+	}
+	if o.ide.woken != 0 {
+		t.Errorf("refused, %d are woken", o.ide.woken)
+	}
+	var waits map[string]string
+	if putBack(byHand, now, http.StatusOK, &waits); len(waits) != 1 || waits["why"] != "unconfirmed" || o.ide.woken != 1 {
+		t.Errorf("put back, a version never confirmed is %v, %d woken", waits, o.ide.woken)
+	}
+	if putBack(byHand, byHand, http.StatusConflict, &refused); refused["why"] != "none" {
+		t.Errorf("with no earlier version it is refused with %v", refused)
+	}
+
+	var state image.State
+	o.confirm(byHand, http.StatusAccepted, &state)
+	confirmed, now := draft()
+	builds := o.env.builds
+	o.env.state = image.State{State: image.Built, Image: testImage}
+	if putBack(confirmed, now, http.StatusOK, &state); state.State != image.Built || o.env.builds != builds || o.ide.woken != 3 {
+		t.Errorf("put back, the state is %+v, %d built, %d woken", state, o.env.builds-builds, o.ide.woken)
+	}
+	if shown := o.shown(); shown.Standing != kits.Ready || shown.Card.Hash != confirmed || shown.Previous != nil {
+		t.Errorf("put back, the learner is shown %s, %+v", shown.Standing, shown.Previous)
+	}
+
+	// Of a kit that cannot be read there is no card, and the answer gives what the request names.
+	draft()
+	if err := os.WriteFile(filepath.Join(o.folder, "kit.yaml"), []byte("id: [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	broken := o.shown()
+	if broken.Standing != kits.Unreadable || broken.Card != nil || broken.Hash == "" || broken.Previous == nil {
+		t.Fatalf("of a kit broken by hand the learner is shown %+v", broken)
+	}
+	if putBack(broken.Previous.Hash, broken.Hash, http.StatusOK, &state); state.State != image.Built || o.shown().Standing != kits.Ready {
+		t.Errorf("put back over it, the state is %+v and the kit %s", state, o.shown().Standing)
+	}
+}

@@ -91,6 +91,15 @@ type Config struct {
 	UID, GID int
 	// Kit is the kit whose image is built.
 	Kit kits.Kit
+	// Built is told that the image of the kit is there, built or found when its build was asked for,
+	// and answers whether the images of the kit's other versions may go: kits.Registry.Built, which
+	// keeps the image of a version the learner may put back. nil for always.
+	Built func(kits.Kit) bool
+}
+
+// built is Built of the config.
+func (cfg Config) built(kit kits.Kit) bool {
+	return cfg.Built == nil || cfg.Built(kit)
 }
 
 // Builder builds the image of a kit, one build at a time, and says what state the environment of
@@ -103,6 +112,8 @@ type Builder struct {
 	// broken is why there is no build on this system or of these files, if there is none.
 	broken error
 	tarred []byte
+	// built is told of the image there, and answers whether those of other versions may go.
+	built func(kits.Kit) bool
 	// logf is gradus's log, where the builder says what it removed of earlier versions.
 	logf func(format string, args ...any)
 
@@ -192,7 +203,7 @@ func NewBuilder(ctx context.Context, cfg Config) *Builder {
 
 // newVersionBuilder is NewBuilder, for a kit whose other versions have builders too.
 func newVersionBuilder(ctx context.Context, cfg Config, shared *shared) *Builder {
-	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, ctx: ctx, logf: log.Printf, shared: shared}
+	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, built: cfg.built, ctx: ctx, logf: log.Printf, shared: shared}
 	b.broken = b.prepare()
 	return b
 }
@@ -308,8 +319,8 @@ func (b *Builder) Build(ctx context.Context) State {
 // run runs `docker build` with the files of the kit's image as its context on stdin, through BuildKit, its
 // output plain, for the learner's uid, keeping BuildKit's cache — no --no-cache —, so that a build
 // that failed goes on from the step it failed at; and the base as the digest pins it — no --pull. A
-// build that ended with the image in Docker removes what earlier versions left (prune) before it is
-// done, so that gradus, stopping, waits for that too.
+// build that ended with the image in Docker removes what earlier versions left (prune), if they may go,
+// before it is done, so that gradus, stopping, waits for that too.
 func (b *Builder) run(run *build) {
 	defer close(run.done)
 	cmd, err := b.cli.Command(b.ctx, []string{"DOCKER_BUILDKIT=1"},
@@ -349,8 +360,10 @@ func (b *Builder) run(run *build) {
 		// not take. So the build is the image Docker holds after it, whatever the builder.
 		code := 0
 		missing := b.loaded()
+		// Whoever sees the image built finds no earlier version to put back.
+		alone := missing == "" && b.built(b.kit)
 		b.end(run, &code, missing)
-		if missing == "" {
+		if alone {
 			b.prune()
 		}
 	case b.ctx.Err() != nil:

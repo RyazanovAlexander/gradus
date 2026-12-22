@@ -37,7 +37,7 @@ func TestTheRegistryAloneConfirmsAKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"../kits/marks.go", "../kits/registry.go"}; !slices.Equal(found, want) {
+	if want := []string{"../kits/registry.go"}; !slices.Equal(found, want) {
 		t.Errorf("a kit is confirmed in %v, want %v", found, want)
 	}
 }

@@ -5,6 +5,8 @@ package image
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -346,5 +348,60 @@ func TestAStopDuringARemovalSaysNothing(t *testing.T) {
 	}
 	if got := f.calls(); slices.Contains(got, "volume rm gradus-cache-1000") {
 		t.Errorf("the volume was removed after the stop: %q", got)
+	}
+}
+
+// The image of a kit built is told of before the build is seen to have ended, and the images of its
+// other versions stay if they may not go yet; so is one that was there when the build was asked for,
+// of the very kit asked for, though another version of the same image was asked for first; and nothing
+// is told by a state asked for, nor of a build that failed.
+func TestTheImagesOfOtherVersionsGoOnceTheyMay(t *testing.T) {
+	f := newFakeDocker(t)
+	const earlier = "gradus-course:1000-1000-beads-0123456789ab"
+	f.write("images", earlier+"\n")
+	ctx, bs := builders(t, f)
+	var told []string
+	may := false
+	bs.cfg.Built = func(kit kits.Kit) bool {
+		told = append(told, kit.Confirmed)
+		if state, running := bs.byKit[kit.ID].byVersion[Hash(kit)].running(); len(told) == 1 && !running {
+			t.Errorf("told of a build seen as %s", state.State)
+		}
+		return may
+	}
+	first, second := fixture, fixture
+	first.Confirmed, second.Confirmed = "first", "second"
+	build := func(kit kits.Kit) {
+		t.Helper()
+		bs.Build(ctx, kit)
+		if err := bs.Of(kit).Wait(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.write("build.sh", "exit 1\n")
+	build(first)
+	if bs.State(ctx, first).State != Failed || len(told) != 0 {
+		t.Fatalf("of a build that failed it is told %q", told)
+	}
+	f.write("build.sh", "touch \"$dir/built\"\n")
+	build(first)
+	if got := bs.State(ctx, first); got.State != Built || !slices.Equal(told, []string{"first"}) {
+		t.Fatalf("the image is %s, and it is told of %q", got.State, told)
+	}
+	build(second)
+	if !slices.Equal(told, []string{"first", "second"}) {
+		t.Errorf("it is told of %q", told)
+	}
+	if calls := f.read("calls"); strings.Contains(calls, "image rm") {
+		t.Errorf("an image that may not go was removed:\n%s", calls)
+	}
+	may = true
+	later := changedImage(fixture, "later")
+	if err := os.Remove(filepath.Join(f.dir, "built")); err != nil {
+		t.Fatal(err)
+	}
+	build(later)
+	if calls := f.read("calls"); !strings.Contains(calls, "image rm "+earlier) {
+		t.Errorf("an image that may go stays:\n%s", calls)
 	}
 }

@@ -551,9 +551,11 @@ later calls.
   said in gradus's log.
 - **The learner's own kits** (entry 45; **built today**: the registry, which
   reads them each time the kits are asked for, by the bounds of entry 45,
-  and holds each with its hash or the reason it cannot be read; and the
+  and holds each with its hash or the reason it cannot be read; the
   confirmation, `GET /api/kits/{id}/confirmation` and `POST
-  /api/kits/{id}/confirm`, which builds the kit; no screen has it yet, the
+  /api/kits/{id}/confirm`, which builds the kit; what puts a draft in the
+  place of a kit; and the return of the version it replaced, `POST
+  /api/kits/{id}/previous`; no screen has them yet, the
   tutor writes no kit, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
@@ -566,7 +568,11 @@ later calls.
   mcp` alike, and runs in a container of the very version confirmed. A kit
   the tutor
   writes is a draft, `kits/<id>/` of the course's folder, until it is
-  confirmed. After the build of one gradus runs its example. A kit that
+  confirmed; then it takes the place of the kit there, whose version is
+  kept in `kits/.previous/<id>/` until the new one is built, and can be put
+  back with no build. A gradus stopped in the middle leaves no kit confirmed
+  whose files the learner did not confirm, and files they never confirmed
+  are never erased by a replacement, but kept in `kits/.kept/`. After the build of one gradus runs its example. A kit that
   cannot be read stands in «Наборы» with the reason and stops nothing.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,

@@ -31,6 +31,18 @@ func (k Kit) Own() bool {
 	return strings.HasPrefix(k.ID, ownPrefix)
 }
 
+// ownName is the name of the folder of the kit of the learner's own with the id, and whether it is the
+// id of one.
+func ownName(id string) (string, bool) {
+	name, own := strings.CutPrefix(id, ownPrefix)
+	return name, own && isOwnName(name)
+}
+
+// isOwnName says whether the name of a folder may be that of a kit of the learner's own.
+func isOwnName(name string) bool {
+	return kitID.MatchString(name) && len(name) <= maxOwnID
+}
+
 // The bounds of the folder of a kit of the learner's own.
 const (
 	maxFiles   = 200
@@ -68,29 +80,39 @@ func readOwn(root *os.Root, name string) (contents, error) {
 }
 
 func readOwnOnce(root *os.Root, name string) (contents, error) {
-	info, err := root.Lstat(name)
-	switch {
-	case err != nil:
-		return contents{}, unread("the folder", err)
-	case info.Mode()&fs.ModeSymlink != 0:
-		return contents{}, errors.New("the folder is a link, and gradus follows none")
-	case !info.IsDir():
-		return contents{}, errChanged
-	}
-	folder, err := root.OpenRoot(name)
+	folder, info, err := openFolder(root, name)
 	if err != nil {
-		return contents{}, unread("the folder", err)
+		return contents{}, err
 	}
 	defer func() { _ = folder.Close() }()
-	if opened, err := folder.Stat("."); err != nil || !os.SameFile(info, opened) {
-		return contents{}, errChanged
-	}
 	r := ownReader{root: folder}
 	if err := r.folder(".", info); err != nil {
 		return contents{}, err
 	}
 	slices.SortFunc(r.read.files, byPath)
 	return r.read, nil
+}
+
+// openFolder opens the folder name of root, which may be no link, and gives what was looked at there.
+func openFolder(root *os.Root, name string) (*os.Root, fs.FileInfo, error) {
+	info, err := root.Lstat(name)
+	switch {
+	case err != nil:
+		return nil, nil, unread("the folder", err)
+	case info.Mode()&fs.ModeSymlink != 0:
+		return nil, nil, errors.New("the folder is a link, and gradus follows none")
+	case !info.IsDir():
+		return nil, nil, errChanged
+	}
+	folder, err := root.OpenRoot(name)
+	if err != nil {
+		return nil, nil, unread("the folder", err)
+	}
+	if opened, err := folder.Stat("."); err != nil || !os.SameFile(info, opened) {
+		_ = folder.Close()
+		return nil, nil, errChanged
+	}
+	return folder, info, nil
 }
 
 // ownReader reads the folder of a kit, root, into read, and counts what it read against the bounds.
@@ -226,7 +248,7 @@ func unread(what string, err error) error {
 // inside gradus: strictly, as kitOf reads a kit of this repository, its example among it, and within
 // the bounds of what gradus takes from it.
 func ownKit(dir string, read contents) (Kit, error) {
-	if !kitID.MatchString(dir) || len(dir) > maxOwnID {
+	if !isOwnName(dir) {
 		return Kit{}, fmt.Errorf("the name of the folder, the kit's id, is not lowercase Latin letters, digits and hyphens, a letter first, %d at most", maxOwnID)
 	}
 	kit, err := kitOf(dir, read, true)

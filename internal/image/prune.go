@@ -45,7 +45,8 @@ func earlierTags(uid int, kit string) (ofKit, ofNoKit *regexp.Regexp) {
 
 // prune removes the images of the kit's earlier versions for the uid, those of no kit, and the
 // volume of the cache of the uid alone, and says so in the log. It runs after a build that ended
-// with the image in Docker, and stops with gradus. Once another version of the kit was asked for after
+// with the image in Docker, once no earlier version may be put back (Config.Built), and stops with
+// gradus. Once another version of the kit was asked for after
 // this one, it removes nothing: this version is then replaced (DECISIONS.md, entry 45), by a newer one
 // or by an earlier one put back, whose image would leave as another version's. What the build of the
 // version replaced made stays until the next build that ends well.

@@ -203,6 +203,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The kits are those of the binary and the learner's own, in their folder beside the courses
 	// (DECISIONS.md, entry 45).
 	registry := kits.NewRegistry(builtin, kits.OwnFolder(dir))
+	registry.Recover()
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
 	tu := tutor.New(ctx, course.NewStore(dir), model, registry)
@@ -214,7 +215,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	})
 	// The image of each kit's container is built by the learner's own Docker, for their uid, on their
 	// action alone (DECISIONS.md, entries 35 and 41); a build ends when gradus stops.
-	env := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid()})
+	env := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Built: registry.Built})
 	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.

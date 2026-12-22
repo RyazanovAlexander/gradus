@@ -91,7 +91,8 @@ func (bs *Builders) State(ctx context.Context, kit kits.Kit) State {
 	return bs.Of(kit).State(ctx)
 }
 
-// Build starts the build of the image of the kit, as its builder does.
+// Build starts the build of the image of the kit, as its builder does. An image there already is as one
+// built: Config.Built is told of it.
 func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
 	if !kit.Usable() {
 		return bs.Of(kit).Build(ctx)
@@ -105,7 +106,11 @@ func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
 		b.requests--
 		bs.mu.Unlock()
 	}()
-	return b.Build(ctx)
+	state := b.Build(ctx)
+	if state.State == Built {
+		bs.cfg.built(kit)
+	}
+	return state
 }
 
 // Image is the name and tag of the image of the kit, empty if there is none on this system.

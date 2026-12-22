@@ -1,5 +1,5 @@
-// Package disk writes the small files gradus keeps beside the courses — the settings and the marks
-// of the learner's own kits —, so that one is whole whenever it is read.
+// Package disk writes the small files gradus keeps beside the courses — the settings, the marks of the
+// learner's own kits and the files of those —, so that one is whole whenever it is read.
 package disk
 
 import (
@@ -28,4 +28,30 @@ func Replace(path string, content []byte) error {
 		return err
 	}
 	return os.Rename(written, path)
+}
+
+// Create writes the content into a new file at the path in root, whose folder is there, and brings it
+// to the disk.
+func Create(root *os.Root, path string, content []byte) error {
+	file, err := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// SyncFolder brings the names in the folder at the path in root to the disk, where the system can: some
+// have no such call for a folder.
+func SyncFolder(root *os.Root, path string) {
+	if folder, err := root.Open(path); err == nil {
+		_ = folder.Sync()
+		_ = folder.Close()
+	}
 }

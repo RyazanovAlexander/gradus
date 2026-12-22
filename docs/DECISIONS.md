@@ -9207,11 +9207,13 @@ with the earlier version of a kit kept until the new one is built, and
 accepted it the same day. Built on 2026-12-22: the registry of the kits of
 the binary and the learner's own, package `kits` (below, "Settled in the
 task of the registry"); the IDE of every kit on an origin of its course's
-own (below, "Settled in the task of the origin"); and the confirmation of a
+own (below, "Settled in the task of the origin"); the confirmation of a
 kit put into the folder by hand, by gradus's API, with the refusal of any
-other (below, "Settled in the task of the confirmation"). Not built yet:
-the drafts and what replaces a kit from the chat, the tools that write one,
-the card and the marks in the interface, the run of the example, the two
+other (below, "Settled in the task of the confirmation"); and what puts a
+draft in the place of a kit and the earlier version back, the return by
+gradus's API too (below, "Settled in the task of the replacement"). Not
+built yet: the tools that write a draft, its confirmation in the chat, the
+card and the marks in the interface, the run of the example, the two
 triggers and the deletion.
 
 **Decision.**
@@ -9291,7 +9293,10 @@ triggers and the deletion.
     that failed would else leave every course on the kit with none: until
     the tutor mends it, the learner may put the earlier version back, by an
     action beside the failure, «Вернуть прежнюю версию», with no build. A
-    version changed by hand in its folder has no such copy.
+    version changed by hand in its folder has no such copy: there is no
+    earlier version to put back. Files the learner never confirmed, such a
+    change among them, gradus does not erase when a draft replaces them: it
+    keeps them (below, "Settled in the task of the replacement").
 - **A kit gradus cannot read is no fault of gradus**: it stops neither its
   start nor the other kits, stands in «Наборы» with the reason, and is
   chosen by no goal. A link in place of a file or a folder, a file that is
@@ -9705,6 +9710,71 @@ the orchestrator of the work.
   files. The same words refuse a command.
 - **A kit confirmed wakes the page of every open course**, so that the
   course that waited for it takes its IDE without a reload.
+
+**Settled in the task of the replacement**, on 2026-12-22, by the agent and
+the orchestrator of the work.
+
+- **One order for both ways**, a draft in the place of a kit and the earlier
+  version put back: the files, from memory, are written aside, brought to
+  the disk and read back; the folder there is moved to `.replaced/<id>` and
+  its hash taken once more, so that a file saved in the last moment refuses
+  the replacement; the new folder is moved into the place; the mark is
+  written; and then `.replaced/<id>` goes where it belongs: to
+  `.previous/<id>`, or, where an earlier version is kept already, away. What
+  cannot be done — a full disk, a move refused, a mark not written — leaves
+  everything as it was.
+- **What a stop of gradus leaves is settled by where the folders lie**, at the
+  next start and before each action on the kit, with no journal of actions:
+  a kit whose place is empty has the version of `.replaced/` back; else that
+  version goes where it belongs. A stop between the folder and its mark
+  leaves the new version to be confirmed. Rejected: **the earlier version
+  returned to an empty place**, which would bring back a kit the learner
+  removed by hand; **a replacement without its mark undone at the start**,
+  which would erase a folder the learner may have changed since. A start
+  waits for no other gradus, and fails for none of it: the log says what
+  could not be done.
+- **Files the learner never confirmed are never erased by gradus**: a folder
+  put there by hand, or an edit by hand, that a draft replaced goes, once it
+  would be erased — the new version built, an earlier one kept already, the
+  earlier one put back —, to `kits/.kept/<id>/<the first 12 digits of its
+  hash>/`, with a line in the log. gradus reads nothing back from there, and
+  no screen shows it; it goes with the kit. After a stop in the middle a
+  version that was confirmed may be kept there too. Rejected: **erasing them
+  with a word on the card**, which loses the learner's own work to a build
+  that ends well; **refusing the draft**, which leaves the learner to move
+  folders by hand.
+- **A folder gradus cannot take the hash of** — a link, past the bounds, not
+  readable — **is not replaced**: the refusal says that it cannot be read, and
+  the learner moves it.
+- **The confirmation of a draft names the draft and what it replaces**, by
+  their hashes, and may be asked again: where the kit is that draft already,
+  it is done, whatever it replaced, and the draft leaves the course. A draft
+  is read by the reading of a kit of the learner's folder, and through no
+  link, the course's `kits/` among them.
+- **The mark holds that of the earlier version**, `previous`, so that, put
+  back, those very files are confirmed; one never confirmed, or changed in
+  `.previous/` by hand, waits for it.
+- **The earlier version goes once the image of the kit is there**, built, or
+  found when its build is asked for, as where the commands alone changed,
+  and before the images of other versions are removed, under the lock of
+  its return: so a version that can be put back has its image. The image
+  counts, not the version, since two versions may have one image and one
+  build. Until then a build that ends well removes no image. A gradus stopped
+  between the end of Docker's build and this keeps the earlier version until
+  the next build that ends well.
+- **The return is one request**, `POST /api/kits/{id}/previous` with the hash of
+  the earlier version and that of the files in its place, both of which `GET
+  /api/kits/{id}/confirmation` gives, of a kit that cannot be read too. It builds nothing; its answer is the state of
+  the environment, or that the version waits to be confirmed. The version
+  that failed is erased. It confirms nothing, so a `kits.json` that cannot be
+  read refuses it and is not written over, as a confirmation writes it.
+- **The kits are read by nobody of the same gradus while a folder takes the
+  place of another**, so that no course finds its kit gone for that moment.
+  Another gradus or `gradus mcp` may, between two renames; its next reading
+  finds it. The folder of courses and `kits/` are locked each by itself, since
+  two folders of courses may share one `kits/` by a link. On Windows, with no
+  lock of a folder, two graduses that replace a kit in the same moment may
+  refuse one another.
 
 **Not decided here.** The look of the mark, of the card and of the states of
 an own kit: their boards'. An exchange of

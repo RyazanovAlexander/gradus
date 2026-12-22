@@ -30,8 +30,16 @@ type Registry struct {
 	logf    func(format string, args ...any)
 	clock   func() time.Time
 
-	// confirming holds one confirmation at a time, from the reading of the marks to their writing.
+	// confirming holds one action at a time that changes the marks or the learner's folder, from the
+	// reading of them to their writing.
 	confirming sync.Mutex
+	// placing is held for writing while a version of a kit takes the place of another, and for reading
+	// while the kits are read for anybody but that action, so that none finds the place empty. It is
+	// taken after confirming, and nothing but the disk is waited for under either.
+	placing sync.RWMutex
+	// step is called before each thing that changes the learner's folder or the marks: a test's, which
+	// stops gradus there or refuses it.
+	step func(what string) error
 
 	mu sync.Mutex
 	// known are the learner's own kits as they were read last, by the names of their folders; the map
@@ -86,6 +94,13 @@ type Own struct {
 	mark mark
 }
 
+// confirmed is the kit to be built and run: its files are the ones the learner confirmed.
+func (o Own) confirmed() Kit {
+	kit := o.Kit
+	kit.Confirmed = o.Hash
+	return kit
+}
+
 // Confirmed says whether the learner confirmed the kit as it is here.
 func (o Own) Confirmed() bool {
 	return o.Err == nil && o.Hash != "" && o.mark.Hash == o.Hash
@@ -95,6 +110,8 @@ func (o Own) Confirmed() bool {
 // kit, but one whose name begins with a dot; so is a link, which fails the kit. A kit that cannot be
 // read stands with its reason, and hides no other.
 func (r *Registry) Now() Snapshot {
+	r.placing.RLock()
+	defer r.placing.RUnlock()
 	now, _ := r.now()
 	return now
 }
@@ -115,9 +132,7 @@ func (r *Registry) now() (Snapshot, marks) {
 		own := &now.Own[i]
 		own.mark = m.Kits[own.ID]
 		if own.Confirmed() {
-			kit := own.Kit
-			kit.Confirmed = own.Hash
-			now.Kits = append(now.Kits, kit)
+			now.Kits = append(now.Kits, own.confirmed())
 		}
 	}
 	slices.SortFunc(now.Kits, func(a, b Kit) int { return strings.Compare(a.ID, b.ID) })

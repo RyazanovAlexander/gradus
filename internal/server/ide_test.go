@@ -752,6 +752,9 @@ func TestAGETChangesNothing(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(courses, kits.MarksFile)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the GETs confirmed a kit: %v", err)
 	}
+	if held, err := os.ReadDir(kits.OwnFolder(courses)); err != nil || len(held) != 1 {
+		t.Errorf("after the GETs the learner's folder holds %v, %v", held, err)
+	}
 	if len(after) != len(before) || len(ide.started) != 0 || env.builds != 0 || len(model.Requests()) != 0 || ide.pagesOf(id) != 0 {
 		t.Errorf("the GETs wrote %d entries, started %q, built %d times, called the model %d times and left %d pages open",
 			len(after)-len(before), ide.started, env.builds, len(model.Requests()), ide.pagesOf(id))

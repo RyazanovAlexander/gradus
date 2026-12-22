@@ -17,7 +17,8 @@ kits a course may take at `/api/kits` and their pages at `/kits`, with
 the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
 `/api/kits/{id}/confirmation` and takes its confirmation, which builds it,
-at `/api/kits/{id}/confirm`, and
+at `/api/kits/{id}/confirm`, and puts the version a draft replaced back at
+`/api/kits/{id}/previous`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
 IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
@@ -94,8 +95,14 @@ very ones the learner confirmed, by the marks of `kits.json` beside
 `settings.json`, which the registry alone writes: any other is refused by
 the build, the container and `run`, is not offered to the tutor, and the
 tutor of its course is told only that it is not confirmed, not readable or
-gone. No screen confirms a kit yet, and the tutor writes none.
-`internal/disk` replaces a file whole, as the settings and the marks are.
+gone. The registry alone changes that folder too: it puts a draft of a
+course, once confirmed, in the place of the kit, keeps the version replaced
+in `kits/.previous/` until the image of the new one is built, puts it back
+on the learner's action, and settles at the start what a gradus stopped in
+the middle left. No screen confirms a kit yet, no request confirms a draft,
+and the tutor writes none.
+`internal/disk` replaces a file whole, as the settings and the marks are, and
+writes the files of a kit to the disk.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
@@ -103,7 +110,8 @@ kit's, with the learner's uid and gid as its arguments, its tag by the
 learner's uid, the kit and the hash of those files, the kit's settings of
 code-server in the theme of the interface, and its build on the learner's
 action, whose state the server gives at `/api/environment/{kit}`, and
-which, once it ends well, removes the kit's images of earlier versions,
+which, once it ends well and no earlier version is kept to be put back,
+removes the kit's images of earlier versions,
 an image a container was made of kept, and says so in gradus's log;
 `internal/container` the container of a course from the image of its kit,
 with what the kit's `container` names, of which gradus requires nothing,
@@ -241,7 +249,8 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   folder; the mark of it lies outside the kit's folder, and gradus alone
   writes it, on the learner's action. A file changed asks for it again
   (entry 45). The one exception is the draft of a course, which its own
-  tutor reads.
+  tutor reads. A replacement of a kit writes the mark last, and erases no
+  files the learner never confirmed.
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
   Deleting a course, which erases its folder whole after the learner

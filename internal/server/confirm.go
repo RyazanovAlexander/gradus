@@ -14,20 +14,23 @@ import (
 // kits.Ready —, waits for it — kits.Unconfirmed — or cannot be read — kits.Unreadable, with why, in
 // English, as the errors of a build are —; and, of one gradus reads, its card, with the hash the
 // confirmation names, and the contents of its files that are text, by their paths, all of one reading
-// of the folder:
+// of the folder; and, of any, the hash of its files, if they could all be read, and the earlier version
+// the learner may put back in their place, if one is kept:
 //
-//	{"id": "own-haskell", "standing": "unconfirmed", "card": {"hash": "9f86…", …},
-//	 "texts": {"image/Dockerfile": "FROM …", …}}
+//	{"id": "own-haskell", "standing": "unconfirmed", "hash": "9f86…", "card": {"hash": "9f86…", …},
+//	 "texts": {"image/Dockerfile": "FROM …", …}, "previous": {"hash": "2c26…", "standing": "ready"}}
 type kitConfirmation struct {
 	ID       string            `json:"id"`
 	Standing kits.Standing     `json:"standing"`
+	Hash     string            `json:"hash,omitempty"`
 	Error    string            `json:"error,omitempty"`
 	Card     *kits.Card        `json:"card,omitempty"`
 	Texts    map[string]string `json:"texts,omitempty"`
+	Previous *kits.Previous    `json:"previous,omitempty"`
 }
 
 // routeConfirmation adds the confirmation of a kit of the learner's own: what it is of, and the
-// confirmation itself, which starts the kit's build.
+// confirmation itself, which starts the kit's build; and the return of the version before it.
 func routeConfirmation(mux *http.ServeMux, registry *kits.Registry, env Environment, ide IDE, lang func() string) {
 	mux.HandleFunc("GET /api/kits/{id}/confirmation", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
@@ -37,17 +40,23 @@ func routeConfirmation(mux *http.ServeMux, registry *kits.Registry, env Environm
 			writeError(w, http.StatusNotFound, "there is no kit of your own "+id)
 			return
 		}
-		shown := kitConfirmation{ID: id, Standing: now.Named(id).Standing}
+		shown := kitConfirmation{ID: id, Standing: now.Named(id).Standing, Hash: own.Hash}
 		if own.Err != nil {
 			shown.Error = own.Err.Error()
 		} else {
 			card := own.Card()
 			shown.Card, shown.Texts = &card, own.Texts()
 		}
+		if previous, found := registry.Previous(own); found {
+			shown.Previous = &previous
+		}
 		writeJSON(w, http.StatusOK, shown)
 	})
 	mux.HandleFunc("POST /api/kits/{id}/confirm", func(w http.ResponseWriter, r *http.Request) {
 		confirmKit(w, r, registry, env, ide, lang())
+	})
+	mux.HandleFunc("POST /api/kits/{id}/previous", func(w http.ResponseWriter, r *http.Request) {
+		putBackKit(w, r, registry, env, ide, lang())
 	})
 }
 
@@ -73,18 +82,8 @@ func confirmKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 		return
 	}
 	kit, err := registry.Confirm(r.PathValue("id"), body.Hash)
-	switch {
-	case errors.Is(err, kits.ErrNoOwn):
-		writeError(w, http.StatusNotFound, err.Error())
-		return
-	case errors.Is(err, kits.ErrAnotherHash):
-		writeRefusal(w, err.Error(), "changed")
-		return
-	case errors.Is(err, kits.ErrUnreadable):
-		writeRefusal(w, err.Error(), string(kits.Unreadable))
-		return
-	case err != nil:
-		fail(w, err)
+	if err != nil {
+		refuseKit(w, err)
 		return
 	}
 	// The courses on the kit have it again, or have another version of it, whatever Docker answers.
@@ -97,6 +96,57 @@ func confirmKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 		status = http.StatusAccepted
 	}
 	writeJSON(w, status, state)
+}
+
+// refuseKit answers why a kit of the learner's own was not confirmed or not put back.
+func refuseKit(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, kits.ErrNoOwn):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, kits.ErrAnotherHash):
+		writeRefusal(w, err.Error(), "changed")
+	case errors.Is(err, kits.ErrUnreadable):
+		writeRefusal(w, err.Error(), string(kits.Unreadable))
+	case errors.Is(err, kits.ErrNoPrevious):
+		writeRefusal(w, err.Error(), "none")
+	default:
+		fail(w, err)
+	}
+}
+
+// putBackKit takes {"hash": "…", "replaces": "…"}, the hash of the earlier version, as GET
+// /api/kits/{id}/confirmation gives it, and that of the files in its place, as it gives that too, "" for none, and is the
+// learner's one action that puts the earlier version back (DECISIONS.md, entry 45), with no build: its
+// image was kept with it. The answer, 200, is the state of its environment, as GET
+// /api/environment/{kit} gives it; or, of a version the learner had never confirmed, which waits for it
+// now, {"why": "unconfirmed"}, and "unreadable" of one gradus cannot read. It is refused as a
+// confirmation is, and, with no version kept, 409, "none".
+func putBackKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry, env Environment, ide IDE, lang string) {
+	var body struct {
+		Hash     string  `json:"hash"`
+		Replaces *string `json:"replaces"`
+	}
+	const shape = `{"hash": "…", "replaces": "…"}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Hash == "" || body.Replaces == nil {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	named, err := registry.PutBack(r.PathValue("id"), body.Hash, *body.Replaces)
+	if err != nil {
+		refuseKit(w, err)
+		return
+	}
+	ide.Wake()
+	if named.Standing != kits.Ready {
+		writeJSON(w, http.StatusOK, map[string]kits.Standing{"why": named.Standing})
+		return
+	}
+	// Asked for, the version is the kit's current one: a build of the other removes nothing of it.
+	waitForDocker(w)
+	writeJSON(w, http.StatusOK, stateIn(env.State(context.WithoutCancel(r.Context()), named.Kit), named.Kit, lang))
 }
 
 // writeRefusal answers 409 with the error and the word the interface tells it by, why.

@@ -52,3 +52,29 @@ func TestAKitWithAFileThatCannotBeReadFails(t *testing.T) {
 		})
 	}
 }
+
+// A start waits for no other gradus that holds the folder, and leaves what it is at.
+func TestARecoveryWaitsForNoOtherGradus(t *testing.T) {
+	d := newDesk(t)
+	hash := version(d.shelf, "1")
+	if err := os.Mkdir(filepath.Join(d.dir, ".replaced"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(d.dir, "haskell"), filepath.Join(d.dir, ".replaced", "haskell")); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{d.dir, filepath.Dir(d.dir)} {
+		other, err := os.Open(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Flock(int(other.Fd()), syscall.LOCK_EX); err != nil {
+			t.Skipf("no lock of a folder here: %v", err)
+		}
+		d.registry().Recover()
+		d.holds("held by another", map[string]string{"replaced": hash})
+		_ = other.Close()
+	}
+	d.registry().Recover()
+	d.holds("let go", map[string]string{"place": hash})
+}
