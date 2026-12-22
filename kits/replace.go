@@ -141,11 +141,8 @@ func (r *Registry) ConfirmDraft(course, id, hash, replaces string) (Kit, error) 
 		// A link that leads nowhere, or a folder removed since it was made.
 		return Kit{}, fmt.Errorf("the folder of the kits, %s, cannot be opened", r.folder)
 	}
-	if err := shownAs(own, found, replaces); err != nil {
+	if err := now.takes(own, found, name, replaces); err != nil {
 		return Kit{}, err
-	}
-	if slices.Contains(now.files, name) {
-		return Kit{}, fmt.Errorf("%w: %w", ErrUnreadable, ErrPlace)
 	}
 	was := m.Kits[id]
 	// What stands before the new version is what stood before the one replaced, if that was not built.
@@ -159,6 +156,45 @@ func (r *Registry) ConfirmDraft(course, id, hash, replaces string) (Kit, error) 
 	}
 	r.removeDraft(course, name, hash)
 	return draft.confirmed(), nil
+}
+
+// Shown are the files the learner was shown on the card of a draft, while ConfirmDraft would still take
+// them: the draft of the course, or, confirmed already, the kit in the learner's folder. Else it is the
+// refusal ConfirmDraft gives. It changes nothing.
+func (r *Registry) Shown(course, id, hash, replaces string) (Own, error) {
+	name, ok := ownName(id)
+	if r.folder == "" || !ok {
+		return Own{}, ErrNoDraft
+	}
+	// The draft first, as ConfirmDraft reads it: one confirmed meanwhile is found in its place.
+	draft, refused := r.draftShown(course, id, hash)
+	now := r.Now()
+	if now.Fault != nil {
+		return Own{}, fmt.Errorf("%w: %w", ErrUnreadable, now.Fault)
+	}
+	own, found := now.OwnKit(id)
+	if found && own.Err == nil && own.Hash == hash {
+		return own, nil
+	}
+	if refused != nil {
+		return Own{}, refused
+	}
+	if err := now.takes(own, found, name, replaces); err != nil {
+		return Own{}, err
+	}
+	return draft, nil
+}
+
+// takes says whether a draft may take the place of the kit in the folder name, own if one was found, as
+// the learner was told: nil, or why not.
+func (s Snapshot) takes(own Own, found bool, name, replaces string) error {
+	if err := shownAs(own, found, replaces); err != nil {
+		return err
+	}
+	if slices.Contains(s.files, name) {
+		return fmt.Errorf("%w: %w", ErrUnreadable, ErrPlace)
+	}
+	return nil
 }
 
 // draftShown is the draft of the kit with the id in the course, if it is the one shown, whose files have

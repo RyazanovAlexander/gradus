@@ -18,7 +18,9 @@ the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
 `/api/kits/{id}/confirmation` and takes its confirmation, which builds it,
 at `/api/kits/{id}/confirm`, and puts the version a draft replaced back at
-`/api/kits/{id}/previous`, and
+`/api/kits/{id}/previous`, and gives the files of a draft the tutor showed at
+`/api/courses/{id}/kit/{tool}` and takes its confirmation, which calls the
+model and builds the kit, at `/api/courses/{id}/kit`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
 IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
@@ -55,7 +57,8 @@ projection of the journal —, `internal/draft` the tools that write a kit of
 the learner's own — `read_kit`, with the contract of a kit's folder,
 `write_kit`, on the drafts of the course's folder, which `kits` reads and
 writes, and `show_kit`, after which gradus keeps the draft's card in the
-journal, with the tool's result (entry 45) —, all checked against their JSON Schema by
+journal, with the tool's result, and the cards shown and confirmed as a
+projection of the journal (entry 45) —, all checked against their JSON Schema by
 `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
@@ -103,8 +106,7 @@ gone. The registry alone changes that folder too: it puts a draft of a
 course, once confirmed, in the place of the kit, keeps the version replaced
 in `kits/.previous/` until the image of the new one is built, puts it back
 on the learner's action, and settles at the start what a gradus stopped in
-the middle left. No screen draws the card of a draft yet, and no request
-confirms one.
+the middle left. No screen draws the card of a draft yet.
 `internal/disk` replaces a file whole, as the settings and the marks are, and
 writes the files of a kit to the disk.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
@@ -136,8 +138,8 @@ their limit held as the image allows, and, for a kit of code-server, the
 theme of its IDE and the show of a file of the lesson in its IDE, by the
 socket of code-server's CLI, all by `docker exec`.
 `internal/tutor`
-calls the model on the triggers of the chat, on the goal confirmed and on a
-lesson asked for, checked or skipped, with the context put together from the
+calls the model on the triggers of the chat, on the goal confirmed, on a kit
+confirmed by its card and on a lesson asked for, checked or skipped, with the context put together from the
 journal, bounded by its lessons on a long course, with the course's memory and
 the tutor's summaries of its lessons, gives `search_journal`, which reads the
 journal and tells a lesson as that context does, and writes the call into it; its

@@ -1,7 +1,7 @@
 // Package tutor calls the model in a course: on the triggers of the course's chat (DECISIONS.md,
-// entries 29 and 32) — the course created, a message of the learner, an answer to a widget, the
-// goal confirmed, a lesson asked for, a solution handed in and a lesson skipped — it puts the
-// context of the call together from the course's journal, calls the provider with the tools of the
+// entries 29, 32 and 45) — the course created, a message of the learner, an answer to a widget, the
+// goal confirmed, a kit confirmed by its card, a lesson asked for, a solution handed in and a lesson
+// skipped — it puts the context of the call together from the course's journal, calls the provider with the tools of the
 // call, package toolset, and writes into the journal what happened: the call started, each
 // message of the model, each call of a tool and its result, and how the call ended. Whoever watches
 // a course is given the entries as they are written, and between them the pieces of the text the
@@ -269,6 +269,71 @@ func (t *Tutor) Confirm(id string, tool int64) (journal.Entry, error) {
 	})
 }
 
+// ConfirmKit is the learner's confirmation of the draft of a kit by its card, that of the call of show_kit
+// numbered tool, whose files have the hash (DECISIONS.md, entry 45): the draft takes the place of the
+// kit in the learner's folder, the confirmation is written into the course's journal, and the model is
+// called on it, with the kit in its list. The build is the caller's to start, and waits for no call.
+//
+// While a call of the course runs it is refused with ErrBusy, since the call may change the draft, and
+// none starts before it is done. A number that is no card is refused with draft.ErrNoCard, a card a later
+// one of its kit replaced with draft.ErrNotLatest, one confirmed with draft.ErrConfirmed, and a draft, or
+// what it replaces, that is no longer what the card said as kits.Registry.ConfirmDraft refuses it. A
+// refusal changes nothing.
+//
+// A kit confirmed whose entry could not be written is given with the error: its card still waits, and
+// the same confirmation, sent again, writes the entry, as it does after a stop of gradus between the two.
+func (t *Tutor) ConfirmKit(id string, tool int64, hash string) (journal.Entry, kits.Kit, error) {
+	var kit kits.Kit
+	entry, err := t.write(id, func(entries []journal.Entry, _ *widget.Widgets) (string, any, error) {
+		card, err := confirmable(entries, tool, hash)
+		if err != nil {
+			return "", nil, err
+		}
+		if kit, err = t.kits.ConfirmDraft(t.store.Folder(id), card.ID, card.Hash, replacedBy(card)); err != nil {
+			return "", nil, err
+		}
+		return draft.TypeConfirmed, draft.Confirmed{Tool: tool, Kit: card.ID, Hash: card.Hash}, nil
+	})
+	return entry, kit, err
+}
+
+// ShownKit is the kit whose card the call of show_kit numbered tool showed, with its files, which the
+// journal does not hold, while the learner may confirm it; else the refusal ConfirmKit would give, but
+// for a call that runs. It changes nothing.
+func (t *Tutor) ShownKit(id string, tool int64) (kits.Own, error) {
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return kits.Own{}, err
+	}
+	card, err := confirmable(entries, tool, "")
+	if err != nil {
+		return kits.Own{}, err
+	}
+	return t.kits.Shown(t.store.Folder(id), card.ID, card.Hash, replacedBy(card))
+}
+
+// confirmable is the card of the call numbered tool, if the journal lets the learner confirm it and its
+// files have the hash, any for "".
+func confirmable(entries []journal.Entry, tool int64, hash string) (kits.Card, error) {
+	cards, err := draft.Read(entries)
+	if err != nil {
+		return kits.Card{}, err
+	}
+	card, err := cards.Confirmable(tool)
+	if err == nil && hash != "" && hash != card.Hash {
+		err = kits.ErrAnotherHash
+	}
+	return card, err
+}
+
+// replacedBy is the hash of the version the card said the draft replaces, "" for none.
+func replacedBy(card kits.Card) string {
+	if card.Replaces == nil {
+		return ""
+	}
+	return card.Replaces.Hash
+}
+
 // Ask writes into the course's journal that the learner asked for the next lesson — the action that
 // continues the lesson, taken with no lesson open —, and calls the model on it, which opens one
 // (entry 32). It is refused with lesson.ErrNoGoal before a goal is confirmed, with lesson.ErrOpen
@@ -527,6 +592,8 @@ type running struct {
 	tools map[string]used
 	// usage is the tokens the provider reported so far, added up; nil while it has reported none.
 	usage *provider.Usage
+	// drafted says that the call wrote a draft of a kit, which stays whatever the call ends with.
+	drafted bool
 }
 
 // used is a call of a tool: the seq of its entry, and the tool's name.
@@ -626,6 +693,7 @@ func (c *running) take(event provider.Event) {
 			// gradus makes the card itself, whichever process ran the tool, of the files as they are now.
 			result.Card = draft.Card(kits.NewDrafts(t.store.Folder(c.id), t.kits.Now()), e.Text)
 		}
+		c.drafted = c.drafted || tool.name == draft.WriteName && !e.Failed
 		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, result); err != nil {
 			c.lost = fmt.Errorf("the result of a tool could not be written into the journal: %w", err)
 		}
@@ -677,7 +745,7 @@ func (c *running) end(err error) {
 	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome, Usage: c.usage}
 	if outcome != OutcomeAnswered {
 		ended.Detail = err.Error()
-		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice())
+		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice(c.drafted))
 	}
 	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
 		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)

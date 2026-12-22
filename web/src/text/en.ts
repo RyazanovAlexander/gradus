@@ -491,6 +491,11 @@ export const en = {
                 'The provider’s server cannot be reached. Start it or check -base-url, and write to the tutor again.',
             stopped: 'gradus stopped while the tutor was answering. Start gradus and write to the tutor again.',
         } as Record<string, string>,
+        drafted: {
+            turns: 'The tutor ran out of turns before it finished, but the draft of the kit is saved. Write “Go on”, and it goes on from this draft.',
+            timeout:
+                'The tutor did not finish in the time given, but the draft of the kit is saved. Write “Go on”, and it goes on from this draft.',
+        } as Record<string, string>,
         failed: 'The call failed. Write to the tutor again; if that fails too, the cause is below.',
         windows: { five_hour: '5 hours', seven_day: 'Week' } as Record<string, string>,
         locale: 'en-GB',

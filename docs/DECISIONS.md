@@ -9256,9 +9256,10 @@ in the IDE's place or over an IDE that runs (below, "Settled in the task of
 the IDE's place"); the two tools of the tutor which read a kit and write a
 draft (below, "Settled in the task of the tools"); and the third, which shows
 the draft, with its card in the journal and the prompt's part for a kit (below,
-"Settled in the task of the showing"). Not built yet: the card drawn in the
-chat and its confirmation there, the run of the example, the two triggers and
-the deletion.
+"Settled in the task of the showing"); and the confirmation of that card by
+gradus's API, with the first of the two triggers (below, "Settled in the task
+of the card's confirmation"). Not built yet: the card drawn in the chat, the
+run of the example, the second trigger and the deletion.
 
 **Decision.**
 
@@ -10025,6 +10026,48 @@ orchestrator of the work, after a probe on a real model through Claude Code
   card in 10 seconds. A request on SQL went to the kit of the list, and not a
   word of another. The images were not built. The words of the prompt were not
   changed after it.
+
+**Settled in the task of the card's confirmation**, on 2026-12-22, by the agent
+and the orchestrator of the work.
+
+- **The confirmation is `POST /api/courses/{id}/kit`** with `{tool, hash}`: the
+  call that showed the card, and the hash of its files. The kit and what it
+  replaces are the card's own, read from the journal, not the request's. The
+  draft takes the place of the kit, `kit.confirmed` is written and the model is
+  called, under the lock without which no call of the course starts; then the
+  pages of the courses are told and the build is started. The call and the build
+  wait for each other in nothing, and what either ends with undoes no
+  confirmation; the state of the build is the environment's own.
+- **The latest card is of its kit, not of the course**: a card of another kit
+  takes the place of none.
+- **A refusal is 409 with `why`**: `replaced`, a later card of the kit;
+  `confirmed`; `changed`, the draft since the card, or the kit it replaces,
+  confirmed or not; `unreadable`, either of them; `none`, no such draft; and
+  with no `why` while a call runs, which may be writing the draft. It changes
+  nothing.
+- **A stop between the kit's place and the entry** leaves the kit confirmed and
+  its card waiting. The same confirmation, sent again, writes the entry, calls
+  the model and builds, whatever the learner did meanwhile on the page of the
+  kit with those very files; where the kit is another by then, it is refused.
+  Rejected: **the entry first**, which would name a kit confirmed that is not.
+- **The files of the card are one request**, `GET /api/courses/{id}/kit/{tool}`,
+  since the journal holds none of their contents: the texts of all of them, as
+  JSON, of the very files of the card, from the draft or, after such a stop, from
+  the kit in its place. Of a card that may not be confirmed it is refused in the
+  confirmation's own words, so that a page knows it before the learner acts; a
+  call under way refuses it nothing.
+- **What the tutor is told** is the learner's turn: that they confirmed the kit,
+  by its id, which came into the list, and that the build of its image was asked
+  for. It says that how the build goes is not told there: the model is called
+  before Docker answers, which may be missing, and the end of a build calls
+  nobody. It names no call, which a long course may no longer give, and holds in
+  every later call. It is told as a lesson asked for is, not in a lesson given as
+  a line; `search_journal` gives it with its lesson, and by no text, as
+  `goal.confirmed`. The prompt's part says besides that writing a kit takes
+  minutes, in which the learner sees only the words before it.
+- **A call that ran out of its turns or its time once it had written a draft** is
+  not said to be too long a message: the draft stays, and «Продолжай» goes on from
+  it. Any other call cut so asks for a shorter message, as before.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

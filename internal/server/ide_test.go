@@ -731,7 +731,7 @@ func TestAGETChangesNothing(t *testing.T) {
 		"/kits/" + kittest.ID + "/environment", "/pages/" + id + "/1", "/api/courses", "/api/courses/" + id, "/api/courses/" + id + "/route",
 		"/api/courses/" + id + "/ide", "/api/courses/" + id + "/paths", "/api/environment/" + kittest.ID, "/api/kits",
 		"/api/kits/" + kittest.ID, "/api/kits/" + kittest.ID + "/picture", "/api/settings",
-		"/api/kits/own-haskell/confirmation", "/api/kits/own-haskell/picture",
+		"/api/kits/own-haskell/confirmation", "/api/kits/own-haskell/picture", "/api/courses/" + id + "/kit/1",
 	} {
 		if got := getFrom(t, handler, http.MethodGet, testHost, path).StatusCode; got >= http.StatusInternalServerError {
 			t.Errorf("GET %s is %d", path, got)

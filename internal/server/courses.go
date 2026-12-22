@@ -13,6 +13,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -25,8 +26,8 @@ import (
 const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 
 // routeCourses adds what the interface asks of the courses: to list them, to create one, to read
-// one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to ask for
-// the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
+// one, to send the tutor a message, to answer a widget, to confirm a draft of the goal, to read the files
+// of a kit the tutor shows and to confirm it, to ask for the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
 func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
@@ -63,6 +64,12 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env E
 	})
 	mux.HandleFunc("POST /api/courses/{id}/finish", func(w http.ResponseWriter, r *http.Request) {
 		confirmFinish(w, r, tu)
+	})
+	mux.HandleFunc("GET /api/courses/{id}/kit/{tool}", func(w http.ResponseWriter, r *http.Request) {
+		showKitFiles(w, r, tu)
+	})
+	mux.HandleFunc("POST /api/courses/{id}/kit", func(w http.ResponseWriter, r *http.Request) {
+		confirmDraft(w, r, tu, ide, env)
 	})
 	mux.HandleFunc("POST /api/courses/{id}/lesson", func(w http.ResponseWriter, r *http.Request) {
 		askLesson(w, r, tu)
@@ -196,7 +203,7 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide ID
 // model (DECISIONS.md, entry 34), and answers 201 with the entry. A body that names no proposal
 // shown is refused, 400; a proposal not the latest shown, one confirmed already, one made before
 // the latest goal confirmed, and any while the tutor answers, 409 — the first three with the word
-// `why` that names which (finishRefusals) —; a refusal is not written.
+// `why` that names which (refusals) —; a refusal is not written.
 func confirmFinish(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
 	var body struct {
 		Tool *int64 `json:"tool"`
@@ -312,23 +319,25 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 	return true
 }
 
-// finishRefusals are the refusals of a confirmation of the finish, 409, each with the word the
-// answer names it by, `why`, so that the screen says which it is (DECISIONS.md, entry 34): a later
-// proposal replaced it, it is confirmed already — from another page, say —, or a later goal was
-// confirmed after it.
-var finishRefusals = []struct {
+// refusals are the refusals, 409, that the answer names by a word, `why`, so that the screen says which it
+// is: of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
+// confirmed already, from another page, say, or a later goal was confirmed after it —, and of a kit by its
+// card (entry 45), where a later card replaced it, or it is confirmed already.
+var refusals = []struct {
 	err error
 	why string
 }{
 	{finish.ErrNotLatest, "replaced"},
 	{finish.ErrConfirmed, "confirmed"},
 	{finish.ErrBeforeGoal, "before-goal"},
+	{draft.ErrNotLatest, "replaced"},
+	{draft.ErrConfirmed, "confirmed"},
 }
 
 // fail answers with the status the error of the store or the tutor means; a fault of the disk is
 // 500, and is written to the log too, where the learner who started gradus sees it.
 func fail(w http.ResponseWriter, err error) {
-	for _, refusal := range finishRefusals {
+	for _, refusal := range refusals {
 		if errors.Is(err, refusal.err) {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "why": refusal.why})
 			return
@@ -339,7 +348,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, course.ErrNoRequest), errors.Is(err, course.ErrNoMessage),
 		errors.Is(err, widget.ErrNoWidget), errors.Is(err, widget.ErrBadAnswer), errors.Is(err, widget.ErrNoDraft),
-		errors.Is(err, finish.ErrNoProposal):
+		errors.Is(err, finish.ErrNoProposal), errors.Is(err, draft.ErrNoCard):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, widget.ErrNotLatest), errors.Is(err, widget.ErrConfirmed),
 		errors.Is(err, lesson.ErrNoGoal), errors.Is(err, lesson.ErrOpen), errors.Is(err, lesson.ErrClosed),

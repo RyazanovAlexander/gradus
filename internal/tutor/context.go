@@ -286,7 +286,7 @@ func (h *history) given(seq int64) bool {
 // request is the context of a call, put together from the course's journal (entries 29, 32, 33 and
 // 43): the system prompt, the conversation in order with the time of each turn, now, and the tools
 // of the call, on the course in the folder. The request, the messages of the learner, the answers
-// to the widgets, the goal confirmed, a lesson asked for, a solution handed in with the snapshot of
+// to the widgets, the goal confirmed, a kit confirmed by its card, a lesson asked for, a solution handed in with the snapshot of
 // its folder, a lesson skipped and the finish confirmed are the learner's turns; the messages of the
 // model and its calls of tools the tutor's; the result of a call of a tool gradus's, under gradus's
 // id of the call; the starts and ends of calls, and a line cut off that gradus set aside, are no
@@ -549,6 +549,16 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 			}
 		}
 		turn.By, turn.Text = provider.Learner, finish.SayConfirmed(data.Tool, summary)
+	case draft.TypeConfirmed:
+		// In an older lesson, as a lesson asked for: the list of the kits says what a course may take.
+		var data draft.Confirmed
+		if err := decode(entry, &data); err != nil {
+			return nil, err
+		}
+		if t == lined {
+			return nil, nil
+		}
+		turn.By, turn.Text = provider.Learner, draft.SayConfirmed(data)
 	case lesson.TypeAsked:
 		if t == lined {
 			return nil, nil

@@ -77,9 +77,10 @@ func outcomeOf(ctx context.Context, err error) Outcome {
 	return OutcomeFailed
 }
 
-// advice is what the learner can do about the outcome, as gradus says it on its log. The
-// interface says it to the learner in their own words.
-func (o Outcome) advice() string {
+// advice is what the learner can do about the outcome, as gradus says it on its log; drafted says that the
+// call wrote a draft of a kit, from which the next one goes on, so that a call cut short is not for the
+// length of what the learner wrote. The interface says it to the learner in their own words.
+func (o Outcome) advice(drafted bool) string {
 	switch o {
 	case OutcomeNotFound:
 		return "install the provider's program, sign in to it, and write to the tutor again"
@@ -90,6 +91,9 @@ func (o Outcome) advice() string {
 	case OutcomeLocked:
 		return "the provider's program showed the model more than gradus's tools: look at its plugins and the settings of the machine, or update gradus"
 	case OutcomeTurns, OutcomeTimeout:
+		if drafted {
+			return "the draft of the kit stays: write to the tutor to go on, and it goes on from the draft"
+		}
 		return "write to the tutor again, more briefly"
 	case OutcomeUnauthorized:
 		return "give gradus the provider's key in " + api.KeyEnv + ", or check the one given, and start gradus again"

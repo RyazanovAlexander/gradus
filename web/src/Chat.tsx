@@ -650,7 +650,7 @@ export function ChatColumn({
             case 'outcome':
                 return (
                     <div key={item.seq} className="chat-outcome">
-                        <p className="chat-advice">{advice(item.outcome, t.conversation)}</p>
+                        <p className="chat-advice">{advice(item.outcome, item.drafted, t.conversation)}</p>
                         {item.detail !== '' && <p className="chat-detail">{item.detail}</p>}
                     </div>
                 );

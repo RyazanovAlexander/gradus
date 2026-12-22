@@ -368,7 +368,7 @@ func TestEachEndOfACallIsWrittenWithItsOutcome(t *testing.T) {
 			if end.Outcome != want || end.Detail != err.Error() || end.Model != "" {
 				t.Errorf("the call ended %+v, want %s with %q", end, want, err)
 			}
-			if log := l.String(); !strings.Contains(log, err.Error()) || !strings.Contains(log, want.advice()) {
+			if log := l.String(); !strings.Contains(log, err.Error()) || !strings.Contains(log, want.advice(false)) {
 				t.Errorf("the log is %q", log)
 			}
 		})

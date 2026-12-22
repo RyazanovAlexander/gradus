@@ -32,12 +32,13 @@ export type Part =
 
 /**
  * One thing in the column of the chat, under the seq of the entry it begins with. A turn is all that
- * one call of the model said and showed: its messages and cards, as many of each as it made.
+ * one call of the model said and showed: its messages and cards, as many of each as it made. An outcome
+ * is a call that ended with no answer, and whether it wrote a draft of a kit, which stays.
  */
 export type Item =
     | { kind: 'learner'; seq: number; text: string }
     | { kind: 'turn'; call: number; seq: number; parts: Part[] }
-    | { kind: 'outcome'; seq: number; outcome: string; detail: string };
+    | { kind: 'outcome'; seq: number; outcome: string; detail: string; drafted: boolean };
 
 /**
  * A call of a tool: its widget, null for one gradus does not draw; whether it is shown, which its
@@ -116,6 +117,8 @@ export type Conversation = {
      * lesson each is on, by the seq of the call of start_lesson, 0 for one the page cannot tell.
      */
     pages: Record<number, number>;
+    /** The calls of write_kit, by the seq of the call of the tool: whether each wrote (DECISIONS.md, entry 45), and in which call. */
+    writes: Record<number, { call: number; wrote: boolean }>;
     /** The solutions handed in, in order; the lessons a verdict that it is right closed, and those skipped. */
     checks: Check[];
     passed: number[];
@@ -163,6 +166,7 @@ export const empty: Conversation = {
     runs: {},
     verdicts: {},
     pages: {},
+    writes: {},
     checks: [],
     passed: [],
     skipped: [],
@@ -279,6 +283,9 @@ function take(state: Conversation, entry: Entry): Conversation {
                           },
                       };
             }
+            if (data.name === 'write_kit') {
+                return { ...next, writes: { ...state.writes, [seq]: { call, wrote: false } } };
+            }
             const widget = widgetOf(data.name, data.input);
             const widgets = { ...state.widgets, [seq]: { widget, shown: false, answer: null, answered: 0 } };
             // The ready replies are no card: they stand over the field.
@@ -297,6 +304,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             const verdict = state.verdicts[tool];
             if (verdict !== undefined) {
                 return ok ? kept(next, tool, verdict, text(data, 'text')) : next;
+            }
+            const write = state.writes[tool];
+            if (write !== undefined) {
+                return ok ? { ...next, writes: { ...state.writes, [tool]: { ...write, wrote: true } } } : next;
             }
             const after = shown(next, tool, number(data, 'call'), ok);
             if (ok && after !== next && state.widgets[tool]?.widget?.name === 'show_page') {
@@ -348,6 +359,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             const confirmed = state.drafts.includes(tool) ? [...state.confirmed, tool] : state.confirmed;
             return { ...next, call: null, replies: null, confirmed, goal: seq };
         }
+        case 'kit.confirmed':
+            // A kit confirmed by its card, the learner's turn, which calls the tutor (DECISIONS.md, entry
+            // 45): not drawn, as a confirmation of the goal is not.
+            return { ...next, call: null, replies: null };
         case 'finish.confirmed': {
             // The confirmation of the finish, the learner's turn, which calls no model
             // (DECISIONS.md, entry 34): the call under way stays as it was, and is none. It is not
@@ -371,9 +386,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             if (outcome === 'answered') {
                 return ended;
             }
+            const drafted = Object.values(state.writes).some((write) => write.wrote && write.call === data.call);
             return {
                 ...ended,
-                items: [...state.items, { kind: 'outcome', seq, outcome, detail: text(data, 'detail') }],
+                items: [...state.items, { kind: 'outcome', seq, outcome, detail: text(data, 'detail'), drafted }],
             };
         }
     }
@@ -697,9 +713,13 @@ export function markOf(state: Conversation, seq: number): 'draft' | 'confirmed' 
 /**
  * What the learner can do about a call that ended so, in the screen's own words (DECISIONS.md,
  * entry 29), those given: the outcomes of internal/tutor/outcome.go. One the screen does not know
- * is said as a call that failed.
+ * is said as a call that failed. A call that ran out of its turns or its time once it had written a draft
+ * of a kit was long for the kit, not for what the learner wrote: the next one goes on from the draft.
  */
-export function advice(outcome: string, say: Text['conversation']): string {
+export function advice(outcome: string, drafted: boolean, say: Text['conversation']): string {
+    if (drafted && Object.hasOwn(say.drafted, outcome)) {
+        return say.drafted[outcome] as string;
+    }
     return Object.hasOwn(say.advice, outcome) ? (say.advice[outcome] as string) : say.failed;
 }
 

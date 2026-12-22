@@ -171,10 +171,52 @@ describe('reduce', () => {
             entry(6, 'call.ended', { call: 5, outcome: 'timeout' }),
         ]);
         expect(state.items.filter((item) => item.kind === 'outcome')).toEqual([
-            { kind: 'outcome', seq: 3, outcome: 'unreachable', detail: 'dial tcp: refused' },
-            { kind: 'outcome', seq: 6, outcome: 'timeout', detail: '' },
+            { kind: 'outcome', seq: 3, outcome: 'unreachable', detail: 'dial tcp: refused', drafted: false },
+            { kind: 'outcome', seq: 6, outcome: 'timeout', detail: '', drafted: false },
         ]);
         expect(state.call).toBe(0);
+    });
+
+    it('says of a call that ended whether it wrote a draft of a kit, and not of the call after it', () => {
+        const write = (seq: number, call: number, failed: boolean) => [
+            entry(seq, 'call.tool', { call, name: 'write_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(seq + 1, 'call.result', { call, tool: seq, text: 'said', failed }),
+        ];
+        const state = run([
+            ...answered.slice(0, 2),
+            ...write(3, 2, false),
+            ...write(5, 2, true),
+            entry(7, 'call.ended', { call: 2, outcome: 'timeout' }),
+            entry(8, 'message.sent', { text: 'Продолжай' }, 'learner'),
+            entry(9, 'call.started', { cause: 8 }),
+            ...write(10, 9, true),
+            entry(12, 'call.tool', { call: 9, name: 'write_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(13, 'call.ended', { call: 9, outcome: 'turns' }),
+        ]);
+        expect(state.items.filter((item) => item.kind === 'outcome')).toMatchObject([
+            { seq: 7, drafted: true },
+            { seq: 13, drafted: false },
+        ]);
+        expect(state.items).toHaveLength(4);
+    });
+
+    it('waits for the call a kit confirmed starts, and draws no message of it', () => {
+        const before = run([
+            ...answered.slice(0, 2),
+            entry(3, 'call.tool', { call: 2, name: 'offer_replies', input: { replies: ['Да'] } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, failed: false }),
+            entry(5, 'call.tool', { call: 2, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(6, 'call.result', { call: 2, tool: 5, text: 'shown', failed: false, card: { id: 'own-haskell' } }),
+            entry(7, 'call.ended', { call: 2, outcome: 'answered' }),
+        ]);
+        expect(before).toMatchObject({ call: 0, replies: { texts: ['Да'] } });
+        const confirmed = run(
+            [entry(8, 'kit.confirmed', { tool: 5, kit: 'own-haskell', hash: '9f86' }, 'learner')],
+            before,
+        );
+        expect(confirmed).toMatchObject({ last: 8, call: null, replies: null });
+        expect(confirmed.items).toEqual(before.items);
+        expect(run([entry(9, 'call.started', { cause: 8 })], confirmed).call).toBe(9);
     });
 
     it('drops the message being written when its call ends without writing it', () => {
@@ -390,17 +432,33 @@ describe('advice', () => {
             'stopped',
             'failed',
         ];
-        const said = outcomes.map((outcome) => advice(outcome, ru));
+        const said = outcomes.map((outcome) => advice(outcome, false, ru));
         expect(new Set(said).size).toBe(outcomes.length);
-        expect(advice('something-new', ru)).toBe(advice('failed', ru));
-        expect(advice('toString', ru)).toBe(advice('failed', ru));
-        expect(advice('unauthorized', ru)).toContain('GRADUS_API_KEY');
-        expect(advice('unreachable', ru)).toContain('-base-url');
+        expect(advice('something-new', false, ru)).toBe(advice('failed', false, ru));
+        expect(advice('toString', true, ru)).toBe(advice('failed', false, ru));
+        expect(advice('unauthorized', false, ru)).toContain('GRADUS_API_KEY');
+        expect(advice('unreachable', false, ru)).toContain('-base-url');
         // In English, as many words, each its own.
-        expect(new Set(outcomes.map((outcome) => advice(outcome, en))).size).toBe(outcomes.length);
-        expect(advice('unauthorized', en)).toBe(
+        expect(new Set(outcomes.map((outcome) => advice(outcome, false, en))).size).toBe(outcomes.length);
+        expect(advice('unauthorized', false, en)).toBe(
             'The provider did not accept the key. Set the key in GRADUS_API_KEY or check the one set, and restart gradus.',
         );
+    });
+
+    it('asks for nothing shorter of a call cut short once it had written a draft of a kit', () => {
+        for (const [say, shorter, goOn] of [
+            [ru, 'короче', '«Продолжай»'],
+            [en, 'shorter', '“Go on”'],
+        ] as const) {
+            for (const outcome of ['turns', 'timeout']) {
+                expect(advice(outcome, false, say)).toContain(shorter);
+                expect(advice(outcome, true, say)).not.toContain(shorter);
+                expect(advice(outcome, true, say)).toContain(goOn);
+            }
+            expect(advice('turns', true, say)).not.toBe(advice('timeout', true, say));
+            // Another end is said as it is without a draft.
+            expect(advice('unreachable', true, say)).toBe(advice('unreachable', false, say));
+        }
     });
 });
 

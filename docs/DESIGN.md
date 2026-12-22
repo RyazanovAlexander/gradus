@@ -483,7 +483,12 @@ The agent loop is the only place where the model runs.
   kit's files are left out of the context of later calls, which are told which
   drafts the course holds.
   That a kit may be written, and what becomes of it, is said by `teacher/kit.md`.
-  Decided, not built yet: the card drawn in the chat and confirmed there.
+  The learner confirms the card by `POST /api/courses/{id}/kit`, with the call
+  that showed it and the hash: the draft takes the kit's place, the entry
+  `kit.confirmed` is written, the model is called on it and the image built,
+  neither waiting for the other. `GET /api/courses/{id}/kit/{tool}` gives the
+  files of the card while it may be confirmed, and else why it may not.
+  Decided, not built yet: the card drawn in the chat.
 
 ### Layer 4 · Disk
 
@@ -575,9 +580,9 @@ The agent loop is the only place where the model runs.
   place of a kit; and the return of the version it replaced, `POST
   /api/kits/{id}/previous`; the page of a kit, which has the confirmation
   and the build; their tiles in «Наборы»; what the lesson says of one
-  gradus may not use now; and the tutor's tools that read a kit and write a
-  draft; no screen has the return yet, no draft is shown to the learner, and no
-  example is run) lie outside the binary,
+  gradus may not use now; the tutor's tools that read a kit, write a
+  draft and show it, and its confirmation by its card; no screen has the return
+  or the card of a draft yet, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the

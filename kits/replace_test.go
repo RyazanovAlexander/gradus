@@ -329,6 +329,60 @@ func TestAReplacementRefused(t *testing.T) {
 	}
 }
 
+// The files the learner was shown are given while the draft may be confirmed, and once it is, from the kit
+// in its place; else the refusal is the confirmation's own, and nothing is changed by asking.
+func TestTheFilesShown(t *testing.T) {
+	d := newDesk(t)
+	r := d.registry()
+	first := d.draft(r, "1")
+	second := version(d.drafts(), "2")
+	before := map[string]string{"place": first, "draft": second}
+	shown := func(id, hash, replaces string, want error) {
+		t.Helper()
+		own, err := r.Shown(d.course, id, hash, replaces)
+		if !errors.Is(err, want) || (want == nil) != (own.Hash == hash && len(own.Files) > 0) {
+			t.Errorf("of %s, %.6s over %.6s it gives %.6s with %d files, %v, want %v", id, hash, replaces, own.Hash, len(own.Files), err, want)
+		}
+		d.holds("asked", before)
+	}
+	shown(haskell, second, first, nil)
+	shown(haskell, second, "", kits.ErrAnotherHash)
+	shown(haskell, strings.Repeat("a", 64), first, kits.ErrAnotherHash)
+	shown("own-none", second, "", kits.ErrNoDraft)
+	shown("haskell", second, "", kits.ErrNoDraft)
+	if _, err := kits.NewRegistry(nil, "").Shown(d.course, haskell, second, ""); !errors.Is(err, kits.ErrNoDraft) {
+		t.Errorf("with no folder of kits: %v", err)
+	}
+
+	// The kit confirmed, whatever it replaced, and then changed by hand.
+	d.draft(r, "2")
+	before = map[string]string{"place": second, "previous": first}
+	shown(haskell, second, first, nil)
+	edited := version(d.shelf, "2, edited")
+	before["place"] = edited
+	shown(haskell, second, first, kits.ErrNoDraft)
+
+	// A file in the place of the kit, and of the folder of the kits.
+	version(d.drafts(), "3")
+	third, err := r.ReadDraft(d.course, haskell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.remove("haskell")
+	d.write("haskell", "")
+	if _, err := r.Shown(d.course, haskell, third.Hash, ""); !errors.Is(err, kits.ErrUnreadable) || !errors.Is(err, kits.ErrPlace) {
+		t.Errorf("over a file: %v", err)
+	}
+	quiet(t)
+	d.remove("")
+	if err := os.WriteFile(d.dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Shown(d.course, haskell, third.Hash, ""); !errors.Is(err, kits.ErrUnreadable) {
+		t.Errorf("with a folder of kits that cannot be read: %v", err)
+	}
+}
+
 // A draft is read as strictly as a kit of the learner's folder, and through no link on the way to it.
 func TestADraftIsReadStrictly(t *testing.T) {
 	d := newDesk(t)

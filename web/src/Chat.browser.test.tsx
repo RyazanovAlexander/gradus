@@ -365,7 +365,7 @@ describe('Chat in the browser', () => {
                 answered[1],
                 entry(3, 'call.ended', { call: 2, outcome, detail: 'what the provider said' }),
             );
-            const line = screen.getByText(advice(outcome, texts.ru.conversation));
+            const line = screen.getByText(advice(outcome, false, texts.ru.conversation));
             expect(line.checkVisibility()).toBe(true);
             expect(getComputedStyle(line).color).toBe('rgb(163, 171, 182)');
             const detail = screen.getByText('what the provider said');
@@ -376,10 +376,31 @@ describe('Chat in the browser', () => {
         });
     }
 
+    it('says of a call cut short that the draft of a kit it wrote is saved, and waits after a kit confirmed', async () => {
+        const s = await opened();
+        await s.entries(
+            answered[0],
+            answered[1],
+            entry(3, 'call.tool', { call: 2, name: 'write_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, text: 'Written', failed: false }),
+            entry(5, 'call.ended', { call: 2, outcome: 'timeout' }),
+        );
+        await s.give({ kind: 'call', call: 0 });
+        expect(screen.getByText(/черновик набора сохранился. Напишите «Продолжай»/).checkVisibility()).toBe(true);
+        expect(isOpen()).toBe(true);
+        const items = document.querySelectorAll('.chat-learner').length;
+        await s.entries(
+            entry(6, 'kit.confirmed', { tool: 3, kit: 'own-haskell', hash: '9f86' }, 'learner'),
+            entry(7, 'call.started', { cause: 6 }),
+        );
+        expect(document.querySelectorAll('.chat-learner')).toHaveLength(items);
+        expect(isOpen()).toBe(false);
+    });
+
     it('draws no detail where the provider said nothing', async () => {
         const s = await opened();
         await s.entries(answered[0], answered[1], entry(3, 'call.ended', { call: 2, outcome: 'timeout' }));
-        const line = screen.getByText(advice('timeout', texts.ru.conversation));
+        const line = screen.getByText(advice('timeout', false, texts.ru.conversation));
         expect(line.parentElement?.childElementCount).toBe(1);
     });
 

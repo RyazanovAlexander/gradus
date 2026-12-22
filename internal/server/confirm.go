@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"strconv"
 
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
@@ -129,7 +132,7 @@ func refuseKit(w http.ResponseWriter, err error) {
 		writeRefusal(w, err.Error(), "changed")
 	case errors.Is(err, kits.ErrUnreadable):
 		writeRefusal(w, err.Error(), string(kits.Unreadable))
-	case errors.Is(err, kits.ErrNoPrevious):
+	case errors.Is(err, kits.ErrNoPrevious), errors.Is(err, kits.ErrNoDraft):
 		writeRefusal(w, err.Error(), "none")
 	default:
 		fail(w, err)
@@ -169,6 +172,81 @@ func putBackKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	// Asked for, the version is the kit's current one: a build of the other removes nothing of it.
 	waitForDocker(w)
 	writeJSON(w, http.StatusOK, stateIn(env.State(context.WithoutCancel(r.Context()), named.Kit), named.Kit, lang))
+}
+
+// draftFiles is what the learner may open on the card of a draft, as GET /api/courses/{id}/kit/{tool} gives
+// it: the card itself is in the journal, with no contents. Texts are the contents of the files of that very
+// card that are text, by their paths, as JSON, which no browser runs; MarksFault is as kitConfirmation's.
+type draftFiles struct {
+	Hash       string            `json:"hash"`
+	Texts      map[string]string `json:"texts"`
+	MarksFault string            `json:"marksFault,omitempty"`
+}
+
+// showKitFiles answers with the files of the draft whose card the call of show_kit numbered {tool} showed,
+// while the card may be confirmed, and else as its confirmation would be refused, but for a call of the
+// model under way; so a page knows before the learner acts that a card no longer holds. It changes
+// nothing. A number that is no card of the course's is 404.
+func showKitFiles(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor) {
+	tool, err := strconv.ParseInt(r.PathValue("tool"), 10, 64)
+	var shown kits.Own
+	if err != nil {
+		err = draft.ErrNoCard
+	} else {
+		shown, err = tu.ShownKit(r.PathValue("id"), tool)
+	}
+	switch {
+	case errors.Is(err, draft.ErrNoCard):
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	case err != nil:
+		refuseKit(w, err)
+		return
+	}
+	files := draftFiles{Hash: shown.Hash, Texts: shown.Texts()}
+	if fault := tu.Registry().Now().MarksFault; fault != nil {
+		files.MarksFault = fault.Error()
+	}
+	writeJSON(w, http.StatusOK, files)
+}
+
+// confirmDraft takes {"tool": n, "hash": "…"}, the call of show_kit whose card the learner confirms and the
+// hash of the files it was made of, and is their one action in the chat that confirms a kit and builds it
+// (DECISIONS.md, entry 45): the draft takes the place of the kit in their folder, kit.confirmed is
+// written, which calls the model, and the build is started, neither waiting for the other nor undoing the
+// confirmation if it fails. The answer is 201 with the entry; the state of the build is GET
+// /api/environment/{kit}'s, Docker missing among them.
+//
+// A number that is no card is refused, 400; while the tutor answers, 409; and 409 with why: "replaced", a
+// later card of the kit, "confirmed", "changed", the draft or what it replaces since the card,
+// "unreadable" of either, and "none", no such draft. A refusal changes nothing. Sent again after a stop of
+// gradus, or a journal that could not be written, it does what is left.
+func confirmDraft(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment) {
+	var body struct {
+		Tool *int64 `json:"tool"`
+		Hash string `json:"hash"`
+	}
+	const shape = `{"tool": n, "hash": "…"}`
+	if !readJSON(w, r, &body, shape, errLongBody) {
+		return
+	}
+	if body.Tool == nil || body.Hash == "" {
+		writeError(w, http.StatusBadRequest, "the body is not "+shape)
+		return
+	}
+	entry, kit, err := tu.ConfirmKit(r.PathValue("id"), *body.Tool, body.Hash)
+	if kit.ID != "" {
+		// The courses on the kit have another version of it, though its entry may not be written.
+		ide.Wake()
+	}
+	if err != nil {
+		refuseKit(w, err)
+		return
+	}
+	// The page that asked may go before Docker answers: the kit is confirmed, and its build with it.
+	waitForDocker(w)
+	env.Build(context.WithoutCancel(r.Context()), kit)
+	writeJSON(w, http.StatusCreated, entry)
 }
 
 // writeRefusal answers 409 with the error and the word the interface tells it by, why.
