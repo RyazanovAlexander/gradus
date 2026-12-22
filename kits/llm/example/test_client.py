@@ -10,4 +10,6 @@ def test_the_answer_has_the_shape_of_the_class() -> None:
 
 def test_the_same_question_gets_the_same_answer() -> None:
     """At temperature 0 the model takes the likeliest token each time."""
-    assert ask_capital("Japan") == ask_capital("Japan")
+    first = ask_capital("Japan")
+    second = ask_capital("Japan")
+    assert first == second
