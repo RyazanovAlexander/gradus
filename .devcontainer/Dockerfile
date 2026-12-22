@@ -201,7 +201,7 @@ RUN echo "gopls ${GOPLS_VERSION}"; \
     rm -rf "$build"
 
 # Claude Code CLI. The VS Code extension in devcontainer.json must have the same version.
-ARG CLAUDE_CODE_VERSION=2.1.331
+ARG CLAUDE_CODE_VERSION=2.1.354
 
 # Claude Code comes from the registry at an exact version, not from an installer script off the
 # network: npm checks the archive against the hash the registry publishes, and no install script

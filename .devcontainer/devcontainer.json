@@ -64,7 +64,7 @@
             },
             // Exact versions; the Claude Code extension matches CLAUDE_CODE_VERSION.
             "extensions": [
-                "anthropic.claude-code@2.1.331",
+                "anthropic.claude-code@2.1.354",
                 "golang.go@0.58.0"
             ]
         }
