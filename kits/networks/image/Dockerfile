@@ -91,10 +91,12 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/${path}"; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:${wheel#* }" >> "$work/wheels.txt"; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    sed -i '/^\.\/basedpyright-/d' "$work/wheels.txt"; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
     printf '%s\n' '#!/bin/sh' \
@@ -221,8 +223,9 @@ RUN set -eu; \
         -o "$work/scapy-${SCAPY_VERSION}-py3-none-any.whl" \
         "https://files.pythonhosted.org/packages/b9/1e/f07107ed79e69a659f1ab65ee7894d71fc1cf15108cf475782d3979a480d/scapy-${SCAPY_VERSION}-py3-none-any.whl"; \
     echo "abf855145ee829a42b2eb28983cd6a0a52b12a31d3f861cb7be36791195ed9aa  ${work}/scapy-${SCAPY_VERSION}-py3-none-any.whl" | sha256sum --check --strict -; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    echo "./scapy-${SCAPY_VERSION}-py3-none-any.whl --hash=sha256:abf855145ee829a42b2eb28983cd6a0a52b12a31d3f861cb7be36791195ed9aa" > "$work/wheels.txt"; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     rm -rf "$work"; \
     python -c "import scapy; assert scapy.VERSION == '${SCAPY_VERSION}', scapy.VERSION"
 

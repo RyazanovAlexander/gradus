@@ -276,9 +276,11 @@ dependencies by the commits of Mathlib's manifest, which Lake checks out,
 and the cache by one sha256 of the list of its files' sha256 (entry 41,
 "Decided in the task of the Lean kit").
 A kit installs its Python packages from wheels it downloaded by version and
-sha256, by `pip install … ./*.whl` in the folder that holds them and with no
-flag of the form `--name=value`, which Scorecard takes for a package: only so
-does it read the step as pinned.
+sha256, by `pip install --require-hashes … --only-binary :all: … -r wheels.txt`,
+the list of those files with the same sums, written as each is checked. The
+two judge the step apart: SonarCloud asks for `--only-binary :all:`, and
+Scorecard takes `:all:`, and any flag of the form `--name=value`, for a package
+with no pin, unless `--require-hashes` stands before it.
 gradus itself requires nothing of a kit's image: the rule is the
 repository's.
 
