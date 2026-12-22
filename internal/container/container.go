@@ -888,14 +888,14 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 	} else if created {
 		delete(m.stuck, c.id)
 	}
-	m.mu.Unlock()
-	close(b.gone)
-	m.mu.Lock()
 	if c.leaving == b {
 		c.leaving = nil
 	}
 	c.notify()
 	m.forget(c)
+	// Said once the course has let it go, under one lock: who waited and asks again finds a container that
+	// Docker did not remove among those stuck, to be tried again, not as one that leaves still.
+	close(b.gone)
 	m.mu.Unlock()
 }
 
