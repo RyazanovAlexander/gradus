@@ -104,7 +104,13 @@ func (f *fakeDocker) script(content string) {
 
 func (f *fakeDocker) write(name, content string) {
 	f.t.Helper()
-	if err := os.WriteFile(filepath.Join(f.dir, name), []byte(content), 0o600); err != nil {
+	// Put in its place whole: a call of the fake that runs meanwhile would take a file cut short for an
+	// empty one, and a script of nothing succeeds.
+	path := filepath.Join(f.dir, name)
+	if err := os.WriteFile(path+".next", []byte(content), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.Rename(path+".next", path); err != nil {
 		f.t.Fatal(err)
 	}
 }
