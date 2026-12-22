@@ -45,7 +45,13 @@ const card: OwnKitCard = {
         { path: 'example/words.bin', size: 1536, hash: 'b', text: false, unseen: false },
         { path: 'image/start.sh', size: 20, hash: 's', text: true, unseen: true },
     ],
-    replaces: { hash: 'e'.repeat(64), added: ['image/start.sh'], changed: ['image/Dockerfile'], removed: ['old.txt'] },
+    replaces: {
+        hash: 'e'.repeat(64),
+        confirmed: true,
+        added: ['image/start.sh'],
+        changed: ['image/Dockerfile'],
+        removed: ['old.txt'],
+    },
 };
 
 const contents = { 'image/Dockerfile': 'FROM scratch\n', 'image/start.sh': '#!/bin/sh\n# a\u202eb\n' };
@@ -275,7 +281,13 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
                     card={{
                         ...card,
                         files: [{ path: 'image/start-of-ide.sh', size: 2048, hash: 'x', text: true, unseen: true }],
-                        replaces: { hash: 'e', added: [], changed: ['image/start-of-ide.sh'], removed: [] },
+                        replaces: {
+                            hash: 'e',
+                            confirmed: true,
+                            added: [],
+                            changed: ['image/start-of-ide.sh'],
+                            removed: [],
+                        },
                     }}
                     texts={{ 'image/start-of-ide.sh': 'a' }}
                     head={null}
@@ -367,7 +379,7 @@ describe('OwnKitPage as the learner confirms the kit', () => {
         const description = await screen.findByText('Набор для курсов по Haskell.');
         const follows = () => region.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING;
         expect(follows()).toBeTruthy();
-        expect(within(region).getByText('Среда с GHC.')).toBeVisible();
+        expect(await within(region).findByText('Среда с GHC.')).toBeVisible();
         say({ state: 'built' });
         expect(within(region).getByRole('status').textContent).toBe('Образ собран на этой машине');
         expect(follows()).toBeTruthy();

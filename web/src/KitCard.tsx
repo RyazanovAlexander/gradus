@@ -7,8 +7,9 @@
 //
 // The kit may be one the model wrote or one of a stranger, and it is not confirmed yet: its words are
 // drawn as text alone, never as Markdown or HTML, and a character of a file that is not seen by its code.
-// The card is as wide as its place, not as the window. It asks the server for nothing: its place gives it
-// the contents of the files, and the action.
+// The card is as wide as its place, not as the window: the page of the kit (OwnKit.tsx), or the chat of the
+// course whose tutor wrote it (ChatKit.tsx). It asks the server for nothing: its place gives it the contents
+// of the files, and the action.
 import { type ReactNode, useId, useMemo, useState } from 'react';
 
 import './theme.css';
@@ -37,6 +38,18 @@ export function Said({ text, name }: { text: string; name: string }) {
     );
 }
 
+/**
+ * The picture of a kit gradus vouches for nothing in: an SVG of the kit's own in an image, where it runs no
+ * script and loads nothing.
+ */
+export function KitPicture({ picture }: { picture: string }) {
+    return (
+        <div className="kit-own-picture">
+            <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture)}`} />
+        </div>
+    );
+}
+
 /** What is said with a warning's mark: over the action of the card, or over the card. */
 export function Warning({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
     return (
@@ -47,64 +60,80 @@ export function Warning({ children, alert = false }: { children: ReactNode; aler
     );
 }
 
-/**
- * The card: of the kit, with the contents of its files that are text, by their paths, for those that can
- * be opened. Its head is its place's, the page's or the chat's; so are `more`, what stands beside the
- * action, and `failure`, that the action failed. While `busy` the action does nothing.
- */
-export function KitCard({
-    card,
-    texts = {},
-    head,
-    busy = false,
-    failure = null,
-    more,
-    onConfirm,
-}: {
+type Parts = {
     card: OwnKitCard;
     texts?: Record<string, string>;
     head: ReactNode;
     busy?: boolean;
     failure?: string | null;
-    more?: ReactNode;
     onConfirm: () => void;
-}) {
+};
+
+/**
+ * The card on the page of a kit: of the kit, with the contents of its files that are text, by their paths,
+ * for those that can be opened. Its head is the page's; `failure` says that the action failed. While
+ * `busy` the action does nothing.
+ */
+export function KitCard(parts: Parts) {
     const t = useText();
     return (
         <section aria-label={t.ownKit.label} className="kit-card kit-confirm">
-            <div className="kit-confirm-parts">
-                {head}
-                {card.replaces !== null && <Changes changes={card.replaces} />}
-                <Commands card={card} />
-                <Build card={card} />
-                <Boundary card={card} />
-                <Files card={card} texts={texts} />
-                <Warning>
-                    <strong>{t.ownKit.warn}</strong> {warned(card.hosts, t)}
-                </Warning>
-                <div className="kit-confirm-act">
-                    <div className="kit-confirm-buttons">
-                        {/* A press begun on the card of other files confirms nothing: the action is another one by then. */}
-                        <button
-                            key={card.hash}
-                            type="button"
-                            className="ide-action"
-                            aria-disabled={busy}
-                            onClick={busy ? undefined : onConfirm}
-                        >
-                            {t.ownKit.confirm}
-                        </button>
-                        {more}
-                    </div>
-                    {failure !== null && (
-                        <p role="alert" className="ide-failure">
-                            {failure}
-                        </p>
-                    )}
-                    <p className="kit-confirm-note">{t.ownKit.confirmNote}</p>
-                </div>
-            </div>
+            <KitParts {...parts} />
         </section>
+    );
+}
+
+/**
+ * The parts of the card, one under another, on the page and in the chat, whose own are `changes`, what is
+ * said of the files the kit differs in from the version it replaces, and `more`, what stands beside the
+ * action; and `folded`, the files the learner need not look for are under one line.
+ */
+export function KitParts({
+    card,
+    texts = {},
+    head,
+    busy = false,
+    failure = null,
+    onConfirm,
+    changes,
+    more,
+    folded = false,
+}: Parts & { changes?: ReactNode; more?: ReactNode; folded?: boolean }) {
+    const t = useText();
+    return (
+        <div className="kit-confirm-parts">
+            {head}
+            {changes ?? (card.replaces !== null && <Changes changes={card.replaces} title={t.ownKit.changed} />)}
+            <Commands card={card} />
+            <Build card={card} />
+            <Boundary card={card} />
+            <Files card={card} texts={texts} folded={folded} />
+            <Warning>
+                <strong>{t.ownKit.warn}</strong>
+                {` ${warned(card.hosts, t)}`}
+            </Warning>
+            <div className="kit-confirm-act">
+                <div className="kit-confirm-buttons">
+                    {/* A press begun on the card of other files confirms nothing: the action is another one by then. */}
+                    <button
+                        key={card.hash}
+                        type="button"
+                        className="ide-action"
+                        aria-disabled={busy}
+                        onClick={busy ? undefined : onConfirm}
+                    >
+                        {t.ownKit.confirm}
+                    </button>
+                    {more}
+                </div>
+                {failure !== null && (
+                    <p role="alert" className="ide-failure">
+                        {failure}
+                    </p>
+                )}
+                <p className="kit-confirm-note">{t.ownKit.confirmNote}</p>
+            </div>
+        </div>
     );
 }
 
@@ -128,8 +157,16 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
-/** The files that differ from those the learner confirmed before. */
-function Changes({ changes }: { changes: NonNullable<OwnKitCard['replaces']> }) {
+/** The files that differ from those of the version the kit replaces, under a title, with a note if there is one. */
+export function Changes({
+    changes,
+    title,
+    note,
+}: {
+    changes: NonNullable<OwnKitCard['replaces']>;
+    title: ReactNode;
+    note?: ReactNode;
+}) {
     const t = useText();
     const lists = [
         { name: t.ownKit.edited, paths: changes.changed },
@@ -138,7 +175,7 @@ function Changes({ changes }: { changes: NonNullable<OwnKitCard['replaces']> }) 
     ].filter(({ paths }) => paths.length > 0);
     return (
         <div className="kit-changes">
-            <strong>{t.ownKit.changed}</strong>
+            <strong>{title}</strong>
             <dl>
                 {lists.map(({ name, paths }) => (
                     <div key={name} className="kit-changes-line">
@@ -153,6 +190,7 @@ function Changes({ changes }: { changes: NonNullable<OwnKitCard['replaces']> }) 
                     </div>
                 ))}
             </dl>
+            {note !== undefined && <p className="kit-confirm-note">{note}</p>}
         </div>
     );
 }
@@ -242,26 +280,45 @@ function Boundary({ card }: { card: OwnKitCard }) {
     );
 }
 
-/** Every file of the kit, one that is text opened in its place. */
-function Files({ card, texts }: { card: OwnKitCard; texts: Record<string, string> }) {
+/**
+ * Every file of the kit, one that is text opened in its place. Folded, its Dockerfile, which the build runs,
+ * and the files with characters not seen stay in sight, and the others are under one line with their number
+ * and size.
+ */
+function Files({ card, texts, folded }: { card: OwnKitCard; texts: Record<string, string>; folded: boolean }) {
     const t = useText();
+    const inSight = (file: OwnKitFile) => !folded || file.path === 'image/Dockerfile' || file.unseen;
+    const rest = card.files.filter((file) => !inSight(file));
+    const line = (file: OwnKitFile) => (
+        <File
+            key={file.path}
+            file={file}
+            mark={
+                card.replaces?.added.includes(file.path)
+                    ? t.ownKit.fileNew
+                    : card.replaces?.changed.includes(file.path)
+                      ? t.ownKit.fileChanged
+                      : null
+            }
+            text={file.text && Object.hasOwn(texts, file.path) ? texts[file.path] : undefined}
+        />
+    );
     return (
         <Part title={t.ownKit.files}>
             <div className="kit-files">
-                {card.files.map((file) => (
-                    <File
-                        key={file.path}
-                        file={file}
-                        mark={
-                            card.replaces?.added.includes(file.path)
-                                ? t.ownKit.fileNew
-                                : card.replaces?.changed.includes(file.path)
-                                  ? t.ownKit.fileChanged
-                                  : null
-                        }
-                        text={file.text && Object.hasOwn(texts, file.path) ? texts[file.path] : undefined}
-                    />
-                ))}
+                {card.files.filter(inSight).map(line)}
+                {rest.length > 0 && (
+                    <details className="kit-file kit-files-rest">
+                        <summary className="kit-file-line">
+                            <FileOpenIcon />
+                            <span className="kit-file-name kit-files-more">{t.chatKit.moreFiles(rest.length)}</span>
+                            <span className="kit-file-size">
+                                {t.ownKit.size(rest.reduce((sum, { size }) => sum + size, 0))}
+                            </span>
+                        </summary>
+                        {rest.map(line)}
+                    </details>
+                )}
             </div>
         </Part>
     );

@@ -9,6 +9,7 @@ import {
     ChoiceRefused,
     CourseNotFound,
     checkLesson,
+    confirmDraft,
     confirmFinish,
     confirmGoal,
     confirmKit,
@@ -16,6 +17,7 @@ import {
     deleteCourse,
     getConfirmation,
     getCourse,
+    getDraftFiles,
     getEnvironment,
     getIDE,
     getKit,
@@ -802,7 +804,7 @@ describe('getConfirmation and confirmKit', () => {
         build: { contents: words, time: words, download: words, disk: words },
         widen: ['aslr'],
         files: [{ path: 'image/Dockerfile', size: 5, hash: 'bb', text: true, unseen: false }],
-        replaces: { hash: 'cc', added: [], changed: ['image/Dockerfile'], removed: [] },
+        replaces: { hash: 'cc', confirmed: true, added: [], changed: ['image/Dockerfile'], removed: [] },
     };
     const waiting = {
         id: 'own-haskell',
@@ -856,6 +858,7 @@ describe('getConfirmation and confirmKit', () => {
                 { files: [{ ...card.files[0], size: '5' }] },
                 { replaces: 'aa' },
                 { replaces: { hash: 'cc' } },
+                { replaces: { ...card.replaces, confirmed: undefined } },
             ].map((over) => ({ ...waiting, card: { ...card, ...over } })),
         ]) {
             answer(200, body);
@@ -890,6 +893,51 @@ describe('getConfirmation and confirmKit', () => {
             why: '',
             message: 'the server answered 500',
         });
+    });
+});
+
+describe('getDraftFiles and confirmDraft', () => {
+    it('read the files of a card, and nothing else as them', async () => {
+        const files = { hash: 'aa', texts: { 'image/Dockerfile': 'FROM ' } };
+        const fetch = answer(200, files);
+        await expect(getDraftFiles('../x', 7)).resolves.toEqual(files);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/..%2Fx/kit/7');
+        answer(200, { ...files, marksFault: 'it is not a file' });
+        await expect(getDraftFiles('x', 7)).resolves.toEqual({ ...files, marksFault: 'it is not a file' });
+        for (const body of [null, 'oops', { hash: 'aa' }, { ...files, texts: { a: 1 } }, { ...files, marksFault: 1 }]) {
+            answer(200, body);
+            await expect(getDraftFiles('x', 7)).rejects.toMatchObject({ status: 200, why: '' });
+        }
+    });
+
+    it('confirm a card by its call and the hash of its files, and return the entry', async () => {
+        const confirmed = {
+            seq: 9,
+            at: '2026-12-22T15:31:00.000+03:00',
+            by: 'learner',
+            type: 'kit.confirmed',
+            data: {},
+        };
+        const fetch = answer(201, confirmed);
+        await expect(confirmDraft('x', 7, 'aa')).resolves.toEqual(confirmed);
+        expect(fetch).toHaveBeenCalledWith('/api/courses/x/kit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"tool":7,"hash":"aa"}',
+        });
+    });
+
+    it('say why they are refused, and with no word that the tutor is still answering', async () => {
+        for (const ask of [() => getDraftFiles('x', 7), () => confirmDraft('x', 7, 'aa')]) {
+            answer(409, { error: 'the files are others', why: 'changed' });
+            await expect(ask()).rejects.toMatchObject({ status: 409, why: 'changed' });
+            answer(404, { error: 'there is no such course' });
+            await expect(ask()).rejects.toBeInstanceOf(CourseNotFound);
+        }
+        answer(409, { error: 'the tutor is still answering' });
+        const busy = confirmDraft('x', 7, 'aa');
+        await expect(busy).rejects.toBeInstanceOf(TutorBusy);
+        await expect(busy).rejects.toMatchObject({ why: '' });
     });
 });
 

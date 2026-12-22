@@ -133,9 +133,9 @@ Triggers for an LLM call:
   (entry 32).
 - The learner finished a task, «Проверить», or skips it, «Пропустить»
   (entry 32). What a skip means is the model's.
-- Decided, not built yet (entry 45): the learner confirmed, in the chat, a
-  kit the tutor wrote; and the learner gave the tutor a failure of its
-  build or of its example. The end of a build calls nothing.
+- The learner confirmed, in the chat, a kit the tutor wrote, «Подтвердить и
+  собрать» (entry 45). The end of its build calls nothing. Decided, not built
+  yet: the learner gave the tutor a failure of the build or of the example.
 
 A question in a lesson is a message of the chat, and so is "I know this",
 which the model marks «со слов» or checks by a short lesson (entry 34). The
@@ -209,6 +209,9 @@ The agent loop is the only place where the model runs.
   answer comes in a stream, and the tutor asks through widgets, cards in the
   chat that it fills in: a scale, a choice, a free text, ready replies above
   the field, and «Цель курса», the draft of the goal the learner confirms. A
+  kit the tutor wrote for the course is a card too (entry 45): what the
+  learner confirms of it, as on the page of a kit, then the build of its
+  image; while the tutor writes it, the skeleton of the card. A
   course whose goal is not confirmed opens its chat (entry 28). A course
   created, a message and a widget sent call the LLM. The tutor's words are
   drawn by their Markdown, with TanStack Markdown, with no picture by its
@@ -487,8 +490,12 @@ The agent loop is the only place where the model runs.
   that showed it and the hash: the draft takes the kit's place, the entry
   `kit.confirmed` is written, the model is called on it and the image built,
   neither waiting for the other. `GET /api/courses/{id}/kit/{tool}` gives the
-  files of the card while it may be confirmed, and else why it may not.
-  Decided, not built yet: the card drawn in the chat.
+  files of the card while it may be confirmed, and else why it may not. The chat
+  draws the card, in the course and in the lesson, by the parts of the page of a
+  kit, `web/src/ChatKit.tsx` and `KitCard.tsx`: one that waits, with its
+  confirmation; one confirmed, with the build of its image while the kit in the
+  learner's folder is that very one; and one replaced or out of date, which
+  confirms nothing.
 
 ### Layer 4 · Disk
 
@@ -581,8 +588,8 @@ The agent loop is the only place where the model runs.
   /api/kits/{id}/previous`; the page of a kit, which has the confirmation
   and the build; their tiles in «Наборы»; what the lesson says of one
   gradus may not use now; the tutor's tools that read a kit, write a
-  draft and show it, and its confirmation by its card; no screen has the return
-  or the card of a draft yet, and no example is run) lie outside the binary,
+  draft and show it, and its card in the chat, with its confirmation and its
+  build; no screen has the return yet, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the

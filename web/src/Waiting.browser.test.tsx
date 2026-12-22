@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import './frame.css';
-import { WaitingBar, WaitingDots, WaitingLesson, WaitingPicture, WaitingRing } from './Waiting';
+import { WaitingBar, WaitingDots, WaitingKit, WaitingLesson, WaitingPicture, WaitingRing } from './Waiting';
 import css from './waiting.css?raw';
 
 afterEach(() => {
@@ -45,6 +45,12 @@ describe('Waiting', () => {
         expect(bones).toHaveLength(5);
         expect(animation(bones[0] ?? null, '::after')).toBe('waiting-shine');
         lesson.unmount();
+
+        const kit = render(<WaitingKit label="Тьютор работает с набором…" />);
+        const parts = Array.from(status('Тьютор работает с набором…').querySelectorAll('.waiting-bone'));
+        expect(parts).toHaveLength(7);
+        expect(animation(parts[0] ?? null, '::after')).toBe('waiting-shine');
+        kit.unmount();
 
         const bar = render(<WaitingBar className="tasks-checking" label="Тьютор проверяет решение…" />);
         const place = status('Тьютор проверяет решение…');

@@ -113,6 +113,15 @@ const before = {
     'example/src/Lesson.hs': null,
 };
 
+/** A file of the kit that is not text, which the tutor, whose tool writes texts alone, cannot write. */
+export const NOT_TEXT = 'example/words.bin';
+
+/**
+ * The same kit as the tutor writes its draft, on the board draft/mockup/ChatKit.dc.html: its files that are
+ * text, by their paths.
+ */
+export const DRAFT = Object.fromEntries(Object.entries(files).filter(([name]) => name !== NOT_TEXT));
+
 /** A kit the learner confirmed as it is: that above, but for what its tile shows. */
 const elixir = {
     ...files,
@@ -145,16 +154,27 @@ async function put(folder, of) {
     }
 }
 
-/**
- * Puts the kit into the folder of courses of the gradus at `url`: the learner confirms it as it was, by
- * gradus's API, and it changes in its folder. Its id in gradus.
- */
+/** Puts the kit as it was into the folder of courses of the gradus at `url`, and the learner confirms it, by gradus's API. Its id in gradus. */
+export async function putFormerKit(url, courses) {
+    await put(path.join(courses, 'kits', OWN_KIT), { ...files, ...before });
+    return confirm(url, OWN_KIT);
+}
+
+/** Puts the kit there: the learner confirms it as it was, and it changes in its folder. Its id in gradus. */
 export async function putOwnKit(url, courses) {
-    const folder = path.join(courses, 'kits', OWN_KIT);
-    await put(folder, { ...files, ...before });
-    const id = await confirm(url, OWN_KIT);
-    await put(folder, files);
+    const id = await putFormerKit(url, courses);
+    await put(path.join(courses, 'kits', OWN_KIT), files);
     return id;
+}
+
+/** Changes a file of the draft of the kit in the one course of the folder, as nothing but gradus should. */
+export async function changeDraft(courses) {
+    const drafts = (await fs.readdir(courses, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory() && entry.name !== 'kits')
+        .map((entry) => path.join(courses, entry.name, 'kits', OWN_KIT, 'prompt.md'));
+    for (const file of drafts) {
+        await fs.appendFile(file, '\nA line more.\n');
+    }
 }
 
 /** Puts three kits there: that of putOwnKit, which waits, one confirmed, and one gradus cannot read. */

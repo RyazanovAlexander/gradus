@@ -166,8 +166,9 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 }
 
 // stateIn is the state of the kit's image with the name of its step in the language of the
-// interface, as the kit names it.
+// interface, as the kit names it, and the version of the kit it is of.
 func stateIn(state image.State, kit kits.Kit, lang string) image.State {
+	state.Version = kit.Confirmed
 	if state.Step != nil {
 		step := *state.Step
 		step.Name = kit.StepIn(step.Name, lang)

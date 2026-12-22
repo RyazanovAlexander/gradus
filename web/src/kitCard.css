@@ -305,17 +305,60 @@ summary.kit-file-line:focus-visible {
 }
 
 .kit-file-open {
-    margin-top: 4px;
     color: var(--text-secondary);
 }
 
-.kit-file[open] .kit-file-open {
+.kit-file-line .kit-file-open {
+    margin-top: 4px;
+}
+
+.kit-file[open] > summary .kit-file-open {
     transform: rotate(90deg);
 }
 
 /* A file that does not open keeps its name in the line of the others, past the arrow. */
 .kit-file-closed {
     padding-left: 36px;
+}
+
+/* The files the learner need not look for, under one line in the chat: its arrow alone turns as it opens. */
+.kit-files-more {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.kit-files-rest > .kit-file {
+    border-top: 1px solid var(--border);
+}
+
+/* The output of a build under way in the chat, out of sight until it is opened. */
+.kit-build-output > .ide-output {
+    margin-top: 10px;
+}
+
+.kit-build-output > summary {
+    width: fit-content;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.kit-build-output > summary::-webkit-details-marker {
+    display: none;
+}
+
+.kit-build-output > summary:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+.kit-build-output[open] > summary .kit-file-open {
+    transform: rotate(90deg);
 }
 
 .kit-file-name {
@@ -350,7 +393,7 @@ summary.kit-file-line:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-.kit-card .kit-file-note {
+.kit-confirm .kit-file-note {
     padding: 8px 14px 10px;
     color: var(--danger);
     font-size: 13px;
@@ -404,7 +447,8 @@ summary.kit-file-line:focus-visible {
 }
 
 /* While the learner's action is on its way, it is not one that may be pressed again. */
-.kit-card .ide-action[aria-disabled="true"] {
+.kit-card .ide-action[aria-disabled="true"],
+.kit-chat .ide-action[aria-disabled="true"] {
     background: var(--hover);
     color: var(--text-secondary);
     cursor: default;

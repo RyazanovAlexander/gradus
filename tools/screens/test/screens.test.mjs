@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { readKits } from '../../mockup/serve.mjs';
+import { DRAFT } from '../ownkit.mjs';
 import {
     BUILD_FAILED,
     BUILD_STEPS,
@@ -26,7 +27,10 @@ import {
     fakeDocker,
     GO_VERSION,
     KIT,
+    KIT_CARD,
+    KIT_CONFIRMED,
     KIT_LIVES,
+    KIT_NARROW,
     KIT_NOT_BUILT,
     KIT_OWN,
     KIT_WAITS,
@@ -64,9 +68,13 @@ import {
     FINISH_WORDS,
     GOAL,
     inItsKit,
+    KIT_AGAIN,
+    KIT_ASK,
+    KIT_TAKEN,
     LEAKS,
     MODEL,
     NOT_READY,
+    onKit,
     PROVEN,
     pieces,
     runID,
@@ -499,7 +507,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(KIT_NOT_BUILT.departures).length, 1);
 });
 
-test('the snapshots are of the size the mockup draws each screen at, its $preview', async (t) => {
+test('the snapshots are of the size the mockup draws each screen at, its $preview, or of the part of a sheet', async (t) => {
     const mockup = await serveMockup();
     t.after(() => mockup.close());
     for (const screen of SCREENS) {
@@ -507,16 +515,27 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
             path.resolve(import.meta.dirname, '../../../draft/mockup', screen.mockup),
             'utf8',
         );
-        const preview = JSON.parse(/data-props='([^']*)'/.exec(html)[1]).$preview;
-        assert.deepEqual(screen.viewport, preview, screen.name);
-        const png = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, screen.states[0]);
+        const parts = screen.states.filter((state) => state.part !== undefined);
+        if (parts.length === 0) {
+            const preview = JSON.parse(/data-props='([^']*)'/.exec(html)[1]).$preview;
+            assert.deepEqual(screen.viewport, preview, screen.name);
+        }
+        const png = await shoot(browser, new URL(screen.mockup, mockup.url).href, screen, screen.states[0], {
+            mockup: parts.length > 0,
+        });
         const size = await page.evaluate(async (data) => {
             const image = new Image();
             image.src = `data:image/png;base64,${data}`;
             await image.decode();
             return { width: image.width, height: image.height };
         }, png.toString('base64'));
-        assert.deepEqual(size, screen.viewport, screen.name);
+        if (parts.length === 0) {
+            assert.deepEqual(size, screen.viewport, screen.name);
+        } else {
+            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it.
+            assert.equal(size.width, screen === KIT_NARROW ? 388 : 772, screen.name);
+            assert.ok(size.height < screen.viewport.height, screen.name);
+        }
     }
 });
 
@@ -676,6 +695,44 @@ test('the tutor checks each lesson of PROVEN by a run, and gives the verdict «�
         { role: 'tool', content: 'x' },
     ];
     assert.deepEqual(answerTo(messages), { text: '', calls: [] });
+});
+
+test('the tutor writes a kit and shows it at the learner’s words, in any course, and answers its confirmation', () => {
+    const system = { role: 'system', content: 'x' };
+    const said = (text) => ({ role: 'user', content: `2026-12-22 12:37 +00:00\n${text}\n\n[gradus]\nToday.` });
+    const { calls } = onKit([system, said(KIT_ASK)]);
+    assert.deepEqual(
+        calls.map((call) => call.name),
+        ['write_kit', 'show_kit'],
+    );
+    assert.equal(calls[0].input.kit, 'own-haskell');
+    assert.deepEqual(Object.fromEntries(calls[0].input.files.map((file) => [file.path, file.content])), DRAFT);
+    assert.equal(calls[0].input.remove, undefined);
+    // A message joined to an earlier one is told by its own words, and a new version takes a file away.
+    const joined = said(`Привет.\n\n2026-12-22 12:38 +00:00\n${KIT_AGAIN}`);
+    assert.deepEqual(onKit([system, joined]).calls[0].input.remove, ['example/words.bin']);
+    // Once the results come back, the turn ends.
+    assert.deepEqual(onKit([said(KIT_ASK), { role: 'assistant' }, { role: 'tool', content: 'x' }]), {
+        text: '',
+        calls: [],
+    });
+    assert.deepEqual(onKit([said('Confirmed the draft of the kit own-haskell by its latest card.')]), {
+        text: KIT_TAKEN,
+        calls: [],
+    });
+    assert.equal(onKit([said(`Не так: ${KIT_ASK}`)]), undefined);
+    assert.equal(onKit([system]), undefined);
+});
+
+test('the sheet of the card of a kit gives the output of its builds, in the steps of the kit’s Dockerfile', async () => {
+    const steps = DRAFT['image/Dockerfile'].match(/^# step: /gm).length;
+    const building = await outputOf('ChatKit.dc.html', steps, 'building');
+    assert.equal(building.length, 5);
+    assert.match(building[2], /^#6 \[2\/3\] RUN curl /);
+    const failed = await outputOf('ChatKit.dc.html', steps, 'failed');
+    assert.equal(failed.length, 5);
+    assert.match(failed.at(-1), /^ERROR: failed to solve: /);
+    assert.deepEqual(await outputOf('ChatKit.dc.html', steps, 'none'), []);
 });
 
 test('the tutor drafts the goal with the kit of the learner’s own where gradus lists it, and with that of the boards else', () => {
@@ -1004,7 +1061,7 @@ test('with gradus', withGradus, async (t) => {
             steps: steps(departures),
             mockup: mockupStep,
         });
-        await screen.reset?.(gradus);
+        await (state.reset ?? screen.reset)?.(gradus);
         const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
@@ -1053,6 +1110,9 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
         assert.ok(await differs(KIT_OWN, KIT_OWN.states[0], { look: '.kit-own-names { padding-left: 1px; }' }));
+        assert.ok(await differs(KIT_CARD, KIT_CARD.states[0], { look: '.kit-chat-head { column-gap: 17px; }' }));
+        assert.ok(await differs(KIT_CONFIRMED, KIT_CONFIRMED.states[0], { look: '.kit-chat-built { gap: 9px; }' }));
+        assert.ok(await differs(KIT_NARROW, KIT_NARROW.states[0], { look: '.kit-chat-purpose { padding: 1px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
 

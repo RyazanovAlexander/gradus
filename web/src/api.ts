@@ -241,14 +241,23 @@ export type Words = Record<Language, string>;
  */
 export type OwnKitFile = { path: string; size: number; hash: string; text: boolean; unseen: boolean };
 
-/** How the files of a kit differ from those the learner confirmed before, by their paths. */
-export type OwnKitChanges = { hash: string; added: string[]; changed: string[]; removed: string[] };
+/**
+ * The version a kit takes the place of, by the hash of its files, whether the learner confirmed it, and
+ * how the files of the two differ, by their paths.
+ */
+export type OwnKitChanges = {
+    hash: string;
+    confirmed: boolean;
+    added: string[];
+    changed: string[];
+    removed: string[];
+};
 
 /**
  * What the learner is shown of a kit of their own before they confirm it, in both languages, with the
  * hash the confirmation names: the hosts of its build are null if the kit does not say them, and none if
  * it says that it downloads nothing; replaces is null for a kit never confirmed, and for one confirmed as
- * it is.
+ * it is; of a draft, null where the learner's folder holds no such kit, or one of the very same files.
  */
 export type OwnKitCard = {
     id: string;
@@ -329,11 +338,15 @@ function isKitConfirmation(value: unknown): value is KitConfirmation {
         isOwnStanding(standing) &&
         (error === undefined || typeof error === 'string') &&
         (standing === 'unreadable' ? card === undefined : isOwnKitCard(card)) &&
-        (texts === undefined ||
-            (typeof texts === 'object' &&
-                texts !== null &&
-                Object.values(texts).every((text) => typeof text === 'string'))) &&
+        (texts === undefined || isTexts(texts)) &&
         (marksFault === undefined || typeof marksFault === 'string')
+    );
+}
+
+/** The contents of the files of a kit that are text, by their paths. */
+function isTexts(value: unknown): value is Record<string, string> {
+    return (
+        typeof value === 'object' && value !== null && Object.values(value).every((text) => typeof text === 'string')
     );
 }
 
@@ -345,7 +358,7 @@ function isWords(value: unknown): value is Words {
     return languages.every((language) => typeof words[language] === 'string');
 }
 
-function isOwnKitCard(value: unknown): value is OwnKitCard {
+export function isOwnKitCard(value: unknown): value is OwnKitCard {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
@@ -395,8 +408,14 @@ function isOwnKitChanges(value: unknown): value is OwnKitChanges {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { hash, added, changed, removed } = value as Record<string, unknown>;
-    return typeof hash === 'string' && isStrings(added) && isStrings(changed) && isStrings(removed);
+    const { hash, confirmed, added, changed, removed } = value as Record<string, unknown>;
+    return (
+        typeof hash === 'string' &&
+        typeof confirmed === 'boolean' &&
+        isStrings(added) &&
+        isStrings(changed) &&
+        isStrings(removed)
+    );
 }
 
 function isKitList(value: unknown): value is KitList {
@@ -684,7 +703,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * the IDE's own (entry 45); and the name of the image, unless there is none on this system. A build
  * has its step, the k-th of n by its name, when it began and the last lines of its output; one that
  * failed, and a container that crashed, the code docker or the container exited with and what
- * failed. The course's kit, whose image it is (entry 41), absent for a course whose goal names none,
+ * failed; and the hash of the files of a kit of the learner's own the state is of, as they confirmed
+ * them. The course's kit, whose image it is (entry 41), absent for a course whose goal names none,
  * whose state is no-kit; the kind of the kit's web interface — code-server, another, absent for none
  * —; and, while the image is not built, what its build fetches from which hosts, the kit's facts of
  * its build and the names that widen the boundary of its container (entry 44), each absent where the
@@ -694,6 +714,7 @@ function isLesson(value: unknown): value is OpenLesson {
 export type IDEState = {
     state: string;
     image?: string;
+    version?: string;
     step?: { n: number; of: number; name: string };
     startedAt?: string;
     output?: string[];
@@ -737,6 +758,7 @@ function isIDEState(value: unknown): value is IDEState {
     const {
         state,
         image,
+        version,
         step,
         startedAt,
         output,
@@ -753,6 +775,7 @@ function isIDEState(value: unknown): value is IDEState {
     return (
         typeof state === 'string' &&
         (image === undefined || typeof image === 'string') &&
+        (version === undefined || typeof version === 'string') &&
         (step === undefined || isStep(step)) &&
         (startedAt === undefined || typeof startedAt === 'string') &&
         (output === undefined || isStrings(output)) &&
@@ -984,6 +1007,46 @@ export async function confirmGoal(id: string, tool: number): Promise<Entry> {
  */
 export async function confirmFinish(id: string, tool: number): Promise<Entry> {
     return post(id, 'finish', { tool });
+}
+
+/**
+ * What the learner may open on the card of a draft of a kit (DECISIONS.md, entry 45), which the journal
+ * holds with no contents: the contents of its files that are text, by their paths, of the very files of the
+ * card's hash; and why the learner's confirmations cannot be read, if they cannot.
+ */
+export type DraftFiles = { hash: string; texts: Record<string, string>; marksFault?: string };
+
+/**
+ * Reads the files of the draft whose card the call of show_kit numbered tool showed. It is refused, with
+ * why, as the confirmation of the card would be, so that the card says that it no longer holds before the
+ * learner acts: `replaced`, `confirmed`, `changed`, `unreadable` or `none`.
+ */
+export async function getDraftFiles(id: string, tool: number): Promise<DraftFiles> {
+    const response = await fetch(`/api/courses/${encodeURIComponent(id)}/kit/${tool}`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isDraftFiles(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, CourseNotFound);
+}
+
+function isDraftFiles(value: unknown): value is DraftFiles {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { hash, texts, marksFault } = value as Record<string, unknown>;
+    return typeof hash === 'string' && isTexts(texts) && (marksFault === undefined || typeof marksFault === 'string');
+}
+
+/**
+ * Confirms the draft of a kit by the card the call of show_kit numbered tool showed, and the hash of its
+ * files — the learner's one action, which builds it too (DECISIONS.md, entry 45) —: the server puts the
+ * draft into the place of the kit, writes the entry and calls the tutor, and answers once Docker has, by
+ * when the course's stream may have given the entry. Refused, 409, it writes nothing: with the word that
+ * names why, as getDraftFiles, or with none while the tutor answers.
+ */
+export async function confirmDraft(id: string, tool: number, hash: string): Promise<Entry> {
+    return post(id, 'kit', { tool, hash });
 }
 
 /**

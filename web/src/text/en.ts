@@ -169,6 +169,30 @@ export const en = {
             'The kit is confirmed, but it cannot be built yet: gradus did not find Docker on this machine, or its service does not answer.',
         checkFailed: 'Could not check. Try again.',
     },
+    // The card of a draft of a kit in the chat (DECISIONS.md, entry 45), beside the words of ownKit. In a text
+    // with {}, it is the name of a folder, which is drawn as code.
+    chatKit: {
+        kit: 'Kit',
+        marks: { waits: 'waits to be confirmed', confirmed: 'confirmed', replaced: 'replaced', stale: 'out of date' },
+        lead: 'The tutor wrote this kit. Until you confirm it, gradus does not build it or run it.',
+        newVersion: 'A new version of a kit you confirmed',
+        newVersionNote:
+            'All the courses on this kit will get it. The earlier version is kept until the image of the new one is built.',
+        overFiles: 'It will replace the folder {}, whose files you have not confirmed',
+        overFilesNote: 'These files will not be lost: once the image is built, gradus will move them to {}.',
+        moreFiles: (n: number) => `${n} more ${n === 1 ? 'file' : 'files'}`,
+        filesFailed: 'Could not read the kit’s files, so it cannot be confirmed yet. Reload the page.',
+        amend: 'Ask for a change',
+        busy: 'The kit cannot be confirmed now: the tutor is still answering.',
+        replaced: 'The tutor has shown this kit once more. The latest card is the one to confirm.',
+        stale: 'This card can no longer be confirmed.',
+        staleText: 'The draft, or the kit it replaces, has changed since. Ask the tutor to show the kit again.',
+        again: 'Ask to show it again',
+        built: 'The image is built',
+        stateFailed: 'Could not learn whether the image is built.',
+        failedNote:
+            'If the reason is in the kit, write to the tutor what is shown above: it will not learn of it by itself.',
+    },
     // What a kit's wider boundary opens (DECISIONS.md, entry 44), in gradus's own words, one sentence
     // for each name of the short list: on the kit's page, under the sentence on the image, and on
     // the card of the build of its image, after the words on the boundary.
@@ -192,6 +216,8 @@ export const en = {
     chat: {
         amend: 'Change in the goal: ',
         notReady: 'Not ready for the finish yet: ',
+        amendKit: 'Change in the kit: ',
+        showKit: 'Show the kit once more. ',
         route: 'Route',
         missing: 'Course not found.',
         failed: 'Could not open the course. Reload the page.',
@@ -199,6 +225,7 @@ export const en = {
         tooLong: 'The message is too long: shorten it.',
         sendFailed: 'Could not send the message. Try again.',
         writing: 'The tutor is writing…',
+        kitting: 'The tutor is working on a kit…',
         fresh: 'New',
         lost: 'The connection to gradus is lost. Reload the page.',
         fieldLabel: 'A message to the tutor',

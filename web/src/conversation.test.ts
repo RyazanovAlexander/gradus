@@ -2,7 +2,7 @@
 // screen says about each outcome of a call, and the line of the share of the subscription.
 import { describe, expect, it } from 'vitest';
 
-import type { Entry, StreamEvent } from './api';
+import type { Entry, OwnKitCard, StreamEvent } from './api';
 import {
     advice,
     arranged,
@@ -17,6 +17,7 @@ import {
     fromLesson,
     goalOf,
     keptVerdict,
+    kitMarkOf,
     lessonOf,
     markOf,
     nameOf,
@@ -314,14 +315,6 @@ describe('reduce, the tools of the tutor', () => {
         expect(wrong.items).toHaveLength(1);
         const unknown = run([...calling, ...tool(3, 2, 'run_command', { command: 'ls' })]);
         expect(unknown.items).toHaveLength(1);
-        // The card of a kit, which its result holds, changes nothing of what is drawn.
-        const kit = run([
-            ...calling,
-            entry(3, 'call.tool', { call: 2, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
-            entry(4, 'call.result', { call: 2, tool: 3, text: 'shown', failed: false, card: { id: 'own-haskell' } }),
-            entry(5, 'call.message', { call: 2, text: 'Посмотрите набор.' }, 'model'),
-        ]);
-        expect(kit.items.at(-1)).toMatchObject({ kind: 'turn', parts: [{ kind: 'text', seq: 5 }] });
         // A second result of the same call changes nothing.
         const twice = run([
             ...calling,
@@ -1236,5 +1229,102 @@ describe('the finish', () => {
         );
         expect(state.goal).toBe(19);
         expect(finishMarkOf(state, 14)).toBe('replaced');
+    });
+});
+
+describe('reduce, the drafts of kits', () => {
+    const words = { en: 'a', ru: 'б' };
+    const card = (id: string, hash = 'aa'): OwnKitCard => ({
+        id,
+        hash,
+        name: 'Haskell',
+        purpose: words,
+        picture: '<svg/>',
+        commands: [],
+        limitSeconds: 120,
+        hosts: null,
+        build: { contents: words, time: words, download: words, disk: words },
+        widen: [],
+        files: [],
+        replaces: null,
+    });
+    const calling = [
+        entry(1, 'course.created', { request: 'Haskell' }, 'learner'),
+        entry(2, 'call.started', { cause: 1, provider: 'openai' }),
+    ];
+    const shows = (seq: number, call: number, of: unknown, failed = false) => [
+        entry(seq, 'call.tool', { call, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
+        entry(seq + 1, 'call.result', { call, tool: seq, text: 'x', failed, ...(of === null ? {} : { card: of }) }),
+    ];
+
+    it('draws a card once its result has brought it, among the words of the turn', () => {
+        const state = run([
+            ...calling,
+            ...shows(3, 2, card('own-haskell')),
+            entry(5, 'call.message', { call: 2, text: 'Посмотрите набор.' }, 'model'),
+        ]);
+        expect(state.kits[3]).toEqual(card('own-haskell'));
+        const turn = state.items.at(-1);
+        expect(turn?.kind === 'turn' && arranged(state, turn.parts, null)).toEqual([
+            { kind: 'kit', seq: 3 },
+            { kind: 'text', seq: 5, text: 'Посмотрите набор.' },
+        ]);
+        // One refused, one with no card and one of another shape are none.
+        for (const none of [
+            shows(3, 2, card('own-haskell'), true),
+            shows(3, 2, null),
+            shows(3, 2, { id: 'own-haskell' }),
+        ]) {
+            const other = run([...calling, ...none]);
+            expect(other.kits).toEqual({});
+            const parts = other.items.at(-1);
+            expect(parts?.kind === 'turn' && arranged(other, parts.parts, null)).toEqual([]);
+        }
+    });
+
+    it('tells the latest card of each kit, those replaced, and those confirmed, which stay so', () => {
+        const state = run([
+            ...calling,
+            ...shows(3, 2, card('own-haskell')),
+            ...shows(5, 2, card('own-elixir')),
+            ...shows(7, 2, card('own-haskell', 'bb')),
+        ]);
+        expect([3, 5, 7].map((seq) => kitMarkOf(state, seq))).toEqual(['replaced', 'waits', 'waits']);
+        const confirmed = run(
+            [
+                entry(9, 'call.ended', { call: 2, outcome: 'answered' }),
+                entry(10, 'kit.confirmed', { tool: 7, kit: 'own-haskell', hash: 'bb' }, 'learner'),
+                entry(11, 'call.started', { cause: 10, provider: 'openai' }),
+                ...shows(12, 11, card('own-haskell', 'cc')),
+            ],
+            state,
+        );
+        expect(confirmed.kitsConfirmed).toEqual([7]);
+        expect([3, 5, 7, 12].map((seq) => kitMarkOf(confirmed, seq))).toEqual([
+            'replaced',
+            'waits',
+            'confirmed',
+            'waits',
+        ]);
+        // The confirmation is a turn of the learner that a call follows; one of no card is none.
+        const turned = run([entry(10, 'kit.confirmed', { tool: 7 }, 'learner')], state);
+        expect(turned).toMatchObject({ call: null, items: state.items });
+        expect(run([entry(10, 'kit.confirmed', { tool: 4 }, 'learner')], state).kitsConfirmed).toEqual([]);
+    });
+
+    it('tells that the tutor works on a kit from its first read or write until the card or the end of the call', () => {
+        const uses = (seq: number, name: string) => entry(seq, 'call.tool', { call: 2, name, input: {} }, 'model');
+        expect(run(calling).kitting).toBe(0);
+        const reads = run([...calling, uses(3, 'read_kit')]);
+        expect(reads.kitting).toBe(2);
+        expect(run([...calling, uses(3, 'write_kit')]).kitting).toBe(2);
+        // A draft refused to be shown is worked on still.
+        const refused = run(shows(4, 2, null, true), reads);
+        expect(refused.kitting).toBe(2);
+        expect(run([entry(6, 'call.ended', { call: 2, outcome: 'interrupted' })], refused).kitting).toBe(0);
+        const shown = run(shows(4, 2, card('own-haskell')), reads);
+        expect(shown.kitting).toBe(0);
+        // Once the card stands, a read more in the call is not waited for.
+        expect(run([uses(6, 'read_kit')], shown).kitting).toBe(0);
     });
 });

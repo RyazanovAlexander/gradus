@@ -3,11 +3,20 @@
 // ended without an answer —, the widgets the tutor showed with the learner's answers to them, the
 // ready replies, the drafts of the goal and which are confirmed, the lessons the tutor opened and the
 // learner's asks for one (entry 32), the solutions handed in and the lessons skipped, the tutor's
-// runs and its verdicts, the proposals of the finish and the finishes confirmed (entry 34), the
+// runs and its verdicts, the drafts of kits the tutor showed and which are confirmed (entry 45), the
+// proposals of the finish and the finishes confirmed (entry 34), the
 // message the model is writing, whether a call is under way, the last share of the learner's
 // subscription, and the last state of the course's IDE (entry 35). The screen draws it; this file
 // holds no look.
-import type { Entry, IDEState, Quota, Window as QuotaWindow, StreamEvent } from './api';
+import {
+    type Entry,
+    type IDEState,
+    isOwnKitCard,
+    type OwnKitCard,
+    type Quota,
+    type Window as QuotaWindow,
+    type StreamEvent,
+} from './api';
 import type { Text } from './i18n';
 import {
     type Answer,
@@ -23,11 +32,13 @@ import {
 
 /**
  * A part of a tutor's turn, in the order of the journal: a message, or a card, under the seq of the
- * call of its tool. A card is drawn once its widget is shown; a verdict's, once gradus kept it.
+ * call of its tool. A card is drawn once its widget is shown; a verdict's, once gradus kept it; that of
+ * a draft of a kit, once its result has brought it.
  */
 export type Part =
     | { kind: 'text'; seq: number; text: string }
     | { kind: 'widget'; seq: number }
+    | { kind: 'kit'; seq: number }
     | { kind: 'verdict'; seq: number };
 
 /**
@@ -119,6 +130,15 @@ export type Conversation = {
     pages: Record<number, number>;
     /** The calls of write_kit, by the seq of the call of the tool: whether each wrote (DECISIONS.md, entry 45), and in which call. */
     writes: Record<number, { call: number; wrote: boolean }>;
+    /** The cards of the drafts of kits shown (DECISIONS.md, entry 45), by the seq of the call of show_kit. */
+    kits: Record<number, OwnKitCard>;
+    /** The cards confirmed, in order, by the seq of the call of show_kit. */
+    kitsConfirmed: number[];
+    /**
+     * The call in which the tutor works on a kit: from its first read_kit or write_kit until it shows a
+     * card, or ends; 0 for none.
+     */
+    kitting: number;
     /** The solutions handed in, in order; the lessons a verdict that it is right closed, and those skipped. */
     checks: Check[];
     passed: number[];
@@ -167,6 +187,9 @@ export const empty: Conversation = {
     verdicts: {},
     pages: {},
     writes: {},
+    kits: {},
+    kitsConfirmed: [],
+    kitting: 0,
     checks: [],
     passed: [],
     skipped: [],
@@ -283,8 +306,21 @@ function take(state: Conversation, entry: Entry): Conversation {
                           },
                       };
             }
-            if (data.name === 'write_kit') {
-                return { ...next, writes: { ...state.writes, [seq]: { call, wrote: false } } };
+            if (data.name === 'read_kit' || data.name === 'write_kit') {
+                // Past its card, the tutor's work on a kit is not waited for again in the same call.
+                const shown = state.items.some(
+                    (item) =>
+                        item.kind === 'turn' &&
+                        item.call === call &&
+                        item.parts.some((part) => part.kind === 'kit' && state.kits[part.seq] !== undefined),
+                );
+                const working = { ...next, kitting: shown ? state.kitting : call };
+                return data.name === 'read_kit'
+                    ? working
+                    : { ...working, writes: { ...state.writes, [seq]: { call, wrote: false } } };
+            }
+            if (data.name === 'show_kit') {
+                return { ...next, items: said(state.items, call, { kind: 'kit', seq }) };
             }
             const widget = widgetOf(data.name, data.input);
             const widgets = { ...state.widgets, [seq]: { widget, shown: false, answer: null, answered: 0 } };
@@ -308,6 +344,10 @@ function take(state: Conversation, entry: Entry): Conversation {
             const write = state.writes[tool];
             if (write !== undefined) {
                 return ok ? { ...next, writes: { ...state.writes, [tool]: { ...write, wrote: true } } } : next;
+            }
+            if (ok && isOwnKitCard(data.card)) {
+                // gradus gives a card to a draft of show_kit alone: a result with none showed nothing.
+                return { ...next, kits: { ...state.kits, [tool]: data.card }, kitting: 0 };
             }
             const after = shown(next, tool, number(data, 'call'), ok);
             if (ok && after !== next && state.widgets[tool]?.widget?.name === 'show_page') {
@@ -359,10 +399,13 @@ function take(state: Conversation, entry: Entry): Conversation {
             const confirmed = state.drafts.includes(tool) ? [...state.confirmed, tool] : state.confirmed;
             return { ...next, call: null, replies: null, confirmed, goal: seq };
         }
-        case 'kit.confirmed':
+        case 'kit.confirmed': {
             // A kit confirmed by its card, the learner's turn, which calls the tutor (DECISIONS.md, entry
-            // 45): not drawn, as a confirmation of the goal is not.
-            return { ...next, call: null, replies: null };
+            // 45): not drawn, as a confirmation of the goal is not: the card says it.
+            const tool = number(data, 'tool');
+            const kitsConfirmed = state.kits[tool] === undefined ? state.kitsConfirmed : [...state.kitsConfirmed, tool];
+            return { ...next, call: null, replies: null, kitsConfirmed };
+        }
         case 'finish.confirmed': {
             // The confirmation of the finish, the learner's turn, which calls no model
             // (DECISIONS.md, entry 34): the call under way stays as it was, and is none. It is not
@@ -381,6 +424,7 @@ function take(state: Conversation, entry: Entry): Conversation {
                 settled: state.live ? state.settled + 1 : state.settled,
                 call: state.call === data.call ? 0 : state.call,
                 writing: state.writing?.call === data.call ? null : state.writing,
+                kitting: state.kitting === data.call ? 0 : state.kitting,
             };
             const outcome = text(data, 'outcome');
             if (outcome === 'answered') {
@@ -533,7 +577,7 @@ function tasksOf(state: Conversation, lesson: number): number {
 /**
  * The parts of a turn in the order they are drawn: the journal's, but a verdict after the tutor's
  * words that follow it, up to the next card drawn (the owner's decision of 2026-12-08) — the tutor
- * may give the verdict before it says it. A widget not shown draws nothing, so holds back no
+ * may give the verdict before it says it. A widget or a kit not shown draws nothing, so holds back no
  * verdict. `writing`, the message the model is writing in the turn, is its last words, under the
  * seq 0, so that a verdict stands after it as it will once it is written.
  */
@@ -546,7 +590,11 @@ export function arranged(state: Conversation, parts: Part[], writing: string | n
             held.push(part);
         } else if (part.kind === 'text') {
             out.push(part);
-        } else if (state.widgets[part.seq]?.shown && state.widgets[part.seq]?.widget != null) {
+        } else if (
+            part.kind === 'kit'
+                ? state.kits[part.seq] !== undefined
+                : state.widgets[part.seq]?.shown && state.widgets[part.seq]?.widget != null
+        ) {
             out.push(...held, part);
             held = [];
         }
@@ -708,6 +756,20 @@ export function markOf(state: Conversation, seq: number): 'draft' | 'confirmed' 
         return 'confirmed';
     }
     return state.drafts.at(-1) === seq ? 'draft' : 'replaced';
+}
+
+/**
+ * What the card of a draft of a kit of the call numbered seq is now, as gradus's internal/draft says it
+ * may be confirmed (DECISIONS.md, entry 45): one confirmed; the latest of its kit, which waits for the
+ * learner; any other, replaced. A card of another kit takes the place of none.
+ */
+export function kitMarkOf(state: Conversation, seq: number): 'waits' | 'confirmed' | 'replaced' {
+    if (state.kitsConfirmed.includes(seq)) {
+        return 'confirmed';
+    }
+    const id = state.kits[seq]?.id;
+    const later = Object.entries(state.kits).some(([tool, card]) => card.id === id && Number(tool) > seq);
+    return later ? 'replaced' : 'waits';
 }
 
 /**

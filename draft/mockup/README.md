@@ -59,6 +59,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, «Haskell», which waits for them, and a folder gradus cannot read |
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its examples of courses, each with «Начать курс», its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `KitOwn.dc.html` | Свой набор: ждёт подтверждения | the page of a kit of the learner's own that waits for them, «Haskell»: its picture, its mark and what it waits for, and the card they confirm it by — what changed, what the tutor will run, what the build downloads, the container's boundary, every file, each opened in its place —, with «Подтвердить и собрать» |
+| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its ten states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building, built or not, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -104,7 +105,9 @@ lost the kit's name, which its picture already writes, and its line says
 what the kit is for in place of the line every kit repeated. On 2026-12-22,
 by entry 45, `KitOwn.dc.html`, the page of a kit of the learner's own, joined
 them, and then `KitsOwn.dc.html`, «Наборы» with kits of the learner's own;
-the same day `Kits.dc.html` took «Создать набор».
+the same day `Kits.dc.html` took «Создать набор», and `ChatKit.dc.html`, the
+card of a kit the tutor wrote, was drawn: not a screen but a sheet of its states,
+which `canvas.json` took left of the other boards of the kits. See "The card of a kit in the chat".
 
 The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
 by entry 39: not a screen, but the six places where the learner waits for
@@ -183,9 +186,9 @@ check: `just ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
 `Lesson.dc.html`, the seven boards of its states and the two of its kit
 that waits to be confirmed, `FinishChat.dc.html`,
 `FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html`, `KitsOwn.dc.html`,
-`Kit.dc.html` and `KitOwn.dc.html` beside gradus's start screen, list of courses with none and
+`Kit.dc.html`, `KitOwn.dc.html` and the cards of `ChatKit.dc.html` beside gradus's start screen, list of courses with none and
 with two, chat, course's page, lesson with the IDE and in each state of it,
-finish, kits, with the learner's own and without, page of a kit and page of a kit of the learner's own, the chat with the mockup's conversation, the
+finish, kits, with the learner's own and without, page of a kit and page of a kit of the learner's own, and the card of a kit in the chat, the chat with the mockup's conversation, the
 page with the mockup's route, the lesson the mockup's, its IDE the board's
 drawing of code-server's workbench, the finish the mockup's, and the kit's
 image built and not, and fails where a pixel differs, but for the departures the owner decided, which
@@ -1178,6 +1181,67 @@ The comparison of the screens: the card, and a file with a character not seen
 opened. The kit is that of [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs),
 which the board follows by hand. No departure.
 
+### The card of a kit in the chat — `ChatKit.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of each state. The tutor shows the learner the
+kit it wrote as a card in its turn, in the chat of the course and in that of the
+lesson. The board is a sheet of the card's states, each at 772 and at 388 px, the
+widths of the two chats, and not a screen: the chat around it is `Main.dc.html`'s
+and the lesson's.
+
+- **The head**, in every state: the picture of the kit, on the ground of a tile's
+  picture; «Набор», and at the right what the card is now — «ждёт подтверждения»,
+  «подтверждён», «заменён», «устарел» —, where «Цель курса» has its mark; the name
+  and what the kit is for.
+- **It waits.** The parts of the page of a kit, `KitOwn.dc.html`, in its words and
+  look: what the tutor will run, what the build downloads, the container's boundary,
+  the files, the warning over the action, «Подтвердить и собрать» and what it
+  confirms. Every command is in sight, never folded. Of the files,
+  `image/Dockerfile` stands by itself, with those that hold characters not seen; the
+  others are under one line, «Ещё 8 файлов», with their size. Beside the action is
+  «Попросить изменить», which opens the field with «Изменить в наборе: ».
+- **A new version** of a kit confirmed before says so in the look of what is added,
+  with the files changed, new and removed, and that every course on the kit gets it;
+  **a kit over files the learner never confirmed** names the folder it replaces and
+  where those files go.
+- **Confirmed**, the card is its head and the build: the step, the time and the bar,
+  with the output under «Вывод сборки», closed; «Образ собран», with «Открыть набор»;
+  «Образ не собрался», with the last lines, the word that the tutor does not know of
+  it, and «Собрать снова»; or that Docker is missing, with «Проверить снова».
+- **Replaced** by a later card of the same kit, it is its head alone, muted, and a
+  line that says the last card is the one confirmed; **out of date**, the draft
+  changed after it, it says so on the ground of the warning, with «Попросить показать
+  снова», which opens the field with «Покажи набор ещё раз. ».
+- **While the tutor works on the kit**, the skeleton of the card stands in its place:
+  "Waiting for the tutor".
+
+Rejected: the commands folded past the first ones, since the learner would confirm
+what they did not see; every file in a line of its own, twice the height for a kit of
+32 files; a board of a whole screen for each state.
+
+**What no board draws**, in words:
+
+- a card confirmed once, when the kit in the learner's folder is another version by
+  now, or a later card of the course was confirmed: its head and «Открыть набор»,
+  with nothing of an image. A card whose image is not built has «Образ ещё не собран» and «Собрать среду», and Docker that
+  refuses the learner, what the page of the kit says;
+- the files not read: «Не удалось прочитать файлы набора, поэтому подтвердить его
+  пока нельзя. Обновите страницу.», the action muted; until they are read it is muted
+  too, and while the tutor answers both actions are;
+- with the state of the image not learnt, «Не удалось узнать, собран ли образ.» under
+  the head and «Открыть набор», with «Проверить снова»;
+- after an action that takes itself away the focus goes to the name of the kit, and
+  the state of the image is a `status`.
+
+The comparison of the screens takes the card alone, cut out of the chat it stands
+in: at 772 px waiting, its files opened, out of date, replaced, confirmed with the
+image built, building, with the output shown and not, failed and with no Docker; at
+388 px, in the lesson, a new version, and its build failed. The kits are those of
+[tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
+by hand. No departure. It does not take the kit over files never confirmed, whose
+look is the new version's, nor the skeleton, a moment between two events of a stream.
+
 ### «Наборы» with the learner's own — `KitsOwn.dc.html`
 
 Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
@@ -1370,6 +1434,11 @@ its own for each place, with no counter of the time (DECISIONS.md, entry
   it again and again, the shine passing.
 - **A course being deleted**: the quarter of a ring turning in «Удалить»,
   which keeps its width, in the button's colour.
+- **A kit being written**, in the chat, since 2026-12-22 (entry 45): the skeleton
+  of its card — the picture, the name, a line of its purpose and the rows under
+  them —, with the same shine, under the tutor's words from the first time it reads or writes a
+  kit until the card stands there or the call ends. `ChatKit.dc.html` draws it,
+  beside the card.
 
 Each place is a `status` whose words, the old line, a screen reader reads
 and no one sees, given once the status is in the page; the button of the
@@ -1731,7 +1800,7 @@ entry 7 holds.
      description of its environment. Kits the learner writes are deferred;
      decided since, on 2026-12-22, by entry 45: drawn and built are their tiles
      in the same grid, marked «Пользовательский», the card of a kit on its page
-     and in the IDE's place, «Создать набор»; not yet the card in the chat.
+     and in the IDE's place, «Создать набор», and the card in the chat.
    - Built on 2026-12-16: the board's tiles from `kits/`, by the mockup's
      runtime, and the kit's description of its environment on its page,
      the Go kit's in HTML, with the state of the image by «Среда».

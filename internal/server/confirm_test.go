@@ -116,7 +116,7 @@ func TestTheLearnerConfirmsAKitOfTheirOwn(t *testing.T) {
 	}
 	var state image.State
 	o.confirm(shown.Card.Hash, http.StatusAccepted, &state)
-	if state.State != image.Building || o.env.builds != 1 || o.env.built.ID != "own-haskell" || o.env.built.Confirmed != shown.Card.Hash || o.ide.woken != 1 {
+	if state.State != image.Building || o.env.builds != 1 || o.env.built.ID != "own-haskell" || o.env.built.Confirmed != shown.Card.Hash || state.Version != shown.Card.Hash || o.ide.woken != 1 {
 		t.Errorf("confirmed, the state is %+v, %d built, the kit %s of %q, %d woken", state, o.env.builds, o.env.built.ID, o.env.built.Confirmed, o.ide.woken)
 	}
 	if again := o.shown(); again.Standing != kits.Ready || again.Card.Hash != shown.Card.Hash {

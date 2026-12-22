@@ -9256,10 +9256,12 @@ in the IDE's place or over an IDE that runs (below, "Settled in the task of
 the IDE's place"); the two tools of the tutor which read a kit and write a
 draft (below, "Settled in the task of the tools"); and the third, which shows
 the draft, with its card in the journal and the prompt's part for a kit (below,
-"Settled in the task of the showing"); and the confirmation of that card by
+"Settled in the task of the showing"); the confirmation of that card by
 gradus's API, with the first of the two triggers (below, "Settled in the task
-of the card's confirmation"). Not built yet: the card drawn in the chat, the
-run of the example, the second trigger and the deletion.
+of the card's confirmation"); and the card itself, drawn in the chat with its
+confirmation and the build (below, "Settled in the task of the card in the
+chat"). Not built yet: the run of the example, the second trigger and the
+deletion.
 
 **Decision.**
 
@@ -10068,6 +10070,53 @@ and the orchestrator of the work.
 - **A call that ran out of its turns or its time once it had written a draft** is
   not said to be too long a message: the draft stays, and «Продолжай» goes on from
   it. Any other call cut so asks for a shorter message, as before.
+
+**Settled in the task of the card in the chat**, on 2026-12-22, by the agent and
+the orchestrator of the work.
+
+- **The card is the page's**, part by part and word for word — what the tutor will
+  run, what the build downloads, the boundary, the files, the warning over the
+  action —, under a head of its own: the kit's picture, name and purpose, and what
+  the card is now. It stands in the tutor's turn where `show_kit` was called, in
+  the chat of the course and in that of the lesson, as wide as either.
+- **What is confirmed is never folded.** Every command, host and widening of the
+  boundary is in sight. Of the files, `image/Dockerfile`, which the build runs, and
+  those with characters not seen stand by themselves, and the others are under one
+  line with their number and size, each opened in its place. Rejected: **the
+  commands folded** past the first ones: what is out of sight would be confirmed
+  unread; and **every file in a line of its own**, as on the page: of a kit of 32
+  files the card is twice as high.
+- **A card confirms only what the learner could open**: the action waits for the
+  files of the card, asked for once, again when a call of the model ends, which may
+  have written the draft, and when the learner comes back to the page. A refusal of
+  that request is the card's state before any press: replaced by a later card of
+  the kit, or out of date, with an action that opens the field on a request to show
+  the kit again. The learner sends it; no action of the card writes a message.
+- **The build is on one card**: that of the kit confirmed last in the course, while
+  the kit in the learner's folder is of its very hash and confirmed, as `/api/kits`
+  says. Another course, or a hand in the folder, may have changed it since: then the
+  card leads to the page of the kit, and says nothing of an image. The state of an image names
+  the version of the kit it is of, `version`, by the hash the learner confirmed, since the stream is
+  asked for by the kit's id: the card takes no other's. One confirmed
+  stays so under a later card. Its state comes over the stream of the environment,
+  one stream at a time, closed once no build is under way, since a browser holds six
+  connections to an address; an action, and the learner's return, open it anew.
+- **The chat's field waits for the entry**, which the stream brings with the call it
+  starts, not for the answer of the confirmation, which comes once Docker has
+  answered.
+- **While the tutor writes a kit**, for minutes, the skeleton of the card stands under
+  its words, from the first `read_kit` or `write_kit` of the call until the card, or
+  the end of the call, by entry 39: its words are for a reader of the screen alone.
+  Rejected: **a line of what it does, or a counter of the time**, which entry 39
+  rejected.
+- **The names of the kits are asked for again** with each kit confirmed, so that the
+  card of the goal names the new one by its name.
+- **A build that failed** says that the tutor does not know of it unless the learner
+  writes to it, until the second trigger is built.
+- **The mockup draws the card as a sheet of its states**, `ChatKit.dc.html`, at the
+  widths of the two chats, 772 and 388 px, and the comparison of the screens takes
+  the card alone, cut out of the chat it stands in. Rejected: **a board of a whole
+  screen for each state**: fourteen of them, whose chat and lesson other boards draw.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

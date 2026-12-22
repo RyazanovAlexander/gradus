@@ -41,6 +41,9 @@ type State struct {
 	State string `json:"state"`
 	// Image is the image's name and tag.
 	Image string `json:"image,omitempty"`
+	// Version is the hash of the files of a kit of the learner's own the state is of, as they confirmed
+	// them, which the server gives: a kit is asked for by its id, and may be another version by then.
+	Version string `json:"version,omitempty"`
 	// Step is the step the build is at, or failed at: the k of BuildKit's [k/N], its N, and the name
 	// of the step from the Dockerfile.
 	Step *Step `json:"step,omitempty"`

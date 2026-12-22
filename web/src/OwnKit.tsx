@@ -31,13 +31,14 @@ import {
     type WatchEnvironment,
     watchEnvironment,
 } from './api';
-import { Output, Progress } from './Building';
+import { Output } from './Building';
 import { MarksFault } from './Faults';
 import { useLanguage, useText } from './i18n';
 import { BackIcon, OwnIcon, WaitsIcon } from './icons';
-import { failedOf, tailOf, viewOf } from './ide';
+import { viewOf } from './ide';
 import { Built, Described, type EnvironmentAddress, Examples, type ReadEnvironment, type ReadKit, Runs } from './Kit';
-import { KitCard, Said, Warning } from './KitCard';
+import { KitBuild } from './KitBuild';
+import { KitCard, KitPicture, Said, Warning } from './KitCard';
 import { kitsBack } from './kitCategories';
 import { kitsPath, ownFolder } from './paths';
 import { useReturns } from './returns';
@@ -347,20 +348,8 @@ function Head({
     }
     return (
         <div className="kit-own-head">
-            <OwnKitPicture picture={picture} />
+            <KitPicture picture={picture} />
             {said}
-        </div>
-    );
-}
-
-/**
- * The picture of a kit that is not confirmed: an SVG of the kit's own in an image, where it runs no script
- * and loads nothing.
- */
-function OwnKitPicture({ picture }: { picture: string }) {
-    return (
-        <div className="kit-own-picture">
-            <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture)}`} />
         </div>
     );
 }
@@ -389,42 +378,6 @@ function Environment({
 }) {
     const t = useText();
     const view = viewOf(image);
-    const [failure, setFailure] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const pressed = useRef(false);
-    const press = (action: () => Promise<IDEState>, failed: string) => async () => {
-        if (pressed.current) {
-            return;
-        }
-        pressed.current = true;
-        setBusy(true);
-        setFailure(null);
-        try {
-            onState(await action());
-        } catch (error) {
-            if (error instanceof KitNotFound || (error instanceof ServerError && error.why !== '')) {
-                onRefused();
-            } else {
-                setFailure(failed);
-            }
-        } finally {
-            pressed.current = false;
-            setBusy(false);
-        }
-    };
-    const build = press(async () => (await server.build(id)).state, t.ide.buildFailed);
-    const check = press(() => server.readEnvironment(id), t.ownKit.checkFailed);
-    const action = (label: string, onClick: () => Promise<void>) => (
-        <button
-            type="button"
-            className="ide-action"
-            aria-disabled={busy}
-            onClick={busy ? undefined : () => void onClick()}
-        >
-            {label}
-        </button>
-    );
-    const failed = view === 'failed' ? failedOf(image, t.ide) : null;
     return (
         <section aria-label={t.kit.environmentLabel} className="kit-card">
             <div className="kit-card-head">
@@ -442,42 +395,7 @@ function Environment({
                 </span>
             </div>
             <p>{t.ownKit.environmentLine}</p>
-            {view === 'building' && (
-                <>
-                    <Progress state={image} />
-                    <Output lines={tailOf(image.output)} />
-                    <p className="kit-confirm-note">{t.ownKit.buildingNote}</p>
-                </>
-            )}
-            {failed !== null && (
-                <>
-                    <p>{failed.said}</p>
-                    <Output lines={failed.lines} label={null} />
-                    {action(t.ide.buildAgain, build)}
-                </>
-            )}
-            {view === 'no-docker' && (
-                <>
-                    <p>{t.ownKit.noDocker}</p>
-                    {action(t.ide.checkAgain, check)}
-                </>
-            )}
-            {view === 'no-access' && (
-                <>
-                    <p>
-                        {t.ide.noAccessText} <span className="ide-word">docker</span>.
-                    </p>
-                    <p>{t.ide.noAccessDo}</p>
-                    <code className="ide-command">sudo usermod -aG docker $USER</code>
-                    {action(t.ide.checkAgain, check)}
-                </>
-            )}
-            {view === 'not-built' && action(t.ide.build, build)}
-            {failure !== null && (
-                <p role="alert" className="ide-failure">
-                    {failure}
-                </p>
-            )}
+            <KitBuild id={id} image={image} server={server} onState={onState} onRefused={onRefused} />
             {children}
         </section>
     );

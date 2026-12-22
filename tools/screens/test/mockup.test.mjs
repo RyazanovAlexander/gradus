@@ -7,12 +7,13 @@
 // opened by the same tutor, and with each state of its IDE against the board that draws it, the
 // finish against the boards of the finish, and the kits, with none of the learner's own and with
 // some, and the page of a kit, its image built and not, and of a kit of the learner's own, against
-// draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
+// draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html, and the card of a kit in
+// the chat of a course and of a lesson, alone, against its states on draft/mockup/ChatKit.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
 // recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
 // screen makes is not seen on another. A screen that resets its gradus has it reset before each
-// snapshot of gradus.
+// snapshot of gradus, or, where a state resets it by itself, before that one's.
 //
 // A state that differs fails and leaves in .screens/ the mockup's snapshot, gradus's and their
 // difference, red over gradus's.
@@ -68,7 +69,7 @@ for (const screen of SCREENS) {
                 steps: steps(screen.departures),
                 mockup: true,
             });
-            await screen.reset?.(gradus);
+            await (state.reset ?? screen.reset)?.(gradus);
             const actual = await shoot(browser, url, screen, state);
             const { pixels, box, diff } = await compare(page, expected, actual);
             if (pixels > 0) {

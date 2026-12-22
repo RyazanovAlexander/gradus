@@ -30,6 +30,9 @@
 // that card; its button for a learner not ready yet opens the field with the beginning of an
 // answer, as the button that changes the card of the course's goal does, and that beginning alone
 // may be sent: it says that the learner is not ready.
+//
+// The card of a draft of a kit (entry 45) is ChatKit.tsx's. While the tutor reads and writes a kit, for
+// minutes, the skeleton of its card stands under its words in place of the dots.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 
 import './theme.css';
@@ -45,6 +48,7 @@ import {
     type Entry,
     getCourse,
     getRoute,
+    type KitTile,
     listKits,
     progressOf,
     type Route,
@@ -55,6 +59,7 @@ import {
     type Watch,
     watchCourse,
 } from './api';
+import { ChatKit, type ChatKitServer, chatKitServer } from './ChatKit';
 import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import {
     advice,
@@ -68,6 +73,7 @@ import {
     goalOf,
     type Item,
     keptVerdict,
+    kitMarkOf,
     lessonOf,
     markOf,
     nameOf,
@@ -91,8 +97,9 @@ import {
     pagePath,
     replacePage,
 } from './paths';
+import { useReturns } from './returns';
 import { LessonTokens } from './Tokens';
-import { WaitingDots } from './Waiting';
+import { WaitingDots, WaitingKit } from './Waiting';
 import { AnswerCard, FinishCard, GoalCard, LessonCard, PageCard, type PageOpen, VerdictCard } from './Widgets';
 import { type Answer, isAnswered } from './widget';
 
@@ -126,12 +133,13 @@ export type ReadRoute = (id: string) => Promise<Route>;
 export type LessonAct = (id: string, lesson: number, step?: number) => Promise<Entry>;
 
 /**
- * A text with nothing to send: blank, or only what the change of the goal opened the field with,
- * `amend`. That and what the button of a proposal of the finish for a learner not ready yet opens
+ * A text with nothing to send: blank, or only what the change of the goal, or that of a kit, opened the
+ * field with, one of `amends`. The first and what the button of a proposal of the finish for a learner not ready yet opens
  * the field with — sent alone, it says that the learner is not ready, by the owner's decision when
  * the finish's screen was built — are the words of the interface, text/.
  */
-const blank = (text: string, amend: string) => text.trim() === '' || text.trim() === amend.trim();
+const blank = (text: string, amends: string[]) =>
+    text.trim() === '' || amends.some((amend) => text.trim() === amend.trim());
 
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is
@@ -216,27 +224,45 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
 }
 
 /**
- * The names of the kits by their ids, read once a draft of the goal names a kit (DECISIONS.md, entry
- * 41), one of the learner's own not confirmed too (entry 45): empty until they are read, and if they could
- * not be, when the card names the kit by its id, or one of the learner's own by its folder.
+ * The kits as gradus lists them, read once a draft of the goal names one (DECISIONS.md, entry 41), whose card
+ * says its name — one of the learner's own not confirmed too (entry 45) —, or once a kit is confirmed by its
+ * card, and anew with each one confirmed; then also when the learner comes back to the page, and by `again`:
+ * the learner's folder may hold other files by then. None until they are read, and if they could not be,
+ * which `unread` says of the last read, when the card of a goal names the kit by its id, or one of the
+ * learner's own by its folder. The confirmations the journal holds ask once, not one by one.
  */
-function useKitNames(conversation: Conversation, readKits: ReadKits): ReadonlyMap<string, string> {
-    const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+function useKits(conversation: Conversation, readKits: ReadKits) {
+    const [kits, setKits] = useState<KitTile[]>([]);
+    const [unread, setUnread] = useState(false);
+    const [asked, setAsked] = useState(0);
+    const again = useCallback(() => setAsked((n) => n + 1), []);
     const named = conversation.drafts.some((seq) => goalOf(conversation, seq)?.kit !== undefined);
+    const confirmed = conversation.live ? conversation.kitsConfirmed.length : 0;
+    // biome-ignore lint/correctness/useExhaustiveDependencies: asked asks anew
     useEffect(() => {
-        if (!named) {
+        if (!named && confirmed === 0) {
             return;
         }
         let current = true;
         readKits().then(
-            ({ kits }) => current && setNames(new Map(kits.map((kit) => [kit.id, kit.name]))),
-            () => {},
+            ({ kits }) => {
+                if (current) {
+                    setKits(kits);
+                    setUnread(false);
+                }
+            },
+            () => current && setUnread(true),
         );
         return () => {
             current = false;
         };
-    }, [named, readKits]);
-    return names;
+    }, [named, confirmed, asked, readKits]);
+    useReturns(() => {
+        if (confirmed > 0) {
+            again();
+        }
+    });
+    return { kits, unread, again };
 }
 
 export function Chat({
@@ -254,6 +280,7 @@ export function Chat({
     leave = replacePage,
     remove = deleteCourse,
     readKits = listKits,
+    kitServer = chatKitServer,
 }: {
     id: string;
     read?: Read;
@@ -269,6 +296,7 @@ export function Chat({
     leave?: Open;
     remove?: DeleteCourse;
     readKits?: ReadKits;
+    kitServer?: ChatKitServer;
 }) {
     const t = useText();
     const { state, conversation, lost } = useCourse(id, read, watch, leave);
@@ -330,6 +358,7 @@ export function Chat({
                 skip={skip}
                 stale={() => setStale((n) => n + 1)}
                 readKits={readKits}
+                kitServer={kitServer}
             >
                 {state.kind === 'missing' && <p className="chat-note">{t.chat.missing}</p>}
                 {state.kind === 'failed' && (
@@ -377,6 +406,7 @@ export function ChatColumn({
     showPage,
     fresh = null,
     readKits = listKits,
+    kitServer = chatKitServer,
     children,
 }: {
     id: string;
@@ -399,16 +429,22 @@ export function ChatColumn({
     showPage?: (seq: number) => void;
     fresh?: { from: number; to: number } | null;
     readKits?: ReadKits;
+    kitServer?: ChatKitServer;
     children?: ReactNode;
 }) {
     const t = useText();
-    const kitNames = useKitNames(conversation, readKits);
+    const { kits, unread: kitsUnread, again: readKitsAgain } = useKits(conversation, readKits);
+    // The beginnings the cards open the field with: alone, those of a change have nothing to send.
+    const amends = [t.chat.amend, t.chat.amendKit];
     const [message, setMessage] = useState('');
     // The seq of the learner's turn on its way — a message or an answer to a widget —, 0 until the
     // server has answered: the field stays closed until the stream has given it; then the
     // conversation keeps it closed until the call it started begins, or the stream says that none
     // did.
     const [sending, setSending] = useState<number | null>(null);
+    // The card of a kit whose confirmation is on its way: the server answers it once Docker has, long after
+    // the stream may have given the entry, which the field waits for alone.
+    const [confirming, setConfirming] = useState<number | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     // A message whose sending failed when the server may have written it all the same: the answer
     // was lost, or was no entry. Should the stream give it, it was sent; if it came from the field,
@@ -417,6 +453,9 @@ export function ChatColumn({
     // A second press while the message is on its way sends nothing: the state may not have been
     // drawn yet when it comes.
     const busy = useRef(false);
+    // The number of the learner's last turn: the answer to an earlier one, a kit's confirmation, which waits
+    // for Docker, says nothing of what is on its way by then.
+    const turns = useRef(0);
     const field = useId();
     const input = useRef<HTMLTextAreaElement>(null);
     const list = useRef<HTMLDivElement>(null);
@@ -424,14 +463,15 @@ export function ChatColumn({
     // was pressed: each moves the cursor to the end of the field.
     const [amended, setAmended] = useState(0);
 
+    const kitConfirmed = confirming !== null && conversation.kitsConfirmed.includes(confirming);
     const waiting =
-        (sending !== null && (sending === 0 || conversation.last < sending)) ||
+        (sending !== null && !kitConfirmed && (sending === 0 || conversation.last < sending)) ||
         (waitsFor !== null && (waitsFor === 0 || conversation.last < waitsFor));
     const closed = conversation.call !== 0 || waiting || lost;
     useEffect(() => {
         onWaiting?.(waiting);
     }, [onWaiting, waiting]);
-    const unavailable = closed || blank(message, t.chat.amend);
+    const unavailable = closed || blank(message, amends);
 
     // The newest message is brought into sight, the field over it, and the one being written is
     // followed as it grows, as is the field growing with the learner's message: while the learner
@@ -495,11 +535,13 @@ export function ChatColumn({
 
     /** Sends the text as the learner's message: the field's, or a ready reply's. */
     const post = async (text: string, fromField: boolean) => {
-        if (closed || blank(text, t.chat.amend) || busy.current) {
+        if (closed || blank(text, amends) || busy.current) {
             return;
         }
         busy.current = true;
+        turns.current++;
         setSending(0);
+        setConfirming(null);
         setFailure(null);
         setUnsure(null);
         const after = conversation.last;
@@ -537,19 +579,22 @@ export function ChatColumn({
 
     /**
      * Writes an entry of the learner's that calls the tutor — an answer, a confirmation of the goal,
-     * a solution handed in, a lesson skipped —:
+     * a solution handed in, a lesson skipped, the confirmation of the card `kit` of a kit —:
      * the field waits for it to be written, and then for the call it starts.
      */
-    const calling = async (write: () => Promise<Entry>) => {
+    const calling = async (write: () => Promise<Entry>, kit: number | null = null) => {
+        const mine = ++turns.current;
+        const sent = (seq: number | null) => mine === turns.current && setSending(seq);
         setSending(0);
+        setConfirming(kit);
         setFailure(null);
         setUnsure(null);
         try {
             const entry = await write();
-            setSending(entry.seq);
+            sent(entry.seq);
             return entry;
         } catch (error) {
-            setSending(null);
+            sent(null);
             throw error;
         }
     };
@@ -568,7 +613,8 @@ export function ChatColumn({
             if (text.startsWith(beginning)) {
                 return text;
             }
-            const other = [t.chat.amend, t.chat.notReady].find((each) => text.startsWith(each));
+            const beginnings = [...amends, t.chat.showKit, t.chat.notReady];
+            const other = beginnings.find((each) => text.startsWith(each));
             return beginning + (other === undefined ? text : text.slice(other.length));
         });
         setAmended((n) => n + 1);
@@ -579,6 +625,42 @@ export function ChatColumn({
     const last = conversation.items.at(-1);
     // The message being written goes into the turn of its call, or begins it.
     const writingAlone = writing !== null && !(last?.kind === 'turn' && last.call === writing.call);
+    // The tutor works on a kit: the skeleton of its card is in the turn of the call, or begins it.
+    const kitting = conversation.kitting !== 0 && conversation.kitting === conversation.call;
+    const kittingAlone = kitting && !(last?.kind === 'turn' && last.call === conversation.kitting);
+    const skeleton = kitting ? <WaitingKit key="kitting" label={t.chat.kitting} /> : null;
+
+    // The build of an image is shown by one card: that of the kit confirmed last, while the kit in the
+    // learner's folder is of its very files, which another course or their own hand may have changed.
+    const latestKit = conversation.kitsConfirmed.at(-1);
+    const kitCard = (seq: number) => {
+        const card = conversation.kits[seq];
+        if (card === undefined) {
+            return null;
+        }
+        const builds =
+            seq === latestKit &&
+            kits.some((kit) => kit.id === card.id && kit.standing === 'ready' && kit.hash === card.hash);
+        return (
+            <ChatKit
+                key={seq}
+                course={id}
+                tool={seq}
+                card={card}
+                mark={kitMarkOf(conversation, seq)}
+                live={conversation.live}
+                settled={conversation.settled}
+                builds={builds}
+                unread={seq === latestKit && !builds && kitsUnread}
+                closed={closed}
+                server={kitServer}
+                confirm={() => calling(() => kitServer.confirm(id, seq, card.hash), seq)}
+                amend={begin(t.chat.amendKit)}
+                again={begin(t.chat.showKit)}
+                gone={readKitsAgain}
+            />
+        );
+    };
 
     const turn = (item: Extract<Item, { kind: 'turn' }>) => {
         // The message being written is the turn's last words, seq 0, with the verdicts after it.
@@ -597,6 +679,9 @@ export function ChatColumn({
             if (part.seq === leaves) {
                 return [];
             }
+            if (part.kind === 'kit') {
+                return [kitCard(part.seq)];
+            }
             const card = drawCard(conversation, part.seq, {
                 last: conversation.last,
                 closed,
@@ -611,10 +696,13 @@ export function ChatColumn({
                 skip: () => calling(() => skip(id, part.seq, stepOf(route, part.seq))),
                 stale,
                 page: (lesson, latest) => pageOpen(id, latest, lesson, route, conversation, showPage),
-                kitNames,
+                kits,
             });
             return card === null ? [] : [card];
         });
+        if (skeleton !== null && item === last && item.call === conversation.kitting) {
+            parts.push(skeleton);
+        }
         // A turn whose widgets were not shown draws nothing, not even its place in the column.
         return parts.length === 0 ? null : (
             <div key={item.seq} className="chat-turn">
@@ -680,14 +768,16 @@ export function ChatColumn({
                     drawn,
                 ];
             })}
-            {writing !== null && writingAlone ? (
+            {(writingAlone || kittingAlone) && (
                 <div className="chat-turn">
-                    <Markdown className="chat-tutor" text={writing.text} writing />
+                    {writing !== null && writingAlone && (
+                        <Markdown className="chat-tutor" text={writing.text} writing />
+                    )}
+                    {skeleton}
                 </div>
-            ) : (
-                writing === null &&
-                conversation.call !== null &&
-                conversation.call !== 0 && <WaitingDots label={t.chat.writing} />
+            )}
+            {writing === null && !kitting && conversation.call !== null && conversation.call !== 0 && (
+                <WaitingDots label={t.chat.writing} />
             )}
             {lost && (
                 <p role="alert" className="chat-note">
@@ -780,7 +870,7 @@ function drawCard(
         skip: () => Promise<Entry>;
         stale: () => void;
         page: (lesson: number, latest: number) => PageOpen;
-        kitNames: ReadonlyMap<string, string>;
+        kits: KitTile[];
     },
 ) {
     const verdict = keptVerdict(conversation, seq);
@@ -858,7 +948,7 @@ function drawCard(
         <GoalCard
             key={seq}
             goal={goal}
-            kit={goal.kit === undefined ? undefined : (on.kitNames.get(goal.kit) ?? ownFolder(goal.kit) ?? goal.kit)}
+            kit={goal.kit === undefined ? undefined : kitNameOf(goal.kit, on.kits)}
             mark={markOf(conversation, seq)}
             last={on.last}
             closed={on.closed}
@@ -866,6 +956,11 @@ function drawCard(
             amend={on.amend}
         />
     );
+}
+
+/** The name of the kit with the id, or, while the kits are not read, of one of the learner's own its folder, or the id. */
+function kitNameOf(id: string, kits: KitTile[]): string {
+    return kits.find((kit) => kit.id === id)?.name ?? ownFolder(id) ?? id;
 }
 
 /**

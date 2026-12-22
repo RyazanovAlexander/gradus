@@ -106,7 +106,7 @@ gone. The registry alone changes that folder too: it puts a draft of a
 course, once confirmed, in the place of the kit, keeps the version replaced
 in `kits/.previous/` until the image of the new one is built, puts it back
 on the learner's action, and settles at the start what a gradus stopped in
-the middle left. No screen draws the card of a draft yet.
+the middle left.
 `internal/disk` replaces a file whole, as the settings and the marks are, and
 writes the files of a kit to the disk.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
@@ -155,9 +155,11 @@ as the course's stream gives it, the tutor's words drawn by their Markdown
 with TanStack Markdown, their blocks of code highlighted by TanStack
 Highlight and copied by an action of each, its blocks of SVG drawn as
 pictures, with the cards of the tutor's widgets, of
-its lessons, of its verdicts, of its proposals of the finish and its ready
-replies, sends the learner's messages and answers, confirms the course's goal
-and its finish, and hands a lesson in with «Проверить» or skips it; the page
+its lessons, of its verdicts, of its proposals of the finish, of the kits it
+wrote and its ready replies, sends the learner's messages and answers,
+confirms the course's goal, its finish and a kit, by what the page of the kit
+shows, follows the build of that kit on its card, and hands a lesson in with
+«Проверить» or skips it; the page
 of a course with a route, its goal, the block of its lesson with «Продолжить
 урок», the graph of its route, with what is known of each node, and at the
 finish its card; the lesson, in three areas a menu of icons opens, the
@@ -205,7 +207,8 @@ check by hand of entry 27 (`just proxy`);
 chat, of the course's page, of the lesson with its IDE, in each state of
 the IDE and on a kit of the learner's own that waits, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
-built and not, of that of a kit of the learner's own, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
+built and not, of that of a kit of the learner's own, of the card of a kit in the chat of a
+course and of a lesson, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen
