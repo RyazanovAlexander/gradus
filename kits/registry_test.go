@@ -305,9 +305,25 @@ func TestAKitOfTheLearnersOwnIsReadStrictly(t *testing.T) {
 				s.write(fmt.Sprintf("haskell/.git/objects/%d", i), "")
 			}
 		}, "the folder .git is not one a kit holds"},
-		"an empty folder":           {func(s shelf) { s.remove("haskell/example"); s.write("haskell/example/.DS_Store", "") }, "there is no folder example"},
-		"a name not seen":           {func(s shelf) { s.write("haskell/image/a\u202eb", "") }, `the name "image/a\u202eb" is not UTF-8, or holds a character that is not seen`},
-		"a name of two lines":       {func(s shelf) { s.write("haskell/image/a\nb", "") }, `the name "image/a\nb" is not UTF-8, or holds a character that is not seen`},
+		"an empty folder":          {func(s shelf) { s.remove("haskell/example"); s.write("haskell/example/.DS_Store", "") }, "there is no folder example"},
+		"a name not seen":          {func(s shelf) { s.write("haskell/image/a\u202eb", "") }, `the name "image/a\u202eb" is not UTF-8, or holds a character that is not seen`},
+		"a name of two lines":      {func(s shelf) { s.write("haskell/image/a\nb", "") }, `the name "image/a\nb" is not UTF-8, or holds a character that is not seen`},
+		"a name of two paragraphs": {func(s shelf) { s.write("haskell/image/a\u2029b", "") }, `the name "image/a\u2029b" is not UTF-8, or holds a character that is not seen`},
+		"a command by an escape": {func(s shelf) { s.edit("haskell/teacher.yaml", "[abacus, count]", `[abacus, "count\u202e"]`) },
+			`"count\u202e", which gradus shows before the kit is confirmed, holds a character that is not seen`},
+		"a flag by an escape": {func(s shelf) { s.edit("haskell/teacher.yaml", "flags: [-strict]", `flags: [-strict, "-a\u200bb"]`) },
+			`"-a\u200bb", which gradus shows`},
+		"a name by an escape": {func(s shelf) { s.edit("haskell/kit.yaml", "name: Abacus\n", `name: "Aba\u202ecus"`+"\n") },
+			`"Aba\u202ecus", which gradus shows`},
+		"a purpose by an escape": {func(s shelf) {
+			s.edit("haskell/kit.yaml", "Mental arithmetic on an abacus: a kit of the tests.", `Mental\u2066 a`)
+		},
+			`"Mental\u2066 a", which gradus shows`},
+		"a host's words by an escape": {func(s shelf) { s.edit("haskell/kit.yaml", "Go to build abacus", `"Go\u0007"`) },
+			`"Go\a", which gradus shows`},
+		"a fact of the build by an escape": {func(s shelf) {
+			s.write("haskell/kit.yaml", s.read("haskell/kit.yaml")+`build: {time: {en: "a\u200d", ru: b}}`+"\n")
+		}, `"a\u200d", which gradus shows`},
 		"another id":                {func(s shelf) { s.edit("haskell/kit.yaml", "id: haskell", "id: ghc") }, `kit.yaml: the id is "ghc", not the name of its folder`},
 		"an id with the prefix":     {func(s shelf) { s.edit("haskell/kit.yaml", "id: haskell", "id: own-haskell") }, `kit.yaml: the id is "own-haskell", not the name of its folder`},
 		"a fault of the contract":   {func(s shelf) { s.edit("haskell/teacher.yaml", "limit:", "limits:") }, "teacher.yaml: yaml:"},

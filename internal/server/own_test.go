@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -19,9 +20,9 @@ import (
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
-// No kit of the learner's own is shown, built or run (DECISIONS.md, entry 45): gradus answers of it,
-// whether it reads or not, as of a kit that is not there, and a course whose goal names it, which the
-// tutor is not offered, is as one with no kit; its folder is no course.
+// No kit of the learner's own is shown among those a course may take, built or run before the learner
+// confirms it (DECISIONS.md, entry 45): gradus says that it is not confirmed, or cannot be read, and a
+// course whose goal names it is as one with no kit, Docker not asked; its folder is no course.
 func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
 	own := kits.OwnFolder(store.Dir())
@@ -34,19 +35,35 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	if now := registry.Now(); len(now.Own) != 2 || now.Own[0].Err == nil || now.Own[1].Err != nil {
 		t.Fatalf("the learner's own kits are %+v", now.Own)
 	}
-	tu := tutor.New(context.Background(), store, &fake.Provider{}, registry)
+	tu := newTutorOf(t, context.Background(), store, &fake.Provider{}, registry)
 	env, ide := testEnv(), testIDE()
+	tu.Execute(ide, "")
 	handler := Handler(tu, env, ide, testSettings())
 
 	for _, id := range []string{"own-haskell", "own-broken", "haskell"} {
-		for _, path := range []string{"/kits/" + id, "/kits/" + id + "/environment", "/api/kits/" + id, "/api/kits/" + id + "/picture",
-			"/api/environment/" + id, "/api/environment/" + id + "/events"} {
+		for _, path := range []string{"/kits/" + id, "/kits/" + id + "/environment", "/api/kits/" + id, "/api/kits/" + id + "/picture"} {
 			if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
 				t.Errorf("%s is %d, want 404", path, response.StatusCode)
 			}
 		}
-		if response := postTo(t, handler, "/api/environment/"+id+"/build", `{}`, nil); response.StatusCode != http.StatusNotFound {
-			t.Errorf("the build of %s is %d, want 404", id, response.StatusCode)
+	}
+	for id, want := range map[string]struct {
+		status int
+		why    string
+	}{
+		"own-haskell": {http.StatusConflict, "unconfirmed"}, "own-broken": {http.StatusConflict, "unreadable"},
+		"haskell": {http.StatusNotFound, ""}, "own-none": {http.StatusNotFound, ""},
+	} {
+		for _, response := range []*http.Response{
+			getFrom(t, handler, http.MethodGet, testHost, "/api/environment/"+id),
+			getFrom(t, handler, http.MethodGet, testHost, "/api/environment/"+id+"/events"),
+			postTo(t, handler, "/api/environment/"+id+"/build", `{}`, nil),
+		} {
+			var refused map[string]string
+			answer(t, response, want.status, &refused)
+			if refused["error"] == "" || refused["why"] != want.why {
+				t.Errorf("the environment of %s is refused with %v, want %q", id, refused, want.why)
+			}
 		}
 	}
 	if tiles := served(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/kits"), jsonType); strings.Contains(string(tiles), "own-") {
@@ -66,11 +83,21 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	}
 	var refused map[string]string
 	answer(t, postTo(t, handler, "/api/courses/"+created.ID+"/run", `{"command":["abacus","count","."],"dir":"lesson"}`, nil), http.StatusConflict, &refused)
-	_ = postTo(t, handler, "/api/courses/"+created.ID+"/ide", `{}`, nil)
-	if _, found, err := tu.Kit(created.ID); found || err != nil {
-		t.Errorf("the course has a kit: %v, %v", found, err)
+	if want := `the course has no kit to run it in: the goal confirmed last names the learner's own kit "own-haskell", whose files, as they are now, the learner has not confirmed`; refused["error"] != want {
+		t.Errorf("the run is refused with %q, want %q", refused["error"], want)
 	}
-	if builds, asked := env.counts(); builds != 0 || asked != 0 || len(ide.ran) != 0 || !slices.Equal(ide.kits, []string{""}) {
+	path := "/api/courses/" + created.ID + "/ide"
+	for status, response := range map[int]*http.Response{
+		http.StatusConflict: postTo(t, handler, path, `{}`, nil),
+		http.StatusOK:       getFrom(t, handler, http.MethodGet, testHost, path),
+	} {
+		var got ideState
+		answer(t, response, status, &got)
+		if got.State.State != container.NoKit || got.Kit != "own-haskell" || got.Why != kits.Unconfirmed {
+			t.Errorf("the IDE is %+v", got)
+		}
+	}
+	if builds, asked := env.counts(); builds != 0 || asked != 0 || len(ide.ran) != 0 || len(ide.kits) != 0 || len(ide.started) != 0 {
 		t.Errorf("the environment was built %d times and asked %d, the container ran %q and was asked for the kits %q", builds, asked, ide.ran, ide.kits)
 	}
 	var listed []course.Listed
@@ -93,7 +120,7 @@ func TestTheStreamOfAnEnvironmentFollowsItsKit(t *testing.T) {
 	second.Prompt = "changed"
 	versions := [][]kits.Kit{{first}, {first}, {second}, {}}
 	var taken []string
-	all := func() []kits.Kit {
+	all := func() kits.Snapshot {
 		now := versions[0]
 		if len(versions) > 1 {
 			versions = versions[1:]
@@ -101,7 +128,7 @@ func TestTheStreamOfAnEnvironmentFollowsItsKit(t *testing.T) {
 		if len(now) > 0 {
 			taken = append(taken, now[0].Prompt)
 		}
-		return now
+		return kits.Snapshot{Kits: now}
 	}
 	env := testEnv()
 	mux := http.NewServeMux()

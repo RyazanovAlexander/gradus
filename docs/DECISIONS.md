@@ -9205,11 +9205,14 @@ What the agent settled is marked so. It decides what entry 41 deferred,
 and amends entries 7, 8, 27, 29, 30, 35, 36, 37 and 41. The owner read it,
 with the earlier version of a kit kept until the new one is built, and
 accepted it the same day. Built on 2026-12-22: the registry of the kits of
-the binary and the learner's own, package `kits`, whose own kits nothing
-takes yet — no goal names one, no page shows one, and none is built or run
-(below, "Settled in the task of the registry") —; and the IDE of every kit
-on an origin of its course's own (below, "Settled in the task of the
-origin").
+the binary and the learner's own, package `kits` (below, "Settled in the
+task of the registry"); the IDE of every kit on an origin of its course's
+own (below, "Settled in the task of the origin"); and the confirmation of a
+kit put into the folder by hand, by gradus's API, with the refusal of any
+other (below, "Settled in the task of the confirmation"). Not built yet:
+the drafts and what replaces a kit from the chat, the tools that write one,
+the card and the marks in the interface, the run of the example, the two
+triggers and the deletion.
 
 **Decision.**
 
@@ -9241,7 +9244,8 @@ origin").
   - **the mark** is in `kits.json`, beside `settings.json`, outside the
     kit's folder, so that no kit confirms itself. gradus alone writes it,
     on the learner's action: for each kit, the hash of what was confirmed
-    and when, and how its example ended, for which hash and when;
+    and when, the hash of each file, and, once it is run, how its example
+    ended, for which hash and when;
   - **the hash** is of every file of the folder, by path, length and
     contents, not of `image/` alone: the list of commands, `widen` and the
     prompt lie outside it. A file changed, added or taken away is a kit not
@@ -9424,9 +9428,9 @@ origin").
   for a program of a lesson that takes the place of code-server's socket in
   a kit of the binary. What the probe in the browser found, and what was
   settled by it: below, "Settled in the task of the origin".
-- **A container of an own kit is removed with its anonymous volumes** (the
-  agent's): a `VOLUME` of its `Dockerfile` makes one for each container,
-  which `docker rm` leaves.
+- **A container is removed with its anonymous volumes** (the agent's): a
+  `VOLUME` of an own kit's `Dockerfile` makes one for each container, which
+  `docker rm` leaves. It is so for every kit, one way for all.
 
 **Why.**
 
@@ -9531,8 +9535,8 @@ origin").
   files are not in it, since gradus uses none.
 - **Two bounds more**: 200 folders inside a kit, since folders of no file
   would else be read without end past the bound of the files; and a name of
-  a file or a folder is UTF-8 with no control or format character, which the
-  card could not show as it is — a name that reads otherwise than it is
+  a file or a folder is UTF-8 with no control or format character, nor a
+  separator of lines or paragraphs, which the card could not show as it is — a name that reads otherwise than it is
   written, or on two lines.
 - **`example/` is required of every own kit**, one of no command too: entry
   41's reading of a kit of this repository asks it of each, and this entry
@@ -9629,6 +9633,78 @@ Chromium and in Playwright's Firefox 159.
 - As before: a preview of Markdown is empty in Playwright's Firefox, on the
   origin of gradus too, and an open window of the IDE does not turn with the
   theme until it is loaded again (entry 35).
+
+**Settled in the task of the confirmation**, on 2026-12-22, by the agent and
+the orchestrator of the work.
+
+- **One place decides whether a kit may be used**: a snapshot of the
+  registry, which says of an id that the kit is ready, not confirmed, not
+  readable or gone, and gives the kit itself only when it is ready. An own
+  kit whose very files are confirmed joins the binary's there, with the hash
+  confirmed; the kits given to the interface to be confirmed carry none,
+  not even one confirmed. Behind it stands a second line with no reading of
+  the disk: what builds an image and what starts a container refuse an own
+  kit that carries no such hash, whoever hands it to them.
+- **A command of the model takes the kit as it is when the command comes**,
+  not as the call began with it: the loop of an API and `gradus mcp` run it
+  by one way in gradus, which finds the course's kit anew, checks the
+  command against its list and gives it its limit. So a file changed during
+  a call stops the commands that follow it, and a version confirmed during
+  the call runs the next one, in a container of its own. A start that
+  waited for Docker asks once more whether its version is still the one
+  confirmed, so that a command given for the version before does not take
+  the container back; the kit is then taken again.
+- **`gradus mcp` serves the tools the call was given**, by their names among
+  its arguments. It reads the kits a moment after gradus did, and a kit
+  confirmed or changed in that moment would give or take `run`: an engine
+  that holds other tools than gradus's is stopped (entry 27). A tool the kits
+  no longer give is there, and refuses with the reason.
+- **A version of a kit is its id and the hash confirmed**, and that is what
+  a container is known by. Two versions of one image have one build and two
+  containers. A container whose kit is no more confirmed keeps its IDE and
+  its files on the lesson's page, beside the reason; its start, asked for,
+  starts nothing.
+- **The confirmation is one request**, `POST /api/kits/{id}/confirm` with
+  the hash shown, which writes the mark and starts the build of those very
+  bytes; its answer is the state of the environment. Where Docker does not
+  answer the kit is confirmed all the same, and is built by the ordinary
+  action. Rejected: **a request to confirm and one to build**, which the
+  learner's one action would have to make in turn, with a state between them
+  that nobody asked for.
+- **What is shown is one answer**, `GET /api/kits/{id}/confirmation`: the
+  card, of data alone, and the contents of the files that are text, all of
+  one reading of the folder, so that no file is opened from a later one. The
+  card without the contents is what a journal keeps: the bounds let a kit
+  hold 1 MB, which is no entry of a journal. Rejected: **a request for each
+  file**, which would have to name the hash each time and be refused in the
+  middle of a card.
+- **The mark holds the sha256 of each file** beside the hash of the whole,
+  so that the card of the next version says which files are new, changed or
+  gone. Rejected: **a copy of the confirmed files**, a second kit on the disk
+  that a change by hand does not touch, which this entry refuses.
+- **The marks are read strictly and each time with the folder**: an unknown
+  field, a hash that is no hash or an id that is not an own kit's confirms
+  nothing at all, said in the log once. A mark is written into a new file,
+  brought to the disk and renamed into place, under a lock of the folder of
+  courses, so that two graduses keep each other's marks; one that cannot be
+  written is an error of the request, and nothing is confirmed or built. On
+  Windows, where gradus takes no such lock, two graduses that confirm in the
+  same moment may lose one of the two marks: its kit asks again.
+- **A character not seen in the contents of a file is marked, not refused**,
+  as one in a name is refused: a text of a kit may hold one with a reason,
+  and the card says which file does, since such a text can read otherwise
+  than it is — one of control or of format, among them those that turn the
+  order of a line, or a break that is no end of a line. The tab, the end of a
+  line of Windows and the mark of the byte order at the start are none. In
+  what the card itself shows — the name, the purpose, the commands, the
+  hosts, the facts of the build — such a character is refused, as in the name
+  of a file: YAML writes it by an escape too, and then no file holds it.
+- **What the tutor is told of a kit it may not have is its id and which of
+  the three it is**, as a fact, and that the course has it again once that
+  changes. Why a kit cannot be read is the learner's: the words quote its
+  files. The same words refuse a command.
+- **A kit confirmed wakes the page of every open course**, so that the
+  course that waited for it takes its IDE without a reload.
 
 **Not decided here.** The look of the mark, of the card and of the states of
 an own kit: their boards'. An exchange of

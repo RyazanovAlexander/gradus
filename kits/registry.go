@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
@@ -27,34 +28,43 @@ type Registry struct {
 	builtin []Kit
 	folder  string
 	logf    func(format string, args ...any)
+	clock   func() time.Time
+
+	// confirming holds one confirmation at a time, from the reading of the marks to their writing.
+	confirming sync.Mutex
 
 	mu sync.Mutex
 	// known are the learner's own kits as they were read last, by the names of their folders; the map
 	// is never changed once it is here. A kit whose files have the same hash is not made anew.
 	known map[string]Own
-	// fault is why the folder could not be read last, as the log was told.
-	fault string
+	// fault is why the folder could not be read last, and marksFault why the marks could not, as the log
+	// was told.
+	fault, marksFault string
 }
 
 // NewRegistry is the registry of the kits of the binary, builtin, and of those in the folder of the
 // learner's own, OwnFolder; "" for none. The folder need not be there.
 func NewRegistry(builtin []Kit, folder string) *Registry {
-	return &Registry{builtin: builtin, folder: folder, logf: log.Printf}
+	return &Registry{builtin: builtin, folder: folder, logf: log.Printf, clock: time.Now}
 }
 
 // Snapshot is the kits as they were when the registry was asked. Whoever works with a kit — a call of
 // the model, a build, a container — holds the one it began with: nothing changes in a snapshot, on
 // the disk or in memory, and nobody changes anything in it.
 type Snapshot struct {
-	// Kits are the kits a course may take, in the order of their ids: those of the binary. One of the
-	// learner's own is not among them: nothing of it is built, run or told to the model before the
-	// learner confirms its very files (DECISIONS.md, entry 45), which they cannot yet.
+	// Kits are the kits a course may take, in the order of their ids: those of the binary, and those of
+	// the learner's own whose files, as they were read, are the very ones the learner confirmed. No
+	// other is among them: nothing of it is built, run or told to the model (DECISIONS.md, entry 45).
 	Kits []Kit
-	// Own are the kits of the learner's own, whatever their state, in the order of their ids.
+	// Own are the kits of the learner's own, whatever their state, in the order of their ids: for the
+	// interface, which shows them to be confirmed. The Kit of none of them is Usable, one confirmed too.
 	Own []Own
 	// Fault is why the folder of the learner's own kits could not be read, nil if it was or is not
 	// there. The kits of the binary are here all the same.
 	Fault error
+	// MarksFault is why the marks of the confirmations could not be read: then no kit of the learner's
+	// own is confirmed. nil if they were or there are none.
+	MarksFault error
 }
 
 // Own is a kit of the learner's own as its folder was found.
@@ -71,16 +81,47 @@ type Own struct {
 	// its example/ are among Files.
 	Kit Kit
 	Err error
+	// mark is the learner's confirmation of the kit, of these files or of earlier ones; the zero mark
+	// for none.
+	mark mark
+}
+
+// Confirmed says whether the learner confirmed the kit as it is here.
+func (o Own) Confirmed() bool {
+	return o.Err == nil && o.Hash != "" && o.mark.Hash == o.Hash
 }
 
 // Now reads the folder of the learner's own kits and gives the kits as they are. A folder in it is a
 // kit, but one whose name begins with a dot; so is a link, which fails the kit. A kit that cannot be
 // read stands with its reason, and hides no other.
 func (r *Registry) Now() Snapshot {
-	own, err := r.own()
-	r.say(err)
-	nameCategories(r.builtin, own)
-	return Snapshot{Kits: r.builtin, Own: own, Fault: err}
+	now, _ := r.now()
+	return now
+}
+
+// now is Now, and the marks it was made with.
+func (r *Registry) now() (Snapshot, marks) {
+	var now Snapshot
+	var m marks
+	if r.folder != "" {
+		now.Own, now.Fault = r.own()
+		m, now.MarksFault = loadMarks(r.marksPath())
+	}
+	r.say(&r.fault, "the learner's own kits in "+r.folder+" cannot be read", now.Fault)
+	r.say(&r.marksFault, "the learner's confirmations of their kits in "+r.marksPath()+" cannot be read, and none of the kits is confirmed", now.MarksFault)
+	nameCategories(r.builtin, now.Own)
+	now.Kits = slices.Clone(r.builtin)
+	for i := range now.Own {
+		own := &now.Own[i]
+		own.mark = m.Kits[own.ID]
+		if own.Confirmed() {
+			kit := own.Kit
+			kit.Confirmed = own.Hash
+			now.Kits = append(now.Kits, kit)
+		}
+	}
+	slices.SortFunc(now.Kits, func(a, b Kit) int { return strings.Compare(a.ID, b.ID) })
+	return now, m
 }
 
 // own are the kits of the learner's own folder, in the order of their ids.
@@ -154,19 +195,18 @@ func kitFolders(root *os.Root) ([]string, error) {
 	return names, nil
 }
 
-// say says in gradus's log why the folder of the learner's own kits cannot be read, once until the
-// reason is another.
-func (r *Registry) say(err error) {
+// say says in gradus's log what cannot be read and why, once until the reason, kept in was, is another.
+func (r *Registry) say(was *string, what string, err error) {
 	fault := ""
 	if err != nil {
 		fault = err.Error()
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if fault != "" && fault != r.fault {
-		r.logf("gradus: the learner's own kits in %s cannot be read: %s", r.folder, fault)
+	if fault != "" && fault != *was {
+		r.logf("gradus: %s: %s", what, fault)
 	}
-	r.fault = fault
+	*was = fault
 }
 
 // nameCategories gives each category of the learner's own kits one name for its key (DECISIONS.md,

@@ -22,6 +22,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
+	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -34,7 +35,12 @@ func newTutor(t *testing.T, ctx context.Context, p provider.Provider) *tutor.Tut
 
 func newTutorIn(t *testing.T, ctx context.Context, store *course.Store, p provider.Provider) *tutor.Tutor {
 	t.Helper()
-	tu := tutor.New(ctx, store, p, kittest.Registry(t))
+	return newTutorOf(t, ctx, store, p, kittest.Registry(t))
+}
+
+func newTutorOf(t *testing.T, ctx context.Context, store *course.Store, p provider.Provider, registry *kits.Registry) *tutor.Tutor {
+	t.Helper()
+	tu := tutor.New(ctx, store, p, registry)
 	t.Cleanup(func() {
 		waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

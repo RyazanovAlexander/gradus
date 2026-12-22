@@ -20,8 +20,8 @@ import (
 // line, under that picture, and its description, a few sentences, these two in each language of the
 // interface; its categories, one or more, by which the page of kits filters its tiles; what the
 // tutor is told of it before the goal, so that it can choose it, a few sentences in English; its
-// examples of courses, for its page; and, optional, the hosts the build of its image reaches and
-// the facts of its build, for the card of a build, the names in English of the steps its Dockerfile
+// examples of courses, for its page; and, optional, the hosts the build of its image reaches — nil
+// where the kit does not say, empty where it says there is none — and the facts of its build, for the card of a build, the names in English of the steps its Dockerfile
 // names in Russian, what gradus needs to run its image, its container (container.go), and whether
 // CI's stock runner builds its image (OnCI). Beside it, in the kit's folder: the picture of its
 // tile, kit.svg; its part of the teacher's prompt, prompt.md; what the model may run, teacher.yaml;
@@ -51,6 +51,23 @@ type Kit struct {
 	// Example are the files of the kit's example/, a lesson, which Commands.Example passes; nil
 	// for a kit of the binary, which embeds no example.
 	Example fs.FS `yaml:"-"`
+	// Confirmed is, of a kit of the learner's own, the hash of its files that the learner confirmed
+	// (DECISIONS.md, entry 45), of which this kit was made; "" for one not confirmed, which nothing
+	// builds or runs (Usable), and for a kit of the binary, which needs no confirmation. The registry
+	// alone sets it.
+	Confirmed string `yaml:"-"`
+}
+
+// Usable says whether the kit may be built, run and told to the model: one of the binary, or one of
+// the learner's own whose very files they confirmed.
+func (k Kit) Usable() bool {
+	return !k.Own() || k.Confirmed != ""
+}
+
+// Is says whether the two are one version of one kit: of the learner's own, of the same files; of the
+// binary, which has one version while gradus runs, of the same id.
+func (k Kit) Is(other Kit) bool {
+	return k.ID == other.ID && k.Confirmed == other.Confirmed
 }
 
 // Category is a category of kits (DECISIONS.md, entry 41): its key, by which the categories of two
@@ -80,8 +97,8 @@ const maxExamples = 3
 // Host is what the build of a kit's image fetches from some hosts (DECISIONS.md, entries 35 and
 // 41): what it is, in each language of the interface, and the hosts, by their names.
 type Host struct {
-	What  language.Words `yaml:"what"`
-	Hosts []string       `yaml:"hosts"`
+	What  language.Words `yaml:"what" json:"what"`
+	Hosts []string       `yaml:"hosts" json:"hosts"`
 }
 
 // StepIn is the name of a step of the kit's Dockerfile, as its mark names it, in the language of

@@ -185,8 +185,8 @@ func confirmGoal(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide ID
 	// The goal may name another kit: its container stops, and the page takes the new kit's IDE. A
 	// journal that cannot be read now leaves the container to the next start, which stops one of
 	// another kit too.
-	if kit, err := kitOf(tu, r.PathValue("id")); err == nil {
-		ide.Rekit(r.PathValue("id"), kit)
+	if named, err := tu.Kit(r.PathValue("id")); err == nil {
+		ide.Rekit(r.PathValue("id"), named.ID)
 	}
 	writeJSON(w, http.StatusCreated, entry)
 }

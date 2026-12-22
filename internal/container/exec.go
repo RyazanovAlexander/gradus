@@ -87,7 +87,7 @@ func (e *NotReadyError) Error() string {
 	case image.Built:
 		why = "the course's container stopped before the command ran"
 	case NoKit:
-		why = "the course's goal names no kit this gradus has, and so it has no container"
+		why = "the course has no kit gradus may run, and so it has no container"
 	default:
 		why = "the course's container is " + e.State.State
 	}
@@ -99,7 +99,7 @@ func (e *NotReadyError) Error() string {
 // gives how it ended. A container that is not there is started from the image of kit, the course's,
 // on folder, the course's workspace/, as a page starts it, and waited for until it runs; with no
 // image to start it from, or one that crashed — which a command does not start again: the learner does —, the command is refused with
-// a *NotReadyError. A docker exec that never ran the command is an error, not a Result (notRun).
+// a *NotReadyError; and with ErrAnotherVersion where the kit is no longer the one the learner confirmed. A docker exec that never ran the command is an error, not a Result (notRun).
 // The command holds the container as an open page does: it is not stopped while the command runs,
 // and once nothing holds it, it stops after its grace, as a container whose last page went. Once
 // gradus stops, Exec is ErrStopping.
@@ -118,7 +118,7 @@ func (m *Manager) Exec(ctx context.Context, id string, kit kits.Kit, folder, dir
 	defer release()
 	// One that crashed stays so: its state and the tail of its log are the learner's to read, and
 	// the learner starts it again from the lesson's page.
-	if state, crashed := m.crashed(id, kit.ID); crashed {
+	if state, crashed := m.crashed(id, kit); crashed {
 		return Result{}, &NotReadyError{State: state}
 	}
 	b, err := m.started(ctx, id, kit, folder)
@@ -147,11 +147,16 @@ func (m *Manager) started(ctx context.Context, id string, kit kits.Kit, folder s
 		switch state.State {
 		case Running:
 			// The one that runs now, of the kit: one stopped since is waited for as a change.
-			if b := m.runningBox(id, kit.ID); b != nil {
+			if b := m.runningBox(id, kit); b != nil {
 				return b, nil
 			}
 		case Starting:
 		default:
+			// The container started for the command may have been stopped for one of a version confirmed
+			// meanwhile.
+			if m.replaced(kit) {
+				return nil, ErrAnotherVersion
+			}
 			return nil, &NotReadyError{State: state}
 		}
 		select {
@@ -163,13 +168,13 @@ func (m *Manager) started(ctx context.Context, id string, kit kits.Kit, folder s
 	}
 }
 
-// runningBox is the course's container of the kit if it runs, and is neither stopped nor ended;
-// nil otherwise.
-func (m *Manager) runningBox(id, kit string) *box {
+// runningBox is the course's container of that very version of the kit if it runs, and is neither
+// stopped nor ended; nil otherwise.
+func (m *Manager) runningBox(id string, kit kits.Kit) *box {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.courses[id]
-	if !ok || c.box == nil || c.box.kit.ID != kit || c.box.state.State != Running || c.box.ended || c.box.stopping {
+	if !ok || c.box == nil || !c.box.kit.Is(kit) || c.box.state.State != Running || c.box.ended || c.box.stopping {
 		return nil
 	}
 	return c.box
@@ -326,11 +331,11 @@ func notRun(code int, output string) bool {
 }
 
 // crashed is the state of the course's container of the kit if it crashed, and true: one of another
-// kit is no more the course's.
-func (m *Manager) crashed(id, kit string) (image.State, bool) {
+// kit, or of another version of it, is no more the course's.
+func (m *Manager) crashed(id string, kit kits.Kit) (image.State, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.ID == kit && c.box.state.State == Crashed {
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.Is(kit) && c.box.state.State == Crashed {
 		return c.box.state, true
 	}
 	return image.State{}, false

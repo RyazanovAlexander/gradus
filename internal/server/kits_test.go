@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -192,7 +191,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 	if want := examplesIn(kit, language.English); !slices.EqualFunc(page.Examples, want, sameExample) {
 		t.Errorf("the examples of %s are %+v, want %+v", kit.ID, page.Examples, want)
 	}
-	if page.LimitSeconds != wholeSeconds(kit.Commands.Limit) {
+	if page.LimitSeconds != kit.Commands.LimitSeconds() {
 		t.Errorf("the limit of %s is %d seconds, want its teacher.yaml's, %v", kit.ID, page.LimitSeconds, kit.Commands.Limit)
 	}
 	if len(page.Commands) != len(kit.Commands.Commands) {
@@ -339,18 +338,6 @@ func TestTheDescriptionOfAnEnvironmentThatIsNotThereIsNotFound(t *testing.T) {
 	}
 	if response := get(t, http.MethodPost, "127.0.0.1:8158", "/kits/"+kit.ID+"/environment"); response.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST the environment: %d, want 405", response.StatusCode)
-	}
-}
-
-func TestTheLimitIsInWholeSecondsRoundedUp(t *testing.T) {
-	for d, want := range map[time.Duration]int{
-		2 * time.Minute:         120,
-		1500 * time.Millisecond: 2,
-		500 * time.Millisecond:  1,
-	} {
-		if got := wholeSeconds(d); got != want {
-			t.Errorf("%v is %d seconds, want %d", d, got, want)
-		}
 	}
 }
 

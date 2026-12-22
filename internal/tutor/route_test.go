@@ -75,7 +75,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 		{provider.Message{Text: "Начнём"}},
 	}}
 	tu, _, _ := newTutor(t, s)
-	tu.Execute(toolset.Execution{Gradus: "http://127.0.0.1:8158"})
+	tu.Execute(nil, "http://127.0.0.1:8158")
 	created, err := tu.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	if last := building.Turns[len(building.Turns)-1]; last.By != provider.Gradus || last.Text != route.New().Say("", nil)+"\n\nNo lesson is open."+noFinish {
 		t.Errorf("the last turn of the call on the goal confirmed is %+v", last)
 	}
-	if want := toolset.ServerArgs(tu.Store().Folder(id), 7, "http://127.0.0.1:8158"); !slices.Equal(building.Server, want) {
+	if want := (toolset.Server{Folder: tu.Store().Folder(id), Call: 7, Gradus: "http://127.0.0.1:8158", Tools: toolNames(building.Tools)}).Args(); !slices.Equal(building.Server, want) {
 		t.Errorf("the server's arguments are %q, want %q", building.Server, want)
 	}
 	// The next call is given the route the journal leaves.
@@ -188,7 +188,7 @@ func TestTheContextGivesTheRouteTheJournalLeaves(t *testing.T) {
 	add(journal.Gradus, TypeCallEnded, CallEnded{Call: call, Outcome: OutcomeAnswered})
 	add(journal.Learner, course.TypeMessage, course.Message{Text: "Дальше"})
 
-	req, err := request("/course", toolset.Execution{}, kittest.Kits(t), all, "system", at)
+	req, err := request("/course", toolset.Execution{}, kittest.Registry(t).Now(), all, "system", at)
 	if err != nil {
 		t.Fatal(err)
 	}

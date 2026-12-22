@@ -34,18 +34,26 @@ var minInterval = 250 * time.Millisecond
 // errGoneKit is why nothing is said of the environment of a kit: no course may take one of that id.
 var errGoneKit = errors.New("there is no such kit")
 
-// routeEnvironment adds what the interface asks of the environment of a kit of all, the kits a course
-// may take as they are when asked, which is one for
+// routeEnvironment adds what the interface asks of the environment of a kit, the kits being those of
+// now when asked, which is one for
 // the machine, not one for each course: its state, its build, and the stream of its state, the name
 // of its step in the language of the interface, lang. The lesson's page asks for its course's kit,
-// the page of a kit for its own (entry 41); a kit gradus does not have is 404.
-func routeEnvironment(mux *http.ServeMux, env Environment, all func() []kits.Kit, lang func() string) {
+// the page of a kit for its own (entry 41); a kit gradus does not have is 404, and one of the learner's
+// own that is not confirmed as it is, or cannot be read, 409 with which, `why`: it has no environment
+// (entry 45).
+func routeEnvironment(mux *http.ServeMux, env Environment, now func() kits.Snapshot, lang func() string) {
 	kitOf := func(w http.ResponseWriter, r *http.Request) (kits.Kit, bool) {
-		kit, ok := kits.Find(all(), r.PathValue("kit"))
-		if !ok {
+		switch named := now().Named(r.PathValue("kit")); named.Standing {
+		case kits.Ready:
+			return named.Kit, true
+		case kits.Unconfirmed:
+			writeRefusal(w, "the files of this kit, as they are now, are not confirmed", string(named.Standing))
+		case kits.Unreadable:
+			writeRefusal(w, "gradus cannot read this kit", string(named.Standing))
+		default:
 			writeError(w, http.StatusNotFound, errGoneKit.Error())
 		}
-		return kit, ok
+		return kits.Kit{}, false
 	}
 	mux.HandleFunc("GET /api/environment/{kit}", func(w http.ResponseWriter, r *http.Request) {
 		if kit, ok := kitOf(w, r); ok {
@@ -59,9 +67,15 @@ func routeEnvironment(mux *http.ServeMux, env Environment, all func() []kits.Kit
 	})
 	mux.HandleFunc("GET /api/environment/{kit}/events", func(w http.ResponseWriter, r *http.Request) {
 		if kit, ok := kitOf(w, r); ok {
-			streamEnvironment(w, r, env, kit.ID, all, lang)
+			streamEnvironment(w, r, env, kit.ID, now, lang)
 		}
 	})
+}
+
+// waitForDocker lets the answer be written however long Docker takes to say how it is, which has a
+// limit of its own, as long as the server's to write an answer.
+func waitForDocker(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 }
 
 // buildEnvironment takes {}, the learner's action that builds the kit's image, or builds it again
@@ -76,6 +90,7 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
 		return
 	}
+	waitForDocker(w)
 	state := stateIn(env.Build(r.Context(), kit), kit, lang)
 	switch state.State {
 	case image.Building:
@@ -92,9 +107,8 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 // comes, then again each time the build changes it — its step, a line of its output, its end —, at
 // most once in minInterval, the last state always sent. A comment every heartbeat keeps the
 // connection open, as the stream of a course's events does. Each state is of the kit with the id as
-// it is then among all; once it is not among them the stream ends, and the page that comes again
-// gets 404.
-func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, id string, all func() []kits.Kit, lang func() string) {
+// it is then; once no course may take it the stream ends, and the page that comes again is told why.
+func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, id string, now func() kits.Snapshot, lang func() string) {
 	changed, stop := env.Watch(id)
 	defer stop()
 	stream := &eventStream{w: w, rc: http.NewResponseController(w)}
@@ -104,11 +118,11 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 		return
 	}
 	send := func() error {
-		kit, found := kits.Find(all(), id)
-		if !found {
+		named := now().Named(id)
+		if named.Standing != kits.Ready {
 			return errGoneKit
 		}
-		if err := stream.send("state", "", stateIn(env.State(r.Context(), kit), kit, lang())); err != nil {
+		if err := stream.send("state", "", stateIn(env.State(r.Context(), named.Kit), named.Kit, lang())); err != nil {
 			return err
 		}
 		return stream.flush()

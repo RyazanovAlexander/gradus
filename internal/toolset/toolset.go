@@ -22,14 +22,16 @@ package toolset
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
-	"time"
+	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
@@ -47,13 +49,14 @@ import (
 
 // Set is the tools of a call, and the route and the lessons they work on: nil until the goal is
 // confirmed. They are the ones the journal leaves when the call starts, until the call's tools
-// change them. Kit is the course's kit, the one its goal confirmed last names (DECISIONS.md, entry
-// 41): nil until the goal is confirmed, and while that goal names no kit this gradus has.
+// change them. Kit is the course's kit, the one its goal confirmed last names, as the call's kits have
+// it (DECISIONS.md, entries 41 and 45): kits.NoKit until the goal is confirmed; it is one the call may
+// use only when it is kits.Ready.
 type Set struct {
 	Tools   []provider.Tool
 	Route   *route.Graph
 	Lessons *lesson.Lessons
-	Kit     *kits.Kit
+	Kit     kits.Named
 }
 
 // More are the tools a caller adds to those of a call, built on the same journal and on the set, whose
@@ -70,31 +73,23 @@ func (more More) of(entries []journal.Entry, set Set) []provider.Tool {
 	return more(entries, set)
 }
 
-// Containers runs a command of the model in the container of the course with the id, from its
-// kit's image, on its workspace/, in the folder dir of it, for at most limit: *container.Manager is
-// it.
-type Containers interface {
-	Exec(ctx context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
-}
-
-// Execution is how run reaches the course's container: in gradus itself, its Containers; in gradus
-// mcp, gradus's own address, Gradus, `http://127.0.0.1:PORT`, whose API runs the command. With
-// neither, run is refused.
+// Execution is how run reaches the course's container: in gradus itself, Run, which runs a command of
+// the model in the course with the id, (*tutor.Tutor).Run; in gradus mcp, gradus's own address, Gradus,
+// `http://127.0.0.1:PORT`, whose API runs the command by the same Run. Either takes the course's kit
+// as it is when the command comes, not as the call began with it, and checks the command against its
+// list again (DECISIONS.md, entry 45). With neither, run is refused.
 type Execution struct {
-	Containers Containers
-	Gradus     string
+	Run    func(ctx context.Context, id string, in workspace.RunInput) (container.Result, error)
+	Gradus string
 }
 
-// exec is how run of the course in the folder, of the kit, reaches its container, nil if it does
-// not; in gradus itself a command runs in the container of the kit's image for at most the kit's
-// limit, and through gradus's API in the container and for the limit gradus gives it.
-func (ex Execution) exec(folder string, kit kits.Kit) workspace.Exec {
+// exec is how run of the course in the folder reaches its container, nil if it does not.
+func (ex Execution) exec(folder string) workspace.Exec {
 	id := filepath.Base(folder)
 	switch {
-	case ex.Containers != nil:
-		work := course.WorkspacePath(folder)
+	case ex.Run != nil:
 		return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
-			return ex.Containers.Exec(ctx, id, kit, work, dir, argv, kit.Commands.Limit)
+			return ex.Run(ctx, id, workspace.RunInput{Command: argv, Dir: dir})
 		}
 	case ex.Gradus != "":
 		return Remote(ex.Gradus, id)
@@ -108,10 +103,10 @@ func (ex Execution) exec(folder string, kit kits.Kit) workspace.Exec {
 // lessons it holds, give_verdict on the open lesson and the runs of the call, show_page on the open
 // lesson, propose_finish on the route, and write_file, read_file and run on the course's workspace/,
 // whose work ends with the context each is run in, the call's. write_file writes in the folder of the
-// lesson open when it writes. The draft of the goal names one of the kits, all, and run runs the
-// commands of the course's kit, its list and its limit: with no kit, as with a kit of no command, the
-// call has no run (DECISIONS.md, entry 41).
-func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry, more More) (Set, error) {
+// lesson open when it writes. The draft of the goal names one of the kits a course may take, as now has
+// them, and run runs the commands of the course's kit, its list and its limit: with no kit that is
+// kits.Ready, as with a kit of no command, the call has no run (DECISIONS.md, entries 41 and 45).
+func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry, more More) (Set, error) {
 	widgets, err := widget.Read(entries)
 	if err != nil {
 		return Set{}, err
@@ -120,7 +115,7 @@ func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry, m
 	if err != nil {
 		return Set{}, err
 	}
-	tools := append(widget.Tools(kits.IDs(all)), notes.Tool())
+	tools := append(widget.Tools(kits.IDs(now.Kits)), notes.Tool())
 	if !widgets.Confirmed() {
 		return Set{Tools: append(tools, more.of(entries, Set{})...)}, nil
 	}
@@ -132,20 +127,15 @@ func For(folder string, ex Execution, all []kits.Kit, entries []journal.Entry, m
 	if err != nil {
 		return Set{}, err
 	}
-	var kit *kits.Kit
-	var found kits.Kit
-	if id, ok := widgets.Kit(); ok {
-		if found, ok = kits.Find(all, id); ok {
-			kit = &found
-		}
-	}
+	id, _ := widgets.Kit()
+	named := now.Named(id)
 	files := workspace.New(workspace.Env{
 		Workspace: course.WorkspacePath(folder),
 		Lesson:    lessons.Dir,
-		Exec:      ex.exec(folder, found),
-		Commands:  found.Commands,
+		Exec:      ex.exec(folder),
+		Commands:  named.Kit.Commands,
 	})
-	set := Set{Route: graph, Lessons: lessons, Kit: kit}
+	set := Set{Route: graph, Lessons: lessons, Kit: named}
 	tools = append(tools, more.of(entries, set)...)
 	set.Tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
 	return set, nil
@@ -157,36 +147,57 @@ const (
 	courseFlag = "course"
 	callFlag   = "call"
 	gradusFlag = "gradus"
+	toolsFlag  = "tools"
 )
 
-// ServerArgs are the arguments gradus's MCP server is started with for a call: the course's folder,
-// absolute, the seq of the call's call.started, and gradus's own address, or empty.
-func ServerArgs(folder string, call int64, gradus string) []string {
-	return []string{"-" + courseFlag, folder, "-" + callFlag, strconv.FormatInt(call, 10), "-" + gradusFlag, gradus}
+// Server is what gradus's MCP server is started with for a call: the course's folder, absolute; Call,
+// the seq of the call's call.started; Gradus, gradus's own address, or empty; and Tools, the names of
+// the tools the call was given, which the server serves, whatever has become of the course's kit since
+// — an engine is stopped if it holds others —; none for all that the journal gives.
+type Server struct {
+	Folder string
+	Call   int64
+	Gradus string
+	Tools  []string
 }
 
-// ParseServerArgs reads the arguments ServerArgs gives, the course and the call required, and
+// Args are the arguments the server is started with.
+func (s Server) Args() []string {
+	args := []string{"-" + courseFlag, s.Folder, "-" + callFlag, strconv.FormatInt(s.Call, 10), "-" + gradusFlag, s.Gradus}
+	if len(s.Tools) > 0 {
+		args = append(args, "-"+toolsFlag, strings.Join(s.Tools, ","))
+	}
+	return args
+}
+
+// ParseServerArgs reads the arguments Server.Args gives, the course and the call required, and
 // nothing else; gradus's address, if given, is http:// and a host and port of the loopback.
-func ParseServerArgs(args []string) (folder string, call int64, gradus string, err error) {
+func ParseServerArgs(args []string) (Server, error) {
+	var s Server
+	var tools string
 	flags := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	flags.StringVar(&folder, courseFlag, "", "the course's folder, absolute")
-	flags.Int64Var(&call, callFlag, 0, "the seq of the call's start in the course's journal")
-	flags.StringVar(&gradus, gradusFlag, "", "gradus's own address, http://127.0.0.1:PORT")
+	flags.StringVar(&s.Folder, courseFlag, "", "the course's folder, absolute")
+	flags.Int64Var(&s.Call, callFlag, 0, "the seq of the call's start in the course's journal")
+	flags.StringVar(&s.Gradus, gradusFlag, "", "gradus's own address, http://127.0.0.1:PORT")
+	flags.StringVar(&tools, toolsFlag, "", "the names of the call's tools, with commas between them")
 	if err := flags.Parse(args); err != nil {
-		return "", 0, "", err
+		return Server{}, err
 	}
 	switch {
 	case flags.NArg() > 0:
-		return "", 0, "", fmt.Errorf("it takes only -%s, -%s and -%s, not %q", courseFlag, callFlag, gradusFlag, flags.Args())
-	case folder == "" || !filepath.IsAbs(folder):
-		return "", 0, "", fmt.Errorf("-%s names the course's folder, absolute, not %q", courseFlag, folder)
-	case gradus != "" && !loopback(gradus):
-		return "", 0, "", fmt.Errorf("-%s names gradus's own address, http://127.0.0.1:PORT, not %q", gradusFlag, gradus)
-	case call < 1:
-		return "", 0, "", errors.New("-" + callFlag + " names the call by the seq of its start in the journal, from 1")
+		return Server{}, fmt.Errorf("it takes only -%s, -%s, -%s and -%s, not %q", courseFlag, callFlag, gradusFlag, toolsFlag, flags.Args())
+	case s.Folder == "" || !filepath.IsAbs(s.Folder):
+		return Server{}, fmt.Errorf("-%s names the course's folder, absolute, not %q", courseFlag, s.Folder)
+	case s.Gradus != "" && !loopback(s.Gradus):
+		return Server{}, fmt.Errorf("-%s names gradus's own address, http://127.0.0.1:PORT, not %q", gradusFlag, s.Gradus)
+	case s.Call < 1:
+		return Server{}, errors.New("-" + callFlag + " names the call by the seq of its start in the journal, from 1")
 	}
-	return folder, call, gradus, nil
+	if tools != "" {
+		s.Tools = strings.Split(tools, ",")
+	}
+	return s, nil
 }
 
 // loopback says whether address is gradus's own as it gives it: http://, an address of the loopback
@@ -199,14 +210,45 @@ func loopback(address string) bool {
 	return u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost"
 }
 
-// Load are the tools of the call numbered call on the course in the folder: its journal read up to
-// the call's start, and nothing after it, which gradus may be writing while it is read; the kits,
-// all, are those a course may take, and more adds its own, as For has them.
-func Load(folder string, call int64, ex Execution, all []kits.Kit, more More) ([]provider.Tool, error) {
-	entries, err := journal.ReadThrough(course.JournalPath(folder), call)
+// Load are the tools of the server's call: the journal of its course read up to the call's start, and
+// nothing after it, which gradus may be writing while it is read; now are the kits, and more adds its
+// own, as For has them. They are the ones the call was given, by their names: gradus built them from
+// the kits a moment before, and one of the learner's own may have been confirmed or changed since
+// (DECISIONS.md, entry 45). A tool of now alone is left out, and one the call has and now does not
+// give is there and refuses, with why.
+func Load(s Server, now kits.Snapshot, more More) ([]provider.Tool, error) {
+	entries, err := journal.ReadThrough(course.JournalPath(s.Folder), s.Call)
 	if err != nil {
 		return nil, err
 	}
-	set, err := For(folder, ex, all, entries, more)
-	return set.Tools, err
+	set, err := For(s.Folder, Execution{Gradus: s.Gradus}, now, entries, more)
+	if err != nil || len(s.Tools) == 0 {
+		return set.Tools, err
+	}
+	tools := make([]provider.Tool, 0, len(s.Tools))
+	for _, name := range s.Tools {
+		at := slices.IndexFunc(set.Tools, func(tool provider.Tool) bool { return tool.Name == name })
+		if at < 0 {
+			tools = append(tools, gone(name, set.Kit))
+			continue
+		}
+		tools = append(tools, set.Tools[at])
+	}
+	return tools, nil
+}
+
+// gone is a tool of the call that the kits, as they are by now, do not give it.
+func gone(name string, kit kits.Named) provider.Tool {
+	why := kit.Why()
+	if why == "" {
+		why = "the course's kit is another version than the one the call began with, and has no such tool"
+	}
+	return provider.Tool{
+		Name:        name,
+		Description: "Nothing is done by this tool now: " + why + ".",
+		Schema:      json.RawMessage(`{"type":"object"}`),
+		Run: func(context.Context, json.RawMessage) (string, bool) {
+			return "Nothing is done: " + why + ".", true
+		},
+	}
 }

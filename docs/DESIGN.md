@@ -305,10 +305,11 @@ The agent loop is the only place where the model runs.
   there. A kit that is not there is not found, 404, as a course that is not
   there. Built as the mockup's boards draw it, the board of the kits taking
   its tiles from `kits/`, the board of a kit's diagram framed for the
-  comparison (entry 26). Decided, not built yet (entry 45): the learner's
-  own kits stand in the same grid, marked «Пользовательский», and the page
-  of one confirms it, builds it, checks its example again and deletes it;
-  «Создать набор» leads to the start screen.
+  comparison (entry 26). Built by entry 45: a kit of the learner's own
+  they confirmed stands in the same grid. Decided, not built yet: its mark,
+  «Пользовательский», one that waits for a confirmation or cannot be read
+  beside it, and the page of one, which confirms it, builds it, checks its
+  example again and deletes it; «Создать набор» leads to the start screen.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -550,14 +551,20 @@ later calls.
   said in gradus's log.
 - **The learner's own kits** (entry 45; **built today**: the registry, which
   reads them each time the kits are asked for, by the bounds of entry 45,
-  and holds each with its hash or the reason it cannot be read; nothing
-  shows, builds, runs or offers one yet) lie outside the binary,
+  and holds each with its hash or the reason it cannot be read; and the
+  confirmation, `GET /api/kits/{id}/confirmation` and `POST
+  /api/kits/{id}/confirm`, which builds the kit; no screen has it yet, the
+  tutor writes no kit, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the
   hash of the whole folder, kept in `kits.json` beside `settings.json`; a
   file changed asks for the confirmation again, and until then a course of
-  the kit has its chat, with no `run` and no container. A kit the tutor
+  the kit has its chat, with no `run` and no new container, and its tutor
+  is told so, though no word of the kit. A command of the model takes the
+  kit as it is when it comes, in the loop of an API and through `gradus
+  mcp` alike, and runs in a container of the very version confirmed. A kit
+  the tutor
   writes is a draft, `kits/<id>/` of the course's folder, until it is
   confirmed. After the build of one gradus runs its example. A kit that
   cannot be read stands in «Наборы» with the reason and stops nothing.
@@ -831,7 +838,7 @@ off; a done task moves to an archive under `docs/plan/`.
    entry 41, on 2026-12-16: a kit a folder of its own, chosen by the model
    in the goal, its image wholly its own; kits the learner writes, or the
    model at the learner's request, are decided by entry 45, on 2026-12-22,
-   and not built yet; the IDE of every kit left gradus's own origin for one
+   and built in part; the IDE of every kit left gradus's own origin for one
    of its course's own, for them, the same day.
    Open are context and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided

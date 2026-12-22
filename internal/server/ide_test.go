@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -56,6 +59,12 @@ type fakeIDE struct {
 	// removed are the courses whose containers were removed, which gives removeErr.
 	removed   []string
 	removeErr error
+	// living is the kit of the container every course lives from, the zero kit for none; woken counts
+	// the times every page was told to take its state again.
+	living kits.Kit
+	woken  int
+	// onStarting is called at each start with how many there were; its error is the start's.
+	onStarting func(tries int) error
 }
 
 func (f *fakeIDE) Shows(_ kits.Kit, dir bool) bool {
@@ -95,10 +104,17 @@ func (f *fakeIDE) State(_ context.Context, id string, kit kits.Kit) image.State 
 
 func (f *fakeIDE) Start(_ context.Context, id string, kit kits.Kit, workspace string) (image.State, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.kits = append(f.kits, kit.ID)
 	f.started = append(f.started, id+" "+workspace)
-	return f.onStart, f.startErr
+	tries, onStarting := len(f.started), f.onStarting
+	state, err := f.onStart, f.startErr
+	f.mu.Unlock()
+	if onStarting != nil {
+		if err := onStarting(tries); err != nil {
+			return image.State{}, err
+		}
+	}
+	return state, err
 }
 
 func (f *fakeIDE) Watch(string) (<-chan struct{}, func()) {
@@ -114,10 +130,33 @@ func (f *fakeIDE) Watch(string) (<-chan struct{}, func()) {
 }
 
 // Rekit keeps the kit the goal of the course named, and tells the watchers.
-func (f *fakeIDE) Rekit(id string, kit kits.Kit) {
+func (f *fakeIDE) Rekit(id, kit string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.rekitted = append(f.rekitted, id+" "+kit.ID)
+	f.rekitted = append(f.rekitted, id+" "+kit)
+	f.tell()
+}
+
+// Living is the container the test says the course lives from, by its kit's id.
+func (f *fakeIDE) Living(_, kit string) (image.State, kits.Kit, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if kit == "" || f.living.ID != kit {
+		return image.State{}, kits.Kit{}, false
+	}
+	return image.State{State: container.Running, Image: testImage}, f.living, true
+}
+
+// Wake tells the watchers, and counts.
+func (f *fakeIDE) Wake() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.woken++
+	f.tell()
+}
+
+// tell tells the watchers; mu is held.
+func (f *fakeIDE) tell() {
 	for changed := range f.watchers {
 		select {
 		case changed <- struct{}{}:
@@ -190,9 +229,10 @@ func (f *fakeIDE) pagesOf(id string) int {
 
 // withCourse is a handler of a tutor of the test's own with the IDE, and the id of a course made in
 // it.
-func withCourse(t *testing.T, ide IDE) (http.Handler, *course.Store, string) {
+func withCourse(t *testing.T, ide *fakeIDE) (http.Handler, *course.Store, string) {
 	t.Helper()
 	tu := newTutor(t, context.Background(), &fake.Provider{})
+	tu.Execute(ide, "")
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +327,7 @@ func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
 		if got.Step == nil || got.Step.Name != c.name {
 			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
 		}
-		states, stop := watchIDE(context.Background(), testHost, ide, testEnv(), created.ID, func() kits.Kit { return kit }, c.set.Language)
+		states, stop := watchIDE(context.Background(), testHost, ide, testEnv(), created.ID, func() kits.Named { return kits.Named{ID: kit.ID, Standing: kits.Ready, Kit: kit} }, c.set.Language)
 		if state := <-states; state.Step == nil || state.Step.Name != c.name {
 			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
 		}
@@ -673,7 +713,9 @@ func TestTheIDEHasAnOriginOfItsOwn(t *testing.T) {
 func TestAGETChangesNothing(t *testing.T) {
 	ide, env := testIDE(), testEnv()
 	model := &fake.Provider{}
-	tu := newTutor(t, context.Background(), model)
+	courses := filepath.Join(t.TempDir(), "courses")
+	kittest.PutOwn(t, kits.OwnFolder(courses), "haskell")
+	tu := newTutorOf(t, context.Background(), course.NewStore(courses), model, kits.NewRegistry(kittest.Kits(t), kits.OwnFolder(courses)))
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -689,6 +731,7 @@ func TestAGETChangesNothing(t *testing.T) {
 		"/kits/" + kittest.ID + "/environment", "/pages/" + id + "/1", "/api/courses", "/api/courses/" + id, "/api/courses/" + id + "/route",
 		"/api/courses/" + id + "/ide", "/api/courses/" + id + "/paths", "/api/environment/" + kittest.ID, "/api/kits",
 		"/api/kits/" + kittest.ID, "/api/kits/" + kittest.ID + "/picture", "/api/settings",
+		"/api/kits/own-haskell/confirmation",
 	} {
 		if got := getFrom(t, handler, http.MethodGet, testHost, path).StatusCode; got >= http.StatusInternalServerError {
 			t.Errorf("GET %s is %d", path, got)
@@ -705,6 +748,9 @@ func TestAGETChangesNothing(t *testing.T) {
 	after, err := tu.Store().Entries(id)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(courses, kits.MarksFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the GETs confirmed a kit: %v", err)
 	}
 	if len(after) != len(before) || len(ide.started) != 0 || env.builds != 0 || len(model.Requests()) != 0 || ide.pagesOf(id) != 0 {
 		t.Errorf("the GETs wrote %d entries, started %q, built %d times, called the model %d times and left %d pages open",
@@ -955,10 +1001,13 @@ func TestTheIDEOfACourseWatchesTheBuildOfItsKitAlone(t *testing.T) {
 	ide, env := testIDE(), testEnv()
 	var mu sync.Mutex
 	kit := kits.Kit{ID: "abacus"}
-	kitOf := func() kits.Kit {
+	kitOf := func() kits.Named {
 		mu.Lock()
 		defer mu.Unlock()
-		return kit
+		if kit.ID == "" {
+			return kits.Named{}
+		}
+		return kits.Named{ID: kit.ID, Standing: kits.Ready, Kit: kit}
 	}
 	states, stop := watchIDE(context.Background(), testHost, ide, env, "x", kitOf, func() string { return language.English })
 	defer stop()
@@ -974,14 +1023,14 @@ func TestTheIDEOfACourseWatchesTheBuildOfItsKitAlone(t *testing.T) {
 	mu.Lock()
 	kit = kits.Kit{ID: "slate"}
 	mu.Unlock()
-	ide.Rekit("x", kit)
+	ide.Rekit("x", "slate")
 	if state := <-states; state.Kit != "slate" {
 		t.Errorf("a goal of another kit gave %+v", state)
 	}
 	mu.Lock()
 	kit = kits.Kit{}
 	mu.Unlock()
-	ide.Rekit("x", kit)
+	ide.Rekit("x", "")
 	if state := <-states; state.Kit != "" {
 		t.Errorf("a goal of no kit gave %+v", state)
 	}

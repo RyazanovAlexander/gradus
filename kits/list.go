@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,9 +29,27 @@ type List struct {
 // as the toolchain names it; the flags that may follow them, those that take a value ending in
 // "="; and whether paths may follow the flags.
 type Command struct {
-	Run   []string `yaml:"run"`
-	Flags []string `yaml:"flags"`
-	Paths bool     `yaml:"paths"`
+	Run   []string `yaml:"run" json:"run"`
+	Flags []string `yaml:"flags" json:"flags"`
+	Paths bool     `yaml:"paths" json:"paths"`
+}
+
+// Said are the commands as the interface is given them, in JSON: each with its flags, [] for none.
+func (l List) Said() []Command {
+	said := make([]Command, len(l.Commands))
+	for i, command := range l.Commands {
+		if command.Flags == nil {
+			command.Flags = []string{}
+		}
+		said[i] = command
+	}
+	return said
+}
+
+// LimitSeconds is the limit in whole seconds, a fraction of one rounded up: a limit of half a second is
+// not said to be none.
+func (l List) LimitSeconds() int {
+	return int(math.Ceil(l.Limit.Seconds()))
 }
 
 // maxLimit is the longest a command may run: a call of the model waits for it.

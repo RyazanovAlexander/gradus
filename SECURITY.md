@@ -48,6 +48,9 @@ around any of these is a vulnerability:
 - a command run outside the allowlist, a file read or written outside the
   `workspace/` of the course, or a setting of the IDE written, by the
   model's output or by a teacher folder;
+- a kit of the learner's own built, run or told to the model though the
+  learner did not confirm its files as they are, or confirmed by anything but
+  the learner's action (entry 45);
 - a command, or the code it runs, that gets past the course's container:
   reads the learner's files beyond the workspace, writes outside the
   workspace and gradus's cache, reaches the network or a socket of the

@@ -1,9 +1,7 @@
 package server
 
 import (
-	"math"
 	"net/http"
-	"time"
 
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -49,7 +47,7 @@ type kitPage struct {
 	Description  string          `json:"description"`
 	Environment  *kitEnvironment `json:"environment"`
 	Examples     []kitExample    `json:"examples"`
-	Commands     []kitCommand    `json:"commands"`
+	Commands     []kits.Command  `json:"commands"`
 	LimitSeconds int             `json:"limitSeconds"`
 	Widen        []kits.Widening `json:"widen"`
 }
@@ -78,20 +76,14 @@ type kitEnvironment struct {
 const environmentPolicy = "sandbox allow-same-origin; default-src 'none'; style-src 'unsafe-inline'; " +
 	"img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
-// kitCommand is a command of a kit's teacher.yaml as the kit's page gives it.
-type kitCommand struct {
-	Run   []string `json:"run"`
-	Flags []string `json:"flags"`
-	Paths bool     `json:"paths"`
-}
-
-// routeKits adds the kits built into the binary, which the page of kits shows and launches nothing
+// routeKits adds the kits a course may take, which the page of kits shows and launches nothing
 // of: their tiles, a kit by its id — their words in the language of the interface, lang — and the
 // picture of its tile, an SVG file of the kit's own, 404 for a kit that is not there; the
 // description of a kit's environment in HTML, at /kits/{id}/environment, 404 for a kit that is not
 // there or has none; and the pages of the interface that show them, the page of the kits at /kits
 // and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course. The kits
-// are the tutor's, those a course may take (DECISIONS.md, entry 41), all, as they are at each request.
+// are those a course may take (DECISIONS.md, entries 41 and 45), all, as they are at each request: one of
+// the learner's own is not among them until they confirm it (routeConfirmation).
 func routeKits(mux *http.ServeMux, page page, all func() []kits.Kit, lang func() string) {
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
@@ -153,14 +145,6 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 	case kits.HTML:
 		environment = &kitEnvironment{Form: kits.HTML}
 	}
-	commands := make([]kitCommand, 0, len(kit.Commands.Commands))
-	for _, command := range kit.Commands.Commands {
-		flags := command.Flags
-		if flags == nil {
-			flags = []string{}
-		}
-		commands = append(commands, kitCommand{Run: command.Run, Flags: flags, Paths: command.Paths})
-	}
 	examples := make([]kitExample, 0, len(kit.Examples))
 	for _, example := range kit.Examples {
 		topics := make([]string, 0, len(example.Topics))
@@ -176,16 +160,10 @@ func serveKit(w http.ResponseWriter, kit kits.Kit, lang string) {
 		Description:  kit.Description.In(lang),
 		Environment:  environment,
 		Examples:     examples,
-		Commands:     commands,
-		LimitSeconds: wholeSeconds(kit.Commands.Limit),
+		Commands:     kit.Commands.Said(),
+		LimitSeconds: kit.Commands.LimitSeconds(),
 		Widen:        kit.Container.Widened(),
 	})
-}
-
-// wholeSeconds is the duration in whole seconds, a fraction of one rounded up: a limit of half a
-// second is not said to be none.
-func wholeSeconds(d time.Duration) int {
-	return int(math.Ceil(d.Seconds()))
 }
 
 // tileOf is the tile of the kit in the language of the interface.

@@ -306,15 +306,16 @@ func (h *history) given(seq int64) bool {
 // A confirmation of a draft of the goal, or of a proposal of the finish, whose call is not given
 // gives its words with it.
 //
-// Until the goal is confirmed, the system prompt adds the list of the kits, all, one of which the
-// draft of the goal names (entry 41). Once it is, the system prompt adds the teacher's part for the
+// Until the goal is confirmed, the system prompt adds the list of the kits a course may take, as all
+// has them, one of which the draft of the goal names (entry 41). Once it is, the system prompt adds the teacher's part for the
 // route and the lesson and the subject's part, that of the course's kit, and the conversation ends
 // with a turn of gradus's: the route as it stands, with the last verdict on each node and the node
 // of the open lesson marked, the open lesson, and each finish confirmed and whether the goal
 // confirmed last has one (entry 34); an older lesson's finish confirmed is said there alone. A
-// course whose goal names no kit of the binary — confirmed before the kits — has no subject's part
-// and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, that
-// the goal names no kit, so that the tutor drafts it again with one.
+// course whose goal names no kit it may use — confirmed before the kits, or naming a kit of the learner's
+// own that is not confirmed as it is, cannot be read or is gone (entry 45) — has no subject's part
+// and no run: its system prompt keeps the list of the kits, and gradus's turn says, as a fact, which
+// it is, so that the tutor drafts the goal again with one, or the learner confirms the kit.
 //
 // The turns before the current lesson's first entry are settled: they stay the same, byte for byte,
 // in every call until another lesson opens, and a provider puts them where its cache holds them;
@@ -323,7 +324,7 @@ func (h *history) given(seq int64) bool {
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
 // that says nothing was shown if it has none; a call left out is left out with its result.
-func request(folder string, ex toolset.Execution, all []kits.Kit, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
+func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
 	set, err := toolset.For(folder, ex, all, entries, Recall)
 	if err != nil {
 		return provider.Request{}, err
@@ -345,16 +346,16 @@ func request(folder string, ex toolset.Execution, all []kits.Kit, entries []jour
 		}
 		open, _ := set.Lessons.Open()
 		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
-		if set.Kit != nil {
-			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Prompt
-			said += "\n\n" + sayKit(*set.Kit)
+		if set.Kit.Standing == kits.Ready {
+			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Kit.Prompt
+			said += "\n\n" + sayKit(set.Kit.Kit)
 		} else {
-			req.System += "\n\n" + kits.Say(all) + "\n\n" + teacher.Route
-			said += "\n\n" + sayNoKit(h.widgets)
+			req.System += "\n\n" + kits.Say(all.Kits) + "\n\n" + teacher.Route
+			said += "\n\n" + sayNoKit(set.Kit)
 		}
 		req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 	} else {
-		req.System += "\n\n" + kits.Say(all)
+		req.System += "\n\n" + kits.Say(all.Kits)
 	}
 	return req, nil
 }
@@ -567,15 +568,17 @@ func sayKit(kit kits.Kit) string {
 	return fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
 }
 
-// sayNoKit is what gradus tells the tutor of a course whose goal names no kit of the binary: none,
-// as a goal confirmed before the kits, or one this gradus does not have (DECISIONS.md, entry 41).
-func sayNoKit(widgets *widget.Widgets) string {
-	const until = " Until the learner confirms a draft of the goal that names one of the kits, the course has no " +
-		"subject's part of the prompt and no run."
-	if id, ok := widgets.Kit(); ok {
-		return fmt.Sprintf("The goal confirmed last names the kit %q, which this gradus does not have.", id) + until
+// sayNoKit is what gradus tells the tutor of a course whose goal names no kit it may use: none, as a
+// goal confirmed before the kits, or one this gradus does not have (DECISIONS.md, entry 41); or a kit
+// of the learner's own that is not confirmed, cannot be read or is gone (entry 45), which serves the
+// course again once that has changed. It says nothing of what the kit's files hold.
+func sayNoKit(named kits.Named) string {
+	why := named.Why()
+	until := " Until the learner confirms a draft of the goal that names one of the kits, the course has no "
+	if (kits.Kit{ID: named.ID}).Own() {
+		until = " Until that changes, or the learner confirms a draft of the goal that names one of the kits, the course has no "
 	}
-	return "The goal confirmed last names no kit: it was confirmed before a course had one." + until
+	return strings.ToUpper(why[:1]) + why[1:] + "." + until + "subject's part of the prompt and no run."
 }
 
 // leftOut is the mark of gradus's in the place of what a shortened lesson leaves out of a file or of

@@ -13,9 +13,11 @@ courses — a deletion interrupts the call of the model, removes the
 course's container and erases its folder whole —, takes the
 learner's messages, «Продолжить урок», «Проверить», «Пропустить» and the
 finish confirmed, streams what happens in a course over SSE and gives the
-kits built into the binary at `/api/kits` and their pages at `/kits`, with
+kits a course may take at `/api/kits` and their pages at `/kits`, with
 the description of a kit's environment in HTML at `/kits/{id}/environment`,
-sandboxed by a policy of its own, and
+sandboxed by a policy of its own, and shows a kit of the learner's own at
+`/api/kits/{id}/confirmation` and takes its confirmation, which builds it,
+at `/api/kits/{id}/confirm`, and
 lists the paths of a course's workspace its environment shows and shows one
 there, at `/api/courses/{id}/paths` and `/api/courses/{id}/show`, naming no
 IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`,
@@ -83,11 +85,17 @@ the tests and of the one its tests run in; on a change of a kit's folder,
 of that kit, on a runner of CI of its own; a kit whose `kit.yaml` says
 `ci: false` is checked by `just check` alone. The registry of `kits`
 gives the kits as they are when asked, a snapshot nothing changes: those
-of the binary, which a course may take, and beside them the learner's own
+of the binary, and beside them the learner's own
 (entry 45), folders of the same contract in `kits/` of the folder of
 courses, their ids begun with `own-`, each read anew within its bounds,
 no link followed, with the hash of its files or the reason it cannot be
-read; none of them is yet shown, offered to the tutor, built or run.
+read; one of them is a kit a course may take only while its files are the
+very ones the learner confirmed, by the marks of `kits.json` beside
+`settings.json`, which the registry alone writes: any other is refused by
+the build, the container and `run`, is not offered to the tutor, and the
+tutor of its course is told only that it is not confirmed, not readable or
+gone. No screen confirms a kit yet, and the tutor writes none.
+`internal/disk` replaces a file whole, as the settings and the marks are.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
@@ -106,7 +114,8 @@ from Docker's, and a TUN device, only where the kit's `kit.yaml` names it
 — started by the lesson's page at
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
-open and no command runs, when a goal names another kit, when the course
+open and no command runs, when a goal names another kit, at the next start or command once another
+version of its kit is confirmed, when the course
 is deleted and when gradus stops —, the bridge of `/ide/{id}/`, on an
 origin of the course's own, `{id}.localhost` on gradus's port, where nothing
 else is (entry 45), to the kit's web interface in it by the kit's relay,

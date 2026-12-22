@@ -197,8 +197,15 @@ func newVersionBuilder(ctx context.Context, cfg Config, shared *shared) *Builder
 	return b
 }
 
-// prepare reads the kit's image: its tag for the uid, and the context of its build.
+// errUnconfirmed is why nothing is built of a kit of the learner's own they did not confirm.
+var errUnconfirmed = errors.New("the learner has not confirmed the files of this kit: nothing of it is built")
+
+// prepare reads the kit's image: its tag for the uid, and the context of its build. A kit that is not
+// kits.Kit.Usable has neither (DECISIONS.md, entry 45).
 func (b *Builder) prepare() error {
+	if !b.kit.Usable() {
+		return errUnconfirmed
+	}
 	var err error
 	if b.tag, err = Tag(b.uid, b.gid, b.kit.ID, Hash(b.kit)); err != nil {
 		return err

@@ -90,9 +90,10 @@ type Tutor struct {
 	kits *kits.Registry
 	now  func() time.Time
 	logf func(format string, args ...any)
-	// execution is how run reaches the course's container: in gradus itself, and through gradus's
-	// own address from gradus mcp. With neither, run is refused.
-	execution toolset.Execution
+	// containers are the courses' containers, and execution how run reaches the course's: in gradus
+	// itself by Run, and through gradus's own address from gradus mcp. With neither, run is refused.
+	containers Containers
+	execution  toolset.Execution
 
 	calls sync.WaitGroup
 
@@ -135,36 +136,25 @@ func New(ctx context.Context, store *course.Store, p provider.Provider, registry
 	}
 }
 
-// Kits are the kits a course may take now, in the order of their ids.
-func (t *Tutor) Kits() []kits.Kit {
-	return t.kits.Now().Kits
+// Registry is the registry of the kits a course may take.
+func (t *Tutor) Registry() *kits.Registry {
+	return t.kits
 }
 
 // Kit is the kit of the course with the id, the one its goal confirmed last names (DECISIONS.md,
-// entry 41), and whether it has one: none before its goal is confirmed, nor while that goal names
-// no kit, or one that no course may take.
-func (t *Tutor) Kit(id string) (kits.Kit, bool, error) {
+// entries 41 and 45), as the kits are now: kits.NoKit before its goal is confirmed and while that goal
+// names none, and usable only when it is kits.Ready.
+func (t *Tutor) Kit(id string) (kits.Named, error) {
 	entries, err := t.store.Entries(id)
 	if err != nil {
-		return kits.Kit{}, false, err
+		return kits.Named{}, err
 	}
 	widgets, err := widget.Read(entries)
 	if err != nil {
-		return kits.Kit{}, false, err
+		return kits.Named{}, err
 	}
-	name, ok := widgets.Kit()
-	if !ok {
-		return kits.Kit{}, false, nil
-	}
-	kit, ok := kits.Find(t.Kits(), name)
-	return kit, ok, nil
-}
-
-// Execute gives run, a tool of the tutor's calls, its way to the course's container: gradus's
-// containers, and gradus's own address for gradus mcp (package toolset). It is set before the first
-// call.
-func (t *Tutor) Execute(ex toolset.Execution) {
-	t.execution = ex
+	name, _ := widgets.Kit()
+	return t.kits.Now().Named(name), nil
 }
 
 // Choose makes p the provider of the calls that start from now on, as the learner chose on the page
@@ -547,13 +537,17 @@ func (c *running) do() error {
 	folder := t.store.Folder(c.id)
 	// The kits are those of one moment for the whole of the call: what it is told and what its tools
 	// take are of the same.
-	req, err := request(folder, t.execution, t.Kits(), entries, t.system, t.now())
+	req, err := request(folder, t.execution, t.kits.Now(), entries, t.system, t.now())
 	if err != nil {
 		return err
 	}
 	// An engine runs the tools in gradus's MCP server, which builds them from the same journal, up
-	// to this call's start (entry 32).
-	req.Server = toolset.ServerArgs(folder, c.call, t.execution.Gradus)
+	// to this call's start (entry 32), and gives the engine those of this request.
+	names := make([]string, len(req.Tools))
+	for i, tool := range req.Tools {
+		names[i] = tool.Name
+	}
+	req.Server = toolset.Server{Folder: folder, Call: c.call, Gradus: t.execution.Gradus, Tools: names}.Args()
 	return c.provider.Call(c.ctx, req, c.take)
 }
 

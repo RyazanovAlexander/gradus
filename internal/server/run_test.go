@@ -23,7 +23,7 @@ import (
 
 // withLesson is withCourse with its goal confirmed, which names the kit of the tests, and a folder
 // lesson in the course's workspace/, and the path of the run of the course.
-func withLesson(t *testing.T, ide IDE) (http.Handler, *course.Store, string, string) {
+func withLesson(t *testing.T, ide *fakeIDE) (http.Handler, *course.Store, string, string) {
 	t.Helper()
 	handler, store, id := withCourse(t, ide)
 	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
@@ -145,7 +145,7 @@ func TestACourseWithNoKitRunsNothing(t *testing.T) {
 	answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &refused)
 	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"]}`)
 	answer(t, postTo(t, handler, path, body, nil), http.StatusConflict, &refused)
-	if refused["error"] != errNoKit.Error() {
+	if refused["error"] != "the course has no kit to run it in: the goal confirmed last names no kit: it was confirmed before a course had one" {
 		t.Errorf("refused with %q", refused["error"])
 	}
 	writeGoal(t, store, id, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"slide-rule"}`)

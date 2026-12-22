@@ -16,7 +16,7 @@ import (
 
 // withFiles is withCourse with the lesson's files of a course in its workspace/: a folder lesson
 // with NOTES.md and main.go, and a link to a file outside the workspace.
-func withFiles(t *testing.T, ide IDE) (http.Handler, string) {
+func withFiles(t *testing.T, ide *fakeIDE) (http.Handler, string) {
 	t.Helper()
 	handler, store, id := withCourse(t, ide)
 	work := course.WorkspacePath(store.Folder(id))

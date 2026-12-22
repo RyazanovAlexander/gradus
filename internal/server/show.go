@@ -50,7 +50,7 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string)
 			fail(w, err)
 			return
 		}
-		kit, err := kitOf(tu, id)
+		kit, err := shownKit(tu, ide, id)
 		if err != nil {
 			fail(w, err)
 			return
@@ -66,6 +66,17 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, lang func() string)
 	mux.HandleFunc("POST /api/courses/{id}/show", func(w http.ResponseWriter, r *http.Request) {
 		showPath(w, r, tu, ide, lang())
 	})
+}
+
+// shownKit is the kit whose environment shows the paths of the course: its kit, or, where gradus may not
+// run that now, the version its container lives from; the zero kit, which shows none, with neither.
+func shownKit(tu *tutor.Tutor, ide IDE, id string) (kits.Kit, error) {
+	named, err := tu.Kit(id)
+	if err != nil || named.Standing == kits.Ready {
+		return named.Kit, err
+	}
+	_, kit, _ := ide.Living(id, named.ID)
+	return kit, nil
 }
 
 // showPath takes {"path": "…"}, a path the lesson's page asks to show, counted from the workspace,
@@ -87,7 +98,7 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 		fail(w, course.ErrNotFound)
 		return
 	}
-	kit, err := kitOf(tu, id)
+	kit, err := shownKit(tu, ide, id)
 	if err != nil {
 		fail(w, err)
 		return
@@ -113,8 +124,8 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case errors.Is(err, container.ErrStopping):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, container.ErrNotRunning):
-		kit, _ := kitOf(tu, id)
-		writeJSON(w, http.StatusConflict, stateOfIDE(r.Host, id, ide.State(r.Context(), id, kit), kit, lang))
+		named, _ := tu.Kit(id)
+		writeJSON(w, http.StatusConflict, ideOf(r.Context(), ide, r.Host, id, named, lang))
 	case errors.Is(err, container.ErrNotFile):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, container.ErrNoWindow), errors.Is(err, context.DeadlineExceeded):

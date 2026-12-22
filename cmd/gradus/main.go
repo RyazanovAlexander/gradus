@@ -41,7 +41,6 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
-	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -219,12 +218,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
-	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme})
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme,
+		Named: func(id string) kits.Named { return registry.Now().Named(id) }})
 	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
 	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
 	// listens on 127.0.0.1 alone.
 	own := url.URL{Scheme: "http", Host: listener.Addr().String()}
-	tu.Execute(toolset.Execution{Containers: ides, Gradus: own.String()})
+	tu.Execute(ides, own.String())
 	err = server.Serve(ctx, listener, tu, env, ides, chooser)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before

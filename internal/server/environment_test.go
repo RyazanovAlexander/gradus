@@ -28,6 +28,10 @@ type fakeEnv struct {
 	onBuild image.State
 	builds  int
 	asked   int
+	// built is the kit built last.
+	built kits.Kit
+	// building is called as a build is asked for, before Docker has answered.
+	building func()
 	// watched are the kits watched, in their order.
 	watched  []string
 	watchers map[chan struct{}]struct{}
@@ -54,8 +58,12 @@ func (e *fakeEnv) State(_ context.Context, kit kits.Kit) image.State {
 }
 
 func (e *fakeEnv) Build(_ context.Context, kit kits.Kit) image.State {
+	if e.building != nil {
+		e.building()
+	}
 	e.mu.Lock()
 	e.builds++
+	e.built = kit
 	e.kits = append(e.kits, kit.ID)
 	if e.onBuild.State == image.Building {
 		e.state = e.onBuild

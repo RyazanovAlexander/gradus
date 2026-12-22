@@ -129,10 +129,19 @@ type gradus struct {
 
 func startGradus(t *testing.T, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
 	t.Helper()
+	return startGradusOn(t, filepath.Join(t.TempDir(), "courses"), images, uid, gid, grace)
+}
+
+// startGradusOn is startGradus over the folder of courses, with the learner's own kits in it.
+func startGradusOn(t *testing.T, courses string, images *image.Builders, uid, gid int, grace time.Duration) *gradus {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace})
-	store := course.NewStore(filepath.Join(t.TempDir(), "courses"))
-	tu := tutor.New(ctx, store, &fake.Provider{}, kits.NewRegistry(kits.Builtin, ""))
+	registry := kits.NewRegistry(kits.Builtin, kits.OwnFolder(courses))
+	manager := container.NewManager(ctx, container.Config{Docker: cli, UID: uid, GID: gid, Images: images, Grace: grace,
+		Named: func(id string) kits.Named { return registry.Now().Named(id) }})
+	store := course.NewStore(courses)
+	tu := tutor.New(ctx, store, &fake.Provider{}, registry)
+	tu.Execute(manager, "")
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -694,7 +703,13 @@ func goKit(t *testing.T) kits.Kit {
 // 41).
 func chooseKit(t *testing.T, store *course.Store, id string) {
 	t.Helper()
-	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": goKit(t).ID})
+	chooseKitOf(t, store, id, goKit(t).ID)
+}
+
+// chooseKitOf is chooseKit with the kit of the id.
+func chooseKitOf(t *testing.T, store *course.Store, id, kit string) {
+	t.Helper()
+	draft, _ := json.Marshal(map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": kit})
 	tool, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: widget.Goal, Input: draft})
 	if err != nil {
 		t.Fatal(err)

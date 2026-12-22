@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
 // What follows reads a kit of the learner's own (DECISIONS.md, entry 45): a folder of the contract of
@@ -142,7 +144,7 @@ func (r *ownReader) entry(at, name string) error {
 	if !info.IsDir() && left(name) {
 		return nil
 	}
-	if !utf8.ValidString(name) || strings.ContainsFunc(name, func(c rune) bool { return unicode.In(c, unicode.Cc, unicode.Cf) }) {
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, notSeen) {
 		return fmt.Errorf("the name %q is not UTF-8, or holds a character that is not seen", p)
 	}
 	switch {
@@ -234,6 +236,42 @@ func ownKit(dir string, read contents) (Kit, error) {
 	if n := utf8.RuneCountInString(kit.Tutor); n > maxTutor {
 		return Kit{}, fmt.Errorf("%s: the field tutor is %d characters, more than %d", descriptionFile, n, maxTutor)
 	}
+	if text, found := hiding(kit); found {
+		return Kit{}, fmt.Errorf("%q, which gradus shows before the kit is confirmed, holds a character that is not seen", text)
+	}
 	kit.ID = ownPrefix + kit.ID
 	return kit, nil
+}
+
+// notSeen says whether the character is not seen, and may hide what is there or show it in another
+// order or on another line: one of control or of format, or a break of a line or of a paragraph.
+func notSeen(c rune) bool {
+	return unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
+}
+
+// hiding is the first of the texts of the kit's card that holds a character that is not seen, and
+// whether there is one. YAML may write it by an escape, "\u202e", so that the file holds none and the
+// card would show another command than the one that runs. The facts of the build may be of several
+// lines.
+func hiding(kit Kit) (string, bool) {
+	texts := []string{kit.Name, kit.Purpose.En, kit.Purpose.Ru}
+	for _, command := range kit.Commands.Commands {
+		texts = append(append(texts, command.Run...), command.Flags...)
+	}
+	for _, host := range kit.Hosts {
+		texts = append(append(texts, host.What.En, host.What.Ru), host.Hosts...)
+	}
+	for _, fact := range []language.Words{kit.Build.Contents, kit.Build.Time, kit.Build.Download, kit.Build.Disk} {
+		for _, text := range []string{fact.En, fact.Ru} {
+			if unseen([]byte(text)) {
+				return text, true
+			}
+		}
+	}
+	for _, text := range texts {
+		if strings.ContainsFunc(text, notSeen) {
+			return text, true
+		}
+	}
+	return "", false
 }

@@ -40,8 +40,15 @@ func NewBuilders(ctx context.Context, cfg Config) *Builders {
 }
 
 // Of is the builder of the image of the kit as it is given, which is then the kit's current version:
-// whoever asks has the kit as it is now, one put back to an earlier version too.
+// whoever asks has the kit as it is now, one put back to an earlier version too. A kit of the learner's
+// own that is not confirmed is no version of it: its builder builds nothing (Builder.prepare), and is
+// kept for nobody.
 func (bs *Builders) Of(kit kits.Kit) *Builder {
+	if !kit.Usable() {
+		cfg := bs.cfg
+		cfg.Kit = kit
+		return NewBuilder(bs.ctx, cfg)
+	}
 	bs.mu.Lock()
 	defer bs.mu.Unlock()
 	return bs.of(kit).Builder
@@ -86,6 +93,9 @@ func (bs *Builders) State(ctx context.Context, kit kits.Kit) State {
 
 // Build starts the build of the image of the kit, as its builder does.
 func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
+	if !kit.Usable() {
+		return bs.Of(kit).Build(ctx)
+	}
 	bs.mu.Lock()
 	b := bs.of(kit)
 	b.requests++
