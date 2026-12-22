@@ -356,6 +356,8 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         uses: ./.github/actions/go
 
+      # -v, so that the log holds what the kit's example printed and what the tests measured of
+      # the runner, a skip among it: a skip passes the job.
       - name: Build and check the kit's image
         if: steps.built.outputs.cache-hit != 'true'
         env:
@@ -363,7 +365,7 @@ jobs:
         run: |
           mkdir -p web/dist
           printf '<!doctype html>\n' > web/dist/index.html
-          go test -tags docker -count=1 -p 1 -timeout 30m ./internal/image/... ./internal/container/...
+          go test -v -tags docker -count=1 -p 1 -timeout 30m ./internal/image/... ./internal/container/...
           docker system df
           df -h /
           date --utc > "$RUNNER_TEMP/kit-built"
