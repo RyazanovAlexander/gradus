@@ -1,6 +1,8 @@
 package kits
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -29,8 +31,10 @@ func OwnFolder(courses string) string {
 type Registry struct {
 	builtin []Kit
 	folder  string
-	logf    func(format string, args ...any)
-	clock   func() time.Time
+	// home is what Kit.Home says of the kits of the folder.
+	home  string
+	logf  func(format string, args ...any)
+	clock func() time.Time
 
 	// confirming holds one action at a time that changes the marks or the learner's folder, from the
 	// reading of them to their writing.
@@ -55,7 +59,31 @@ type Registry struct {
 // NewRegistry is the registry of the kits of the binary, builtin, and of those in the folder of the
 // learner's own, OwnFolder; "" for none. The folder need not be there.
 func NewRegistry(builtin []Kit, folder string) *Registry {
-	return &Registry{builtin: builtin, folder: folder, logf: log.Printf, clock: time.Now}
+	return &Registry{builtin: builtin, folder: folder, home: homeOf(folder), logf: log.Printf, clock: time.Now}
+}
+
+// homeOf is eight digits of the hash of the real path of the folder, its links followed as they are now —
+// what of it is not there yet has none —, so that two ways to write one folder give one home; "" for no
+// folder.
+func homeOf(folder string) string {
+	if folder == "" {
+		return ""
+	}
+	real, err := filepath.Abs(folder)
+	if err != nil {
+		real = filepath.Clean(folder)
+	}
+	for there, rest := real, ""; ; there, rest = filepath.Dir(there), filepath.Join(filepath.Base(there), rest) {
+		if followed, err := filepath.EvalSymlinks(there); err == nil {
+			real = filepath.Join(followed, rest)
+			break
+		}
+		if there == filepath.Dir(there) {
+			break
+		}
+	}
+	sum := sha256.Sum256([]byte(real))
+	return hex.EncodeToString(sum[:4])
 }
 
 // Snapshot is the kits as they were when the registry was asked. Whoever works with a kit — a call of
@@ -100,12 +128,16 @@ type Own struct {
 	// mark is the learner's confirmation of the kit, of these files or of earlier ones; the zero mark
 	// for none.
 	mark mark
+	// stale says that the deletion of a kit of this id is not over (Remove): a mark of the id, and the
+	// version kept beside it, are of that kit.
+	stale bool
 }
 
-// confirmed is the kit to be built and run: its files are the ones the learner confirmed.
-func (o Own) confirmed() Kit {
+// usable is the kit to be built and run: its files are the ones the learner confirmed.
+func (r *Registry) usable(o Own) Kit {
 	kit := o.Kit
 	kit.Confirmed = o.Hash
+	kit.Home = r.home
 	if o.mark.Hash == o.Hash {
 		kit.Checked = o.mark.Example
 	}
@@ -115,6 +147,12 @@ func (o Own) confirmed() Kit {
 // Confirmed says whether the learner confirmed the kit as it is here.
 func (o Own) Confirmed() bool {
 	return o.Err == nil && o.Hash != "" && o.mark.Hash == o.Hash
+}
+
+// EverConfirmed says whether the learner confirmed the kit, as it is here or as it was: something may have
+// been built of it.
+func (o Own) EverConfirmed() bool {
+	return o.mark.Hash != ""
 }
 
 // Now reads the folder of the learner's own kits and gives the kits as they are. A folder in it is a
@@ -141,9 +179,11 @@ func (r *Registry) now() (Snapshot, marks) {
 	now.Kits = slices.Clone(r.builtin)
 	for i := range now.Own {
 		own := &now.Own[i]
-		own.mark = m.Kits[own.ID]
+		if !own.stale {
+			own.mark = m.Kits[own.ID]
+		}
 		if own.Confirmed() {
-			now.Kits = append(now.Kits, own.confirmed())
+			now.Kits = append(now.Kits, r.usable(*own))
 		}
 	}
 	slices.SortFunc(now.Kits, func(a, b Kit) int { return strings.Compare(a.ID, b.ID) })
@@ -181,7 +221,7 @@ func (r *Registry) own() ([]Own, []string, error) {
 				continue
 			}
 		}
-		kit := Own{ID: ownPrefix + textOf(name), Err: err}
+		kit := Own{ID: idOf(name), Err: err}
 		if err == nil {
 			if was, found := before[name]; found && was.Hash == Hash(read.files) {
 				kit = was
@@ -190,6 +230,8 @@ func (r *Registry) own() ([]Own, []string, error) {
 			}
 			known[name] = kit
 		}
+		_, whole := root.Lstat(filepath.Join(removedFolder, name))
+		kit.stale = whole == nil
 		own = append(own, kit)
 	}
 	r.mu.Lock()
@@ -199,13 +241,17 @@ func (r *Registry) own() ([]Own, []string, error) {
 }
 
 // textOf is the name of a folder as text: each byte of it that is no UTF-8 as \xe9, since JSON would hold
-// every such byte as the same character, and the id would find no kit.
+// every such byte as the same character, and the id would find no kit; and a backslash as two, so that no
+// two folders have one id.
 func textOf(name string) string {
 	var b strings.Builder
 	for i, c := range name {
 		if _, size := utf8.DecodeRuneInString(name[i:]); c == utf8.RuneError && size == 1 {
 			fmt.Fprintf(&b, `\x%02x`, name[i])
 			continue
+		}
+		if c == '\\' {
+			b.WriteRune(c)
 		}
 		b.WriteRune(c)
 	}

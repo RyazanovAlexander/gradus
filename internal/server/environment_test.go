@@ -44,6 +44,10 @@ type fakeEnv struct {
 	runs     bool
 	// previous is the version of every kit of the learner's own that can be put back.
 	previous *kits.Previous
+	// deleted are the kits asked to be deleted, and left and deleteErr what is answered.
+	deleted   []string
+	left      *image.Left
+	deleteErr error
 }
 
 const testImage = "gradus-course:1000-1000-abacus-0123456789ab"
@@ -55,6 +59,13 @@ func testEnv() *fakeEnv {
 		onBuild:  image.State{State: image.Building, Image: testImage},
 		watchers: map[chan struct{}]struct{}{},
 	}
+}
+
+func (e *fakeEnv) Building(string) bool { return e.state.State == image.Building }
+
+func (e *fakeEnv) Delete(id string) (*image.Left, error) {
+	e.deleted = append(e.deleted, id)
+	return e.left, e.deleteErr
 }
 
 func (e *fakeEnv) State(_ context.Context, kit kits.Kit) image.State {

@@ -25,9 +25,16 @@ import (
 )
 
 // dockerScript is a docker with no daemon: it holds the images whose tags the file images lists, and a
-// build adds its own there, once the file hold is gone; or fails, while fail is there.
+// build adds its own there, once the file hold is gone; or fails, while fail is there. It does not answer
+// while the file silent is there. A removal writes itself into the file removals, with what the file look,
+// a script, says as it is asked for, and fails with what the file refuses holds.
 const dockerScript = `dir='%s'
+[ -f "$dir/silent" ] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
 case "$1 $2" in
+"image rm"|"volume rm")
+    echo "$* $(. "$dir/look" 2>/dev/null)" >> "$dir/removals"
+    [ -f "$dir/refuses" ] && { cat "$dir/refuses" >&2; exit 1; }
+    [ "$1" = image ] && { grep -vxF "$3" "$dir/images" > "$dir/rest"; mv "$dir/rest" "$dir/images"; } ;;
 "version "*) echo 1 ;;
 "image inspect") grep -qxF "$5" "$dir/images" 2>/dev/null || { echo "Error: No such image: $5" >&2; exit 1; } ;;
 "image ls") cat "$dir/images" 2>/dev/null ;;
@@ -57,6 +64,9 @@ type containers struct {
 
 	mu  sync.Mutex
 	ran []ran
+	// calls are the removals and the wakes asked for, in their order, and remove answers a removal.
+	calls  []string
+	remove func(ctx context.Context) error
 }
 
 func (c *containers) Example(ctx context.Context, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error) {
@@ -85,6 +95,23 @@ func (c *containers) Example(ctx context.Context, kit kits.Kit, workspace, dir s
 		return container.Result{Output: "ok\n"}, nil
 	}
 	return answer(ctx)
+}
+
+func (c *containers) RemoveKit(ctx context.Context, id string) error {
+	c.mu.Lock()
+	c.calls = append(c.calls, "remove "+id)
+	remove := c.remove
+	c.mu.Unlock()
+	if remove == nil {
+		return nil
+	}
+	return remove(ctx)
+}
+
+func (c *containers) Wake() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls = append(c.calls, "wake")
 }
 
 func (c *containers) answers(answer func(ctx context.Context) (container.Result, error)) {
@@ -129,7 +156,8 @@ func (b *bench) start() {
 	ctx, quit := context.WithCancel(context.Background())
 	b.quit = quit
 	cli := docker.CLI{Binary: filepath.Join(b.docker, "docker"), Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH")} }}
-	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: 1000, GID: 1000, Built: b.registry.Built})
+	images := image.NewBuilders(ctx, image.Config{Docker: cli, UID: 1000, GID: 1000, Built: b.registry.Built,
+		Gone: func(kit kits.Kit) bool { return b.registry.Now().Named(kit.ID).Standing == kits.Gone }})
 	b.env = New(ctx, images, b.registry, b.courses)
 	b.env.Execute(b.containers)
 	env := b.env

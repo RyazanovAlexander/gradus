@@ -146,16 +146,25 @@ func (t *Tutor) Registry() *kits.Registry {
 // entries 41 and 45), as the kits are now: kits.NoKit before its goal is confirmed and while that goal
 // names none, and usable only when it is kits.Ready.
 func (t *Tutor) Kit(id string) (kits.Named, error) {
-	entries, err := t.store.Entries(id)
+	name, err := t.KitID(id)
 	if err != nil {
 		return kits.Named{}, err
+	}
+	return t.kits.Now().Named(name), nil
+}
+
+// KitID is the id of the kit of the course with the id, whether gradus has the kit or not: "" for none.
+func (t *Tutor) KitID(id string) (string, error) {
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		return "", err
 	}
 	widgets, err := widget.Read(entries)
 	if err != nil {
-		return kits.Named{}, err
+		return "", err
 	}
 	name, _ := widgets.Kit()
-	return t.kits.Now().Named(name), nil
+	return name, nil
 }
 
 // Choose makes p the provider of the calls that start from now on, as the learner chose on the page

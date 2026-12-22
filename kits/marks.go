@@ -46,6 +46,12 @@ func (m *marks) set(id string, to *mark) {
 	m.Kits[id] = *to
 }
 
+// has says whether there is a mark of the kit with the id.
+func (m marks) has(id string) bool {
+	_, found := m.Kits[id]
+	return found
+}
+
 // mark is a confirmation: the hash of the files the learner confirmed, when, and the sha256 of each of
 // them by its path, by which the next confirmation says what changed since; how the example of these
 // very files ended, once it has run (Registry.Checked); and the mark of the
@@ -153,15 +159,20 @@ func (r *Registry) Confirm(id, hash string) (Kit, error) {
 // confirm writes the mark of the kit as it lies in the folder name, unless it is there already, m being
 // the marks, and gives the kit confirmed.
 func (r *Registry) confirm(s shelf, name string, own Own, m marks) (Kit, error) {
+	undo, err := r.anew(s, name, &m)
+	if err != nil {
+		return Kit{}, err
+	}
 	was := m.Kits[own.ID]
 	if was.Hash != own.Hash {
 		earlier, _ := s.hash(path.Join(previousFolder, name))
 		m.set(own.ID, r.markOf(own, was, earlier))
 		if err := r.save(m); err != nil {
+			undo()
 			return Kit{}, err
 		}
 	}
-	return own.confirmed(), nil
+	return r.usable(own), nil
 }
 
 // markOf is the mark of the version confirmed now, was being the kit's mark before, and earlier the

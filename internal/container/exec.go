@@ -125,7 +125,12 @@ func (m *Manager) Exec(ctx context.Context, id string, kit kits.Kit, folder, dir
 	if err != nil {
 		return Result{}, err
 	}
-	return m.exec(ctx, id, b, dir, argv, limit)
+	res, err := m.exec(ctx, id, b, dir, argv, limit)
+	if ctx.Err() == nil && !m.stopping() && !m.stillRuns(id, b) && m.deletedKit(kit) {
+		// The container was taken from the command with its kit (RemoveKit): how docker says so is no news.
+		return Result{}, ErrAnotherVersion
+	}
+	return res, err
 }
 
 // started starts the course's container unless it starts or runs, waits until it runs, and gives

@@ -3,6 +3,7 @@ package image
 import (
 	"context"
 	"errors"
+	"log"
 	"sync"
 
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -16,6 +17,8 @@ import (
 type Builders struct {
 	ctx context.Context
 	cfg Config
+	// logf is gradus's log, where they say what they removed of a kit deleted.
+	logf func(format string, args ...any)
 
 	mu    sync.Mutex
 	byKit map[string]*kitBuilders
@@ -37,7 +40,7 @@ type versionBuilder struct {
 // NewBuilders are the builders of the images of the kits for the uid and gid of cfg, whose kit is that
 // of each request, and whose builds end when ctx does.
 func NewBuilders(ctx context.Context, cfg Config) *Builders {
-	return &Builders{ctx: ctx, cfg: cfg, byKit: map[string]*kitBuilders{}}
+	return &Builders{ctx: ctx, cfg: cfg, logf: log.Printf, byKit: map[string]*kitBuilders{}}
 }
 
 // Ready has ready called each time the image of a kit is there after a build was asked for: anew, built
@@ -128,6 +131,22 @@ func (bs *Builders) Failure(kit kits.Kit) (State, bool) {
 	return b.last.state(b.tag, b.kit.Image.Marks), true
 }
 
+// Building says whether an image of the kit with the id is being built, whatever its version.
+func (bs *Builders) Building(id string) bool {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	each, asked := bs.byKit[id]
+	if !asked {
+		return false
+	}
+	for _, b := range each.byVersion {
+		if _, running := b.running(); running {
+			return true
+		}
+	}
+	return false
+}
+
 // found is the builder of the version of the kit, if one was asked for.
 func (bs *Builders) found(kit kits.Kit) *Builder {
 	bs.mu.Lock()
@@ -143,7 +162,7 @@ func (bs *Builders) found(kit kits.Kit) *Builder {
 // Holds says whether Docker holds the image of the kit, which is not taken for the kit's current
 // version; false too when Docker does not say.
 func (bs *Builders) Holds(ctx context.Context, kit kits.Kit) bool {
-	tag, err := Tag(bs.cfg.UID, bs.cfg.GID, kit.ID, Hash(kit))
+	tag, err := Tag(bs.cfg.UID, bs.cfg.GID, kit, Hash(kit))
 	if err != nil || !kit.Usable() {
 		return false
 	}

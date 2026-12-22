@@ -107,16 +107,7 @@ func write(courses *os.Root, name string, files []kits.File) error {
 // erase removes the folder of a run, one its command made read-only too, and that of them all once it is
 // empty.
 func (p place) erase(courses *os.Root, name string) error {
-	err := courses.RemoveAll(name)
-	if err != nil {
-		_ = fs.WalkDir(courses.FS(), name, func(at string, entry fs.DirEntry, _ error) error {
-			if entry != nil && entry.IsDir() {
-				_ = courses.Chmod(at, 0o700)
-			}
-			return nil
-		})
-		err = courses.RemoveAll(name)
-	}
+	err := disk.RemoveAll(courses, name)
 	release, _ := disk.LockFolder(filepath.Join(p.courses, examplesFolder), true)
 	defer release()
 	_ = courses.Remove(examplesFolder)

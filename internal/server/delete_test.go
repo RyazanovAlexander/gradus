@@ -19,7 +19,13 @@ import (
 // top.
 func deleteCourseOf(t *testing.T, handler http.Handler, id string, header map[string]string) *http.Response {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodDelete, "/api/courses/"+id, nil)
+	return deleteAt(t, handler, "/api/courses/"+id, header)
+}
+
+// deleteAt is deleteCourseOf, for any path.
+func deleteAt(t *testing.T, handler http.Handler, path string, header map[string]string) *http.Response {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodDelete, path, nil)
 	request.Host = "127.0.0.1:8158"
 	request.Header.Set("Origin", "http://127.0.0.1:8158")
 	request.Header.Set("Sec-Fetch-Site", "same-origin")

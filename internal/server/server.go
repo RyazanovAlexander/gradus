@@ -121,6 +121,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	routeEnvironment(mux, env, registry.Now, set.Language)
 	routeKits(mux, page, registry.Now, set.Language)
 	routeConfirmation(mux, registry, env, ide, set.Language)
+	routeKitDeletion(mux, tu, env)
 	routeSettings(mux, page, set, ide)
 	routeIDE(mux, tu, ide, env, set.Language)
 	routeRun(mux, tu)

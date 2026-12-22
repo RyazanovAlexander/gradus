@@ -87,7 +87,7 @@ func TestTheGoKitsImageBuildsAndHoldsWhatTheDecisionSays(t *testing.T) {
 
 	// BuildKit numbers the steps as the Dockerfile names them: built again, all from its cache, the
 	// build says every step, [k/N] with its instruction.
-	again := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	again := newBuild(b.ctx)
 	b.run(again)
 	if again.failed() {
 		t.Fatalf("the build again failed: %s\n%s", again.err, strings.Join(again.tail, "\n"))
@@ -194,7 +194,7 @@ func TestTheImageOfAKitOfNoShellBuilds(t *testing.T) {
 	if !strings.Contains(b.Image(), "-"+kit.ID+"-") {
 		t.Errorf("the image is %s, of no kit", b.Image())
 	}
-	again := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	again := newBuild(b.ctx)
 	b.run(again)
 	if again.failed() {
 		t.Fatalf("the build again failed: %s\n%s", again.err, strings.Join(again.tail, "\n"))

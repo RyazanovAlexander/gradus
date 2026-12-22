@@ -28,7 +28,7 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
-// down. Its `docker ps` lists what the file ps holds; `run` writes its arguments down, copies the
+// down. Its `docker ps` lists what the file ps holds; `stop` ends the container's program; `run` writes its arguments down, copies the
 // profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
 // holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
 // into exit-<name>; `logs` gives the file logs; `info` gives the memory the file info holds, 8 GiB
@@ -45,6 +45,7 @@ info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
     cat "$dir/info" 2>/dev/null || echo 8589934592 ;;
 volume) echo "$3" ;;
+stop) echo "$4" >> "$dir/stopped"; touch "$dir/gone-$4" ;;
 run)
     prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
     rm -f "$dir/gone-$name" "$dir/exit-$name"
@@ -156,7 +157,7 @@ var testKit = kits.Kit{
 // the hash; "" for one not confirmed.
 func ownKit(hash string) kits.Kit {
 	kit := testKit
-	kit.ID, kit.Confirmed = "own-beads", hash
+	kit.ID, kit.Home, kit.Confirmed = "own-beads", "0123abcd", hash
 	return kit
 }
 
@@ -237,6 +238,9 @@ type managed struct {
 	confirmed atomic.Value
 }
 
+// deleted is what confirmed holds once the kit is deleted.
+const deleted = "deleted"
+
 func manager(t *testing.T, grace time.Duration) *managed {
 	t.Helper()
 	f := newFakeDocker(t)
@@ -246,8 +250,11 @@ func manager(t *testing.T, grace time.Duration) *managed {
 	made := &managed{docker: f, images: images, code: code, quit: cancel}
 	m := NewManager(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Images: images, Grace: grace, Named: func(id string) kits.Named {
 		hash, _ := made.confirmed.Load().(string)
-		if hash == "" {
+		switch hash {
+		case "":
 			return kits.Named{ID: id, Standing: kits.Unconfirmed}
+		case deleted:
+			return kits.Named{ID: id, Standing: kits.Gone}
 		}
 		return kits.Named{ID: id, Standing: kits.Ready, Kit: ownKit(hash)}
 	}})

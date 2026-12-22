@@ -30,8 +30,21 @@ const KitLabel = "io.gradus.kit"
 // toolchain for the uid: one per uid, since a volume written by one uid refused another (entry 35,
 // "The probe of the container"), and one per kit, so that two kits share no cache and a kit's can
 // leave with its images (entry 41).
-func CacheVolume(uid int, kit string) string {
-	return "gradus-cache-" + strconv.Itoa(uid) + "-" + kit
+func CacheVolume(uid int, kit kits.Kit) string {
+	return "gradus-cache-" + strconv.Itoa(uid) + "-" + inDocker(kit)
+}
+
+// inDocker is the kit in the names of what Docker holds of it: its id, and of a kit of the learner's own
+// its home after it, since another folder of courses may hold another kit of the id (entry 45). One of
+// no home, which the registry did not give, has no such name.
+func inDocker(kit kits.Kit) string {
+	switch {
+	case !kit.Own():
+		return kit.ID
+	case kit.Home == "":
+		return ""
+	}
+	return kit.ID + "-" + kit.Home
 }
 
 // hashLength is how many hex digits of the hash of the files the tag holds.
@@ -46,9 +59,10 @@ func Hash(kit kits.Kit) string {
 }
 
 // Tag is the image of the kit built from the files of hash for the uid and gid:
-// gradus-course:<uid>-<gid>-<kit>-<the first 12 digits of hash>. A new uid, gid, kit or hash is
-// another image, and so another build. Root, uid 0 or gid 0, has none, nor has a system with no uid.
-func Tag(uid, gid int, kit, hash string) (string, error) {
+// gradus-course:<uid>-<gid>-<kit>-<the first 12 digits of hash>, the kit as inDocker names it. A new
+// uid, gid, kit or hash is another image, and so another build. Root, uid 0 or gid 0, has none, nor has
+// a system with no uid.
+func Tag(uid, gid int, kit kits.Kit, hash string) (string, error) {
 	if uid < 0 || gid < 0 {
 		return "", fmt.Errorf("this system gives gradus no uid and gid, which the image of a course is built for: Docker on it is not decided yet (uid %d, gid %d)", uid, gid)
 	}
@@ -61,13 +75,14 @@ func Tag(uid, gid int, kit, hash string) (string, error) {
 	if gid == 0 {
 		return "", errors.New("gradus runs in the group root, gid 0" + asUser)
 	}
-	if kit == "" {
+	name := inDocker(kit)
+	if name == "" {
 		return "", errors.New("the image is of no kit")
 	}
 	if len(hash) < hashLength {
 		return "", fmt.Errorf("the hash of the image's files is %q, shorter than %d digits", hash, hashLength)
 	}
-	return fmt.Sprintf("%s:%d-%d-%s-%s", Repository, uid, gid, kit, hash[:hashLength]), nil
+	return fmt.Sprintf("%s:%d-%d-%s-%s", Repository, uid, gid, name, hash[:hashLength]), nil
 }
 
 // contextTar is the build's context as `docker build -` takes it on its stdin: the files of the

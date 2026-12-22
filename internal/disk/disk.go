@@ -56,3 +56,31 @@ func SyncFolder(root *os.Root, path string) {
 		_ = folder.Close()
 	}
 }
+
+// RemoveAll removes what is at the path in root, whole: a folder whose owner may not write it, or one
+// inside it, too. A link is removed, not what it leads to.
+func RemoveAll(root *os.Root, path string) error {
+	err := root.RemoveAll(path)
+	if err != nil {
+		permit(root, path)
+		err = root.RemoveAll(path)
+	}
+	return err
+}
+
+// permit lets the owner of the folder at the path in root, and of those inside it, change them.
+func permit(root *os.Root, at string) {
+	if info, err := root.Lstat(at); err != nil || !info.IsDir() {
+		return
+	}
+	_ = root.Chmod(at, 0o700)
+	folder, err := root.Open(at)
+	if err != nil {
+		return
+	}
+	entries, _ := folder.ReadDir(-1)
+	_ = folder.Close()
+	for _, entry := range entries {
+		permit(root, filepath.Join(at, entry.Name()))
+	}
+}

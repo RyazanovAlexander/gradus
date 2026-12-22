@@ -178,6 +178,11 @@ type Manager struct {
 	// deleted are the courses deleted while gradus runs (Remove): none of their containers starts
 	// again. An id is never reused, and a deletion keeps one id.
 	deleted map[string]struct{}
+	// stuck are the courses whose last container Docker did not remove, by their ids, each with the id
+	// of that container's kit: the deletion of the kit removes it (RemoveKit). A container is told by
+	// the name it shares with every other of its course, so a course is here only until a removal by
+	// that name ends well, or another container has taken it.
+	stuck map[string]string
 	// running counts the goroutines of the manager — a start, the wait for a container's end, a
 	// removal, a relay —, which Wait waits for. Each is added under mu while closed is not set.
 	running sync.WaitGroup
@@ -251,6 +256,7 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		cleaned: make(chan struct{}),
 		courses: map[string]*course{},
 		deleted: map[string]struct{}{},
+		stuck:   map[string]string{},
 	}
 	m.dial = m.relay
 	m.running.Add(1)
@@ -538,7 +544,7 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		err = os.MkdirAll(workspacePath, 0o755)
 	}
 	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
-		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit.ID))
+		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit))
 	}
 	var memory int64
 	if err == nil {
@@ -549,6 +555,9 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	}
 	m.mu.Lock()
 	b.created = true
+	if err == nil {
+		delete(m.stuck, c.id) // Docker gives a name again only once its container is gone.
+	}
 	stopping := b.stopping
 	m.mu.Unlock()
 	switch failed := new(docker.Error); {
@@ -686,7 +695,7 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 	}
 	args = append(args, "--mount", mount("bind", workspacePath, workspace))
 	if kit.Container.Cache != "" {
-		volume := image.CacheVolume(m.uid, kit.ID)
+		volume := image.CacheVolume(m.uid, kit)
 		if isExample(id) {
 			volume = ""
 		}
@@ -873,6 +882,13 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 		b.removeErr = m.remove(b.name)
 	}
 	b.transport.CloseIdleConnections()
+	m.mu.Lock()
+	if b.removeErr != nil {
+		m.stuck[c.id] = b.kit.ID
+	} else if created {
+		delete(m.stuck, c.id)
+	}
+	m.mu.Unlock()
 	close(b.gone)
 	m.mu.Lock()
 	if c.leaving == b {

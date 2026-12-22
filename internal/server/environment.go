@@ -33,6 +33,11 @@ type Environment interface {
 	// RunExample runs the example of the kit, unless it runs already, and gives the state of the kit's
 	// image and whether the example runs: with no image there it does not.
 	RunExample(ctx context.Context, kit kits.Kit) (image.State, bool)
+	// Building says whether an image of the kit with the id is being built, whatever its version.
+	Building(id string) bool
+	// Delete deletes the kit of the learner's own with the id, whatever its state, and gives what of it
+	// may be in Docker still, nil for nothing; a kit that is not there is kits.ErrNoOwn.
+	Delete(id string) (*image.Left, error)
 	// Watch gives a channel that has a value when the state of a build of the image of the kit with
 	// the id, or that of its example, changes, whatever its version, and its stop.
 	Watch(kit string) (<-chan struct{}, func())

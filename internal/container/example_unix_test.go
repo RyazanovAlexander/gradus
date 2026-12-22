@@ -93,7 +93,7 @@ func TestTheContainerOfAnExampleIsACourses(t *testing.T) {
 	for i, arg := range example {
 		arg = strings.ReplaceAll(arg, id, testCourse)
 		if arg == "type=volume,target=/cache" {
-			arg = "type=volume,source=gradus-cache-1000-own-beads,target=/cache"
+			arg = "type=volume,source=gradus-cache-1000-own-beads-0123abcd,target=/cache"
 		}
 		example[i] = arg
 	}

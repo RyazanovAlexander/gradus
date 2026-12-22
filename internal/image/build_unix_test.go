@@ -581,7 +581,7 @@ func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
 	// docker answers the probe, and is gone when the build starts.
 	b.cli.Binary = filepath.Join(t.TempDir(), "gone")
 	b.starting.Lock()
-	run := &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	run := newBuild(b.ctx)
 	b.mu.Lock()
 	b.last = run
 	b.mu.Unlock()
@@ -594,7 +594,7 @@ func TestADockerThatCannotStartFailsTheBuild(t *testing.T) {
 
 	t.Setenv("PATH", t.TempDir())
 	b.cli.Binary = ""
-	run = &build{startedAt: time.Now(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	run = newBuild(b.ctx)
 	b.run(run)
 	if got := run.state(b.tag, b.kit.Image.Marks); got.State != Failed || got.Error != docker.ErrNotFound.Error() {
 		t.Errorf("the state is %+v", got)

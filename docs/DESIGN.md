@@ -321,7 +321,8 @@ The agent loop is the only place where the model runs.
   file —, and, once they did, builds its image, follows the build and the run of the
   example after it, and says how it ended, with the last lines and its check again. Both
   pages ask anew when the learner comes back to them, for the folder is changed outside
-  gradus. Decided, not built yet: the deletion.
+  gradus. Decided, not built yet: the menu and the dialog of the deletion of a kit of
+  the learner's own, which gradus's API takes already.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -569,7 +570,8 @@ The agent loop is the only place where the model runs.
   Go, gopls, Delve, the Go extension, Debian's `gcc` and `libc6-dev` —, the
   hosts of its build and the English names of its steps in its `kit.yaml`,
   built by gradus for the learner's uid under a tag of the kit, with a
-  volume of the cache of the uid and the kit, a course's container from the
+  volume of the cache of the uid and the kit — both, of a kit of the learner's
+  own, by the hash of the folder it lies in too (entry 45) —, a course's container from the
   image of its kit, and a course of no kit with no container and no IDE;
   the description of its environment, HTML, in its `image/` too; the
   kit's container from what its `container` names — the relay of the
@@ -597,7 +599,9 @@ The agent loop is the only place where the model runs.
   gradus may not use now; the tutor's tools that read a kit, write a
   draft and show it, and its card in the chat, with its confirmation and its
   build; the run of the example, `internal/example`, and how it ended, on the
-  card, on the page and on the tile, `web/src/KitCheck.tsx`; and the learner's actions on
+  card, on the page and on the tile, `web/src/KitCheck.tsx`; the deletion, `DELETE
+  /api/kits/{id}`, with `GET /api/kits/{id}/deletion` for its dialog, not drawn yet; and the
+  learner's actions on
   a failure, the return among them, `web/src/KitFailure.tsx`) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
@@ -624,7 +628,12 @@ The agent loop is the only place where the model runs.
   mark of `kits.json`, in the state of `/api/environment/{id}`, which gives the end of
   the output while that gradus runs, and on the kit's tile of `/api/kits`; `POST
   /api/environment/{id}/example` runs it again. It blocks nothing, and the tutor is told
-  in a line of one that did not pass. A kit that
+  in a line of one that did not pass. A deletion takes the kit out of use by one rename,
+  into `kits/.removed/<id>`, then removes its containers, its images and the volume of its
+  cache, its mark and its files; the courses stay, told that the kit is gone. Where Docker
+  does not answer the rest goes all the same, the answer names what may be left, and
+  gradus finishes at its next start. Docker's cache of builds keeps the layers by its own
+  rules, so how much room comes back gradus does not say. A kit that
   cannot be read stands in «Наборы» with the reason and stops nothing.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,

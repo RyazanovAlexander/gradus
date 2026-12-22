@@ -8218,7 +8218,9 @@ the binary no longer has, which no build of it removes: a row of the debt
 learner's own, of this same contract, its id in gradus begun with `own-`,
 which no kit of the binary has; it is built, run and told to the model only
 once the learner confirms its files, and gradus runs its example after its
-build. A fault of an own kit stops neither gradus nor the other kits.
+build. A fault of an own kit stops neither gradus nor the other kits. In the
+tag of its image and in the name of the volume of its cache its id is followed
+by the home of its folder (entry 45, "Settled in the task of the deletion").
 
 ## 42. The tokens of a call are in the journal, and the lesson shows those it took — Accepted
 
@@ -9267,7 +9269,9 @@ example on the screens"); and a failure given to the tutor by gradus's API, the
 second trigger (below, "Settled in the task of the failure given"), and the
 actions that give it and put the earlier version back, on the card, in the
 lesson and on the page of the kit (below, "Settled in the task of the actions
-on a failure"). Not built yet: the deletion.
+on a failure"); and the deletion of a kit, by gradus's API (below, "Settled in
+the task of the deletion"). Not built yet: the menu and the dialog of the
+deletion.
 
 **Decision.**
 
@@ -10284,6 +10288,75 @@ the orchestrator of the work.
 - **The tutor is told what comes with a failure given**, in `teacher/kit.md`, as facts:
   that it is a turn of the learner's, after which gradus says what failed, and that a draft
   written then begins as the kit confirmed and takes a card and their confirmation as before.
+
+**Settled in the task of the deletion**, on 2026-12-22, by the agent and the
+orchestrator of the work.
+
+- **The order of the decision is kept, and its details are these.** The kit is taken
+  out of use before anything of it is removed: its folder is moved, whole, by one rename
+  into `kits/.removed/<name>`. From then on it is in no list, and nothing of it starts or
+  is built; it is not yet the removal of its files. Then its build is interrupted, and the
+  containers of its courses and of its example go; then its images, the volume of its
+  cache, the mark of its confirmation; and last its files — `.replaced/<name>`,
+  `.previous/<name>`, `.kept/<name>` and what lies in `.removed/<name>`. Rejected: **the
+  mark removed first**, or the files erased by that one step: a gradus stopped after it
+  would know of no deletion, and Docker would hold the images unseen.
+- **An empty folder is the sign of a deletion not over.** Where Docker does not answer, or
+  refuses, the mark and the files go in the same request all the same, and
+  `.removed/<name>` stays, empty, until Docker holds nothing of the kit. The answer names
+  what may be left: the images and the volume by their names, or, where Docker did not say
+  which there are, by the shape of them.
+- **Stopped anywhere, a deletion is finished, never taken back.** The next gradus erases
+  the mark and the files at once, and removes what Docker holds in the background, once the
+  containers the gradus before it left are gone; so does the learner's action asked for
+  again. A Docker silent at the start too leaves the sign to the one after. The log alone
+  tells of it. Rejected: **a line in «Наборы»** of a kit that is no more.
+- **The old mark never confirms a new folder.** While the sign is there, a mark of the id
+  is of the kit deleted, so the same files put there anew wait for the learner. What makes
+  a new kit of the id — a draft confirmed, a folder confirmed — first finishes the mark and
+  the files of the one before, under the lock of the folder, and removes the sign: the
+  deletion under way sees that before each thing it removes from Docker, and touches
+  nothing more. Where the new kit is then not made, the disk being full, the sign is put
+  back, and the deletion goes on. Marks gradus cannot read are not written over: the files go, and the sign
+  stays while the mark may be among them.
+- **What runs of the kit is given an end, and a bound.** The build is interrupted and its
+  end waited for, the example given up, and each course's container asked to end by itself
+  before it is removed, five seconds, so that code-server ends the save of a file; all of
+  it is waited for thirty seconds at most. A command of the model cut so is not told as one
+  that failed with 137: the model is told that the kit is gone.
+- **Removed are the images of all the versions**, by their tags, for the learner's uid,
+  never forced; one a container of somebody else's was made of stays, and is named. An
+  image leaves with its name, but Docker's cache of builds keeps its layers by its own
+  rules, so no word of gradus's promises how much room is freed.
+- **A kit is deleted whatever its state**: one waiting, one gradus cannot read, a link —
+  the link itself, never what it leads to —, a folder its owner may not write, one whose
+  name is no text. Of one without a mark Docker is cleaned all the same: a mark is lost
+  where a version never confirmed is put back, or a confirmation writes unreadable marks
+  anew, though an image was built. Only, a Docker that does not answer is not told of
+  then, since hardly anything is there: the next start looks.
+- **The names in Docker of an own kit hold its home**: eight hex digits of the hash of the
+  real path of the folder of the learner's own kits, after the id, in the tag and in the
+  volume, `gradus-course:<uid>-<gid>-own-haskell-<home>-<hash>` and
+  `gradus-cache-<uid>-own-haskell-<home>`. Two folders of courses, each with its own
+  `haskell`, shared both before, and a build or a deletion in one would remove the other's.
+  The links of the path are followed once, as gradus starts, so two ways to write one
+  folder give one home. A folder moved has another: its kits are built again, from Docker's
+  cache while it holds the steps, and the images and the volumes of the place before stay
+  until the learner removes them. The kits of the binary keep their names. Rejected: **a
+  label on the image**: two versions of one tag would still take each other's place, and a
+  volume created anew takes no label.
+- **The API.** `GET /api/kits/{id}/deletion` gives what the dialog says: the courses whose
+  goal confirmed last names the kit, those changed last first, whether Docker may hold
+  something of it — it is confirmed or was, or is being built —, whether it is being
+  built, and whether files never confirmed are kept.
+  `DELETE /api/kits/{id}` answers once the deletion is over: 204, or 200 with what is left
+  in Docker, and whether Docker was silent or refused; 404 for a kit that is not there and for one of the binary; 500 for one that
+  was not taken out of use, or whose files stay, and it may be asked for again. It goes on
+  if the page is closed, and is taken from gradus's own origin alone.
+- **The dialog names the five courses changed last**, and says how many more there are.
+- **What stays is the course's**: its journal, its lessons and its drafts, one of the kit
+  deleted among them, which the learner may confirm again; and a draft of a goal that names
+  the kit may still be confirmed: the course is told then, as any, that the kit is gone.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

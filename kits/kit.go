@@ -59,6 +59,10 @@ type Kit struct {
 	// builds or runs (Usable), and for a kit of the binary, which needs no confirmation. The registry
 	// alone sets it.
 	Confirmed string `yaml:"-"`
+	// Home is, of a kit of the learner's own confirmed, eight hex digits that name the folder of the
+	// learner's own kits it lies in: with it the names in Docker of what is the kit's (package image) are
+	// apart from those of a kit of the same id in another folder of courses. The registry alone sets it.
+	Home string `yaml:"-"`
 	// Checked is, of a kit of the learner's own confirmed, how its example ended when gradus ran it in a
 	// container of the kit's image (DECISIONS.md, entry 45); nil while it has not. The registry alone
 	// sets it.

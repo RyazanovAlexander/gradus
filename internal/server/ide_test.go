@@ -731,7 +731,7 @@ func TestAGETChangesNothing(t *testing.T) {
 		"/kits/" + kittest.ID + "/environment", "/pages/" + id + "/1", "/api/courses", "/api/courses/" + id, "/api/courses/" + id + "/route",
 		"/api/courses/" + id + "/ide", "/api/courses/" + id + "/paths", "/api/environment/" + kittest.ID, "/api/kits",
 		"/api/kits/" + kittest.ID, "/api/kits/" + kittest.ID + "/picture", "/api/settings",
-		"/api/kits/own-haskell/confirmation", "/api/kits/own-haskell/picture", "/api/courses/" + id + "/kit/1",
+		"/api/kits/own-haskell/confirmation", "/api/kits/own-haskell/deletion", "/api/kits/own-haskell/picture", "/api/courses/" + id + "/kit/1",
 	} {
 		if got := getFrom(t, handler, http.MethodGet, testHost, path).StatusCode; got >= http.StatusInternalServerError {
 			t.Errorf("GET %s is %d", path, got)
@@ -754,6 +754,9 @@ func TestAGETChangesNothing(t *testing.T) {
 	}
 	if held, err := os.ReadDir(kits.OwnFolder(courses)); err != nil || len(held) != 1 {
 		t.Errorf("after the GETs the learner's folder holds %v, %v", held, err)
+	}
+	if len(env.deleted) != 0 {
+		t.Errorf("the GETs deleted %q", env.deleted)
 	}
 	if len(after) != len(before) || len(ide.started) != 0 || env.builds != 0 || len(model.Requests()) != 0 || ide.pagesOf(id) != 0 {
 		t.Errorf("the GETs wrote %d entries, started %q, built %d times, called the model %d times and left %d pages open",

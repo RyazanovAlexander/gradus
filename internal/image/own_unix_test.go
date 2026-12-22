@@ -19,7 +19,7 @@ func TestAKitNotConfirmedIsNotBuilt(t *testing.T) {
 	ctx, bs := builders(t, f)
 	own := func(hash string) kits.Kit {
 		kit := fixture
-		kit.ID, kit.Confirmed = "own-beads", hash
+		kit.ID, kit.Home, kit.Confirmed = "own-beads", "0123abcd", hash
 		return kit
 	}
 	first, second := own("1"), own("2")
@@ -47,7 +47,7 @@ func TestTheFailureOfABuild(t *testing.T) {
 	f := newFakeDocker(t)
 	ctx, bs := builders(t, f)
 	first := fixture
-	first.ID, first.Confirmed = "own-beads", "1"
+	first.ID, first.Home, first.Confirmed = "own-beads", "0123abcd", "1"
 	second := changedImage(first, "second")
 	fails := func(what string, kit kits.Kit, want bool) State {
 		t.Helper()

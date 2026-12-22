@@ -101,11 +101,19 @@ type Config struct {
 	// and answers whether the images of the kit's other versions may go: kits.Registry.Built, which
 	// keeps the image of a version the learner may put back. nil for always.
 	Built func(kits.Kit) bool
+	// Gone says that the kit, one of the learner's own, is there no more, deleted since the caller took
+	// it: nothing of it is built. nil for never.
+	Gone func(kits.Kit) bool
 }
 
 // built is Built of the config.
 func (cfg Config) built(kit kits.Kit) bool {
 	return cfg.Built == nil || cfg.Built(kit)
+}
+
+// gone is Gone of the config.
+func (cfg Config) gone(kit kits.Kit) bool {
+	return kit.Own() && cfg.Gone != nil && cfg.Gone(kit)
 }
 
 // Builder builds the image of a kit, one build at a time, and says what state the environment of
@@ -120,6 +128,8 @@ type Builder struct {
 	tarred []byte
 	// built is told of the image there, and answers whether those of other versions may go.
 	built func(kits.Kit) bool
+	// gone says that the kit was deleted.
+	gone func(kits.Kit) bool
 	// ready is Builders.Ready's, of a kit just built; nil for a builder with no other beside it.
 	ready func(kit kits.Kit, anew bool) func()
 	// logf is gradus's log, where the builder says what it removed of earlier versions.
@@ -199,8 +209,18 @@ type build struct {
 	running    bool
 	exitCode   *int
 	err        string
+	// ctx ends with gradus, or by stop, once the kit is deleted (Builders.Stop).
+	ctx  context.Context
+	stop context.CancelFunc
 	// done is closed once the build has ended, and what it removed of earlier versions with it.
 	done chan struct{}
+}
+
+// newBuild is a build that begins now, and ends with ctx.
+func newBuild(ctx context.Context) *build {
+	run := &build{startedAt: time.Now().UTC(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
+	run.ctx, run.stop = context.WithCancel(ctx)
+	return run
 }
 
 // NewBuilder is the builder of the image of the kit of cfg for its uid and gid, whose builds end
@@ -211,13 +231,16 @@ func NewBuilder(ctx context.Context, cfg Config) *Builder {
 
 // newVersionBuilder is NewBuilder, for a kit whose other versions have builders too.
 func newVersionBuilder(ctx context.Context, cfg Config, shared *shared) *Builder {
-	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, built: cfg.built, ctx: ctx, logf: log.Printf, shared: shared}
+	b := &Builder{cli: cfg.Docker, uid: cfg.UID, gid: cfg.GID, kit: cfg.Kit, built: cfg.built, gone: cfg.gone, ctx: ctx, logf: log.Printf, shared: shared}
 	b.broken = b.prepare()
 	return b
 }
 
 // errUnconfirmed is why nothing is built of a kit of the learner's own they did not confirm.
 var errUnconfirmed = errors.New("the learner has not confirmed the files of this kit: nothing of it is built")
+
+// errDeleted is why nothing is built of a kit of the learner's own they deleted.
+var errDeleted = errors.New("the learner deleted this kit")
 
 // prepare reads the kit's image: its tag for the uid, and the context of its build. A kit that is not
 // kits.Kit.Usable has neither (DECISIONS.md, entry 45).
@@ -226,7 +249,7 @@ func (b *Builder) prepare() error {
 		return errUnconfirmed
 	}
 	var err error
-	if b.tag, err = Tag(b.uid, b.gid, b.kit.ID, Hash(b.kit)); err != nil {
+	if b.tag, err = Tag(b.uid, b.gid, b.kit, Hash(b.kit)); err != nil {
 		return err
 	}
 	b.tarred, err = contextTar(b.kit)
@@ -314,8 +337,14 @@ func (b *Builder) Build(ctx context.Context) State {
 	if b.ctx.Err() != nil {
 		return State{State: Failed, Image: b.tag, Error: "gradus is stopping"}
 	}
-	run := &build{startedAt: time.Now().UTC(), vertices: map[string]Step{}, running: true, done: make(chan struct{})}
 	b.mu.Lock()
+	// Asked under the lock Builders.Stop takes after the deletion of the kit: a build either is seen by it
+	// or does not begin.
+	if b.gone(b.kit) {
+		b.mu.Unlock()
+		return State{State: Failed, Error: errDeleted.Error()}
+	}
+	run := newBuild(b.ctx)
 	b.last = run
 	state := run.state(b.tag, b.kit.Image.Marks)
 	b.mu.Unlock()
@@ -331,7 +360,8 @@ func (b *Builder) Build(ctx context.Context) State {
 // before it is done, so that gradus, stopping, waits for that too.
 func (b *Builder) run(run *build) {
 	defer close(run.done)
-	cmd, err := b.cli.Command(b.ctx, []string{"DOCKER_BUILDKIT=1"},
+	defer run.stop()
+	cmd, err := b.cli.Command(run.ctx, []string{"DOCKER_BUILDKIT=1"},
 		"build", "--progress=plain",
 		"--tag", b.tag,
 		"--label", Label,
@@ -381,6 +411,8 @@ func (b *Builder) run(run *build) {
 		}
 	case b.ctx.Err() != nil:
 		b.end(run, nil, "the build was stopped: gradus stopped")
+	case run.ctx.Err() != nil:
+		b.end(run, nil, "the build was stopped: "+errDeleted.Error())
 	case errors.As(err, &exit):
 		code := exit.ExitCode()
 		b.end(run, &code, "")

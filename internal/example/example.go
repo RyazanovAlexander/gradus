@@ -46,8 +46,13 @@ type State struct {
 	Error     string     `json:"error,omitempty"`
 }
 
-// Containers run the example in a container of the kit of its own: *container.Manager.
+// Containers run the example in a container of the kit of its own, and hold those of the courses:
+// *container.Manager.
 type Containers interface {
+	// RemoveKit removes the containers of the courses of the kit with the id, which was deleted.
+	RemoveKit(ctx context.Context, id string) error
+	// Wake tells the pages of the courses that the state of a kit may be another.
+	Wake()
 	Example(ctx context.Context, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
 }
 
@@ -67,6 +72,8 @@ type Environment struct {
 	closed  bool
 	byKit   map[string]*run
 	running sync.WaitGroup
+	// deleting holds one deletion of a kit at a time, by its id.
+	deleting map[string]*sync.Mutex
 }
 
 // run is the run of the example of a version of a kit, under way or ended: the last of the kit.
@@ -84,7 +91,7 @@ type run struct {
 // are and courses the folder of courses, in which the folders of the examples are, hidden. It ends every
 // run with ctx, and removes the folders a gradus killed left there.
 func New(ctx context.Context, images *image.Builders, registry *kits.Registry, courses string) *Environment {
-	e := &Environment{Builders: images, registry: registry, place: place{courses: courses}, ctx: ctx, logf: log.Printf, clock: time.Now, byKit: map[string]*run{}}
+	e := &Environment{Builders: images, registry: registry, place: place{courses: courses}, ctx: ctx, logf: log.Printf, clock: time.Now, byKit: map[string]*run{}, deleting: map[string]*sync.Mutex{}}
 	images.Ready(e.ready)
 	if err := e.place.sweep(); err != nil {
 		e.logf("gradus: the folders of the examples of kits an earlier gradus left stay: %s", err)

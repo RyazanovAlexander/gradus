@@ -19,7 +19,8 @@ the description of a kit's environment in HTML at `/kits/{id}/environment`,
 sandboxed by a policy of its own, and shows a kit of the learner's own at
 `/api/kits/{id}/confirmation` and takes its confirmation, which builds it,
 at `/api/kits/{id}/confirm`, and puts the version a draft replaced back at
-`/api/kits/{id}/previous`, and gives the files of a draft the tutor showed at
+`/api/kits/{id}/previous`, and deletes the kit whole at `/api/kits/{id}`, what
+its dialog says at `/api/kits/{id}/deletion`, and gives the files of a draft the tutor showed at
 `/api/courses/{id}/kit/{tool}` and takes its confirmation, which calls the
 model and builds the kit, at `/api/courses/{id}/kit`, and
 lists the paths of a course's workspace its environment shows and shows one
@@ -107,20 +108,24 @@ tutor of its course is told only that it is not confirmed, not readable or
 gone. The registry alone changes that folder too: it puts a draft of a
 course, once confirmed, in the place of the kit, keeps the version replaced
 in `kits/.previous/` until the image of the new one is built, puts it back
-on the learner's action, and settles at the start what a gradus stopped in
-the middle left.
+on the learner's action, takes a kit deleted out of use by one rename, into
+`kits/.removed/`, whose empty folder stays while Docker may hold something of
+it, and settles at the start what a gradus stopped in the middle left.
 `internal/disk` replaces a file whole, as the settings and the marks are,
-writes the files of a kit to the disk and locks a folder between two graduses.
+writes the files of a kit to the disk, erases a folder whole and locks one
+between two graduses.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
 kit's, with the learner's uid and gid as its arguments, its tag by the
-learner's uid, the kit and the hash of those files, the kit's settings of
+learner's uid, the kit — of the learner's own, with the hash of the folder it
+lies in — and the hash of those files, the kit's settings of
 code-server in the theme of the interface, and its build on the learner's
 action, whose state the server gives at `/api/environment/{kit}`, and
 which, once it ends well and no earlier version is kept to be put back,
 removes the kit's images of earlier versions,
-an image a container was made of kept, and says so in gradus's log;
+an image a container was made of kept, and says so in gradus's log, as the
+deletion of a kit of the learner's own removes them all;
 `internal/container` the container of a course from the image of its kit,
 with what the kit's `container` names, of which gradus requires nothing,
 a limit of processes and of memory with no swap, and what widens its
@@ -131,7 +136,7 @@ from Docker's, and a TUN device, only where the kit's `kit.yaml` names it
 `/api/courses/{id}/ide`, which gives its state too, as the course's stream
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs, when a goal names another kit, at the next start or command once another
-version of its kit is confirmed, when the course
+version of its kit is confirmed, when the course or its kit
 is deleted and when gradus stops —, the bridge of `/ide/{id}/`, on an
 origin of the course's own, `{id}.localhost` on gradus's port, where nothing
 else is (entry 45), to the kit's web interface in it by the kit's relay,
@@ -146,7 +151,9 @@ learner's action at `/api/environment/{kit}/example` —, its files in
 `.examples/` of the folder of courses while it runs, writes how it ended into
 the mark of the kit, which the state of the environment gives, the tile too, and
 the tutor is told in a line of one that did not pass, and keeps the end of its
-output in memory.
+output in memory; and it carries out the deletion of such a kit, its build, its
+containers, its images, its cache and its files, and at the start finishes one
+that was stopped or that Docker did not answer.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed, on a kit
 confirmed by its card and on a lesson asked for, checked or skipped, with the context put together from the

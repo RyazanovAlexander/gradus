@@ -120,11 +120,11 @@ func TestTheTagIsOfTheUidTheKitAndTheFiles(t *testing.T) {
 	if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(hash) {
 		t.Fatalf("the hash is %q", hash)
 	}
-	tag, err := Tag(1000, 1000, kit.ID, hash)
+	tag, err := Tag(1000, 1000, kit, hash)
 	if err != nil || tag != "gradus-course:1000-1000-abacus-"+hash[:12] {
 		t.Fatalf("the tag is %q, %v", tag, err)
 	}
-	other, _ := Tag(501, 20, kit.ID, hash)
+	other, _ := Tag(501, 20, kit, hash)
 	if other != "gradus-course:501-20-abacus-"+hash[:12] {
 		t.Errorf("the tag of another uid is %q", other)
 	}
@@ -149,19 +149,19 @@ func TestTheTagIsOfTheUidTheKitAndTheFiles(t *testing.T) {
 }
 
 func TestATagNeedsAUidAKitAndAHash(t *testing.T) {
-	if _, err := Tag(-1, -1, "abacus", strings.Repeat("a", 64)); err == nil || !strings.Contains(err.Error(), "no uid and gid") {
+	if _, err := Tag(-1, -1, kits.Kit{ID: "abacus"}, strings.Repeat("a", 64)); err == nil || !strings.Contains(err.Error(), "no uid and gid") {
 		t.Errorf("a tag with no uid: %v", err)
 	}
-	if _, err := Tag(1000, 1000, "abacus", "abc"); err == nil {
+	if _, err := Tag(1000, 1000, kits.Kit{ID: "abacus"}, "abc"); err == nil {
 		t.Error("a tag of a short hash")
 	}
-	if _, err := Tag(1000, 1000, "", strings.Repeat("a", 64)); err == nil {
+	if _, err := Tag(1000, 1000, kits.Kit{}, strings.Repeat("a", 64)); err == nil {
 		t.Error("a tag of no kit")
 	}
 }
 
 func TestTheCacheVolumeIsOfTheUidAndTheKit(t *testing.T) {
-	if got := CacheVolume(1000, "abacus"); got != "gradus-cache-1000-abacus" {
+	if got := CacheVolume(1000, kits.Kit{ID: "abacus"}); got != "gradus-cache-1000-abacus" {
 		t.Errorf("the volume is %q", got)
 	}
 }
@@ -176,7 +176,7 @@ func TestNoImageIsBuiltForRoot(t *testing.T) {
 		{0, 1000, "gradus runs as root, uid 0"},
 		{1000, 0, "gradus runs in the group root, gid 0"},
 	} {
-		if tag, err := Tag(c.uid, c.gid, "abacus", hash); err == nil || !strings.HasPrefix(err.Error(), c.says) {
+		if tag, err := Tag(c.uid, c.gid, kits.Kit{ID: "abacus"}, hash); err == nil || !strings.HasPrefix(err.Error(), c.says) {
 			t.Errorf("uid %d, gid %d: %q, %v", c.uid, c.gid, tag, err)
 		}
 	}

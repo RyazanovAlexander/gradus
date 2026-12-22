@@ -144,6 +144,10 @@ func (r *Registry) ConfirmDraft(course, id, hash, replaces string) (Kit, error) 
 	if err := now.takes(own, found, name, replaces); err != nil {
 		return Kit{}, err
 	}
+	undo, err := r.anew(s, name, &m)
+	if err != nil {
+		return Kit{}, err
+	}
 	was := m.Kits[id]
 	// What stands before the new version is what stood before the one replaced, if that was not built.
 	earlier, kept := s.hash(path.Join(previousFolder, name))
@@ -152,10 +156,11 @@ func (r *Registry) ConfirmDraft(course, id, hash, replaces string) (Kit, error) 
 	}
 	m.set(id, r.markOf(draft, was, earlier))
 	if err := r.replace(s, name, draft, replaces, was, m); err != nil {
+		undo()
 		return Kit{}, err
 	}
 	r.removeDraft(course, name, hash)
-	return draft.confirmed(), nil
+	return r.usable(draft), nil
 }
 
 // Shown are the files the learner was shown on the card of a draft, while ConfirmDraft would still take
@@ -234,7 +239,7 @@ func (r *Registry) Previous(own Own) (Previous, bool) {
 	defer func() { _ = root.Close() }()
 	// One that is the kit itself is what a replacement cut short left.
 	hash, _ := shelf{root: root}.hash(path.Join(previousFolder, name))
-	if hash == "" || hash == own.Hash {
+	if hash == "" || hash == own.Hash || own.stale {
 		return Previous{}, false
 	}
 	previous := Previous{Hash: hash, Standing: Unconfirmed}
@@ -264,7 +269,7 @@ func (r *Registry) PreviousKit(own Own) (Kit, bool) {
 		return Kit{}, false
 	}
 	previous.mark = *confirmed
-	return previous.confirmed(), true
+	return r.usable(previous), true
 }
 
 // PutBack puts the version of the kit with the id that a draft replaced, whose files have the hash, back
@@ -291,7 +296,7 @@ func (r *Registry) PutBack(id, hash, replaces string) (Named, error) {
 		return Named{}, fmt.Errorf("the learner's confirmations of their kits cannot be read, and the kit stays as it is: %w", now.MarksFault)
 	}
 	read, err := readOwn(s.root, path.Join(previousFolder, name))
-	if err != nil {
+	if _, deleted := s.removed(id); err != nil || deleted {
 		return Named{}, ErrNoPrevious
 	}
 	back := Own{ID: id, Files: read.files, Hash: Hash(read.files)}
@@ -355,12 +360,9 @@ func (r *Registry) Recover() {
 	if s.root == nil {
 		return
 	}
-	entries, _ := fs.ReadDir(s.root.FS(), replacedFolder)
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
-	r.settle(s, names...)
+	names := append(namesIn(s.root, replacedFolder), namesIn(s.root, removedFolder)...)
+	slices.Sort(names)
+	r.settle(s, slices.Compact(names)...)
 }
 
 // replace puts the files of the version in the place of the kit in the folder name, which holds what
@@ -435,7 +437,7 @@ func (r *Registry) open(wait bool) (s shelf, release func(), ok bool) {
 	locks := []func(){r.confirming.Unlock}
 	release = func() {
 		if s.root != nil {
-			for _, folder := range []string{scrapFolder, replacedFolder, previousFolder} {
+			for _, folder := range []string{scrapFolder, replacedFolder, previousFolder, removedFolder} {
 				_ = s.root.Remove(folder) // If it is empty.
 			}
 			_ = s.root.Close()
@@ -479,11 +481,18 @@ func (r *Registry) hold(name string) (shelf, func()) {
 	return s, release
 }
 
-// settle empties the scrap and settles the kits in the folders of the names.
+// settle empties the scrap and settles the kits in the folders of the names. What is left of one being
+// deleted is erased, but for its sign: nothing of it is put back.
 func (r *Registry) settle(s shelf, names ...string) {
-	_ = s.root.RemoveAll(scrapFolder)
+	_ = disk.RemoveAll(s.root, scrapFolder)
 	m, _ := loadMarks(r.marksPath())
 	for _, name := range names {
+		if _, deleted := s.removed(idOf(name)); deleted {
+			if err := r.finish(s, name); err != nil {
+				r.logf("gradus: the deletion of the kit %s is not over: %s", name, err)
+			}
+			continue
+		}
 		if err := s.settle(name, m.Kits[ownPrefix+name]); err != nil {
 			r.logf("gradus: what a replacement of the kit %s left in %s is not settled: %s", name, r.folder, err)
 		}
@@ -548,7 +557,7 @@ func (s shelf) erase(at string) error {
 	if err := s.move(at, scrap); err != nil {
 		return err
 	}
-	_ = s.root.RemoveAll(scrap)
+	_ = disk.RemoveAll(s.root, scrap)
 	return nil
 }
 

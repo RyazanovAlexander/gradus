@@ -61,3 +61,47 @@ func TestCreate(t *testing.T) {
 		t.Error("a file was made in no folder")
 	}
 }
+
+// A folder is removed with what is in it, though its owner may write neither it nor a folder inside; a link
+// is removed itself.
+func TestRemoveAll(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	kept := filepath.Join(outside, "kept")
+	if err := os.WriteFile(kept, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deep := filepath.Join(dir, "folder", "locked", "deep")
+	if err := os.MkdirAll(deep, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(deep, "file"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "folder", "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{deep, filepath.Dir(deep), filepath.Join(dir, "folder")} {
+		if err := os.Chmod(at, 0o500); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	for range 2 {
+		if err := RemoveAll(root, "folder"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 0 {
+		t.Errorf("there is left %v, %v", left, err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Error("what the link leads to was removed")
+	}
+	if err := RemoveAll(root, "../x"); err == nil {
+		t.Error("a path outside the folder is removed")
+	}
+}

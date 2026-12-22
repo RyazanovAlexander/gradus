@@ -309,6 +309,17 @@ func TestACommandTakesTheKitAsItIs(t *testing.T) {
 	if err := run(count); !errors.Is(err, container.ErrAnotherVersion) || tries != container.VersionTries {
 		t.Errorf("a version replaced each time gave %v after %d tries", err, tries)
 	}
+
+	// A command the deletion of the kit cut short says that the kit is gone.
+	containers.before = func() error {
+		if _, err := o.registry.Remove("own-haskell"); err != nil {
+			t.Fatal(err)
+		}
+		return container.ErrAnotherVersion
+	}
+	if err := run(count); !errors.As(err, &noKit) || noKit.Kit.Standing != kits.Gone {
+		t.Errorf("of a kit deleted meanwhile: %v", err)
+	}
 }
 
 // commanding is a provider whose model runs the same command three times in one call, between acting
