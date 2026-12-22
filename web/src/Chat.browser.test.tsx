@@ -50,17 +50,17 @@ function stream() {
         on = listener;
         return stop;
     });
-    const give = (...events: StreamEvent[]) =>
-        act(() => {
-            for (const event of events) {
-                if (on === null) {
-                    throw new Error('the screen watches no stream');
-                }
-                on(event);
+    const say = (...events: StreamEvent[]) => {
+        for (const event of events) {
+            if (on === null) {
+                throw new Error('the screen watches no stream');
             }
-        });
+            on(event);
+        }
+    };
+    const give = (...events: StreamEvent[]) => act(() => say(...events));
     const entries = (...list: Entry[]) => give(...list.map((each): StreamEvent => ({ kind: 'entry', entry: each })));
-    return { watch, stop, give, entries };
+    return { watch, stop, say, give, entries };
 }
 
 /** The course created and answered, as the stream gives it to a page that comes after. */
@@ -641,6 +641,28 @@ describe('Chat in the browser', () => {
         await s.give({ kind: 'delta', call: 41, text: '\nи последняя' });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(window.scrollY).toBe(0);
+    });
+
+    it('follows the conversation still when the word of a scroll comes just as a turn is drawn', async () => {
+        const s = await opened();
+        const many: Entry[] = [answered[0]];
+        for (let seq = 2; seq <= 40; seq++) {
+            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
+        }
+        await s.entries(...many);
+        await s.give({ kind: 'call', call: 0 });
+        const bottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
+        await vi.waitFor(() => expect(window.scrollY > 0 && bottom()).toBe(true));
+        // Drawn as in the learner's browser, outside act, which would run every effect before the word comes.
+        const long = Array.from({ length: 12 }, (_, i) => `строка ${i}`).join('\n');
+        vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+        const drawn = new MutationObserver(() => window.dispatchEvent(new Event('scroll')));
+        drawn.observe(document.querySelector('main') as HTMLElement, { childList: true, subtree: true });
+        s.say({ kind: 'entry', entry: entry(41, 'message.sent', { text: `Сообщение 41\n${long}` }, 'learner') });
+        await vi.waitFor(() => expect(screen.getByText(/^Сообщение 41/)).toBeVisible());
+        await vi.waitFor(() => expect(bottom()).toBe(true));
+        drawn.disconnect();
+        window.scrollTo({ top: 0 });
     });
 
     it('keeps the field in sight at the bottom of the window, and brings the newest message into sight', async () => {

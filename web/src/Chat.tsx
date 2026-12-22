@@ -33,7 +33,17 @@
 //
 // The card of a draft of a kit (entry 45) is ChatKit.tsx's. While the tutor reads and writes a kit, for
 // minutes, the skeleton of its card stands under its words in place of the dots.
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
+import {
+    type FormEvent,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useReducer,
+    useRef,
+    useState,
+} from 'react';
 
 import './theme.css';
 import './chat.css';
@@ -525,7 +535,9 @@ export function ChatColumn({
             window.scrollTo({ top: document.documentElement.scrollHeight });
         }
     }, [side]);
-    useEffect(() => {
+    // Followed as it is drawn, not after: the browser says of a scroll a frame later, and between a turn drawn
+    // and its end brought into sight that word would find the learner short of the end, as if they had left it.
+    useLayoutEffect(() => {
         if (count > 0 || growing >= 0) {
             followEnd();
         }
