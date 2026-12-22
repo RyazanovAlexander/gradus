@@ -1030,6 +1030,17 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
 
+    // The snapshots taken at once are what a loaded machine makes of one: drawn piece by piece (launch),
+    // about one in four of this state came out otherwise, now and then none of 24.
+    await t.test('the same state is drawn the same, however many are drawn at once', async () => {
+        const { url } = await at(LESSON);
+        const chat = LESSON.states.find((state) => state.name === 'the chat');
+        const [first, ...others] = await Promise.all(
+            Array.from({ length: 40 }, () => shoot(browser, url, LESSON, chat)),
+        );
+        assert.equal(others.filter((other) => !other.equals(first)).length, 0);
+    });
+
     // A departure that gradus no longer takes would hide a difference: once gradus is drawn as the
     // mockup there, the departure goes. Each is left out in turn, in the state it is seen in.
     for (const screen of SCREENS) {

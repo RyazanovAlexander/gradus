@@ -1996,9 +1996,18 @@ export async function serveGradus(binary, { ide } = {}) {
     };
 }
 
-/** Chrome Headless Shell, the browser of the image, which playwright finds by PLAYWRIGHT_BROWSERS_PATH. */
+/**
+ * Chrome Headless Shell, the browser of the image, which playwright finds by PLAYWRIGHT_BROWSERS_PATH.
+ *
+ * It draws a part of a page that changed whole, not the changed pieces alone: with those drawn over
+ * what was there, the round corners in the panel beside the lesson's IDE came out a shade otherwise by
+ * the order in which the IDE's frame and the panel were drawn, and the comparison failed by chance.
+ * Of 150 snapshots of the lesson's chat taken 24 at a time on 2026-12-22, 40 differed so, by 58 or 86
+ * pixels, though the whole page was painted anew (repaint); a wait of half a second before the snapshot
+ * left 4 of 100, this none of 100.
+ */
 export function launch() {
-    return chromium.launch();
+    return chromium.launch({ args: ['--disable-partial-raster'] });
 }
 
 /**
