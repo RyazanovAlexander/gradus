@@ -9270,8 +9270,8 @@ second trigger (below, "Settled in the task of the failure given"), and the
 actions that give it and put the earlier version back, on the card, in the
 lesson and on the page of the kit (below, "Settled in the task of the actions
 on a failure"); and the deletion of a kit, by gradus's API (below, "Settled in
-the task of the deletion"). Not built yet: the menu and the dialog of the
-deletion.
+the task of the deletion"), with its menu and its dialog (below, "Settled in the
+task of the deletion on the screens").
 
 **Decision.**
 
@@ -10347,7 +10347,7 @@ orchestrator of the work.
   volume created anew takes no label.
 - **The API.** `GET /api/kits/{id}/deletion` gives what the dialog says: the courses whose
   goal confirmed last names the kit, those changed last first, whether Docker may hold
-  something of it — it is confirmed or was, or is being built —, whether it is being
+  something of it — it is confirmed or was, is being built, or its mark does not tell —, whether it is being
   built, and whether files never confirmed are kept.
   `DELETE /api/kits/{id}` answers once the deletion is over: 204, or 200 with what is left
   in Docker, and whether Docker was silent or refused; 404 for a kit that is not there and for one of the binary; 500 for one that
@@ -10357,6 +10357,43 @@ orchestrator of the work.
 - **What stays is the course's**: its journal, its lessons and its drafts, one of the kit
   deleted among them, which the learner may confirm again; and a draft of a goal that names
   the kit may still be confirmed: the course is told then, as any, that the kit is gone.
+
+**Settled in the task of the deletion on the screens**, on 2026-12-22, by the agent and
+the orchestrator of the work.
+
+- **A deletion has one look**, a course's and a kit's, `web/src/DeleteMenu.tsx`: the menu
+  «…» of one item, and the browser's own dialog. On a tile the button lies over the corner
+  of the picture, beside the link and not in it: the tile is a link whole, and a button in
+  one is neither to the keyboard nor to a reader of the screen. Every kit of the learner's
+  own has it, whatever its state, and no kit of the binary.
+- **Nothing is deleted before the learner is told what goes.** The dialog asks as it opens,
+  and until the answer its action is closed; where there is none it says so, and offers to
+  ask again: the second press of a double one, or Enter held, on the action that asks again
+  never reaches the one that deletes, which takes its place. Rejected: **the deletion offered
+  without that**, the courses left out: the learner would learn of them from a lesson whose
+  IDE is closed.
+- **What gradus does not know it does not deny.** While the folder of the kits cannot be read,
+  `GET /api/kits/{id}/deletion` fails, 500, and does not say that the kit is gone, which the page
+  takes for deleted; and `docker` is true where the confirmations cannot be read, or the
+  deletion of a kit of the same name is not over, as the deletion itself has it.
+- **While the deletion runs nothing closes the dialog**, for a course too: the browser
+  heeds a refusal to close on Escape once, and closes on the second, so the key is kept
+  from it. The answer may take a minute, and tells what is left in Docker.
+- **The kit gone already is deleted**, whoever asked: the page leaves it as after its own
+  deletion.
+- **The dialog is the page's, not the tile's.** The kit leaves the list at once, by its
+  first rename, and a list read then would take away the dialog that has yet to say what
+  is left in Docker.
+- **After it the pages say what is so.** «Наборы» drop the tile and read the list anew, the
+  focus on the tile in its place; the page of the kit leaves for the kits it was opened
+  from, the address of the kit not kept in the browser's history; a page of it in another
+  window says that there is no such kit once the learner is back; the lesson has the card of
+  a kit that is gone. The card of the kit in the chat says «Набора больше нет», with no
+  action and no link, by the list of the kits, which the chat reads again when the course's
+  stream says so: never of a list read before its confirmation, nor where gradus could not
+  read the folder, which holds none then.
+- **The return of the earlier version and the deletion do not go together** on the page of
+  the kit: while the first is on its way, or a confirmation, the item of the menu is muted.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

@@ -8,12 +8,13 @@
 // the rest of it. The server is the test's own.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { type IDEState, type Kit, type KitList, KitNotFound, type KitTile } from './api';
 import { Frame } from './Frame';
 import { texts } from './i18n';
 import { type EnvironmentAddress, KitPage, type ReadEnvironment, type ReadKit } from './Kit';
+import type { KitDeletionServer } from './KitDeletion';
 import { Kits, type ReadKits } from './Kits';
 import css from './kits.css?raw';
 import { inEnglish, noRussianWords } from './languages.setup';
@@ -78,10 +79,10 @@ const kit: Kit = {
     widen: [],
 };
 
-const renderKits = (readKits: ReadKits = async () => ({ kits: [tile] })) =>
+const renderKits = (readKits: ReadKits = async () => ({ kits: [tile] }), deletion?: KitDeletionServer) =>
     render(
         <Frame screen={{ kind: 'kits' }}>
-            <Kits readKits={readKits} />
+            <Kits readKits={readKits} {...(deletion && { deletion })} />
         </Frame>,
     );
 
@@ -470,6 +471,135 @@ describe('Kits in the browser', () => {
             expect(document.scrollingElement?.scrollTop).toBe(at);
             expect(link.querySelector('img')?.getAttribute('src')).toBe('/api/kits/own-haskell/picture?files=h2');
             expect(screen.getByText('Не читается')).toBeVisible();
+        });
+
+        describe('the menu that deletes one', () => {
+            const goes = { courses: [], docker: true, building: false, kept: false };
+            const serverOf = (over: Partial<KitDeletionServer> = {}) => ({
+                read: vi.fn<KitDeletionServer['read']>(async () => goes),
+                remove: vi.fn<KitDeletionServer['remove']>(async () => null),
+                ...over,
+            });
+            const menus = () => screen.getAllByRole('button', { name: /^Действия с набором/ });
+            /** Opens the menu numbered so, asks to delete the kit, and waits for what goes with it. */
+            const ask = async (n: number) => {
+                await userEvent.click(menus()[n] as HTMLElement);
+                await userEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+                await act(async () => {});
+                return screen.getByRole('dialog');
+            };
+            const confirm = async (dialog: HTMLElement) =>
+                act(async () => within(dialog).getByRole('button', { name: 'Удалить' }).click());
+
+            it('is beside the tile of each of them, and of no kit of gradus', async () => {
+                renderKits(async () => list, serverOf());
+                const links = await tiles();
+                expect(menus().map((each) => each.getAttribute('aria-label'))).toEqual(
+                    [ready, waits, unread].map(({ name }) => `Действия с набором «${name}»`),
+                );
+                for (const [n, at] of [0, 2, 3].entries()) {
+                    const link = links[at] as HTMLElement;
+                    expect(link.contains(menus()[n] as HTMLElement)).toBe(false);
+                    expect(link.parentElement).toBe(menus()[n]?.closest('li'));
+                }
+                expect(links[1]?.parentElement?.querySelector('button')).toBeNull();
+                // In the corner of the picture, a press on it is not one on the tile.
+                const art = links[0]?.querySelector('.kits-tile-art')?.getBoundingClientRect() as DOMRect;
+                const box = menus()[0]?.getBoundingClientRect() as DOMRect;
+                expect([box.top - art.top, art.right - box.right]).toEqual([8, 8]);
+            });
+
+            it('follows its tile by the keyboard, and Enter opens the tile or the menu, not both', async () => {
+                renderKits(async () => list, serverOf());
+                const link = (await tiles())[0] as HTMLElement;
+                const followed = vi.fn((event: Event) => event.preventDefault());
+                link.addEventListener('click', followed);
+                link.focus();
+                await userEvent.keyboard('{Enter}');
+                expect(followed).toHaveBeenCalledOnce();
+                await userEvent.keyboard('{Tab}');
+                expect(document.activeElement).toBe(menus()[0]);
+                await userEvent.keyboard('{Enter}');
+                const item = screen.getByRole('menuitem', { name: 'Удалить' });
+                expect(document.activeElement).toBe(item);
+                // Over the tiles near it, none of which cuts it.
+                const box = item.getBoundingClientRect();
+                expect(item.contains(document.elementFromPoint(box.left + 4, box.bottom - 4))).toBe(true);
+                await userEvent.keyboard('{Escape}');
+                expect(screen.queryByRole('menu')).toBeNull();
+                expect(document.activeElement).toBe(menus()[0]);
+                await userEvent.keyboard('{Tab}');
+                expect(document.activeElement).toBe((await tiles())[1]);
+                expect(followed).toHaveBeenCalledOnce();
+            });
+
+            it('keeps the kit the learner did not delete, the focus on its button, and asks what the kits are', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                const server = serverOf();
+                renderKits(readKits, server);
+                await tiles();
+                await ask(1);
+                expect(server.read).toHaveBeenCalledExactlyOnceWith('own-haskell');
+                await userEvent.keyboard('{Escape}');
+                await vi.waitFor(() => expect(document.activeElement).toBe(menus()[1]));
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(server.remove).not.toHaveBeenCalled();
+                await vi.waitFor(() => expect(readKits).toHaveBeenCalledTimes(2));
+                expect(await tiles()).toHaveLength(4);
+            });
+
+            it('drops the tile of the kit deleted at once, the focus going to the one in its place', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                const server = serverOf();
+                renderKits(readKits, server);
+                await tiles();
+                // The answer to what the kits are now is on its way still.
+                readKits.mockImplementation(() => new Promise(() => {}));
+                await confirm(await ask(0));
+                expect(server.remove).toHaveBeenCalledExactlyOnceWith('own-elixir');
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(await tiles()).toHaveLength(3);
+                expect(readKits).toHaveBeenCalledTimes(2);
+                expect(document.activeElement).toBe((await tiles())[0]);
+                // The last one: the focus goes to the last that is left. A kit not read is named by its folder.
+                const dialog = await ask(1);
+                expect(dialog.textContent).toContain(`Набор «${folder}» будет стёрт целиком: папка kits/${folder} со`);
+                await confirm(dialog);
+                expect(server.remove).toHaveBeenLastCalledWith(unread.id);
+                expect(document.activeElement).toBe((await tiles())[1]);
+            });
+
+            it('says what is left in Docker though the kit has left the page by then', async () => {
+                const readKits = vi.fn<ReadKits>(async () => list);
+                renderKits(
+                    readKits,
+                    serverOf({ remove: async () => ({ images: ['gradus-course:x'], silent: false }) }),
+                );
+                await tiles();
+                const dialog = await ask(0);
+                readKits.mockImplementation(async () => ({ kits: [tile, waits, unread] }));
+                await returns();
+                await vi.waitFor(async () => expect(await tiles()).toHaveLength(3));
+                await confirm(dialog);
+                expect(screen.getByRole('dialog', { name: 'Набор удалён' }).textContent).toContain('gradus-course:x');
+                await act(async () => within(dialog).getAllByRole('button', { name: 'Закрыть' })[1]?.click());
+                const [first] = await tiles();
+                await vi.waitFor(() => expect(document.activeElement).toBe(first));
+                expect(screen.queryByRole('dialog')).toBeNull();
+            });
+
+            it('shows all the kits once the last one the filter showed is deleted', async () => {
+                window.history.replaceState(null, '', '/kits?own');
+                const readKits = vi.fn<ReadKits>(async () => ({ kits: [ready, tile] }));
+                renderKits(readKits, serverOf());
+                expect(await tiles()).toHaveLength(1);
+                readKits.mockImplementation(async () => ({ kits: [tile] }));
+                await confirm(await ask(0));
+                expect((await choice(/^Все/)).getAttribute('aria-pressed')).toBe('true');
+                expect(screen.queryByRole('button', { name: /^Пользовательские/ })).toBeNull();
+                expect((await tiles()).map((each) => each.getAttribute('href'))).toEqual(['/kits/go']);
+                expect(document.activeElement).toBe((await tiles())[0]);
+            });
         });
 
         it('keeps the tiles when it could not ask anew, and takes the answers in their order', async () => {

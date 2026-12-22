@@ -57,7 +57,20 @@
     flex: 1 1 260px;
 }
 
+/* The name with its marks, and at the right edge the menu of the kit, no higher than the line of the name. */
+.kit-own-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.kit-own-row .course-menu {
+    margin: -2px 0;
+}
+
 .kit-own-title {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

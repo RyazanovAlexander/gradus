@@ -232,27 +232,33 @@ export function useRoute(id: string, readRoute: ReadRoute, conversation: Convers
  * The kits as gradus lists them, read once a draft of the goal names one (DECISIONS.md, entry 41), whose card
  * says its name — one of the learner's own not confirmed too (entry 45) —, or once a kit is confirmed by its
  * card, and anew with each one confirmed; then also when the learner comes back to the page, and by `again`:
- * the learner's folder may hold other files by then. None until they are read, and if they could not be,
+ * the learner's folder may hold other files by then; and when the course's IDE says that gradus may use its
+ * kit no more, or may again, as once the kit is deleted. None until they are read, and if they could not be,
  * which `unread` says of the last read, when the card of a goal names the kit by its id, or one of the
  * learner's own by its folder. The confirmations the journal holds ask once, not one by one.
  */
 function useKits(conversation: Conversation, readKits: ReadKits) {
-    const [kits, setKits] = useState<KitTile[]>([]);
+    const [list, setList] = useState<{ kits: KitTile[]; whole: boolean; of: number }>({
+        kits: [],
+        whole: false,
+        of: 0,
+    });
     const [unread, setUnread] = useState(false);
     const [asked, setAsked] = useState(0);
     const again = useCallback(() => setAsked((n) => n + 1), []);
     const named = conversation.drafts.some((seq) => goalOf(conversation, seq)?.kit !== undefined);
     const confirmed = conversation.live ? conversation.kitsConfirmed.length : 0;
-    // biome-ignore lint/correctness/useExhaustiveDependencies: asked asks anew
+    const why = conversation.ide?.why;
+    // biome-ignore lint/correctness/useExhaustiveDependencies: asked asks anew, and so does what is said of the course's kit
     useEffect(() => {
         if (!named && confirmed === 0) {
             return;
         }
         let current = true;
         readKits().then(
-            ({ kits }) => {
+            ({ kits, fault }) => {
                 if (current) {
-                    setKits(kits);
+                    setList({ kits, whole: fault === undefined, of: confirmed });
                     setUnread(false);
                 }
             },
@@ -261,13 +267,17 @@ function useKits(conversation: Conversation, readKits: ReadKits) {
         return () => {
             current = false;
         };
-    }, [named, confirmed, asked, readKits]);
+    }, [named, confirmed, asked, why, readKits]);
     useReturns(() => {
         if (confirmed > 0) {
             again();
         }
     });
-    return { kits, unread, again };
+    // A list read before the last confirmation may not hold its kit yet, and one of a folder gradus could not
+    // read holds none.
+    const absent = (id: string) =>
+        list.whole && list.of === confirmed && confirmed > 0 && !list.kits.some((kit) => kit.id === id);
+    return { kits: list.kits, unread, again, absent };
 }
 
 export function Chat({
@@ -443,7 +453,7 @@ export function ChatColumn({
     children?: ReactNode;
 }) {
     const t = useText();
-    const { kits, unread: kitsUnread, again: readKitsAgain } = useKits(conversation, readKits);
+    const { kits, unread: kitsUnread, again: readKitsAgain, absent } = useKits(conversation, readKits);
     // The beginnings the cards open the field with: alone, those of a change have nothing to send.
     const amends = [t.chat.amend, t.chat.amendKit];
     const [message, setMessage] = useState('');
@@ -666,6 +676,7 @@ export function ChatColumn({
                 builds={builds}
                 latest={seq === latestKit}
                 unread={seq === latestKit && !builds && kitsUnread}
+                absent={absent(card.id)}
                 ide={conversation.ide?.kit === card.id ? ideWord(conversation.ide) : ''}
                 telling={telling}
                 closed={closed}

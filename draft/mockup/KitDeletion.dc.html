@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Удаление своего набора</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.w-bone{position:relative;overflow:hidden}
+@media (prefers-reduced-motion: no-preference){
+.w-bone::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.08) 50%,transparent 80%);transform:translateX(-100%);animation:w-shine 1.6s ease-in-out infinite}
+.w-ring{animation:w-turn .9s linear infinite}
+}
+@keyframes w-shine{to{transform:translateX(100%)}
+}
+@keyframes w-turn{to{transform:rotate(360deg)}
+}
+</style>
+</helmet>
+<main style="width: 1176px; box-sizing: border-box; padding: 40px 48px 56px; background: #0F1114; color: #ECEEF1; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 600">Удаление своего набора</h1>
+<div style="color: #A3ABB6">Диалог, который открывает «Удалить» в меню набора — на его плитке и на его странице, — во всех видах. Ширина 520 точек.</div>
+</div>
+<div style="display: grid; grid-template-columns: 520px 520px; gap: 40px; align-items: start">
+<section aria-label="Курсов на наборе нет" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Курсов на наборе нет</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">образ собран или собирался</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="plain" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами, а в Docker — образ и кэш. Вернуть его нельзя.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Удалить</button></div>
+</div>
+</section>
+<section aria-label="Набор не подтверждали" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Набор не подтверждали</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">в Docker его нет</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="folder" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами. Вернуть его нельзя.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Удалить</button></div>
+</div>
+</section>
+<section aria-label="Три курса" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Три курса</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">все названы</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="three" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами, а в Docker — образ и кэш. Вернуть его нельзя.</p>
+<p style="margin: 0; color: #A3ABB6">На нём идут курсы:</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px"><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Haskell с нуля</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Монады на практике: Reader, State и трансформеры — от простых функций до своего стека</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Парсеры-комбинаторы</li></ul>
+<p style="margin: 0; color: #A3ABB6">Сами курсы останутся: разговоры, маршруты и код уроков целы. Но IDE в них закроется, а тьютор не сможет запускать команды, пока вы не согласуете с ним в чате цель с другим набором.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Удалить</button></div>
+</div>
+</section>
+<section aria-label="Много курсов" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Много курсов</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">образ собирается, и есть файлы, которых ученик не подтверждал</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="many" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами, а в Docker — образ и кэш. Вернуть его нельзя.</p>
+<p style="margin: 0; color: #A3ABB6">Вместе с ним уйдут файлы, которые gradus сохранил в <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/.kept/haskell</code>: вы их не подтверждали.</p>
+<p style="margin: 0; color: #A3ABB6">Сейчас собирается его образ, сборка будет прервана.</p>
+<p style="margin: 0; color: #A3ABB6">На нём идут курсы:</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px"><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Haskell с нуля</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Монады на практике: Reader, State и трансформеры — от простых функций до своего стека</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Парсеры-комбинаторы</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Типы и классы типов</li><li style="overflow: hidden; padding: 6px 12px; border-radius: 10px; background: #23272E; text-overflow: ellipsis; white-space: nowrap">Свойства вместо примеров: QuickCheck</li><li style="padding: 6px 12px; color: #A3ABB6">и ещё 7 курсов</li></ul>
+<p style="margin: 0; color: #A3ABB6">Сами курсы останутся: разговоры, маршруты и код уроков целы. Но IDE в них закроется, а тьютор не сможет запускать команды, пока вы не согласуете с ним в чате цель с другим набором.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Удалить</button></div>
+</div>
+</section>
+<section aria-label="gradus узнаёт, что уйдёт с набором" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">gradus узнаёт, что уйдёт с набором</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">доли секунды, пока диалог открывается</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="reading" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span class="w-bone" aria-hidden="true" style="display: block; width: 100%; height: 12px; border-radius: 8px; background: #23272E"></span>
+<span class="w-bone" aria-hidden="true" style="display: block; width: 70%; height: 12px; border-radius: 8px; background: #23272E"></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" disabled style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer; opacity: 0.6">Удалить</button></div>
+</div>
+</section>
+<section aria-label="Узнать не удалось" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Узнать не удалось</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">удалить пока нельзя</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="unread" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<p role="alert" style="margin: 0; color: #FF9B8F">Не удалось узнать, что уйдёт вместе с набором. Попробуйте ещё раз.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Попробовать ещё раз</button></div>
+</div>
+</section>
+<section aria-label="Удаляется" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Удаляется</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">до минуты; закрыть диалог нельзя</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="deleting" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" disabled style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer; opacity: 0.6"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами, а в Docker — образ и кэш. Вернуть его нельзя.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" disabled style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer; opacity: 0.6">Отмена</button><button type="button" disabled style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer; opacity: 0.6"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden">Удалить</span><svg aria-hidden="true" class="w-ring" width="16" height="16" viewBox="0 0 16 16" style="grid-area: 1 / 1; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round"><circle cx="8" cy="8" r="6" style="opacity: 0.3"></circle><path d="M8 2 A6 6 0 0 1 14 8"></path></svg></button></div>
+</div>
+</section>
+<section aria-label="Не удалось удалить" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Не удалось удалить</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">можно нажать снова</div></div>
+<div role="dialog" aria-label="Удалить набор?" data-state="failed" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Удалить набор?</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Набор «Haskell» будет стёрт целиком: папка <code style="font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 18px; color: #ECEEF1; overflow-wrap: anywhere">kits/haskell</code> со всеми файлами, а в Docker — образ и кэш. Вернуть его нельзя.</p>
+</div>
+<p role="alert" style="margin: 0; color: #FF9B8F">Не удалось удалить набор. Попробуйте ещё раз.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Отмена</button><button type="button" style="display: inline-grid; place-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #FF9B8F; color: #0F1114; font: inherit; font-weight: 600; cursor: pointer">Удалить</button></div>
+</div>
+</section>
+<section aria-label="Docker не ответил" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Docker не ответил</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">набор удалён, имя образа кончается на *</div></div>
+<div role="dialog" aria-label="Набор удалён" data-state="silent" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Набор удалён</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Папка набора стёрта. Но Docker не ответил, поэтому в нём могли остаться образ и кэш набора:</p>
+<pre style="margin: 0; padding: 12px 14px; border-radius: 10px; background: #0F1114; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere">gradus-course:1000-1000-own-haskell-3f9c1a7b-*
+gradus-cache-1000-own-haskell-3f9c1a7b</pre>
+<p style="margin: 0; color: #A3ABB6">gradus уберёт их сам при следующем запуске, если Docker ответит.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Закрыть</button><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Попробовать ещё раз</button></div>
+</div>
+</section>
+<section aria-label="Docker отказал" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Docker отказал</h2><div style="font-size: 13px; line-height: 18px; color: #A3ABB6">имена точные</div></div>
+<div role="dialog" aria-label="Набор удалён" data-state="refused" style="width: 520px; box-sizing: border-box; overflow: auto; padding: 28px; border-radius: 20px; background: #1C2026; border: 1px solid #2F353E; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Набор удалён</h3><button type="button" aria-label="Закрыть" style="width: 44px; height: 44px; margin: -6px -10px -6px 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 22px; background: transparent; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><path d="M5 5 L15 15 M15 5 L5 15"></path></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; color: #A3ABB6">Папка набора стёрта. Но Docker убрал не всё, в нём осталось:</p>
+<pre style="margin: 0; padding: 12px 14px; border-radius: 10px; background: #0F1114; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere">gradus-course:1000-1000-own-haskell-3f9c1a7b-0a1b2c3d4e5f</pre>
+<p style="margin: 0; color: #A3ABB6">gradus попробует ещё раз при следующем запуске.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Закрыть</button><button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #4A525E; border-radius: 12px; background: transparent; color: #ECEEF1; font: inherit; font-weight: 500; cursor: pointer">Попробовать ещё раз</button></div>
+</div>
+</section>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1176,"height":2420}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

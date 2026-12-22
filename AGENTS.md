@@ -200,7 +200,8 @@ the lesson is a link that shows the file in the IDE;
 each card with a menu «…» whose one item deletes the course after a
 dialog, as the same menu does on the course's page and in its chat; and
 «Наборы», the tiles of the kits built into the binary and of the learner's own,
-these with their mark and with what they wait for, or that their example did not pass, filtered by their
+these with their mark and with what they wait for, or that their example did not pass, and with a menu «…»
+that deletes them, filtered by their
 categories and by whose they are, the filter in the page's address, with the
 action that opens the start screen on the beginning of a request for a new
 kit, and the page of a
@@ -212,7 +213,9 @@ run as a synopsis, and the page of a kit of the learner's own, a folder of
 `kits/` in the folder of courses, which says why gradus cannot read it, or
 shows what the learner confirms, each file opened in its place and every word
 of the kit as text alone, then builds its image on their action, follows the
-build and the run of the example, says how it ended and puts the earlier version back; and «Настройки», at the bottom of the rail, with the card of
+build and the run of the example, says how it ended and puts the earlier version back,
+with the same menu, whose dialog says what goes with the kit and which courses are on it, and, once it
+is deleted, what of it may be in Docker still; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
 and the cards of the language and of the theme of the interface, dark or
 light, whose colours are `web/src/theme.css`'s.
@@ -226,7 +229,7 @@ check by hand of entry 27 (`just proxy`);
 chat, of the course's page, of the lesson with its IDE, in each state of
 the IDE and on a kit of the learner's own that waits or failed, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
-built and not, of that of a kit of the learner's own, one whose build failed too, of the card of a kit in the chat of a
+built and not, of that of a kit of the learner's own, one whose build failed too, of the dialog that deletes one, of the card of a kit in the chat of a
 course and of a lesson, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,

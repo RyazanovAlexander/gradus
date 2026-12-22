@@ -3,7 +3,8 @@
 // the card is now —, a card that waits has the parts of the page of a kit (KitCard.tsx), with the action that
 // confirms it and builds it, and the one that asks for a change; one confirmed, the build of its image and
 // the check of its example while the kit in the learner's folder is that very one, with the learner's actions
-// on a failure of either (KitFailure.tsx); one replaced or out of date, why it confirms nothing.
+// on a failure of either (KitFailure.tsx), or that the kit is gone, deleted since; one replaced or out of date,
+// why it confirms nothing.
 //
 // The journal holds the card with no contents of the files: the card that waits asks for them, again each
 // time a call of the model ends, which may have changed the draft, and when the learner comes back to the
@@ -71,7 +72,7 @@ const KEPT_DIGITS = 12;
  * its end, and with it what the card is; `settled` grows each time a call of the model ends. `builds` says
  * that the build of the image is this card's to show: the last one confirmed, whose files are the kit's in
  * the learner's folder; `latest`, that it is the last one confirmed, whatever the folder holds; `unread`, that
- * this could not be learnt. `ide` is a word for the state of the same kit in the course's IDE, empty for
+ * this could not be learnt; `absent`, that the learner's folder holds no such kit any more. `ide` is a word for the state of the same kit in the course's IDE, empty for
  * none: another one says that a build began, or ended, beside the card. `telling` is the tutor a failure of the
  * kit is given to, null where there is none. `gone` asks for it anew, as when gradus
  * says that the kit is another by now.
@@ -88,6 +89,7 @@ export function ChatKit({
     builds,
     latest,
     unread: kitsUnread,
+    absent,
     ide,
     telling,
     closed,
@@ -106,6 +108,7 @@ export function ChatKit({
     builds: boolean;
     latest: boolean;
     unread: boolean;
+    absent: boolean;
     ide: string;
     telling: Telling | null;
     closed: boolean;
@@ -193,15 +196,17 @@ export function ChatKit({
     };
 
     // The server's word comes before the stream's: a later card, or a confirmation, on its way.
-    const state = waits ? stateOf(refused) : mark;
+    const state = waits ? stateOf(refused) : mark === 'confirmed' && absent ? 'gone' : mark;
     const view = image === null ? null : viewOf(image);
     const head = (
-        <div className={state === 'replaced' ? 'kit-chat-head kit-chat-old' : 'kit-chat-head'}>
+        <div className={state === 'replaced' || state === 'gone' ? 'kit-chat-head kit-chat-old' : 'kit-chat-head'}>
             <KitPicture picture={card.picture} />
             <div className="kit-chat-names">
                 <div className="kit-chat-top">
                     <span className="chat-goal-label">{t.chatKit.kit}</span>
-                    <span className={`chat-goal-mark kit-chat-${state}`}>{t.chatKit.marks[state]}</span>
+                    {state !== 'gone' && (
+                        <span className={`chat-goal-mark kit-chat-${state}`}>{t.chatKit.marks[state]}</span>
+                    )}
                 </div>
                 <h2 id={heading} ref={lead} tabIndex={-1} className="chat-card-title">
                     {card.name}
@@ -260,11 +265,16 @@ export function ChatKit({
                             </button>
                         </>
                     )}
-                    {state === 'confirmed' && (
+                    {(state === 'confirmed' || state === 'gone') && (
                         <div className="kit-chat-build">
                             <div className={back ? 'kit-chat-line kit-chat-back' : 'kit-chat-line'}>
-                                <Standing view={view} built={image?.state === 'built'} passed={passedOf(image, card)} />
-                                {(image === null || image.state === 'built') && (
+                                <Standing
+                                    view={view}
+                                    built={image?.state === 'built'}
+                                    passed={passedOf(image, card)}
+                                    gone={state === 'gone'}
+                                />
+                                {state === 'confirmed' && (image === null || image.state === 'built') && (
                                     <a
                                         className="kit-chat-link"
                                         href={kitPath(card.id)}
@@ -276,7 +286,7 @@ export function ChatKit({
                                     </a>
                                 )}
                             </div>
-                            {kitsUnread && (
+                            {state === 'confirmed' && kitsUnread && (
                                 <>
                                     <p role="alert" className="ide-failure">
                                         {t.chatKit.stateFailed}
@@ -301,18 +311,22 @@ export function ChatKit({
                                     folded
                                 />
                             )}
-                            <KitCheck
-                                card={card}
-                                image={image}
-                                run={server.runExample}
-                                telling={telling}
-                                onState={acted}
-                                onRefused={refresh}
-                            />
-                            {/* There while it says nothing too: a reader of the screen hears what comes into it. */}
-                            <div role="status" className="kit-check">
-                                {back && <p>{t.kitFailure.returned}</p>}
-                            </div>
+                            {state === 'confirmed' && (
+                                <>
+                                    <KitCheck
+                                        card={card}
+                                        image={image}
+                                        run={server.runExample}
+                                        telling={telling}
+                                        onState={acted}
+                                        onRefused={refresh}
+                                    />
+                                    {/* There while it says nothing too: a reader of the screen hears what comes into it. */}
+                                    <div role="status" className="kit-check">
+                                        {back && <p>{t.kitFailure.returned}</p>}
+                                    </div>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
@@ -354,28 +368,31 @@ function Replaces({ id, replaces }: { id: string; replaces: NonNullable<OwnKitCa
 }
 
 /**
- * The state of the image in a word, a status that a reader of the screen hears as it changes; and, of one
- * built, that the example of the kit passed.
+ * The state of the image in a word, a status that a reader of the screen hears as it changes; of one built,
+ * that the example of the kit passed; or that the kit is gone.
  */
 function Standing({
     view,
     built,
     passed,
+    gone,
 }: {
     view: ReturnType<typeof viewOf> | null;
     built: boolean;
     passed: ReturnType<typeof passedOf>;
+    gone: boolean;
 }) {
     const t = useText();
     const ready = { passed: t.kitCheck.builtPassed, starts: t.kitCheck.builtStarts };
-    const words =
-        view === 'building'
-            ? t.ownKit.building
-            : view === 'failed'
-              ? t.ownKit.buildFailed
-              : view === 'not-built'
-                ? t.kit.notBuilt
-                : null;
+    const words = gone
+        ? t.chatKit.gone
+        : view === 'building'
+          ? t.ownKit.building
+          : view === 'failed'
+            ? t.ownKit.buildFailed
+            : view === 'not-built'
+              ? t.kit.notBuilt
+              : null;
     return (
         <div role="status">
             {built && (

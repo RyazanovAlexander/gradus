@@ -480,12 +480,54 @@ describe('ChatKit of a card confirmed', () => {
     it.each([
         ['another version', tiles('b'.repeat(64))],
         ['files that wait for the learner', tiles(card.hash, 'unconfirmed')],
-        ['no such kit', { ...tiles(), kits: [] }],
+        ['nothing gradus can read', { ...tiles(), kits: [], fault: 'permission denied' }],
     ])('leaves the link alone where the learner’s folder holds %s', async (_, list) => {
         const { server } = await opened(confirmed, { readKits: async () => list });
         expect(theCard().getByText('подтверждён')).toBeVisible();
         expect(theCard().getByRole('link', { name: 'Открыть набор' })).toBeVisible();
         expect(server.watch).not.toHaveBeenCalled();
+    });
+
+    it('says that the kit is gone once the learner deleted it, and offers nothing of it', async () => {
+        const readKits = vi.fn(async () => tiles());
+        const { streams, entries } = await opened(confirmed, { readKits });
+        await vi.waitFor(() => expect(streams.at(-1)?.open).toBe(true));
+        const link = theCard().getByRole('link', { name: 'Открыть набор' });
+        expect(link).toBeVisible();
+        readKits.mockImplementation(async () => ({ ...tiles(), kits: [] }));
+        await returns();
+        expect(standing()).toBe('Набора больше нет');
+        expect(streams.at(-1)?.open).toBe(false);
+        expect(screen.queryByText('подтверждён')).toBeNull();
+        expect(theCard().queryAllByRole('link')).toEqual([]);
+        expect(theCard().queryAllByRole('button')).toEqual([]);
+        // The kit written again and confirmed: its card is not gone while the list is that of before.
+        let answer: (list: KitList) => void = () => {};
+        readKits.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        const later = { ...card, hash: 'b'.repeat(64) };
+        await entries(
+            entry(11, 'message.sent', { text: 'Ещё' }, 'learner'),
+            entry(12, 'call.started', { cause: 11, provider: 'openai' }),
+            ...shows(13, 12, later),
+            entry(15, 'call.ended', { call: 12, model: 'm', outcome: 'answered' }),
+            entry(16, 'kit.confirmed', { tool: 13, kit: card.id, hash: later.hash }, 'learner'),
+        );
+        expect(theCard().getByText('подтверждён')).toBeVisible();
+        expect(screen.queryByText('Набора больше нет')).toBeNull();
+        await act(async () => answer(tiles(later.hash)));
+        expect(theCard().getByRole('link', { name: 'Открыть набор' })).toBeVisible();
+    });
+
+    it('learns that the kit is gone when the IDE of the course says so, in English too', async () => {
+        inEnglish();
+        const readKits = vi.fn(async () => tiles());
+        const { give } = await opened(confirmed, { readKits });
+        const asked = readKits.mock.calls.length;
+        readKits.mockImplementation(async () => ({ ...tiles(), kits: [] }));
+        await give({ kind: 'ide', ide: { state: 'stopped', kit: card.id, why: 'gone' } });
+        await vi.waitFor(() => expect(standing()).toBe('The kit is gone'));
+        expect(readKits).toHaveBeenCalledTimes(asked + 1);
+        noRussianWords(cards().at(-1) as HTMLElement);
     });
 
     it('shows the build on the card confirmed last alone, and stays confirmed under a later one', async () => {

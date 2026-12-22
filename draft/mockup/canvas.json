@@ -4,7 +4,7 @@
   "boards": {
     "ChatKit.dc.html": {
       "expand": "fill",
-      "h": 14245,
+      "h": 14495,
       "is_interactive": true,
       "title": "Карточка набора в чате",
       "w": 1296,
@@ -82,6 +82,15 @@
       "w": 1440,
       "x": -1520,
       "y": 2040
+    },
+    "KitDeletion.dc.html": {
+      "expand": "fill",
+      "h": 2420,
+      "is_interactive": true,
+      "title": "Удаление своего набора",
+      "w": 1176,
+      "x": -4336,
+      "y": 1020
     },
     "KitOwn.dc.html": {
       "expand": "fill",
@@ -305,6 +314,7 @@
     "Kit.dc.html",
     "KitOwn.dc.html",
     "KitOwnFailed.dc.html",
+    "KitDeletion.dc.html",
     "Settings.dc.html",
     "Courses.dc.html",
     "CourseList.dc.html",

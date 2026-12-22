@@ -13,7 +13,8 @@ import (
 // kitDeletion is what the learner is told before they delete a kit of their own, as GET
 // /api/kits/{id}/deletion gives it (DECISIONS.md, entry 45): the courses whose goal confirmed last names
 // the kit, those changed last first, which stay and lose its container; whether Docker may hold something
-// of it, as it does once the learner has confirmed it; whether its image is being built now; and whether
+// of it, as it does once the learner has confirmed it, or where nobody knows whether they have, or an
+// earlier deletion of a kit of the id is not over; whether its image is being built now; and whether
 // gradus keeps files of it the learner had never confirmed, which go with it:
 //
 //	{"courses": [{"id": "2026-12-22-100000-abcd", "name": "Haskell"}], "docker": true, "building": false,
@@ -42,11 +43,18 @@ func routeKitDeletion(mux *http.ServeMux, tu *tutor.Tutor, env Environment) {
 }
 
 // showKitDeletion answers with the kitDeletion of a kit of the learner's folder, whatever its state; any
-// other, one of the binary among them, is 404. It changes nothing.
+// other, one of the binary among them, is 404; and while the folder cannot be read, when no kit of it is
+// known to be there or not, 500. It changes nothing.
 func showKitDeletion(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, env Environment) {
 	id := r.PathValue("id")
-	own, found := tu.Registry().Now().OwnKit(id)
-	if !found {
+	now := tu.Registry().Now()
+	own, found := now.OwnKit(id)
+	switch {
+	case found:
+	case now.Fault != nil && now.Named(id).Standing == kits.Unreadable:
+		fail(w, unreadFolder(now.Fault))
+		return
+	default:
 		writeError(w, http.StatusNotFound, kits.ErrNoOwn.Error())
 		return
 	}
@@ -55,7 +63,8 @@ func showKitDeletion(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, en
 		fail(w, err)
 		return
 	}
-	shown := kitDeletion{Courses: []kitCourse{}, Docker: own.EverConfirmed() || env.Building(id), Building: env.Building(id), Kept: tu.Registry().Kept(own)}
+	shown := kitDeletion{Courses: []kitCourse{}, Building: env.Building(id), Kept: tu.Registry().Kept(own)}
+	shown.Docker = own.EverConfirmed() || shown.Building || now.MarksFault != nil || tu.Registry().Removing(id)
 	for _, each := range all {
 		// One whose journal cannot be read, or deleted meanwhile, has no goal anybody knows.
 		if kit, err := tu.KitID(each.ID); err == nil && kit == id {

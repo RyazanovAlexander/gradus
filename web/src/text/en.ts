@@ -193,6 +193,7 @@ export const en = {
         again: 'Ask to show it again',
         built: 'The image is built',
         stateFailed: 'Could not learn whether the image is built.',
+        gone: 'The kit is gone',
     },
     // The example of a kit of the learner's own (DECISIONS.md, entry 45), on the card of the chat and on the
     // kit's page: a kit of no command has its container started in its place. The words of an image built
@@ -222,6 +223,37 @@ export const en = {
         containerUnchecked: 'The kit’s container has not been checked yet.',
         check: 'Check',
         unknown: 'The kit could not be checked.',
+    },
+    // The menu and the dialog that delete a kit of the learner's own (DECISIONS.md, entry 45): {} is where a
+    // folder is named.
+    kitDeletion: {
+        actions: (name: string) => `Actions with the kit “${name}”`,
+        title: 'Delete the kit?',
+        line: (name: string) =>
+            `The kit “${name}” will be erased whole: the folder {} with all its files and, in Docker, its image and cache. It cannot be brought back.`,
+        // Of a kit Docker holds nothing of.
+        lineOfFolder: (name: string) =>
+            `The kit “${name}” will be erased whole: the folder {} with all its files. It cannot be brought back.`,
+        kept: 'The files gradus kept in {} go with it: you never confirmed them.',
+        building: 'Its image is being built now: the build will be interrupted.',
+        courses: 'Courses on this kit:',
+        more: (n: number) => `and ${n} more ${n === 1 ? 'course' : 'courses'}`,
+        coursesStay:
+            'The courses themselves stay: their conversations, routes and code of the lessons are safe. But their IDE will close, and the tutor cannot run commands until you agree with it in the chat on a goal with another kit.',
+        cancel: 'Cancel',
+        deleting: 'Deleting…',
+        failed: 'Could not delete the kit. Try again.',
+        // What goes with the kit could not be read: nothing is deleted yet.
+        unread: 'Could not find out what goes with the kit. Try again.',
+        // The kit deleted, and Docker silent, or refusing.
+        deleted: 'The kit is deleted',
+        silent: 'The kit’s folder is erased. But Docker did not answer, so the kit’s image and cache may still be in it:',
+        refused: 'The kit’s folder is erased. But Docker did not remove everything, and this is still in it:',
+        silentNext: 'gradus will remove them itself at its next start, if Docker answers.',
+        refusedNext: 'gradus will try again at its next start.',
+        close: 'Close',
+        again: 'Try again',
+        leftFailed: 'Could not remove the rest. Try again.',
     },
     // What the learner does about a failure of a kit of their own: gives it to the tutor, or puts the
     // earlier version of the kit back (DECISIONS.md, entry 45).

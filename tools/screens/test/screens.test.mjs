@@ -29,6 +29,7 @@ import {
     KIT,
     KIT_CARD,
     KIT_CONFIRMED,
+    KIT_DELETION,
     KIT_FAILED,
     KIT_FALLEN,
     KIT_LIVES,
@@ -575,8 +576,9 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
         if (parts.length === 0) {
             assert.deepEqual(size, screen.viewport, screen.name);
         } else {
-            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it.
-            assert.equal(size.width, screen === KIT_NARROW ? 388 : 772, screen.name);
+            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it, and
+            // a dialog as wide as it is over a page.
+            assert.equal(size.width, screen === KIT_NARROW ? 388 : screen === KIT_DELETION ? 520 : 772, screen.name);
             assert.ok(size.height < screen.viewport.height, screen.name);
         }
     }
@@ -1157,6 +1159,9 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
         assert.ok(await differs(KIT_OWN, KIT_OWN.states[0], { look: '.kit-own-names { padding-left: 1px; }' }));
+        assert.ok(
+            await differs(KIT_DELETION, KIT_DELETION.states[0], { look: '.course-dialog-text { padding-left: 1px; }' }),
+        );
         assert.ok(await differs(KIT_CARD, KIT_CARD.states[0], { look: '.kit-chat-head { column-gap: 17px; }' }));
         assert.ok(await differs(KIT_CONFIRMED, KIT_CONFIRMED.states[0], { look: '.kit-chat-built { gap: 9px; }' }));
         assert.ok(await differs(KIT_NARROW, KIT_NARROW.states[0], { look: '.kit-chat-purpose { padding: 1px; }' }));

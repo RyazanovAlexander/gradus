@@ -161,9 +161,16 @@
     gap: 24px;
 }
 
-/* A tile fills its cell. */
+/* A tile fills its cell. The menu of a kit of the learner's own lies over the corner of the picture, not in the link. */
 .kits-grid > li {
+    position: relative;
     display: grid;
+}
+
+.kits-grid .course-menu {
+    position: absolute;
+    top: 9px;
+    right: 9px;
 }
 
 .kits-tile {

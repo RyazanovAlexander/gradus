@@ -346,7 +346,8 @@ mockup-test:
 # LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
 # LessonKitWaits and LessonKitLives, and that failed, LessonKitFailed and LessonKitFallen,
 # FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, Kits.dc.html, KitsOwn.dc.html,
-# Kit.dc.html, KitOwn.dc.html and KitOwnFailed.dc.html, the card of a kit
+# Kit.dc.html, KitOwn.dc.html and KitOwnFailed.dc.html, the dialog that deletes a kit with the sheet of
+# its states, KitDeletion.dc.html, the card of a kit
 # in the chat with the sheet of its states, ChatKit.dc.html, and Settings.dc.html, which tools/mockup/ serves: each drawn at the size of its mockup in the Chrome Headless Shell of the image, with no network, in
 # each state of tools/screens/screens.mjs. gradus calls the tutor of tools/screens/tutor.mjs, which
 # answers in the mockup's words, runs a docker program of the comparison's own, which answers as a

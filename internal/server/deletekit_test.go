@@ -3,9 +3,11 @@ package server
 import (
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,5 +126,48 @@ func TestTheFilesKeptAreShownBeforeTheDeletion(t *testing.T) {
 	kittest.PutOwn(t, filepath.Join(filepath.Dir(o.folder), ".kept", "haskell"), "0123456789ab")
 	if got := o.deletion(); !got.Kept {
 		t.Errorf("there is shown %+v", got)
+	}
+}
+
+// While the folder of the kits cannot be read nobody knows whether the kit is there: it is not said to be
+// gone. One of the binary is still none of the learner's.
+func TestAKitIsNotGoneWhileItsFolderCannotBeRead(t *testing.T) {
+	o := withOwnKit(t)
+	folder := filepath.Dir(o.folder)
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var refused map[string]string
+	answer(t, getFrom(t, o.handler, http.MethodGet, testHost, deletionPath), http.StatusInternalServerError, &refused)
+	if refused["error"] == "" || strings.Contains(refused["error"], folder) {
+		t.Errorf("the refusal says %q", refused["error"])
+	}
+	answer(t, getFrom(t, o.handler, http.MethodGet, testHost, "/api/kits/"+kittest.ID+"/deletion"), http.StatusNotFound, &refused)
+}
+
+// Docker may hold something of a kit where its mark does not say that it does not: the confirmations
+// cannot be read, or the deletion of one of the same name is not over.
+func TestDockerIsToldOfWhereTheMarkSaysNothing(t *testing.T) {
+	for name, given := range map[string]func(*ownKit) error{
+		"confirmations not read": func(o *ownKit) error { return os.WriteFile(o.marks, []byte("{"), 0o600) },
+		"a deletion not over": func(o *ownKit) error {
+			return os.MkdirAll(filepath.Join(filepath.Dir(o.folder), ".removed", "haskell"), 0o700)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := withOwnKit(t)
+			if got := o.deletion(); got.Docker {
+				t.Fatalf("of a kit never confirmed there is shown %+v", got)
+			}
+			if err := given(o); err != nil {
+				t.Fatal(err)
+			}
+			if got := o.deletion(); !got.Docker {
+				t.Errorf("there is shown %+v", got)
+			}
+		})
 	}
 }

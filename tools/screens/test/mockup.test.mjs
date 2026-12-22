@@ -7,7 +7,8 @@
 // opened by the same tutor, and with each state of its IDE against the board that draws it, the
 // finish against the boards of the finish, and the kits, with none of the learner's own and with
 // some, and the page of a kit, its image built and not, and of a kit of the learner's own, against
-// draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html, and the card of a kit in
+// draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html, the dialog that deletes such a
+// kit, alone, against draft/mockup/KitDeletion.dc.html, and the card of a kit in
 // the chat of a course and of a lesson, alone, against its states on draft/mockup/ChatKit.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
 // recipe builds.
 //

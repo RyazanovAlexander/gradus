@@ -15,12 +15,14 @@ import {
     confirmKit,
     createCourse,
     deleteCourse,
+    deleteKit,
     getConfirmation,
     getCourse,
     getDraftFiles,
     getEnvironment,
     getIDE,
     getKit,
+    getKitDeletion,
     getPaths,
     getRoute,
     getSettings,
@@ -924,6 +926,60 @@ describe('getConfirmation and confirmKit', () => {
             why: '',
             message: 'the server answered 500',
         });
+    });
+});
+
+describe('getKitDeletion and deleteKit', () => {
+    const id = 'own-a\\b/../c d';
+    const path = '/api/kits/own-a%5Cb%2F..%2Fc%20d';
+    const goes = { courses: [{ id: 'c', name: 'Go' }], docker: true, building: false, kept: false };
+
+    it('read what goes with the kit, its id encoded in the address', async () => {
+        const fetch = answer(200, goes);
+        await expect(getKitDeletion(id)).resolves.toEqual(goes);
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(`${path}/deletion`);
+    });
+
+    it.each([
+        null,
+        {},
+        { ...goes, courses: null },
+        { ...goes, courses: [{ id: 'c' }] },
+        { ...goes, courses: [null] },
+        { ...goes, kept: 'no' },
+        'not JSON',
+    ])('refuse an answer that is not that, %j', async (body) => {
+        answer(200, body);
+        await expect(getKitDeletion('own-x')).rejects.toMatchObject({ status: 200 });
+    });
+
+    it('delete the kit, with nothing left, or say what is', async () => {
+        const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+        vi.stubGlobal('fetch', fetch);
+        await expect(deleteKit(id)).resolves.toBeNull();
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(path, { method: 'DELETE' });
+        const left = { images: ['a', 'b'], volume: 'v', error: 'no answer', silent: true };
+        answer(200, { left });
+        await expect(deleteKit('own-x')).resolves.toEqual(left);
+        answer(200, { left: { images: [], silent: false } });
+        await expect(deleteKit('own-x')).resolves.toEqual({ images: [], silent: false });
+    });
+
+    it.each([null, {}, { left: null }, { left: { images: [1], silent: true } }, { left: { images: [], volume: 1 } }])(
+        'take no other answer for a deletion, %j',
+        async (body) => {
+            answer(200, body);
+            await expect(deleteKit('own-x')).rejects.toMatchObject({ status: 200 });
+        },
+    );
+
+    it('fail with what the server said, and with KitNotFound of a kit that is not there', async () => {
+        for (const ask of [getKitDeletion, deleteKit]) {
+            answer(404, { error: 'there is no such kit' });
+            await expect(ask('own-x')).rejects.toBeInstanceOf(KitNotFound);
+            answer(500, { error: 'permission denied' });
+            await expect(ask('own-x')).rejects.toMatchObject({ status: 500, message: 'permission denied' });
+        }
     });
 });
 

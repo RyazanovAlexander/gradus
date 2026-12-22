@@ -355,6 +355,72 @@ async function changeKit(id: string, action: 'confirm' | 'previous', asked: unkn
     throw new ServerError(response.status, message, why);
 }
 
+/**
+ * What the learner is told before they delete a kit of their own (DECISIONS.md, entry 45): the courses on it,
+ * those changed last first, which stay; whether Docker may hold something of it; whether its image is being
+ * built now; and whether gradus keeps files of it they never confirmed, which go with it.
+ */
+export type KitDeletion = {
+    courses: { id: string; name: string }[];
+    docker: boolean;
+    building: boolean;
+    kept: boolean;
+};
+
+/**
+ * What of a kit deleted may be in Docker still, by the names there: its images, where Docker was `silent` and
+ * did not say which there are by the shape of their names, ending with an asterisk, and the volume of its cache.
+ */
+export type KitLeft = { images: string[]; volume?: string; silent: boolean };
+
+/** Reads what goes with the kit of the learner's own with the id. */
+export async function getKitDeletion(id: string): Promise<KitDeletion> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}/deletion`);
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && isKitDeletion(body)) {
+        return body;
+    }
+    throw refusalOf(response, body, KitNotFound);
+}
+
+/**
+ * Deletes the kit of the learner's own with the id, for good (DECISIONS.md, entry 45), and answers once it is
+ * over, in up to a minute: null, or what may be left of it in Docker, the kit deleted all the same. Asked for
+ * again, it removes what is left. One that is not there throws KitNotFound.
+ */
+export async function deleteKit(id: string): Promise<KitLeft | null> {
+    const response = await fetch(`/api/kits/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (response.status === 204) {
+        return null;
+    }
+    const body: unknown = await response.json().catch(() => null);
+    const left = typeof body === 'object' && body !== null && 'left' in body ? body.left : null;
+    if (response.ok && isKitLeft(left)) {
+        return left;
+    }
+    throw refusalOf(response, body, KitNotFound);
+}
+
+function isKitDeletion(value: unknown): value is KitDeletion {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { courses, docker, building, kept } = value as Record<string, unknown>;
+    return (
+        Array.isArray(courses) &&
+        courses.every((each) => typeof each?.id === 'string' && typeof each?.name === 'string') &&
+        [docker, building, kept].every((each) => typeof each === 'boolean')
+    );
+}
+
+function isKitLeft(value: unknown): value is KitLeft {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { images, volume, silent } = value as Record<string, unknown>;
+    return isStrings(images) && (volume === undefined || typeof volume === 'string') && typeof silent === 'boolean';
+}
+
 function isKitConfirmation(value: unknown): value is KitConfirmation {
     if (typeof value !== 'object' || value === null) {
         return false;

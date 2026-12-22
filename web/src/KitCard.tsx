@@ -24,16 +24,16 @@ import { synopsis } from './Kit';
 import { chunksOf, pieces } from './unseen';
 
 /**
- * A text of the interface with a name in it — a folder, a file —, where the text has {}: the name is
- * drawn as code, and as text alone.
+ * A text of the interface with a name in it — a folder, a file —, where the text has its last {}: the name is
+ * drawn as code, and as text alone. The name of a kit in the text before it may hold {} too.
  */
 export function Said({ text, name }: { text: string; name: string }) {
-    const [before = '', after = ''] = text.split('{}');
+    const at = text.lastIndexOf('{}');
     return (
         <>
-            {before}
+            {text.slice(0, at)}
             <code className="kit-word">{name}</code>
-            {after}
+            {text.slice(at + 2)}
         </>
     );
 }

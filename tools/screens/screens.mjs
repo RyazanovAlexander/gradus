@@ -1806,10 +1806,19 @@ export const KITS = {
     ],
 };
 
+/** The menu of the actions of the kit of the `name` opened, on its tile or on its page. */
+const kitMenuOpen = (name) => async (page, viewport) => {
+    await page.getByRole('button', { name: `Действия с набором «${name}»`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Удалить', exact: true }).waitFor();
+    await page.mouse.move(away(viewport).x, away(viewport).y);
+    await picturesDrawn(page);
+};
+
 /**
  * The page of the kits with those of the learner's own among them, draft/mockup/KitsOwn.dc.html
  * (DECISIONS.md, entry 45): the three of ownkit.mjs, one confirmed whose example did not pass, one that
- * waits and one gradus cannot read, which the board draws by hand. No departure.
+ * waits and one gradus cannot read, which the board draws by hand, each with the menu of its actions. No
+ * departure.
  */
 export const KITS_OWN = {
     name: '«Наборы» with the learner’s own',
@@ -1835,6 +1844,7 @@ export const KITS_OWN = {
                 await picturesDrawn(page);
             },
         },
+        { name: 'the menu of a kit open', act: kitMenuOpen('Elixir') },
     ],
 };
 
@@ -1955,6 +1965,112 @@ export const KIT_OWN = {
                 await page.mouse.move(away(viewport).x, away(viewport).y);
             },
         },
+        { name: 'the menu of the kit open', act: kitMenuOpen('Haskell') },
+    ],
+};
+
+/** What gradus answers of the deletion of the kit where the sheet draws one its own gradus is not in: courses on it, say. */
+const goes = (over) => ({ courses: [], docker: true, building: false, kept: false, ...over });
+
+/** The names of the courses on the kit the sheet names, and seven more, which it counts. */
+const COURSES_ON_KIT = [
+    'Haskell с нуля',
+    'Монады на практике: Reader, State и трансформеры — от простых функций до своего стека',
+    'Парсеры-комбинаторы',
+    'Типы и классы типов',
+    'Свойства вместо примеров: QuickCheck',
+    ...Array.from({ length: 7 }, (_, i) => `Курс ${i + 1}`),
+].map((name, i) => ({ id: `course-${i}`, name }));
+
+/** What of the kit the sheet draws left in Docker. */
+const OWN_IMAGE = 'gradus-course:1000-1000-own-haskell-3f9c1a7b-';
+const LEFT = {
+    silent: { images: [`${OWN_IMAGE}*`], volume: 'gradus-cache-1000-own-haskell-3f9c1a7b', silent: true, error: '' },
+    refused: { images: [`${OWN_IMAGE}0a1b2c3d4e5f`], silent: false, error: '' },
+};
+
+/**
+ * A state of the dialog that deletes a kit, drawn as `drawn` on the sheet: gradus's page is given the answers
+ * `read` and `remove`, each a status and a body, or null for one that does not come; with none its own gradus
+ * answers. With `remove` the learner presses the action that deletes. `said` is what the dialog says then.
+ */
+const deletionState = (name, drawn, { read, remove, said }) => ({
+    name,
+    part: { mockup: `[data-state="${drawn}"]`, gradus: 'dialog' },
+    act: async (page, viewport) => {
+        if ((await page.locator('.kit-own-row').count()) === 0) {
+            return;
+        }
+        const answers = (method, path, given) =>
+            page.route(path, async (route) => {
+                if (route.request().method() !== method) {
+                    await route.fallback();
+                } else if (given !== null) {
+                    await route.fulfill({ status: given[0], json: given[1] });
+                }
+            });
+        if (read !== undefined) {
+            await answers('GET', '**/api/kits/*/deletion', read);
+        }
+        if (remove !== undefined) {
+            await answers('DELETE', '**/api/kits/*', remove);
+        }
+        // Alone in the corner of the window, on the ground of the sheet: neither its place nor the dimmed page.
+        await page.evaluate((css) => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(css);
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        }, 'dialog { margin: 0 !important; } dialog::backdrop { background: #0f1114 !important; }');
+        await kitMenuOpen('Haskell')(page, viewport);
+        await page.getByRole('menuitem', { name: 'Удалить', exact: true }).click();
+        const dialog = page.getByRole('dialog');
+        if (remove !== undefined) {
+            await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
+        }
+        await dialog.getByText(said).first().waitFor();
+        await page.mouse.move(away(viewport).x, away(viewport).y);
+    },
+});
+
+/**
+ * The dialog that deletes a kit of the learner's own (DECISIONS.md, entry 45), alone, against the sheet of its
+ * states, draft/mockup/KitDeletion.dc.html, opened by the menu of the kit's page. No departure. The sheet's dialog
+ * that waits for gradus's answer, a moment, is not compared.
+ */
+export const KIT_DELETION = {
+    name: 'the dialog that deletes a kit',
+    mockup: 'KitDeletion.dc.html',
+    viewport: { width: 1440, height: 1000 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1 }).waitFor();
+    },
+    prepare: async (_browser, url, { courses }) => new URL(`kits/${await putOwnKit(url, courses)}`, url).href,
+    departures: [],
+    states: [
+        deletionState('no course on it', 'plain', { said: /а в Docker — образ и кэш/ }),
+        deletionState('never confirmed', 'folder', {
+            read: [200, goes({ docker: false })],
+            said: /Вернуть его нельзя/,
+        }),
+        deletionState('three courses on it', 'three', {
+            read: [200, goes({ courses: COURSES_ON_KIT.slice(0, 3) })],
+            said: 'На нём идут курсы:',
+        }),
+        deletionState('many courses on it, its image building, files kept', 'many', {
+            read: [200, goes({ courses: COURSES_ON_KIT, building: true, kept: true })],
+            said: 'и ещё 7 курсов',
+        }),
+        deletionState('what goes with it not known', 'unread', { read: [500, {}], said: /^Не удалось узнать/ }),
+        deletionState('the deletion under way', 'deleting', { remove: null, said: 'Удаляем…' }),
+        deletionState('the kit not deleted', 'failed', { remove: [500, {}], said: /^Не удалось удалить/ }),
+        deletionState('deleted, Docker silent', 'silent', {
+            remove: [200, { left: LEFT.silent }],
+            said: /^Папка набора стёрта/,
+        }),
+        deletionState('deleted, Docker refusing', 'refused', {
+            remove: [200, { left: LEFT.refused }],
+            said: /^Папка набора стёрта/,
+        }),
     ],
 };
 
@@ -2145,6 +2261,20 @@ const exampleState = (name, drawn, narrow = false) => ({
     act: inGradus((page) => page.getByText(EXAMPLE_SAID[drawn], { exact: true }).waitFor()),
 });
 
+/** The state of the comparison of a card whose kit the learner has deleted: the last one, for the kit is gone from its gradus. */
+const deletedState = (name, narrow = false) => ({
+    name,
+    part: cardOf('gone', { narrow }),
+    reset: async (gradus) => {
+        await gradus.restart('running');
+        const answer = await fetch(new URL(`api/kits/own-${OWN_KIT}`, gradus.url), { method: 'DELETE' });
+        if (answer.status !== 204) {
+            throw new Error(`gradus answered the deletion of the kit with ${answer.status}: ${await answer.text()}`);
+        }
+    },
+    act: inGradus((page) => page.locator('.kit-chat').last().getByText('Набора больше нет').waitFor()),
+});
+
 /** Gives the failure the card shows to the tutor, whose answer ends before the card is drawn. */
 const failureGiven = inGradus(async (page, viewport) => {
     const card = page.locator('.kit-chat').last();
@@ -2276,6 +2406,7 @@ export const KIT_CONFIRMED = {
             reset: (gradus) => gradus.restart('no-docker'),
             act: inGradus((page) => page.getByRole('button', { name: 'Проверить снова', exact: true }).waitFor()),
         },
+        deletedState('the kit deleted'),
     ],
 };
 
@@ -2341,6 +2472,7 @@ export const KIT_NARROW = {
         ...failedStates(true).slice(1),
         exampleState('confirmed there, its example passed', 'example-passed', true),
         exampleState('confirmed there, its example failed', 'example-failed', true),
+        deletedState('confirmed there, the kit deleted', true),
     ],
 };
 
@@ -2410,6 +2542,7 @@ export const SCREENS = [
     KIT_NOT_BUILT,
     KIT_OWN,
     KIT_OWN_FAILED,
+    KIT_DELETION,
     KIT_CARD,
     KIT_CARD_FAILED,
     KIT_CONFIRMED,

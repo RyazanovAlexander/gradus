@@ -278,7 +278,7 @@ The agent loop is the only place where the model runs.
   the tutor's answer in the chat, the lesson's skeleton for a lesson being
   prepared, a ring in «Проверить» and a running bar under it for a check, a
   frame with a sketch for a picture being drawn, a ring in «Удалить» for a
-  course being deleted. The old words stay for a screen reader, and with
+  course, or a kit, being deleted. The old words stay for a screen reader, and with
   less motion asked by the system nothing moves.
 - **«Настройки»** (entries 25 and 27 of the decision log): the settings of
   gradus at `/settings`, a card of the model — a tile for each provider,
@@ -321,8 +321,9 @@ The agent loop is the only place where the model runs.
   file —, and, once they did, builds its image, follows the build and the run of the
   example after it, and says how it ended, with the last lines and its check again. Both
   pages ask anew when the learner comes back to them, for the folder is changed outside
-  gradus. Decided, not built yet: the menu and the dialog of the deletion of a kit of
-  the learner's own, which gradus's API takes already.
+  gradus. The menu «…» of its tile and of its page deletes a kit of
+  the learner's own, after a dialog that says what goes with it and which courses are on
+  it, and, once it is deleted, what of it may be in Docker still.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -502,8 +503,8 @@ The agent loop is the only place where the model runs.
   draws the card, in the course and in the lesson, by the parts of the page of a
   kit, `web/src/ChatKit.tsx` and `KitCard.tsx`: one that waits, with its
   confirmation; one confirmed, with the build of its image and the check of its example
-  while the kit in the learner's folder is that very one; and one replaced or out of date, which
-  confirms nothing.
+  while the kit in the learner's folder is that very one; one replaced or out of date, which
+  confirms nothing; and one whose kit is gone, deleted since.
 
 ### Layer 4 · Disk
 
@@ -600,7 +601,7 @@ The agent loop is the only place where the model runs.
   draft and show it, and its card in the chat, with its confirmation and its
   build; the run of the example, `internal/example`, and how it ended, on the
   card, on the page and on the tile, `web/src/KitCheck.tsx`; the deletion, `DELETE
-  /api/kits/{id}`, with `GET /api/kits/{id}/deletion` for its dialog, not drawn yet; and the
+  /api/kits/{id}`, with `GET /api/kits/{id}/deletion` for its dialog, `web/src/KitDeletion.tsx`; and the
   learner's actions on
   a failure, the return among them, `web/src/KitFailure.tsx`) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known

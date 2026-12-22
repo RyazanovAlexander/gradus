@@ -62,7 +62,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `Kit.dc.html` | Открытый набор: Go | the page of an open kit, «Go»: what it is for, its description, its examples of courses, each with «Начать курс», its environment — the state of the image by the heading, and the kit's description, a diagram of layers with the steps of its image —, what the tutor may run as a synopsis |
 | `KitOwn.dc.html` | Свой набор: ждёт подтверждения | the page of a kit of the learner's own that waits for them, «Haskell»: its picture, its mark and what it waits for, and the card they confirm it by — what changed, what the tutor will run, what the build downloads, the container's boundary, every file, each opened in its place —, with «Подтвердить и собрать» |
 | `KitOwnFailed.dc.html` | Свой набор: образ не собрался | the page of the same kit once it is confirmed and its image did not build: the lines, «Собрать снова» and «Вернуть прежнюю версию», over what every kit's page has |
-| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its twenty states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building or not built, its example run or not and how it ended, a failure of either given to the tutor, the earlier version put back, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
+| `KitDeletion.dc.html` | Удаление своего набора | not a screen, but the dialog that deletes a kit of the learner's own, in each of its ten states: what goes with the kit, with no course on it, three, many, and of one never confirmed; what goes with it asked for, and not learnt; the deletion under way, and failed; and the kit deleted with Docker silent or refusing |
+| `ChatKit.dc.html` | Карточка набора в чате | not a screen, but the card of a kit the tutor wrote, in each of its twenty-one states, at the width of the course's chat and of the lesson's: waiting to be confirmed, its image building or not built, its example run or not and how it ended, a failure of either given to the tutor, the earlier version put back, the kit deleted, replaced by a later card, out of date, and the skeleton in its place while the tutor writes the kit |
 | `Settings.dc.html` | Настройки: модель и язык | «Настройки», the settings of gradus: the card of the model, with a tile for each provider, the learner's own Claude Code chosen, and the fields of the model and of the base URL; under it the card of the language, Russian chosen |
 | `Start.dc.html` | 1 · Начальный экран | the start screen, the first screen of the application: one field and three ready requests. No screen of the agreed flow leads to it, see "The flow" |
 | `FinishChat.dc.html` | 6 · Финиш: предложение в чате | the chat of a course at its finish: a proposal of the finish replaced, the learner not ready, the proposal made again, to confirm |
@@ -113,7 +114,10 @@ card of a kit the tutor wrote, was drawn: not a screen but a sheet of its states
 which `canvas.json` took left of the other boards of the kits. See "The card of a kit in the chat".
 It took the actions on a failure the same day, with three boards more:
 `KitOwnFailed.dc.html`, `LessonKitFailed.dc.html` and `LessonKitFallen.dc.html`. See
-"A kit of the learner's own that failed".
+"A kit of the learner's own that failed". And with the deletion the same day a sheet of
+the states of its dialog joined them, `KitDeletion.dc.html`, left of the other boards of the
+kits, and the menu «…» stands on `KitsOwn.dc.html`, `KitOwn.dc.html` and
+`KitOwnFailed.dc.html`. See "The deletion of a kit of the learner's own".
 
 The board of the waiting, `Waiting.dc.html`, was drawn here on 2026-12-15,
 by entry 39: not a screen, but the six places where the learner waits for
@@ -192,9 +196,9 @@ check: `just ci-web-mockup` draws `Start.dc.html`, `Courses.dc.html`,
 `Lesson.dc.html`, the seven boards of its states, the two of its kit
 that waits to be confirmed and the two of its kit that failed, `FinishChat.dc.html`,
 `FinishHome.dc.html`, `FinishList.dc.html`, `Kits.dc.html`, `KitsOwn.dc.html`,
-`Kit.dc.html`, `KitOwn.dc.html`, `KitOwnFailed.dc.html` and the cards of `ChatKit.dc.html` beside gradus's start screen, list of courses with none and
+`Kit.dc.html`, `KitOwn.dc.html`, `KitOwnFailed.dc.html`, the dialogs of `KitDeletion.dc.html` and the cards of `ChatKit.dc.html` beside gradus's start screen, list of courses with none and
 with two, chat, course's page, lesson with the IDE and in each state of it,
-finish, kits, with the learner's own and without, page of a kit and page of a kit of the learner's own, and the card of a kit in the chat, the chat with the mockup's conversation, the
+finish, kits, with the learner's own and without, page of a kit and page of a kit of the learner's own, the dialog that deletes one, and the card of a kit in the chat, the chat with the mockup's conversation, the
 page with the mockup's route, the lesson the mockup's, its IDE the board's
 drawing of code-server's workbench, the finish the mockup's, and the kit's
 image built and not, and fails where a pixel differs, but for the departures the owner decided, which
@@ -1271,7 +1275,8 @@ image building, with the output shown and not, and with no Docker, and built, wi
 example passed, running, failed, given to the tutor, with no container, not run and not to be run;
 a new version, its build failed, the return of the earlier one asked for, the failure given and
 the earlier version put back; at 388 px, in the lesson, a new version, its build failed, the
-return asked for and the failure given, and its example passed and failed. The kits are those of
+return asked for and the failure given, and its example passed and failed; and at both the kit
+deleted. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
 by hand. No departure. It does not take the kit over files never confirmed, whose
 look is the new version's, nor the skeleton, a moment between two events of a stream, nor
@@ -1451,6 +1456,52 @@ under the name of the boards, the first with the kit of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs) confirmed in its place; and the page.
 The departure of the lesson's boards is the lesson's: the course's name.
 
+### The deletion of a kit of the learner's own — `KitDeletion.dc.html`, `KitsOwn.dc.html`, `KitOwn.dc.html`, `ChatKit.dc.html`
+
+Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+chosen by the agent from drawings of each state in both themes. The learner deletes a kit
+of their own by the menu a course has ("«Мои курсы», with courses"), and a dialog of the same
+look asks first. A kit of gradus has no menu.
+
+- **On the tile** the button «…» stands in the upper right corner of the picture, 8 px from its
+  edges, the mark «Пользовательский» at the left. It is no part of the link the tile is. The
+  menu opens under it, at its right edge, over the tiles below. **On the page** it stands at
+  the right end of the line of the name. Every kit of the learner's own has it: one that waits,
+  one gradus cannot read, one whose image did not build.
+- **The dialog**, 520 px, says what goes: the kit's name, its folder in the code font and, in
+  Docker, its image and cache; of a kit Docker holds nothing of, the folder alone; the files of it
+  gradus kept, never confirmed; and that the build of its image is interrupted. Then the
+  courses on it, five at most, those changed last first, each a line on a ground that is cut, «и ещё
+  7 курсов» under them; and what becomes of them: they stay, with no IDE and no commands until a
+  goal with another kit. «Отмена», outlined, and «Удалить», filled with the colour of a deletion.
+- **What goes with it is asked as the dialog opens**: until the answer two lines of a
+  skeleton stand there, and «Удалить» is muted. Not learnt: «Не удалось узнать, что уйдёт
+  вместе с набором. Попробуйте ещё раз.» in red, with «Попробовать ещё раз», outlined, in the place
+  of «Удалить».
+- **Under way**, a ring in «Удалить», and nothing closes the dialog. **Not deleted**, a line in
+  red over the actions, and «Удалить» may be pressed again.
+- **Deleted, but Docker did not answer, or refused**: the same dialog, «Набор удалён», with the names
+  in Docker of what may be left, in a block of code, and what gradus does about it. «Закрыть» and
+  «Попробовать ещё раз», both outlined: nothing here is of danger any more.
+- **The card of the kit in the chat** is then the head of a card replaced, pale, with no mark, and
+  «Набора больше нет» in the place of the state of its image: no «Открыть набор», no action.
+
+**What no board draws**, in words:
+
+- the focus is on «Отмена» as the dialog opens, and at its title once an action of it is over; closed
+  with nothing deleted, it is on «…» again; after a deletion, on the tile in the place of the one
+  that went, or on the last;
+- «Наборы» drop the tile at once. With the last kit of the learner's own the filter goes to «Все»;
+- the page of the kit leaves for «Наборы», with the filter it was opened from;
+- what was left asked for again and not removed: «Не удалось убрать остальное. Попробуйте ещё раз.»;
+- «Удалить» of the menu is muted while the earlier version is put back, or the kit is confirmed;
+- in a low window the dialog scrolls within itself; a long name of a kit goes on to the next line.
+
+The comparison of the screens: the menu open on a tile and on the page of the kit that waits; the
+dialog alone in each state but that of the skeleton, a moment, gradus's answers given by the
+comparison; and the card at 772 and at 388 px, its kit deleted by the gradus of the comparison. No
+departure.
+
 ### «Настройки» — `Settings.dc.html`
 
 Drawn on 2026-12-14 by the owner's remark: one more item of the menu, at
@@ -1529,8 +1580,8 @@ its own for each place, with no counter of the time (DECISIONS.md, entry
 - **A picture being drawn**, a block of SVG the tutor still writes: the
   frame of a picture, 16 : 7, with a sketch of two boxes and a link drawn in
   it again and again, the shine passing.
-- **A course being deleted**: the quarter of a ring turning in «Удалить»,
-  which keeps its width, in the button's colour.
+- **A course being deleted**, and a kit of the learner's own since 2026-12-22: the quarter
+  of a ring turning in «Удалить», which keeps its width, in the button's colour.
 - **A kit being written**, in the chat, since 2026-12-22 (entry 45): the skeleton
   of its card — the picture, the name, a line of its purpose and the rows under
   them —, with the same shine, under the tutor's words from the first time it reads or writes a

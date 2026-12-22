@@ -12,8 +12,10 @@ import { type IDEState, type Kit, type KitConfirmation, KitNotFound, type OwnKit
 import { Frame } from './Frame';
 import favicon from './favicon.svg?url&no-inline';
 import { KitCard } from './KitCard';
+import type { KitDeletionServer } from './KitDeletion';
 import { inEnglish, noRussianWords } from './languages.setup';
 import { OwnKitPage, type OwnKitServer } from './OwnKit';
+import type { Open } from './paths';
 
 beforeEach(async () => {
     await page.viewport(1440, 1000);
@@ -103,15 +105,24 @@ function serverOf(over: Partial<OwnKitServer> = {}) {
             };
         }),
         environmentAddress: () => 'about:blank',
+        deletion: {
+            read: vi.fn<KitDeletionServer['read']>(async () => ({
+                courses: [],
+                docker: true,
+                building: false,
+                kept: false,
+            })),
+            remove: vi.fn<KitDeletionServer['remove']>(async () => null),
+        },
         ...over,
     };
     return { server, streams, say: (state: IDEState | null) => act(() => on(state)) };
 }
 
-const open = (server: OwnKitServer, id = card.id) =>
+const open = (server: OwnKitServer, id = card.id, leave: Open = vi.fn()) =>
     render(
         <Frame screen={{ kind: 'kit', id }}>
-            <OwnKitPage id={id} server={server} />
+            <OwnKitPage id={id} server={server} leave={leave} />
         </Frame>,
     );
 
@@ -376,7 +387,9 @@ describe('OwnKitPage as the learner confirms the kit', () => {
         expect(action).toHaveAttribute('aria-disabled', 'true');
         act(() => action.click());
         // The learner who comes back meanwhile does not have the kit asked for: it waits still.
+        // A return is told once its events are over, which the confirmation is still on its way for.
         await returns();
+        await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
         expect(server.confirm).toHaveBeenCalledExactlyOnceWith('own-haskell', card.hash);
         await act(async () => done(building));
         const region = await environment();
@@ -674,6 +687,70 @@ describe('OwnKitPage of a kit gradus cannot read, and of none', () => {
         cleanup();
         open(serverOf({ readConfirmation: () => Promise.reject(new TypeError('no server')) }).server);
         expect((await screen.findByRole('alert')).textContent).toBe('Не удалось открыть набор. Обновите страницу.');
+    });
+});
+
+describe('The menu of the page that deletes the kit', () => {
+    const more = (name = 'Haskell') => screen.findByRole('button', { name: `Действия с набором «${name}»` });
+    const item = () => screen.getByRole('menuitem', { name: 'Удалить' });
+    const start = window.location.href;
+    afterEach(() => window.history.replaceState(null, '', start));
+
+    it.each([
+        ['waits', waiting, 'Haskell'],
+        ['is confirmed', ready, 'Haskell'],
+        [
+            'cannot be read',
+            { id: card.id, standing: 'unreadable', why: 'kit.yaml: no name' } as KitConfirmation,
+            'haskell',
+        ],
+    ])('is there for a kit that %s, and leaves for the kits once it is deleted', async (_, state, name) => {
+        const leave = vi.fn<Open>();
+        const { server } = serverOf({ readConfirmation: async () => state as typeof waiting });
+        open(server, card.id, leave);
+        await userEvent.click(await more(name));
+        await userEvent.click(item());
+        const dialog = await screen.findByRole('dialog', { name: 'Удалить набор?' });
+        await vi.waitFor(() =>
+            expect(dialog.textContent).toContain(`Набор «${name}» будет стёрт целиком: папка kits/haskell`),
+        );
+        await act(async () => within(dialog).getByRole('button', { name: 'Удалить' }).click());
+        expect(server.deletion.remove).toHaveBeenCalledExactlyOnceWith('own-haskell');
+        const back = document.querySelector('main a')?.getAttribute('href');
+        expect(leave).toHaveBeenCalledExactlyOnceWith(back);
+    });
+
+    it('keeps the page when the learner changed their mind, the focus on its button, and asks what the kit is', async () => {
+        const leave = vi.fn<Open>();
+        const readConfirmation = vi.fn(async () => waiting);
+        const { server } = serverOf({ readConfirmation });
+        open(server, card.id, leave);
+        const button = await more();
+        await userEvent.click(button);
+        await userEvent.click(item());
+        await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+        await vi.waitFor(() => expect(document.activeElement).toBe(button));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await vi.waitFor(() => expect(readConfirmation).toHaveBeenCalledTimes(2));
+        expect(leave).not.toHaveBeenCalled();
+        expect(server.deletion.remove).not.toHaveBeenCalled();
+    });
+
+    it('does nothing while the earlier version is put back', async () => {
+        let done: (state: IDEState) => void = () => {};
+        const putBack = vi.fn(() => new Promise<IDEState>((resolve) => (done = resolve)));
+        const { server, say } = serverOf({ readConfirmation: vi.fn(async () => ready as typeof waiting), putBack });
+        open(server);
+        await screen.findByText('Набор для курсов по Haskell.');
+        say({ state: 'failed', version: card.hash, previous: { hash: 'e', standing: 'ready' } });
+        act(() => screen.getByRole('button', { name: 'Вернуть прежнюю версию' }).click());
+        await act(async () => screen.getByRole('button', { name: 'Вернуть' }).click());
+        await userEvent.click(await more());
+        expect(item().getAttribute('aria-disabled')).toBe('true');
+        act(() => item().click());
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await act(async () => done({ state: 'built', version: 'e' }));
+        await vi.waitFor(() => expect(item().getAttribute('aria-disabled')).toBeNull());
     });
 });
 

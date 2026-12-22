@@ -4,7 +4,7 @@
 // example of a course, no description of its environment —: gradus tells nothing of it yet. Confirmed, it
 // is the page of a kit (Kit.tsx) with the build of its image, which is the learner's action here, and the check of its example: its
 // environment stands first when the page finds the image not built. A kit gradus cannot read has the
-// reason.
+// reason. Each has the menu «…» that deletes the kit (KitDeletion.tsx), after which the page leaves for the kits.
 //
 // The folder is changed outside gradus, by an editor, so the page asks anew each time the learner comes
 // back to it, and never by a timer; what it shows stays until the answer, with the files opened on it.
@@ -43,9 +43,10 @@ import { Built, Described, type EnvironmentAddress, Examples, type ReadEnvironme
 import { KitBuild } from './KitBuild';
 import { KitCard, KitPicture, Said, Warning } from './KitCard';
 import { KitCheck, passedOf, type RunExample } from './KitCheck';
+import { KitDeletionDialog, type KitDeletionServer, KitMenu, kitDeletionServer } from './KitDeletion';
 import type { PutBackKit } from './KitFailure';
 import { kitsBack } from './kitCategories';
-import { kitsPath, ownFolder } from './paths';
+import { kitsPath, type Open, ownFolder, replacePage } from './paths';
 import { useReturns } from './returns';
 
 /** What the page asks of gradus's server; a test gives its own. */
@@ -59,6 +60,7 @@ export type OwnKitServer = {
     runExample: RunExample;
     watch: WatchEnvironment;
     environmentAddress: EnvironmentAddress;
+    deletion: KitDeletionServer;
 };
 
 const gradus: OwnKitServer = {
@@ -71,6 +73,7 @@ const gradus: OwnKitServer = {
     runExample,
     watch: watchEnvironment,
     environmentAddress: kitEnvironment,
+    deletion: kitDeletionServer,
 };
 
 type State =
@@ -79,7 +82,15 @@ type State =
     | { kind: 'missing' }
     | { kind: 'failed' };
 
-export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKitServer }) {
+export function OwnKitPage({
+    id,
+    server = gradus,
+    leave = replacePage,
+}: {
+    id: string;
+    server?: OwnKitServer;
+    leave?: Open;
+}) {
     const t = useText();
     const { language } = useLanguage();
     const [state, setState] = useState<State>({ kind: 'loading' });
@@ -235,6 +246,19 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
         }
     };
 
+    // The kit whose deletion the learner is asked of, by its name then, and the button of its menu.
+    const [asks, setAsks] = useState<{ name: string; button: HTMLElement | null } | null>(null);
+    // The return of the earlier version and the deletion do not go together: while one runs, the other waits.
+    const [returning, setReturning] = useState(false);
+    const putBack: PutBackKit = async (...asked) => {
+        setReturning(true);
+        try {
+            return await server.putBack(...asked);
+        } finally {
+            setReturning(false);
+        }
+    };
+
     const card = confirmation?.card;
     const page = kit !== null && kit.hash === hash ? kit.kit : null;
     const environment = image !== null && card !== undefined && (
@@ -243,7 +267,7 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
             card={card}
             image={image}
             heading={lead}
-            server={server}
+            server={{ ...server, putBack }}
             onState={(next) => {
                 take(next);
                 watchAgain();
@@ -274,6 +298,13 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
                             purpose={card?.purpose[language] ?? ''}
                             standing={confirmation.standing}
                             picture={confirmation.standing === 'unconfirmed' ? card?.picture : undefined}
+                            menu={
+                                <KitMenu
+                                    name={card?.name ?? folder}
+                                    muted={busy || returning}
+                                    onDelete={(button) => setAsks({ name: card?.name ?? folder, button })}
+                                />
+                            }
                         />
                     )}
                     {state.kind === 'missing' && <p className="kit-note">{t.kit.missing}</p>}
@@ -329,38 +360,59 @@ export function OwnKitPage({ id, server = gradus }: { id: string; server?: OwnKi
                 )}
                 {ready && !first && environment}
                 {ready && page !== null && <Runs kit={page} />}
+                {asks !== null && (
+                    <KitDeletionDialog
+                        id={id}
+                        name={asks.name}
+                        server={server.deletion}
+                        closed={() => {
+                            setAsks(null);
+                            asks.button?.focus();
+                            // A deletion that failed may have taken the kit out of use all the same.
+                            void read();
+                        }}
+                        deleted={() => leave(back)}
+                    />
+                )}
             </div>
         </main>
     );
 }
 
-/** The head of the page: the kit's name with the mark that it is the learner's, what it waits for, what it is for. */
+/** The head of the page: the kit's name with the mark that it is the learner's, what it waits for, its menu, what it is for. */
 function Head({
     name,
     purpose,
     standing,
     picture,
+    menu,
 }: {
     name: string;
     purpose: string;
     standing: KitConfirmation['standing'];
     picture: string | undefined;
+    menu: ReactNode;
 }) {
     const t = useText();
     const said = (
         <div className="kit-own-names">
-            <div className="kit-own-title">
-                <h1 className="kit-title">{name}</h1>
-                <span className="kit-own">
-                    <OwnIcon />
-                    {t.ownKit.own}
-                </span>
-                {standing !== 'ready' && (
-                    <span className={standing === 'unreadable' ? 'kit-standing kit-standing-unread' : 'kit-standing'}>
-                        <WaitsIcon />
-                        {standing === 'unreadable' ? t.ownKit.unread : t.ownKit.waits}
+            <div className="kit-own-row">
+                <div className="kit-own-title">
+                    <h1 className="kit-title">{name}</h1>
+                    <span className="kit-own">
+                        <OwnIcon />
+                        {t.ownKit.own}
                     </span>
-                )}
+                    {standing !== 'ready' && (
+                        <span
+                            className={standing === 'unreadable' ? 'kit-standing kit-standing-unread' : 'kit-standing'}
+                        >
+                            <WaitsIcon />
+                            {standing === 'unreadable' ? t.ownKit.unread : t.ownKit.waits}
+                        </span>
+                    )}
+                </div>
+                {menu}
             </div>
             {purpose !== '' && <div className="kit-purpose">{purpose}</div>}
         </div>

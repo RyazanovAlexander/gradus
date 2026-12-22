@@ -5,14 +5,14 @@
 // the kit's own file and which names the kit, the kit's name its text, its categories, and what it is
 // for, with no name over it —, the whole tile a link to the kit's page. A kit of the learner's own has a
 // mark that says so, and a line when it waits to be confirmed, cannot be read or, confirmed, did not pass its
-// own example; the words of it are drawn as text alone. The address names what is shown, so that the browser's back from a kit returns to
-// it. The page only shows the kits: it creates no course and chooses no kit, which the model chooses; the
+// own example, and beside the link the menu «…» that deletes it (KitDeletion.tsx); the words of it are drawn
+// as text alone. The address names what is shown, so that the browser's back from a kit returns to it. The page only shows the kits: it creates no course and chooses no kit, which the model chooses; the
 // action that creates a kit opens the start screen with the beginning of a request, since a kit is
 // written in the chat of a course.
 //
 // The folder of the learner's kits is changed outside gradus, so the page asks anew each time the learner
 // comes back to it, and never by a timer; what it shows stays until the answer, and without one.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import './theme.css';
 import './kits.css';
@@ -21,6 +21,7 @@ import { type KitList, type KitTile, kitPicture, listKits } from './api';
 import { FolderFault, MarksFault } from './Faults';
 import { type Text, useLanguage, useText } from './i18n';
 import { OwnIcon, UnreadFolderIcon, WaitsIcon } from './icons';
+import { KitDeletionDialog, type KitDeletionServer, KitMenu, kitDeletionServer } from './KitDeletion';
 import { type Choice, categoriesOf, choiceAsked, isOwn, kitsOf, kitsPathOf, own } from './kitCategories';
 import { kitPath, ownFolder, startPath } from './paths';
 import { useReturns } from './returns';
@@ -30,7 +31,16 @@ export type ReadKits = () => Promise<KitList>;
 
 type State = { kind: 'loading' } | { kind: 'ready'; list: KitList } | { kind: 'failed' };
 
-export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
+/** The kit whose deletion is asked for: its place among the tiles shown, and the button of its menu. */
+type Asked = { kit: KitTile; place: number; button: HTMLElement | null };
+
+export function Kits({
+    readKits = listKits,
+    deletion = kitDeletionServer,
+}: {
+    readKits?: ReadKits;
+    deletion?: KitDeletionServer;
+}) {
     const t = useText();
     const { language } = useLanguage();
     const [state, setState] = useState<State>({ kind: 'loading' });
@@ -62,6 +72,29 @@ export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
     const choose = (choice: Choice) => {
         setAsked(choice);
         window.history.replaceState(window.history.state, '', kitsPathOf(choice));
+    };
+
+    const [asks, setAsks] = useState<Asked | null>(null);
+    // The focus of the tile deleted goes to the tile in its place, or the last one.
+    const grid = useRef<HTMLUListElement>(null);
+    const freed = useRef<number | null>(null);
+    useLayoutEffect(() => {
+        const tiles = grid.current?.children;
+        if (freed.current !== null && tiles !== undefined) {
+            tiles[Math.min(freed.current, tiles.length - 1)]?.querySelector('a')?.focus();
+            freed.current = null;
+        }
+    });
+    /** Drops the tile of the kit deleted at once, and asks what the kits are now. */
+    const dropped = ({ kit, place }: Asked) => {
+        setAsks(null);
+        setState((was) =>
+            was.kind === 'ready'
+                ? { kind: 'ready', list: { ...was.list, kits: was.list.kits.filter(({ id }) => id !== kit.id) } }
+                : was,
+        );
+        freed.current = place;
+        read();
     };
 
     const list = state.kind === 'ready' ? state.list : null;
@@ -120,14 +153,34 @@ export function Kits({ readKits = listKits }: { readKits?: ReadKits }) {
                                 />
                             ))}
                         </fieldset>
-                        <ul aria-label={t.kits.list} className="kits-grid">
-                            {kitsOf(kits, shown).map((kit) => (
+                        <ul ref={grid} aria-label={t.kits.list} className="kits-grid">
+                            {kitsOf(kits, shown).map((kit, place) => (
                                 <li key={kit.id}>
                                     <Tile kit={kit} />
+                                    {isOwn(kit) && (
+                                        <KitMenu
+                                            name={kit.name}
+                                            onDelete={(button) => setAsks({ kit, place, button })}
+                                        />
+                                    )}
                                 </li>
                             ))}
                         </ul>
                     </>
+                )}
+                {asks !== null && (
+                    <KitDeletionDialog
+                        id={asks.kit.id}
+                        name={asks.kit.name}
+                        server={deletion}
+                        closed={() => {
+                            setAsks(null);
+                            asks.button?.focus();
+                            // A deletion that failed may have taken the kit out of use all the same.
+                            read();
+                        }}
+                        deleted={() => dropped(asks)}
+                    />
                 )}
             </div>
         </main>
