@@ -87,10 +87,12 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/${path}"; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:${wheel#* }" >> "$work/wheels.txt"; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    sed -i '/^\.\/basedpyright-/d' "$work/wheels.txt"; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
     printf '%s\n' '#!/bin/sh' \

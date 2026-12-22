@@ -90,10 +90,12 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/${path}"; \
         echo "${wheel#* }  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:${wheel#* }" >> "$work/wheels.txt"; \
     done; \
     mv "$work/basedpyright-${BASEDPYRIGHT_VERSION}-py3-none-any.whl" "$work/basedpyright.zip"; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    sed -i '/^\.\/basedpyright-/d' "$work/wheels.txt"; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     python -m zipfile -e "$work/basedpyright.zip" /usr/local/lib/basedpyright; \
     rm -rf "$work"; \
     printf '%s\n' '#!/bin/sh' \
@@ -346,6 +348,7 @@ RUN set -eu; \
         -o "$work/torch-${TORCH_VERSION}+cpu-cp315-cp315-manylinux_2_28_${machine}.whl" \
         "https://download.pytorch.org/whl/cpu/torch-${TORCH_VERSION}%2Bcpu-cp315-cp315-manylinux_2_28_${machine}.whl"; \
     echo "${sum}  ${work}/torch-${TORCH_VERSION}+cpu-cp315-cp315-manylinux_2_28_${machine}.whl" | sha256sum --check --strict -; \
+    echo "./torch-${TORCH_VERSION}+cpu-cp315-cp315-manylinux_2_28_${machine}.whl --hash=sha256:${sum}" > "$work/wheels.txt"; \
     for wheel in \
         "any a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5" \
         "any 43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c" \
@@ -364,9 +367,10 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:$3" >> "$work/wheels.txt"; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     rm -rf "$work"; \
     python -c 'import sys, torch; sys.exit(torch.__version__ != sys.argv[1] or torch.cuda.is_available())' "${TORCH_VERSION}+cpu"; \
     python -c 'import torch; x = torch.ones(2, 2, requires_grad=True); (x * x).sum().backward(); assert x.grad.eq(2).all()'
@@ -427,9 +431,10 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:$3" >> "$work/wheels.txt"; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     python -m pip check; \
     python -c 'import sys, numpy, matplotlib, openai, pydantic; sys.exit([numpy.__version__, matplotlib.__version__, openai.__version__, pydantic.__version__] != sys.argv[1:])' \
         "$NUMPY_VERSION" "$MATPLOTLIB_VERSION" "$OPENAI_VERSION" "$PYDANTIC_VERSION"; \

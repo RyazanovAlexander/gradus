@@ -110,9 +110,10 @@ RUN set -eu; \
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
+        echo "./${file##*/} --hash=sha256:$3" >> "$work/wheels.txt"; \
     done; \
-    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --only-binary :all: --no-deps --no-cache-dir --no-compile \
-        --disable-pip-version-check ./*.whl); \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --require-hashes --no-index --only-binary :all: --no-deps --no-cache-dir \
+        --no-compile --disable-pip-version-check -r wheels.txt); \
     python -m pip check; \
     python -m pytest --version | grep -qxF "pytest ${PYTEST_VERSION}"; \
     python -c 'import sys, sympy, numpy, matplotlib; sys.exit([sympy.__version__, numpy.__version__, matplotlib.__version__] != sys.argv[1:])' \
