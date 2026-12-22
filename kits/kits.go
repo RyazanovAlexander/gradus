@@ -424,7 +424,8 @@ func Find(ks []Kit, id string) (Kit, bool) {
 
 // Say is the part of the teacher's prompt that lists the kits ks, each by its id, its name and
 // what the tutor is told of it, so that the tutor can choose the course's kit in the draft of the
-// goal (entry 41). It is facts, as the teacher's prompt is (entry 38).
+// goal (entry 41); of one of the learner's own whose example did not pass, that too (entry 45). It is
+// facts, as the teacher's prompt is (entry 38).
 func Say(ks []Kit) string {
 	var b strings.Builder
 	b.WriteString("A course works in a kit: the container of its lessons, what you can run there, and a part of " +
@@ -432,6 +433,9 @@ func Say(ks []Kit) string {
 		"course's kit by its id, as `kit`. The kits:\n")
 	for _, kit := range ks {
 		fmt.Fprintf(&b, "\n- `%s`, %s. %s", kit.ID, kit.Name, kit.Tutor)
+		if said := kit.Checked.Say(); said != "" {
+			b.WriteString(" " + said)
+		}
 	}
 	return b.String()
 }

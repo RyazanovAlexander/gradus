@@ -115,9 +115,9 @@ func confirmKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	ide.Wake()
 	// The page that asked may go before Docker answers: the kit is confirmed, and its build with it.
 	waitForDocker(w)
-	state := stateIn(env.Build(context.WithoutCancel(r.Context()), kit), kit, lang)
+	state := environmentOf(env, env.Build(context.WithoutCancel(r.Context()), kit), kit, lang)
 	status := http.StatusOK
-	if state.State == image.Building {
+	if state.State.State == image.Building {
 		status = http.StatusAccepted
 	}
 	writeJSON(w, status, state)
@@ -171,7 +171,7 @@ func putBackKit(w http.ResponseWriter, r *http.Request, registry *kits.Registry,
 	}
 	// Asked for, the version is the kit's current one: a build of the other removes nothing of it.
 	waitForDocker(w)
-	writeJSON(w, http.StatusOK, stateIn(env.State(context.WithoutCancel(r.Context()), named.Kit), named.Kit, lang))
+	writeJSON(w, http.StatusOK, environmentOf(env, env.State(context.WithoutCancel(r.Context()), named.Kit), named.Kit, lang))
 }
 
 // draftFiles is what the learner may open on the card of a draft, as GET /api/courses/{id}/kit/{tool} gives

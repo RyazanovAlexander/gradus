@@ -77,7 +77,8 @@ func TestAJournalOfCardsThatCannotBeRead(t *testing.T) {
 func TestWhatTheTutorIsToldOfAConfirmation(t *testing.T) {
 	const want = "Confirmed the draft of the kit own-prolog by its latest card: «Подтвердить и собрать». With that the kit " +
 		"came into the list of kits and its draft left this course. The confirmation asks for the build of the kit's image " +
-		"too; whether it began, which needs Docker on their machine, and how it ended is not told here."
+		"too, and for a run of its example after it; whether they began, which needs Docker on their machine, and how they " +
+		"ended is not told here."
 	if got := SayConfirmed(Confirmed{Tool: 7, Kit: "own-prolog", Hash: "a"}); got != want {
 		t.Errorf("SayConfirmed = %q, want %q", got, want)
 	}

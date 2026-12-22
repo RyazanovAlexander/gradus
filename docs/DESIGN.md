@@ -134,7 +134,7 @@ Triggers for an LLM call:
 - The learner finished a task, «Проверить», or skips it, «Пропустить»
   (entry 32). What a skip means is the model's.
 - The learner confirmed, in the chat, a kit the tutor wrote, «Подтвердить и
-  собрать» (entry 45). The end of its build calls nothing. Decided, not built
+  собрать» (entry 45). The end of its build and of its example calls nothing. Decided, not built
   yet: the learner gave the tutor a failure of the build or of the example.
 
 A question in a lesson is a message of the chat, and so is "I know this",
@@ -319,8 +319,8 @@ The agent loop is the only place where the model runs.
   learner confirms — what changed, the commands, the hosts, the boundary, every
   file —, and, once they did, builds its image and follows the build. Both pages
   ask anew when the learner comes back to them, for the folder is changed outside
-  gradus. Decided, not built yet: the example checked again and the
-  deletion, on the page.
+  gradus. Decided, not built yet: how the example ended, on the tile and on
+  the page, with its check again, and the deletion.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -589,7 +589,8 @@ The agent loop is the only place where the model runs.
   and the build; their tiles in «Наборы»; what the lesson says of one
   gradus may not use now; the tutor's tools that read a kit, write a
   draft and show it, and its card in the chat, with its confirmation and its
-  build; no screen has the return yet, and no example is run) lie outside the binary,
+  build; the run of the example, `internal/example`; no screen has the return
+  yet, nor says how the example ended) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model
   nothing of one until the learner confirms its very files, by the
@@ -607,7 +608,14 @@ The agent loop is the only place where the model runs.
   kept in `kits/.previous/<id>/` until the new one is built, and can be put
   back with no build. A gradus stopped in the middle leaves no kit confirmed
   whose files the learner did not confirm, and files they never confirmed
-  are never erased by a replacement, but kept in `kits/.kept/`. After the build of one gradus runs its example. A kit that
+  are never erased by a replacement, but kept in `kits/.kept/`. After the build of one gradus runs its example in a
+  container of the kit made for it, of the boundary and the limits of a course's,
+  with its files in `.examples/` of the folder of courses, and removes both. How it
+  ended — passed, failed, past the limit, or the container did not start — is in the
+  mark of `kits.json`, in the state of `/api/environment/{id}`, which gives the end of
+  the output while that gradus runs, and on the kit's tile of `/api/kits`; `POST
+  /api/environment/{id}/example` runs it again. It blocks nothing, and the tutor is told
+  in a line of one that did not pass. A kit that
   cannot be read stands in «Наборы» with the reason and stops nothing.
 - A folder of courses, `gradus/courses` in the system's folder of the data
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,

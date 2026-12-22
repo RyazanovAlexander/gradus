@@ -28,6 +28,7 @@ const MarksFile = "kits.json"
 //
 //	{"kits": {"own-haskell": {
 //	  "hash": "9f86…", "confirmedAt": "2026-12-22T10:00:00Z", "files": {"kit.yaml": "2c26…", …},
+//	  "example": {"outcome": "failed", "code": 1, "at": "2026-12-22T10:06:00Z"},
 //	  "previous": {"hash": …}}}}
 type marks struct {
 	Kits map[string]mark `json:"kits"`
@@ -46,13 +47,15 @@ func (m *marks) set(id string, to *mark) {
 }
 
 // mark is a confirmation: the hash of the files the learner confirmed, when, and the sha256 of each of
-// them by its path, by which the next confirmation says what changed since; and the mark of the
+// them by its path, by which the next confirmation says what changed since; how the example of these
+// very files ended, once it has run (Registry.Checked); and the mark of the
 // version kept to be put back, if the learner had confirmed that one. The mark confirms nothing of it
 // where it lies, and may outlive it.
 type mark struct {
 	Hash        string            `json:"hash"`
 	ConfirmedAt time.Time         `json:"confirmedAt"`
 	Files       map[string]string `json:"files"`
+	Example     *Checked          `json:"example,omitempty"`
 	Previous    *mark             `json:"previous,omitempty"`
 }
 
@@ -101,8 +104,8 @@ func loadMarks(path string) (marks, error) {
 	}
 	for id, mark := range m.Kits {
 		earlier := mark.Previous
-		if !kitID.MatchString(id) || !strings.HasPrefix(id, ownPrefix) || !hexHash.MatchString(mark.Hash) ||
-			earlier != nil && (!hexHash.MatchString(earlier.Hash) || earlier.Previous != nil) {
+		if !kitID.MatchString(id) || !strings.HasPrefix(id, ownPrefix) || !hexHash.MatchString(mark.Hash) || !mark.Example.valid() ||
+			earlier != nil && (!hexHash.MatchString(earlier.Hash) || earlier.Previous != nil || !earlier.Example.valid()) {
 			return marks{}, fmt.Errorf("the mark of %q is not one of gradus's", id)
 		}
 	}
@@ -171,8 +174,15 @@ func (r *Registry) markOf(own Own, was mark, earlier string) *mark {
 	return now
 }
 
-// save writes the marks.
+// save writes the marks, a confirmation among them.
 func (r *Registry) save(m marks) error {
+	if err := r.write(m); err != nil {
+		return fmt.Errorf("the confirmation could not be written: %w", err)
+	}
+	return nil
+}
+
+func (r *Registry) write(m marks) error {
 	content, err := json.MarshalIndent(m, "", "  ")
 	if err == nil && r.step != nil {
 		err = r.step("mark")
@@ -180,10 +190,7 @@ func (r *Registry) save(m marks) error {
 	if err == nil {
 		err = disk.Replace(r.marksPath(), append(content, '\n'))
 	}
-	if err != nil {
-		return fmt.Errorf("the confirmation could not be written: %w", err)
-	}
-	return nil
+	return err
 }
 
 // marksPath is the path of MarksFile, beside the folder of the kits.

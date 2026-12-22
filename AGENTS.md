@@ -107,8 +107,8 @@ course, once confirmed, in the place of the kit, keeps the version replaced
 in `kits/.previous/` until the image of the new one is built, puts it back
 on the learner's action, and settles at the start what a gradus stopped in
 the middle left.
-`internal/disk` replaces a file whole, as the settings and the marks are, and
-writes the files of a kit to the disk.
+`internal/disk` replaces a file whole, as the settings and the marks are,
+writes the files of a kit to the disk and locks a folder between two graduses.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
 program, and `internal/image` the image of each kit's container (entries 35
 and 41 of `docs/DECISIONS.md`) — built from the kit's `image/`, wholly the
@@ -136,7 +136,15 @@ else is (entry 45), to the kit's web interface in it by the kit's relay,
 the model's commands in it,
 their limit held as the image allows, and, for a kit of code-server, the
 theme of its IDE and the show of a file of the lesson in its IDE, by the
-socket of code-server's CLI, all by `docker exec`.
+socket of code-server's CLI, all by `docker exec`; and the example of a kit of
+the learner's own in a container made for it alone, as a course's is.
+`internal/example` runs that example (entry 45) — once a build of the kit ends
+well, or its image is found there with an example that has not run, and on the
+learner's action at `/api/environment/{kit}/example` —, its files in
+`.examples/` of the folder of courses while it runs, writes how it ended into
+the mark of the kit, which the state of the environment gives, the tile too, and
+the tutor is told in a line of one that did not pass, and keeps the end of its
+output in memory; no screen shows it yet.
 `internal/tutor`
 calls the model on the triggers of the chat, on the goal confirmed, on a kit
 confirmed by its card and on a lesson asked for, checked or skipped, with the context put together from the

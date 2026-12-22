@@ -594,9 +594,14 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 }
 
 // sayKit is what gradus tells the tutor of the course's kit, the one its goal confirmed last names: a
-// later draft of the goal names it again to keep it (DECISIONS.md, entry 41).
+// later draft of the goal names it again to keep it (DECISIONS.md, entry 41); and of one of the learner's
+// own, that its example did not pass (entry 45).
 func sayKit(kit kits.Kit) string {
-	return fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+	said := fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+	if failed := kit.Checked.Say(); failed != "" {
+		said += " " + failed
+	}
+	return said
 }
 
 // sayNoKit is what gradus tells the tutor of a course whose goal names no kit it may use: none, as a

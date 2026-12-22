@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -209,6 +210,8 @@ type box struct {
 	stopping bool
 	// ended is set when its end has begun: the container is removed by the one that set it.
 	ended bool
+	// outside is set when what ended it says nothing of the kit: Docker, or the machine (crashOutside).
+	outside bool
 	// ctx ends with the container: its start, its wait and its relays.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -534,7 +537,7 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	if err == nil {
 		err = os.MkdirAll(workspacePath, 0o755)
 	}
-	if err == nil && b.kit.Container.Cache != "" {
+	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit.ID))
 	}
 	var memory int64
@@ -553,18 +556,21 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		m.end(c, b, nil)
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use"):
-		m.crash(c, b, nil, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
+		m.crashOutside(c, b, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
 		// The docker program reads the profile from gradus's file; one confined from the system's
 		// folder of temporary files, as Docker's snap on Ubuntu, does not see it.
-		m.crash(c, b, nil, "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the system's folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: "+err.Error())
+		m.crashOutside(c, b, "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the system's folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: "+err.Error())
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "/dev/net/tun"):
-		m.crash(c, b, nil, "this kit's container makes TUN devices, and the machine of Docker has no /dev/net/tun: load the kernel's module tun there, `modprobe tun`; "+err.Error())
+		m.crashOutside(c, b, "this kit's container makes TUN devices, and the machine of Docker has no /dev/net/tun: load the kernel's module tun there, `modprobe tun`; "+err.Error())
+		return
+	case errors.As(err, &failed) && ofImage(failed.Stderr):
+		m.crash(c, b, nil, "the container did not start: "+err.Error())
 		return
 	case err != nil:
-		m.crash(c, b, nil, "the container did not start: "+err.Error())
+		m.crashOutside(c, b, "the container did not start: "+err.Error())
 		return
 	}
 	m.running.Add(1)
@@ -646,7 +652,7 @@ func memoryLimit(total int64) int64 {
 // pidsLimit processes, and memory bytes of memory with no swap, the memory and the swap being one
 // limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
 // on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
-// volume of the cache where the kit names its path. What the kit widens its boundary by, and nothing
+// volume of the cache where the kit names its path — of an example, a volume with no name. What the kit widens its boundary by, and nothing
 // else, is added (entry 44): namespaces, aslr and perf, the profile of seccomp of gradus's at the
 // path profile in place of Docker's default, with the rules of each; tun, the device /dev/net/tun. The
 // start is the image's own. Nothing of gradus's environment is passed: docker run gives the
@@ -680,17 +686,25 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 	}
 	args = append(args, "--mount", mount("bind", workspacePath, workspace))
 	if kit.Container.Cache != "" {
-		args = append(args, "--mount", mount("volume", image.CacheVolume(m.uid, kit.ID), kit.Container.Cache))
+		volume := image.CacheVolume(m.uid, kit.ID)
+		if isExample(id) {
+			volume = ""
+		}
+		args = append(args, "--mount", mount("volume", volume, kit.Container.Cache))
 	}
 	return append(args, tag)
 }
 
 // mount is the value of --mount, which docker reads as a line of CSV: a path with a comma or a
-// quote in it is quoted, as CSV quotes it.
+// quote in it is quoted, as CSV quotes it. With no source it is of a volume with no name.
 func mount(kind, source, target string) string {
 	var line bytes.Buffer
 	w := csv.NewWriter(&line)
-	_ = w.Write([]string{"type=" + kind, "source=" + source, "target=" + target})
+	fields := []string{"type=" + kind, "source=" + source, "target=" + target}
+	if source == "" {
+		fields = slices.Delete(fields, 1, 2)
+	}
+	_ = w.Write(fields)
 	w.Flush()
 	return strings.TrimSuffix(line.String(), "\n")
 }
@@ -704,12 +718,12 @@ func (m *Manager) wait(c *course, b *box) {
 		return
 	}
 	if err != nil {
-		m.crash(c, b, nil, "Docker did not say how the container ended: "+err.Error())
+		m.crashOutside(c, b, "Docker did not say how the container ended: "+err.Error())
 		return
 	}
 	code, err := strconv.Atoi(strings.TrimSpace(string(out)))
 	if err != nil {
-		m.crash(c, b, nil, "Docker said the container ended with "+strconv.Quote(strings.TrimSpace(string(out))))
+		m.crashOutside(c, b, "Docker said the container ended with "+strconv.Quote(strings.TrimSpace(string(out))))
 		return
 	}
 	m.crash(c, b, &code, "the container's start ended with "+strconv.Itoa(code))
@@ -797,6 +811,21 @@ func (m *Manager) crash(c *course, b *box, exitCode *int, reason string) {
 		Error:     reason,
 	}
 	m.end(c, b, &state)
+}
+
+// crashOutside is crash of a container whose image is not at fault, so far as gradus knows.
+func (m *Manager) crashOutside(c *course, b *box, reason string) {
+	m.mu.Lock()
+	b.outside = true
+	m.mu.Unlock()
+	m.crash(c, b, nil, reason)
+}
+
+// ofImage says whether what docker run said is a fault of the image: it has no command, or the runtime
+// could not start it, unless for want of what the machine gives.
+func ofImage(said string) bool {
+	return strings.Contains(said, "no command specified") ||
+		strings.Contains(said, "OCI runtime") && !strings.Contains(said, "no space left on device") && !strings.Contains(said, "cgroup")
 }
 
 // logs is the tail of the container's log, stdout and stderr together, oldest first; nil if Docker

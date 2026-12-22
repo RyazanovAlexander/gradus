@@ -32,6 +32,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
@@ -215,12 +216,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	})
 	// The image of each kit's container is built by the learner's own Docker, for their uid, on their
 	// action alone (DECISIONS.md, entries 35 and 41); a build ends when gradus stops.
-	env := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Built: registry.Built})
+	images := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Built: registry.Built})
 	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
-	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: env, Theme: chooser.Theme,
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: images, Theme: chooser.Theme,
 		Named: func(id string) kits.Named { return registry.Now().Named(id) }})
+	// The example of a kit of the learner's own runs in a container of the kit once its image is built,
+	// or they ask for it (entry 45).
+	env := example.New(ctx, images, registry, dir)
+	env.Execute(ides)
 	// The model's commands run in the course's container too: in gradus itself in an API's loop, and
 	// through gradus's own address from gradus mcp, which an engine starts: plain HTTP, since gradus
 	// listens on 127.0.0.1 alone.

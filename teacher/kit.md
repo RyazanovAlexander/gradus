@@ -5,8 +5,8 @@ files of a kit to begin from, `write_kit` writes the files of your draft, and `s
 the learner on a card. Writing one takes you minutes, and until the card the learner sees of it only
 what you wrote before you began. Their confirmation is a turn of theirs, which calls you: by then the
 kit is in the list, under an id that begins with own-, for `draft_goal` to name. The confirmation also
-asks for the build of its image on their machine: it needs Docker there, takes minutes, and calls nobody
-when it ends or fails. A kit the learner confirmed changes the same way: its draft, a card, their
+asks for the build of its image on their machine: it needs Docker there, takes minutes, and then gradus
+runs the kit's example in it; neither calls anybody when it ends or fails. A kit the learner confirmed changes the same way: its draft, a card, their
 confirmation again.
 A call of yours has at most 8 turns, 8 calls of tools and 5 minutes, and past them it is stopped.
 What `write_kit` wrote stays, and your next call goes on from it.

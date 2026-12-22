@@ -425,7 +425,7 @@ func (r *Registry) open(wait bool) (s shelf, release func(), ok bool) {
 		if folder != courses && sameFolder(folder, courses) {
 			continue
 		}
-		unlock, held := lockFolder(folder, wait)
+		unlock, held := disk.LockFolder(folder, wait)
 		if !held {
 			release()
 			return shelf{}, nil, false

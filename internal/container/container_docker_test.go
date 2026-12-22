@@ -24,6 +24,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
@@ -142,13 +143,15 @@ func startGradusOn(t *testing.T, courses string, images *image.Builders, uid, gi
 	store := course.NewStore(courses)
 	tu := tutor.New(ctx, store, &fake.Provider{}, registry)
 	tu.Execute(manager, "")
+	env := example.New(ctx, images, registry, courses)
+	env.Execute(manager)
 	listener, err := server.Listen(0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	g := &gradus{addr: listener.Addr().String(), store: store, manager: manager, stop: cancel, served: make(chan error, 1)}
 	go func() {
-		g.served <- server.Serve(ctx, listener, tu, images, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
+		g.served <- server.Serve(ctx, listener, tu, env, manager, settings.NewKeeper(t.TempDir(), settings.Settings{Provider: "fake"}, settings.Settings{}, func(settings.Settings) bool { return false }, nil, nil))
 	}()
 	t.Cleanup(func() {
 		cancel()

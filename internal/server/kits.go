@@ -26,12 +26,14 @@ type kitList struct {
 
 // listedKit is a tile of kitList. That of a kit of the learner's own alone says what the kit is now —
 // kits.Ready, kits.Unconfirmed or kits.Unreadable —, and the hash of its files, by which the page asks
-// for its picture anew once they change. Of one gradus cannot read there is the name of its folder,
+// for its picture anew once they change; and, of one that is ready, how its example ended. Of one gradus cannot read there is the name of its folder,
 // with no purpose and no category: the page of the kit says why.
 type listedKit struct {
 	kitTile
 	Standing kits.Standing `json:"standing,omitempty"`
 	Hash     string        `json:"hash,omitempty"`
+	// Example is how the example of a kit that is ready ended, when gradus ran it last.
+	Example kits.CheckOutcome `json:"example,omitempty"`
 }
 
 // kitTile is a kit in a few words, with its categories, in the order the kit names them, by which the
@@ -183,7 +185,12 @@ func listOf(now kits.Snapshot, lang string) kitList {
 		if own.Err != nil {
 			tile.ID, tile.Name = own.ID, kits.FolderOf(own.ID)
 		}
-		list.Kits = append(list.Kits, listedKit{kitTile: tile, Standing: now.Named(own.ID).Standing, Hash: own.Hash})
+		named := now.Named(own.ID)
+		listed := listedKit{kitTile: tile, Standing: named.Standing, Hash: own.Hash}
+		if named.Standing == kits.Ready && named.Kit.Checked != nil {
+			listed.Example = named.Kit.Checked.Outcome
+		}
+		list.Kits = append(list.Kits, listed)
 	}
 	slices.SortStableFunc(list.Kits, func(a, b listedKit) int {
 		return cmp.Compare(kits.FolderOf(a.ID), kits.FolderOf(b.ID))

@@ -240,7 +240,7 @@ func (m *Manager) exec(ctx context.Context, id string, b *box, dir string, argv 
 		res.Code = exit.ExitCode()
 		res.TimedOut = inside && res.Code == killed && took >= limit
 		if notRun(res.Code, res.Output) {
-			return Result{}, fmt.Errorf("docker exec did not run the command, %d: %s", res.Code, strings.TrimSpace(res.Output))
+			return Result{}, &notRunError{Result: res}
 		}
 	case err != nil:
 		return Result{}, err
@@ -318,6 +318,21 @@ func (m *Manager) halt(id string, b *box) {
 		return
 	}
 	m.retire(c)
+}
+
+// notRunError is a docker exec that never ran the command, with its code and what it said.
+type notRunError struct {
+	Result
+}
+
+func (e *notRunError) Error() string {
+	return fmt.Sprintf("docker exec did not run the command, %d: %s", e.Code, strings.TrimSpace(e.Output))
+}
+
+// byDaemon says whether Docker's daemon refused, or docker did not reach it: nothing of the command, or
+// of the image, was tried.
+func (e *notRunError) byDaemon() bool {
+	return e.Code != 126 && e.Code != 127
 }
 
 // notRun says whether a docker exec that exited with code, having said output, never ran the

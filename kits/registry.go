@@ -106,6 +106,9 @@ type Own struct {
 func (o Own) confirmed() Kit {
 	kit := o.Kit
 	kit.Confirmed = o.Hash
+	if o.mark.Hash == o.Hash {
+		kit.Checked = o.mark.Example
+	}
 	return kit
 }
 

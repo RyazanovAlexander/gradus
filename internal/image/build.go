@@ -117,6 +117,8 @@ type Builder struct {
 	tarred []byte
 	// built is told of the image there, and answers whether those of other versions may go.
 	built func(kits.Kit) bool
+	// ready is Builders.Ready's, of a kit just built; nil for a builder with no other beside it.
+	ready func(kit kits.Kit, anew bool) func()
 	// logf is gradus's log, where the builder says what it removed of earlier versions.
 	logf func(format string, args ...any)
 
@@ -365,7 +367,12 @@ func (b *Builder) run(run *build) {
 		missing := b.loaded()
 		// Whoever sees the image built finds no earlier version to put back.
 		alone := missing == "" && b.built(b.kit)
+		then := func() {}
+		if missing == "" && b.ready != nil {
+			then = b.ready(b.kit, true)
+		}
 		b.end(run, &code, missing)
+		then()
 		if alone {
 			b.prune()
 		}

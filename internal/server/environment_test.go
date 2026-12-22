@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -36,6 +37,11 @@ type fakeEnv struct {
 	watched  []string
 	watchers map[chan struct{}]struct{}
 	waitErr  error
+	// example is that of every kit, and examples how many times it was asked to run, which it does if
+	// runs says so.
+	example  *example.State
+	examples int
+	runs     bool
 }
 
 const testImage = "gradus-course:1000-1000-abacus-0123456789ab"
@@ -72,6 +78,22 @@ func (e *fakeEnv) Build(_ context.Context, kit kits.Kit) image.State {
 	e.mu.Unlock()
 	e.notify()
 	return state
+}
+
+func (e *fakeEnv) Example(kits.Kit) *example.State {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.example
+}
+
+func (e *fakeEnv) RunExample(_ context.Context, _ kits.Kit) (image.State, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.examples++
+	if e.runs {
+		e.example = &example.State{State: example.Running}
+	}
+	return e.state, e.runs
 }
 
 func (e *fakeEnv) Watch(kit string) (<-chan struct{}, func()) {

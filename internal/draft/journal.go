@@ -101,5 +101,6 @@ func (c *Cards) Confirmable(tool int64) (kits.Card, error) {
 func SayConfirmed(data Confirmed) string {
 	return "Confirmed the draft of the kit " + data.Kit + " by its latest card: «Подтвердить и собрать». With that the " +
 		"kit came into the list of kits and its draft left this course. The confirmation asks for the build of the kit's " +
-		"image too; whether it began, which needs Docker on their machine, and how it ended is not told here."
+		"image too, and for a run of its example after it; whether they began, which needs Docker on their machine, and " +
+		"how they ended is not told here."
 }

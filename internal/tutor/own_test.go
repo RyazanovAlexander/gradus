@@ -150,6 +150,48 @@ func TestTheTutorIsToldNothingOfAKitNotConfirmed(t *testing.T) {
 	told("gone", "whose folder is no longer there")
 }
 
+// The tutor is told once that the example of the kit did not pass, in the prompt of a course on it as in
+// the list before the goal, and no more once the kit is another version.
+func TestTheTutorIsToldThatTheExampleDidNotPass(t *testing.T) {
+	courses := t.TempDir()
+	o := putOwnKit(t, courses)
+	o.confirm()
+	c := &longCourse{t: t, at: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
+	c.add(journal.Learner, course.TypeCreated, map[string]string{"request": "Счёт"})
+	before := slices.Clone(c.entries)
+	c.call = c.add(journal.Gradus, TypeCallStarted, CallStarted{Cause: 1, Provider: "fake"})
+	draft := c.tool(widget.Goal, map[string]any{"subject": "S", "why": "W", "term": "T", "finish": []string{"F"}, "kit": "own-haskell"}, "shown")
+	c.end()
+	c.learner(widget.TypeConfirmed, widget.Confirmed{Tool: draft})
+	const said = "gradus ran the kit's example on the learner's machine, and it did not pass: its command failed, exit code 3."
+	told := func(what string, want int) {
+		t.Helper()
+		for _, entries := range [][]journal.Entry{before, c.entries} {
+			req, err := request("/course", toolset.Execution{}, o.registry.Now(), entries, teacher.Prompt, c.at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			whole := req.System
+			for _, turn := range req.Turns {
+				whole += "\n" + turn.Text
+			}
+			if got := strings.Count(whole, said); got != want {
+				t.Errorf("%s, of %d entries the tutor is told %d times, want %d", what, len(entries), got, want)
+			}
+		}
+	}
+	told("before it ran", 0)
+	three := 3
+	if err := o.registry.Checked(o.registry.Now().Named("own-haskell").Kit, kits.Checked{Outcome: kits.ExampleFailed, Code: &three, At: c.at}); err != nil {
+		t.Fatal(err)
+	}
+	told("failed", 1)
+	o.write("prompt.md", word+" of another prompt.\n")
+	told("changed", 0)
+	o.confirm()
+	told("another version", 0)
+}
+
 // ran is a run of the course's containers: the kit by the hash confirmed, the limit and the command.
 type ran struct {
 	id, confirmed, dir, argv string

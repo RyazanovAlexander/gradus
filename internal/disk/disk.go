@@ -1,5 +1,6 @@
 // Package disk writes the small files gradus keeps beside the courses — the settings, the marks of the
-// learner's own kits and the files of those —, so that one is whole whenever it is read.
+// learner's own kits and the files of those —, so that one is whole whenever it is read, and locks a folder
+// for one gradus of several.
 package disk
 
 import (

@@ -6,23 +6,31 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
 // Environment is the environment of the courses of each kit (DECISIONS.md, entries 35 and 41): the
-// image of the kit's container, built on this machine by the learner's Docker, and its state.
-// *image.Builders is it.
+// image of the kit's container, built on this machine by the learner's Docker, and its state; and the
+// example of a kit of the learner's own, run in a container of the kit (entry 45).
+// *example.Environment is it.
 type Environment interface {
 	// State is the state of the kit's image, Docker asked anew unless a build runs.
 	State(ctx context.Context, kit kits.Kit) image.State
 	// Build starts the build of the kit's image, unless one runs, Docker is missing or refusing or
 	// the image is there, and gives the state it leaves.
 	Build(ctx context.Context, kit kits.Kit) image.State
+	// Example is the example of the kit as it is: under way, or how it ended; nil for one that has not
+	// run, and for a kit of the binary.
+	Example(kit kits.Kit) *example.State
+	// RunExample runs the example of the kit, unless it runs already, and gives the state of the kit's
+	// image and whether the example runs: with no image there it does not.
+	RunExample(ctx context.Context, kit kits.Kit) (image.State, bool)
 	// Watch gives a channel that has a value when the state of a build of the image of the kit with
-	// the id changes, whatever its version, and its stop.
+	// the id, or that of its example, changes, whatever its version, and its stop.
 	Watch(kit string) (<-chan struct{}, func())
-	// Wait waits for the builds under way, which end with gradus, until ctx ends.
+	// Wait waits for the builds and the examples under way, which end with gradus, until ctx ends.
 	Wait(ctx context.Context) error
 }
 
@@ -35,9 +43,9 @@ var minInterval = 250 * time.Millisecond
 var errGoneKit = errors.New("there is no such kit")
 
 // routeEnvironment adds what the interface asks of the environment of a kit, the kits being those of
-// now when asked, which is one for
-// the machine, not one for each course: its state, its build, and the stream of its state, the name
-// of its step in the language of the interface, lang. The lesson's page asks for its course's kit,
+// now when asked, which is one for the machine, not one for each course: its state, its build, the run
+// of its example, and the stream of its state, the name of its step in the language of the interface,
+// lang. The lesson's page asks for its course's kit,
 // the page of a kit for its own (entry 41); a kit gradus does not have is 404, and one of the learner's
 // own that is not confirmed as it is, or cannot be read, 409 with which, `why`: it has no environment
 // (entry 45).
@@ -57,12 +65,17 @@ func routeEnvironment(mux *http.ServeMux, env Environment, now func() kits.Snaps
 	}
 	mux.HandleFunc("GET /api/environment/{kit}", func(w http.ResponseWriter, r *http.Request) {
 		if kit, ok := kitOf(w, r); ok {
-			writeJSON(w, http.StatusOK, stateIn(env.State(r.Context(), kit), kit, lang()))
+			writeJSON(w, http.StatusOK, environmentOf(env, env.State(r.Context(), kit), kit, lang()))
 		}
 	})
 	mux.HandleFunc("POST /api/environment/{kit}/build", func(w http.ResponseWriter, r *http.Request) {
 		if kit, ok := kitOf(w, r); ok {
 			buildEnvironment(w, r, env, kit, lang())
+		}
+	})
+	mux.HandleFunc("POST /api/environment/{kit}/example", func(w http.ResponseWriter, r *http.Request) {
+		if kit, ok := kitOf(w, r); ok {
+			runExample(w, r, env, kit, lang())
 		}
 	})
 	mux.HandleFunc("GET /api/environment/{kit}/events", func(w http.ResponseWriter, r *http.Request) {
@@ -91,8 +104,8 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 		return
 	}
 	waitForDocker(w)
-	state := stateIn(env.Build(r.Context(), kit), kit, lang)
-	switch state.State {
+	state := environmentOf(env, env.Build(r.Context(), kit), kit, lang)
+	switch state.State.State {
 	case image.Building:
 		writeJSON(w, http.StatusAccepted, state)
 	case image.Built:
@@ -102,10 +115,33 @@ func buildEnvironment(w http.ResponseWriter, r *http.Request, env Environment, k
 	}
 }
 
+// runExample takes {}, the learner's action that runs the example of a kit of their own, again or for
+// the first time (DECISIONS.md, entry 45), and answers with the state of the kit's environment: 202, its
+// example running, one under way not started twice; or 409, with no image of the kit there, or gradus
+// stopping. The example of a kit of the binary is not run here: 404. The body is JSON as that of a build
+// is, and the run goes on whatever happens to the page.
+func runExample(w http.ResponseWriter, r *http.Request, env Environment, kit kits.Kit, lang string) {
+	if !kit.Own() {
+		writeError(w, http.StatusNotFound, "gradus runs the example of a kit of the learner's own alone")
+		return
+	}
+	var body struct{}
+	if !readJSON(w, r, &body, `{}`, errLongBody) {
+		return
+	}
+	waitForDocker(w)
+	state, runs := env.RunExample(r.Context(), kit)
+	status := http.StatusAccepted
+	if !runs {
+		status = http.StatusConflict
+	}
+	writeJSON(w, status, environmentOf(env, state, kit, lang))
+}
+
 // streamEnvironment is the state of the kit's environment, as server-sent events, until the page
 // goes or gradus stops: an event state with the JSON of GET /api/environment/{kit} when the page
-// comes, then again each time the build changes it — its step, a line of its output, its end —, at
-// most once in minInterval, the last state always sent. A comment every heartbeat keeps the
+// comes, then again each time the build changes it — its step, a line of its output, its end —, or the
+// example of the kit begins or ends, at most once in minInterval, the last state always sent. A comment every heartbeat keeps the
 // connection open, as the stream of a course's events does. Each state is of the kit with the id as
 // it is then; once no course may take it the stream ends, and the page that comes again is told why.
 func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, id string, now func() kits.Snapshot, lang func() string) {
@@ -122,7 +158,7 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 		if named.Standing != kits.Ready {
 			return errGoneKit
 		}
-		if err := stream.send("state", "", stateIn(env.State(r.Context(), named.Kit), named.Kit, lang())); err != nil {
+		if err := stream.send("state", "", environmentOf(env, env.State(r.Context(), named.Kit), named.Kit, lang())); err != nil {
 			return err
 		}
 		return stream.flush()
@@ -163,6 +199,23 @@ func streamEnvironment(w http.ResponseWriter, r *http.Request, env Environment, 
 			return
 		}
 	}
+}
+
+// environmentState is the state of the environment of a kit, as GET /api/environment/{kit} gives it:
+// that of its image, and, once the image is there, of the example of a kit of the learner's own,
+// absent while it has not run.
+type environmentState struct {
+	image.State
+	Example *example.State `json:"example,omitempty"`
+}
+
+// environmentOf is the environment of the kit whose image has the state, in the language of the interface.
+func environmentOf(env Environment, state image.State, kit kits.Kit, lang string) environmentState {
+	s := environmentState{State: stateIn(state, kit, lang)}
+	if state.State == image.Built {
+		s.Example = env.Example(kit)
+	}
+	return s
 }
 
 // stateIn is the state of the kit's image with the name of its step in the language of the

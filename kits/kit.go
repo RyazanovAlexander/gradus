@@ -59,6 +59,10 @@ type Kit struct {
 	// builds or runs (Usable), and for a kit of the binary, which needs no confirmation. The registry
 	// alone sets it.
 	Confirmed string `yaml:"-"`
+	// Checked is, of a kit of the learner's own confirmed, how its example ended when gradus ran it in a
+	// container of the kit's image (DECISIONS.md, entry 45); nil while it has not. The registry alone
+	// sets it.
+	Checked *Checked `yaml:"-"`
 }
 
 // Usable says whether the kit may be built, run and told to the model: one of the binary, or one of

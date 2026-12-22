@@ -9260,8 +9260,9 @@ the draft, with its card in the journal and the prompt's part for a kit (below,
 gradus's API, with the first of the two triggers (below, "Settled in the task
 of the card's confirmation"); and the card itself, drawn in the chat with its
 confirmation and the build (below, "Settled in the task of the card in the
-chat"). Not built yet: the run of the example, the second trigger and the
-deletion.
+chat"); and the run of the example, its mark and gradus's API of it (below,
+"Settled in the task of the example"). Not built yet: the example on the
+card, on the tile and on the page, the second trigger and the deletion.
 
 **Decision.**
 
@@ -9294,7 +9295,7 @@ deletion.
     kit's folder, so that no kit confirms itself. gradus alone writes it,
     on the learner's action: for each kit, the hash of what was confirmed
     and when, the hash of each file, and, once it is run, how its example
-    ended, for which hash and when;
+    ended and when;
   - **the hash** is of every file of the folder, by path, length and
     contents, not of `image/` alone: the list of commands, `widen` and the
     prompt lie outside it. A file changed, added or taken away is a kit not
@@ -10117,6 +10118,54 @@ the orchestrator of the work.
   widths of the two chats, 772 and 388 px, and the comparison of the screens takes
   the card alone, cut out of the chat it stands in. Rejected: **a board of a whole
   screen for each state**: fourteen of them, whose chat and lesson other boards draw.
+
+**Settled in the task of the example**, on 2026-12-22, by the agent and the
+orchestrator of the work.
+
+- **When it runs**: once a build of an own kit ends well, always; once a build is
+  asked for and the image is there already — the kit confirmed again, or a version of
+  the same image —, if the example of that version has not run; and on the learner's
+  action, `POST /api/environment/{kit}/example`. gradus runs nothing by itself: not
+  at its start, nor of a kit built before. It is run of the version the learner
+  confirmed last, which may be another than the one built, of the same image.
+- **The container is a course's**, by the same code, under an id no course has,
+  `kit-example-…`: the bridge of the IDE, the list of the courses and the deletion
+  do not know it, and the start and the stop of gradus remove it as any other. **Its
+  cache has no name** and goes with it, so that the example sees what the image
+  holds, as the first course of the kit does. Rejected: **the kit's own volume**: an
+  example that passes on what an earlier version left there proves nothing, and one
+  that fails leaves its rest to the courses.
+- **The files are in `.examples/` of the folder of courses**, which Docker reaches as
+  it reaches a course's, a folder for each run, removed after it whatever the
+  outcome, written through no link. gradus holds a lock on the folder of its run, so
+  that the start of another removes those of a gradus killed and never those of one
+  that lives. Rejected: **the pid in the name**: another program may have it since.
+- **Four outcomes**: `passed`; `failed`, with the code, a program that could not be run
+  among them, by the code of a shell, 126 or 127; `timeout`; and `no-start`, the
+  container that did not start or ended before the command did, or, of a kit of no
+  command, did not last two seconds. What says nothing of the kit — Docker that does
+  not answer or stops under the container, a disk that is full, a machine with no
+  `/dev/net/tun` — is `unknown`, and in no mark: a kit is not marked for them, nor
+  the tutor told.
+- **The mark holds the outcome, the code and the time**, `example`, with no hash of its
+  own: it is the mark's of one version, goes with it to `previous` and comes back with
+  it, and a confirmation of another version begins without it. Rejected: **the hash
+  beside the outcome**, as this entry first had it: it would repeat the mark's.
+- **The output is in memory only**, its last 200 lines and 16 KB at most, the log of
+  the container for one that did not start: after a restart of gradus the outcome
+  stays, and the learner checks again to see the lines. Rejected: **the output in
+  the marks**: the registry reads them each time the kits are asked for.
+- **A run gives way**: another version confirmed ends it, with nothing written, and the
+  build does not wait for its end; gradus stopping ends it too. A request that still
+  holds the version before runs nothing and ends nothing.
+- **The state of the kit's environment says it**, `example`, once the image is there:
+  `running`, an outcome or `unknown`; a page sees the image built and its example running at
+  once. The tile has the outcome alone.
+- **The tutor is told one line** of an example that did not pass — how, and the code,
+  not the output —, in the list of the kits and in the prompt of a course on the kit,
+  while that version is the one confirmed. It calls nobody, and hinders no course.
+- **The earlier version of a kit goes once the image of the new one is built**, whatever
+  its example does, as decided above.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

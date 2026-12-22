@@ -19,6 +19,7 @@ type Builders struct {
 
 	mu    sync.Mutex
 	byKit map[string]*kitBuilders
+	ready func(kit kits.Kit, anew bool) func()
 }
 
 // kitBuilders are the builders of the versions of one kit, by the hash of what the image is built from.
@@ -37,6 +38,24 @@ type versionBuilder struct {
 // of each request, and whose builds end when ctx does.
 func NewBuilders(ctx context.Context, cfg Config) *Builders {
 	return &Builders{ctx: ctx, cfg: cfg, byKit: map[string]*kitBuilders{}}
+}
+
+// Ready has ready called each time the image of a kit is there after a build was asked for: anew, built
+// now, before anybody is told that it is, and the function it gives once they are, before the images of
+// other versions are removed; or found there, and that function at once. The kit is one of the image,
+// which may be of several versions. It is set before the first build is asked for.
+func (bs *Builders) Ready(ready func(kit kits.Kit, anew bool) func()) {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	bs.ready = ready
+}
+
+// Wake tells those who watch the kit with the id (Watch) that what is said of its image may be another.
+func (bs *Builders) Wake(kit string) {
+	bs.mu.Lock()
+	shared := bs.each(kit).shared
+	bs.mu.Unlock()
+	shared.notify()
 }
 
 // Of is the builder of the image of the kit as it is given, which is then the kit's current version:
@@ -71,6 +90,7 @@ func (bs *Builders) of(kit kits.Kit) *versionBuilder {
 	cfg := bs.cfg
 	cfg.Kit = kit
 	b := &versionBuilder{Builder: newVersionBuilder(bs.ctx, cfg, each.shared)}
+	b.ready = bs.ready
 	each.byVersion[version] = b
 	each.shared.ask(b.Builder)
 	return b
@@ -100,6 +120,7 @@ func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
 	bs.mu.Lock()
 	b := bs.of(kit)
 	b.requests++
+	ready := bs.ready
 	bs.mu.Unlock()
 	defer func() {
 		bs.mu.Lock()
@@ -109,6 +130,9 @@ func (bs *Builders) Build(ctx context.Context, kit kits.Kit) State {
 	state := b.Build(ctx)
 	if state.State == Built {
 		bs.cfg.built(kit)
+		if ready != nil {
+			ready(kit, false)()
+		}
 	}
 	return state
 }

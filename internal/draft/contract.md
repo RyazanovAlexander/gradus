@@ -52,7 +52,9 @@ example: [runghc, -Wall, Main.hs]   # a command of the list that exits 0 in exam
 A kit that runs nothing has `commands: []` alone: with no limit and no example.
 
 example/ — a lesson's folder as a task of the kit leaves it when solved: its files, which the
-command of the example passes in the kit's container.
+command of the example passes in the kit's container. gradus runs it itself once the image of a
+confirmed kit is built, each file executable and `cache` as the image leaves it; of a kit that runs
+nothing it starts the container.
 
 prompt.md — the subject's part of your prompt in a course on the kit: facts of its toolchain, how
 a solution is checked by its commands, what a lesson's folder holds, what the container lacks.
