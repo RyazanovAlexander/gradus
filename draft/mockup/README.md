@@ -1528,7 +1528,10 @@ entry 7 holds.
      goal, and the learner confirms it with the goal, which shows it as
      «Набор» as `Main.dc.html` draws it. The board of «Наборы» takes its
      tiles from the kits' files, and the page of a kit shows the kit's own
-     description of its environment. Kits the learner writes are deferred.
+     description of its environment. Kits the learner writes are deferred;
+     decided since, on 2026-12-22, by entry 45, and neither drawn nor built
+     yet: their tiles in the same grid, marked «Пользовательский», the card
+     of a kit in the chat and on its page, «Создать набор».
    - Built on 2026-12-16: the board's tiles from `kits/`, by the mockup's
      runtime, and the kit's description of its environment on its page,
      the Go kit's in HTML, with the state of the image by «Среда».

@@ -51,7 +51,11 @@ lesson shortened before the current one, in place of entry 33's three and a
 line for every older lesson. Entry 44, accepted on 2026-12-21, lets a kit
 widen its container's boundary by user namespaces of its own, a short list
 gradus knows, and gives every course's container a limit of processes and
-memory. Still in question: entry 8, for the clone of a repository.
+memory. Entry 45 lets the learner have kits of their own, written by the
+tutor in a course's chat or put in place by hand, outside the binary, each
+confirmed by its very files before it is built or run, and gives the IDE of
+every kit an origin apart from gradus's. Still in question: entry 8, for the
+clone of a repository.
 
 ---
 
@@ -164,6 +168,11 @@ a message of the chat. No save and no timer calls it.
 model; no trigger is added for the finish, which the model proposes in a
 call that runs anyway.
 
+**Amended by entry 45** (2026-12-22): the model is also called on a kit of
+the learner's confirmed in a course's chat, and on a failure of its build or
+of its example the learner gives to the tutor. The end of a build calls
+nothing.
+
 ## 8. Single-user, local, no server — Accepted
 
 **Decision.** The whole application runs on the learner's machine. The only
@@ -183,6 +192,10 @@ key is one option among several.
 **Amended by entry 36**, accepted on 2026-12-13: «Наборы», a page that only
 shows the kits built into the binary — no launcher, no proxy, no download —,
 is not the catalogue rejected here, which stays rejected.
+
+**Amended by entry 45** (2026-12-22): «Наборы» will show the learner's own
+kits too, folders on their machine. Still no catalogue: gradus fetches no
+kit by a link and shares none.
 
 ## 9. No teacher Docker image for now — Accepted; amended by entry 35, the course's image
 
@@ -2188,6 +2201,11 @@ and ends with today's date. An API's system prompt no longer closes with
 the date: a text of gradus's ends the last message with it. Anthropic's
 own API is sent marks of the cache.
 
+**Amended by entry 45** (2026-12-22): the build of the learner's own kit
+reaches the hosts that kit names, or others: gradus does not check them, and
+the card the learner confirms it by says so. The limits of a call stay for a
+call that writes a kit.
+
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
 Decided by the owner on 2026-12-08, for the first conversation with the
@@ -2588,6 +2606,13 @@ them; **the learner's action drawn between them**, such as «Проверить�
 message — the learner did not write it, and the verdict's card names the
 check already.
 
+**Amended by entry 45** (2026-12-22): the chat gains the card of a kit the
+tutor wrote, which the learner confirms, and two triggers — the kit
+confirmed there, `kit.confirmed`, and a failure of its build or its example
+given to the tutor, `kit.failed` —; before the goal the tutor has the tools
+that write a kit, in a draft of the course's folder; `draft_goal` offers the
+learner's kits that are confirmed beside the binary's.
+
 ## 30. The folder of courses, a course's folder and an entry of the journal — Accepted
 
 Decided by the owner on 2026-12-08, when the first course was built: what
@@ -2794,6 +2819,11 @@ convention itself, in a few lines, with no dependency.
   dependency for what is a few lines here.
 - Moving `~/gradus/courses` on the first start: code for no learner, as
   there was no release.
+
+**Amended by entry 45** (2026-12-22): the folder of courses holds the
+learner's own kits too, `kits/`, and the marks of their confirmation,
+`kits.json`; a course's folder may hold the drafts of kits its tutor writes,
+`kits/`.
 
 ## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted; superseded by entry 35 but for the allowlist
 
@@ -5560,6 +5590,13 @@ seccomp of gradus's, and a TUN device —, with no capability and
 still no network; and every course's container has a limit of 4,096
 processes and of three quarters of the memory Docker has, with no swap.
 
+**Amended by entry 45** (2026-12-22): `/ide/` is to be answered from an
+origin that is not that of gradus's pages and API, for every kit, since a
+kit of the learner's may join any program to it; the way a probe decides.
+Until that is built, it stays on gradus's own origin, as above. The image of
+the learner's own kit is built once they confirm its files, from the chat or
+the kit's page as well as from the lesson's.
+
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
 Proposed on 2026-12-13, when the work on «Наборы» was planned, from what the
@@ -5843,6 +5880,12 @@ the image beside it; the commands keep their synopsis; the board of
 state of the image by the heading «Среда», the Go kit's diagram its own
 HTML, `kits/go/image/README.html` and `README.ru.html`, as it was drawn.
 
+**Amended by entry 45** (2026-12-22): «Наборы» shows the learner's own kits
+in the same grid, with a mark that they are theirs, and has «Создать набор»,
+which leads to the start screen; the page of an own kit confirms it, builds
+it, checks its example again and deletes it. The page of a kit of the binary
+still launches nothing.
+
 ## 37. «Удалить» erases a course's folder whole, and there is no archive — Accepted
 
 Decided by the owner on 2026-12-14: a course stayed in «Мои курсы» for
@@ -5937,6 +5980,11 @@ It decides what entry 28 left open and closes
 - **A stream held by the course's page**, so that it left at once on a
   deletion elsewhere: the stream holds the course's container, which the
   page of a course does not need.
+
+**Amended by entry 45** (2026-12-22): a course's folder may hold drafts of
+kits, `kits/`, erased with it; a kit confirmed is not the course's and
+stays. The learner's own kit is deleted by a menu and a dialog of the same
+kind.
 
 ## 38. The teacher's prompt states facts, and the tutor works in the lesson's files as the learner asks — Accepted
 
@@ -8099,7 +8147,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
   rejected: a kit is a folder, and its container is started as a course's
   is.
 
-**Deferred by the owner.** **Kits written by the learner, or by the model
+**Deferred by the owner; decided since by entry 45** (2026-12-22). **Kits
+written by the learner, or by the model
 at the learner's request**, lying outside the binary: an epic of its own,
 after this one, which decides first how. One way it must have: the learner
 describes in a dialog with the model what they want to learn, and the
@@ -8121,6 +8170,12 @@ of the cache of one uid that this entry leaves unused: decided above, in
 the task of the old images, 2026-12-16. The images and the volume of a kit
 the binary no longer has, which no build of it removes: a row of the debt
 (`RUN.md`). A kit's own colours on its page (entry 36).
+
+**Amended by entry 45** (2026-12-22): a kit may lie outside the binary, the
+learner's own, of this same contract, its id in gradus begun with `own-`,
+which no kit of the binary has; it is built, run and told to the model only
+once the learner confirms its files, and gradus runs its example after its
+build. A fault of an own kit stops neither gradus nor the other kits.
 
 ## 42. The tokens of a call are in the journal, and the lesson shows those it took — Accepted
 
@@ -9128,3 +9183,324 @@ concurrency first, as the owner decided when that kit was planned
   - **A condition on `cpu`**: it stops `perf record`, measured.
   - **`EPERM` for the events refused**: measured, perf takes it for a
     fault and does not fall back.
+
+## 45. The learner's own kits: outside the binary, built and run only once the learner confirms their very files — Accepted
+
+Decided by the owner on 2026-12-22, in two sittings: when the work on the
+learner's own kits was planned — the dialog in the course's chat, the
+kit's place among the others in «Наборы», `widen` with the learner's
+consent, a failure given to the tutor by the learner's action alone, a
+folder put there by hand, the deletion —, and when this entry was planned,
+each of its questions from options with a recommendation — the place, the
+draft and the mark, the ids, the origin of the IDE, a course of a kit
+changed, the triggers, the tools, the example, the card and the bounds.
+What the agent settled is marked so. It decides what entry 41 deferred,
+and amends entries 7, 8, 27, 29, 30, 35, 36, 37 and 41. The owner read it,
+with the earlier version of a kit kept until the new one is built, and
+accepted it the same day. Nothing of it is built yet.
+
+**Decision.**
+
+- **The learner's own kit is a kit of the same contract**, entry 41's: a
+  folder with `kit.yaml`, `kit.svg`, `prompt.md`, `teacher.yaml`, `image/`
+  and `example/`, read as strictly as a kit of the binary. The rules of
+  this repository — exact versions, sums, `hosts` present — are not asked
+  of it. Two ways lead to one: the tutor writes it in the chat of a course
+  no kit fits, or the learner puts its folder in place by hand. gradus has
+  no page that imports one, and fetches none by a link.
+- **Where it lies**: `kits/<id>/` in the folder of courses, beside
+  `settings.json`, so that `-courses` moves the kits with the courses that
+  use them, and `gradus mcp`, which knows a course's folder, finds them
+  beside it with no argument more. A course's folder is named by its time
+  (entry 30), so `kits/` is taken for none.
+- **Its id inside gradus begins with `own-`**, which gradus adds: the
+  folder `kits/haskell/`, whose `kit.yaml` says `id: haskell`, is
+  `own-haskell` in the list the tutor is told, in the goal, in the tag and
+  the label of its image, in the name of its volume and in the addresses
+  `/kits/{id}` and `/api/…`. The folder and its `kit.yaml` hold the id as
+  the contract has it, so a folder of `kits/` of this repository, copied,
+  works as it is. No kit of the binary has an id that begins with `own-`,
+  which a test holds: an own kit never meets one, not after an update of
+  gradus either. The interface shows the kit's name, not its id. The id in
+  its `kit.yaml` is 60 characters at most, so that both fit entry 41's 64
+  (the agent's).
+- **Nothing of an own kit is built, run or told to the model until the
+  learner confirms it**, and what is confirmed is the very files:
+  - **the mark** is in `kits.json`, beside `settings.json`, outside the
+    kit's folder, so that no kit confirms itself. gradus alone writes it,
+    on the learner's action: for each kit, the hash of what was confirmed
+    and when, and how its example ended, for which hash and when;
+  - **the hash** is of every file of the folder, by path, length and
+    contents, not of `image/` alone: the list of commands, `widen` and the
+    prompt lie outside it. A file changed, added or taken away is a kit not
+    confirmed;
+  - **the learner confirms what was shown**: the request names the hash of
+    the kit the card drew, and gradus refuses it, 409, if the files have
+    another by then;
+  - **what is not confirmed is refused everywhere** — the build, the
+    container, `run`, in gradus and through `gradus mcp` —, `draft_goal`
+    does not offer it, and none of its words goes into a prompt: not its
+    `tutor`, not its `prompt.md`. The one exception is the course whose
+    tutor writes it, which reads its own draft;
+  - **a kit of the binary needs no confirmation.**
+
+  The agent's: gradus reads the folder into memory once, takes the hash of
+  what it read, and builds, runs and tells from those bytes, never from the
+  disk again, so nothing changes between the check and the use. A
+  confirmation in the chat writes the folder first and the mark last: a
+  crash between the two leaves a kit to confirm. A `kits.json` gradus
+  cannot read confirms nothing; gradus starts, says so in its log and in
+  «Наборы», and the next confirmation writes it anew.
+- **The draft lies in the course that writes it**, `kits/<id>/` of the
+  course's folder, beside `state/` and `workspace/`, and is not mounted
+  into the container. Confirmed in the chat, it is copied into the folder
+  of the learner's kits, in place of the version there, and leaves the
+  course; the tutor's next change starts from the kit as confirmed. So
+  while the tutor changes a kit, it stays confirmed as it was, and other
+  courses go on with it; a draft given up is in no list and goes with its
+  course.
+- **A new version of a kit** (the agent's, from the review of this entry):
+  - **the card names what it replaces**, whatever lies there: a version
+    confirmed, or a folder put there by hand and never confirmed; and the
+    confirmation is refused, as for the draft, if that folder has changed
+    since the card was drawn;
+  - **a container is known by the hash of the kit it was started from**, not
+    by the kit's id alone, nor by its image's tag, which leaves out `widen`
+    and the commands: the next start, or the next command, after a new
+    version is confirmed is in a container of that version, as with another
+    kit (entry 41);
+  - **the version replaced from the chat is kept until a build of the new
+    one ends well**, in `kits/.previous/<id>/` with its mark, and its image
+    stays, since only such a build removes earlier ones (entry 41). A build
+    that failed would else leave every course on the kit with none: until
+    the tutor mends it, the learner may put the earlier version back, by an
+    action beside the failure, «Вернуть прежнюю версию», with no build. A
+    version changed by hand in its folder has no such copy.
+- **A kit gradus cannot read is no fault of gradus**: it stops neither its
+  start nor the other kits, stands in «Наборы» with the reason, and is
+  chosen by no goal. A link in place of a file or a folder, a file that is
+  not a plain one and a folder past the bounds are such reasons. A kit
+  added, changed or removed is seen without a restart. The agent's: a name
+  at the top of `kits/` that begins with a dot, and a file there, are passed
+  over; so are, anywhere in a kit's folder, in the reading, the hash and the
+  build alike, the files a system or an editor leaves behind it —
+  `.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`, `*.swp`, `*~` —, so that a
+  look into a folder takes no kit from its courses; a category whose key a
+  kit of the binary names takes that kit's name for it, and one whose key
+  only own kits name, the name of the first by id, so that no own kit fails
+  by another's words. The fault `CheckCategories` finds stays one of the
+  binary's kits alone.
+- **The bounds of a kit's folder**: 200 files, 256 KB a file, 1 MB in all,
+  and 64 KB for each of `kit.yaml`, `kit.svg`, `prompt.md` and
+  `teacher.yaml`. The largest kit of the binary has 32 files, another
+  131,776 bytes, the largest file of any 59,199. `tutor` of `kit.yaml` is
+  2,000 characters at most, since the prompt of every course before its
+  goal holds it (the agent's; the longest of the binary's is 1,295). What
+  is larger, a kit downloads in its build.
+- **The dialog is the course's chat.** The request is an ordinary one; the
+  tutor says that no kit fits and writes one, and shows it by a card.
+  «Создать набор» in «Наборы» leads to the start screen, the same way.
+- **The tools of the tutor** are three: one reads files of a kit — of the
+  binary's, of an own one confirmed, of the draft —, several at once; one
+  writes the draft — begun from one of those kits or from nothing, several
+  files in one call, each whole or by the replacement of a piece of it,
+  files removed —; one shows the draft to the learner as the card. They
+  write in the course's draft alone. What the strict reading finds comes
+  back to the model in words it can mend the kit by; a draft that fails is
+  not shown. The contract of a kit's folder is told by the tools, when a kit
+  is written, not by the prompt of every course, which gains a few facts at
+  most (entry 38). Their names and schemas are their task's.
+  - **The limits of a call stay**, 8 turns and 5 minutes (entry 27). The
+    draft is on the disk and outlives the call: one that ended at a limit
+    leaves what it wrote, and the learner's next message goes on from
+    there.
+  - The agent's: the binary holds no example of its kits (entry 41), so a
+    draft begun from one has none until the tutor writes it, and the
+    reading says so. The tools are given until the goal is confirmed, and
+    after it while the course's kit is an own one or the course has none.
+    In the context of a call, the contents of a kit's files, written or
+    read in an earlier call, are always left out, each a path and its size
+    in gradus's mark, though the opening of a course is given whole (entry
+    43): it would carry them into every call of the course.
+- **The card of the kit**, in the chat for a draft and on the page of a kit
+  for a folder put there by hand, says before the confirmation:
+  - the kit's picture, its name and what it is for;
+  - the commands the tutor will run in it;
+  - what its build downloads and from where, as the kit says it, or that
+    the kit does not say;
+  - the boundary of its container in gradus's words, with those of each
+    name of `widen` (entry 44): a kit the model wrote may widen its
+    boundary, by the same confirmation;
+  - plainly, that the build runs the kit's `Dockerfile` with a way to the
+    internet and to the learner's local network, that the hosts are those
+    the kit names, and that gradus does not check them;
+  - its `Dockerfile` and every other file, each opened in place; and for a
+    new version of a kit confirmed before, which files changed, and that it
+    replaces the earlier one.
+
+  Its actions are «Подтвердить и собрать», one action, which confirms the
+  files and starts the build, and, in the chat, «Попросить изменить», which
+  opens the field with words to go on, as «Изменить» of the goal does. The
+  build's progress stands under it. A card of an earlier version stays in
+  the chat, replaced, and confirms nothing; the journal keeps with the call
+  that showed it what the card draws and the hash, so that it is drawn with
+  no files.
+- **Two triggers more** (entry 7): **a kit confirmed in a course's chat**,
+  after which the tutor drafts the goal while the image builds, or goes on
+  with the course that has one, and **a failure given to the tutor**. A
+  build that ends or fails, an example that fails and a kit confirmed on its
+  page call no model. Each trigger is an entry of the journal, the
+  learner's: `kit.confirmed`, `{tool, kit, hash}` — the call that showed the
+  kit —, and `kit.failed`, `{kit, hash, stage, code, output}` — the build or
+  the example, its code of exit and the end of its output, 8,000 characters
+  at most. Sent while a call runs, each is refused, 409, as a message is.
+  The output is told to the model as data gradus gives, not as words of the
+  learner's (the entries and the bound the agent's).
+- **A failure goes to the tutor by the learner's action alone**, «Отдать
+  тьютору» on the card of a failed build or example in a course — in its
+  chat, or in the IDE's place in its lesson —, whose tutor it calls; the
+  page of a kit has no course, and no such action. The tutor changes the kit
+  and shows it again, and the learner confirms it again. A failure of a
+  version since replaced is not given.
+- **gradus runs the kit's example itself**, once a build of an own kit ends
+  well, as a part of the learner's one action: a container of the kit, of
+  the boundary and the limits of a course's, with a copy of `example/` as a
+  lesson's folder, every file of it executable, since a kit's files are
+  read, as those of an image's context are, without their modes, and an
+  example may run a script of its own; the command of `teacher.yaml` checked
+  as a command of the model and run for the kit's limit; a kit of no command
+  is checked by its container started. The container is removed whatever the
+  outcome. An example that failed marks the kit, on the card, on its tile
+  and on its page; the card and the page have «Проверить снова», the card in
+  a course «Отдать тьютору» too; and the tutor is told of it as a fact; it
+  blocks neither the goal, which may be confirmed before the build ends, nor
+  a lesson. The examples of the binary's kits are CI's (entry 41).
+- **A course whose kit is not confirmed** — its files changed by hand since
+  —, cannot be read or is gone is as a course with no kit (entry 41): its
+  chat works, its system prompt has no subject's part, it has no `run` and
+  starts no container, and the tutor is told which of the three it is. In
+  the IDE's place stands a card that says so and leads to the kit's page. A
+  container that runs already was started from files confirmed: it lives to
+  its ordinary end, while `run` refuses. Confirmed, the kit serves the
+  course again with nothing more to do.
+- **«Наборы» shows own kits among the others**, in the same grid, with
+  their pictures and categories, and with a mark that the kit is the
+  learner's, «Пользовательский», on the tile and on the page, which is not
+  to be taken for a category; a tile says too that its kit waits for a
+  confirmation or cannot be read. The page of an own kit holds what the
+  learner does with it: its confirmation, its build, its example checked
+  again, its deletion. The page of a kit of the binary still launches
+  nothing (entry 36).
+- **An own kit is deleted by the learner**, by a menu «…» of its tile and
+  its page and a dialog, as a course is (entry 37), which names the courses
+  on it: its build is interrupted, its containers are removed, then its
+  images, its volume, its mark and its folder. The courses stay, with no
+  kit until the tutor drafts a goal with another. Where Docker does not
+  answer, the folder does not go in silence: the learner is told which
+  images and which volume stay. A kit of the binary has no such menu.
+- **The IDE of every kit is of another origin than gradus's.** Today the
+  lesson frames `/ide/{id}/` of gradus's own origin, with no sandbox (entry
+  35). What answers there is whatever the kit's relay joins to: for an own
+  kit, any program, whose script in the learner's browser would call
+  gradus's API as the learner does — confirm a kit, change the settings,
+  write into a course —, past the container's boundary and past the
+  confirmation. So the interface of a kit, of the binary or own, is served
+  from an origin that is not that of gradus's pages and API: `/ide/` is
+  answered there alone, and nothing else is; gradus's pages alone may frame
+  it; a WebSocket is taken only from that origin. gradus still listens on
+  127.0.0.1 alone. How — a second port, or the names `127.0.0.1` and
+  `localhost` of one —, whether each course can have an origin of its own,
+  what the frame's sandbox allows, and whether a policy can keep the
+  interface's script from the internet, a probe in the browser decides, in
+  a task of its own, before an own kit can be run. It closes the same way
+  for a program of a lesson that takes the place of code-server's socket in
+  a kit of the binary.
+- **A container of an own kit is removed with its anonymous volumes** (the
+  agent's): a `VOLUME` of its `Dockerfile` makes one for each container,
+  which `docker rm` leaves.
+
+**Why.**
+
+- **Confirming the files, not the kit**: the model writes the list of the
+  commands it will run, and the `Dockerfile` that runs with the network on
+  the learner's machine. What stands between is the container's boundary,
+  which is gradus's, and the learner's eye, which is worth something only
+  if what was seen is what runs.
+- **The draft apart from the kit**: a kit serves several courses, and a
+  change under way in one would take the confirmation from all.
+- **`own-` in gradus, not in the kit**: a journal names its kit by the id
+  alone, for good. Without a prefix, a gradus that one day ships a kit
+  `haskell` would move a course to another environment without a word, and
+  the two would share the tags of images and the volume of a cache. Asked
+  of the author, the prefix would make a kit copied from this repository
+  fail to be read.
+- **The tutor called on the confirmation**: the build takes minutes, and
+  the goal can be agreed meanwhile, as an image is built while a route is.
+- **A kit begun from another**: every kit of the binary with an IDE repeats
+  the steps of code-server, of the learner's user and of the settings,
+  which the model would write again from memory, inside 5 minutes.
+- **An example that does not block**: entry 4 tolerates the model's
+  mistakes, the example is the model's work too and may itself be the
+  mistake, and a goal confirmed before the build ends would be stranded.
+- **Another origin for every kit**, not for own ones alone: one way of the
+  bridge to keep and to test.
+
+**Rejected.**
+
+- **A workshop of kits in «Наборы»**, with a chat and a journal of its
+  own, and **a panel of the kit beside the chat**: drawn, and refused by
+  the owner for the card in the chat; the learner thinks of no kit until a
+  course needs one.
+- **The folder of kits beside the folder of courses**, one for every
+  `-courses`: a flag and an argument of `gradus mcp` more, and a stand or a
+  test would share the learner's kits.
+- **The draft in the folder of the kits**: see "Why"; drafts given up would
+  gather in «Наборы».
+- **The mark in the kit's folder**: a kit could bring its own confirmation.
+  **In the course's journal**: a folder put by hand has no course, and a
+  course deleted would take the confirmation of a kit others use.
+- **An id shared with the binary's kits**, the binary's winning, or the
+  learner's: the first changes a course's kit at an update of gradus, the
+  second lets a folder take the place of a kit gradus vouches for.
+- **The IDE on gradus's origin with a warning on the card**: the
+  confirmation would grant more than it shows. **No web interface for own
+  kits**: a lesson of code would have nowhere to write it. **Another origin
+  for own kits alone**: see "Why".
+- **A course going on with the last version confirmed**, from a copy kept
+  by gradus: two copies of a kit, and a change by hand that does nothing
+  and does not say why.
+- **No call on the confirmation**: the chat would stop for the length of a
+  build. **A call when a build fails**: no act of the learner's.
+- **The kit written from nothing**: see "Why". **Higher limits of a call
+  for a kit**: every provider changes for one use, and the draft outlives
+  the call. If the probe on a real model shows that a kit does not fit, it
+  is a question to the owner.
+- **The goal blocked until the example passes**, and **the example run by a
+  button alone**, which most would not press: see "Why".
+- **The `Dockerfile` open on the card**: some hundreds of lines in the
+  middle of the chat, over the warning. **No files on the card**: a
+  confirmation of what is not shown.
+- **The hosts checked by gradus**, by a proxy of the build or by reading
+  the `Dockerfile`: a step of a build need not use the proxy, and an
+  address may be put together as it runs; a check that can be passed would
+  promise what it does not hold.
+- **The bounds of the binary's largest kit**, with no room, and **20 MB**,
+  room for data: a learner confirms what they can look through, and the
+  folder is hashed whenever it changes.
+
+**Known, and not closed.**
+
+- **A build has the network**, the internet and the learner's local one, as
+  Docker's network of a build gives it, and none of the limits of processes
+  and memory of a course's container (entry 44). The confirmation is all
+  that stands before it, and the card says so.
+- **The `prompt.md` of a kit written by somebody else is words in the
+  tutor's prompt.** What they can bring about is bounded by the tools of
+  the course: its container, its `workspace/`, its journal, its drafts.
+- **A course's code in the browser**: until the task of the origin decides,
+  what a kit's interface may load from the internet in the learner's
+  browser is not bounded, though its container has no network.
+
+**Not decided here.** The look of the mark, of the card and of the states of
+an own kit: their boards'. The origin of the IDE: above. An exchange of
+kits, by a link or a catalogue, stays out (entry 8).

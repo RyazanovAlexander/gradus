@@ -203,7 +203,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   image of a course's container, on the learner's action, fetches programs,
   not the learner's data, from the hosts the file of the course's kit names,
   and from no other; gradus has no hosts of its own there (entries 35 and
-  41).
+  41). A kit of the learner's own names its hosts itself, and gradus does
+  not check them: the card the learner confirms the kit by says so (entry
+  45).
 - **Never handle the learner's credentials.** gradus offers no sign-in to
   claude.ai and does not read, store or pass on the credentials of Claude or
   of another engine: the files of `~/.claude` and `~/.codex`, the keychain,
@@ -215,14 +217,24 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   model decides what to teach next, how to verify, and when to revisit. Do not
   add fixed schedules, fixed task formats or fixed scoring rules.
 - **Do not call the LLM outside the agreed triggers.** No calls on file save or
-  on a timer.
+  on a timer, nor when a build ends or fails: a failure of a kit of the
+  learner's own goes to the tutor by the learner's action alone (entry 45).
+- **Nothing of a kit of the learner's own is built, run or put into a prompt
+  before the learner confirms its very files**, by the hash of its whole
+  folder; the mark of it lies outside the kit's folder, and gradus alone
+  writes it, on the learner's action. A file changed asks for it again
+  (entry 45). The one exception is the draft of a course, which its own
+  tutor reads.
 - **The journal is append-only.** Never rewrite or delete entries in a
   course's `state/journal.jsonl`. Derived files are rebuilt from it.
   Deleting a course, which erases its folder whole after the learner
   confirms it, is the end of the course, not an edit of its journal (entry
   37).
 - **Keep the execution boundary.** Commands the model runs must come from the
-  allowlist of the course's kit; `write_file` writes only inside the course's
+  allowlist of the course's kit — of a kit of the learner's own, which the
+  model may have written, the list the learner confirmed —; the tools that
+  write a kit write only in its draft in the course's folder, which no
+  container mounts (entry 45); `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
   `*.code-workspace`; every command runs in the course's container — no
   network, no capability, a read-only root, nothing of the learner's home or
