@@ -175,15 +175,16 @@ func (r *Registry) now() (Snapshot, marks) {
 	}
 	r.say(&r.fault, "the learner's own kits in "+r.folder+" cannot be read", now.Fault)
 	r.say(&r.marksFault, "the learner's confirmations of their kits in "+r.marksPath()+" cannot be read, and none of the kits is confirmed", now.MarksFault)
-	nameCategories(r.builtin, now.Own)
-	now.Kits = slices.Clone(r.builtin)
 	for i := range now.Own {
-		own := &now.Own[i]
-		if !own.stale {
+		if own := &now.Own[i]; !own.stale {
 			own.mark = m.Kits[own.ID]
 		}
+	}
+	nameCategories(r.builtin, now.Own)
+	now.Kits = slices.Clone(r.builtin)
+	for _, own := range now.Own {
 		if own.Confirmed() {
-			now.Kits = append(now.Kits, r.usable(*own))
+			now.Kits = append(now.Kits, r.usable(own))
 		}
 	}
 	slices.SortFunc(now.Kits, func(a, b Kit) int { return strings.Compare(a.ID, b.ID) })
@@ -299,8 +300,9 @@ func (r *Registry) say(was *string, what string, err error) {
 
 // nameCategories gives each category of the learner's own kits one name for its key (DECISIONS.md,
 // entry 45): that of the kits of the binary, or, where only own kits name the key, that of the first
-// of them, own being in the order of their ids. So no own kit fails by another's words, as
-// CheckCategories would have it.
+// of them, own being in the order of their ids with their marks, and those confirmed before the others:
+// the tutor reads the names of a kit confirmed, and no word of one that is not may be among them. So no
+// own kit fails by another's words, as CheckCategories would have it.
 func nameCategories(builtin []Kit, own []Own) {
 	names := map[string]language.Words{}
 	for _, kit := range builtin {
@@ -308,16 +310,21 @@ func nameCategories(builtin []Kit, own []Own) {
 			names[category.ID] = category.Name
 		}
 	}
-	for i := range own {
-		// The registry keeps the kit as its files have it: the names are given to a copy.
-		categories := slices.Clone(own[i].Kit.Categories)
-		for j, category := range categories {
-			if name, found := names[category.ID]; found {
-				categories[j].Name = name
-			} else {
-				names[category.ID] = category.Name
+	for _, confirmed := range []bool{true, false} {
+		for i := range own {
+			if own[i].Confirmed() != confirmed {
+				continue
 			}
+			// The registry keeps the kit as its files have it: the names are given to a copy.
+			categories := slices.Clone(own[i].Kit.Categories)
+			for j, category := range categories {
+				if name, found := names[category.ID]; found {
+					categories[j].Name = name
+				} else {
+					names[category.ID] = category.Name
+				}
+			}
+			own[i].Kit.Categories = categories
 		}
-		own[i].Kit.Categories = categories
 	}
 }

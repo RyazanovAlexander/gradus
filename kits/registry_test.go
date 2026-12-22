@@ -447,6 +447,49 @@ func TestAnOwnKitTakesTheNamesOfCategories(t *testing.T) {
 	}
 }
 
+// The words of a kit the learner has not confirmed are in no other kit: the tutor reads the names of the
+// categories of those confirmed.
+func TestAKitNotConfirmedNamesNoCategoryOfOneConfirmed(t *testing.T) {
+	s := newShelf(t)
+	r := kits.NewRegistry(kits.Builtin, s.dir)
+	s.put("beta")
+	if _, err := r.Confirm("own-beta", only(t, r).Hash); err != nil {
+		t.Fatal(err)
+	}
+	s.put("alpha")
+	s.edit("alpha/kit.yaml", "Арифметика", "Счёт")
+	name := func(id string) string {
+		t.Helper()
+		for _, own := range r.Now().Own {
+			if own.ID == id {
+				return own.Kit.Categories[1].Name.Ru
+			}
+		}
+		t.Fatalf("there is no %s", id)
+		return ""
+	}
+	for _, kit := range r.Now().Kits {
+		if kit.ID == "own-beta" && kit.Categories[1].Name.Ru != "Арифметика" {
+			t.Errorf("the kit confirmed has the categories %+v", kit.Categories)
+		}
+	}
+	// The one not confirmed takes the name instead: a category has one still.
+	if name("own-beta") != "Арифметика" || name("own-alpha") != "Арифметика" {
+		t.Errorf("the category is %q of the kit confirmed, %q of the other", name("own-beta"), name("own-alpha"))
+	}
+	// Once it is confirmed too, the first by id gives the name.
+	for _, own := range r.Now().Own {
+		if own.ID == "own-alpha" {
+			if _, err := r.Confirm(own.ID, own.Hash); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if name("own-beta") != "Счёт" || name("own-alpha") != "Счёт" {
+		t.Errorf("both confirmed, the category is %q and %q", name("own-beta"), name("own-alpha"))
+	}
+}
+
 // The registry is asked from many requests at once while the learner's folder changes: each snapshot
 // holds whole kits, whose files have the hash it says.
 func TestTheRegistryIsAskedWhileTheFolderChanges(t *testing.T) {

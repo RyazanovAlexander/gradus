@@ -9370,8 +9370,9 @@ model changed (below, "Settled in the task of the probe").
   `.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`, `*.swp`, `*~` —, so that a
   look into a folder takes no kit from its courses; a category whose key a
   kit of the binary names takes that kit's name for it, and one whose key
-  only own kits name, the name of the first by id, so that no own kit fails
-  by another's words. The fault `CheckCategories` finds stays one of the
+  only own kits name, the name of the first by id, those confirmed before the
+  others, so that no own kit fails by another's words and the tutor reads no
+  word of one not confirmed in one that is. The fault `CheckCategories` finds stays one of the
   binary's kits alone.
 - **The bounds of a kit's folder**: 200 files, 256 KB a file, 1 MB in all,
   and 64 KB for each of `kit.yaml`, `kit.svg`, `prompt.md` and
