@@ -124,6 +124,15 @@ const field = () => screen.getByRole('textbox', { name: 'Сообщение ть
 const sendButton = () => screen.getByRole('button', { name: 'Отправить' });
 const isOpen = () => field().getAttribute('aria-disabled') === 'false' && !field().readOnly;
 
+/** A conversation longer than the window: forty turns of the learner's. */
+const many = (): Entry[] => [
+    answered[0],
+    ...Array.from({ length: 39 }, (_, i) => entry(i + 2, 'message.sent', { text: `Сообщение ${i + 2}` }, 'learner')),
+];
+
+/** Whether the window is at the end of the page. */
+const bottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
+
 describe('Chat in the browser', () => {
     it('reads the course by its id and shows its name in the header, on one line', async () => {
         const read = vi.fn(async () => course);
@@ -624,14 +633,9 @@ describe('Chat in the browser', () => {
 
     it('follows the message being written as it grows, unless the learner has scrolled back', async () => {
         const s = await opened();
-        const many: Entry[] = [answered[0]];
-        for (let seq = 2; seq <= 40; seq++) {
-            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
-        }
-        await s.entries(...many, entry(41, 'call.started', { cause: 40, provider: 'openai' }));
+        await s.entries(...many(), entry(41, 'call.started', { cause: 40, provider: 'openai' }));
         await s.give({ kind: 'call', call: 41 }, { kind: 'delta', call: 41, text: 'Строка' });
         await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
-        const bottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
         await vi.waitFor(() => expect(bottom()).toBe(true));
         await s.give({ kind: 'delta', call: 41, text: '\nещё\nи ещё\nи ещё одна' });
         await vi.waitFor(() => expect(bottom()).toBe(true));
@@ -645,13 +649,8 @@ describe('Chat in the browser', () => {
 
     it('follows the conversation still when the word of a scroll comes just as a turn is drawn', async () => {
         const s = await opened();
-        const many: Entry[] = [answered[0]];
-        for (let seq = 2; seq <= 40; seq++) {
-            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
-        }
-        await s.entries(...many);
+        await s.entries(...many());
         await s.give({ kind: 'call', call: 0 });
-        const bottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
         await vi.waitFor(() => expect(window.scrollY > 0 && bottom()).toBe(true));
         // Drawn as in the learner's browser, outside act, which would run every effect before the word comes.
         const long = Array.from({ length: 12 }, (_, i) => `строка ${i}`).join('\n');
@@ -667,11 +666,7 @@ describe('Chat in the browser', () => {
 
     it('keeps the field in sight at the bottom of the window, and brings the newest message into sight', async () => {
         const s = await opened();
-        const many: Entry[] = [answered[0]];
-        for (let seq = 2; seq <= 40; seq++) {
-            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
-        }
-        await s.entries(...many);
+        await s.entries(...many());
         await s.give({ kind: 'call', call: 0 });
         await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
         const last = screen.getByText('Сообщение 40').getBoundingClientRect();
@@ -683,11 +678,7 @@ describe('Chat in the browser', () => {
 
     it('keeps the newest message in sight over the field as the field grows with the learner’s message', async () => {
         const s = await opened();
-        const many: Entry[] = [answered[0]];
-        for (let seq = 2; seq <= 40; seq++) {
-            many.push(entry(seq, 'message.sent', { text: `Сообщение ${seq}` }, 'learner'));
-        }
-        await s.entries(...many);
+        await s.entries(...many());
         await s.give({ kind: 'call', call: 0 });
         await vi.waitFor(() => expect(window.scrollY).toBeGreaterThan(0));
         await userEvent.type(
