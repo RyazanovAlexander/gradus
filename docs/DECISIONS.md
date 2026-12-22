@@ -5490,7 +5490,11 @@ IDE too, where it can. The IDE is no longer always «Default Dark Modern».
   exec` as the learner's uid — through a file beside it, then in its place —,
   once code-server answers and before the page is told the container runs,
   so that the workbench opens light; nothing else of the settings changes.
-  A container of the dark theme is written nothing.
+  A container of the dark theme is written nothing, where the kit's settings
+  name the dark one, as those of every kit of the binary do. Of a kit of the
+  learner's own, whose settings may name another theme or none, gradus sets
+  that one key and writes the settings of the dark theme too, since 2026-12-22
+  (entry 45, "Settled in the task of the probe").
 - **A theme chosen is applied at once**, by the owner's choice: gradus writes
   it into every container that runs, in the background, and one that is
   starting takes it as it comes to run. A window of the IDE takes it when it
@@ -9271,7 +9275,8 @@ actions that give it and put the earlier version back, on the card, in the
 lesson and on the page of the kit (below, "Settled in the task of the actions
 on a failure"); and the deletion of a kit, by gradus's API (below, "Settled in
 the task of the deletion"), with its menu and its dialog (below, "Settled in the
-task of the deletion on the screens").
+task of the deletion on the screens"); and what a probe of all of it on a real
+model changed (below, "Settled in the task of the probe").
 
 **Decision.**
 
@@ -10394,6 +10399,48 @@ the orchestrator of the work.
   read the folder, which holds none then.
 - **The return of the earlier version and the deletion do not go together** on the page of
   the kit: while the first is on its way, or a confirmation, the item of the menu is muted.
+
+**Settled in the task of the probe**, on 2026-12-22, by the agent, after the whole way
+on a real model: Claude Code 2.1.354, `claude-opus-5-6`, Docker 29.10.1.
+
+- **What was tried.** Haskell, and harmony for the entrance to a school of music, whose
+  kits the tutor wrote; Lua, whose folder was put by hand. Each came to a first lesson
+  with a check that failed and one that passed. Each of the three built at the first try,
+  and its example passed; the tutor's two were read with no fault at the first showing.
+- **Failures given.** A build of the tutor's own that failed, an example the learner had
+  broken by hand, and a build with no network. The tutor read the end of the output,
+  answered in words before the card, mended the kit in one call of twenty to twenty-five
+  seconds, and each mended kit built and passed. Of the network it said that the kit is
+  not at fault, showed no card and told what to check. Of a kit deleted it said what the
+  course lost, wrote the kit anew and showed its card.
+- **An example that passes is not an IDE that works.** The kit of GHC by ghcup built, its
+  example passed and the tutor's commands ran, while the terminal of the IDE had no
+  `ghci` and the language server found no GHC: code-server's terminal and extensions
+  take their PATH from a login shell, which does not have what the image's `ENV` adds,
+  and `docker exec` does. The tutor found it from the learner's words. The contract now
+  says it, and that code-server opens a second side bar, of the chat of another AI, unless
+  the settings hide it: a kit written after that hides it. Rejected: **a check of the IDE
+  by gradus**, since what the learner is to find there only the kit knows.
+- **The IDE of any kit is in the theme of the interface.** gradus set the light theme in
+  the place of the one line that set the dark one, and a kit whose settings had no such
+  line, which reads with no fault, opened a light IDE in a dark interface. It now sets the
+  one key whatever the settings say, and changes nothing else in them.
+- **The output kept of a failed build ends with the step's own words.** Docker repeats
+  after them the lines of the Dockerfile, and the whole command up to three times: a dozen
+  lines that pushed the reason out of those the pages show, and with a long command could
+  fill all that is given to the tutor. gradus leaves out the first and cuts the second
+  short, for both.
+- **The tutor is told what the learner can do beside a failure**, in `teacher/kit.md`, as
+  facts: build the same files again, put the version before back, run the example again;
+  and that until the image is built a lesson has neither its IDE nor `run`. Before that it
+  offered to show the card again for a build to be repeated; after, on the same failure
+  again, it named the return. One observation of each.
+- **The tutor is told that the kit is not as its last card had it**, in the line on the
+  course's kit: a version put back, or files confirmed on the kit's page or in another
+  course, call nobody and are in no journal of the course, whose last words on the kit
+  were of the other. Before that the tutor noted a library as installed that the version
+  put back does not have. Rejected: **an entry in the journal at the return**, which is
+  the kit's and not one course's: every course on the kit would need it.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

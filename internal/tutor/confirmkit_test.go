@@ -337,6 +337,42 @@ func TestAConfirmationWhoseEntryIsNotWritten(t *testing.T) {
 	}
 }
 
+// A tutor whose learner put the version before back, which calls nobody, is told on the next call that the
+// kit is not as its last card had it: the journal and the tutor's own words say the other. So it is of a kit
+// the learner changed by hand and confirmed.
+func TestTheTutorIsToldThatTheKitIsNotAsItsCardHadIt(t *testing.T) {
+	s := newShowing(t, &fake.Provider{})
+	first := s.confirmed("Zebra one.")
+	goalOf(t, s.tu.Store(), s.id, ownGoal)
+	const said = " Its files are not those of the card of it the learner confirmed last in this course: since then they put the version " +
+		"before it back, or confirmed other files elsewhere. `read_kit` gives them as they are, or a draft of it while this course holds one."
+	told := func(what string, want bool) {
+		t.Helper()
+		all, err := s.tu.Store().Entries(s.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := request(s.tu.Store().Folder(s.id), toolset.Execution{}, s.tu.Registry().Now(), all, teacher.Prompt, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := req.Turns[len(req.Turns)-1].Text; strings.Contains(last, said) != want {
+			t.Errorf("%s, the tutor is told %q", what, last)
+		}
+	}
+	told("the kit is as its card had it", false)
+	second := s.confirmed("Zebra two.")
+	told("the kit is as its second card had it", false)
+	if put, err := s.tu.Registry().PutBack("own-haskell", first, second); err != nil || put.Standing != kits.Ready {
+		t.Fatalf("the version before is put back as %s, %v", put.Standing, err)
+	}
+	told("the version before is back", true)
+	confirmByHand(s, s.byHand("Zebra three."))
+	told("the kit is changed by hand", true)
+	s.confirmed("Zebra four.")
+	told("a card is confirmed again", false)
+}
+
 // The confirmation is told in the opening and in a lesson near, not in one given as a line; the search
 // tells it with its lesson, and by no text.
 func TestWhereAKitConfirmedIsTold(t *testing.T) {

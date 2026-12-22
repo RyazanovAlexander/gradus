@@ -98,6 +98,23 @@ func TestTheIDEOfADarkInterfaceKeepsTheImagesSettings(t *testing.T) {
 	}
 }
 
+// A kit of the learner's own need not set the theme: code-server would open in its own, a light one.
+func TestTheIDEOfAKitThatSetsNoThemeIsInTheDarkOfTheInterface(t *testing.T) {
+	m, _ := themed(t)
+	kit := testKit
+	kit.Image.Files = slices.Clone(kit.Image.Files)
+	kit.Image.Files[1].Content = []byte(`{"telemetry.telemetryLevel": "off"}`)
+	defer m.Hold(testCourse)()
+	if _, err := m.Start(context.Background(), testCourse, kit, filepath.Join(t.TempDir(), "workspace")); err != nil {
+		t.Fatal(err)
+	}
+	m.until(t, Running)
+	written, err := os.ReadFile(filepath.Join(m.docker.dir, "painted"))
+	if err != nil || !bytes.Contains(written, []byte(image.DarkIDE)) {
+		t.Errorf("the IDE's settings are %s, %v", written, err)
+	}
+}
+
 func TestAThemeChosenTurnsTheRunningIDEAtOnce(t *testing.T) {
 	m, chosen := themed(t)
 	defer m.Hold(testCourse)()

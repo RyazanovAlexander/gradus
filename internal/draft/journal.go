@@ -38,13 +38,15 @@ type Cards struct {
 	// before that of an earlier one.
 	latest    map[string]int64
 	confirmed map[int64]bool
+	// last is the hash of the files the learner confirmed last by a card, by the kit's id.
+	last map[string]string
 }
 
 // Read reads the cards and their confirmations from a course's journal; the other entries are passed
 // over. An entry of these types whose data cannot be read, or a confirmation that names no card, fails
 // the read with its number.
 func Read(entries []journal.Entry) (*Cards, error) {
-	c := &Cards{cards: map[int64]kits.Card{}, latest: map[string]int64{}, confirmed: map[int64]bool{}}
+	c := &Cards{cards: map[int64]kits.Card{}, latest: map[string]int64{}, confirmed: map[int64]bool{}, last: map[string]string{}}
 	for _, entry := range entries {
 		switch entry.Type {
 		case widget.TypeResult:
@@ -66,6 +68,7 @@ func Read(entries []journal.Entry) (*Cards, error) {
 				return nil, fmt.Errorf("the journal's entry %d confirms %d, which is no card of a kit", entry.Seq, data.Tool)
 			}
 			c.confirmed[data.Tool] = true
+			c.last[data.Kit] = data.Hash
 		}
 	}
 	return c, nil
@@ -92,6 +95,18 @@ func (c *Cards) Confirmable(tool int64) (kits.Card, error) {
 		return kits.Card{}, ErrNotLatest
 	}
 	return card, nil
+}
+
+// SayOther is what the tutor is told of the learner's own kit whose files, as they confirmed them, have the
+// hash: "" where the last card of it confirmed in the course has the same, or none was; else, as a fact,
+// that they are others. The version before put back, and a kit confirmed on its page or in another course,
+// call nobody and are not in this journal, which says the other (DECISIONS.md, entry 45).
+func (c *Cards) SayOther(kit, hash string) string {
+	if last, confirmed := c.last[kit]; !confirmed || last == hash {
+		return ""
+	}
+	return "Its files are not those of the card of it the learner confirmed last in this course: since then they put the " +
+		"version before it back, or confirmed other files elsewhere. `read_kit` gives them as they are, or a draft of it while this course holds one."
 }
 
 // SayConfirmed is a draft confirmed, as the learner's turn gives it to the model. It names the kit, not

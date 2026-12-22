@@ -454,6 +454,7 @@ func (b *Builder) end(run *build, exitCode *int, err string) {
 	run.exitCode = exitCode
 	run.err = err
 	if exitCode != nil && *exitCode != 0 {
+		run.tail = ownWords(run.tail)
 		run.err = lastError(run.tail, *exitCode)
 	}
 	b.mu.Unlock()
@@ -488,7 +489,7 @@ func lastError(tail []string, exitCode int) string {
 			line = strings.TrimSpace(line[strings.Index(line, " ")+1:])
 		}
 		if strings.HasPrefix(line, "ERROR") {
-			return failedProcess.ReplaceAllStringFunc(line, shortenProcess)
+			return shortenProcess(line)
 		}
 	}
 	return "docker build exited with " + strconv.Itoa(exitCode)
@@ -506,25 +507,70 @@ func stepName(step Step, marks []string) string {
 	if !step.staged && step.Of == len(marks) && step.N <= len(marks) && marks[step.N-1] != "" {
 		return marks[step.N-1]
 	}
-	name := strings.TrimSpace(step.line)
-	if runes := []rune(name); len(runes) > shownStep {
-		name = string(runes[:shownStep]) + "…"
-	}
-	return name
+	return cutShort(strings.TrimSpace(step.line), shownStep)
 }
 
-// failedProcess is BuildKit's word of a step's command that failed, the command quoted whole.
-var failedProcess = regexp.MustCompile(`process "(.*)" did not complete successfully`)
+// failedProcess is BuildKit's word of a step's command that failed, the command quoted whole, or, of a line
+// past maxLine, up to its end.
+var failedProcess = regexp.MustCompile(`process "(.*?)(?:" did not complete successfully|$)`)
 
 // shownCommand is how much of a failed command the error keeps.
 const shownCommand = 60
 
-func shortenProcess(match string) string {
-	command := failedProcess.FindStringSubmatch(match)[1]
-	if runes := []rune(command); len(runes) > shownCommand {
-		command = string(runes[:shownCommand]) + "…"
+// shortenProcess is the line with the command it quotes cut short; of a line whose end was dropped with
+// the end of the command, all that follows is.
+func shortenProcess(line string) string {
+	at := failedProcess.FindStringSubmatchIndex(line)
+	if at == nil {
+		return line
 	}
-	return `process "` + command + `" did not complete successfully`
+	return line[:at[2]] + cutShort(line[at[2]:at[3]], shownCommand) + line[at[3]:]
+}
+
+func cutShort(text string, n int) string {
+	if runes := []rune(text); len(runes) > n {
+		return string(runes[:n]) + "…"
+	}
+	return text
+}
+
+// What Docker says after a build that failed, over the last lines of the step: the step again, " > [k/N] RUN
+// …:"; and under them its lines of the Dockerfile, from "Dockerfile:<line>" to a rule of twenty dashes. A
+// line of a step's own output begins with its vertex or its time.
+var (
+	stepAgain   = regexp.MustCompile(`^ > \[[^\]]+\] `)
+	excerptHead = regexp.MustCompile(`^Dockerfile:\d+$`)
+)
+
+const excerptRule = "--------------------"
+
+// ownWords is the output of a build that failed without what Docker repeats at its end: the lines of the
+// Dockerfile left out, and the step's command, in the lines that quote it whole, cut short. They say
+// nothing of why the step failed, and are long: whoever is shown the end of the output, the learner or
+// the tutor, would see them alone (DECISIONS.md, entry 45).
+func ownWords(tail []string) []string {
+	kept := make([]string, 0, len(tail))
+	head, rule := -1, -1
+	for i, line := range tail {
+		switch {
+		case excerptHead.MatchString(line):
+			head, rule = i, -1
+		case line == excerptRule:
+			rule = i
+		}
+	}
+	for i, line := range tail {
+		switch {
+		case head >= 0 && rule > head && i >= head && i <= rule:
+			continue
+		case stepAgain.MatchString(line):
+			line = cutShort(line, shownStep)
+		case buildkitError.MatchString(line), strings.HasPrefix(line, "ERROR"):
+			line = shortenProcess(line)
+		}
+		kept = append(kept, line)
+	}
+	return kept
 }
 
 // state is the build as the screen takes it. Its step is the one it failed at, if BuildKit said

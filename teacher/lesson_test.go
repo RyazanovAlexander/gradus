@@ -91,13 +91,16 @@ func TestTheKitsPartNamesItsToolsAndTheLimits(t *testing.T) {
 }
 
 // The teacher's part for a kit says the facts of a failure of its build or of its example (DECISIONS.md, entry
-// 45): it calls nobody by itself, the learner may give it, and the draft after it begins as the kit they
-// confirmed, which its card and their confirmation replace.
+// 45): it calls nobody by itself, what the learner can do beside it without the tutor, the learner may give it,
+// and the draft after it begins as the kit they confirmed, which its card and their confirmation replace.
 func TestTheKitsPartSaysWhatAFailureGivenIs(t *testing.T) {
 	said := strings.Join(strings.Fields(teacher.Kit), " ")
-	want := "neither calls anybody when it ends or fails. The learner may give you a failure of either: it is a turn of theirs, " +
-		"and after it gradus says what failed and gives the end of its output. A draft you write then begins as the kit they " +
-		"confirmed, and a card and their confirmation follow it as before."
+	want := "neither calls anybody when it ends or fails. Until the image is built a lesson has no IDE and no `run`. Beside " +
+		"a build that failed the learner has an action that builds the same files again and, while the image of the version " +
+		"before is there, one that puts that version back; beside an example that failed, one that runs it again. They may " +
+		"also give you a failure of either: it is a turn of theirs, and after it gradus says what failed and gives the end " +
+		"of its output. A draft you write then begins as the kit they confirmed, and a card and their confirmation follow it " +
+		"as before."
 	if !strings.Contains(said, want) {
 		t.Errorf("the teacher's part for a kit does not say %q", want)
 	}

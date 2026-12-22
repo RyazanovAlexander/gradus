@@ -375,7 +375,11 @@ func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []j
 		said := set.Route.Say(open.Node, set.Lessons.Verdicts()) + "\n\n" + set.Lessons.Say() + "\n\n" + finishes.Say()
 		if set.Kit.Standing == kits.Ready {
 			req.System += "\n\n" + teacher.Route + "\n\n" + set.Kit.Kit.Prompt
-			said += "\n\n" + sayKit(set.Kit.Kit)
+			about, err := sayKit(set.Kit.Kit, entries)
+			if err != nil {
+				return provider.Request{}, err
+			}
+			said += "\n\n" + about
 		} else {
 			req.System += "\n\n" + kits.Say(all.Kits) + "\n\n" + teacher.Route
 			said += "\n\n" + sayNoKit(set.Kit)
@@ -625,13 +629,23 @@ func (h *history) tell(entry journal.Entry, t tier, given func(int64) bool) ([]p
 
 // sayKit is what gradus tells the tutor of the course's kit, the one its goal confirmed last names: a
 // later draft of the goal names it again to keep it (DECISIONS.md, entry 41); and of one of the learner's
-// own, that its example did not pass (entry 45).
-func sayKit(kit kits.Kit) string {
+// own, that its files are not those of the last card of it confirmed in the course, and that its example did
+// not pass (entry 45).
+func sayKit(kit kits.Kit, entries []journal.Entry) (string, error) {
 	said := fmt.Sprintf("The course's kit, which the goal confirmed last names, is %q, %s.", kit.ID, kit.Name)
+	if kit.Own() {
+		cards, err := draft.Read(entries)
+		if err != nil {
+			return "", err
+		}
+		if other := cards.SayOther(kit.ID, kit.Confirmed); other != "" {
+			said += " " + other
+		}
+	}
 	if failed := kit.Checked.Say(); failed != "" {
 		said += " " + failed
 	}
-	return said
+	return said, nil
 }
 
 // sayNoKit is what gradus tells the tutor of a course whose goal names no kit it may use: none, as a

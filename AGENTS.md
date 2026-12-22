@@ -150,7 +150,8 @@ well, or its image is found there with an example that has not run, and on the
 learner's action at `/api/environment/{kit}/example` —, its files in
 `.examples/` of the folder of courses while it runs, writes how it ended into
 the mark of the kit, which the state of the environment gives, the tile too, and
-the tutor is told in a line of one that did not pass, and keeps the end of its
+the tutor is told in a line of one that did not pass, as of a kit whose files are not
+those of the last card confirmed in its course, and keeps the end of its
 output in memory; and it carries out the deletion of such a kit, its build, its
 containers, its images, its cache and its files, and at the start finishes one
 that was stopped or that Docker did not answer.

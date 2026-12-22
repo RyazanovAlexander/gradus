@@ -251,6 +251,10 @@ func TestAFailedBuildSaysWhereAndIsBuiltAgain(t *testing.T) {
  > [3/9] RUN set -eu; apt-get update:
 #7 0.512 Err:1 http://snapshot.debian.org trixie InRelease
 ------
+Dockerfile:20
+--------------------
+  20 | >>> RUN set -eu; apt-get update
+--------------------
 ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get update" did not complete successfully: exit code: 100`, 1))
 	b, _ := newBuilder(t, f)
 	b.Build(context.Background())
@@ -266,6 +270,9 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c set -eu; apt-get up
 	}
 	if last := failed.Output[len(failed.Output)-1]; !strings.HasPrefix(last, "ERROR: failed to build") {
 		t.Errorf("the tail ends with %q", last)
+	}
+	if slices.Contains(failed.Output, "Dockerfile:20") {
+		t.Errorf("the tail repeats the Dockerfile: %q", failed.Output)
 	}
 	// It stays failed while this gradus runs, Docker asked anew each time.
 	if again := b.State(context.Background()); again.State != Failed || again.Step.N != 3 {
@@ -635,6 +642,50 @@ func TestTheErrorCutsTheCommandShort(t *testing.T) {
 	}
 	if got := lastError(tail[:2], 1); !strings.HasPrefix(got, `ERROR: process "/bin/sh -c set -eu; яя`) || !strings.HasSuffix(got, `…" did not complete successfully: exit code: 100`) {
 		t.Errorf("the vertex's error is %s", got)
+	}
+}
+
+// A failed build ends with what its step wrote: the lines of the Dockerfile and the command, which Docker repeats
+// after it, whole and up to three times, are taken off and cut short, or they alone would be the last lines the
+// pages show and all that fits what the tutor is given.
+func TestAFailedBuildEndsWithTheWordsOfItsStep(t *testing.T) {
+	const short = "/bin/sh -c set -eu; ghcup install ghc"
+	long := "/bin/sh -c set -eu; " + strings.Repeat("a", 2*maxLine)
+	cut := "/bin/sh -c set -eu; " + strings.Repeat("a", shownCommand-20) + "…"
+	for command, shown := range map[string]string{short: short, long: cut} {
+		output := "#8 [5/9] RUN " + command[len("/bin/sh -c "):] + "\n" +
+			"#8 9.1 [ Error ] ./configure exited with 1\n" +
+			"#8 ERROR: process \"" + command + "\" did not complete successfully: exit code: 1\n" +
+			"------\n" +
+			" > [5/9] RUN " + command[len("/bin/sh -c "):] + ":\n" +
+			"9.1 [ Error ] ./configure exited with 1\n" +
+			"------\n" +
+			"Dockerfile:73\n" +
+			"--------------------\n" +
+			"  72 |     # step: GHC\n" +
+			"  73 | >>> RUN " + command + "\n" +
+			"--------------------\n" +
+			"ERROR: failed to build: failed to solve: process \"" + command + "\" did not complete successfully: exit code: 1\n"
+		var tail []string
+		readLines(strings.NewReader(output), func(line string) { tail = append(tail, line) })
+		got := ownWords(tail)
+		if len(got) != 8 || got[1] != "#8 9.1 [ Error ] ./configure exited with 1" || got[5] != "9.1 [ Error ] ./configure exited with 1" || got[6] != "------" {
+			t.Fatalf("the output is kept as\n%s", strings.Join(got, "\n"))
+		}
+		for i, begins := range map[int]string{2: "#8 ERROR: process \"", 7: "ERROR: failed to build: failed to solve: process \""} {
+			if !strings.HasPrefix(got[i], begins+shown) || len(got[i]) > len(begins)+len(cut)+60 {
+				t.Errorf("the error is kept as %s", got[i])
+			}
+		}
+		if !strings.HasPrefix(got[4], " > [5/9] RUN set -eu; ") || len(got[4]) > 120 {
+			t.Errorf("the step is told again as %s", got[4])
+		}
+	}
+	// Of what is not Docker's whole excerpt nothing is taken off, nor of what a step wrote like it.
+	for _, tail := range [][]string{{"Dockerfile:1", "and no rule"}, {"#8 0.1 Dockerfile:1", "#8 0.1 --------------------", "ERROR: no"}} {
+		if got := ownWords(tail); !slices.Equal(got, tail) {
+			t.Errorf("%q is kept as %q", tail, got)
+		}
 	}
 }
 

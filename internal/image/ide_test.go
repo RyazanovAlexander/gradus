@@ -44,15 +44,16 @@ func TestTheIDEIsInTheThemeOfTheInterface(t *testing.T) {
 	}
 }
 
-// The settings of code-server a kit of the binary holds set the dark workbench once, as gradus
-// turns it.
+// The settings of code-server a kit of the binary holds set the dark workbench, the one its image is
+// in before gradus writes anything.
 func TestTheSettingsOfTheKitsSetTheDarkWorkbench(t *testing.T) {
 	for _, kit := range kits.Builtin {
-		if _, found := kit.Image.File(SettingsFile); !found {
+		own, found := kit.Image.File(SettingsFile)
+		if !found {
 			continue
 		}
-		if _, err := IDESettings(kit, theme.Light); err != nil {
-			t.Errorf("the kit %s: %v", kit.ID, err)
+		if dark, err := IDESettings(kit, theme.Dark); err != nil || !bytes.Equal(dark, own) {
+			t.Errorf("the kit %s does not set the dark workbench: %v", kit.ID, err)
 		}
 	}
 }
@@ -67,14 +68,34 @@ func mustJSON(t *testing.T, v any) []byte {
 }
 
 func TestTheIDEHasNoThemeTheInterfaceDoesNotHave(t *testing.T) {
-	if _, err := IDESettings(withSettings(darkLine), "sepia"); !errors.Is(err, theme.ErrUnknown) {
+	if _, err := IDESettings(withSettings("{}"), "sepia"); !errors.Is(err, theme.ErrUnknown) {
 		t.Errorf("IDESettings says %v", err)
 	}
 }
 
-func TestSettingsThatDoNotSetTheDarkWorkbenchAreRefused(t *testing.T) {
-	if _, err := IDESettings(withSettings(`{"workbench.colorTheme": "Monokai"}`), theme.Light); err == nil {
-		t.Error("settings with another theme were taken")
+// A kit of the learner's own may set another theme or none, in JSON with comments, as code-server takes
+// it: its workbench is in the theme of the interface all the same.
+func TestTheIDEOfAnySettingsIsInTheThemeOfTheInterface(t *testing.T) {
+	for _, test := range []struct{ name, settings, want string }{
+		{"another theme", `{"a": 1, "workbench.colorTheme": "Monokai"}`, `{"a": 1, "workbench.colorTheme": "Default Light Modern"}`},
+		{"another way to write it", "{\"workbench.colorTheme\"\n : \"Default Dark Modern\"}", "{\"workbench.colorTheme\"\n : \"Default Light Modern\"}"},
+		{"no theme", "{\n  \"a\": 1\n}\n", "{\n  \"workbench.colorTheme\": \"Default Light Modern\",\n  \"a\": 1\n}\n"},
+		{"a theme in a comment alone", "// {\n{\n  // \"workbench.colorTheme\": \"Monokai\",\n  \"a\": \"//\"}", "// {\n{\n  \"workbench.colorTheme\": \"Default Light Modern\",\n  // \"workbench.colorTheme\": \"Monokai\",\n  \"a\": \"//\"}"},
+		{"the setting's name in a list", `{"ignored": ["workbench.colorTheme", "editor.fontSize"], "workbench.colorTheme": "Monokai"}`, `{"ignored": ["workbench.colorTheme", "editor.fontSize"], "workbench.colorTheme": "Default Light Modern"}`},
+		{"the name in a list alone", `{"ignored": ["workbench.colorTheme"], "a": "b"}`, "{\n  \"workbench.colorTheme\": \"Default Light Modern\",\"ignored\": [\"workbench.colorTheme\"], \"a\": \"b\"}"},
+		{"a comment before the value", `{"workbench.colorTheme": /* mine */ "Monokai"}`, `{"workbench.colorTheme": /* mine */ "Default Light Modern"}`},
+		{"nothing set", "{}", "{\n  \"workbench.colorTheme\": \"Default Light Modern\",}"},
+	} {
+		got, err := IDESettings(withSettings(test.settings), theme.Light)
+		if err != nil || string(got) != test.want {
+			t.Errorf("%s: %s, %v, want %s", test.name, got, err, test.want)
+		}
+	}
+}
+
+func TestSettingsThatHoldNoObjectAreRefused(t *testing.T) {
+	if _, err := IDESettings(withSettings("// {}"), theme.Light); err == nil {
+		t.Error("settings of no object were taken")
 	}
 	if _, err := IDESettings(kits.Kit{ID: "beads"}, theme.Dark); !errors.Is(err, ErrNoSettings) {
 		t.Errorf("no settings were taken: %v", err)

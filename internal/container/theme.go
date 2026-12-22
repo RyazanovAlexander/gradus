@@ -12,8 +12,9 @@ import (
 
 // The theme of the course's IDE (DECISIONS.md, entry 35): code-server's workbench in the theme of
 // the interface, dark or light. The image's settings, which its start script copies into the user's
-// data at each start, set the dark one; for the light, gradus writes the settings with the light
-// workbench over them by docker exec, once code-server answers and before the page is told the
+// data at each start, set the dark one in the kits of the binary, and in one of the learner's own any
+// or none; where they are not of the theme in use, gradus writes the settings with its workbench over
+// them by docker exec, once code-server answers and before the page is told the
 // container runs, so that the workbench opens in it. A theme chosen while the container runs is
 // written the same way, into every container that runs, at once: a window of the IDE takes it when
 // it loads, as the lesson's page loads it again when the learner comes back to it from the page of
@@ -50,16 +51,15 @@ func (m *Manager) paint(b *box) {
 	b.paintMu.Lock()
 	defer b.paintMu.Unlock()
 	chosen := m.chosenTheme()
-	painted := b.painted
-	if painted == "" {
-		// The image's own settings.
-		painted = theme.Dark
-	}
-	if chosen == painted {
+	if chosen == b.painted {
 		return
 	}
 	content, err := image.IDESettings(b.kit, chosen)
 	if err != nil {
+		return
+	}
+	// Nothing is written yet: the image's own settings are there, which may be of the theme already.
+	if own, _ := b.kit.Image.File(image.SettingsFile); b.painted == "" && bytes.Equal(content, own) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(b.ctx, paintLimit)

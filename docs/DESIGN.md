@@ -629,7 +629,8 @@ The agent loop is the only place where the model runs.
   mark of `kits.json`, in the state of `/api/environment/{id}`, which gives the end of
   the output while that gradus runs, and on the kit's tile of `/api/kits`; `POST
   /api/environment/{id}/example` runs it again. It blocks nothing, and the tutor is told
-  in a line of one that did not pass. A deletion takes the kit out of use by one rename,
+  in a line of one that did not pass; so it is of a kit whose files are no longer those of
+  the last card confirmed in the course, the version before put back among them. A deletion takes the kit out of use by one rename,
   into `kits/.removed/<id>`, then removes its containers, its images and the volume of its
   cache, its mark and its files; the courses stay, told that the kit is gone. Where Docker
   does not answer the rest goes all the same, the answer names what may be left, and
@@ -906,7 +907,7 @@ off; a done task moves to an archive under `docs/plan/`.
    entry 41, on 2026-12-16: a kit a folder of its own, chosen by the model
    in the goal, its image wholly its own; kits the learner writes, or the
    model at the learner's request, are decided by entry 45, on 2026-12-22,
-   and built in part; the IDE of every kit left gradus's own origin for one
+   and built the same day; the IDE of every kit left gradus's own origin for one
    of its course's own, for them, the same day.
    Open are context and what is not drawn.
    Entry 31 decided the IDE and the image: none, the learner's own editor; entry 35 decided

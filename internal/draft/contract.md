@@ -6,7 +6,7 @@ larger, the build downloads. These four and image/Dockerfile are text in UTF-8, 
 shows holds no character that is not seen.
 
 kit.yaml — read strictly: a field not here is a fault. Each {en, ru} has both languages; a value
-with ": " or " #" in it stands in quotes.
+with ": " or " #" in it, or with a comma within { }, stands in quotes.
 
 id: haskell            # the folder's name: a-z, 0-9 and hyphens, a letter first, 60 at most
 name: Haskell          # one line, one for both languages
@@ -84,8 +84,12 @@ The IDE — relay is a command of the image that joins its standard input and ou
 port of the web interface, once for each connection; with none, a lesson has no IDE and the learner
 has nothing to write in. codeServer says that it is code-server, whose user's settings.json gradus
 writes in the theme of the interface: it lies under a tmpfs, and image/settings.json is what gradus
-starts from. image/start.sh of a kit with code-server copies the settings into the home, a tmpfs, at
-each start and opens the socket. Extensions are installed in the build, into a folder of the image.
+starts from. code-server opens a second side bar, of the chat of another AI, unless that file has
+"workbench.secondarySideBar.defaultVisibility": "hidden" and "chat.disableAIFeatures": true. Its
+terminal and its extensions take their PATH from a login shell, which sets it anew by /etc/profile,
+not from the image's ENV: they find a program in /usr/local/bin or /usr/bin, or linked there.
+image/start.sh of a kit with code-server copies the settings into the home, a tmpfs, at each start
+and opens the socket. Extensions are installed in the build, into a folder of the image.
 
 widen — names that widen the container's boundary, which the card tells the learner:
 namespaces, user namespaces and networks of the learner's own inside the container; tun, with it, a
