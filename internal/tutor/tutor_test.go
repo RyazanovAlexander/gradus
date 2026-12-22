@@ -161,7 +161,7 @@ func TestACourseCreatedCallsTheModelOnItsRequest(t *testing.T) {
 		t.Fatalf("the model was called %d times", len(requests))
 	}
 	req := requests[0]
-	if req.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) || req.Now.IsZero() {
+	if req.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t))+"\n\n"+teacher.Kit || req.Now.IsZero() {
 		t.Errorf("the request is %+v", req)
 	}
 	if len(req.Turns) != 1 || req.Turns[0].By != provider.Learner || req.Turns[0].Text != "Конкурентность в Go" ||

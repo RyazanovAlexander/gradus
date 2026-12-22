@@ -1,9 +1,11 @@
 package tutor
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -95,6 +97,151 @@ func TestTheTutorWritesAKit(t *testing.T) {
 	}
 }
 
+// The tutor shows the draft it wrote (DECISIONS.md, entry 45): with a fault it is told every one and mends
+// it, in one call; the journal keeps with the result the card, of the draft as it is, with none of the
+// files' contents; and neither that call nor the next is given it.
+func TestTheTutorShowsAKit(t *testing.T) {
+	use := func(id, name, input string) provider.Event {
+		return provider.ToolUse{ID: id, Name: name, Input: json.RawMessage(input)}
+	}
+	const showing = `{"kit":"own-haskell"}`
+	p := &fake.Provider{RunTools: true, Events: []provider.Event{
+		use("a", draft.WriteName, `{"kit":"own-haskell","from":"abacus","files":[{"path":"prompt.md","content":" "},{"path":"image/Zebra.txt","content":"Zebra stripes"}]}`),
+		use("b", draft.ShowName, showing),
+	}, After: func(results []provider.ToolResult) []provider.Event {
+		if len(results) != 2 || !results[1].Failed || !strings.Contains(results[1].Text, "prompt.md: the prompt is blank") {
+			t.Errorf("the results are %+v", results)
+		}
+		return []provider.Event{
+			use("c", draft.WriteName, `{"kit":"own-haskell","files":[{"path":"prompt.md","content":"Zebra courses"}]}`),
+			use("d", draft.ShowName, showing), provider.Message{Text: "Посмотрите набор"},
+		}
+	}}
+	tu, _, _ := newTutor(t, p)
+	created, err := tu.Create("Хочу изучить Haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end := waitEnded(t, tu, created.ID, 2); end.Outcome != OutcomeAnswered {
+		t.Fatalf("the call ended %+v", end)
+	}
+	results, raw := resultsOf(t, tu, created.ID)
+	if len(results) != 4 || results[0].Card != nil || results[1].Card != nil || results[2].Card != nil {
+		t.Fatalf("the results are %+v", results)
+	}
+	own, err := tu.Registry().ReadDraft(tu.Store().Folder(created.ID), "own-haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card := results[3].Card; card == nil || card.Hash != own.Hash || !reflect.DeepEqual(*card, own.Card()) {
+		t.Errorf("the card is %+v, want %+v", card, own.Card())
+	}
+	if !strings.Contains(raw, `"path":"image/Zebra.txt"`) || strings.Contains(raw, "Zebra stripes") || strings.Contains(raw, "Zebra courses") {
+		t.Errorf("the results in the journal are %s", raw)
+	}
+
+	told := func() string {
+		t.Helper()
+		entries, err := tu.Store().Entries(created.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := request(tu.Store().Folder(created.ID), toolset.Execution{}, tu.Registry().Now(), entries, teacher.Prompt, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(req.Turns)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	if said := told(); !strings.Contains(said, "is shown to the learner as a card, its files by their hash "+own.Hash) || strings.Contains(said, "<svg") || strings.Contains(said, "limitSeconds") {
+		t.Errorf("the next call is told %s", said)
+	}
+}
+
+// changing is a provider whose tool show_kit is run, and the draft changed before its result comes, as
+// an engine may that runs two tools the model called at once.
+type changing struct {
+	fake.Provider
+	change func()
+}
+
+func (c *changing) Call(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
+	return c.Provider.Call(ctx, req, func(event provider.Event) {
+		if result, ok := event.(provider.ToolResult); ok && result.ID == "show" {
+			c.change()
+		}
+		emit(event)
+	})
+}
+
+// Of a draft changed since show_kit found it there is no card, and the next call is told so.
+func TestADraftChangedSinceItWasShownHasNoCard(t *testing.T) {
+	var tu *Tutor
+	p := &changing{Provider: fake.Provider{RunTools: true, Events: []provider.Event{
+		provider.ToolUse{ID: "write", Name: draft.WriteName, Input: json.RawMessage(`{"kit":"own-haskell","from":"abacus","files":[{"path":"example/one.txt","content":"1"}]}`)},
+		provider.ToolUse{ID: "show", Name: draft.ShowName, Input: json.RawMessage(`{"kit":"own-haskell"}`)},
+	}}}
+	p.change = func() {
+		courses, err := tu.Store().List()
+		if err != nil || len(courses) != 1 {
+			t.Errorf("the courses are %v, %v", courses, err)
+			return
+		}
+		if _, err := kits.NewDrafts(tu.Store().Folder(courses[0].ID), kits.Snapshot{}).Write("own-haskell", kits.Change{Files: []kits.File{{Path: "prompt.md", Content: []byte("Another.")}}}); err != nil {
+			t.Error(err)
+		}
+	}
+	tu, _, _ = newTutor(t, p)
+	created, err := tu.Create("Хочу изучить Haskell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitEnded(t, tu, created.ID, 2)
+	results, raw := resultsOf(t, tu, created.ID)
+	if len(results) != 2 || results[1].Failed || results[1].Card != nil || strings.Contains(raw, `"card"`) {
+		t.Fatalf("the results are %s", raw)
+	}
+	entries, err := tu.Store().Entries(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := request(tu.Store().Folder(created.ID), toolset.Execution{}, tu.Registry().Now(), entries, teacher.Prompt, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(req.Turns, func(turn provider.Turn) bool { return turn.Tool != nil && turn.Tool.Name == draft.ShowName })
+	if result := req.Turns[at+1].Result; result == nil || !result.Failed || result.Text != draft.NoCard {
+		t.Errorf("the next call is told %+v", result)
+	}
+}
+
+// resultsOf are the results of tools in the journal of the course, in order, and as they are written.
+func resultsOf(t *testing.T, tu *Tutor, id string) ([]widget.Result, string) {
+	t.Helper()
+	entries, err := tu.Store().Entries(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var results []widget.Result
+	var raw strings.Builder
+	for _, entry := range entries {
+		if entry.Type != widget.TypeResult {
+			continue
+		}
+		var data widget.Result
+		if err := json.Unmarshal(entry.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		results = append(results, data)
+		raw.Write(entry.Data)
+		raw.WriteByte('\n')
+	}
+	return results, raw.String()
+}
+
 // The tools that write a kit are given before the goal, and after it on a course of no kit it may use or
 // of one of the learner's own; a course on a kit of the binary has neither them nor a word of its
 // drafts.
@@ -128,7 +275,8 @@ func TestWhoHasTheToolsThatWriteAKit(t *testing.T) {
 		}
 		names := toolNames(req.Tools)
 		said := strings.Contains(req.Turns[len(req.Turns)-1].Text, "a draft of the kit own-other")
-		if slices.Contains(names, draft.ReadName) != want || slices.Contains(names, draft.WriteName) != want || said != want {
+		if slices.Contains(names, draft.ReadName) != want || slices.Contains(names, draft.WriteName) != want || slices.Contains(names, draft.ShowName) != want ||
+			strings.HasSuffix(req.System, "\n\n"+teacher.Kit) != want || said != want {
 			t.Errorf("%s: the tools are %v, the draft said %v; want %v", what, names, said, want)
 		}
 	}

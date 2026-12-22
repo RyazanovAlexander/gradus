@@ -75,6 +75,9 @@ type Snapshot struct {
 	// MarksFault is why the marks of the confirmations could not be read: then no kit of the learner's
 	// own is confirmed. nil if they were or there are none.
 	MarksFault error
+	// files are the names in that folder of what is no folder, each passed over as a kit: a draft cannot
+	// take the place of one.
+	files []string
 }
 
 // Own is a kit of the learner's own as its folder was found.
@@ -126,7 +129,7 @@ func (r *Registry) now() (Snapshot, marks) {
 	var now Snapshot
 	var m marks
 	if r.folder != "" {
-		now.Own, now.Fault = r.own()
+		now.Own, now.files, now.Fault = r.own()
 		m, now.MarksFault = loadMarks(r.marksPath())
 	}
 	r.say(&r.fault, "the learner's own kits in "+r.folder+" cannot be read", now.Fault)
@@ -144,22 +147,23 @@ func (r *Registry) now() (Snapshot, marks) {
 	return now, m
 }
 
-// own are the kits of the learner's own folder, in the order of their ids.
-func (r *Registry) own() ([]Own, error) {
+// own are the kits of the learner's own folder, in the order of their ids, and the names there of what
+// is no folder.
+func (r *Registry) own() ([]Own, []string, error) {
 	if r.folder == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	root, err := os.OpenRoot(r.folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = root.Close() }()
-	names, err := kitFolders(root)
+	names, files, err := kitFolders(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	r.mu.Lock()
 	before := r.known
@@ -188,7 +192,7 @@ func (r *Registry) own() ([]Own, error) {
 	r.mu.Lock()
 	r.known = known
 	r.mu.Unlock()
-	return own, nil
+	return own, files, nil
 }
 
 // textOf is the name of a folder as text: each byte of it that is no UTF-8 as \xe9, since JSON would hold
@@ -206,26 +210,28 @@ func textOf(name string) string {
 }
 
 // kitFolders are the names in root that are of kits, sorted: its folders and links, but those that
-// begin with a dot.
-func kitFolders(root *os.Root) ([]string, error) {
+// begin with a dot; and the names of the rest, files.
+func kitFolders(root *os.Root) (names, files []string, err error) {
 	f, err := root.Open(".")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = f.Close() }()
 	entries, err := f.ReadDir(-1)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
+		return nil, nil, err
 	}
-	var names []string
 	for _, entry := range entries {
-		kit := entry.IsDir() || entry.Type()&fs.ModeSymlink != 0
-		if kit && !strings.HasPrefix(entry.Name(), ".") {
+		switch {
+		case strings.HasPrefix(entry.Name(), "."):
+		case entry.IsDir() || entry.Type()&fs.ModeSymlink != 0:
 			names = append(names, entry.Name())
+		default:
+			files = append(files, entry.Name())
 		}
 	}
 	slices.Sort(names)
-	return names, nil
+	return names, files, nil
 }
 
 // say says in gradus's log what cannot be read and why, once until the reason, kept in was, is another.

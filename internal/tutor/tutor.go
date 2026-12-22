@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -521,11 +522,17 @@ type running struct {
 	// of a tool the provider gave for no call of it: the call ends with it, since the journal no
 	// longer holds all of the call.
 	lost error
-	// tools are the seqs of the call's calls of tools by the ids the provider gave them, until
-	// their results are written.
-	tools map[string]int64
+	// tools are the call's calls of tools by the ids the provider gave them, until their results are
+	// written.
+	tools map[string]used
 	// usage is the tokens the provider reported so far, added up; nil while it has reported none.
 	usage *provider.Usage
+}
+
+// used is a call of a tool: the seq of its entry, and the tool's name.
+type used struct {
+	seq  int64
+	name string
 }
 
 func (c *running) do() error {
@@ -596,9 +603,9 @@ func (c *running) take(event provider.Event) {
 			return
 		}
 		if c.tools == nil {
-			c.tools = map[string]int64{}
+			c.tools = map[string]used{}
 		}
-		c.tools[e.ID] = entry.Seq
+		c.tools[e.ID] = used{entry.Seq, e.Name}
 	case provider.ToolResult:
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -614,7 +621,12 @@ func (c *running) take(event provider.Event) {
 			return
 		}
 		delete(c.tools, e.ID)
-		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, widget.Result{Call: c.call, Tool: tool, Text: e.Text, Failed: e.Failed}); err != nil {
+		result := widget.Result{Call: c.call, Tool: tool.seq, Text: e.Text, Failed: e.Failed}
+		if tool.name == draft.ShowName && !e.Failed {
+			// gradus makes the card itself, whichever process ran the tool, of the files as they are now.
+			result.Card = draft.Card(kits.NewDrafts(t.store.Folder(c.id), t.kits.Now()), e.Text)
+		}
+		if _, err := t.append(c.id, r, journal.Gradus, widget.TypeResult, result); err != nil {
 			c.lost = fmt.Errorf("the result of a tool could not be written into the journal: %w", err)
 		}
 	case provider.Quota:

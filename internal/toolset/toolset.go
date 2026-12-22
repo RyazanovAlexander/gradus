@@ -1,7 +1,7 @@
 // Package toolset is the tools of a call of the model (DECISIONS.md, entry 32): which the call has,
 // and the state they share, built from the course's journal. From the opening on they are the
-// chat's, remember, on the course's memory (entry 43), those the caller adds, More, and read_kit and
-// write_kit, on the drafts of kits in the course's folder (entry 45), which a course on a kit of the
+// chat's, remember, on the course's memory (entry 43), those the caller adds, More, and read_kit,
+// write_kit and show_kit, on the drafts of kits in the course's folder (entry 45), which a course on a kit of the
 // binary has no more; once the course's goal is confirmed, change_route too, on the route as the
 // journal leaves it, start_lesson, on the lessons the journal holds, give_verdict, on the open lesson and the runs of
 // the call, show_page, the page of the open lesson (entry 24), propose_finish, on the route (entry

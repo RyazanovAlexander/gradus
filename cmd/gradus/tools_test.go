@@ -185,7 +185,7 @@ func chat() []string {
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 	s := serve(t, serverArgs(newCourse(t, false)))
-	want := append(chat(), draft.ReadName, draft.WriteName)
+	want := append(chat(), draft.ReadName, draft.WriteName, draft.ShowName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
 		t.Errorf("the tools are %q, want %q", names, want)
@@ -362,7 +362,7 @@ func TestTheSubcommandHasAKitOfTheLearnersOwnOnceConfirmed(t *testing.T) {
 
 // TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus: an engine writes a kit through the
 // server, an API in gradus: the same calls give the same words and the same files, in the course that
-// writes them alone (DECISIONS.md, entry 45).
+// writes them alone, and gradus makes the same card of them (DECISIONS.md, entry 45).
 func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 	calls := []struct{ name, input string }{
 		{draft.ReadName, `{"kit":"abacus"}`},
@@ -370,6 +370,9 @@ func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 		{draft.WriteName, `{"kit":"own-haskell","edits":[{"path":"kit.yaml","old":"name: Abacus\n","new":"name: \n"}]}`},
 		{draft.ReadName, `{"kit":"own-haskell","paths":["kit.yaml","none"]}`},
 		{draft.WriteName, `{"kit":"own-haskell","files":[{"path":"Dockerfile","content":"FROM scratch"}]}`},
+		{draft.ShowName, `{"kit":"own-haskell"}`},
+		{draft.WriteName, `{"kit":"own-haskell","edits":[{"path":"kit.yaml","old":"name: \n","new":"name: Haskell\n"}]}`},
+		{draft.ShowName, `{"kit":"own-haskell"}`},
 	}
 	type told struct {
 		text   string
@@ -399,7 +402,8 @@ func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 			t.Errorf("%s %s gave\n%q, %v\nin gradus and\n%q, %v\nby the server", c.name, c.input, text, failed, served[i].text, served[i].failed)
 		}
 	}
-	if served[0].failed || served[1].failed || served[2].failed || served[3].failed || !served[4].failed {
+	if served[0].failed || served[1].failed || served[2].failed || served[3].failed || !served[4].failed ||
+		!served[5].failed || !strings.Contains(served[5].text, "kit.yaml: ") || served[6].failed || served[7].failed {
 		t.Errorf("the calls gave %+v", served)
 	}
 	var hashes []string
@@ -409,6 +413,9 @@ func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 			t.Fatalf("the draft: %v, %+v", err, own)
 		}
 		hashes = append(hashes, own.Hash)
+		if card := draft.Card(kits.NewDrafts(folder, kits.Snapshot{}), served[7].text); card == nil || card.Hash != own.Hash || card.Name != "Haskell" {
+			t.Errorf("the card is %+v", card)
+		}
 		if _, err := os.Stat(filepath.Join(kits.OwnFolder(filepath.Dir(folder)))); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("a draft made the folder of the learner's kits: %v", err)
 		}

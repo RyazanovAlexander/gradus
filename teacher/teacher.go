@@ -20,3 +20,10 @@ var Prompt string
 //
 //go:embed route.md
 var Route string
+
+// Kit is the teacher's part for a kit of the learner's own (DECISIONS.md, entry 45), added last to the
+// system prompt while the call has the tools that write one: that a kit may be written, what becomes of
+// it, and the limits of a call. What a kit's folder holds, the tools tell.
+//
+//go:embed kit.md
+var Kit string

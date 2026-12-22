@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 
 	"github.com/RyazanovAlexander/gradus/internal/disk"
 )
@@ -142,6 +143,9 @@ func (r *Registry) ConfirmDraft(course, id, hash, replaces string) (Kit, error) 
 	}
 	if err := shownAs(own, found, replaces); err != nil {
 		return Kit{}, err
+	}
+	if slices.Contains(now.files, name) {
+		return Kit{}, fmt.Errorf("%w: %w", ErrUnreadable, ErrPlace)
 	}
 	was := m.Kits[id]
 	// What stands before the new version is what stood before the one replaced, if that was not built.

@@ -272,6 +272,14 @@ describe('reduce, the tools of the tutor', () => {
         expect(wrong.items).toHaveLength(1);
         const unknown = run([...calling, ...tool(3, 2, 'run_command', { command: 'ls' })]);
         expect(unknown.items).toHaveLength(1);
+        // The card of a kit, which its result holds, changes nothing of what is drawn.
+        const kit = run([
+            ...calling,
+            entry(3, 'call.tool', { call: 2, name: 'show_kit', input: { kit: 'own-haskell' } }, 'model'),
+            entry(4, 'call.result', { call: 2, tool: 3, text: 'shown', failed: false, card: { id: 'own-haskell' } }),
+            entry(5, 'call.message', { call: 2, text: 'Посмотрите набор.' }, 'model'),
+        ]);
+        expect(kit.items.at(-1)).toMatchObject({ kind: 'turn', parts: [{ kind: 'text', seq: 5 }] });
         // A second result of the same call changes nothing.
         const twice = run([
             ...calling,

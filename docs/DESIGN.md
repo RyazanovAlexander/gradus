@@ -468,18 +468,22 @@ The agent loop is the only place where the model runs.
   `previous`; `search_journal` only reads the journal — by a text, by a
   node, or a lesson whole (entry 43).
 
-- **A kit of the learner's own** (entry 45): `read_kit` and `write_kit`,
-  given until the goal is confirmed, and after it while the course's kit is
-  the learner's own or it has none. The first gives the contract of a kit's
+- **A kit of the learner's own** (entry 45): `read_kit`, `write_kit` and
+  `show_kit`, given until the goal is confirmed, and after it while the
+  course's kit is the learner's own or it has none. The first gives the contract of a kit's
   folder, which no prompt holds, and files of a kit a course may take or of the
   course's draft; the second writes several files of a draft, begun from such a
   kit or from nothing, whole or by the replacement of a piece, and answers with
   every fault gradus finds in the draft as a kit. They write in the draft of the
   course's folder alone, and build and run nothing. A result is 34 KB at most,
-  since the engines cut a longer one. The contents of a kit's files are left out
-  of the context of later calls, which are told which drafts the course holds.
-  Decided, not built yet: the tool that shows the draft as a card the learner
-  confirms.
+  since the engines cut a longer one. The third shows the learner a draft that
+  has no fault, as a card: gradus makes it once the tool's result comes, from the
+  files on the disk, if they are still the ones the tool showed, and keeps it in
+  the journal with that result; the model is not given it. The contents of a
+  kit's files are left out of the context of later calls, which are told which
+  drafts the course holds.
+  That a kit may be written, and what becomes of it, is said by `teacher/kit.md`.
+  Decided, not built yet: the card drawn in the chat and confirmed there.
 
 ### Layer 4 · Disk
 
@@ -487,7 +491,8 @@ The agent loop is the only place where the model runs.
   binary (entry 9 of the decision log): `prompt.md`, the system prompt of a
   course's chat until the goal is confirmed, the same for every subject, and
   `route.md`, the part of the route and the lesson added once it is (entries
-  9 and 32). A subject's practices and how to verify come with the kit, and
+  9 and 32), and `kit.md`, the part for a kit of the learner's own, added while
+  a call has the tools that write one (entry 45). A subject's practices and how to verify come with the kit, and
   its prompt may suggest a graph in words, but no base graph is kept as
   data.
 - `kits/<id>/` — **a kit is a folder of the repository**, embedded into the
@@ -738,7 +743,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. **Decided and built, entry 44:** a limit of processes and memory for every course's container, and a kit that widens the boundary only by a name of gradus's short list — user namespaces of the learner's own, the randomization of a process's addresses turned off by itself and the hardware's counters of the container's own processes, by gradus's profile of seccomp, and a TUN device. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
 | State | Files: `journal.jsonl`, and its projections rebuilt from it in memory (entry 32) | JSON files of projections, once reading the journal is too slow; SQLite (`modernc.org/sqlite`, no cgo), once queries over the journal are needed |
-| Teacher | `teacher/prompt.md` and `route.md`; a kit's folder `kits/<id>/`, its `kit.yaml` and `teacher.yaml` read by `go.yaml.in/yaml/v3` | — |
+| Teacher | `teacher/prompt.md`, `route.md` and `kit.md`; a kit's folder `kits/<id>/`, its `kit.yaml` and `teacher.yaml` read by `go.yaml.in/yaml/v3` | — |
 
 ## Development environment
 

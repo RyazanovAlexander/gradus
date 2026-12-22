@@ -14,7 +14,7 @@ import (
 
 // Is says whether the tool of the name is one of this package.
 func Is(name string) bool {
-	return name == ReadName || name == WriteName
+	return name == ReadName || name == WriteName || name == ShowName
 }
 
 // NoResult is what a call of write_kit with no result in the journal, as a crash of gradus leaves it, is

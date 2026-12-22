@@ -39,7 +39,7 @@ func TestACourseWithNoKitIsToldSoAndChoosesOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	said := req.Turns[len(req.Turns)-1]
-	if req.System != teacher.Prompt+"\n\n"+kits.Say(all.Kits)+"\n\n"+teacher.Route || said.By != provider.Gradus ||
+	if req.System != teacher.Prompt+"\n\n"+kits.Say(all.Kits)+"\n\n"+teacher.Route+"\n\n"+teacher.Kit || said.By != provider.Gradus ||
 		!strings.HasSuffix(said.Text, "The goal confirmed last names no kit: it was confirmed before a course had one. "+
 			"Until the learner confirms a draft of the goal that names one of the kits, the course has no subject's part of "+
 			"the prompt and no run.") {

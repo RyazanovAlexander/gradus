@@ -103,7 +103,7 @@ func (d *Drafts) All() []Own {
 		return nil
 	}
 	defer func() { _ = folder.Close() }()
-	names, _ := kitFolders(folder)
+	names, _, _ := kitFolders(folder)
 	var all []Own
 	for _, name := range names {
 		if !isOwnName(name) {
@@ -124,6 +124,41 @@ func (d *Drafts) Kits() []Kit {
 // Named is the kit the id names, as the snapshot has it.
 func (d *Drafts) Named(id string) Named {
 	return d.now.Named(id)
+}
+
+// The refusals of the card of a draft, beside ErrUnreadable of a draft with a fault.
+var (
+	ErrSame  = errors.New("the draft holds the very files of the kit the learner confirmed")
+	ErrPlace = errors.New("what lies in the kit's place in the learner's folder is no folder gradus can read, and a draft does not replace it")
+)
+
+// Card is what the learner is shown of the draft before they confirm it, with what it replaces: the kit
+// with its id in the learner's folder, as the snapshot has it, whether they confirmed that one or not.
+// There is none of a draft gradus cannot read as a kit, of one whose files are those of the kit
+// confirmed, and of one ConfirmDraft would refuse for what lies in its place.
+func (d *Drafts) Card(draft Own) (Card, error) {
+	if draft.Err != nil {
+		return Card{}, fmt.Errorf("%w: %w", ErrUnreadable, draft.Err)
+	}
+	card := draft.Card()
+	own, found := d.now.OwnKit(draft.ID)
+	switch {
+	case d.now.Fault != nil:
+		return Card{}, errors.New("the folder of the learner's own kits cannot be read now")
+	case found && own.Hash == "", slices.Contains(d.now.files, FolderOf(draft.ID)):
+		return Card{}, ErrPlace
+	case !found:
+	case own.Hash != draft.Hash:
+		before := map[string]string{}
+		for _, file := range own.Files {
+			before[file.Path] = fileHash(file)
+		}
+		card.Replaces = since(before, card.Files)
+		card.Replaces.Hash, card.Replaces.WasConfirmed = own.Hash, own.Confirmed()
+	case own.Confirmed():
+		return Card{}, ErrSame
+	}
+	return card, nil
 }
 
 // Same are the paths of the files of the draft that are, byte for byte, those of one of the kits a draft

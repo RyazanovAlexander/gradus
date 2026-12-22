@@ -1,8 +1,9 @@
 // Package draft is the tools by which the tutor writes a kit of the learner's own (DECISIONS.md, entry
-// 45): read_kit, which gives the contract of a kit's folder and the files of a kit, and write_kit,
-// which writes the draft of one in the course's folder. The disk is package kits's, Drafts; here is what
-// the model is told: the contract, the files, what was written and every fault gradus finds in the
-// draft; and what later calls are given in the place of the files.
+// 45): read_kit, which gives the contract of a kit's folder and the files of a kit, write_kit, which
+// writes the draft of one in the course's folder, and show_kit, which shows the draft to the learner.
+// The disk is package kits's, Drafts; here is what the model is told: the contract, the files, what was
+// written and every fault gradus finds in the draft; what later calls are given in the place of the
+// files; and the card gradus makes once show_kit has said that the draft is shown.
 package draft
 
 import (
@@ -24,6 +25,7 @@ import (
 const (
 	ReadName  = "read_kit"
 	WriteName = "write_kit"
+	ShowName  = "show_kit"
 )
 
 // maxSaid is the bound of a result, in bytes. The engines cut a longer one: Claude Code gives the model
@@ -38,7 +40,7 @@ const (
 	maxFault = 1 << 10
 )
 
-// readDescription and writeDescription are what the tools are for, as the model is given them.
+// readDescription, writeDescription and showDescription are what the tools are for, as the model is given them.
 const (
 	readDescription = "Read the files of a kit, and what a kit's folder holds. kit is the id of a kit of the list, " +
 		"or of a kit you write in this course, own- and its name. With kit alone the result is the contract of a kit's " +
@@ -57,6 +59,11 @@ const (
 		"files in each: through an API an answer is cut at 16,000 tokens, its thinking counted, and a call cut so writes " +
 		"nothing, while 20 KB of files fit. Each file is written or refused by itself, and the result says which, what the draft holds then, and every fault gradus " +
 		"finds in it as a kit. Nothing of a draft is built or run. The contract of a kit's folder is given by read_kit."
+	showDescription = "Show the learner the draft of a kit, by its id, as a card: its picture and name, what it is for, the " +
+		"commands you will run in it, what its build downloads and from where, what widens the boundary of its container, and " +
+		"its files. The learner confirms those very files, which comes as their turn, and gradus builds the image; or asks " +
+		"for a change in a message. A draft with a fault is not shown, and the result says every fault. A card shown later " +
+		"for the same kit takes the place of the earlier one."
 )
 
 // contract is the contract of a kit's folder as the model is told it: facts (DECISIONS.md, entry 38).
@@ -70,11 +77,15 @@ var rawRead []byte
 //go:embed write_kit.json
 var rawWrite []byte
 
-// readSchema and writeSchema are the schemas of the tools, read once: one that cannot be read is a
+//go:embed show_kit.json
+var rawShow []byte
+
+// readSchema, writeSchema and showSchema are the schemas of the tools, read once: one that cannot be read is a
 // fault of gradus, found by its first test.
 var (
 	readSchema  = parse(ReadName, rawRead)
 	writeSchema = parse(WriteName, rawWrite)
+	showSchema  = parse(ShowName, rawShow)
 )
 
 func parse(name string, raw []byte) *schema.Schema {
@@ -116,6 +127,11 @@ type writeInput struct {
 	} `json:"edits"`
 }
 
+// showInput is the input of show_kit.
+type showInput struct {
+	Kit string `json:"kit"`
+}
+
 // read checks the input against the schema and reads it.
 func read(s *schema.Schema, raw json.RawMessage, in any) error {
 	if err := s.Check(raw); err != nil {
@@ -145,6 +161,13 @@ func Tools(drafts *kits.Drafts) []provider.Tool {
 				return "Nothing is written: " + clip(err.Error()) + ".", true
 			}
 			return write(drafts, in)
+		}},
+		{Name: ShowName, Description: showDescription, Schema: compact(rawShow), Run: func(_ context.Context, raw json.RawMessage) (string, bool) {
+			var in showInput
+			if err := read(showSchema, raw, &in); err != nil {
+				return notShown + clip(err.Error()) + ".", true
+			}
+			return show(drafts, in.Kit)
 		}},
 	}
 }
@@ -422,8 +445,7 @@ func cut(text string, at int) string {
 func write(drafts *kits.Drafts, in writeInput) (string, bool) {
 	id, ok := drafts.ID(in.Kit)
 	if !ok {
-		return fmt.Sprintf("Nothing is written: %q is no id of a kit of the learner's own: own- and a name of lowercase Latin "+
-			"letters, digits and hyphens, a letter first, 60 at most.", in.Kit), true
+		return "Nothing is written: " + noID(in.Kit), true
 	}
 	change := kits.Change{From: in.From, Remove: in.Remove}
 	for _, file := range in.Files {
@@ -464,6 +486,12 @@ func write(drafts *kits.Drafts, in writeInput) (string, bool) {
 	}
 	b.WriteString(sayFaults(done.Draft))
 	return b.String(), !did && len(in.Remove)+len(in.Files)+len(in.Edits) > 0
+}
+
+// noID says that the name the tutor gave is no id a draft may have.
+func noID(name string) string {
+	return fmt.Sprintf("%q is no id of a kit of the learner's own: own- and a name of lowercase Latin letters, digits "+
+		"and hyphens, a letter first, 60 at most.", name)
 }
 
 // sayOutcomes says what became of the files of a part of a change, and whether any was done.

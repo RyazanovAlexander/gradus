@@ -335,3 +335,72 @@ func TestTheIDOfADraft(t *testing.T) {
 		t.Errorf("a draft by the id of a kit of the binary: %v", err)
 	}
 }
+
+// The card of a draft names what it replaces, whatever lies in the learner's folder: a version they
+// confirmed or not, by the files that differ; and there is no card where a confirmation would be
+// refused, or would change nothing.
+func TestTheCardOfADraft(t *testing.T) {
+	d := newDesk(t)
+	hash := version(d.drafts(), "two")
+	card := func(want error) *kits.Card {
+		t.Helper()
+		draft, err := d.writer().Draft(haskell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		card, err := d.writer().Card(draft)
+		if !errors.Is(err, want) || (err == nil) != (card.Hash != "") {
+			t.Fatalf("the card: %+v, %v; want %v", card, err, want)
+		}
+		return &card
+	}
+	if got := card(nil); got.Hash != hash || got.ID != haskell || got.Replaces != nil {
+		t.Errorf("with no kit in its place the card is %+v", got)
+	}
+	was := version(d.shelf, "one")
+	d.write("haskell/image/old.txt", "x")
+	d.drafts().write("haskell/image/new.txt", "x")
+	differs := func(confirmed bool) {
+		t.Helper()
+		own, _ := d.registry().Now().OwnKit(haskell)
+		got := card(nil).Replaces
+		if got == nil || got.Hash != own.Hash || got.Hash == was || got.WasConfirmed != confirmed || !slices.Equal(got.Added, []string{"image/new.txt"}) ||
+			!slices.Equal(got.Changed, []string{"teacher.yaml"}) || !slices.Equal(got.Removed, []string{"image/old.txt"}) {
+			t.Errorf("confirmed %v, the card says it replaces %+v", confirmed, got)
+		}
+	}
+	differs(false)
+	confirmed(t, d.registry(), haskell)
+	differs(true)
+
+	// The very files of the kit: not confirmed, they are shown to be; confirmed, there is nothing to.
+	d.remove("haskell")
+	version(d.shelf, "two")
+	d.write("haskell/image/new.txt", "x")
+	if got := card(nil); got.Replaces != nil {
+		t.Errorf("of the same files the card says it replaces %+v", got.Replaces)
+	}
+	confirmed(t, d.registry(), haskell)
+	card(kits.ErrSame)
+
+	// A folder whose files cannot all be read is not replaced; one that is no kit is.
+	d.write("haskell/prompt.md", " ")
+	if got := card(nil).Replaces; got == nil || got.WasConfirmed || !slices.Equal(got.Changed, []string{"prompt.md"}) {
+		t.Errorf("over a kit with a fault the card says it replaces %+v", got)
+	}
+	d.link("prompt.md", "haskell/image/link")
+	card(kits.ErrPlace)
+	// A file in its place is no kit, and is not replaced either: the confirmation refuses it alike.
+	d.remove("haskell")
+	d.write("haskell", "x")
+	if own := d.registry().Now().Own; len(own) != 0 {
+		t.Errorf("a file is the kit %+v", own)
+	}
+	card(kits.ErrPlace)
+	draft, _ := d.writer().Draft(haskell)
+	if _, err := d.registry().ConfirmDraft(d.course, haskell, draft.Hash, ""); !errors.Is(err, kits.ErrUnreadable) || d.read("haskell") != "x" {
+		t.Errorf("a draft confirmed over a file: %v", err)
+	}
+	d.drafts().write("haskell/prompt.md", " ")
+	card(kits.ErrUnreadable)
+}

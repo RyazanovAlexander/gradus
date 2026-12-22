@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/anthropic"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -44,12 +45,9 @@ func (b bench) call(name string, input any) (string, bool) {
 		b.t.Fatal(err)
 	}
 	tools := Tools(b.drafts())
-	at := 0
-	if name == WriteName {
-		at = 1
-	}
-	if tools[at].Name != name {
-		b.t.Fatalf("the tool %d is %s", at, tools[at].Name)
+	at := slices.IndexFunc(tools, func(tool provider.Tool) bool { return tool.Name == name })
+	if at < 0 {
+		b.t.Fatalf("there is no tool %s", name)
 	}
 	text, failed := tools[at].Run(b.t.Context(), raw)
 	if len(text) > maxSaid {
@@ -114,12 +112,12 @@ func TestTheContractsSamplesAreRead(t *testing.T) {
 // whole: Claude Code cuts a description at 4,096 characters.
 func TestTheToolsSayFacts(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	for name, text := range map[string]string{"the contract": contract, ReadName: readDescription, WriteName: writeDescription} {
+	for name, text := range map[string]string{"the contract": contract, ReadName: readDescription, WriteName: writeDescription, ShowName: showDescription} {
 		if found := prohibition.FindString(text); found != "" {
 			t.Errorf("%s says %q", name, found)
 		}
 	}
-	for _, text := range []string{readDescription, writeDescription} {
+	for _, text := range []string{readDescription, writeDescription, showDescription} {
 		if len(text) > 1500 {
 			t.Errorf("a description is %d bytes", len(text))
 		}
@@ -355,7 +353,7 @@ func TestNothingIsToldOfAKitNotConfirmed(t *testing.T) {
 			{WriteName, in{"kit": "own-other", "from": "own-haskell"}}, {WriteName, in{"kit": "own-other", "from": "haskell"}},
 			// A draft that holds the very bytes of the kit, by chance or not.
 			{WriteName, in{"kit": "own-other", "files": files("prompt.md", string(shared))}},
-			{WriteName, in{"kit": "own-haskell", "files": files("example/x", "x")}}, {ReadName, in{"kit": "own-other", "paths": []string{"example/none"}}},
+			{WriteName, in{"kit": "own-haskell", "files": files("example/x", "x")}}, {ShowName, in{"kit": "own-haskell"}}, {ShowName, in{"kit": "own-other"}}, {ReadName, in{"kit": "own-other", "paths": []string{"example/none"}}},
 		} {
 			text, _ := b.call(c.name, c.input)
 			said.WriteString(text + "\n")

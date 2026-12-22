@@ -205,7 +205,11 @@ func readHistory(entries []journal.Entry, set toolset.Set) (*history, error) {
 			if err := decode(entry, &data); err != nil {
 				return nil, err
 			}
-			h.results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}}
+			result := &provider.ToolResult{ID: widget.ID(data.Tool), Text: data.Text, Failed: data.Failed}
+			if call, _ := h.widgets.Call(data.Tool); call.Name == draft.ShowName && !data.Failed && data.Card == nil {
+				result.Text, result.Failed = draft.NoCard, true
+			}
+			h.results[data.Tool] = provider.Turn{By: provider.Gradus, At: entry.At, Result: result}
 		case widget.TypeTool:
 			_, i := h.lessons.of(entry.Seq)
 			if i < 0 {
@@ -328,7 +332,9 @@ func (h *history) given(seq int64) bool {
 //
 // The contents of the files of a kit, which the tutor read or wrote in an earlier call, are left out
 // wherever the call is given, the opening among it, each path and its size staying; and a call that has
-// the tools that write a kit is told last, by gradus, which drafts the course holds (entry 45).
+// the tools that write a kit has the teacher's part for it last in its system prompt, and is told last,
+// by gradus, which drafts the course holds (entry 45). Of a card of a draft it is given what show_kit
+// said, or, where gradus made no card after it, that none was shown.
 func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []journal.Entry, system string, now time.Time) (provider.Request, error) {
 	set, err := toolset.For(folder, ex, all, entries, Recall)
 	if err != nil {
@@ -363,6 +369,7 @@ func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []j
 		req.System += "\n\n" + kits.Say(all.Kits)
 	}
 	if set.WritesKits() {
+		req.System += "\n\n" + teacher.Kit
 		if said := draft.Say(kits.NewDrafts(folder, all).All()); said != "" {
 			req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: said})
 		}

@@ -134,7 +134,7 @@ func TestConfirmingTheGoalBuildsTheRoute(t *testing.T) {
 	chat := append(toolNames(widget.Tools([]string{kittest.ID})), memory.Name, SearchName)
 	// Before the goal is confirmed: the chat's tools, the teacher's prompt with the list of the kits,
 	// the learner's turn last.
-	if first := requests[0]; !slices.Equal(toolNames(first.Tools), append(slices.Clone(chat), draft.ReadName, draft.WriteName)) || first.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t)) ||
+	if first := requests[0]; !slices.Equal(toolNames(first.Tools), append(slices.Clone(chat), draft.ReadName, draft.WriteName, draft.ShowName)) || first.System != teacher.Prompt+"\n\n"+kits.Say(kittest.Kits(t))+"\n\n"+teacher.Kit ||
 		first.Turns[len(first.Turns)-1].By != provider.Learner {
 		t.Errorf("the first call was given %v, %q, %+v", toolNames(first.Tools), first.System, first.Turns)
 	}

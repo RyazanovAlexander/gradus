@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RyazanovAlexander/gradus/internal/draft"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -73,6 +74,22 @@ func TestTheRoutesPartSaysTheLimitsOfACall(t *testing.T) {
 	}
 }
 
+// The teacher's part for a kit of the learner's own names the tools that write one, says the limits of a
+// call as its providers hold them (DECISIONS.md, entries 27 and 45).
+func TestTheKitsPartNamesItsToolsAndTheLimits(t *testing.T) {
+	said := strings.Join(strings.Fields(teacher.Kit), " ")
+	for _, name := range []string{draft.ReadName, draft.WriteName, draft.ShowName, widget.Goal} {
+		if !strings.Contains(said, "`"+name+"`") {
+			t.Errorf("the teacher's part for a kit does not name %s", name)
+		}
+	}
+	limits := fmt.Sprintf("at most %d turns, %d calls of tools and %d minutes", min(api.MaxTurns, claudecode.DefaultMaxTurns), codex.DefaultMaxCalls,
+		int(min(api.DefaultTimeout, claudecode.DefaultTimeout, codex.DefaultTimeout).Minutes()))
+	if !strings.Contains(said, limits) {
+		t.Errorf("the teacher's part for a kit does not say %q", limits)
+	}
+}
+
 // The teacher's part for the route names the tool that proposes the finish and the mark `said`, and
 // says the facts of the finish and of "I know this" (DECISIONS.md, entry 34): no rule of what comes
 // first, which is the model's by the goal.
@@ -116,7 +133,7 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 // limits of a call of entry 27 —, not by a line of the prompt.
 func TestThePromptStatesFactsNotProhibitions(t *testing.T) {
 	prohibition := regexp.MustCompile(`(?i)\b(do not|don['’]t|never|must not|should not|shouldn['’]t|avoid|write nothing)\b`)
-	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "the list of the kits": kits.Say(kits.Builtin)}
+	texts := map[string]string{"prompt.md": teacher.Prompt, "route.md": teacher.Route, "kit.md": teacher.Kit, "the list of the kits": kits.Say(kits.Builtin)}
 	for _, kit := range kits.Builtin {
 		texts["kits/"+kit.ID+"/prompt.md"] = kit.Prompt
 		texts["kits/"+kit.ID+"/kit.yaml, tutor"] = kit.Tutor

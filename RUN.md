@@ -231,7 +231,7 @@ DECISIONS.md: записи 41 (контракт набора; «Deferred by the 
 | [x] | T131 | «Наборы» показывают свои наборы | агент | да | T140 |
 | [x] | T141 | Набор курса на месте IDE | агент | да | T140 |
 | [x] | T132 | Тьютор пишет набор | агент | да | T130 |
-| [ ] | T142 | Тьютор показывает набор | агент | да | T132 |
+| [x] | T142 | Тьютор показывает набор | агент | да | T132 |
 | [ ] | T133 | Карточка набора в чате курса | агент | да | T140, T131, T142, T139 |
 | [ ] | T134 | Проверка набора его примером | агент | да | T130, T133 |
 | [ ] | T135 | Ошибка сборки или примера — тьютору | агент | да | T134, T139 |
@@ -259,68 +259,6 @@ DECISIONS.md: записи 41 (контракт набора; «Deferred by the 
   починка (T135) ложатся сверху, каждая на готовое.
 - Удаление (T136) зависит только от «Наборов» и может идти раньше T132.
 - Проба (T137) последняя: ей нужен весь путь.
-
-#### T142. Тьютор показывает набор
-
-**Цель.** Тьютор показывает ученику черновик, который написал, а промпт говорит ему,
-что так можно.
-
-**Сделать.**
-
-- Инструмент `show_kit` в `internal/draft`, рядом с `read_kit` и `write_kit`: имена в
-  `Is`, дан там же, где они (`Set.WritesKits`). Описание — ниже целиком, схема —
-  `{"type":"object","additionalProperties":false,"required":["kit"],"properties":{"kit":{"type":"string","maxLength":64,"pattern":"\\S"}}}`.
-- **Карточка — поле записи `call.result`** (решено с T132): необязательное `card`,
-  `kits.Card` черновика с хэшем, со сводкой того, что она заменяет
-  (`replaces`: считается от файлов заменяемой папки, см. «Из T139» в T133), и с тем, была
-  ли та версия подтверждена. Содержимого файлов в ней нет. Строит её gradus, когда
-  приходит ответ инструмента, а не `gradus mcp`; если хэш черновика к этому времени
-  другой, карточки нет. Модели карточка не идёт.
-- **Отказы словами**: у черновика есть ошибка чтения — каждая названа; файлы те же, что у
-  подтверждённого набора; под этим id лежит папка, которую нельзя прочитать; черновика нет.
-- **Слова промпта** — `teacher/kit.md`, ниже целиком: в промпте, пока вызову даны
-  инструменты набора. Факты, не запреты (запись 38). Фраза, что gradus выполняет пример
-  после сборки, — правда только с T134: до неё её в тексте нет, T134 её добавляет и туда,
-  и в `internal/draft/contract.md`.
-- В контексте следующих вызовов от карточки остаётся ответ инструмента; более поздняя
-  карточка того же набора заменяет прежнюю.
-- Записи 29 и 45, DESIGN.md: поле `card`, третий инструмент, часть промпта.
-
-Описание `show_kit`:
-
-```text
-Show the learner the draft of a kit, by its id, as a card: its picture and name, what it is for, the commands you will run in it, what its build downloads and from where, what widens the boundary of its container, and its files. The learner confirms those very files, which comes as their turn, and gradus builds the image; or asks for a change in a message. A draft with a fault is not shown, and the result says every fault. A card shown later for the same kit takes the place of the earlier one.
-```
-
-`teacher/kit.md`:
-
-```markdown
-When no kit of the list serves what the learner wants to learn, or they ask for a kit of their own,
-you can write one here, before the goal: a folder with the image of its container, what you may run
-in it, its part of this prompt and an example. `read_kit` gives the contract of the folder and the
-files of a kit to begin from, `write_kit` writes the files of your draft, and `show_kit` shows it to
-the learner on a card. Once the learner confirms the card, gradus builds the image on their machine,
-which takes minutes, and runs the kit's example in it, and the kit is in the list, under an id that
-begins with own-, for `draft_goal` to name. A kit the learner confirmed changes the same way: its
-draft, a card, their confirmation again.
-A call of yours has at most 8 turns, 8 calls of tools and 5 minutes, and past them it is stopped.
-What `write_kit` wrote stays, and your next call goes on from it.
-```
-
-**Из T132.** Черновики — `kits.Drafts`: `Draft`, `All`, `Named`, `Same`; ошибки —
-`Own.Faults`, все сразу. Ответ инструмента — не больше 34 КБ (`maxSaid`), описание — не
-больше 4 096 знаков: длиннее Claude Code режет. Без слов промпта модель в пробе и так взялась
-за `write_kit` по запросу «Создай новый набор», но не знает, что будет дальше: звала
-ученика «сохранить набор и собрать образ» самому. Набор целиком занял 4 хода и 185 с из
-300. Тест на регулярном выражении держит, что в текстах для модели факты, а не запреты.
-
-**Как проверить.** Фейковый провайдер проходит путь от запроса до показанного набора и
-исправляет ошибку чтения. Через `gradus mcp` и через API одинаково. Проба на настоящей
-модели через HTTP API gradus: запрос без слова «набор» на предмет, которого в списке нет,
-и запрос из «Создать набор» — до карточки в журнале; ходы, время и токены — в отчёт.
-
-**Разделы.** Записи 27, 29, 38, 43, 45; `internal/draft`, `internal/toolset`,
-`internal/tutor`, `teacher/prompt.md`.
 
 #### T133. Карточка набора в чате курса
 
@@ -365,6 +303,17 @@ What `write_kit` wrote stays, and your next call goes on from it.
   оказываются в `kits/.kept/<id>/<хэш>`. Если черновик заменяет такую папку,
   карточка говорит, что её файлы сохранятся и где.
 
+**Из T142.** Карточка черновика — поле `card` записи `call.result` у вызова `show_kit`,
+у которого `failed` — `false`; у остальных ответов его нет. Это `kits.Card`, та же, что
+на странице набора, и `replaces` в ней теперь с полем `confirmed`: подтверждал ли
+ученик ту версию. `web/src/api.ts` поля ещё не знает и лишнее пропускает. Нет `card` при
+`failed: false` — черновик успел измениться: рисовать нечего, а тьютору следующий вызов
+скажет, что карточки не было. `replaces` пуст и тогда, когда в папке лежат те же самые
+неподтверждённые файлы: `ConfirmDraft` с пустым `replaces` такое проходит. Записи
+`kit.confirmed` нет ни в `tell` (`internal/tutor/context.go`), ни в `search_journal`:
+незнакомый тип останавливает вызов. Слова «подтвердите карточку» тьютор пишет уже
+сейчас, а карточки в чате ещё нет.
+
 **Из T131.** Имена наборов чат берёт из `/api/kits` один раз, когда первая цель
 назвала набор (`useKitNames` в `web/src/Chat.tsx`). Набор, подтверждённый в том же
 чате позже, карточка новой цели назвала бы папкой: после подтверждения имена
@@ -390,9 +339,10 @@ What `write_kit` wrote stays, and your next call goes on from it.
 уроку. Файлы примера — в `Own.Files` реестра, с путями `example/…` и без прав доступа;
 `Kit.Example` у своего набора пуст. Вшитые наборы так не проверяются: их пример держит CI.
 
-**Из T132.** Что gradus сам выполняет пример после сборки, тьютору пока не сказано:
-фразу об этом эта задача добавляет в `internal/draft/contract.md` и в
-`teacher/kit.md` (T142).
+**Из T132 и T142.** Что gradus сам выполняет пример после сборки, тьютору пока не
+сказано: фразу об этом эта задача добавляет в `internal/draft/contract.md` и в
+`teacher/kit.md`, к словам «gradus builds its image on their machine, which takes
+minutes» — «, and then runs the kit's example in it».
 
 **Из T130.** Итог — необязательное поле отметки в `kits.json`, `"example":
 {"hash","outcome","code","at"}`; пока пример не запускали, его нет. Чтение файла

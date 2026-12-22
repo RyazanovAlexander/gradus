@@ -81,7 +81,7 @@ func TestTheCardSaysWhatAVersionReplaces(t *testing.T) {
 	s.write("haskell/teacher.yaml", s.read("haskell/teacher.yaml")+"# more\n")
 	s.remove("haskell/image/beads.txt")
 	got := only(t, r).Card().Replaces
-	if got == nil || got.Hash != was.Confirmed || !slices.Equal(got.Added, []string{"image/more.txt"}) ||
+	if got == nil || !got.WasConfirmed || got.Hash != was.Confirmed || !slices.Equal(got.Added, []string{"image/more.txt"}) ||
 		!slices.Equal(got.Changed, []string{"teacher.yaml"}) || !slices.Equal(got.Removed, []string{"image/beads.txt"}) {
 		t.Errorf("the card says it replaces %+v", got)
 	}

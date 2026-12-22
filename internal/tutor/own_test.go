@@ -133,7 +133,7 @@ func TestTheTutorIsToldNothingOfAKitNotConfirmed(t *testing.T) {
 		t.Error("confirmed, the tutor is not offered the kit")
 	}
 	req, _ := of(c.entries)
-	if !strings.HasSuffix(req.System, word+" of the prompt.\n") || !slices.Contains(toolNames(req.Tools), workspace.RunName) {
+	if !strings.HasSuffix(req.System, word+" of the prompt.\n\n\n"+teacher.Kit) || !slices.Contains(toolNames(req.Tools), workspace.RunName) {
 		t.Errorf("confirmed, the tools are %v and the prompt %q", toolNames(req.Tools), req.System)
 	}
 

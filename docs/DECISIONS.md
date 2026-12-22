@@ -2508,7 +2508,8 @@ fills in the frame of the call that entry 27 sets.
 - **The entries**, in the envelope of entry 30:
   - `call.tool`, the model's: `{"call", "name", "input"}`;
   - `call.result`, gradus's: `{"call", "tool", "text", "failed"}`, `tool`
-    the `seq` of its `call.tool`;
+    the `seq` of its `call.tool`; and since 2026-12-22 `card`, of `show_kit`
+    alone, what the learner is shown of the draft of a kit (entry 45);
   - `widget.answered`, the learner's: `{"tool", "answer"}`, the answer as
     it was checked;
   - `goal.confirmed`, the learner's: `{"tool"}`, the `seq` of the draft's
@@ -9252,10 +9253,12 @@ cannot be read (below, "Settled in the task of the page"); «Наборы»
 with own kits among the others, and «Создать набор» (below, "Settled in the
 task of the list"); what the lesson says of a kit gradus may not use now,
 in the IDE's place or over an IDE that runs (below, "Settled in the task of
-the IDE's place"); and two of the three tools of the tutor, which read a
-kit and write a draft (below, "Settled in the task of the tools"). Not built
-yet: the tool that shows the draft, its confirmation in the chat, the run of
-the example, the two triggers and the deletion.
+the IDE's place"); the two tools of the tutor which read a kit and write a
+draft (below, "Settled in the task of the tools"); and the third, which shows
+the draft, with its card in the journal and the prompt's part for a kit (below,
+"Settled in the task of the showing"). Not built yet: the card drawn in the
+chat and its confirmation there, the run of the example, the two triggers and
+the deletion.
 
 **Decision.**
 
@@ -9983,6 +9986,44 @@ real model through Claude Code 2.1.354.
   `write_kit` tells it, and that a draft may take several calls. Not tried on
   that API.
   Rejected: **a higher bound of an answer there**, for this one tool.
+
+**Settled in the task of the showing**, on 2026-12-22, by the agent and the
+orchestrator of the work, after a probe on a real model through Claude Code
+2.1.354.
+
+- **`show_kit`** takes a draft's id and says that the learner is shown it, with
+  the hash of its files, or why not: every fault of the draft; that its files
+  are the very ones of the kit the learner confirmed; that what lies in the
+  kit's place in their folder is no folder gradus can read, a plain file among
+  such things, which no draft replaces, nor its confirmation; that there is no
+  draft.
+- **gradus makes the card, not the tool**, once the tool's result comes, for
+  every provider alike: `gradus mcp` is another process, of which only the text
+  of the result comes back. So the hash in that text is what ties the two: of a
+  draft whose files are others by then there is no card, and later calls are
+  told so in the place of the result. Rejected: **the card in the result of the
+  tool**, thousands of tokens that tell the model what it wrote itself.
+- **The card is an optional field of `call.result`**, `card`: what the page of a
+  kit draws before its confirmation, with the path, the size and the hash of
+  each file and none of their contents. A journal without it reads as before.
+  Rejected: **an entry of a type of its own**, a second record of one call to
+  hold together with the first.
+- **What the card says is replaced** is the kit in the learner's folder as it is,
+  `replaces`, with `confirmed`, whether they confirmed that very version: the
+  files that differ are counted from the folder, which may hold an edit by hand
+  the learner never confirmed.
+- **The prompt's part, `teacher/kit.md`**, is there while the call has the tools
+  that write a kit, last in the system prompt: that a kit may be written, what
+  becomes of it once confirmed, and the limits of a call, which a test holds to
+  those of the providers. The contract stays with `read_kit`.
+- **The probe.** «Хочу научиться писать на Prolog…», with no word of a kit: the
+  tutor said that there is no ready environment, wrote a kit of 13 files and
+  showed it, in 6 turns and 98 of the 300 seconds. The request «Создать набор»
+  begins, on Elixir: 16 files from the Go kit, 4 turns, 131 seconds. Both read
+  with no fault at the first write. A change asked for after the card gave a new
+  card in 10 seconds. A request on SQL went to the kit of the list, and not a
+  word of another. The images were not built. The words of the prompt were not
+  changed after it.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

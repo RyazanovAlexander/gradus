@@ -30,8 +30,10 @@ type Card struct {
 	Widen []Widening `json:"widen"`
 	// Files are the files of the kit, its Dockerfile first.
 	Files []CardFile `json:"files"`
-	// Replaces is what changed since the version the learner confirmed before; null for a kit never
-	// confirmed, and for one confirmed as it is.
+	// Replaces is the version these files take the place of, and what differs from it: of a kit in the
+	// learner's folder, the one they confirmed before, null for a kit never confirmed and for one
+	// confirmed as it is; of a draft, the kit in the learner's folder, confirmed or not, null for none and
+	// for one of the very same files.
 	Replaces *Replaced `json:"replaces"`
 }
 
@@ -46,13 +48,14 @@ type CardFile struct {
 	Unseen bool   `json:"unseen"`
 }
 
-// Replaced is the version confirmed before, by its hash, and the paths of the files that differ, each
-// [] for none.
+// Replaced is the version replaced, by its hash, whether the learner had confirmed it, and the paths of
+// the files that differ, each [] for none.
 type Replaced struct {
-	Hash    string   `json:"hash"`
-	Added   []string `json:"added"`
-	Changed []string `json:"changed"`
-	Removed []string `json:"removed"`
+	Hash         string   `json:"hash"`
+	WasConfirmed bool     `json:"confirmed"`
+	Added        []string `json:"added"`
+	Changed      []string `json:"changed"`
+	Removed      []string `json:"removed"`
 }
 
 // Card is the card of the kit; the zero Card if gradus cannot read it.
@@ -75,25 +78,26 @@ func (o Own) Card() Card {
 		}
 	}
 	if o.mark.Hash != "" && o.mark.Hash != o.Hash {
-		card.Replaces = o.since(card.Files)
+		card.Replaces = since(o.mark.Files, card.Files)
+		card.Replaces.Hash, card.Replaces.WasConfirmed = o.mark.Hash, true
 	}
 	return card
 }
 
-// since is how the files differ from those of the mark.
-func (o Own) since(files []CardFile) *Replaced {
-	r := &Replaced{Hash: o.mark.Hash, Added: []string{}, Changed: []string{}, Removed: []string{}}
+// since is how the files differ from those of the version before, given by the sha256 of each.
+func since(before map[string]string, files []CardFile) *Replaced {
+	r := &Replaced{Added: []string{}, Changed: []string{}, Removed: []string{}}
 	now := map[string]bool{}
 	for _, file := range files {
 		now[file.Path] = true
-		switch was, found := o.mark.Files[file.Path]; {
+		switch was, found := before[file.Path]; {
 		case !found:
 			r.Added = append(r.Added, file.Path)
 		case was != file.Hash:
 			r.Changed = append(r.Changed, file.Path)
 		}
 	}
-	for path := range o.mark.Files {
+	for path := range before {
 		if !now[path] {
 			r.Removed = append(r.Removed, path)
 		}

@@ -52,9 +52,10 @@ lesson — `show_page`, the tutor's own HTML for a mechanism in motion, and the
 pages of the lessons as a projection of the journal —, `internal/memory` the
 course's memory — `remember`, the tutor's notes by key, and the memory as a
 projection of the journal —, `internal/draft` the tools that write a kit of
-the learner's own — `read_kit`, with the contract of a kit's folder, and
+the learner's own — `read_kit`, with the contract of a kit's folder,
 `write_kit`, on the drafts of the course's folder, which `kits` reads and
-writes (entry 45) —, all checked against their JSON Schema by
+writes, and `show_kit`, after which gradus keeps the draft's card in the
+journal, with the tool's result (entry 45) —, all checked against their JSON Schema by
 `internal/schema`;
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
@@ -102,8 +103,8 @@ gone. The registry alone changes that folder too: it puts a draft of a
 course, once confirmed, in the place of the kit, keeps the version replaced
 in `kits/.previous/` until the image of the new one is built, puts it back
 on the learner's action, and settles at the start what a gradus stopped in
-the middle left. No screen confirms a kit yet, no request confirms a draft,
-and the tutor writes none.
+the middle left. No screen draws the card of a draft yet, and no request
+confirms one.
 `internal/disk` replaces a file whole, as the settings and the marks are, and
 writes the files of a kit to the disk.
 `internal/docker` is gradus's thin wrapper of the learner's `docker`
@@ -141,7 +142,8 @@ journal, bounded by its lessons on a long course, with the course's memory and
 the tutor's summaries of its lessons, gives `search_journal`, which reads the
 journal and tells a lesson as that context does, and writes the call into it; its
 system prompt is the teacher's, `teacher/prompt.md`, with `teacher/route.md`
-and the course's kit's `prompt.md` once the goal is confirmed, embedded into
+and the course's kit's `prompt.md` once the goal is confirmed, and with
+`teacher/kit.md` while the call has the tools that write a kit, embedded into
 the binary. The interface is an
 SPA in `web/`, built by Vite into `web/dist/`, which the Go package `web`
 embeds, its words in English and in Russian in `web/src/text/`; for now it
