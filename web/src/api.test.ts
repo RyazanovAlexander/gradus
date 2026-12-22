@@ -11,8 +11,10 @@ import {
     checkLesson,
     confirmFinish,
     confirmGoal,
+    confirmKit,
     createCourse,
     deleteCourse,
+    getConfirmation,
     getCourse,
     getEnvironment,
     getKit,
@@ -36,6 +38,7 @@ import {
     startIDE,
     TutorBusy,
     watchCourse,
+    watchEnvironment,
 } from './api';
 
 const course = { id: '2026-12-08-153012-k7f2', name: 'Go', created: '2026-12-08T15:30:12.345+03:00' };
@@ -603,6 +606,11 @@ describe('startIDE and buildEnvironment', () => {
         await expect(buildEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'the server answered 500' });
         answer(404, { error: 'there is no course x' });
         await expect(startIDE('x')).rejects.toBeInstanceOf(CourseNotFound);
+        // Of a kit of the learner's own, why its environment is refused.
+        answer(409, { error: 'not confirmed', why: 'unconfirmed' });
+        await expect(buildEnvironment('own-x')).rejects.toMatchObject({ status: 409, why: 'unconfirmed' });
+        answer(404, { error: 'there is no kit own-x' });
+        await expect(buildEnvironment('own-x')).rejects.toBeInstanceOf(KitNotFound);
     });
 });
 
@@ -741,6 +749,139 @@ describe('getKit', () => {
     });
 });
 
+describe('getConfirmation and confirmKit', () => {
+    const words = { en: 'a', ru: 'а' };
+    const card = {
+        id: 'own-haskell',
+        hash: 'aa',
+        name: 'Haskell',
+        purpose: words,
+        picture: '<svg/>',
+        commands: [{ run: ['cabal', 'test'], flags: ['--offline'], paths: false }],
+        limitSeconds: 120,
+        hosts: [{ what: words, hosts: ['hackage.haskell.org'] }],
+        build: { contents: words, time: words, download: words, disk: words },
+        widen: ['aslr'],
+        files: [{ path: 'image/Dockerfile', size: 5, hash: 'bb', text: true, unseen: false }],
+        replaces: { hash: 'cc', added: [], changed: ['image/Dockerfile'], removed: [] },
+    };
+    const waiting = {
+        id: 'own-haskell',
+        standing: 'unconfirmed',
+        hash: 'aa',
+        card,
+        texts: { 'image/Dockerfile': 'FROM ' },
+    };
+
+    it('reads what a kit of the learner is, the id escaped into one segment', async () => {
+        const fetch = answer(200, waiting);
+        await expect(getConfirmation('own-Мой набор')).resolves.toEqual(waiting);
+        expect(fetch).toHaveBeenCalledWith(`/api/kits/${encodeURIComponent('own-Мой набор')}/confirmation`);
+        for (const shown of [
+            // The kit does not say its hosts, or says there are none; it was never confirmed before.
+            { ...waiting, card: { ...card, hosts: null, replaces: null } },
+            { ...waiting, card: { ...card, hosts: [] }, marksFault: 'it is not a file' },
+            { ...waiting, standing: 'ready' },
+            { id: 'own-ocaml', standing: 'unreadable', error: 'kit.yaml: no' },
+        ]) {
+            answer(200, shown);
+            await expect(getConfirmation('own-haskell')).resolves.toEqual(shown);
+        }
+    });
+
+    it('does not take an answer that is not one', async () => {
+        for (const body of [
+            '<!doctype html>',
+            null,
+            { ...waiting, id: 1 },
+            { ...waiting, standing: 'gone' },
+            { ...waiting, card: undefined },
+            { ...waiting, error: 1 },
+            { ...waiting, marksFault: 1 },
+            { ...waiting, texts: null },
+            { ...waiting, texts: { a: 1 } },
+            { id: 'own-ocaml', standing: 'unreadable', card },
+            ...[
+                { hash: 1 },
+                { purpose: 'a' },
+                { purpose: { en: 'a' } },
+                { commands: [{ run: 'cabal' }] },
+                { limitSeconds: '2m' },
+                { hosts: undefined },
+                { hosts: ['a'] },
+                { hosts: [null] },
+                { build: null },
+                { build: { ...card.build, time: 'a' } },
+                { widen: ['network'] },
+                { files: [null] },
+                { files: [{ ...card.files[0], size: '5' }] },
+                { replaces: 'aa' },
+                { replaces: { hash: 'cc' } },
+            ].map((over) => ({ ...waiting, card: { ...card, ...over } })),
+        ]) {
+            answer(200, body);
+            await expect(getConfirmation('own-haskell')).rejects.toMatchObject({ status: 200 });
+        }
+        answer(404, { error: 'there is no kit of your own' });
+        await expect(getConfirmation('own-none')).rejects.toEqual(new KitNotFound('there is no kit of your own'));
+        answer(500, { error: 'the disk' });
+        await expect(getConfirmation('own-haskell')).rejects.toEqual(new ServerError(500, 'the disk'));
+    });
+
+    it('confirms the very files, by their hash, and gives the state of the image', async () => {
+        const fetch = answer(202, { state: 'building' });
+        await expect(confirmKit('own-../x', 'aa')).resolves.toEqual({ state: 'building' });
+        expect(fetch).toHaveBeenCalledWith('/api/kits/own-..%2Fx/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"hash":"aa"}',
+        });
+        answer(200, { state: 'no-docker' });
+        await expect(confirmKit('own-haskell', 'aa')).resolves.toEqual({ state: 'no-docker' });
+    });
+
+    it('says why a confirmation was refused', async () => {
+        answer(409, { error: 'the files are others', why: 'changed' });
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toMatchObject({ status: 409, why: 'changed' });
+        answer(404, { error: 'there is no such kit' });
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toEqual(new KitNotFound('there is no such kit'));
+        answer(500, 'oops');
+        await expect(confirmKit('own-haskell', 'aa')).rejects.toMatchObject({
+            status: 500,
+            why: '',
+            message: 'the server answered 500',
+        });
+    });
+});
+
+describe('watchEnvironment', () => {
+    it('gives each state of the image, and null once the stream is broken for good', () => {
+        const source = new FakeSource();
+        const states: unknown[] = [];
+        let address = '';
+        const stop = watchEnvironment(
+            'own-../x',
+            (state) => states.push(state),
+            (url) => {
+                address = url;
+                return source;
+            },
+        );
+        expect(address).toBe('/api/environment/own-..%2Fx/events');
+        source.emit('state', { state: 'building' });
+        source.emit('state', { state: 1 });
+        source.emit('state', 'no');
+        // Broken, the browser comes again by itself; closed, it does not.
+        source.emit('error');
+        expect(states).toEqual([{ state: 'building' }]);
+        source.readyState = 2;
+        source.emit('error');
+        expect(states).toEqual([{ state: 'building' }, null]);
+        stop();
+        expect(source.closed).toBe(true);
+    });
+});
+
 describe('getEnvironment', () => {
     it("reads the state of the kit's image", async () => {
         const fetch = answer(200, { state: 'built', image: 'gradus-course:1000-1000-0' });
@@ -753,6 +894,10 @@ describe('getEnvironment', () => {
         await expect(getEnvironment('go')).rejects.toMatchObject({ status: 500, message: 'down' });
         answer(200, { image: 'x' });
         await expect(getEnvironment('go')).rejects.toMatchObject({ status: 200, message: 'the server answered 200' });
+        answer(409, { error: 'not confirmed', why: 'unconfirmed' });
+        await expect(getEnvironment('own-x')).rejects.toMatchObject({ status: 409, why: 'unconfirmed' });
+        answer(404, { error: 'there is no kit own-x' });
+        await expect(getEnvironment('own-x')).rejects.toBeInstanceOf(KitNotFound);
     });
 });
 

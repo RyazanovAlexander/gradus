@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
-	"github.com/RyazanovAlexander/gradus/kits"
 	"github.com/RyazanovAlexander/gradus/web"
 )
 
@@ -120,7 +119,7 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	routeCourses(mux, page, tu, ide, env, set.Language)
 	registry := tu.Registry()
 	routeEnvironment(mux, env, registry.Now, set.Language)
-	routeKits(mux, page, func() []kits.Kit { return registry.Now().Kits }, set.Language)
+	routeKits(mux, page, registry.Now, set.Language)
 	routeConfirmation(mux, registry, env, ide, set.Language)
 	routeSettings(mux, page, set, ide)
 	routeIDE(mux, tu, ide, set.Language)

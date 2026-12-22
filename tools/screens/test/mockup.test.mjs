@@ -6,8 +6,9 @@
 // courses against draft/mockup/CourseList.dc.html, the lesson against draft/mockup/Lesson.dc.html,
 // opened by the same tutor, and with each state of its IDE against the board that draws it, the
 // finish against the boards of the finish, and the kits and the page of a kit, its image built and
-// not, against draft/mockup/Kits.dc.html and Kit.dc.html. The check of `just ci-web-mockup`. GRADUS
-// names the binary to compare, which the recipe builds.
+// not, and of a kit of the learner's own, against draft/mockup/Kits.dc.html, Kit.dc.html and
+// KitOwn.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
+// recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
 // screen makes is not seen on another. A screen that resets its gradus has it reset before each
@@ -54,7 +55,7 @@ for (const screen of SCREENS) {
         prepared ??= (async () => {
             const gradus = await serveGradus(binary);
             servers.push(gradus);
-            return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url };
+            return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url, gradus) : gradus.url };
         })();
         return prepared;
     };

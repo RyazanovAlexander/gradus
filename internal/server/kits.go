@@ -82,14 +82,16 @@ const environmentPolicy = "sandbox allow-same-origin; default-src 'none'; style-
 // description of a kit's environment in HTML, at /kits/{id}/environment, 404 for a kit that is not
 // there or has none; and the pages of the interface that show them, the page of the kits at /kits
 // and the page of a kit at /kits/{id}, 404 for a kit that is not there, as for a course. The kits
-// are those a course may take (DECISIONS.md, entries 41 and 45), all, as they are at each request: one of
-// the learner's own is not among them until they confirm it (routeConfirmation).
-func routeKits(mux *http.ServeMux, page page, all func() []kits.Kit, lang func() string) {
+// are those a course may take (DECISIONS.md, entries 41 and 45), as they are at each request, now: one
+// of the learner's own is not among them until they confirm it, on its page, which is there for a kit
+// that waits for it or cannot be read too (routeConfirmation).
+func routeKits(mux *http.ServeMux, page page, now func() kits.Snapshot, lang func() string) {
+	all := func() []kits.Kit { return now().Kits }
 	mux.HandleFunc("GET /kits", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r)
 	})
 	mux.HandleFunc("GET /kits/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if _, found := kits.Find(all(), r.PathValue("id")); !found {
+		if now().Named(r.PathValue("id")).Standing == kits.Gone {
 			http.NotFound(w, r)
 			return
 		}

@@ -82,7 +82,10 @@ confirmed; the page and «Мои курсы» at the finish. «Наборы», a
 panel open. The page of the kit «Go», against `Kit.dc.html` at 1440 × 1240:
 the image built, the page and the panel open; and not built, its gradus
 started again with its Docker in that state, the board's chip drawn in the
-words the mockup's README gives it. «Настройки», against `Settings.dc.html`
+words the mockup's README gives it. The page of a kit of the learner's own,
+against `KitOwn.dc.html` at 1440 × 1840: the kit of `tools/screens/ownkit.mjs`,
+confirmed and then changed in its folder, the card, and a file of it opened.
+«Настройки», against `Settings.dc.html`
 at 1440 × 900: the page, the tooltip of «Настройки» and the panel open, its
 gradus given Claude Code on the page first. Each screen is drawn by a gradus of its own, in
 Russian, the language of the mockup, by the `settings.json` of its folder of courses, and dark,
@@ -97,7 +100,8 @@ giving the board's workbench through gradus's bridge in place of the live
 IDE, and with `-courses` in a temporary folder of its own; a course is made from
 the start screen, the learner's message typed, the goal confirmed and
 «Продолжить урок» pressed, as a learner does. Before a
-snapshot the whole page is painted anew, so that both are drawn as a page
+snapshot the whole page is painted anew, and the browser draws a part that
+changed whole, not by its pieces, so that both are drawn as a page
 drawn at once. No snapshot is
 kept: the mockup, served by `tools/mockup/`, is the reference. The page asks
 the network for nothing, so the mockup takes the system's font, as gradus

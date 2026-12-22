@@ -379,3 +379,32 @@ export function CloseIcon() {
         </svg>
     );
 }
+
+/** The learner, a person: the mark of a kit of their own. */
+export function OwnIcon() {
+    return (
+        <svg aria-hidden="true" className="kit-icon" width="14" height="14" viewBox="0 0 16 16">
+            <circle cx="8" cy="5" r="2.75" />
+            <path d="M2.75 14 C3 10.9 5.2 9.5 8 9.5 S13 10.9 13.25 14" />
+        </svg>
+    );
+}
+
+/** What waits for the learner's look, or goes wrong without it. */
+export function WaitsIcon({ size = 16 }: { size?: number }) {
+    return (
+        <svg aria-hidden="true" className="kit-icon" width={size} height={size} viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 4.75 V8.5 M8 11 V11.2" />
+        </svg>
+    );
+}
+
+/** What opens in its place; it turns once open. */
+export function FileOpenIcon() {
+    return (
+        <svg aria-hidden="true" className="kit-icon kit-file-open" width="12" height="12" viewBox="0 0 16 16">
+            <path d="M5.5 3 L10.5 8 L5.5 13" />
+        </svg>
+    );
+}

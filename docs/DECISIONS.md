@@ -9211,9 +9211,11 @@ own (below, "Settled in the task of the origin"); the confirmation of a
 kit put into the folder by hand, by gradus's API, with the refusal of any
 other (below, "Settled in the task of the confirmation"); and what puts a
 draft in the place of a kit and the earlier version back, the return by
-gradus's API too (below, "Settled in the task of the replacement"). Not
+gradus's API too (below, "Settled in the task of the replacement"); and the
+page of an own kit, with the card of its confirmation, its build and why it
+cannot be read (below, "Settled in the task of the page"). Not
 built yet: the tools that write a draft, its confirmation in the chat, the
-card and the marks in the interface, the run of the example, the two
+marks in «Наборы» and in the IDE's place, the run of the example, the two
 triggers and the deletion.
 
 **Decision.**
@@ -9699,7 +9701,10 @@ the orchestrator of the work.
   as one in a name is refused: a text of a kit may hold one with a reason,
   and the card says which file does, since such a text can read otherwise
   than it is — one of control or of format, among them those that turn the
-  order of a line, or a break that is no end of a line. The tab, the end of a
+  order of a line, a break that is no end of a line, or one Unicode has a
+  program draw as nothing, as the selectors of a variation, which can carry a
+  text of their own. An emoji written with such a selector is marked with
+  them: gradus does not judge which of them is meant. The tab, the end of a
   line of Windows and the mark of the byte order at the start are none. In
   what the card itself shows — the name, the purpose, the commands, the
   hosts, the facts of the build — such a character is refused, as in the name
@@ -9776,6 +9781,41 @@ the orchestrator of the work.
   lock of a folder, two graduses that replace a kit in the same moment may
   refuse one another.
 
-**Not decided here.** The look of the mark, of the card and of the states of
-an own kit: their boards'. An exchange of
+**Settled in the task of the page**, on 2026-12-22, by the agent and the
+orchestrator of the work, from drawings; the look, with what was rejected of
+it, is in [draft/mockup/README.md](../draft/mockup/README.md), "A kit of the
+learner's own".
+
+- **The page of an own kit is there whatever the kit is**: `/kits/{id}` is 200
+  for one that waits and for one that cannot be read. `/api/kits/{id}` and
+  `/kits/{id}/environment` stay 404 for both: until the confirmation the page
+  draws the card alone, no example and no description of the kit's own.
+- **The warning over the action follows what the kit says of its hosts**: named,
+  that gradus does not check them; not said, that the kit does not say; none,
+  that it says so and gradus does not check that either.
+- **The words of a kit are drawn as text alone**, and its picture in an image by
+  a `data:` address, where no script of it runs and nothing outside it loads. A
+  character that is not seen is drawn in a file by its code, by the rule that
+  marks the file.
+- **The page asks anew when the learner comes back to it** — the tab shown, the
+  window in front, the page from the browser's cache —, since a folder is
+  edited outside gradus. Rejected: **a timer**, which reads the whole folder
+  again and again for an edit that comes once. What is shown stays until the
+  answer, the opened files with it; a card whose files changed says so, and the
+  focus and the page go to where it does, away from the action: a learner who
+  comes back right onto the action would else confirm files they have not read.
+- **What gradus itself reads of an own kit is text**: a `Dockerfile`, a
+  `prompt.md`, a `kit.yaml`, a `teacher.yaml` or a `kit.svg` that is not UTF-8,
+  or holds a zero byte, is a kit that cannot be read. One such byte in a
+  comment would leave the learner no way to open the file the build runs.
+- **A folder of kits that cannot be read** makes each own kit one that cannot be
+  read, with the reason, not one that is not there.
+- **The build of an own kit is begun, and begun again, on its page**, which
+  follows it by the stream of its environment; the page of a kit of the binary
+  still begins none (entry 36).
+- **A `kits.json` that cannot be read is said on the page too**, over the card,
+  with what the next confirmation does to the other kits.
+
+**Not decided here.** The look of the tile of an own kit and of the card in the
+IDE's place: their boards'. An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

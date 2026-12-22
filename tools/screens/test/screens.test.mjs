@@ -27,6 +27,7 @@ import {
     GO_VERSION,
     KIT,
     KIT_NOT_BUILT,
+    KIT_OWN,
     KITS,
     LESSON,
     launch,
@@ -967,7 +968,10 @@ test('with gradus', withGradus, async (t) => {
                 (async () => {
                     const gradus = await serveGradus(binary);
                     t.after(() => gradus.close());
-                    return { gradus, url: screen.prepare ? await screen.prepare(browser, gradus.url) : gradus.url };
+                    return {
+                        gradus,
+                        url: screen.prepare ? await screen.prepare(browser, gradus.url, gradus) : gradus.url,
+                    };
                 })(),
             );
         }
@@ -1027,6 +1031,7 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KITS, KITS.states[0], { look: '.kits-tile-text { padding-left: 19px; }' }));
         assert.ok(await differs(KIT, KIT.states[0], { look: '.kit-card-head { gap: 6px 17px; }' }));
         assert.ok(await differs(KIT_NOT_BUILT, KIT_NOT_BUILT.states[0], { look: '.kit-chip { padding-left: 11px; }' }));
+        assert.ok(await differs(KIT_OWN, KIT_OWN.states[0], { look: '.kit-own-names { padding-left: 1px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
     });
 

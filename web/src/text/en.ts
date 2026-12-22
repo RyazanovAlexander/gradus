@@ -110,6 +110,59 @@ export const en = {
         start: 'Start the course',
         quoted: (request: string) => `“${request}”`,
     },
+    // A kit of the learner's own (DECISIONS.md, entry 45). In a text with {}, it is the name of a folder or
+    // of a file, which is drawn as code.
+    ownKit: {
+        own: 'Custom',
+        waits: 'Waits to be confirmed',
+        unread: 'Cannot be read',
+        label: 'The confirmation of the kit',
+        title: 'Check the kit',
+        lead: 'The kit is in the folder {}. Until you confirm it, gradus does not build it, run it or tell the tutor about it.',
+        changed: 'The kit has changed since you confirmed it',
+        edited: 'Changed',
+        added: 'New',
+        removed: 'Removed',
+        commands: 'What the tutor will be able to run',
+        noCommands: 'The tutor runs nothing: the kit has no commands.',
+        build: 'What the build downloads',
+        says: 'This is what the kit itself says.',
+        noHosts: 'The kit does not say what its build downloads, or from where.',
+        noDownloads: 'The kit says that its build downloads nothing.',
+        boundary: 'The container’s boundary',
+        boundaryText:
+            'The lesson’s code and the tutor’s commands run in a container, with no network and no administrator’s rights. Of your files it sees only the folder of the course’s code.',
+        widened: 'The kit asks for more than usual:',
+        warn: 'The build runs the kit’s Dockerfile with access to the internet and to your local network.',
+        warnNamed: 'The addresses are those the kit names; gradus does not check them.',
+        warnUnsaid: 'The kit does not say where it downloads from.',
+        warnNothing: 'The kit says that it downloads nothing, but gradus does not check that.',
+        files: 'The kit’s files',
+        fileNew: 'new',
+        fileChanged: 'changed',
+        fileUnseen: 'unseen characters',
+        fileNotText: 'not text',
+        unseenNote:
+            'The file has characters that are not seen: the text may read otherwise than it is written. They are shown by their codes.',
+        size: (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`),
+        confirm: 'Confirm and build',
+        confirmNote: 'These very files are confirmed. If any of them changes, gradus will ask again.',
+        confirmFailed: 'Could not confirm the kit. Try again.',
+        stale: 'The kit’s files changed while you were reading. The card is up to date: look at it again.',
+        marksFault:
+            'gradus could not read {}, the file of your confirmations. Until it can, none of your kits is confirmed. The next confirmation writes the file anew, and the other kits will have to be confirmed again.',
+        reason: 'The reason:',
+        unreadTitle: 'gradus cannot read the kit',
+        unreadText: 'Correct the file in the folder {} and come back to this page: the kit is read anew.',
+        environmentLine:
+            'gradus builds the image of a course’s container on this machine: once for all the courses of the kit, when you choose to.',
+        building: 'The image is building',
+        buildFailed: 'The image did not build',
+        buildingNote: 'The build goes on without this page. You may close it.',
+        noDocker:
+            'The kit is confirmed, but it cannot be built yet: gradus did not find Docker on this machine, or its service does not answer.',
+        checkFailed: 'Could not check. Try again.',
+    },
     // What a kit's wider boundary opens (DECISIONS.md, entry 44), in gradus's own words, one sentence
     // for each name of the short list: on the kit's page, under the sentence on the image, and on
     // the card of the build of its image, after the words on the boundary.

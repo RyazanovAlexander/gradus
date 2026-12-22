@@ -727,7 +727,7 @@ func TestAGETChangesNothing(t *testing.T) {
 	}
 	handler := Handler(tu, env, ide, testSettings())
 	for _, path := range []string{
-		"/", "/courses", "/courses/" + id, "/courses/" + id + "/chat", "/courses/" + id + "/lesson", "/kits", "/kits/" + kittest.ID, "/settings",
+		"/", "/courses", "/courses/" + id, "/courses/" + id + "/chat", "/courses/" + id + "/lesson", "/kits", "/kits/" + kittest.ID, "/kits/own-haskell", "/settings",
 		"/kits/" + kittest.ID + "/environment", "/pages/" + id + "/1", "/api/courses", "/api/courses/" + id, "/api/courses/" + id + "/route",
 		"/api/courses/" + id + "/ide", "/api/courses/" + id + "/paths", "/api/environment/" + kittest.ID, "/api/kits",
 		"/api/kits/" + kittest.ID, "/api/kits/" + kittest.ID + "/picture", "/api/settings",

@@ -74,6 +74,15 @@
       "x": -1520,
       "y": 2040
     },
+    "KitOwn.dc.html": {
+      "expand": "fill",
+      "h": 1840,
+      "is_interactive": true,
+      "title": "Свой набор: ждёт подтверждения",
+      "w": 1440,
+      "x": -1520,
+      "y": 3400
+    },
     "Kits.dc.html": {
       "expand": "fill",
       "h": 900,
@@ -225,6 +234,7 @@
     "Start.dc.html",
     "Kits.dc.html",
     "Kit.dc.html",
+    "KitOwn.dc.html",
     "Settings.dc.html",
     "Courses.dc.html",
     "CourseList.dc.html",

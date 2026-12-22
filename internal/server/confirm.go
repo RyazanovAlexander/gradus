@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"net/http"
 
 	"github.com/RyazanovAlexander/gradus/internal/image"
@@ -12,21 +14,24 @@ import (
 // kitConfirmation is what the learner is shown of a kit of their own to confirm it, as GET
 // /api/kits/{id}/confirmation gives it (DECISIONS.md, entry 45): whether it is confirmed as it is —
 // kits.Ready —, waits for it — kits.Unconfirmed — or cannot be read — kits.Unreadable, with why, in
-// English, as the errors of a build are —; and, of one gradus reads, its card, with the hash the
+// English, as the errors of a build are, and so are all of them once their folder cannot be read —; and, of one gradus reads, its card, with the hash the
 // confirmation names, and the contents of its files that are text, by their paths, all of one reading
 // of the folder; and, of any, the hash of its files, if they could all be read, and the earlier version
-// the learner may put back in their place, if one is kept:
+// the learner may put back in their place, if one is kept. MarksFault is why the learner's confirmations
+// could not be read, if they could not: no kit of their own is confirmed then, and a confirmation writes
+// them anew, without those of the other kits:
 //
 //	{"id": "own-haskell", "standing": "unconfirmed", "hash": "9f86…", "card": {"hash": "9f86…", …},
 //	 "texts": {"image/Dockerfile": "FROM …", …}, "previous": {"hash": "2c26…", "standing": "ready"}}
 type kitConfirmation struct {
-	ID       string            `json:"id"`
-	Standing kits.Standing     `json:"standing"`
-	Hash     string            `json:"hash,omitempty"`
-	Error    string            `json:"error,omitempty"`
-	Card     *kits.Card        `json:"card,omitempty"`
-	Texts    map[string]string `json:"texts,omitempty"`
-	Previous *kits.Previous    `json:"previous,omitempty"`
+	ID         string            `json:"id"`
+	Standing   kits.Standing     `json:"standing"`
+	Hash       string            `json:"hash,omitempty"`
+	Error      string            `json:"error,omitempty"`
+	Card       *kits.Card        `json:"card,omitempty"`
+	Texts      map[string]string `json:"texts,omitempty"`
+	Previous   *kits.Previous    `json:"previous,omitempty"`
+	MarksFault string            `json:"marksFault,omitempty"`
 }
 
 // routeConfirmation adds the confirmation of a kit of the learner's own: what it is of, and the
@@ -36,18 +41,27 @@ func routeConfirmation(mux *http.ServeMux, registry *kits.Registry, env Environm
 		id := r.PathValue("id")
 		now := registry.Now()
 		own, found := now.OwnKit(id)
-		if !found {
+		named := now.Named(id)
+		switch {
+		case found:
+		case now.Fault != nil && named.Standing == kits.Unreadable:
+			// The folder of the learner's kits cannot be read, this one among them.
+			own.Err = unreadFolder(now.Fault)
+		default:
 			writeError(w, http.StatusNotFound, "there is no kit of your own "+id)
 			return
 		}
-		shown := kitConfirmation{ID: id, Standing: now.Named(id).Standing, Hash: own.Hash}
+		shown := kitConfirmation{ID: id, Standing: named.Standing, Hash: own.Hash}
 		if own.Err != nil {
 			shown.Error = own.Err.Error()
 		} else {
 			card := own.Card()
 			shown.Card, shown.Texts = &card, own.Texts()
 		}
-		if previous, found := registry.Previous(own); found {
+		if now.MarksFault != nil {
+			shown.MarksFault = now.MarksFault.Error()
+		}
+		if previous, kept := registry.Previous(own); found && kept {
 			shown.Previous = &previous
 		}
 		writeJSON(w, http.StatusOK, shown)
@@ -58,6 +72,14 @@ func routeConfirmation(mux *http.ServeMux, registry *kits.Registry, env Environm
 	mux.HandleFunc("POST /api/kits/{id}/previous", func(w http.ResponseWriter, r *http.Request) {
 		putBackKit(w, r, registry, env, ide, lang())
 	})
+}
+
+// unreadFolder says why the folder of the learner's own kits cannot be read, with no path of their disk.
+func unreadFolder(fault error) error {
+	if failed := new(fs.PathError); errors.As(fault, &failed) {
+		fault = failed.Err
+	}
+	return fmt.Errorf("the folder of your own kits cannot be read: %w", fault)
 }
 
 // confirmKit takes {"hash": "…"}, the hash of the files the learner was shown, and is their one action

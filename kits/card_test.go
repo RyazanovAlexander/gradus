@@ -96,6 +96,7 @@ func TestTheCharactersThatAreNotSeen(t *testing.T) {
 	for text, want := range map[string]bool{
 		"plain\ttext\nи ещё\n": false, "a\r\nb\r\n": false, "\ufeffabc": false, "": false,
 		"a\rb": true, "a\x1b[2Kb": true, "a\u200bb": true, "a\u202eb": true, "a\u2028b": true, "a\ufeffb": true, "a\u0085b": true,
+		"a\ufe00b": true, "a\U000e0100b": true, "a\u3164b": true, "a\u115fb": true, "a\u034fb": true,
 	} {
 		s.write("haskell/image/text", text)
 		card := only(t, r).Card()

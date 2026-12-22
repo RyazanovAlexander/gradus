@@ -41,7 +41,16 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	handler := Handler(tu, env, ide, testSettings())
 
 	for _, id := range []string{"own-haskell", "own-broken", "haskell"} {
-		for _, path := range []string{"/kits/" + id, "/kits/" + id + "/environment", "/api/kits/" + id, "/api/kits/" + id + "/picture"} {
+		// The learner confirms a kit of their own on its page, which says why it cannot be read too; the
+		// kit describes nothing there until then.
+		page := http.StatusOK
+		if id == "haskell" {
+			page = http.StatusNotFound
+		}
+		if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/kits/"+id); response.StatusCode != page {
+			t.Errorf("the page of %s is %d, want %d", id, response.StatusCode, page)
+		}
+		for _, path := range []string{"/kits/" + id + "/environment", "/api/kits/" + id, "/api/kits/" + id + "/picture"} {
 			if response := getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", path); response.StatusCode != http.StatusNotFound {
 				t.Errorf("%s is %d, want 404", path, response.StatusCode)
 			}

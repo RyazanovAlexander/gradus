@@ -30,7 +30,7 @@ export type EnvironmentAddress = (id: string) => string;
 type State = { kind: 'loading' } | { kind: 'ready'; kit: Kit } | { kind: 'missing' } | { kind: 'failed' };
 
 /** The state of the image as the page shows it: built, not built, or not known, while it is read or when it cannot be. */
-type Image = 'built' | 'not-built' | null;
+export type Image = 'built' | 'not-built' | null;
 
 export function KitPage({
     id,
@@ -107,75 +107,100 @@ function KitBody({
     environmentAddress: EnvironmentAddress;
 }) {
     const t = useText();
-    const { language } = useLanguage();
     return (
         <>
             <p className="kit-description">{kit.description}</p>
-            {kit.examples.length > 0 && <Examples kit={kit} />}
+            <Examples kit={kit} />
             <section aria-label={t.kit.environmentLabel} className="kit-card">
                 <div className="kit-card-head">
                     <h2 className="kit-card-title">{t.kit.environment}</h2>
-                    {image === 'built' && (
-                        <span className="kit-chip">
-                            <CheckIcon />
-                            <span>{t.kit.built}</span>
-                        </span>
-                    )}
-                    {image === 'not-built' && (
-                        <span className="kit-chip">
-                            <span>{t.kit.notBuilt}</span>
-                        </span>
-                    )}
+                    <Built image={image} />
                 </div>
                 <p>{t.kit.environmentLine}</p>
-                {/* What the kit's wider boundary opens, in gradus's words, not the kit's (DECISIONS.md, entry 44). */}
-                {kit.widen.map((name) => (
-                    <p key={name}>{t.widen[name]}</p>
-                ))}
-                {kit.environment?.form === 'markdown' && (
-                    <Markdown text={kit.environment.text} className="kit-environment" />
-                )}
-                {/* A frame of its own for each kit and language: the document is in the language of the interface. */}
-                {kit.environment?.form === 'html' && (
-                    <EnvironmentFrame key={`${kit.id} ${language}`} src={environmentAddress(kit.id)} />
-                )}
+                <Described kit={kit} environmentAddress={environmentAddress} />
             </section>
-            {/* A kit may have no command (DECISIONS.md, entry 41): then the tutor runs nothing, and the card is not there. */}
-            {kit.commands.length > 0 && (
-                <section aria-label={t.kit.runsLabel} className="kit-card">
-                    <h2 className="kit-card-title">{t.kit.runs}</h2>
-                    <p>{t.kit.runsLine}</p>
-                    <Synopsis kit={kit} />
-                    {/* The words after each code one text, as the board writes them: two are shaped apart. */}
-                    <div className="kit-legend">
-                        <span>
-                            <code>[ ]</code>
-                            {` — ${t.kit.optional}`}
-                        </span>
-                        <span>
-                            <code>=…</code>
-                            {` — ${t.kit.withValue} `}
-                            <code>-count=1</code>
-                        </span>
-                        <span>
-                            <code>{t.kit.paths}</code>
-                            {` — ${t.kit.pathsMean}`}
-                        </span>
-                    </div>
-                </section>
+            <Runs kit={kit} />
+        </>
+    );
+}
+
+/** That the image is built on this machine, or not yet; nothing while it is not known. */
+export function Built({ image }: { image: Image }) {
+    const t = useText();
+    if (image === null) {
+        return null;
+    }
+    return (
+        <span className="kit-chip">
+            {image === 'built' && <CheckIcon />}
+            <span>{image === 'built' ? t.kit.built : t.kit.notBuilt}</span>
+        </span>
+    );
+}
+
+/** What the kit's wider boundary opens, and the kit's own description of its environment, if it has one. */
+export function Described({ kit, environmentAddress }: { kit: Kit; environmentAddress: EnvironmentAddress }) {
+    const t = useText();
+    const { language } = useLanguage();
+    return (
+        <>
+            {/* In gradus's words, not the kit's (DECISIONS.md, entry 44). */}
+            {kit.widen.map((name) => (
+                <p key={name}>{t.widen[name]}</p>
+            ))}
+            {kit.environment?.form === 'markdown' && (
+                <Markdown text={kit.environment.text} className="kit-environment" />
+            )}
+            {/* A frame of its own for each kit and language: the document is in the language of the interface. */}
+            {kit.environment?.form === 'html' && (
+                <EnvironmentFrame key={`${kit.id} ${language}`} src={environmentAddress(kit.id)} />
             )}
         </>
+    );
+}
+
+/** What the tutor may run, with what the synopsis means; nothing for a kit of no command (DECISIONS.md, entry 41). */
+export function Runs({ kit }: { kit: Kit }) {
+    const t = useText();
+    if (kit.commands.length === 0) {
+        return null;
+    }
+    return (
+        <section aria-label={t.kit.runsLabel} className="kit-card">
+            <h2 className="kit-card-title">{t.kit.runs}</h2>
+            <p>{t.kit.runsLine}</p>
+            <Synopsis kit={kit} />
+            {/* The words after each code one text, as the board writes them: two are shaped apart. */}
+            <div className="kit-legend">
+                <span>
+                    <code>[ ]</code>
+                    {` — ${t.kit.optional}`}
+                </span>
+                <span>
+                    <code>=…</code>
+                    {` — ${t.kit.withValue} `}
+                    <code>-count=1</code>
+                </span>
+                <span>
+                    <code>{t.kit.paths}</code>
+                    {` — ${t.kit.pathsMean}`}
+                </span>
+            </div>
+        </section>
     );
 }
 
 /**
  * The examples of courses on the kit, a card for each: its level, its title, its request, its topics,
  * and the link that opens the start screen with the request in its field, which a reader of the
- * screen hears with the title of its course.
+ * screen hears with the title of its course; nothing for a kit of no example.
  */
-function Examples({ kit }: { kit: Kit }) {
+export function Examples({ kit }: { kit: Kit }) {
     const t = useText();
     const id = useId();
+    if (kit.examples.length === 0) {
+        return null;
+    }
     return (
         <section aria-label={t.kit.courses} className="kit-card">
             <h2 className="kit-card-title">{t.kit.courses}</h2>
@@ -312,7 +337,7 @@ function EnvironmentFrame({ src }: { src: string }) {
  * The arguments of a command as its synopsis gives them: each flag in brackets, one that takes a
  * value with an ellipsis for it, and the paths last, if they may follow.
  */
-function synopsis(command: KitCommand, t: Text): ReactNode[] {
+export function synopsis(command: KitCommand, t: Text): ReactNode[] {
     // Each part is kept whole on its line: a long line breaks between the parts, not in a flag.
     const parts: ReactNode[] = command.flags.map((flag, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the flags are in teacher.yaml's order, and may repeat

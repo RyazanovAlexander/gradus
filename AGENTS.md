@@ -175,7 +175,11 @@ kit, with whether its image is built and the kit's own description of its
 environment, from its `image/` — Markdown drawn as the tutor's words, or
 HTML in a frame with no script, dressed in the theme and the colours of the
 interface, as the Go kit's diagram of layers is —, and what the tutor may
-run as a synopsis; and «Настройки», at the bottom of the rail, with the card of
+run as a synopsis, and the page of a kit of the learner's own, a folder of
+`kits/` in the folder of courses, which says why gradus cannot read it, or
+shows what the learner confirms, each file opened in its place and every word
+of the kit as text alone, then builds its image on their action and follows the
+build; and «Настройки», at the bottom of the rail, with the card of
 the model: a tile for each provider, the model and the address of an API,
 and the cards of the language and of the theme of the interface, dark or
 light, whose colours are `web/src/theme.css`'s.
@@ -188,7 +192,7 @@ check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
 chat, of the course's page, of the lesson with its IDE and in each state of
 the IDE, of the finish, of «Наборы», of the page of a kit, its image
-built and not, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
+built and not, of that of a kit of the learner's own, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen

@@ -32,6 +32,12 @@ export const kitsPath = '/kits';
 /** The page of the kit with the id. */
 export const kitPath = (id: string) => `${kitsPath}/${encodeURIComponent(id)}`;
 
+/**
+ * The name of the folder of a kit of the learner's own, from its id, which gradus makes of the name with
+ * own- before it (DECISIONS.md, entry 45); null for a kit built into gradus, whose id never begins so.
+ */
+export const ownFolder = (id: string) => (id.startsWith('own-') ? id.slice('own-'.length) : null);
+
 /** The settings of gradus. */
 export const settingsPath = '/settings';
 

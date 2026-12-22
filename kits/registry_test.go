@@ -305,7 +305,11 @@ func TestAKitOfTheLearnersOwnIsReadStrictly(t *testing.T) {
 				s.write(fmt.Sprintf("haskell/.git/objects/%d", i), "")
 			}
 		}, "the folder .git is not one a kit holds"},
-		"an empty folder":          {func(s shelf) { s.remove("haskell/example"); s.write("haskell/example/.DS_Store", "") }, "there is no folder example"},
+		"an empty folder": {func(s shelf) { s.remove("haskell/example"); s.write("haskell/example/.DS_Store", "") }, "there is no folder example"},
+		"a Dockerfile not text": {func(s shelf) { s.write("haskell/image/Dockerfile", s.read("haskell/image/Dockerfile")+"# \xff\n") },
+			"image/Dockerfile is not text in UTF-8"},
+		"a prompt not text":        {func(s shelf) { s.write("haskell/prompt.md", s.read("haskell/prompt.md")+"\x00") }, "prompt.md is not text in UTF-8"},
+		"a name drawn as nothing":  {func(s shelf) { s.write("haskell/image/a\u3164", "") }, `the name "image/a`},
 		"a name not seen":          {func(s shelf) { s.write("haskell/image/a\u202eb", "") }, `the name "image/a\u202eb" is not UTF-8, or holds a character that is not seen`},
 		"a name of two lines":      {func(s shelf) { s.write("haskell/image/a\nb", "") }, `the name "image/a\nb" is not UTF-8, or holds a character that is not seen`},
 		"a name of two paragraphs": {func(s shelf) { s.write("haskell/image/a\u2029b", "") }, `the name "image/a\u2029b" is not UTF-8, or holds a character that is not seen`},

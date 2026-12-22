@@ -301,15 +301,19 @@ The agent loop is the only place where the model runs.
   the colours of the interface; the Go kit's is HTML, the diagram of layers
   in the frames of the machine, Docker and the course's container —, and
   what the tutor may run, with its limit of time, as a terminal's synopsis.
-  Both only show: no course is created, no kit chosen and no image built
-  there. A kit that is not there is not found, 404, as a course that is not
+  Both only show: no course is created, no kit chosen and, but for a kit of the
+  learner's own, no image built there. A kit that is not there is not found, 404, as a course that is not
   there. Built as the mockup's boards draw it, the board of the kits taking
   its tiles from `kits/`, the board of a kit's diagram framed for the
   comparison (entry 26). Built by entry 45: a kit of the learner's own
-  they confirmed stands in the same grid. Decided, not built yet: its mark,
-  «Пользовательский», one that waits for a confirmation or cannot be read
-  beside it, and the page of one, which confirms it, builds it, checks its
-  example again and deletes it; «Создать набор» leads to the start screen.
+  they confirmed stands in the same grid; and the page of one, with its mark,
+  «Пользовательский»: it says why the kit cannot be read, or shows what the
+  learner confirms — what changed, the commands, the hosts, the boundary, every
+  file —, and, once they did, builds its image and follows the build. It asks
+  anew when the learner comes back to it, for the folder is changed outside
+  gradus. Decided, not built yet: the mark on the tile, and one that waits for a
+  confirmation or cannot be read in the grid; the example checked again and the
+  deletion, on the page; «Создать набор», which leads to the start screen.
 - **Editor**: code-server, Coder's server of VS Code in the browser, with
   the Go extension `golang.Go`, gopls and the debugger Delve, its profiles
   of debugging given in its settings (entry 35 of the decision log). It
@@ -555,7 +559,8 @@ later calls.
   confirmation, `GET /api/kits/{id}/confirmation` and `POST
   /api/kits/{id}/confirm`, which builds the kit; what puts a draft in the
   place of a kit; and the return of the version it replaced, `POST
-  /api/kits/{id}/previous`; no screen has them yet, the
+  /api/kits/{id}/previous`; and the page of a kit, which has the confirmation
+  and the build; no screen has the return yet, the
   tutor writes no kit, and no example is run) lie outside the binary,
   `kits/<id>/` of the folder of courses, of the same contract, each known
   inside gradus as `own-<id>`. gradus builds, runs and tells the model

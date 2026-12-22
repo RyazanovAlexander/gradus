@@ -12,6 +12,7 @@ import {
     lessonPagePath,
     lessonPath,
     openingPath,
+    ownFolder,
     pagePath,
     requestAsked,
     screenOf,
@@ -33,6 +34,14 @@ describe('paths', () => {
         expect(pagePath('a/b', 34)).toBe('/pages/a%2Fb/34');
         // The lesson on a page is the lesson's screen.
         expect(screenOf('/courses/x/lesson')).toEqual({ kind: 'lesson', id: 'x' });
+    });
+
+    it('tells the folder of a kit of the learner from its id, and none of a kit of the binary', () => {
+        expect(ownFolder('own-haskell')).toBe('haskell');
+        expect(ownFolder('own-Мой набор')).toBe('Мой набор');
+        expect(ownFolder('own-own-x')).toBe('own-x');
+        expect(ownFolder('go')).toBeNull();
+        expect(screenOf('/kits/own-%D0%9C')).toEqual({ kind: 'kit', id: 'own-М' });
     });
 
     it('gives the start screen with a request in its address, which it reads back whole', () => {

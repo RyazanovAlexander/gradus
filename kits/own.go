@@ -258,6 +258,12 @@ func ownKit(dir string, read contents) (Kit, error) {
 	if n := utf8.RuneCountInString(kit.Tutor); n > maxTutor {
 		return Kit{}, fmt.Errorf("%s: the field tutor is %d characters, more than %d", descriptionFile, n, maxTutor)
 	}
+	// The learner confirms what they can open: a file gradus reads itself is text, the card's word for it.
+	for _, file := range read.files {
+		if (file.Path == imageFolder+"/"+dockerfile || slices.Contains(contract, file.Path)) && !isText(file.Content) {
+			return Kit{}, fmt.Errorf("%s is not text in UTF-8, so it could not be shown before the kit is confirmed", file.Path)
+		}
+	}
 	if text, found := hiding(kit); found {
 		return Kit{}, fmt.Errorf("%q, which gradus shows before the kit is confirmed, holds a character that is not seen", text)
 	}
@@ -266,9 +272,10 @@ func ownKit(dir string, read contents) (Kit, error) {
 }
 
 // notSeen says whether the character is not seen, and may hide what is there or show it in another
-// order or on another line: one of control or of format, or a break of a line or of a paragraph.
+// order or on another line: one of control or of format, a break of a line or of a paragraph, or one
+// Unicode has a program draw as nothing, a selector of a variation among them.
 func notSeen(c rune) bool {
-	return unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
+	return unicode.In(c, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
 // hiding is the first of the texts of the kit's card that holds a character that is not seen, and

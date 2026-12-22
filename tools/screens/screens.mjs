@@ -6,9 +6,10 @@
 // The screens are the start screen, the list of the courses with no course and with courses, the
 // course's chat, the course's page, the lesson with its IDE and in each state of the IDE, and the
 // finish — the chat, the page and the list of the courses at it —, and the kits built into gradus
-// and the page of a kit, its image built and not. The chat's conversation is the mockup's: gradus
-// calls a tutor of tutor.mjs, an OpenAI-compatible API that answers with the mockup's words and
-// calls its tools for the mockup's widgets, and the learner's words and answers are given as the mockup has them; once the goal is
+// and the page of a kit, its image built and not, and of a kit of the learner's own that waits to be
+// confirmed. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
+// OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
+// widgets, and the learner's words and answers are given as the mockup has them; once the goal is
 // confirmed, the tutor builds the mockup's route, and the chat opens the course's page; the action
 // that continues the lesson there has the tutor open a lesson on each node the mockup draws as
 // proven by a run, which the learner's check has it check by a run, and then the mockup's lesson,
@@ -37,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { createServer } from '../mockup/serve.mjs';
+import { putOwnKit } from './ownkit.mjs';
 import {
     ANSWER,
     ANSWER_TO_SCALE,
@@ -1720,6 +1722,36 @@ export const KIT_NOT_BUILT = {
     ],
 };
 
+/**
+ * The page of a kit of the learner's own that waits to be confirmed, draft/mockup/KitOwn.dc.html
+ * (DECISIONS.md, entry 45): the kit of ownkit.mjs in the folder of the learner's kits, confirmed before
+ * and changed since, so that the card says what changed; one of its files has a character that is not
+ * seen, which the card shows by its code once the file is opened. No departure.
+ */
+export const KIT_OWN = {
+    name: 'a kit of the learner’s own',
+    mockup: 'KitOwn.dc.html',
+    viewport: { width: 1440, height: 1840 },
+    ready: async (page) => {
+        await page.getByRole('heading', { level: 1, name: 'Haskell' }).waitFor();
+        await page.getByRole('heading', { level: 2, name: 'Проверьте набор' }).waitFor();
+        await picturesDrawn(page);
+    },
+    prepare: async (_browser, url, { courses }) => new URL(`kits/${await putOwnKit(url, courses)}`, url).href,
+    departures: [],
+    states: [
+        { name: 'the card', act: async () => {} },
+        {
+            name: 'a file with characters not seen opened',
+            act: async (page, viewport) => {
+                await page.locator('summary', { hasText: 'image/start.sh' }).click();
+                await page.getByText('U+202E', { exact: true }).waitFor();
+                await page.mouse.move(away(viewport).x, away(viewport).y);
+            },
+        },
+    ],
+};
+
 /** The page of the settings of the gradus at `url`. */
 const settings = (url) => new URL('settings', url).href;
 
@@ -1779,6 +1811,7 @@ export const SCREENS = [
     KITS,
     KIT,
     KIT_NOT_BUILT,
+    KIT_OWN,
     SETTINGS,
 ];
 

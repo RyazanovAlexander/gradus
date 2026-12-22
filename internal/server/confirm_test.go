@@ -118,6 +118,47 @@ func TestTheLearnerConfirmsAKitOfTheirOwn(t *testing.T) {
 	answer(t, getFrom(t, o.handler, http.MethodGet, testHost, "/api/environment/own-haskell"), http.StatusConflict, &refused)
 }
 
+// A folder of kits that cannot be read does not say that a kit is not there: the learner is told why, with
+// no path of their disk. A kit of the binary, or of no such name, is still none of theirs.
+func TestAKitSaysThatItsFolderCannotBeRead(t *testing.T) {
+	o := withOwnKit(t)
+	folder := filepath.Dir(o.folder)
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	shown := o.shown()
+	if shown.Standing != kits.Unreadable || !strings.HasPrefix(shown.Error, "the folder of your own kits cannot be read: ") ||
+		strings.Contains(shown.Error, folder) || shown.Card != nil || shown.Previous != nil {
+		t.Errorf("the learner is shown %+v", shown)
+	}
+	var refused map[string]string
+	answer(t, getFrom(t, o.handler, http.MethodGet, testHost, "/api/kits/"+kittest.ID+"/confirmation"), http.StatusNotFound, &refused)
+}
+
+// The confirmations that cannot be read are said with the kit, which is then not confirmed: the one that
+// follows writes them anew.
+func TestAKitSaysThatTheConfirmationsCannotBeRead(t *testing.T) {
+	o := withOwnKit(t)
+	if fault := o.shown().MarksFault; fault != "" {
+		t.Errorf("with no confirmation at all, the learner is told %q", fault)
+	}
+	if err := os.WriteFile(o.marks, []byte(`{"kitz": {}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	shown := o.shown()
+	if shown.Standing != kits.Unconfirmed || !strings.Contains(shown.MarksFault, "kitz") {
+		t.Errorf("the learner is shown %s, %q", shown.Standing, shown.MarksFault)
+	}
+	var state image.State
+	o.confirm(shown.Hash, http.StatusAccepted, &state)
+	if again := o.shown(); again.Standing != kits.Ready || again.MarksFault != "" {
+		t.Errorf("confirmed, the learner is shown %s, %q", again.Standing, again.MarksFault)
+	}
+}
+
 // The kit confirmed, its state is said whatever Docker answers.
 func TestAConfirmationSaysTheStateOfTheImage(t *testing.T) {
 	for _, state := range []string{image.Built, image.NoDocker} {
