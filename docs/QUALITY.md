@@ -193,7 +193,7 @@ Docker is GitHub's, not the dev container's.
 | Service | What it holds | Where its result is read |
 |---|---|---|
 | Codecov | the status `codecov/patch`: at least 90 % of a pull request's changed lines are covered ([.github/codecov.yml](../.github/codecov.yml)); the coverage of the whole only informs | the pull request; the Coverage badge |
-| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication; [.sonarcloud.properties](../.sonarcloud.properties) leaves out `draft/`, the files of a design canvas | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
+| SonarCloud | automatic analysis of merged code: bugs, code smells, security hotspots, duplication; [.sonarcloud.properties](../.sonarcloud.properties) leaves out `draft/`, the files of a design canvas, and, of the search for duplication alone, the descriptions of the kits' environments, `kits/*/image/README*.html`, each a whole document with its own style | [New Code](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus); its badges |
 | CodeQL | alerts of code scanning | the Security tab; `gh api 'repos/RyazanovAlexander/gradus/code-scanning/alerts?state=open'` |
 | OpenSSF Scorecard | the security practices of the repository itself: pinned dependencies, token permissions, branch protection | the same alerts; its badge |
 | Dependabot | pull requests that raise the actions, the base image, the Go modules and the npm packages ([.github/dependabot.yml](../.github/dependabot.yml)) | pull requests |
@@ -248,6 +248,10 @@ CI built: its build pins Mathlib by its commit, which it checks, its
 dependencies by the commits of Mathlib's manifest, which Lake checks out,
 and the cache by one sha256 of the list of its files' sha256 (entry 41,
 "Decided in the task of the Lean kit").
+A kit installs its Python packages from wheels it downloaded by version and
+sha256, by `pip install … ./*.whl` in the folder that holds them and with no
+flag of the form `--name=value`, which Scorecard takes for a package: only so
+does it read the step as pinned.
 gradus itself requires nothing of a kit's image: the rule is the
 repository's.
 

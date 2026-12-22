@@ -111,8 +111,8 @@ RUN set -eu; \
             -o "$file" "https://files.pythonhosted.org/packages/$2"; \
         echo "$3  ${file}" | sha256sum --check --strict -; \
     done; \
-    python -m pip install --no-index --no-deps --no-cache-dir --no-compile --disable-pip-version-check \
-        --root-user-action=ignore "$work"/*.whl; \
+    (cd "$work"; PIP_ROOT_USER_ACTION=ignore python -m pip install --no-index --no-deps --no-cache-dir --no-compile \
+        --disable-pip-version-check ./*.whl); \
     python -m pip check; \
     python -m pytest --version | grep -qxF "pytest ${PYTEST_VERSION}"; \
     python -c 'import sys, sympy, numpy, matplotlib; sys.exit([sympy.__version__, numpy.__version__, matplotlib.__version__] != sys.argv[1:])' \
