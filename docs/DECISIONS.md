@@ -5372,7 +5372,11 @@ What the build chose besides, on the same day:
   containers of a second gradus of the same user — one on another port, or
   the tests of `cmd/gradus`, which run gradus beside the developer's own.
   A pid that another process has taken since keeps its container until the
-  next start, which is accepted. Two gradus on one course do not meet in
+  next start of gradus, which is accepted; one that has ended, as after a
+  restart of the machine, gives its name to the course's next start. A
+  container of the course's name that is another living gradus's, or that
+  gradus cannot say whose it is, is neither read nor removed: the start says
+  so. Two gradus on one course do not meet in
   Docker: the start of the container takes the course first (entry 30), and
   the IDE of the second has crashed, saying that another gradus is using the
   course. Where the system has no such lock they meet on the container's

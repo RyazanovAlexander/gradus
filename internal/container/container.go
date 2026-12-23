@@ -230,7 +230,8 @@ type box struct {
 	// created is set once `docker run` has returned: the container may be there from then on.
 	created bool
 	// taken is set once the course is this gradus's (Config.Take): a container of the box's name is
-	// another's until then, and is not removed. refused is set when it is not: nothing is there to stop.
+	// another's until then, and is not removed. refused is set when it is not, or when the container of its
+	// name is not one of this gradus's or of one before (unname): nothing is there to stop.
 	taken, refused bool
 	// stopping is set when the container is stopped on purpose: its end is no crash.
 	stopping bool
@@ -302,7 +303,13 @@ func (m *Manager) clean() {
 	}
 	asked, cancel := context.WithTimeout(m.ctx, docker.Timeout)
 	defer cancel()
-	left := m.abandoned(asked)
+	there, _ := m.listed(asked)
+	var left []string
+	for _, each := range there {
+		if !each.living {
+			left = append(left, each.id)
+		}
+	}
 	if len(left) == 0 {
 		return
 	}
@@ -311,42 +318,62 @@ func (m *Manager) clean() {
 	_, _ = m.cli.Run(removing, append([]string{"rm", "--force", "--volumes"}, left...)...)
 }
 
-// unname removes the containers that bear the name of the course's with the id and whose gradus is no
-// longer alive, one killed while this one runs, and says whether there were any: clean looks for them once,
-// at the start.
-func (m *Manager) unname(ctx context.Context, id string) bool {
+// unname removes the containers that bear the name of the course's with the id and are no running gradus's:
+// clean looks for them once, at the start, and one may be killed while this one runs. It says whether there
+// were any, whose name is to be asked for again, or else why the name stays: a container of another gradus,
+// or one gradus does not know whose it is, is left alone. A container that has ended is nobody's, whatever
+// the pid says: after a restart of the machine another process may have the pid of a gradus that is no more.
+func (m *Manager) unname(ctx context.Context, id string) (left bool, whose string) {
 	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
 	defer cancel()
-	left := m.abandoned(asked, "--filter", "label="+CourseLabel+"="+id)
-	if len(left) == 0 {
-		return false
+	there, err := m.listed(asked, "--filter", "label="+CourseLabel+"="+id)
+	if err != nil {
+		return false, "a container has the name of this course's already, and Docker did not say whose it is, try again: " + err.Error()
+	}
+	if len(there) == 0 {
+		return false, "a container gradus did not start has the name of this course's: remove it"
+	}
+	remove := []string{"rm", "--force", "--volumes"}
+	for _, each := range there {
+		if each.living && !each.over {
+			return false, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there"
+		}
+		remove = append(remove, each.id)
 	}
 	// One that could not be removed has the name still, and the start says so.
-	_ = m.docker(ctx, docker.Timeout, append([]string{"rm", "--force", "--volumes"}, left...)...)
-	return true
+	_ = m.docker(ctx, docker.Timeout, remove...)
+	return true, ""
 }
 
-// abandoned are the ids of the containers of the label and the uid, of the filters too, whose gradus is no
-// longer alive (clean); none if Docker does not say.
-func (m *Manager) abandoned(ctx context.Context, filters ...string) []string {
+// listing is a container as Docker lists it: whether another gradus, by the label of its pid, is alive, and
+// whether the container has ended.
+type listing struct {
+	id           string
+	living, over bool
+}
+
+// listed are the containers of the label and the uid, and of the filters too.
+func (m *Manager) listed(ctx context.Context, filters ...string) ([]listing, error) {
 	out, err := m.cli.Run(ctx, slices.Concat([]string{"ps", "--all",
 		"--filter", "label=" + Label, "--filter", "label=" + UIDLabel + "=" + strconv.Itoa(m.uid)}, filters,
-		[]string{"--format", `{{.ID}} {{.Label "` + PIDLabel + `"}}`})...)
+		[]string{"--format", `{{.ID}} {{.State}} {{.Label "` + PIDLabel + `"}}`})...)
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	var left []string
-	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
-		id, pid, _ := strings.Cut(strings.TrimSpace(line), " ")
-		if id == "" {
+	var there []listing
+	for line := range strings.Lines(string(out)) {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
 			continue
 		}
-		if n, err := strconv.Atoi(pid); err == nil && n > 0 && n != m.pid && alive(n) {
-			continue
+		each := listing{id: fields[0], over: fields[1] == "exited" || fields[1] == "dead"}
+		if len(fields) > 2 {
+			n, err := strconv.Atoi(fields[2])
+			each.living = err == nil && n > 0 && n != m.pid && alive(n)
 		}
-		left = append(left, id)
+		there = append(there, each)
 	}
-	return left
+	return there, nil
 }
 
 // course is what the manager keeps of the course with the id, made if it has none; mu is held.
@@ -576,19 +603,25 @@ func (m *Manager) take(c *course, b, previous *box) bool {
 		<-previous.gone
 		b.removeErr = previous.removeErr
 	}
-	m.mu.Lock()
-	b.taken, b.refused = err == nil, err != nil
-	// What refused it says nothing of the kit.
-	b.outside = b.outside || err != nil
-	crashed := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt}
-	m.mu.Unlock()
-	if err == nil {
-		return true
+	if err != nil {
+		m.refuse(c, b, "the container of this course did not start: "+err.Error())
+		return false
 	}
-	// No crash (crash): the log of the container of this name is another gradus's.
-	crashed.Error = "the container of this course did not start: " + err.Error()
-	m.end(c, b, &crashed)
-	return false
+	m.mu.Lock()
+	b.taken = true
+	m.mu.Unlock()
+	return true
+}
+
+// refuse ends the box, whose container never started since the course, or the name, is another's. It is no
+// crash (crash): a container of this name is not this gradus's, so its log is not read, and it is not
+// removed. It says nothing of the kit.
+func (m *Manager) refuse(c *course, b *box, reason string) {
+	m.mu.Lock()
+	b.refused, b.outside = true, true
+	state := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt, Error: reason}
+	m.mu.Unlock()
+	m.end(c, b, &state)
 }
 
 // run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
@@ -626,14 +659,18 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit))
 	}
+	whose := "" // of the container that has the name, if it is not to be touched
 	if err == nil {
 		err = m.create(b, c.id, tag, workspacePath, memory)
-		if nameTaken(err) && m.unname(b.ctx, c.id) {
-			err = m.create(b, c.id, tag, workspacePath, memory)
+		if nameTaken(err) {
+			var left bool
+			if left, whose = m.unname(b.ctx, c.id); left {
+				err = m.create(b, c.id, tag, workspacePath, memory)
+			}
 		}
 	}
 	m.mu.Lock()
-	b.created = true
+	b.created, b.refused = whose == "", whose != ""
 	if err == nil {
 		delete(m.stuck, c.id) // Docker gives a name again only once its container is gone.
 	}
@@ -647,8 +684,14 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	case errors.As(err, &lacking):
 		m.unlimited(c, b, lacking)
 		return
+	case whose != "":
+		// A gradus that stops ends it itself, as it does one that crashes then (crash).
+		if b.ctx.Err() == nil {
+			m.refuse(c, b, whose+"; "+err.Error())
+		}
+		return
 	case nameTaken(err):
-		m.crashOutside(c, b, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
+		m.crashOutside(c, b, "the container a gradus before left of this course was not removed, and has its name; "+err.Error())
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
 		// The docker program reads the profile from gradus's file; one confined from the system's

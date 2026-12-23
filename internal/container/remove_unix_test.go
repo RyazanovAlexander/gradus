@@ -266,7 +266,7 @@ func TestARemovalAskedAgainWaitsForTheOneOfACrash(t *testing.T) {
 	works := stay(t, m)
 	slow := strings.Replace(works, "rm) ", "rm) touch \"$dir/removing\"; sleep 0.3; ", 1)
 	m.docker.script(slow)
-	m.docker.write("run-fails", "the name is already in use")
+	m.docker.write("run-fails", "no space left on device")
 	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}

@@ -39,7 +39,7 @@ const fakeScript = `#!/bin/sh
 dir='%s'
 echo "$*" >> "$dir/calls"
 case "$1" in
-ps) cat "$dir/ps" 2>/dev/null ;;
+ps) cat "$dir/ps" 2>/dev/null || true ;;
 rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
 info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
@@ -973,7 +973,7 @@ func TestTheContainersAGradusBeforeLeftAreRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := newFakeDocker(t)
-	f.write("ps", fmt.Sprintf("aaa %d\nbbb %d\nccc \nddd %d\n", ended.Process.Pid, running.Process.Pid, os.Getpid()))
+	f.write("ps", fmt.Sprintf("aaa running %d\nbbb running %d\nccc exited \nddd running %d\n", ended.Process.Pid, running.Process.Pid, os.Getpid()))
 	images := &fakeImages{state: image.State{State: image.Built, Image: testTag}, watchers: map[chan struct{}]struct{}{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := NewManager(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Images: images})
@@ -985,7 +985,7 @@ func TestTheContainersAGradusBeforeLeftAreRemoved(t *testing.T) {
 	// Those of a gradus that ended, of none, and of this pid, which a gradus before had, go; that of
 	// a gradus that runs stays.
 	want := []string{
-		`ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --format {{.ID}} {{.Label "io.gradus.pid"}}`,
+		`ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --format {{.ID}} {{.State}} {{.Label "io.gradus.pid"}}`,
 		"rm --force --volumes aaa ccc ddd",
 	}
 	if got := f.lines("calls"); !slices.Equal(got, want) {
@@ -1043,15 +1043,31 @@ func TestADaemonThatDoesNotAnswerIsNotWaitedForever(t *testing.T) {
 	m.until(t, Crashed)
 }
 
-func TestAContainerOfTheCourseFromAnotherGradusIsSaid(t *testing.T) {
-	m := manager(t, time.Minute)
-	defer m.Hold(testCourse)()
-	m.docker.write("run-fails", `docker: Error response from daemon: Conflict. The container name "/gradus-course-1000-`+testCourse+`" is already in use by container "0123".`)
-	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	if crashed := m.until(t, Crashed); !strings.HasPrefix(crashed.Error, "the container of this course runs already, started by another gradus of this user") {
-		t.Errorf("the crash is %+v", crashed)
+// A container of the course's name gradus knows nothing of is left alone: one with none of its labels, or
+// one Docker does not say whose it is.
+func TestAContainerOfTheCoursesNameNobodyKnowsIsLeftAlone(t *testing.T) {
+	for _, tc := range []struct{ ps, said string }{
+		{"ps) cat", "a container gradus did not start has the name of this course's"},
+		{"ps) echo 'Cannot connect to the Docker daemon' >&2; exit 1; cat", "a container has the name of this course's already, and Docker did not say whose it is"},
+	} {
+		m := manager(t, time.Minute)
+		release := m.Hold(testCourse)
+		m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "ps) cat", tc.ps, 1))
+		m.docker.write("run-fails", `docker: Error response from daemon: Conflict. The container name "/gradus-course-1000-`+testCourse+`" is already in use by container "0123".`)
+		if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		if crashed := m.until(t, Crashed); !strings.HasPrefix(crashed.Error, tc.said) {
+			t.Errorf("the crash is %+v, want %q", crashed, tc.said)
+		}
+		release()
+		m.quit()
+		if err := m.Wait(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if removed := m.docker.lines("removed"); removed != nil {
+			t.Errorf("the containers removed are %q, want none", removed)
+		}
 	}
 }
 
@@ -1072,16 +1088,20 @@ func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
 	}
 	conflict := "docker: Error response from daemon: Conflict. The container name \"/" + Name(1000, testCourse) + "\" is already in use by container \"0123\"."
 	for _, tc := range []struct {
-		name string
-		pid  int
+		name  string
+		state string
+		pid   int
 		// freed says whether the removal of the container leaves its name.
 		freed bool
 		want  string
 		runs  int
+		said  string
 	}{
-		{"killed", killed.Process.Pid, true, Running, 2},
-		{"killed, its container staying", killed.Process.Pid, false, Crashed, 2},
-		{"alive", running.Process.Pid, true, Crashed, 1},
+		{"killed", "running", killed.Process.Pid, true, Running, 2, ""},
+		// The machine was started again, and another process has the pid of the gradus that is no more.
+		{"gone with the machine", "exited", running.Process.Pid, true, Running, 2, ""},
+		{"killed, its container staying", "running", killed.Process.Pid, false, Crashed, 2, "the container a gradus before left"},
+		{"alive", "running", running.Process.Pid, true, Crashed, 1, "the container of this course runs already, started by another gradus"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := manager(t, time.Minute)
@@ -1090,13 +1110,14 @@ func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
 			if tc.freed {
 				m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) case \"$*\" in *0123) rm -f \"$dir/run-fails\" ;; esac; ", 1))
 			}
-			m.docker.write("ps", fmt.Sprintf("0123 %d\n", tc.pid))
+			m.docker.write("ps", fmt.Sprintf("0123 %s %d\n", tc.state, tc.pid))
 			m.docker.write("run-fails", conflict)
+			m.docker.write("logs", "a line of the other's\n")
 			if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 				t.Fatal(err)
 			}
 			state := m.until(t, tc.want)
-			if tc.want == Crashed && !strings.HasPrefix(state.Error, "the container of this course runs already, started by another gradus") {
+			if tc.want == Crashed && !strings.HasPrefix(state.Error, tc.said) {
 				t.Errorf("the crash is %+v", state)
 			}
 			runs := 0
@@ -1108,8 +1129,22 @@ func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
 			if runs != tc.runs {
 				t.Errorf("docker run ran %d times, want %d", runs, tc.runs)
 			}
-			if removed := slices.Contains(m.docker.lines("removed"), "0123"); removed != (tc.pid == killed.Process.Pid) {
+			if removed := slices.Contains(m.docker.lines("removed"), "0123"); removed != (tc.name != "alive") {
 				t.Errorf("the container of the other gradus was removed: %t", removed)
+			}
+			if tc.name == "alive" {
+				// It is another's until that gradus stops: neither read, nor removed by its name, at the crash or
+				// at the end of this one.
+				if state.Output != nil {
+					t.Errorf("the crash gives the log of another gradus's container: %q", state.Output)
+				}
+				m.quit()
+				if err := m.Wait(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if removed := m.docker.lines("removed"); removed != nil {
+					t.Errorf("the containers removed are %q, want none", removed)
+				}
 			}
 			asked := "ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --filter label=io.gradus.course=" + testCourse + " "
 			if !slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, asked) }) {
