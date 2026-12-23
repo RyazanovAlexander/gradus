@@ -121,10 +121,7 @@ import { type Answer, isAnswered } from './widget';
 
 /** The course as the screen has it: loading, read, not there, or not read. */
 export type CourseState =
-    | { kind: 'loading' }
-    | { kind: 'ready'; course: Course }
-    | { kind: 'missing' }
-    | { kind: 'failed' };
+    { kind: 'loading' } | { kind: 'ready'; course: Course } | { kind: 'missing' } | { kind: 'failed' };
 
 /** Reads the course with the id; by default from gradus's server. */
 export type Read = (id: string) => Promise<Course>;

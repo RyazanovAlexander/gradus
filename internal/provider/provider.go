@@ -61,6 +61,12 @@ type Turn struct {
 // cache holds them from one call to the next — an engine in its system prompt, Anthropic's
 // messages under a mark of the cache — and the rest, then today's date, after them; 0 is none.
 //
+// Kept is how many turns at the head of Turns, the settled among them, are the conversation itself,
+// which the next call gives again before its new turns; the turns after them are gradus's own on the
+// course as it stands, the route and the drafts of a kit, other in each call. Anthropic's messages
+// carry a mark of the cache on the end of the kept turns; the other providers pass Kept over. 0 says
+// nothing of where the conversation ends.
+//
 // Server is what an engine adds to the command of gradus's MCP server for this call: what the
 // server needs to build the same tools in its own process — the course's folder and the call
 // (entry 32). An API's loop runs the tools in gradus, and passes it over.
@@ -68,6 +74,7 @@ type Request struct {
 	System  string
 	Turns   []Turn
 	Settled int
+	Kept    int
 	Now     time.Time
 	Tools   []Tool
 	Server  []string
@@ -101,6 +108,12 @@ func (r Request) Check() error {
 		return errors.New("a call settles a count of its turns, not a negative one")
 	case r.Settled >= len(r.Turns):
 		return errors.New("a call settles fewer turns than it has: the last is what it answers")
+	case r.Kept < 0:
+		return errors.New("a call keeps a count of its turns, not a negative one")
+	case r.Kept > len(r.Turns):
+		return errors.New("a call keeps no more turns than it has")
+	case r.Kept != 0 && r.Kept < r.Settled:
+		return errors.New("a call keeps the turns it settles")
 	}
 	return nil
 }

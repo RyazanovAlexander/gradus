@@ -6,6 +6,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/engine"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -78,5 +79,40 @@ func TestTheTurnsBeforeTheCurrentLessonAreSettled(t *testing.T) {
 	last := longRequest(t, entries)
 	if !reflect.DeepEqual(last.Turns[:last.Settled], longRequest(t, entries[:callEnds(entries, starts[5])[0]]).Turns[:last.Settled]) {
 		t.Error("the settled turns of the lesson's last call differ from those of its first")
+	}
+}
+
+func TestTheNextCallOfALessonGivesTheTurnsOfTheCallBeforeAgain(t *testing.T) {
+	entries := writeLongCourse(t, 3, false)
+	starts := lessonStarts(t, entries)
+
+	var before provider.Request
+	for i, end := range callEnds(entries, starts[2]) {
+		req := longRequest(t, entries[:end])
+		if err := req.Check(); err != nil {
+			t.Fatal(err)
+		}
+		// One turn of gradus's own follows the kept: the route, which each call says anew.
+		if req.Kept != len(req.Turns)-1 {
+			t.Fatalf("the call after %d entries keeps %d turns of %d", end, req.Kept, len(req.Turns))
+		}
+		if said := req.Turns[req.Kept]; said.By != provider.Gradus || !said.At.Equal(req.Now) || said.Result != nil {
+			t.Errorf("the call after %d entries says after the conversation %+v", end, said)
+		}
+		if i > 0 && (req.Kept <= before.Kept || !reflect.DeepEqual(req.Turns[:before.Kept], before.Turns[:before.Kept])) {
+			t.Errorf("the call after %d entries does not begin with the %d turns the call before kept", end, before.Kept)
+		}
+		before = req
+	}
+	if before.Kept == 0 {
+		t.Fatal("the last lesson has no call")
+	}
+}
+
+func TestACallBeforeTheGoalKeepsAllItsTurns(t *testing.T) {
+	entries := writeLongCourse(t, 1, false)
+	req := longRequest(t, entries[:1])
+	if req.Kept != len(req.Turns) || req.Kept == 0 {
+		t.Errorf("the course's first call keeps %d turns of %d", req.Kept, len(req.Turns))
 	}
 }

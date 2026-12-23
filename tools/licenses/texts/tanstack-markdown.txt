@@ -1,5 +1,5 @@
 @tanstack/markdown declares the license MIT in its package.json and ships no text of it; its
-repository, https://github.com/TanStack/markdown, at the tag v1.2.2, holds none either. The text of
+repository, https://github.com/TanStack/markdown, at the tag v1.2.3, holds none either. The text of
 MIT, as SPDX gives it, with its holders named by the project:
 
 MIT License

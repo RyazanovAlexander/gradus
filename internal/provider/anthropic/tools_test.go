@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
@@ -321,5 +323,188 @@ func TestEachRequestMarksTheSystemTheSettledAndTheLastMessage(t *testing.T) {
 		} else if !reflect.DeepEqual(head, settled) {
 			t.Errorf("the settled messages of request %d are %v, not %v", i, head, settled)
 		}
+	}
+}
+
+// sentBlock is a block of a request's messages as the cache compares it: its message's role and its
+// JSON, without the mark of the cache, which is not a part of what is compared.
+type sentBlock struct {
+	role   string
+	json   string
+	marked bool
+}
+
+// blocksSent are the blocks of the messages of a body in order, a text alone as the one block the
+// format says it stands for.
+func blocksSent(t *testing.T, body json.RawMessage) []sentBlock {
+	t.Helper()
+	var out []sentBlock
+	for _, m := range sentBody(t, body).Messages {
+		blocks, ok := m.Content.([]any)
+		if !ok {
+			blocks = []any{map[string]any{"type": "text", "text": m.Content}}
+		}
+		for _, b := range blocks {
+			block := b.(map[string]any)
+			_, marked := block["cache_control"]
+			delete(block, "cache_control")
+			raw, err := json.Marshal(block)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, sentBlock{role: m.Role, json: string(raw), marked: marked})
+		}
+	}
+	return out
+}
+
+// marksOf are the indexes of the blocks marked for the cache.
+func marksOf(blocks []sentBlock) []int {
+	var marks []int
+	for i, b := range blocks {
+		if b.marked {
+			marks = append(marks, i)
+		}
+	}
+	return marks
+}
+
+// unmarked are the blocks with no mark, to compare what they hold.
+func unmarked(blocks []sentBlock) []sentBlock {
+	out := slices.Clone(blocks)
+	for i := range out {
+		out[i].marked = false
+	}
+	return out
+}
+
+// lessonCall is a request of a call in the chat of a lesson: the turns before it settled, the
+// lesson's turns kept, and after them the route, which says it.
+func lessonCall(route string, now time.Time, more ...provider.Turn) provider.Request {
+	req := toolsRequest()
+	req.Turns = []provider.Turn{
+		{By: provider.Learner, At: at, Text: "Go"},
+		{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t3", Name: "start_lesson", Input: json.RawMessage(`{"title":"Каналы"}`)}},
+		{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t3", Text: "The lesson is open."}},
+		{By: provider.Tutor, At: at, Text: "Начнём."},
+		{By: provider.Learner, At: at, Text: "Ау?"},
+	}
+	req.Settled = 1
+	req.Turns = append(req.Turns, more...)
+	req.Kept = len(req.Turns)
+	req.Turns = append(req.Turns, provider.Turn{By: provider.Gradus, At: now, Text: route})
+	req.Now = now
+	return req
+}
+
+func TestTheNextCallFindsWhatTheCallBeforeWroteOfTheLesson(t *testing.T) {
+	server, bodies := turnsServer(t, fixture(t, "local.sse"), fixture(t, "local.sse"))
+	a := asAnthropic(New(Config{BaseURL: server.URL, Model: "m"}))
+	first := lessonCall("The route: one node.", at)
+	second := lessonCall("The route: two nodes.", at.AddDate(0, 0, 1),
+		provider.Turn{By: provider.Tutor, At: at, Text: "Смотрю."},
+		provider.Turn{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t7", Name: "run", Input: json.RawMessage(`{"command":["go"]}`)}},
+		provider.Turn{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t7", Text: "Run t7"}},
+		provider.Turn{By: provider.Tutor, At: at, Text: "Верно."},
+		provider.Turn{By: provider.Learner, At: at, Text: "Дальше"})
+	for _, req := range []provider.Request{first, second} {
+		if err := req.Check(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := callTools(t, a, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, after := blocksSent(t, (*bodies)[0]), blocksSent(t, (*bodies)[1])
+	was, is := marksOf(before), marksOf(after)
+	if len(was) != 3 || len(is) != 3 {
+		t.Fatalf("the messages of the calls have the marks %v and %v, want three in each, with the system prompt's four", was, is)
+	}
+	// The mark before the last is on the end of the conversation: the last is on what the call alone says.
+	wrote := was[1]
+	if !strings.Contains(before[wrote].json, "Ау?") || strings.Contains(before[wrote].json, "route") {
+		t.Errorf("the first call marks %s, not the learner's last words alone", before[wrote].json)
+	}
+	if len(after) <= wrote || !reflect.DeepEqual(unmarked(before[:wrote+1]), unmarked(after[:wrote+1])) {
+		t.Errorf("the blocks the first call wrote are\n%v\nand of the second\n%v", before[:wrote+1], after)
+	}
+	// Anthropic's API looks for what was written among 20 blocks, the marked one the first.
+	if back := is[1] - wrote; back <= 0 || back >= 20 {
+		t.Errorf("the second call's mark stands %d blocks after the first's", back)
+	}
+}
+
+func TestTheMarkOfTheConversationKeepsItsPlaceInTheLoop(t *testing.T) {
+	text := provider.Turn{By: provider.Tutor, At: at, Text: "Верно."}
+	call := provider.Turn{By: provider.Tutor, At: at, Tool: &provider.ToolUse{ID: "t7", Name: "run", Input: json.RawMessage(`{}`)}}
+	result := provider.Turn{By: provider.Gradus, At: at, Result: &provider.ToolResult{ID: "t7", Text: "Run t7"}}
+	for name, c := range map[string]struct {
+		more []provider.Turn
+		// last is what the last block of the conversation holds, and joined whether what the call
+		// alone says follows it in its message, which is the user's.
+		last   string
+		joined bool
+	}{
+		"after the learner's words":  {nil, "Ау?", true},
+		"after a result of a tool":   {[]provider.Turn{call, result}, "tool_result", true},
+		"after the tutor's own turn": {[]provider.Turn{text}, "Верно.", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, bodies := turnsServer(t, fixture(t, "tools.sse"), fixture(t, "after-tools.sse"))
+			if _, err := callTools(t, asAnthropic(New(Config{BaseURL: server.URL, Model: "m"})), lessonCall("The route.", at, c.more...)); err != nil {
+				t.Fatal(err)
+			}
+			if len(*bodies) != 2 {
+				t.Fatalf("%d requests", len(*bodies))
+			}
+			first, second := blocksSent(t, (*bodies)[0]), blocksSent(t, (*bodies)[1])
+			for i, body := range *bodies {
+				if n := strings.Count(string(body), `"cache_control"`); n != 4 {
+					t.Errorf("request %d has %d marks of the cache, want the four the format allows", i, n)
+				}
+			}
+			was, is := marksOf(first), marksOf(second)
+			if len(was) != 3 || len(is) != 3 {
+				t.Fatalf("the marks are %v and %v", was, is)
+			}
+			if was[1] != is[1] || !strings.Contains(first[was[1]].json, c.last) {
+				t.Errorf("the conversation is marked at %d, then at %d: %s", was[1], is[1], first[was[1]].json)
+			}
+			if !reflect.DeepEqual(unmarked(first), unmarked(second[:len(first)])) {
+				t.Errorf("the second request begins with\n%v\nnot with the first's\n%v", second[:len(first)], first)
+			}
+			tail := first[was[1]+1:]
+			if len(tail) != 1 || !strings.Contains(tail[0].json, "The route.") || !strings.Contains(tail[0].json, "Today is") {
+				t.Errorf("after the conversation the call says %v", tail)
+			}
+			messages := sentBody(t, (*bodies)[0]).Messages
+			for i := 1; i < len(messages); i++ {
+				if messages[i].Role == messages[i-1].Role {
+					t.Errorf("the messages %d and %d are both of the %s", i-1, i, messages[i].Role)
+				}
+			}
+			if blocks, _ := messages[len(messages)-1].Content.([]any); (len(blocks) > 1) != c.joined {
+				t.Errorf("the last message has %d blocks", len(blocks))
+			}
+		})
+	}
+}
+
+func TestAnotherServerIsSentTheSameWhateverTheCallKeeps(t *testing.T) {
+	server, bodies := turnsServer(t, fixture(t, "local.sse"), fixture(t, "local.sse"))
+	a := New(Config{BaseURL: server.URL, Model: "m"})
+	kept := lessonCall("The route.", at)
+	unsaid := kept
+	unsaid.Kept = 0
+	for _, req := range []provider.Request{kept, unsaid} {
+		if _, err := callTools(t, a, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if string((*bodies)[0]) != string((*bodies)[1]) {
+		t.Errorf("a call that keeps turns sent\n%s\nand one that does not\n%s", (*bodies)[0], (*bodies)[1])
+	}
+	if strings.Contains(string((*bodies)[0]), "cache_control") {
+		t.Errorf("a server that is not Anthropic's was sent a mark of the cache: %s", (*bodies)[0])
 	}
 }

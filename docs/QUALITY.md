@@ -249,6 +249,27 @@ A finding of SonarCloud's that is false on one line is silenced there, by
 `tools/mockup/runtime.js`, and in `web/src/KitCard.tsx` the box of a kit's
 file, which takes the focus so that the keyboard scrolls it (typescript:S6845).
 
+In a `Dockerfile`, and where a rule judges a whole command, the owner marks such
+a finding "False positive" on SonarCloud, with its reason in the comment. These
+come back with new code — a line that changes is a new finding —, and each is
+false only while its reason holds:
+
+- docker:S6472, a secret in an `ARG` or an `ENV`, goes by the name of the
+  variable, which has `KEY` in it: the sha256 of a public key a build
+  downloads, as `POSTGRES_KEY_SHA256` of the SQL kit, or the name of a setting
+  of git, as `GIT_CONFIG_KEY_0` of the Lean kit. Neither is a secret.
+- docker:S5332, a clear-text protocol: the image of the kit of the tests in
+  `internal/container/testdata/tunnel/` takes Debian's packages over HTTP, since
+  its base has no certificates; apt checks them by the signatures of the
+  keyring of the base. No kit of `kits/` does so: their builds use HTTPS.
+- docker:S6471, an image that runs as root: the image of the kit of the tests in
+  `internal/kittest/testdata/abacus/` names no user on purpose, since gradus
+  requires nothing of an image and gives the container the learner's uid itself
+  (DECISIONS.md, entry 41).
+- javascript:S4036, a program found by `PATH`: a tool of `tools/` that a
+  developer runs calls the developer's own `go` with arguments of its own, and
+  nothing of a request.
+
 ## Versions
 
 Each version has one home, and is raised there.

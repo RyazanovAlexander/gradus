@@ -77,10 +77,7 @@ const gradus: OwnKitServer = {
 };
 
 type State =
-    | { kind: 'loading' }
-    | { kind: 'shown'; confirmation: KitConfirmation }
-    | { kind: 'missing' }
-    | { kind: 'failed' };
+    { kind: 'loading' } | { kind: 'shown'; confirmation: KitConfirmation } | { kind: 'missing' } | { kind: 'failed' };
 
 export function OwnKitPage({
     id,

@@ -353,20 +353,26 @@ func decoded(t *testing.T, body messagesRequest) messagesRequest {
 	return out
 }
 
-func TestAMarkGoesOnTheLastBlockThatTakesOne(t *testing.T) {
+func TestAMarkGoesOnTheBlockAskedForIfItTakesOne(t *testing.T) {
 	call := toolUseBlock{Type: "tool_use", ID: "t1", Name: "run", Input: json.RawMessage(`{}`)}
-	got := mark(message{Role: "assistant", Content: []any{textBlock{Type: "text", Text: "a"}, call}})
+	got := mark(message{Role: "assistant", Content: []any{textBlock{Type: "text", Text: "a"}, call}}, 2)
 	call.Cache = marked
 	if want := (message{Role: "assistant", Content: []any{textBlock{Type: "text", Text: "a"}, call}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("marked %+v, want %+v", got, want)
 	}
+	// A mark on a block before the last leaves those after it as they are, and the message given too.
+	two := message{Role: "user", Content: []any{textBlock{Type: "text", Text: "a"}, textBlock{Type: "text", Text: "b"}}}
+	want := message{Role: "user", Content: []any{textBlock{Type: "text", Text: "a", Cache: marked}, textBlock{Type: "text", Text: "b"}}}
+	if got := mark(two, 1); !reflect.DeepEqual(got, want) || two.Content.([]any)[0].(textBlock).Cache != nil {
+		t.Errorf("the first block marked: %+v, of %+v", got, two)
+	}
 	// Thinking takes no mark, and nothing is left to mark.
 	thinking := message{Role: "assistant", Content: []any{thinkingBlock{Type: "thinking", Thinking: "hm"}}}
-	if got := mark(thinking); !reflect.DeepEqual(got, thinking) {
+	if got := mark(thinking, 1); !reflect.DeepEqual(got, thinking) {
 		t.Errorf("thinking marked: %+v", got)
 	}
-	if empty := (message{Role: "user", Content: []any{}}); !reflect.DeepEqual(mark(empty), empty) {
-		t.Errorf("an empty message marked: %+v", mark(empty))
+	if empty := (message{Role: "user", Content: []any{}}); !reflect.DeepEqual(mark(empty, 0), empty) {
+		t.Errorf("an empty message marked: %+v", mark(empty, 0))
 	}
 }
 

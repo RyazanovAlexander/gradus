@@ -149,13 +149,14 @@ type cache struct {
 var marked = &cache{Type: "ephemeral"}
 
 // conversation is a call under way: the messages so far, how many of the first of them stay the same
-// until another lesson opens, the tools, the ids of the calls in them, and the blocks of the model's
-// last turn.
+// until another lesson opens, where the turns the next call gives again end, the tools, the ids of
+// the calls in them, and the blocks of the model's last turn.
 type conversation struct {
 	api      *API
 	system   string
 	messages []message
 	settled  int
+	kept     place
 	tools    []tool
 	turns    int
 	ids      api.IDs
@@ -164,13 +165,37 @@ type conversation struct {
 
 var _ api.Format = (*conversation)(nil)
 
-// conversation is the request's context in the format's messages and tools.
+// place is a block of the conversation: the first blocks of the first messages end with it. The zero
+// place is none.
+type place struct {
+	messages int
+	blocks   int
+}
+
+// conversation is the request's context in the format's messages and tools. To Anthropic's own API
+// what the call alone says, after the turns the next call gives again, is a block of its own: the
+// cache compares blocks whole, and one text of both would be another in each call.
 func (a *API) conversation(req provider.Request) *conversation {
 	c := &conversation{api: a, system: api.System(req), settled: api.Settled(req.Turns, req.Settled)}
-	history := api.Conversation(api.Dated(req))
-	c.ids = api.Taken(history)
-	for _, m := range history {
+	turns, kept := api.Dated(req), 0
+	if a.own {
+		kept = req.Kept
+	}
+	head, tail := api.Conversation(turns[:kept]), api.Conversation(turns[kept:])
+	c.ids = api.Taken(slices.Concat(head, tail))
+	for _, m := range head {
 		c.messages = append(c.messages, messageOf(m))
+	}
+	if n := len(c.messages); n > 0 {
+		c.kept = place{messages: n, blocks: len(blocksOf(c.messages[n-1]))}
+	}
+	for i, m := range tail {
+		next := messageOf(m)
+		if n := len(c.messages); i == 0 && n > 0 && c.messages[n-1].Role == next.Role {
+			c.messages[n-1].Content = append(blocksOf(c.messages[n-1]), blocksOf(next)...)
+			continue
+		}
+		c.messages = append(c.messages, next)
 	}
 	for _, t := range req.Tools {
 		c.tools = append(c.tools, tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema})
@@ -200,47 +225,55 @@ func messageOf(m api.Message) message {
 
 // cached are the messages of the next request with the marks of the cache (entry 33): on the last
 // message that stays the same until another lesson opens, so that the calls of a lesson read all
-// before it from the cache, and on the last message, so that the next request of the call's loop
-// reads all before its own. With the system prompt's, three marks of the four the format allows.
-// The messages the call keeps have none: each request marks its own.
+// before it from the cache; on the last block of the turns the next call gives again, the same in
+// each request of the call, so that the next call reads the lesson's turns; and on the last message,
+// so that the next request of the call's loop reads all before its own. With the system prompt's,
+// the four marks the format allows. The messages the call keeps have none: each request marks its own.
 func (c *conversation) cached() []message {
 	if !c.api.own {
 		return c.messages
 	}
 	out := slices.Clone(c.messages)
 	if c.settled > 0 && c.settled < len(out) {
-		out[c.settled-1] = mark(out[c.settled-1])
+		out[c.settled-1] = mark(out[c.settled-1], len(blocksOf(out[c.settled-1])))
+	}
+	if n := c.kept.messages; n > 0 {
+		out[n-1] = mark(out[n-1], c.kept.blocks)
 	}
 	if n := len(out); n > 0 {
-		out[n-1] = mark(out[n-1])
+		out[n-1] = mark(out[n-1], len(blocksOf(out[n-1])))
 	}
 	return out
 }
 
-// mark is the message with the mark of the cache on its last block, a text alone made a block of
-// its own; a message whose last block takes no mark, thinking, is as it was.
-func mark(m message) message {
-	var blocks []any
+// blocksOf is a copy of the blocks of the message's content, a text alone as one block.
+func blocksOf(m message) []any {
 	switch content := m.Content.(type) {
 	case string:
-		blocks = []any{textBlock{Type: "text", Text: content}}
+		return []any{textBlock{Type: "text", Text: content}}
 	case []any:
-		blocks = slices.Clone(content)
+		return slices.Clone(content)
 	}
-	if len(blocks) == 0 {
+	return nil
+}
+
+// mark is the message with the mark of the cache on the last of its first n blocks, a text alone made
+// a block of its own; a message in which that block takes no mark, thinking, is as it was.
+func mark(m message, n int) message {
+	blocks := blocksOf(m)
+	if n <= 0 || n > len(blocks) {
 		return m
 	}
-	last := len(blocks) - 1
-	switch b := blocks[last].(type) {
+	switch b := blocks[n-1].(type) {
 	case textBlock:
 		b.Cache = marked
-		blocks[last] = b
+		blocks[n-1] = b
 	case toolUseBlock:
 		b.Cache = marked
-		blocks[last] = b
+		blocks[n-1] = b
 	case toolResultBlock:
 		b.Cache = marked
-		blocks[last] = b
+		blocks[n-1] = b
 	default:
 		return m
 	}

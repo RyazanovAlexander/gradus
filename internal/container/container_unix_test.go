@@ -951,7 +951,16 @@ func TestAStopDuringTheRunRemovesTheContainer(t *testing.T) {
 	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
+	// The fake has noted the container and sleeps: a stop before it would have nothing to remove.
+	made := filepath.Join(m.docker.dir, "made-"+Name(1000, testCourse))
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(made); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("docker run has not begun in 5 s")
+		}
+	}
 	m.quit()
 	waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

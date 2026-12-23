@@ -1,6 +1,6 @@
 // The frame in Chromium: its tooltips, its panel and the keyboard, with real events from the
 // pointer and the keys, and its look as the stylesheet draws it.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import chatCss from './chat.css?raw';
@@ -358,6 +358,24 @@ describe('Frame in the browser', () => {
         await userEvent.keyboard('{Enter}');
         await userEvent.keyboard('{Enter}');
         expect(document.activeElement).toBe(named('Открыть панель'));
+    });
+
+    // On a busy page the icon under the pointer turns only after the button is pressed. Chromium makes no
+    // click of a press whose element has left the page, so the press must fall on the button itself.
+    it('opens the panel by a click during which the icon turns', async () => {
+        renderFrame();
+        const toggle = named('Открыть панель');
+        await userEvent.hover(toggle);
+        expect(icon(toggle)).toBe('icon');
+        let turned: string | null | undefined;
+        const turn = () => {
+            fireEvent.mouseLeave(toggle);
+            turned = icon(toggle);
+        };
+        document.addEventListener('mousedown', turn, { once: true });
+        await userEvent.click(toggle);
+        expect(turned).toBe('icon-logo');
+        expect(named('Свернуть панель')).toBeInstanceOf(HTMLButtonElement);
     });
 
     it('leaves Escape to the screen while the focus is outside the panel', async () => {
