@@ -800,7 +800,10 @@ Dependabot's three days hold its own pull requests, not the owner's
 choice. **The license**: the package declares MIT in its `package.json`
 and ships no text of it, and its repository holds none; `licenses.json`
 keeps the text of MIT, as SPDX gives it, for this name, version and
-license, in `tools/licenses/texts/`, and NOTICE takes it. A later version,
+license, in `tools/licenses/texts/`, and NOTICE takes it. So does a package
+npm marks optional, installed or not, since 2026-12-23: npm installs one of
+another platform on that platform alone, and NOTICE is the same on every
+machine. A later version,
 or one that ships a text of its own, is checked anew, and the kept text no
 package takes fails the check (decided by the owner on 2026-12-14). The
 variants the owner saw: https://claude.ai/artifact/6ayMHDcYLRcE7fqnxHKbsy
@@ -7322,10 +7325,18 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     not measured. The first import of PyTorch in a new container compiles
     its modules into the tmpfs, 2.2 seconds where a later one takes 0.9,
     since the container reads compiled modules from /tmp alone, as the
-    Python kit's. The build reaches Hugging Face's CDN by a host of a
-    region, us.aws.cdn.hf.co here, which `hosts` names as `just proxy`
-    found it; whether a build elsewhere reaches another is open (D33 of
-    the plan).
+    Python kit's. The build reaches Hugging Face's CDN by the host
+    us.aws.cdn.hf.co, which `hosts` names as `just proxy` found it. The
+    host does not follow the machine's region as far as was seen on
+    2026-12-23: 15 runners of GitHub in 8 regions of the United States were
+    redirected there for both models, and so was this machine through six of
+    the CDN's edges, in Europe, Asia, Africa, Australia and South America. The
+    "us" is where Hugging Face stores the files, `xet-bridge-us` in their
+    address. Hugging Face has a second host of the kind,
+    us.gcp.cdn.hf.co, to which nothing was redirected, so `hosts` does not
+    name it. A build on a machine outside the United States was not seen; a
+    learner's `just proxy` that shows another host, or a change of the
+    models, opens the question again.
   - **The name is «LLM»**, the category a new one, «Artificial
     intelligence», `ai`, and the picture three layers of a transformer
     drawn by lines beside the word, in a magenta of its own on the board,

@@ -223,7 +223,8 @@ light, whose colours are `web/src/theme.css`'s.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests, and
 the program in Go that gives the board of the kits the kits of `kits/`;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
-with the license texts kept for packages that ship none;
+with the license texts kept for packages that ship none, or that npm may not
+install here;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the

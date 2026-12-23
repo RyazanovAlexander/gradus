@@ -163,8 +163,13 @@ list `embedded` of `licenses.json` names with their path and the text of
 their license — Docker's profile of seccomp (DECISIONS.md, entry 44) —, each
 checked against the allowed licenses and failing once its file is gone; then the npm
 packages — the `dependencies` of `package.json` and theirs, the packages npm
-does not mark `dev` in the lock — with their files from `node_modules/`. It
-is committed: after a Go module or such a package changes, `just notice`
+does not mark `dev` in the lock — with their files from `node_modules/`. A
+package that ships no license file takes its text from `tools/licenses/texts/`,
+by the list `texts` of `licenses.json`, and so does one the lock marks
+`optional`, installed or not: npm leaves out the package of another platform,
+and NOTICE must be the same on amd64 and arm64. With no text kept for it the
+check fails and says what to keep; where it is installed, the text kept must
+hold the files it ships. NOTICE is committed: after a Go module or such a package changes, `just notice`
 writes it anew. `licenses.json` names Chrome Headless
 Shell too, the browser below: it is no package of the lock, so the check
 matches the entry with none, and the entry is there so that every exception
@@ -251,7 +256,7 @@ Each version has one home, and is raised there.
 | The browser's libraries | `UBUNTU_SNAPSHOT` of `.devcontainer/Dockerfile`: the day of the Ubuntu archive apt installs them from, after the base image was built; the list is playwright-core's for Ubuntu 24.04 | by hand; a raised base image may need a later day, and its build fails until it has one |
 | Docker, buildx | `DOCKER_VERSION` and `BUILDX_VERSION`, an `ARG` of the devcontainer stage of `.devcontainer/Dockerfile`, with a sha256 for each architecture's archive, `DOCKER_SHA256_*` and `BUILDX_SHA256_*`: the `.sha256` Docker publishes beside its static archive, the `checksums.txt` of buildx's release; Dependabot does not follow an `ARG` | by hand |
 | gopls, Claude Code | an `ARG` of `.devcontainer/Dockerfile`; `go install` and `npm install` fetch them at that version, checked by the Go checksum database and the npm registry's hash | by hand |
-| The image of a kit: its versions | in `kits/<id>/image/Dockerfile`, the kit's own (DECISIONS.md, entry 41), not held to the dev container's: each base by tag and digest in its `FROM`, each download by its version and a sha256, Debian's packages by exact versions from a snapshot of the archive; `ci-lint` checks the pins. The Go kit's: Go and its sums per architecture, gopls and Delve by `go install` at their versions, the Go extension, Open VSX's `.vsix`, Debian's `gcc` and `libc6-dev` from the snapshot of `DEBIAN_SNAPSHOT`, the first that holds the base's `libc6`, whose version `libc6-dev` must have — the build fails, saying so, where it has not. The step's mark, `# step:`, the English name of a mark in Russian in `steps` of `kit.yaml`, and the kit's description of its environment name the versions too, which the tests of `kits` hold together. A new value is a new hash of the image's files, and so a new build on the learner's machine. Dependabot does not see these Dockerfiles: gradus builds them, not a workflow | by hand; a raised base may need a later snapshot and another `libc6-dev` |
+| The image of a kit: its versions | in `kits/<id>/image/Dockerfile`, the kit's own (DECISIONS.md, entry 41), not held to the dev container's: each base by tag and digest in its `FROM`, each download by its version and a sha256, Debian's packages by exact versions from a snapshot of the archive; `ci-lint` checks the pins. The Go kit's: Go and its sums per architecture, gopls and Delve by `go install` at their versions, the Go extension, Open VSX's `.vsix`, Debian's `gcc` and `libc6-dev` from the snapshot of `DEBIAN_SNAPSHOT`, the first that holds the base's `libc6`, whose version `libc6-dev` must have — the build fails, saying so, where it has not. The step's mark, `# step:`, the English name of a mark in Russian in `steps` of `kit.yaml`, and the kit's description of its environment name the versions too, which the tests of `kits` hold together, and to what the step pins: an `ARG` it uses, the tag of its `FROM`, a package's own version. A new value is a new hash of the image's files, and so a new build on the learner's machine. Dependabot does not see these Dockerfiles: gradus builds them, not a workflow | by hand; a raised base may need a later snapshot and another `libc6-dev` |
 | VS Code extensions | `.devcontainer/devcontainer.json`; the Claude Code extension and `CLAUDE_CODE_VERSION` move together | by hand |
 | govulncheck, go-licenses | the justfile; `go run` fetches them at that version, checked by the Go checksum database | by hand |
 | gitleaks, the Codecov CLI | `.github/workflows/ci.yml`, with a sha256 | by hand |

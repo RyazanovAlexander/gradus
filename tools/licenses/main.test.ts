@@ -172,7 +172,7 @@ describe('notice', () => {
         expect(run(['notice', go()], root)).toEqual({
             code: 1,
             messages: [
-                'licenses.json: no package that ships without a license file takes the text of react 19.0.0 (MIT): remove it, or name the version and license the lock has',
+                'licenses.json: no package, optional or with no license file of its own, takes the text of react 19.0.0 (MIT): remove it, or name the version and license the lock has',
             ],
         });
     });
@@ -185,6 +185,71 @@ describe('notice', () => {
             code: 1,
             messages: ['node_modules/bare has no license file, and NOTICE needs its text'],
         });
+    });
+});
+
+describe('an optional package', () => {
+    // npm installs on each machine the build of the tool for its own platform, and the lock has them all.
+    const builds = {
+        'node_modules/draw-linux-arm64': { version: '1.0.0', license: 'MIT', optional: true, cpu: ['arm64'] },
+        'node_modules/draw-linux-x64': { version: '1.0.0', license: 'MIT', optional: true, cpu: ['x64'] },
+    };
+    const text = (name: string) => ({ name, version: '1.0.0', license: 'MIT', file: 'texts/draw.txt', reason: 'r' });
+    const writeTexts = (texts: object[]) => write('licenses.json', JSON.stringify({ exceptions: [], texts }));
+    const install = (name: string, license: string) => write(`node_modules/${name}/LICENSE`, license);
+
+    beforeEach(() => {
+        writeLock({ 'node_modules/draw': { version: '1.0.0', license: 'MIT' }, ...builds });
+        install('draw', 'MIT License\n\nCopyright Draw\n');
+        write('texts/draw.txt', 'MIT License\n\nCopyright the builds of Draw\n\nNotices of Draw\n');
+        writeTexts([text('draw-linux-arm64'), text('draw-linux-x64')]);
+    });
+
+    it('is in NOTICE with the text licenses.json keeps, the same whichever is installed', () => {
+        const notices = ['draw-linux-x64', 'draw-linux-arm64'].map((installed) => {
+            install(installed, 'MIT License\r\n\r\nCopyright the builds of Draw\r\n');
+            write(`node_modules/${installed}/NOTICE`, 'Notices of Draw\n');
+            expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+            expect(run(['check', ALLOWED, go()], root)).toMatchObject({ code: 0 });
+            rmSync(join(root, 'node_modules', installed), { recursive: true });
+            return readFileSync(join(root, 'NOTICE'), 'utf8');
+        });
+        expect(notices[0]).toContain('draw-linux-arm64 1.0.0 — MIT');
+        expect(notices[0]).toContain('draw-linux-x64 1.0.0 — MIT');
+        expect(notices[0]?.split('Copyright the builds of Draw')).toHaveLength(3);
+        expect(notices[1]).toBe(notices[0]);
+    });
+
+    it.each([
+        ['installed', true],
+        ['not installed', false],
+    ])('fails with no text kept for it, %s', (_, installed) => {
+        writeTexts([text('draw-linux-arm64')]);
+        if (installed) {
+            install('draw-linux-x64', 'MIT License\n\nCopyright the builds of Draw\n');
+        }
+        const messages = [
+            'node_modules/draw-linux-x64 is optional, so npm may not install it on every platform, and NOTICE needs its text: keep it in tools/licenses/texts/, named by the list "texts" of licenses.json, as draw-linux-x64 1.0.0 (MIT)',
+        ];
+        expect(run(['notice', go()], root)).toEqual({ code: 1, messages });
+        expect(run(['check', ALLOWED, go()], root)).toEqual({ code: 1, messages });
+    });
+
+    it('fails when the text kept is not what the one installed ships', () => {
+        install('draw-linux-x64', 'MIT License\n\nCopyright Others\n');
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the text of draw-linux-x64 1.0.0, texts/draw.txt, does not hold LICENSE of node_modules/draw-linux-x64',
+            ],
+        });
+    });
+
+    it('is one npm marks devOptional too, a tool of development and an optional package of the binary', () => {
+        writeLock({ 'node_modules/both': { version: '1.0.0', license: 'MIT', devOptional: true } });
+        writeTexts([text('both')]);
+        expect(run(['notice', go()], root)).toEqual({ code: 0, messages: ['NOTICE written'] });
+        expect(readFileSync(join(root, 'NOTICE'), 'utf8')).toContain('both 1.0.0 — MIT');
     });
 });
 
