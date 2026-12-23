@@ -87,7 +87,8 @@ port of the web interface, once for each connection; with none, a lesson has no 
 has nothing to write in. codeServer says that it is code-server, whose user's settings.json gradus
 writes in the theme of the interface: it lies under a tmpfs, and image/settings.json is what gradus
 starts from. code-server opens a second side bar, of the chat of another AI, unless that file has
-"workbench.secondarySideBar.defaultVisibility": "hidden" and "chat.disableAIFeatures": true. Its
+"workbench.secondarySideBar.defaultVisibility": "hidden" and "chat.disableAIFeatures": true. A .vscode/ in
+/workspace has no effect: profiles of launch and paths of tools stand in image/settings.json. Its
 terminal and its extensions take their PATH from a login shell, which sets it anew by /etc/profile,
 not from the image's ENV: they find a program in /usr/local/bin or /usr/bin, or linked there.
 image/start.sh of a kit with code-server copies the settings into the home, a tmpfs, at each start

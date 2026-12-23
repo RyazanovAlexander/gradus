@@ -629,7 +629,7 @@ func (m *Manager) refuse(c *course, b *box, reason string) {
 }
 
 // run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
-// before left; Docker asked whether it holds the container's limits (limits); the folder of its workspace/ made, so that Docker does not make it as root, and the
+// before left; Docker asked whether it holds the container's limits (limits); the folder of its workspace/ made, with that of the IDE's settings in it, so that Docker does not make them as root, and the
 // volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
 // for the kit's web interface, if it has one. A
 // stop meanwhile ends the waits; a daemon that does not answer in its time is a crash, which a start
@@ -659,6 +659,9 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	}
 	if err == nil {
 		err = os.MkdirAll(workspacePath, 0o755)
+	}
+	if err == nil {
+		err = makeSettingsFolder(b.kit, workspacePath)
 	}
 	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit))
@@ -772,7 +775,8 @@ func memoryLimit(total int64) int64 {
 // network; the learner's uid and gid; no capability; no new privileges; a read-only root; at most
 // pidsLimit processes, and memory bytes of memory with no swap, the memory and the swap being one
 // limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
-// on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
+// on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and over
+// it, for a kit of code-server, an empty folder in place of the settings it reads there (settings.go), and the
 // volume of the cache where the kit names its path — of an example, a volume with no name. What the kit widens its boundary by, and nothing
 // else, is added (entry 44): namespaces, aslr and perf, the profile of seccomp of gradus's at the
 // path profile in place of Docker's default, with the rules of each; tun, the device /dev/net/tun. The
@@ -806,6 +810,7 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 		args = append(args, "--tmpfs", path+":rw,nosuid,nodev,size="+tmpfsSize+theirs)
 	}
 	args = append(args, "--mount", mount("bind", workspacePath, workspace))
+	args = append(args, coverSettings(kit)...)
 	if kit.Container.Cache != "" {
 		volume := image.CacheVolume(m.uid, kit)
 		if isExample(id) {

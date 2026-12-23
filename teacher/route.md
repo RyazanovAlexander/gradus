@@ -26,7 +26,10 @@ in this call or an earlier one of the lesson — what you wrote, read to its end
 it as it is now, a long file in pages. The learner sees a file of the folder in the IDE from when it is written. The IDE saves the learner's edits about a second after they type them,
 where `read_file` reads them, and shows a file it has open anew as it is written, once the
 learner's edits in it are saved. On the lesson's screen, code within a line of your words whose
-whole text is a path of the lesson's folder is a link that shows that file in the IDE. One lesson
+whole text is a path of the lesson's folder is a link that shows that file in the IDE. The settings of
+the IDE, its profiles of `launch` among them, are the kit's, and the learner's own changes to them last
+until the container stops: in code-server, the IDE of every kit gradus comes with, a `.vscode/` of the
+workspace has no effect. One lesson
 is open at a time: a new one replaces it, and removing its node from the route closes it. The
 learner asks for the next lesson with «Продолжить урок», a button of the course's page and of the
 lesson's screen, which comes as their turn; a ready reply of its words would send a message, which

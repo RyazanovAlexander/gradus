@@ -4752,10 +4752,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   model is not to configure the learner's IDE. Only `write_file` is guarded
   so: a command of `run`, the code it runs, and the learner's terminal write
   in `workspace/` with no such limit, and the container is their boundary.
-  The probe found that a task `runOn: folderOpen` of a `.vscode/tasks.json`
-  does not run with Workspace Trust and `task.allowAutomaticTasks` off; the
-  other settings of a folder that start a program were not tried (a row
-  of `run/DEBT.md`).
+  What a `.vscode/` written so may start by itself, and how it is kept from
+  the IDE, is "The settings of a folder" below.
 - **Access: the container has no port; gradus bridges `/ide/`** of its own
   origin to code-server's unix socket, which lies on a tmpfs inside the
   container: **each connection is a `docker exec -i` of a relay of a few
@@ -4910,8 +4908,8 @@ port, both on the IDE's own port and under `/ide/` of the page's origin.
     VS Code and exited.
   - A `.vscode/tasks.json` of `runOn: folderOpen` did not run with
     Workspace Trust off, nor with `task.allowAutomaticTasks` set on in the
-    folder's settings; other settings of a folder that start a program were
-    not tried.
+    folder's settings; the other settings of a folder were tried on
+    2026-12-23, "The settings of a folder" below.
 - **OpenVSCode Server 1.109.5** (Gitpod, MIT,
   `openvscode-server-v1.109.5-linux-x64.tar.gz`, sha256
   `b433bf4f0227321a7014d8460d10a8f958adc0f45aa79bd889e84e65e8f88363`): its
@@ -5797,6 +5795,84 @@ gopls**, `ui.diagnostic.staticcheck`, which is a choice of what the learner
 is shown, not of being ready to debug; **other extensions**, each a
 `.vsix` with its version, its sum, its licence and its hosts, with nothing
 that golang.Go lacks for debugging.
+
+**Decided on 2026-12-23: the settings of a folder.** code-server opens the
+course's `workspace/` as its folder and reads the `.vscode/` at its top,
+which a command of `run`, the code it runs and the learner's terminal may
+write, and which outlives the container. Which of its settings start a
+program was tried that day by hand, in a browser, on the images of the Go,
+Python and Rust kits, with the flags of gradus's `docker run`: each setting
+named a program that wrote down when it started.
+
+| Setting of `.vscode/` | Starts its program |
+|---|---|
+| Python: `python.defaultInterpreterPath`, `python.poetryPath`, `python.pipenvPath`, `python.pixiToolPath`, `ruff.path` | **by itself, as the folder opens** |
+| Rust: `rust-analyzer.server.path`, `rust-analyzer.procMacro.server`, `rust-analyzer.check.overrideCommand`, `RUSTC_WRAPPER` in `rust-analyzer.cargo.extraEnv` | **by itself, as the folder opens** |
+| `terminal.integrated.profiles.linux` with `defaultProfile.linux`, the shell of the terminal | **by itself, as the folder opens, in the Python kit**; in the Go and Rust kits, once the learner opens one |
+| Go: `go.alternateTools` for `go` and `gopls`; `-toolexec` by `go.toolsEnvVars` and `gopls`'s `build.buildFlags`, tried together | **by itself, as a file of Go opens** |
+| `php.validate.executablePath`, of an extension built into code-server | **by itself, as a file of PHP opens** |
+| Go: `go.lintTool` with its path in `go.alternateTools` | as a file is saved |
+| `launch.json` with a `preLaunchTask`, `terminal.integrated.automationProfile.linux`, `go.alternateTools` for `dlv` | by the learner's debug, F5 |
+| `tasks.json`, a task | by the learner's run of it |
+| `tasks.json`, a task of `runOn: folderOpen`, with `task.allowAutomaticTasks` on in the folder | did not start: that setting is the application's, which a folder does not change |
+| `typescript.tsserver.nodePath` | did not start: code-server asks the learner first |
+| `git.path`; `mcp.json` with the AI features on in the folder | did not start |
+| `extensions.json`, the recommendations | started nothing |
+
+A `*.code-workspace` is not opened by itself: code-server offers it in a
+notification. `ruff.interpreter`, `python.pythonPath`,
+`python.testing.pytestPath`, `rust-analyzer.rustfmt.overrideCommand` and
+`lldb.server` started nothing in the probe, which neither formatted nor
+debugged in the Python and Rust kits.
+
+- **The container of a kit of code-server has an empty tmpfs, read-only, over
+  `/workspace/.vscode`** (`internal/container`), so none of the settings
+  above reaches code-server, whatever wrote them. Nothing in the container
+  can write, rename, remove or unmount it, tried so. With it none of the
+  programs named by `.vscode/` started, in the same three images, on opening
+  the folder and files, on a save, on a terminal and, in the Go kit, on F5,
+  which took the kit's own profile.
+- **The images are not changed**, so nobody builds one again: the cover is a
+  flag of `docker run`.
+- **gradus makes the folder `.vscode/` in `workspace/`** before the start,
+  since one Docker makes is root's. What the learner has there stays on the
+  machine, unseen by the container; a link or a file of that name is renamed
+  to `.vscode.moved`.
+- **What it costs.** A `launch.json`, a `tasks.json` or settings of the
+  learner's own in the `.vscode/` of a course have no effect. The learner
+  meets no dead end by it: in the Go kit code-server's own «Debug: Add
+  Configuration…» opens the `launch` of the user's settings, where a profile
+  works, and lasts, as every change of those settings, until the container
+  stops. The tutor is told so, as a fact, and the contract of a kit's folder
+  says it. In the tutor's words a file of that folder is no link: the IDE has
+  none of it to show.
+- **What it leaves in `workspace/`** is one empty folder, `.vscode/`, which
+  the Explorer shows and git does not. Where the learner made the workspace
+  itself a repository that holds a `.vscode/`, git on the machine sees no
+  change, and git in the container's terminal sees its files as deleted:
+  `git commit -a` there would record it. Lessons are folders below, and
+  gradus makes no repository, so nothing is done about it.
+- **What stays to the boundary of the container.** The IDE runs files of a
+  project by itself too, which are the lesson's code and no settings: in the
+  same probe `core.fsmonitor` of `.git/config`, `build.rs` of a crate and
+  the `python` of a `.venv` ran as the folder opened, and pytest's
+  `conftest.py` on a save. So would the `.vscode/` of a lesson's folder the
+  learner opens in the IDE as its own. All of it runs in the course's container,
+  as the learner's terminal does, and reaches nothing of the machine.
+- **Held by** the tests of `internal/container` — with Docker, that the
+  settings are not there for code-server, nor writable, and stay on the
+  machine —, not by a browser: the table is the probe's, of code-server
+  4.149.1, `golang.Go` 0.58.0, `ms-python.python` 2026.14.0, Ruff 2026.100.0
+  and rust-analyzer 0.3.3154.
+
+Rejected: **Workspace Trust**, whose switch is in every kit's start script,
+so each image would be built again; tried with it on, the folder opened in
+the restricted mode, with no gopls and no terminal until the learner trusts
+the folder, whose settings then have their effect again, as VS Code has it; **settings gradus writes into
+the running container**, the user's, which a folder's are stronger than;
+**`settings.json` alone covered**: a process in the container renamed the
+folder and made another, tried so; **`.vscode/` emptied or removed at the start**, which
+erases the learner's files and holds nothing once the container runs.
 
 **Amended by entry 41** (2026-12-16): the image is its kit's, whole, from
 `kits/<id>/image/`, and gradus requires nothing of it. What this entry puts

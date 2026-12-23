@@ -449,7 +449,10 @@ The agent loop is the only place where the model runs.
   names more, and a TUN device —, never by a capability or a network; the
   kit's page and the card of its build say so in gradus's words. `write_file` refuses paths under
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
-  on. A command starts the course's container if it does not run, and holds
+  on, and the container of a kit of code-server has an empty folder,
+  read-only, over the workspace's `.vscode/`, whatever wrote it, since its
+  settings start programs by themselves (entry 35, "The settings of a
+  folder"). A command starts the course's container if it does not run, and holds
   it while it runs, as an open page does; with no container to run in — no
   Docker, or one that cannot limit it, the image not built, a container that
   crashed — `run` refuses,

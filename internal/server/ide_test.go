@@ -48,10 +48,11 @@ type fakeIDE struct {
 	result  container.Result
 	execErr error
 	// shown are the paths shown, "id path", which give the area ide, or showErr; folders shows
-	// folders too.
+	// folders too; hidden is a path the environment does not show, none with "".
 	shown   []string
 	showErr error
 	folders bool
+	hidden  string
 	// repainted counts the themes the IDEs were turned to.
 	repainted int
 	// rekitted are the kits the courses' goals named, "id kit", each told to the watchers.
@@ -67,10 +68,10 @@ type fakeIDE struct {
 	onStarting func(tries int) error
 }
 
-func (f *fakeIDE) Shows(_ kits.Kit, dir bool) bool {
+func (f *fakeIDE) Shows(_ kits.Kit, path string, dir bool) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return !dir || f.folders
+	return path != f.hidden && (!dir || f.folders)
 }
 
 func (f *fakeIDE) Show(_ context.Context, id, path string) (string, error) {

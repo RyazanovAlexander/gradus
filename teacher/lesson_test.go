@@ -132,8 +132,8 @@ func TestTheRoutesPartSaysTheFinish(t *testing.T) {
 // The teacher's part for the route says what the tutor's writes in the lesson's folder are, as
 // facts (DECISIONS.md, entry 38): the files the learner hands in hold them, gradus does not tell
 // who wrote a file, write_file replaces a file only as the tutor last saw it, the IDE saves the
-// learner's edits where read_file reads them, and a path in the tutor's words shows the file in
-// the IDE (entry 35).
+// learner's edits where read_file reads them, a path in the tutor's words shows the file in the IDE
+// (entry 35), and the IDE's settings are the kit's, not a folder's (entry 35).
 func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 	route := strings.Join(strings.Fields(teacher.Route), " ")
 	for _, want := range []string{
@@ -142,6 +142,7 @@ func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 		"The IDE saves the learner's edits about a second after they type them",
 		"where `read_file` reads them",
 		"is a link that shows that file in the IDE",
+		"a `.vscode/` of the workspace has no effect",
 	} {
 		if !strings.Contains(route, want) {
 			t.Errorf("the teacher's part for the route does not say %q", want)

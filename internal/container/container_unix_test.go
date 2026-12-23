@@ -350,6 +350,7 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		"--tmpfs", "/home/coder:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--tmpfs", "/run/ide:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--mount", `type=bind,"source=` + strings.ReplaceAll(folder, `"`, `""`) + `",target=/workspace`,
+		"--tmpfs", "/workspace/.vscode:ro,noexec,nosuid,nodev,size=4k,mode=0555",
 		"--mount", "type=volume,source=gradus-cache-1000-beads,target=/cache",
 		testTag,
 	}

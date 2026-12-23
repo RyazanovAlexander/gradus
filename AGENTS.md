@@ -314,7 +314,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   write a kit write only in its draft in the course's folder, which no
   container mounts (entry 45); `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
-  `*.code-workspace`; every command runs in the course's container — no
+  `*.code-workspace`; the container of a kit of code-server has an empty
+  folder, read-only, over the workspace's `.vscode/`, whose settings start
+  programs by themselves (entry 35); every command runs in the course's container — no
   network, no capability, a read-only root, nothing of the learner's home or
   environment passed in —, by `docker exec`, as the learner's uid, with its
   limit of time held as the image allows — inside it by `timeout` where the

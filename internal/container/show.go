@@ -78,9 +78,11 @@ var (
 
 // Shows says whether the environment of a course of the kit shows a path of its workspace of the
 // kind: a file, not a folder, which code-server would open as its window's workspace, and only
-// where the kit's web interface is code-server: another is not told what to show.
-func (m *Manager) Shows(kit kits.Kit, dir bool) bool {
-	return kit.Container.CodeServer != nil && !dir
+// where the kit's web interface is code-server: another is not told what to show. The settings of
+// the folder are covered in its container (settings.go), so a file of theirs is not there to show.
+func (m *Manager) Shows(kit kits.Kit, rel string, dir bool) bool {
+	covered := rel == settingsFolder || strings.HasPrefix(rel, settingsFolder+"/")
+	return kit.Container.CodeServer != nil && !dir && !covered
 }
 
 // Show shows the file of the course's workspace at rel — relative to it, with slashes — in the

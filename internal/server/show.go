@@ -24,9 +24,9 @@ import (
 
 // Shower shows a path of a course's workspace in the course's environment. *container.Manager is it.
 type Shower interface {
-	// Shows says whether the environment of a course of the kit shows a path of the kind, a folder or
-	// a file.
-	Shows(kit kits.Kit, dir bool) bool
+	// Shows says whether the environment of a course of the kit shows the path, counted from the
+	// workspace, with slashes, of the kind, a folder or a file.
+	Shows(kit kits.Kit, path string, dir bool) bool
 	// Show shows the path, counted from the workspace, with slashes, in the environment of the
 	// course, and gives the area of the lesson's page that shows it. container.ErrNotRunning while the
 	// environment does not run, container.ErrNotFile when it finds no such file, container.ErrNoWindow
@@ -57,7 +57,7 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, la
 		}
 		paths := []string{}
 		for _, each := range all {
-			if ide.Shows(kit, each.Dir) {
+			if ide.Shows(kit, each.Path, each.Dir) {
 				paths = append(paths, each.Path)
 			}
 		}
@@ -81,7 +81,7 @@ func shownKit(tu *tutor.Tutor, ide IDE, id string) (kits.Kit, error) {
 
 // showPath takes {"path": "…"}, a path the lesson's page asks to show, counted from the workspace,
 // and shows it in the course's environment: 200 and {"area": …}, the area of the page that shows
-// it; 400 for a path outside the workspace, through a link, or of a kind the environment does not
+// it; 400 for a path outside the workspace, through a link, or one the environment does not
 // show; 404 for a course or a path that is not there; 409 with the state of the IDE, as GET
 // /api/courses/{id}/ide gives it, while the environment does not run — the page asks again once it
 // runs —; 504 when no window of it took the path; 503 once gradus stops. The body is JSON, so a page
@@ -111,8 +111,8 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	case !ide.Shows(kit, dir):
-		writeError(w, http.StatusBadRequest, "the course's environment does not show a path of this kind")
+	case !ide.Shows(kit, path, dir):
+		writeError(w, http.StatusBadRequest, "the course's environment does not show this path")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), showTimeout)
