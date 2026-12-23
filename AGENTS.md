@@ -244,9 +244,9 @@ chat, of the course's page, of the lesson with its IDE, in each state of
 the IDE and on a kit of the learner's own that waits or failed, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
 built and not, of that of a kit of the learner's own, one whose build failed too, of the dialog that deletes one, of the card of a kit in the chat of a
-course and of a lesson, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
+course and of a lesson, of the places where the learner waits for the tutor, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
-lessons and checks them by a run, opens its lesson and proposes the finish,
+lessons and checks them by a run, opens its lesson and proposes the finish, and holds its call where the learner waits,
 and a `docker` of its own that answers as a Docker in the state a screen
 draws and gives the board's workbench in place of the live IDE, which
 leaves what differs in `.screens/`; its `token.mjs` brings gradus's token with

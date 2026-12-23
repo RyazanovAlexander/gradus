@@ -1292,7 +1292,7 @@ return asked for and the failure given, and its example passed and failed; and a
 deleted. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
 by hand. No departure. It does not take the kit over files never confirmed, whose
-look is the new version's, nor the skeleton, a moment between two events of a stream, nor
+look is the new version's, nor
 an example past its limit, for which it would wait the two minutes of the kit.
 
 ### «Наборы» with the learner's own — `KitsOwn.dc.html`
@@ -1653,9 +1653,37 @@ deletion is named «Удаляется…», and a status of the dialog says it 
 less motion asked by the system nothing moves: the dots, the bar, the ring
 and the skeleton stand, and the sketch is drawn whole. The board draws the
 dark theme; the light one takes its colours from `web/src/theme.css`, the
-shine there white on the light ground. The comparison of the screens does
-not take the board: it is no screen, and the places are moments between
-two events of a stream (run/DEBT.md).
+shine there white on the light ground.
+
+The comparison of the screens takes each place alone, as the piece of a
+screen the board draws it in, marked there by `data-place`, with no motion,
+in a course whose tutor is held at that moment, and with no departure; the
+skeleton of a kit's card it takes from `ChatKit.dc.html`, at both widths. For
+that the board was drawn anew on 2026-12-23, by gradus as it is: around the
+motion, which stayed as the owner chose it, the pieces had been drawn by hand
+at the width of a third of the board, and the screens had gone on since. What
+changed on it, each as gradus draws it:
+
+- **every piece** at the width it has on its screen: the chat 820 px, its turn
+  and its card 772 px, the lesson's area 480 px and the panel of the tasks
+  419 px, as in a window of 900 px, the dialog 520 px; two columns, not three,
+  and the board is 1322 px high;
+- **the answer in the chat**: the chat's own margins, 32 px over the message;
+- **the lesson**: the block of code of its skeleton 96 px high, not 72 px;
+- **the picture**: 10 px under the words over it, not 14 px; the code in them
+  with 5 px at its sides, not 6 px;
+- **the check in the tasks**: the whole panel — the mark and the title of the
+  lesson, «Об уроке» with its task, and «Ещё 1 задача» after the current one,
+  which the board left out —; the words of the tasks 15 px, not 14 px, those of
+  the one done muted; its mark with its tick, and the number of the current one
+  in an amber ring of 22 px, not a grey one of 20 px; a line over the actions,
+  8 px from them to the bar, not 12 px; «Пропустить» in the weight of the
+  buttons, 500;
+- **the check in the chat**: the card with its edge, its title 17 px, not
+  18 px, and the theory, the task and its steps, which the board left out;
+- **the deletion**: the dialog's title 24 px, not 20 px, the cross that closes
+  it, 22 px between its parts, not 16 px, and 10 px between its buttons, not
+  12 px.
 
 ### The look
 

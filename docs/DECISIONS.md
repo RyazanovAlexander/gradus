@@ -1779,6 +1779,28 @@ frame of its own, as gradus frames the kit's description, since an edge drawn
 in a frame differs by a shade from one drawn on the page (entry 41,
 "Decided in the task of «Наборы»").
 
+**Decided since, on 2026-12-23, when the places of waiting were taken in:**
+
+- **The places where the learner waits for the tutor** (entry 39) are compared
+  too, each a piece of a screen: against `Waiting.dc.html` the chat before the
+  tutor's words, a turn with a picture it draws, the lesson's area before a
+  lesson, a check in the tasks and on the lesson's card, and the dialog of a
+  course being deleted; against `ChatKit.dc.html` the skeleton of a kit's card.
+- **The tutor of the comparison holds a call.** A course begun with the words
+  of one of them comes to a turn whose stream does not end until gradus stops.
+  Each snapshot of a place has a course of its own, made through gradus's API a
+  moment before it, so that none waits long enough for gradus to end the call,
+  and none rests on the one before.
+- **Every screen is drawn for a learner who asked for less motion.** Motion
+  stopped as the snapshot is taken left a dot of the waiting a shade otherwise,
+  by whether it still had a layer of its own.
+- **The board follows gradus there**, not the other way round: it was drawn by
+  hand around the motion, which is what the owner chose. The mockup's README
+  lists what changed. Rejected: departures over the board, each a measure
+  gradus has kept since; the motion alone compared, without what stands around
+  it: a change of the screen around a place is what went unseen; a command that
+  lets a held call go on: nothing in the comparison comes after one.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -6671,8 +6693,8 @@ entry 32 where it names two of these lines.
   the container starting — keep their own marks and words (entry 35): they
   are states of the environment, not the tutor working.
 - **The mockup**: the board `draft/mockup/Waiting.dc.html` draws the six
-  places in their motion, as the published screens' markup draws the
-  places around them.
+  places in their motion, as gradus's screens draw the places around them;
+  the comparison of the screens takes each (entry 26).
 
 **Why.**
 

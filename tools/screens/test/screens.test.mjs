@@ -15,6 +15,7 @@ import {
     BUILD_FAILED,
     BUILD_STEPS,
     BUILDING,
+    bring,
     CHAT,
     COURSES,
     compare,
@@ -60,6 +61,7 @@ import {
     steps,
     style,
     textOf,
+    WAITING,
     workbench,
 } from '../screens.mjs';
 import { ask, contextFor } from '../token.mjs';
@@ -94,6 +96,8 @@ import {
     TURNS,
     usageOf,
     VERDICT_WORDS,
+    WAITS,
+    waitOf,
 } from '../tutor.mjs';
 
 let browser;
@@ -598,9 +602,14 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
         if (parts.length === 0) {
             assert.deepEqual(size, screen.viewport, screen.name);
         } else {
-            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it, and
-            // a dialog as wide as it is over a page.
-            assert.equal(size.width, screen === KIT_NARROW ? 388 : screen === KIT_DELETION ? 520 : 772, screen.name);
+            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it,
+            // a dialog as wide as it is over a page, and the chat that waits for the tutor's words its whole column.
+            const widths = new Map([
+                [KIT_NARROW, 388],
+                [KIT_DELETION, 520],
+                [WAITING, 820],
+            ]);
+            assert.equal(size.width, widths.get(screen) ?? 772, screen.name);
             assert.ok(size.height < screen.viewport.height, screen.name);
         }
     }
@@ -858,6 +867,76 @@ test('the tutor counts the turns of the learner of each course, not the messages
     assert.equal(await ask([user('Go'), user('f')]), TURNS[3].text);
 });
 
+test('the tutor holds the last turn of a course that waits: its words come, and its stream does not end', {
+    timeout: 60_000,
+}, async (t) => {
+    const tutor = await serveTutor();
+    t.after(() => tutor.close());
+    // Asks for an answer and reads it: `words` gives those come so far, `ended` comes true with its end, and `stop`
+    // closes it, as gradus does when it stops.
+    const answer = async (messages) => {
+        const gone = new AbortController();
+        const response = await fetch(`${tutor.baseURL}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: 'x', messages, stream: true }),
+            signal: gone.signal,
+        });
+        assert.equal(response.status, 200);
+        let text = '';
+        const read = async () => {
+            for await (const part of response.body.pipeThrough(new TextDecoderStream())) {
+                text += part;
+            }
+            return true;
+        };
+        const words = () =>
+            text
+                .split('\n\n')
+                .slice(0, -1)
+                .filter((each) => each.startsWith('data: {'))
+                .map((each) => JSON.parse(each.slice('data: '.length)).choices[0].delta.content ?? '')
+                .join('');
+        return { words, ended: read().catch(() => false), stop: () => gone.abort() };
+    };
+    // One that ends is waited for, however long it takes; one held gives its words, and nothing for a moment more.
+    const ends = async (messages, words) => {
+        const { ended, words: come } = await answer(messages);
+        assert.ok(await ended);
+        assert.equal(come(), words);
+    };
+    const holds = async (messages, words) => {
+        const { ended, words: come, stop } = await answer(messages);
+        while (come() !== words) {
+            assert.ok(words.startsWith(come()), come());
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        const moment = new Promise((resolve) => setTimeout(resolve, 100, 'held'));
+        assert.equal(await Promise.race([ended, moment]), 'held');
+        stop();
+        assert.equal(await ended, false);
+    };
+    const user = (text) => ({ role: 'user', content: text });
+    const said = (text) => user(`2026-12-23 12:37 +00:00\n${text}\n\n[gradus]\nToday.`);
+    // A course of its own is made for each snapshot, by the same request: each begins at its first turn.
+    await holds([said(WAITS.words.ask)], '');
+    await holds([said(WAITS.words.ask)], '');
+    const [picture] = WAITS.picture.turns;
+    assert.match(picture.text, /\n```svg\n<svg [^>]*> $/);
+    await holds([said(WAITS.picture.ask)], picture.text);
+    // The turns before the last end, and so does the step after their tools.
+    const done = [{ role: 'assistant' }, { role: 'tool', content: 'x' }];
+    await ends([said(WAITS.lesson.ask)], WAITS.lesson.turns[0].text);
+    await ends([said(WAITS.lesson.ask), ...done], '');
+    await holds([said(WAITS.lesson.ask), ...done, user('b'), ...done, user('c')], '');
+    // The tutor is held at its work on a kit once it has read it.
+    await ends([said(WAITS.kit.ask)], '');
+    await holds([said(WAITS.kit.ask), ...done], '');
+    // The words of any other request begin no such course.
+    assert.equal(waitOf([user(`${WAITS.words.ask} И что с ней делать?`)]), undefined);
+    assert.equal(waitOf([{ role: 'system', content: WAITS.words.ask }]), undefined);
+});
+
 test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
     // After the mockup's lesson, its first check and the question in it, eight turns: its check, the lesson on
     // goroutine leaks, the lesson on design under constraints, the first proposal, the short lesson
@@ -906,9 +985,10 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
             run: path.join(internal, 'workspace', 'run.json'),
             propose_finish: path.join(internal, 'finish', 'propose_finish.json'),
             show_page: path.join(internal, 'pages', 'show_page.json'),
+            read_kit: path.join(internal, 'draft', 'read_kit.json'),
         })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
     // The calls of each turn, and of the step after its results.
-    const steps = TURNS.flatMap((turn) => [
+    const steps = [...TURNS, ...Object.values(WAITS).flatMap(({ turns }) => turns)].flatMap((turn) => [
         ...turn.calls,
         ...(turn.next?.('Run run-0a: gofmt -l . exited with code 0, with no output.').calls ?? []),
     ]);
@@ -917,7 +997,7 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
         const schema = JSON.parse(await fs.readFile(schemaOf(call.name), 'utf8'));
         // Every key the schema requires, and none it does not describe: an optional one, as the steps of a lesson, may be.
         assert.ok(
-            schema.required.every((key) => key in call.input),
+            (schema.required ?? []).every((key) => key in call.input),
             `${call.name} gives every key its schema requires`,
         );
         assert.ok(
@@ -1133,8 +1213,8 @@ test('with gradus', withGradus, async (t) => {
             steps: steps(departures),
             mockup: mockupStep,
         });
-        await (state.reset ?? screen.reset)?.(gradus);
-        const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
+        const opened = await bring(gradus, url, screen, state);
+        const actual = await shoot(browser, opened, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
 
@@ -1195,6 +1275,28 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KIT_CONFIRMED, KIT_CONFIRMED.states[0], { look: '.kit-chat-built { gap: 9px; }' }));
         assert.ok(await differs(KIT_NARROW, KIT_NARROW.states[0], { look: '.kit-chat-purpose { padding: 1px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
+    });
+
+    // Each place where the learner waits is a piece of a screen of its own: a pixel in what stands around it is seen.
+    await t.test('a changed look around each place of waiting fails the comparison', async () => {
+        const looks = {
+            'the first words': '.chat-learner { padding-left: 19px; }',
+            'a picture': '.waiting-picture { aspect-ratio: 16 / 6.9; }',
+            'a lesson': '.lesson-pane { padding-left: 25px; }',
+            'a check, in the tasks': '.tasks-foot { gap: 9px; }',
+            'a check, on the card of the lesson': '.chat-lesson { gap: 13px; }',
+            'a course deleted': '.course-dialog-actions { gap: 11px; }',
+        };
+        assert.deepEqual(
+            WAITING.states.map((state) => state.name),
+            Object.keys(looks),
+        );
+        for (const state of WAITING.states) {
+            assert.ok(await differs(WAITING, state, { look: looks[state.name] }), state.name);
+        }
+        for (const state of KIT_CARD.states.filter(({ name }) => name.startsWith('the tutor at work'))) {
+            assert.ok(await differs(KIT_CARD, state, { look: '.waiting-kit-names { gap: 11px; }' }), state.name);
+        }
     });
 
     // The snapshots taken at once are what a loaded machine makes of one: drawn piece by piece (launch),

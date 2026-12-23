@@ -14,6 +14,8 @@
 // Where the learner has a kit of their own of ownkit.mjs confirmed, it drafts the goal with that one.
 // Asked for a kit in the words of KIT_ASK, in any course and at any turn, it writes the draft of the one
 // draft/mockup/ChatKit.dc.html draws and shows it; and it answers its confirmation.
+// In a course begun with the words of one of WAITS it comes to a turn it does not end, so that the
+// place where the learner waits for it, which draft/mockup/Waiting.dc.html draws, stays as it is.
 // It takes no package, and keeps nothing but how many turns of the learner it has answered in each
 // course.
 //
@@ -461,9 +463,9 @@ export function pieces(text) {
 
 /**
  * The chunks of the format that stream a turn: the text in pieces, then each call of a tool, its
- * arguments in two pieces, then why the turn ended.
+ * arguments in two pieces, then why the turn ended, unless it is held.
  */
-export function chunks({ text, calls }, turn) {
+export function chunks({ text, calls, held = false }, turn) {
     const chunk = (delta, finish = null) => ({ model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] });
     const out = pieces(text).map((piece) => chunk({ content: piece }));
     calls.forEach((call, index) => {
@@ -476,7 +478,9 @@ export function chunks({ text, calls }, turn) {
             chunk({ tool_calls: [{ index, function: { arguments: args.slice(half) } }] }),
         );
     });
-    out.push(chunk({}, calls.length > 0 ? 'tool_calls' : 'stop'));
+    if (!held) {
+        out.push(chunk({}, calls.length > 0 ? 'tool_calls' : 'stop'));
+    }
     return out;
 }
 
@@ -492,12 +496,12 @@ export function isNewTurn(messages) {
 
 /**
  * What the tutor answers to the messages of a request: the turn of the learner's numbered `turns`,
- * by default the number of the messages `user`; once the results of its tools come back — messages
+ * by default the number of the messages `user`, of the turns `all`, by default the mockup's; once the results of its tools come back — messages
  * `tool` after it —, the turn's `next` given their text, the first time, or else the end of the turn,
  * with no more words. Undefined past the turns there are.
  */
-export function answerTo(messages, turns = messages.filter((m) => m?.role === 'user').length) {
-    const turn = TURNS[turns - 1];
+export function answerTo(messages, turns = messages.filter((m) => m?.role === 'user').length, all = TURNS) {
+    const turn = all[turns - 1];
     if (turn === undefined) {
         return undefined;
     }
@@ -511,6 +515,83 @@ export function answerTo(messages, turns = messages.filter((m) => m?.role === 'u
         return turn.next(results.map((m) => m.content).join('\n'));
     }
     return { text: '', calls: [] };
+}
+
+/** The node of the lesson of the courses that wait, the board's, by its title. */
+const WAITED_NODE = 'Горутины, go и sync.WaitGroup';
+
+/** The turns of a course that waits, from its request to the goal confirmed: its goal, named as the board names the course, and a route of one node. */
+const TO_LESSON = [
+    {
+        text: 'Вот как я понял задачу.',
+        calls: [{ name: 'draft_goal', input: { ...GOAL, subject: 'Конкурентность в Go' } }],
+    },
+    {
+        text: ROUTE_BUILT,
+        calls: [
+            {
+                name: 'change_route',
+                input: { reason: 'Маршрут к цели', add: [{ node: 'goroutines', title: WAITED_NODE }] },
+            },
+        ],
+    },
+];
+
+/** The lesson of the board of the waiting: three tasks, the first right, the second handed in. */
+const WAITED_LESSON = {
+    node: 'goroutines',
+    title: 'ParallelMap',
+    dir: 'parallel-map',
+    theory: 'Горутина — это функция, которую планировщик Go выполняет рядом с остальными.',
+    task: 'Напишите ParallelMap: каждый элемент обрабатывает своя горутина.',
+    steps: [
+        'ParallelMap: результат по порядку входа',
+        'Ошибка первой горутины останавливает остальные',
+        'Одновременно работают не больше восьми горутин',
+    ],
+};
+
+/** A turn that says `text` and does not end: its stream stays open until gradus goes away. */
+const held = (text = '') => ({ text, calls: [], held: true });
+
+/**
+ * The courses that wait (DECISIONS.md, entry 39), by the place where the learner does: the request that
+ * begins one, whose words tell the tutor which it is, and its turns, the last of which is held where the
+ * place is on the screen — before the first words, inside a picture, after the tutor began to work on a kit,
+ * before a lesson, before the verdict on its second task. The last course waits for nothing: it has a goal
+ * drafted, and is there to be deleted.
+ */
+export const WAITS = {
+    words: { ask: 'Где здесь гонка данных?', turns: [held()] },
+    picture: {
+        ask: 'Нарисуйте, где здесь гонка данных.',
+        turns: [held('Две горутины делят `counter` без замка:\n\n```svg\n<svg viewBox="0 0 200 80"> ')],
+    },
+    kit: {
+        ask: 'Собери мне набор для Haskell.',
+        turns: [{ text: '', calls: [{ name: 'read_kit', input: {} }], next: () => held() }],
+    },
+    lesson: { ask: 'Научи меня горутинам.', turns: [...TO_LESSON, held()] },
+    check: {
+        ask: 'Дай мне задачи на горутины.',
+        turns: [
+            ...TO_LESSON,
+            { text: '', calls: [{ name: 'start_lesson', input: WAITED_LESSON }] },
+            { text: STEP_VERDICT, calls: [{ name: 'give_verdict', input: { passed: true, runs: [] } }] },
+            held(),
+        ],
+    },
+    deletion: { ask: 'Этот курс я удалю.', turns: TO_LESSON },
+};
+
+/** The learner's own words of a message: the last of those gradus joined, each under the time it was written, with no text of gradus's. */
+const wordsOf = (content) => content.split(GRADUS)[0].split(WRITTEN).at(-1);
+
+/** The turns of the course of the messages if it is one of WAITS, by its request, the first message `user`; undefined for any other. */
+export function waitOf(messages) {
+    const content = messages.find((m) => m?.role === 'user')?.content;
+    const asked = typeof content === 'string' ? wordsOf(content) : null;
+    return Object.values(WAITS).find(({ ask }) => ask === asked)?.turns;
 }
 
 /** The name of the kit of the learner's own in gradus's list of the kits, which the tutor drafts a goal with where it is there. */
@@ -549,8 +630,7 @@ export function onKit(messages) {
     if (typeof content !== 'string') {
         return undefined;
     }
-    // The last of the learner's messages gradus joined, each under the time it was written, with no text of gradus's.
-    const last = content.split(GRADUS)[0].split(WRITTEN).at(-1);
+    const last = wordsOf(content);
     const done = !isNewTurn(messages);
     if (last.startsWith(CONFIRMED)) {
         return { text: done ? '' : KIT_TAKEN, calls: [] };
@@ -601,7 +681,11 @@ export function inItsKit(turn, messages) {
  * in short (DECISIONS.md, entry 33), without their checks and asks for a lesson, so the messages of
  * a call no longer count the learner's turns. A text of gradus's in the same message — today's
  * date, which ends the last message of a call, and the route — is not the course's: the first
- * message is read up to it.
+ * message is read up to it. A course of WAITS is short: its turns are counted by its messages, so that
+ * the comparison may make it anew for each snapshot in one gradus.
+ *
+ * A turn held is streamed up to its end, which never comes: the stream is open until gradus closes it, as it
+ * does when it stops.
  */
 export function createTutor() {
     const counted = new Map();
@@ -628,10 +712,14 @@ export function createTutor() {
             typeof first?.content === 'string' ? first.content.split(GRADUS)[0] : (first?.content ?? null),
         );
         // A turn on a kit is none of the mockup's conversation, and is not counted.
-        const kit = onKit(messages);
+        const waits = waitOf(messages);
+        const kit = waits === undefined ? onKit(messages) : undefined;
         const next = isNewTurn(messages) && kit === undefined ? 1 : 0;
         const turns = first === undefined ? 0 : (counted.get(course) ?? 0) + next;
-        const turn = kit ?? inItsKit(answerTo(messages, turns), messages);
+        const turn =
+            waits === undefined
+                ? (kit ?? inItsKit(answerTo(messages, turns), messages))
+                : answerTo(messages, undefined, waits);
         if (body?.stream !== true || turn === undefined) {
             response.writeHead(400, { 'Content-Type': 'application/json' });
             response.end(
@@ -646,6 +734,10 @@ export function createTutor() {
         // The ids of the calls are of the turn and of its step: a step after results is another message.
         for (const each of chunks(turn, `${turns}_${messages.length}`)) {
             send(each);
+        }
+        if (turn.held) {
+            response.flushHeaders();
+            return;
         }
         // The tokens of the request, in a chunk of no choice, as OpenAI gives them when asked.
         if (body.stream_options?.include_usage === true) {
