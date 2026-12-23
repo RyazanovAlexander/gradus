@@ -429,8 +429,9 @@ ci-web-mockup:
 # kit's example passing its command there. Then the kits whose folder differs from that of main
 # where this branch left it, a file not yet added among them, by GRADUS_KITS: each image built, its
 # container started and its example passed, a kit of ci: false too, which CI does not build and its
-# author checks here. Neither run names a kit. BuildKit keeps its cache, so a build here after the
-# first takes seconds; the first pulls each base and downloads everything, a minute or two for the
+# author checks here. A kit main has and the branch has not, taken out or renamed, fails the recipe
+# until kits/retired.go holds its id. Neither run names a kit. BuildKit keeps its cache, so a build
+# here after the first takes seconds; the first pulls each base and downloads everything, a minute or two for the
 # Go kit, more for others, and hours for one of ci: false, for which the second run waits four.
 # The tests have the build tag docker, which ci-test leaves out. Without a Docker that answers they
 # cannot run, and the recipe fails, saying so, rather than passing with nothing built. One package
@@ -451,8 +452,13 @@ ci-image:
     fi
     changed=()
     while IFS= read -r kit; do
-        [[ -f "kits/${kit}/kit.yaml" ]] && changed+=("$kit")
-    done < <({ git diff --name-only "$base" -- kits/; git ls-files --others --exclude-standard -- kits/; } |
+        if [[ -f "kits/${kit}/kit.yaml" ]]; then
+            changed+=("$kit")
+        elif git cat-file -e "${base}:kits/${kit}/kit.yaml" 2> /dev/null && ! grep -qF "\"${kit}\"" kits/retired.go; then
+            echo "ci-image: the kit ${kit} of main is not in kits/ any more: write its id into Retired of kits/retired.go, so that its image and the volume of its cache leave the learner's disk." >&2
+            exit 1
+        fi
+    done < <({ git diff --name-only --no-renames "$base" -- kits/; git ls-files --others --exclude-standard -- kits/; } |
         sed -n 's|^kits/\([a-z][a-z0-9-]*\)/.*|\1|p' | sort -u)
     unset GRADUS_KITS
     go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...

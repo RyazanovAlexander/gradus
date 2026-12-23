@@ -130,7 +130,10 @@ action, whose state the server gives at `/api/environment/{kit}`, and
 which, once it ends well and no earlier version is kept to be put back,
 removes the kit's images of earlier versions,
 an image a container was made of kept, and says so in gradus's log, as the
-deletion of a kit of the learner's own removes them all;
+deletion of a kit of the learner's own removes them all, and after which the
+images and the caches of the kits the binary once had, whose ids
+`kits/retired.go` keeps, leave Docker, and what it holds of a kit of the
+learner's own whose folder is gone is named in the log;
 `internal/container` the container of a course from the image of its kit,
 with what the kit's `container` names, of which gradus requires nothing,
 a limit of processes and of memory with no swap, and what widens its

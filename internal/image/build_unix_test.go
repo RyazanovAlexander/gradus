@@ -63,6 +63,11 @@ container)
     awk -F '\t' -v ref="${5#ancestor=}" '$1 == ref { print $2 }' "$dir/used" 2>/dev/null || true ;;
 volume)
     echo "$*" >> "$dir/calls"
+    if [ "$2" = ls ]; then
+        if [ -f "$dir/volume-ls-fails" ]; then cat "$dir/volume-ls-fails" >&2; exit 1; fi
+        cat "$dir/volumes" 2>/dev/null || true
+        exit 0
+    fi
     if [ -f "$dir/volume-refuses" ]; then cat "$dir/volume-refuses" >&2; exit 1; fi ;;
 build)
     echo build >> "$dir/builds"

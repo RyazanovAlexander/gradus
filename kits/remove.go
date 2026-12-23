@@ -109,6 +109,23 @@ func (r *Registry) Removing(id string) bool {
 	return begun
 }
 
+// Lost says in English, as a clause, why the registry has no folder of the kit, one of the learner's own as
+// Docker names what it holds of it, by its ID and Home alone. It is "" for one whose folder is there,
+// whatever its state, or may be, the folder of the kits not to be read; and for one whose deletion is not
+// over, which takes out of Docker what is there. A Home but the registry's is of another folder of courses,
+// or of this one before it was moved: the hash does not tell which.
+func (r *Registry) Lost(kit Kit) string {
+	switch {
+	case !kit.Own() || r.folder == "":
+		return ""
+	case kit.Home != r.home:
+		return "it is of another folder of kits than " + r.folder + ", or of this one before it was moved"
+	case r.Now().Named(kit.ID).Standing != Gone || r.Removing(kit.ID):
+		return ""
+	}
+	return "its folder is no longer in " + r.folder
+}
+
 // Removals are the kits whose deletion is not over, as Removal gives each.
 func (r *Registry) Removals() []Kit {
 	root, err := os.OpenRoot(r.folder)

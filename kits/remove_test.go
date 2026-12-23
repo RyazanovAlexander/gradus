@@ -463,3 +463,48 @@ func TestTheHomeOfTheKits(t *testing.T) {
 		}
 	}
 }
+
+// A kit of the learner's own Docker holds something of is lost if its folder is not in the folder of the
+// kits, or it is of another; not one that is there, whatever its state, nor one being deleted.
+func TestAKitWithNoFolderIsLost(t *testing.T) {
+	d := newDesk(t)
+	r := d.registry()
+	kittest.PutOwn(t, d.dir, "ready")
+	home := confirmed(t, r, "own-ready").Home
+	kittest.PutOwn(t, d.dir, "waits")
+	d.write("broken/kit.yaml", "id: broken\n")
+	lost := func(id, home string) string { return r.Lost(kits.Kit{ID: id, Home: home}) }
+	for _, id := range []string{"own-ready", "own-waits", "own-broken", "go", "gone"} {
+		if why := lost(id, home); why != "" {
+			t.Errorf("the kit %s is lost: %s", id, why)
+		}
+	}
+	if why := lost("own-gone", home); why != "its folder is no longer in "+d.dir {
+		t.Errorf("of a kit with no folder it is said %q", why)
+	}
+	if why := lost("own-ready", "ffffffff"); !strings.Contains(why, "of another folder of kits than "+d.dir) {
+		t.Errorf("of a kit of another home it is said %q", why)
+	}
+	if _, err := r.Remove("own-ready"); err != nil {
+		t.Fatal(err)
+	}
+	if why := lost("own-ready", home); why != "" {
+		t.Errorf("a kit being deleted is lost: %s", why)
+	}
+	if err := r.Erase("own-ready", true); err != nil {
+		t.Fatal(err)
+	}
+	if lost("own-ready", home) == "" {
+		t.Error("a kit deleted has a folder")
+	}
+	d.remove("")
+	if err := os.WriteFile(d.dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if why := lost("own-gone", home); why != "" {
+		t.Errorf("with a folder of kits that cannot be read, a kit is lost: %s", why)
+	}
+	if why := kits.NewRegistry(kits.Builtin, "").Lost(kits.Kit{ID: "own-gone", Home: home}); why != "" {
+		t.Errorf("with no folder of kits, a kit is lost: %s", why)
+	}
+}

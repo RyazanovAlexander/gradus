@@ -346,3 +346,55 @@ func TestABuildRemovesTheKitsEarlierImages(t *testing.T) {
 		t.Errorf("the image of the tag of another name is that of %q", label)
 	}
 }
+
+// A build that ended well removes the images and the volume of the cache of a kit the binary once had, and
+// none of a kit it does not know. The ids are of this run alone.
+func TestABuildRemovesWhatARetiredKitLeft(t *testing.T) {
+	at := slices.IndexFunc(kittest.Kits(t), func(kit kits.Kit) bool { return kit.ID == kittest.ID })
+	kit := kittest.Kits(t)[at]
+	uid, gid := os.Getuid(), os.Getgid()
+	b := buildFor(t, kit, uid, gid)
+	t.Cleanup(func() { _, _ = cli.Run(context.Background(), "image", "rm", b.Image()) })
+	now := strconv.FormatInt(time.Now().UnixNano(), 36)
+	retired, unknown := kits.Kit{ID: "retired-" + now}, kits.Kit{ID: "unknown-" + now}
+	there := func(kit kits.Kit) (image, volume bool) {
+		t.Helper()
+		tag, err := Tag(uid, gid, kit, "000000000000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if image, err = cli.ImageExists(context.Background(), tag); err != nil {
+			t.Fatal(err)
+		}
+		return image, run(t, "volume", "ls", "--quiet", "--filter", "name="+CacheVolume(uid, kit)) != ""
+	}
+	for _, kit := range []kits.Kit{retired, unknown} {
+		tag, err := Tag(uid, gid, kit, "000000000000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		child(t, b.Image(), tag)
+		run(t, "volume", "create", CacheVolume(uid, kit))
+		t.Cleanup(func() { _, _ = cli.Run(context.Background(), "volume", "rm", CacheVolume(uid, kit)) })
+	}
+	run(t, "image", "rm", b.Image())
+
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
+	defer cancel()
+	bs := NewBuilders(ctx, Config{Docker: cli, UID: uid, GID: gid, Retired: []string{retired.ID}})
+	if got := bs.Build(ctx, kit); got.State != Building {
+		t.Fatalf("the build began as %+v", got)
+	}
+	if err := bs.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := bs.State(ctx, kit); got.State != Built {
+		t.Fatalf("the build ended as %+v", got)
+	}
+	if image, volume := there(retired); image || volume {
+		t.Errorf("of the retired kit the image is there: %v, the volume: %v", image, volume)
+	}
+	if image, volume := there(unknown); !image || !volume {
+		t.Errorf("of the kit gradus does not know the image is there: %v, the volume: %v", image, volume)
+	}
+}

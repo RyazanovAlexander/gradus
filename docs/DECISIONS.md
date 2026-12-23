@@ -7194,6 +7194,48 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     every image of the label no container uses, of every uid and every
     kit, the image of each kit's current tag among them.
 
+  Decided in the task of the kits that are no more, on 2026-12-23 — by the
+  agent and the orchestrator of the work, whom the owner gave the open
+  choices:
+  - **The binary holds the ids of the kits it once had**, `Retired` of
+    `kits/retired.go`: a kit taken out of `kits/`, or the old id of one
+    renamed. None has left yet, and the list is empty. After a build of any
+    kit that ends well — not at gradus's start, as above —, the images of
+    those ids for the uid, of any gid, and the volume of the cache of each,
+    `gradus-cache-<uid>-<id>`, leave Docker in the way decided above: by
+    their names, never forced, one a container uses kept, a line of the log
+    for each. They do not wait for the kit built to let its own earlier
+    versions go. A gradus older than the kit's leaving, run beside this one,
+    loses the image, as it does that of another version.
+  - **Why a list.** Docker does not say whether a kit gradus does not know
+    is gone or is newer than this gradus: the image has the labels of its
+    name and its kit, the volume has none, and an image of a branch may be
+    older than the binary beside it. One forgotten in the list stays on the
+    disk, which costs room; one removed by mistake costs its build.
+  - **The list is kept by `just ci-image`**, which compares the kits with
+    those of `main` anyway: a kit `main` has and the branch has not fails
+    it until its id is in the list. A test holds that no kit there is, of
+    the binary, of the tests or of the learner's own, is in the list.
+  - **A kit of the learner's own whose folder is gone** by another way than
+    its deletion is only told of in gradus's log, after such a build and
+    once while gradus runs: what Docker holds of it, why gradus takes it for
+    lost, and the commands that remove it. A home that is not this folder's
+    (entry 45) is of another folder of courses or of this one before it was
+    moved, and the line says that gradus does not know which. Nothing is
+    said of a kit whose folder is there, whatever its state, of a folder of
+    kits that cannot be read, or of a kit being deleted.
+  - Rejected: **the images of every kit the binary does not have, removed
+    after a build**, which the plan had recommended. On the machine of the
+    work, on 2026-12-23, gradus of that day would have removed by it nothing
+    but the images of two kits of the tests, 4 MB and 131 MB, one of which
+    `just ci-image` may be running at that moment; a gradus from before the
+    Rattle kit, by the same rule, nine images, Rattle's of 14.5 GB and
+    2 h 17 min of build among them; one from before the Lean kit, twelve,
+    Lean's of 16.3 GB too. **The images of the learner's own lost kits
+    removed**: another folder of courses may use them. **The path of the
+    folder in a label**, to tell a folder moved from another one: a volume
+    created by its name takes none, and the images there have none.
+
   Decided in the task of the TypeScript kit, on 2026-12-17 — by the owner:
   - **A tile of «Наборы» shows no name**: its picture writes the kit's
     name already, and the name under it said it twice. The tile is the
@@ -8470,8 +8512,9 @@ kit's own in place of the diagram (for the task of «Наборы»; decided
 above, 2026-12-16). The removal of a kit's old images, and of the volume
 of the cache of one uid that this entry leaves unused: decided above, in
 the task of the old images, 2026-12-16. The images and the volume of a kit
-the binary no longer has, which no build of it removes: a row of the debt
-(`RUN.md`). A kit's own colours on its page (entry 36).
+the binary no longer has, which no build of it removes: decided above, in
+the task of the kits that are no more, 2026-12-23. A kit's own colours on
+its page (entry 36).
 
 **Amended by entry 45** (2026-12-22): a kit may lie outside the binary, the
 learner's own, of this same contract, its id in gradus begun with `own-`,
@@ -10723,7 +10766,8 @@ orchestrator of the work.
   The links of the path are followed once, as gradus starts, so two ways to write one
   folder give one home. A folder moved has another: its kits are built again, from Docker's
   cache while it holds the steps, and the images and the volumes of the place before stay
-  until the learner removes them. The kits of the binary keep their names. Rejected: **a
+  until the learner removes them; gradus's log names them, with the commands, after a build
+  that ends well (entry 41, "Decided in the task of the kits that are no more"). The kits of the binary keep their names. Rejected: **a
   label on the image**: two versions of one tag would still take each other's place, and a
   volume created anew takes no label.
 - **The API.** `GET /api/kits/{id}/deletion` gives what the dialog says: the courses whose

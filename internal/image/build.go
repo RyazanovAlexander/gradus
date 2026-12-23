@@ -107,6 +107,12 @@ type Config struct {
 	// and answers whether the images of the kit's other versions may go: kits.Registry.Built, which
 	// keeps the image of a version the learner may put back. nil for always.
 	Built func(kits.Kit) bool
+	// Retired are the ids of the kits the binary once had, kits.Retired: what Docker holds of them leaves it
+	// once a build ends well.
+	Retired []string
+	// Lost says why a kit of the learner's own, given by its ID and Home, has no folder, "" for one that
+	// has: kits.Registry.Lost. nil for no such kits.
+	Lost func(kits.Kit) string
 	// Gone says that the kit, one of the learner's own, is there no more, deleted since the caller took
 	// it: nothing of it is built. nil for never.
 	Gone func(kits.Kit) bool
@@ -138,6 +144,8 @@ type Builder struct {
 	gone func(kits.Kit) bool
 	// ready is Builders.Ready's, of a kit just built; nil for a builder with no other beside it.
 	ready func(kit kits.Kit, anew bool) func()
+	// tidy is Builders.tidy; nil for a builder with no other beside it.
+	tidy func(ctx context.Context)
 	// logf is gradus's log, where the builder says what it removed of earlier versions.
 	logf func(format string, args ...any)
 
@@ -363,7 +371,8 @@ func (b *Builder) Build(ctx context.Context) State {
 // output plain, for the learner's uid, keeping BuildKit's cache — no --no-cache —, so that a build
 // that failed goes on from the step it failed at; and the base as the digest pins it — no --pull. A
 // build that ended with the image in Docker removes what earlier versions left (prune), if they may go,
-// before it is done, so that gradus, stopping, waits for that too.
+// and what the kits that are no more left (Builders.tidy), before it is done, so that gradus, stopping,
+// waits for that too.
 func (b *Builder) run(run *build) {
 	defer close(run.done)
 	defer run.stop()
@@ -414,6 +423,9 @@ func (b *Builder) run(run *build) {
 		then()
 		if alone {
 			b.prune()
+		}
+		if missing == "" && b.tidy != nil {
+			b.tidy(run.ctx)
 		}
 	case b.ctx.Err() != nil:
 		b.end(run, nil, "the build was stopped: gradus stopped")

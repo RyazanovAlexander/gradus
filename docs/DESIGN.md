@@ -596,7 +596,10 @@ The agent loop is the only place where the model runs.
   after a build that ended well, the removal of the kit's images of
   earlier versions for the uid, of those of no kit and of the volume of the
   cache of one uid, by their tags, an image a container was made of kept,
-  said in gradus's log.
+  said in gradus's log; and of those, with the volumes of their caches, of
+  the kits the binary once had, by their ids in `kits/retired.go`, while
+  what Docker holds of a kit of the learner's own whose folder is gone is
+  only named in the log, with the commands that remove it.
 - **The learner's own kits** (entry 45; **built today**: the registry, which
   reads them each time the kits are asked for, by the bounds of entry 45,
   and holds each with its hash or the reason it cannot be read; the

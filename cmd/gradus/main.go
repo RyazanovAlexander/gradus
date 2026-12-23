@@ -220,6 +220,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The image of each kit's container is built by the learner's own Docker, for their uid, on their
 	// action alone (DECISIONS.md, entries 35 and 41); a build ends when gradus stops.
 	images := image.NewBuilders(ctx, image.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Built: registry.Built,
+		Retired: kits.Retired, Lost: registry.Lost,
 		Gone: func(kit kits.Kit) bool { return registry.Now().Named(kit.ID).Standing == kits.Gone }})
 	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
