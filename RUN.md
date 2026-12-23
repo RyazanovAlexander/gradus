@@ -141,40 +141,8 @@ its rules, never such a number. To find a task:
   task stays in the plan. The debt stays in `run/`. Until the next epic the
   section below reads "none" and names the last done one.
 
-## Current epic — E13. Зависимости, кэш и SonarCloud
+## Current epic — none
 
-**Результат.** Обновления из открытых PR Dependabot стоят в ветке эпика, и
-проверки на них зелёные. На API Anthropic вызов в чате урока читает прежние ходы
-урока из кэша, D42 удалена. На SonarCloud нет открытых замечаний ни в `main`, ни
-в PR эпика, а у каждого «False positive» есть причина словами.
-
-**Ветка.** `e13-upkeep`, от `main` после слияния PR #29. Все правки — только в
-ней: PR Dependabot в `main` не сливаются. Первый коммит — этот план, дальше по
-коммиту на задачу.
-
-**Основа.** [AGENTS.md](AGENTS.md) и документы, которые он называет;
-[docs/QUALITY.md](docs/QUALITY.md), «The services» и «Versions»; запись 33
-[docs/DECISIONS.md](docs/DECISIONS.md); строка D42
-[run/DEBT.md](run/DEBT.md).
-
-**Не входит.** Версии, которые Dependabot не ведёт и которые поднимают руками:
-инструменты `.devcontainer/Dockerfile` и justfile, Playwright с образом браузера,
-образы наборов. Непрямые модули Go, если их не тянет обновление прямого.
-
-**Состояние на 2026-12-23.**
-
-- Открыто семь PR Dependabot: #14–#17, #21–#23. Красные — #15, #21, #22, #23.
-- На SonarCloud в `main` 0 открытых замечаний и 0 hotspots: всего записей 10,
-  одна исправлена, девять закрыты как «False positive», из них шесть без
-  причины.
-- Открытых alerts CodeQL и Scorecard нет.
-
-| Статус | ID | Задача | Кто | План | Зависит от |
-|---|---|---|---|---|---|
-| [x] | T168 | Обновления из PR Dependabot | агент | — | — |
-| [x] | T169 | Четвёртая метка кэша на API Anthropic | я + агент | да | — |
-| [x] | T170 | SonarCloud: причины и замечания к PR эпика | я + агент | — | T168, T169 |
-
-**Почему такой порядок.** Зависимости первыми: новый Biome переформатирует файлы,
-и следующая задача пишет код уже на новых версиях. SonarCloud последней: ветку он
-анализирует только с открытия PR, и смотреть надо на весь код эпика.
+The last done epic is E13, «Зависимости, кэш и SonarCloud», archived in
+[docs/plan/E13.md](docs/plan/E13.md). The next is the owner's choice
+("Epics").
