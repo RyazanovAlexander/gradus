@@ -1315,7 +1315,7 @@ gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.d
   too, chosen over the accent, which is of what the learner is asked for. One that cannot be read has, in the place of its picture,
   a folder with a cross and `kits/` with the folder's name, no category, and
   «gradus не может прочитать этот набор. Причина — на его странице.»: the reason
-  is long, and in English.
+  is long, and in English but for a fault of the YAML.
 - **The filter** has «Пользовательские», with the same figure, right after «Все»,
   only where there are such kits. «Все» and the categories count them too, and a
   category only they name has its button. Pressed, the figure takes the colour of
@@ -1521,8 +1521,9 @@ chosen by the agent from drawings of each state in both themes. The learner dele
 of their own by the menu a course has ("«Мои курсы», with courses"), and a dialog of the same
 look asks first. A kit of gradus has no menu.
 
-- **On the tile** the button «…» stands in the upper right corner of the picture, 8 px from its
-  edges, the mark «Пользовательский» at the left. It is no part of the link the tile is. The
+- **On the tile** the button «…» stands under the picture, at the right end of the line of the
+  categories, which ends before it, 8 px from the edge of the tile (until 2026-12-23 in the upper right
+  corner of the picture, which it hid). It is no part of the link the tile is. The
   menu opens under it, at its right edge, over the tiles below. **On the page** it stands at
   the right end of the line of the name. Every kit of the learner's own has it: one that waits,
   one gradus cannot read, one whose image did not build.

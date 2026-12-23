@@ -2,9 +2,10 @@
 // 2026-12-14 and amended on 2026-12-16: TanStack Highlight splits the code into tokens, and Code.tsx
 // draws them into elements of React — the library's HTML of a string is never taken. A block is
 // highlighted in the language it names, any language the library has, by the library's own names
-// and aliases: gradus holds no list of languages. The library's core and all its languages are two
-// chunks of the build, loaded together once, when the first block that names a language is drawn;
-// the first screen loads neither.
+// and aliases: gradus holds no list of languages, and defines one the library has not, Lean
+// (lean.ts), until it has. The library's core, all its languages and that one are chunks of the
+// build, loaded together once, when the first block that names a language is drawn; the first screen
+// loads none.
 //
 // A block that names no language is drawn as it is, as is one whose name the library does not know,
 // one named text, and one named console: a transcript of commands with their output, which the library takes for
@@ -51,13 +52,17 @@ export function whenLoaded(then: (highlighter: Highlighter) => void): () => void
 }
 
 /**
- * The highlighter of all the library's languages, loaded once; a load that failed is tried again by
+ * The highlighter of all the library's languages and of Lean, loaded once; a load that failed is tried again by
  * the next call, so that a block drawn later is highlighted when the chunk can be had.
  */
 export function loadHighlighter(): Promise<Highlighter> {
-    loading ??= Promise.all([import('@tanstack/highlight/core'), import('@tanstack/highlight/languages')]).then(
-        ([core, languages]) => {
-            const highlighter = core.createHighlighter({ languages: Object.values(languages) });
+    loading ??= Promise.all([
+        import('@tanstack/highlight/core'),
+        import('@tanstack/highlight/languages'),
+        import('./lean'),
+    ]).then(
+        ([core, languages, { lean }]) => {
+            const highlighter = core.createHighlighter({ languages: [...Object.values(languages), lean] });
             loaded = highlighter;
             for (const then of waiting) {
                 then(highlighter);

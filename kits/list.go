@@ -1,17 +1,13 @@
 package kits
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // List is what the model may run, and for how long at most, and the command of the kit's example:
@@ -64,15 +60,9 @@ const maxLimit = 4 * time.Minute
 // allow, or a second document after the list. A list of commands has a limit and an example; a list
 // of none has neither.
 func ReadList(raw []byte) (List, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
 	var list List
-	if err := decoder.Decode(&list); err != nil {
+	if err := readYAML(raw, &list); err != nil {
 		return List{}, err
-	}
-	// One list, one document: a second after it would be dropped unread.
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return List{}, errors.New("the file holds more than one document")
 	}
 	if len(list.Commands) == 0 {
 		switch {

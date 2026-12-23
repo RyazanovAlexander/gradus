@@ -10,8 +10,6 @@ import (
 	"regexp"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/RyazanovAlexander/gradus/internal/language"
 )
 
@@ -252,15 +250,9 @@ var kitID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 // that checkBuild refuses, a container that checkContainer refuses, or a second document after the
 // kit's fails it.
 func ReadKit(raw []byte) (Kit, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
 	var kit Kit
-	if err := decoder.Decode(&kit); err != nil {
+	if err := readYAML(raw, &kit); err != nil {
 		return Kit{}, err
-	}
-	// One kit, one document: a second after it would be dropped unread.
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return Kit{}, errors.New("the file holds more than one document")
 	}
 	for _, field := range []struct{ name, value string }{
 		{"id", kit.ID}, {"name", kit.Name},

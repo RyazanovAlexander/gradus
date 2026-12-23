@@ -1200,6 +1200,17 @@ languages of highlight.js:
   it, in any case — `rs`, `py`, `typescript`, `golang`, `sh` —, by its own
   `normalizeLanguage`. gradus holds no list of languages, of kits or of
   the library.
+- **One language the library has not, Lean, gradus defines itself** (since
+  2026-12-23, by the agent), `lean` or `lean4`, by the library's own
+  `defineLanguage`, in `web/src/lean.ts`, a chunk of 2 KB gzipped loaded with
+  the library's. It marks what the IDE of the Lean kit marks: comments,
+  one within another too, strings, numbers, attributes, the words of the
+  language and the name a definition gives; and the tactics, by a list of
+  their names, only where a tactic may begin, since `left` or `use` is a name
+  elsewhere — the IDE marks them by Lean's server. It is there until the
+  library has a Lean: a test fails then, and the definition goes. Rejected:
+  **another library** for one language; **the grammar of the extension**
+  of the IDE, of TextMate, which needs an engine of its own.
 - **A block that names no language is drawn plain**, in the courses begun
   too, and so is one the library does not know or names `text`; neither,
   nor `console`, loads the chunks. The guess
@@ -11008,7 +11019,7 @@ the orchestrator of the work.
 
 - **A deletion has one look**, a course's and a kit's, `web/src/DeleteMenu.tsx`: the menu
   «…» of one item, and the browser's own dialog. On a tile the button lies over the corner
-  of the picture, beside the link and not in it: the tile is a link whole, and a button in
+  of the picture — since 2026-12-23 under it, below —, beside the link and not in it: the tile is a link whole, and a button in
   one is neither to the keyboard nor to a reader of the screen. Every kit of the learner's
   own has it, whatever its state, and no kit of the binary.
 - **Nothing is deleted before the learner is told what goes.** The dialog asks as it opens,
@@ -11081,6 +11092,24 @@ on a real model: Claude Code 2.1.354, `claude-opus-5-6`, Docker 29.10.1.
   were of the other. Before that the tutor noted a library as installed that the version
   put back does not have. Rejected: **an entry in the journal at the return**, which is
   the kit's and not one course's: every course on the kit would need it.
+
+**Settled since**, on 2026-12-23, by the agent: the two small things the probe left.
+
+- **The button of the menu on a tile stands under the picture**, at the right end of the
+  line of the categories, which ends before it: a picture may be as wide as the tile, and the
+  button hid its corner. Rejected: **a smaller picture**, which makes a wide one half its
+  size for a button; **a line over the picture**, which makes the tile taller than those of gradus's kits.
+- **A fault of the YAML of `kit.yaml` or of `teacher.yaml` is said in the words of a kit's
+  file**, with its line and no name of a type of Go: a value of another kind than the field's, a
+  field there is not, one given twice, an indent, a quote or a bracket. The reader's words
+  become gradus's in one place, `kits/yaml.go`; the tutor is told them in English, and the
+  page of the kit says them in the language of the interface. Its line is found anew where the
+  reader names another. Words of the reader gradus does not know are given as they are. The
+  other faults of a kit, of gradus's own checks, some thirty-five, stay in English and have no
+  line: each names in a kit's own words the field and what is wrong with it, which was what the
+  reader's did not, and is as the errors of a build beside it are. Rejected for now: **those in both
+  languages too**, a second text for each check, to be kept in step with the first, for a file the
+  tutor mostly writes, and is told of in English.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).

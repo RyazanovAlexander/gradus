@@ -503,10 +503,30 @@ describe('Kits in the browser', () => {
                     expect(link.parentElement).toBe(menus()[n]?.closest('li'));
                 }
                 expect(links[1]?.parentElement?.querySelector('button')).toBeNull();
-                // In the corner of the picture, a press on it is not one on the tile.
-                const art = links[0]?.querySelector('.kits-tile-art')?.getBoundingClientRect() as DOMRect;
-                const box = menus()[0]?.getBoundingClientRect() as DOMRect;
-                expect([box.top - art.top, art.right - box.right]).toEqual([8, 8]);
+            });
+
+            it('stands under the picture, which may be as wide as the tile, and over no word of it', async () => {
+                const long = 'Функциональное программирование и типы';
+                const wide = { ...ready, categories: [languages, { id: 'functional', name: long }] };
+                renderKits(async () => ({ kits: [wide, waits, { ...unread, name: 'x' }] }), serverOf());
+                const links = await tiles();
+                for (const [n, link] of links.entries()) {
+                    const art = link.querySelector('.kits-tile-art')?.getBoundingClientRect() as DOMRect;
+                    const box = menus()[n]?.getBoundingClientRect() as DOMRect;
+                    expect([box.top - art.bottom, art.right - box.right]).toEqual([5, 8]);
+                    // Each line of the words begins under the button, or ends before it.
+                    const texts = document.createTreeWalker(
+                        link.querySelector('.kits-tile-text') as HTMLElement,
+                        NodeFilter.SHOW_TEXT,
+                    );
+                    const words = document.createRange();
+                    while (texts.nextNode()) {
+                        words.selectNodeContents(texts.currentNode);
+                        for (const line of words.getClientRects()) {
+                            expect(line.top >= box.bottom || line.right <= box.left).toBe(true);
+                        }
+                    }
+                }
             });
 
             it('follows its tile by the keyboard, and Enter opens the tile or the menu, not both', async () => {

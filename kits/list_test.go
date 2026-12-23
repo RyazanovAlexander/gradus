@@ -88,7 +88,7 @@ func TestReadList(t *testing.T) {
 	}
 	const example = "example: [go]\n"
 	for name, test := range map[string]struct{ raw, why string }{
-		"unknown field":         {good + "shell: true\n", "field shell not found"},
+		"unknown field":         {good + "shell: true\n", "there is no field shell here"},
 		"no limit":              {"commands:\n  - run: [go]\n" + example, "the limit is 0s"},
 		"long limit":            {"limit: 1h\ncommands:\n  - run: [go]\n" + example, "the limit is 1h0m0s"},
 		"a limit of no command": {"limit: 1m\n", "there is no command, and a limit"},
@@ -97,12 +97,12 @@ func TestReadList(t *testing.T) {
 		"no example":            {"limit: 1m\ncommands:\n  - run: [go]\n", "there is no example"},
 		"an example refused":    {"limit: 1m\ncommands:\n  - run: [go]\nexample: [go, -v]\n", `the example: go takes no flag "-v"`},
 		"an example off it":     {"limit: 1m\ncommands:\n  - run: [go, vet]\nexample: [go, test]\n", "the example: [\"go\" \"test\"] is not on the teacher's list"},
-		"reads is no boolean":   {"limit: 1m\ncommands:\n  - run: [go]\n    reads: often\n" + example, "cannot unmarshal"},
+		"reads is no boolean":   {"limit: 1m\ncommands:\n  - run: [go]\n    reads: often\n" + example, "true or false is expected here"},
 		"empty run":             {"limit: 1m\ncommands:\n  - run: []\n" + example, "names no program"},
 		"program by a path":     {"limit: 1m\ncommands:\n  - run: [/bin/sh]\n" + example, "names no program"},
 		"not a flag":            {"limit: 1m\ncommands:\n  - run: [go]\n    flags: [race]\n" + example, `"race" of ["go"] is no flag`},
 		"a flag and value":      {"limit: 1m\ncommands:\n  - run: [go]\n    flags: [-count=2]\n" + example, "is no flag"},
-		"not yaml":              {"limit: [\n", "yaml"},
+		"not yaml":              {"limit: [\n", "a value was expected here"},
 		"two documents":         {good + "---\nlimit: 2m\n", "more than one document"},
 		"rubbish after it":      {good + "---\n[\n", "more than one document"},
 	} {
