@@ -170,11 +170,15 @@ export async function putOwnKit(url, courses) {
 /**
  * Puts another version of the kit the learner confirmed in its place, that of putOwnKit, and the learner confirms
  * it: the one before it lies where gradus keeps a version replaced, until the image of the new one is built.
+ * gradus removes that folder whenever it lets go of the kits and the folder is empty, so it comes there by one
+ * rename, with the version in it.
  */
 export async function putNewVersion(url, courses) {
     const folder = path.join(courses, 'kits', OWN_KIT);
-    await fs.cp(folder, path.join(courses, 'kits', '.previous', OWN_KIT), { recursive: true });
+    const previous = await fs.mkdtemp(path.join(courses, 'kits', '.new-previous-'));
+    await fs.cp(folder, path.join(previous, OWN_KIT), { recursive: true });
     await put(folder, files);
+    await fs.rename(previous, path.join(courses, 'kits', '.previous'));
     return confirm(url, OWN_KIT);
 }
 

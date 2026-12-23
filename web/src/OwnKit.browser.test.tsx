@@ -330,7 +330,12 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         expect(parts.scrollWidth).toBeLessThanOrEqual(parts.clientWidth);
     });
 
-    it('opens the largest file at once, of one line, of many and of what is not seen', async () => {
+    // The limit holds the work linear in the file: the last of the three takes 1 to 2 s, up to 4.3 s on a
+    // loaded machine, and 19 s once its pieces are copied for each piece found.
+    it('opens the largest file at once, of one line, of many and of what is not seen', {
+        timeout: 60_000,
+    }, async () => {
+        const limit = 10_000;
         const large = {
             line: 'x'.repeat(256 << 10),
             lines: 'x = 1\n'.repeat(43_000),
@@ -358,9 +363,9 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         for (const [i, summary] of [...document.querySelectorAll('summary')].entries()) {
             const began = performance.now();
             summary.click();
-            await vi.waitFor(() => expect(document.querySelectorAll('.kit-file-text')).toHaveLength(i + 1));
+            await vi.waitFor(() => expect(document.querySelectorAll('.kit-file-text')).toHaveLength(i + 1), limit);
             await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-            expect(performance.now() - began).toBeLessThan(3000);
+            expect(performance.now() - began).toBeLessThan(limit);
         }
     });
 
