@@ -128,7 +128,8 @@ describe('The dialog that deletes a course', () => {
         ]) {
             await close(await openDialog());
             expect(screen.queryByRole('dialog')).toBeNull();
-            expect(document.activeElement).toBe(menuButton());
+            // Escape closes the dialog in the browser, which tells the page of it a moment later.
+            await vi.waitFor(() => expect(document.activeElement).toBe(menuButton()));
         }
         expect(remove).not.toHaveBeenCalled();
         expect(deleted).not.toHaveBeenCalled();
