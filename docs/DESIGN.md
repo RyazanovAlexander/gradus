@@ -837,10 +837,10 @@ off; a done task moves to an archive under `docs/plan/`.
   reject them. The container of a course (entry 35) holds code-server and
   the subject's toolchain alone, from an image built on the learner's
   machine.
-- Docker Desktop on macOS, Podman and Windows with Docker: not checked, and
-  Windows not decided (entry 35). Ubuntu's Docker of a snap: not checked,
-  and known not to reach the default folder of courses, which is hidden
-  (entry 30), without `-courses`.
+- Docker Desktop on macOS and Windows with Docker: not checked, Windows not
+  decided, and both accepted as a risk (entry 35). Podman: not checked.
+  Ubuntu's Docker of a snap: not checked, and known not to reach the default
+  folder of courses, which is hidden (entry 30), without `-courses`.
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 

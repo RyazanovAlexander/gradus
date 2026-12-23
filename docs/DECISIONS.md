@@ -1156,7 +1156,15 @@ Chromium confirmed it. Nothing of the learner's is within the page's reach
 — no file, no API of gradus, no storage, no cookie —, so what such a page
 could send is its own; it is a page the learner's own model wrote, not
 another site's. Closed by `webrtc 'block'` once Chromium knows it: a
-frame the page makes takes its policy. run/DEBT.md keeps it.
+frame the page makes takes its policy.
+
+**Accepted by the owner, on 2026-12-23**: the risk just named stays open
+until then. The directive is in the page's policy already and begins to hold
+by itself, with no change of gradus, in the first Chromium that knows it;
+gradus's script stays till that day. What brings the question back: a
+Chromium that knows `webrtc 'block'`. The probe of the page's sandbox is
+then run again, and the script goes if a frame of the page's own finds no
+WebRTC and the directive does all the script did.
 
 **Amended by entry 41** (2026-12-16): the chat highlights a block of code
 by the language the block names, any language TanStack Highlight has,
@@ -1766,7 +1774,8 @@ quoted, the candidates and the probe this entry rests on.
   a course from its request to the goal confirmed, five calls, and two
   calls more reached `api.anthropic.com:443` alone, and the connections of
   Claude Code and of `gradus mcp`, taken every second, went nowhere but
-  through the proxy. Codex is not checked: the debt of the plan holds it.
+  through the proxy. Codex is not checked, and that is accepted (below, on
+  2026-12-23).
 - **gradus never handles the learner's credentials** for Claude or another
   engine: it offers no sign-in to claude.ai, and does not read, store or pass
   on the files of `~/.claude` or of Codex's `~/.codex`, the keychain,
@@ -2146,14 +2155,12 @@ gradus's tools, less tightly than Claude Code, and is built.
   alone, as the client's, and the text in pieces — it is marked
   experimental, has no `--ignore-user-config`, and reads the learner's
   `config.toml` and starts its MCP servers.
-- **Not checked on a real model**: the owner has no ChatGPT plan. What a
-  plan's backend answers to gradus's catalog, how a sign-in that expired and
-  the limits of a plan are told, and the hosts Codex reaches are in the
-  debt of the plan.
+- **Not checked on a real model**: the owner has no ChatGPT plan. What has
+  not been seen is listed below, accepted on 2026-12-23.
 
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
-their products?": the debt of the plan holds it.
+their products?": below, accepted on 2026-12-23.
 
 **Amended by entry 32**, on 2026-12-08. `gradus mcp` is started with the
 folder of the course the call works in, written into the call's `mcp.json`
@@ -2241,6 +2248,40 @@ own API is sent marks of the cache.
 reaches the hosts that kit names, or others: gradus does not check them, and
 the card the learner confirms it by says so. The limits of a call stay for a
 call that writes a kit.
+
+**Accepted by the owner, on 2026-12-23**, as risks: the owner has access to
+Anthropic alone, no ChatGPT plan and no key of OpenAI or OpenRouter. Each
+comes back by the event named with it.
+
+- **The vendors' terms, once gradus is given to others.** gradus starts the
+  learner's own Claude Code or Codex under the learner's own subscription,
+  which the terms cover, as PROVIDERS.md reads them ("Anthropic's terms for
+  Claude Code with the learner's subscription"), for a learner who runs
+  gradus for themself, as the owner does. Given to other learners with an
+  engine inside it, gradus is the case of Anthropic's Commercial Terms and
+  of OpenAI's terms for Codex, and might breach them. What brings it back:
+  gradus is about to be given to anyone but the owner. The terms of that day
+  are read first, not those quoted there, and what an engine may do in
+  gradus is decided then.
+- **Codex on a ChatGPT plan.** Its adapter is checked on Codex 0.174.0
+  against a fake Responses API alone. Not seen: what the plan's backend
+  answers to the catalog of the model gradus writes, which has its required
+  fields alone and no level of reasoning; how Codex tells a sign-in that
+  expired and the limits of the plan; which hosts it reaches with gradus's
+  switches; that it holds to the `tool_timeout_sec` gradus sets for its
+  server (entry 31); and that OpenAI's cache reads, from one call to the
+  next, the turns before the current lesson in Codex's file of the system
+  prompt (entry 33). So a learner with a plan may find `-provider codex`
+  failing, or a failure told as `failed` and not by what to do, and a host
+  besides OpenAI's may be reached unseen. What brings it back: the owner, or
+  a learner who tries gradus, has a ChatGPT plan. A course is then run on
+  `-provider codex` through the proxy of `tools/hostlog/`, as it was for
+  Claude Code.
+- **The OpenAI-compatible adapter on OpenAI and on OpenRouter.** Its format
+  and its tools are checked against fakes: a model there may refuse or
+  ignore what a fake takes. What brings it back: a key of either. A course is
+  then run from its request to the goal confirmed. A local model needs no
+  key and is not part of this.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
@@ -4960,8 +5001,13 @@ each `docker exec` — and whose writes give the names of the DNS queries.
   paid subscription for larger companies. The bridge by `docker exec` and
   the owner of the bind mount's files were checked on Linux alone: whether
   Docker Desktop maps the learner's uid onto the files of `workspace/` as
-  Linux does is not known. Podman is not checked; Windows with Docker is not
-  decided. A row of `run/DEBT.md` holds them.
+  Linux does is not known, nor how its file sharing bears the build cache on
+  a named volume. Windows with Docker is not decided. Both are **accepted by
+  the owner, on 2026-12-23**: the owner has no Mac, and there a lesson may
+  not open, or the files of `workspace/` may not be the learner's. What
+  brings it back: gradus is about to be run on macOS, or a learner asks for
+  Windows; the probe of the container above is then repeated there. Podman
+  is not checked: a row of `run/DEBT.md` holds it.
 - The image is large: 2.03 GB on disk and 513 MB compressed for amd64, and
   about 80 MB more compressed with `gcc`; 375 MB of it is the Copilot the
   Dockerfile hides, which stays in the base's layer. A container holds about
@@ -5460,8 +5506,13 @@ the owner saw: https://claude.ai/artifact/LdKizCSR4hdi6gGapLoPu6.
   `status` and `extensionManagement` (VS Code's `extHostCLIServer.ts`), no
   command such as `revealInExplorer`, and an open of a folder makes it the
   window's workspace, the IDE loaded again — the probe of 2026-12-14 saw it
-  so. The Explorer reveals a file's folder when the file is shown. A row of
-  `run/DEBT.md` holds the way to a folder.
+  so. The Explorer reveals a file's folder when the file is shown.
+  **Accepted by the owner, on 2026-12-23**: a folder named in the tutor's
+  text stays plain code, and gradus puts no extension of its own into the
+  image for it, as rejected below. What brings it back: another reason to
+  have an extension of gradus in the image, or an environment that shows a
+  folder by itself; `Shows` of `internal/container` then takes folders, and
+  the page does not change.
 
 Rejected: **the code a link only under the pointer**, unseen until the
 pointer finds it; **amber code at rest**, the accent spent on every name of

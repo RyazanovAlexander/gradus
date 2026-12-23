@@ -152,6 +152,10 @@ the decision rests with the owner.
   by the key without knowing it.
 - Offering gradus to other learners with Claude Code inside it is the
   Commercial Terms' case, "Can customers offer…", and is out of this survey.
+  The owner accepted that as a risk on 2026-12-23: the terms quoted here are
+  those of 2026-12-07, and before gradus is given to anyone else, those of
+  that day are read, Anthropic's and OpenAI's ([DECISIONS.md](DECISIONS.md),
+  entry 27).
 
 The other subscriptions, briefly:
 
