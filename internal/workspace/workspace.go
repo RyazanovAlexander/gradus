@@ -74,12 +74,14 @@ type Env struct {
 }
 
 // Run is a run of a command in the course's container: its id, the folder it ran in, relative to
-// the workspace, and how it ended.
+// the workspace, how it ended, and whether its command only reads, as the list of the kit says, so that
+// a verdict does not rest on it.
 type Run struct {
 	ID       string
 	Dir      string
 	Code     int
 	TimedOut bool
+	Reads    bool
 }
 
 // State is what the tools of one call share: where they work, what the tutor has seen of the files and
@@ -339,7 +341,7 @@ func (s *State) run(ctx context.Context, in RunInput) (string, error) {
 		return "", err
 	}
 	s.mu.Lock()
-	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut}
+	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut, Reads: s.env.Commands.Reads(in.Command)}
 	s.mu.Unlock()
 	return said(id, in.Command, s.env.Commands.Limit.String(), res), nil
 }

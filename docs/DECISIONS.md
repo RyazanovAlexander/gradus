@@ -134,7 +134,9 @@ the one mistake the learner cannot detect.
 in the results of `run`. The mark is gradus's: `executed` when the verdict
 names runs of the same call that ran in the sandbox in the lesson's folder,
 `judged` when it names none. Only a verdict «верно» reached by running makes
-a node «подтверждено делом».
+a node «подтверждено делом». Since 2026-12-23 a run of a command that only
+reads, as the kit's list says of it, is no running in this sense (entry 32,
+"a command that only reads").
 
 **Amended by entry 38** (2026-12-14): the prompt line is a fact with its
 reason, not a rule: a reading of code misses what shows only while it runs,
@@ -3297,7 +3299,9 @@ differ"). It amends entry 27 for what the tools of a call share.
   the model's text. It is about the open lesson, and with none open it is
   refused. «Верно» closes the lesson; «неверно» leaves it open.
   - The mark is gradus's: a verdict with runs is `executed`, one with none
-    `judged`. Each id must be that of a `run` of the same call of the model
+    `judged` (since 2026-12-23 one whose runs are all of commands that only
+    read is `judged` too: below, "a command that only reads"). Each id must
+    be that of a `run` of the same call of the model
     that ran in the sandbox, in the open lesson's folder, whatever code it
     exited with; otherwise the verdict is refused, and the model may give it
     again. An id is in a run's result alone, so a verdict that names it
@@ -3962,6 +3966,42 @@ alone, for now" is the Go kit's fact, said by its `prompt.md`; a task of
 another kit uses what its container holds, as its prompt says. The
 commands are the course's kit's, and a course of a kit with no command has
 no `run`, its verdicts judged.
+
+**Amended on 2026-12-23: a command that only reads.** Decided by the
+orchestrator of the epic, at the owner's request. A run of
+`excalidraw-outline`, which prints a drawing as text, made a judgment of a
+design read as «проверено запуском» on its card and «подтверждено делом» on
+its node: any run made a verdict `executed`.
+
+- **The kit's list says it**: a command of `teacher.yaml` may have
+  `reads: true`, optional, beside `paths`. It is a fact of the command that
+  the kit alone knows, and gradus checks it of no kit: said of a command that
+  checks, it makes a verdict less than it is, never more. A list that does not
+  say it is read as before, so a kit of the learner's own confirmed earlier
+  stays confirmed. Of the binary's kits `excalidraw-outline` of System Design
+  says it, and `rattle-doc` of Rattle, which prints the documents of the
+  image. A command that shows what the solution made — `objdump`, `tshark`,
+  `perf report` — does not, nor one that both reads and checks, as psql.
+- **A verdict is `executed` when one of the runs it names is of a command
+  that checks**, whatever it names beside it, as a node is when one of its
+  tasks was (entry 40). One that names only runs that read is `judged`, and
+  is kept: its card says it was judged by eye, with those runs under it.
+- **The mark is read from the verdict's result**, which has said it since the
+  first gradus that had the tool, by the projection of the lessons and by the
+  chat alike; a result that says none is read by whether the verdict names
+  runs, as before. So a verdict stays as it was given, whatever the kit's list
+  says later, and one given before the word, on the outline alone, stays
+  `executed`: the journal is not rewritten.
+- The tutor is told it as facts: in the description of `run`, of each such
+  command, in that of `give_verdict` and in `route.md`. The page of a kit and
+  the card that confirms one say it in the synopsis, as a comment of the
+  terminal after the command.
+
+Rejected: `checks: false` — a word whose absence would mean true; **refusing
+a verdict that names only runs that read** — what the tutor rests on is true,
+and it is worth showing; **a new field in the journal** — the result holds the
+mark already; **the mark by the kit's list when the journal is read** — a
+change of the list would change verdicts given.
 
 ## 33. The context of a long course and the date of a node — Accepted; amended by entry 43
 
@@ -6859,7 +6899,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
   `example`: a command, a list of arguments, which the kit's own list
   allows, and which passes, exiting 0, when it runs in the folder of
   `example/` in a container of the kit. **A kit may have no command**: an
-  empty list, and then no `example`. A course of such a kit is given no
+  empty list, and then no `example`. Since 2026-12-23 a command may say
+  `reads: true`: it only reads and checks nothing (entry 32, "a command that
+  only reads"). A course of such a kit, of no command, is given no
   `run`: the model reads the learner's files with `read_file`, and its
   verdicts are judged, never executed (entry 32). Its example is checked by
   the image built and the container started.
@@ -7185,7 +7227,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     the run. Rejected: **no command**, the tutor reading the JSON alone —
     the design of an interview would not fit `read_file`; **the bound of
     `read_file` raised** — a change of code for one kit, and the JSON as
-    long.
+    long. Since 2026-12-23 the list says of the command that it only reads,
+    and a verdict that names its runs alone is `judged` (entry 32, "a
+    command that only reads").
   - **The name is the subject's**, «System Design», not the tool's, and
     the picture a sketch of blocks and an arrow over the name.
 
@@ -7239,9 +7283,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     queries in the cluster, for the tmpfs and Docker's 64 MB of
     `/dev/shm`. A run of psql runs SQL and checks it; one that
     only describes the database, `\d`, is a run of psql all the same, and
-    a verdict that names it is marked `executed`, as the prompt says (the
-    row of the debt on reading commands, D29 of the plan, stays as it
-    was: no command of the kit only reads).
+    a verdict that names it is marked `executed`, as the prompt says: psql
+    reads and checks by one command, which the list does not tell apart,
+    so it is not one that only reads (entry 32).
   - **The name is the subject's**, «SQL», PostgreSQL 19.0 in its
     description, and the picture a cylinder of a database beside the
     name, in PostgreSQL's blue, with no elephant, PostgreSQL's mark.

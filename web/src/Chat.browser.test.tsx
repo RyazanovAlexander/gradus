@@ -1153,6 +1153,44 @@ describe('Chat and the lessons', () => {
         expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
     });
 
+    it('draws a verdict on a run that only reads as judged by eye, with the run under it', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        const command = ['excalidraw-outline', 'design.excalidraw'];
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'run', input: { command, dir: 'lessons/01' } }, 'model'),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: `Run run-0a: ${command.join(' ')} exited with code 0, with no output.`,
+                failed: false,
+            }),
+            entry(
+                15,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+                'model',
+            ),
+            entry(16, 'call.result', {
+                call: 12,
+                tool: 15,
+                text: 'The verdict is kept on the lesson in the folder "lessons/01": the solution is right, judged. The lesson is closed.',
+                failed: false,
+            }),
+            entry(17, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        expect(within(verdict).getByText('Вердикт · на глаз')).not.toBeNull();
+        expect(within(verdict).getByRole('list', { name: 'Запуски' }).textContent).toBe(
+            `${command.join(' ')}код выхода 0`,
+        );
+    });
+
     it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
         const s = stream();
         renderChat({ watch: s.watch, readRoute: async () => openOn(8) });

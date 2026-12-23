@@ -79,10 +79,11 @@ course's container, in gradus or, from `gradus mcp`, through gradus's own
 the package `kits` embeds, but its example, and reads strictly, gradus
 knowing a kit only by that contract: `kit.yaml` describes it for «Наборы»,
 in both languages, `kit.svg` is the picture of its tile, `prompt.md` the
-subject's part of the prompt, `teacher.yaml` lists what the model may run
-and the command of the example, `image/` holds the image of its container,
-wholly the kit's, its `Dockerfile` among it, and the description of its
-environment, and `example/` a lesson the command of the example passes,
+subject's part of the prompt, `teacher.yaml` lists what the model may run,
+which of it only reads, so that a verdict on it is judged, and the command
+of the example, `image/` holds the image of its container, wholly the
+kit's, its `Dockerfile` among it, and the description of its environment,
+and `example/` a lesson the command of the example passes,
 which the tests read from the repository's folder; sixteen kits are built
 today, `kits/c/`, `kits/compilers/`, `kits/cpp/`, `kits/cpu/`, `kits/go/`,
 `kits/lean/`, `kits/linux/`, `kits/llm/`, `kits/math/`, `kits/networks/`,

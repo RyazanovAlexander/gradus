@@ -13,7 +13,7 @@
 // solution in. A lesson opened with steps gives them as its tasks, one at a time (entry 40): the
 // check, the verdict and the skip are on its current task, and it is closed on its last one.
 // The last verdict a node took from its lessons is what is known of the learner on it, marked by
-// gradus executed or judged by the runs it names.
+// gradus executed when a run it names checked the solution, else judged.
 //
 // gradus checks what keeps the learner's work whole — the node is in the route, the folder lies
 // inside the workspace, is new, and neither holds nor lies inside an earlier lesson's folder —, not
@@ -336,7 +336,7 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 		if err != nil {
 			return
 		}
-		g := given{Given: Given{Verdict: markOf(in)}, steps: in.Steps}
+		g := given{Given: Given{Verdict: route.Verdict{Passed: in.Passed, Mark: keptMark(in, text)}}, steps: in.Steps}
 		g.At = at
 		g.Task, _, _ = VerdictTask(text)
 		dir, named := VerdictFolder(text)

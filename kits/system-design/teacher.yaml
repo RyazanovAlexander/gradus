@@ -3,13 +3,15 @@
 # folder it runs in. Anything else is refused. A design is not run: the one command reads a drawing
 # of the lesson, *.excalidraw, and prints it as text — its shapes with their labels, the arrows
 # between them, its frames and free texts —, shorter than the drawing's JSON and with no bound of
-# the size of a file that read_file has; it checks nothing, and judging the design is the tutor's.
+# the size of a file that read_file has; it only reads and checks nothing, so a verdict rests on no run
+# of it, and judging the design is the tutor's.
 # It runs in the course's container, with its limit of time enforced inside it; the list bounds which
 # program runs, the container what that program reaches.
 limit: 30s
 commands:
   - run: [excalidraw-outline]
     paths: true
+    reads: true
 # The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
 # lesson, in a container of the kit.
 example: [excalidraw-outline, design.excalidraw]

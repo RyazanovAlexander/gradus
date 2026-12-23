@@ -753,22 +753,21 @@ export function PageCard({ title, open }: { title: string; open: PageOpen }) {
 
 /**
  * The card of a verdict gradus kept (DECISIONS.md, entry 32), which the mockup does not draw, by
- * the owner's decision of 2026-12-08: a mark that the verdict was checked by a run, for one that
- * rests on runs, or by eye, for one judged by reading, after the task it is on of how many, for a
+ * the owner's decision of 2026-12-08: a mark that the verdict was checked by a run, or by eye, for one
+ * judged by reading, by a run of a command that only reads among it, after the task it is on of how many, for a
  * verdict on a task (entry 40); right or wrong, large — amber and red, the
- * colours the mockup gives what was proven and what failed —; and under it the runs it rests on,
+ * colours the mockup gives what was proven and what failed —; and under it the runs it names,
  * each its command and how it ended.
  */
 export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }) {
     const t = useText();
-    const executed = verdict.runs.length > 0;
     return (
         <section className="chat-card chat-verdict" aria-label={t.widgets.verdict}>
             <div className="chat-lesson-mark">
                 {[
                     t.widgets.verdict,
                     ...(verdict.task > 0 ? [t.widgets.onTask(verdict.task, verdict.of)] : []),
-                    executed ? t.widgets.byRun : t.widgets.byEye,
+                    verdict.executed ? t.widgets.byRun : t.widgets.byEye,
                 ].join(' · ')}
             </div>
             <div

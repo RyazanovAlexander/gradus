@@ -37,6 +37,7 @@ const card: OwnKitCard = {
     commands: [
         { run: ['cabal', 'test'], flags: ['--offline', '--test-options='], paths: false },
         { run: ['runghc'], flags: [], paths: true },
+        { run: ['ghc-doc'], flags: [], paths: false, reads: true },
     ],
     limitSeconds: 120,
     hosts: [{ what: words('Библиотеки', 'Libraries'), hosts: ['hackage.haskell.org', 'example.org'] }],
@@ -152,7 +153,7 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         );
         const commands = within(shown).getByRole('region', { name: 'Что сможет запускать тьютор' });
         expect(commands.textContent).toContain('$ cabal test [--offline] [--test-options=…]');
-        expect(commands.textContent).toContain('$ runghc [пути…]');
+        expect(commands.textContent).toContain('$ runghc [пути…]$ ghc-doc # только читает#');
         expect(commands.textContent).toContain('не больше 2 минут');
         const build = within(shown).getByRole('region', { name: 'Что скачает сборка' });
         expect(build.textContent).toContain('Библиотекиhackage.haskell.org, example.orgВремя 6 минут');

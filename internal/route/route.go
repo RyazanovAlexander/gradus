@@ -559,7 +559,7 @@ func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	b.WriteString("The route of the course, as it stands: one node on each line, as JSON — its key, its title, " +
 		"the nodes it builds on (after), whether it is a large topic (area), the node it was added from (from), " +
 		"whether the learner's words cover it (said), the last verdict on a lesson of it (verdict: whether the " +
-		"solution was right, passed, its mark, executed when it rests on runs, judged when on none, and when it was " +
+		"solution was right, passed, its mark, executed when it rests on a run that checks, judged when on none, and when it was " +
 		"given, at), and whether it is the node of the open lesson (current). " +
 		"The finish is the confirmed goal, which every node no other builds on leads to.\n")
 	// One node a line, <, > and & as they are: the model reads the titles, not a page.

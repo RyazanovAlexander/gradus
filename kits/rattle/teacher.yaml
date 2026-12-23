@@ -9,7 +9,8 @@
 # crate's tests; the image's bazel reads the image's bazelrc alone, none of the lesson's folder,
 # which gives every command Rattle's settings, no network and the caches of the volume, and no flag
 # here changes them. `rattle-doc` prints Rattle's and AnTT's own documents, of the image, by their
-# names and the words of a heading, and searches its libraries by a word. Each command runs in the
+# names and the words of a heading, and searches its libraries by a word: it only reads, and a verdict
+# rests on no run of it. Each command runs in the
 # course's container, with its limit of time enforced inside it; the list bounds which program
 # runs, the container what that program reaches, and what Bazel runs in turn: the compiler, AnTT,
 # and the crate's programs and tests, as `go test` runs a package's tests.
@@ -25,6 +26,7 @@ commands:
     paths: true
   - run: [rattle-doc]
     paths: true
+    reads: true
 # The kit's example (DECISIONS.md, entry 41): the command that passes in the folder of example/, a
 # lesson, in a container of the kit.
 example: [bazel, test, ...]

@@ -102,9 +102,17 @@ func TestTheContractsSamplesAreRead(t *testing.T) {
 	if kit.ID != "haskell" || kit.Container.CodeServer == nil || len(kit.Container.Tmpfs) != 2 || len(kit.Steps) != 1 || kit.Build.Disk.En == "" || len(kit.Hosts) != 1 {
 		t.Errorf("the sample is %+v", kit)
 	}
-	list, err := kits.ReadList(from("limit: 1m", "A kit that runs nothing"))
-	if err != nil || len(list.Commands) != 1 || !list.Commands[0].Paths {
+	sample := from("limit: 1m", "A kit that runs nothing")
+	list, err := kits.ReadList(sample)
+	if err != nil || len(list.Commands) != 1 || !list.Commands[0].Paths || list.Commands[0].Reads {
 		t.Errorf("the sample of the commands: %+v, %v", list, err)
+	}
+	// The word of a command that only reads, which the sample's does not, is read as the contract writes it.
+	const reads = "reads: true"
+	holds(t, contract, reads+", optional, says that a command only")
+	list, err = kits.ReadList([]byte(strings.Replace(string(sample), "paths: true", "paths: true\n    "+reads, 1)))
+	if err != nil || !list.Commands[0].Reads {
+		t.Errorf("the sample with %s: %+v, %v", reads, list, err)
 	}
 }
 

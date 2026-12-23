@@ -37,6 +37,22 @@ func TestTheKitsOfTheBinaryAreRead(t *testing.T) {
 	}
 }
 
+// The commands of the kits that only read, checking nothing of a solution, are these: a run of one makes
+// no verdict checked by running (DECISIONS.md, entry 32).
+func TestTheCommandsOfTheKitsThatOnlyRead(t *testing.T) {
+	var reading []string
+	for _, kit := range kits.Builtin {
+		for _, command := range kit.Commands.Commands {
+			if command.Reads {
+				reading = append(reading, kit.ID+": "+strings.Join(command.Run, " "))
+			}
+		}
+	}
+	if want := []string{"rattle: rattle-doc", "system-design: excalidraw-outline"}; !slices.Equal(reading, want) {
+		t.Errorf("the commands that only read are %q, want %q", reading, want)
+	}
+}
+
 // The kits of the repository's folder are those of the binary, each with its example, which the
 // binary does not embed: a file of a kit's folder the contract does not name, which the binary does
 // not embed either, or a kit with no example, fails here.

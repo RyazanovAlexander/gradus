@@ -41,7 +41,9 @@ container:             # each part optional
 teacher.yaml — what you may run in a lesson. A command is a list of arguments, with no shell: one
 that starts with run, then flags of the list, then, with paths: true, paths inside the lesson's
 folder. A flag that takes a value ends in "=" and is given as --flag=value. run names a program by
-its name in PATH, one of the kit's own among them. limit is 4m at most.
+its name in PATH, one of the kit's own among them. reads: true, optional, says that a command only
+reads and checks nothing — prints a file or a document —: a verdict that names no other run is marked
+judged, not executed. limit is 4m at most.
 
 limit: 1m
 commands:

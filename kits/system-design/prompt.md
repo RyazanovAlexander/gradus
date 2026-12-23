@@ -21,9 +21,8 @@ KB at most, a long one in pages.
 frames with what is in them, the shapes with their labels, each arrow as `A1 S2 "Service" → S5
 "DB": "write"`, the lines, the free texts and the groups, the shapes named S1, S2… in the order their
 centres stand on the canvas, top to bottom and left to right. It reads a file of any size; its run is a
-reading of the drawing, as `read_file` is, and checks nothing of the design, so a verdict on a design
-rests on no run: gradus marks it `judged`, and a verdict that names the outline's run `executed`,
-which the learner reads as checked by running.
+reading of the drawing, as `read_file` is, and checks nothing of the design, so gradus marks a verdict
+on a design `judged`, one that names the outline's run too.
 A text of Mermaid pasted into Excalidraw's dialog of Mermaid becomes a drawing.
 A request crossing a system — a read through a cache, a write through a queue to its consumers, a
 leader and its replicas taking turns — is a mechanism better seen in motion, on a page of the

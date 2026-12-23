@@ -540,7 +540,8 @@ The agent loop is the only place where the model runs.
   - `prompt.md` — the subject's part of the prompt, added after `route.md`
     once the goal is confirmed;
   - `teacher.yaml` — what the model may run, with its limit of time
-    (entries 14 and 35), and the command of the example; it may hold no
+    (entries 14 and 35), which of the commands only read, checking nothing
+    (entry 32), and the command of the example; it may hold no
     command, and then no limit and no example, and a course of the kit has
     no `run`;
   - `image/` — the image of the kit's container, wholly the kit's: its
@@ -713,8 +714,9 @@ The agent loop is the only place where the model runs.
   (entry 40).
 - **Each verdict records how it was reached**: `executed` (tests or commands
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
-  verdict that names runs of the same call, which ran within the boundary of
-  execution — the course's container (entry 35) —, is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
+  verdict that names a run of the same call, which ran within the boundary of
+  execution — the course's container (entry 35) —, of a command that checks,
+  not one the kit says only reads (entry 32), is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
   later. The result of a verdict names the folder of its lesson, which is
   that lesson's alone: the verdict is read on that lesson whatever the order
   in which the provider gave the results of one call (entry 32).
@@ -754,7 +756,8 @@ The LLM decides how to verify. Three things make that work:
 3. The `executed` / `judged` mark on each verdict, set by gradus: the verdict,
    `give_verdict {passed, runs}`, names the ids of the runs it rests on, and
    is `executed` when they are runs of the same call that ran within the
-   boundary of execution in the lesson's folder (entries 6 and 32). Only a
+   boundary of execution in the lesson's folder, one of them at least of a
+   command that checks and does not only read (entries 6 and 32). Only a
    verdict «верно» reached by running makes a node «подтверждено делом».
 
 Where `run` refuses — no container to run in: Docker missing, the image not

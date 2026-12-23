@@ -1010,6 +1010,20 @@ describe('KitPage in the browser', () => {
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(400);
     });
 
+    it('says in the synopsis which command only reads', async () => {
+        const commands = [
+            { run: ['excalidraw-outline'], flags: [], paths: true, reads: true },
+            { run: ['check'], flags: [], paths: false },
+        ];
+        renderKit({ readKit: async () => ({ ...kit, commands }) });
+        const run = await screen.findByRole('region', { name: 'Что запускает тьютор' });
+        expect([...run.querySelectorAll('.kit-terminal-args')].map((args) => args.textContent)).toEqual([
+            '[пути…] # только читает',
+            '',
+        ]);
+        expect(getComputedStyle(within(run).getByText('# только читает')).color).toBe(secondaryColour);
+    });
+
     it('has no card of what the tutor may run for a kit of no command', async () => {
         renderKit({ readKit: async () => ({ ...kit, commands: [], limitSeconds: 0 }) });
         await screen.findByRole('heading', { level: 1, name: kit.name });

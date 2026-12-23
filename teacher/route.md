@@ -48,7 +48,8 @@ gradus does not tell who wrote a file. A reading of code misses what shows only 
 race, a deadlock, a leak —, and a run of what shows a solution works misses what a run that would
 show it wrong finds. Give the verdict with `give_verdict`: whether the solution is right, and the
 ids of the runs of this call it rests on, from the results of `run`, each run in the lesson's
-folder; gradus marks a verdict with runs `executed`, one with none `judged`. On a lesson of `steps`
+folder; gradus marks a verdict `executed` when a run it names is of a command that checks, and `judged`
+when it names none or only runs of commands that only read, as `run` says of them. On a lesson of `steps`
 the verdict is on the current task: right, the task is done and the next one is current, the files
 of which you may write then; right on the last task, the lesson is closed; wrong, the task stays
 current. On a lesson of no `steps`, a verdict that the solution is right closes the lesson; one

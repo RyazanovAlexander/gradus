@@ -161,8 +161,12 @@ export type KitTile = {
  */
 export type KitList = { kits: KitTile[]; fault?: string; marksFault?: string };
 
-/** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
-export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
+/**
+ * A command the tutor may run, as a kit gives it: its words, the flags that may follow them, whether paths
+ * may, and whether it only reads, checking nothing, which one that checks does not say, nor the card of a
+ * kit in an earlier journal.
+ */
+export type KitCommand = { run: string[]; flags: string[]; paths: boolean; reads?: boolean };
 
 /**
  * The description of a kit's environment, the kit's own (DECISIONS.md, entry 41): Markdown, whose
@@ -593,8 +597,13 @@ function isKitCommand(value: unknown): value is KitCommand {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { run, flags, paths } = value as Record<string, unknown>;
-    return isStrings(run) && isStrings(flags) && typeof paths === 'boolean';
+    const { run, flags, paths, reads } = value as Record<string, unknown>;
+    return (
+        isStrings(run) &&
+        isStrings(flags) &&
+        typeof paths === 'boolean' &&
+        (reads === undefined || typeof reads === 'boolean')
+    );
 }
 
 /**

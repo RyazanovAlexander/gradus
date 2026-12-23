@@ -1037,6 +1037,11 @@ own there, and no course is open. From the top:
   block «[ ] — можно не писать», «=… — со значением: -count=1», «пути —
   папки, файлы и пакеты внутри папки, где запущена команда».
 
+A command that only reads (entry 32), which no command of the boards' kits
+is, has «# только читает» after its paths, in the colour of the block's
+comment: `excalidraw-outline [пути…] # только читает` on the page of
+«System Design». The card that confirms a kit writes it so too.
+
 The commands are those of the binary as the boards were drawn: the page
 takes them from `teacher.yaml` (entry 36), and the board follows them by
 hand. The diagram is the kit's description, `kits/go/image/README.ru.html`,

@@ -1,6 +1,7 @@
 package kits
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +97,7 @@ func TestReadList(t *testing.T) {
 		"no example":            {"limit: 1m\ncommands:\n  - run: [go]\n", "there is no example"},
 		"an example refused":    {"limit: 1m\ncommands:\n  - run: [go]\nexample: [go, -v]\n", `the example: go takes no flag "-v"`},
 		"an example off it":     {"limit: 1m\ncommands:\n  - run: [go, vet]\nexample: [go, test]\n", "the example: [\"go\" \"test\"] is not on the teacher's list"},
+		"reads is no boolean":   {"limit: 1m\ncommands:\n  - run: [go]\n    reads: often\n" + example, "cannot unmarshal"},
 		"empty run":             {"limit: 1m\ncommands:\n  - run: []\n" + example, "names no program"},
 		"program by a path":     {"limit: 1m\ncommands:\n  - run: [/bin/sh]\n" + example, "names no program"},
 		"not a flag":            {"limit: 1m\ncommands:\n  - run: [go]\n    flags: [race]\n" + example, `"race" of ["go"] is no flag`},
@@ -111,8 +113,8 @@ func TestReadList(t *testing.T) {
 }
 
 func TestListString(t *testing.T) {
-	list := List{Commands: []Command{{Run: []string{"go", "test"}, Flags: []string{"-race"}, Paths: true}, {Run: []string{"go", "vet"}}}}
-	if got := list.String(); got != "go test with -race and paths; go vet" {
+	list := List{Commands: []Command{{Run: []string{"go", "test"}, Flags: []string{"-race"}, Paths: true}, {Run: []string{"go", "vet"}}, {Run: []string{"go", "doc"}, Paths: true, Reads: true}}}
+	if got := list.String(); got != "go test with -race and paths; go vet; go doc and paths, which only reads" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -127,5 +129,24 @@ func TestTheLimitIsSaidInWholeSecondsRoundedUp(t *testing.T) {
 		if got := (List{Limit: d}).LimitSeconds(); got != want {
 			t.Errorf("%v is %d seconds, want %d", d, got, want)
 		}
+	}
+}
+
+// A command that only reads is said so by the first command of the list the run starts with, the one that
+// allows it; a list that says nothing of it has commands that check.
+func TestReads(t *testing.T) {
+	list, err := ReadList([]byte("limit: 1m\ncommands:\n  - run: [tool, show]\n    flags: [-v]\n    paths: true\n    reads: true\n" +
+		"  - run: [tool]\n    paths: true\nexample: [tool, x]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for argv, want := range map[string]bool{"tool show": true, "tool show -v a.txt": true, "tool shown": false, "tool": false, "other": false} {
+		if got := list.Reads(strings.Fields(argv)); got != want {
+			t.Errorf("%q reads: %v, want %v", argv, got, want)
+		}
+	}
+	if raw, err := json.Marshal(list.Said()); err != nil ||
+		string(raw) != `[{"run":["tool","show"],"flags":["-v"],"paths":true,"reads":true},{"run":["tool"],"flags":[],"paths":true}]` {
+		t.Errorf("the commands are said %s, %v", raw, err)
 	}
 }

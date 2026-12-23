@@ -782,6 +782,12 @@ describe('getKit', () => {
         await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] });
     });
 
+    it('reads a command that says it only reads', async () => {
+        const commands = [{ run: ['excalidraw-outline'], flags: [], paths: true, reads: true }];
+        answer(200, { ...kit, commands });
+        await expect(getKit('go')).resolves.toEqual({ ...kit, commands });
+    });
+
     it('reads the kit by its id', async () => {
         const fetch = answer(200, kit);
         await expect(getKit('go')).resolves.toEqual(kit);
@@ -823,6 +829,7 @@ describe('getKit', () => {
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [1], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [], paths: 'yes' }] },
+            { ...kit, commands: [{ run: ['go'], flags: [], paths: true, reads: 'yes' }] },
             { ...kit, limitSeconds: '120' },
             { ...kit, widen: undefined },
             { ...kit, widen: 'namespaces' },

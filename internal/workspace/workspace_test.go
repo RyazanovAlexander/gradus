@@ -23,6 +23,7 @@ var commands = func() kits.List {
 	list, err := kits.ReadList([]byte("limit: 2m\ncommands:\n" +
 		"  - run: [go, test]\n    flags: [-race, -count=]\n    paths: true\n" +
 		"  - run: [go, vet]\n    paths: true\n" +
+		"  - run: [go, doc]\n    paths: true\n    reads: true\n" +
 		"example: [go, test, -race, .]\n"))
 	if err != nil {
 		panic(err)
@@ -372,6 +373,17 @@ func TestRun(t *testing.T) {
 	}
 	if run, ok := c.state.Ran(m2[1]); !ok || run.Dir != "." || !run.TimedOut {
 		t.Errorf("the run past its limit kept: %+v, %v", run, ok)
+	}
+
+	// The list says that a command only reads: the run keeps it, for the verdict.
+	c.container.result = container.Result{Output: "package sync\n"}
+	text, failed = c.call(t, RunName, map[string]any{"command": []string{"go", "doc", "sync"}, "dir": "lesson-1"})
+	m3 := runID.FindStringSubmatch(text)
+	if failed || m3 == nil {
+		t.Fatalf("a run that reads: %s", text)
+	}
+	if run, ok := c.state.Ran(m3[1]); !ok || run != (Run{ID: m3[1], Dir: "lesson-1", Reads: true}) {
+		t.Errorf("the run that reads kept: %+v, %v", run, ok)
 	}
 	if _, ok := c.state.Ran("run-0000000000000000"); ok {
 		t.Error("a run that never was is kept")

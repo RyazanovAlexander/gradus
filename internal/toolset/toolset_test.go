@@ -256,6 +256,65 @@ func TestRunInGradusReachesTheCoursesContainer(t *testing.T) {
 	}
 }
 
+// A run of a command the kit's list says only reads makes the verdict that names it one judged by eye, and
+// the next call, which reads the journal, is told the node so (DECISIONS.md, entry 32).
+func TestAVerdictOnARunThatOnlyReadsIsJudged(t *testing.T) {
+	now := kittest.Registry(t).Now()
+	now.Kits = slices.Clone(now.Kits)
+	for i, kit := range now.Kits {
+		if kit.ID == kittest.ID {
+			commands := slices.Clone(kit.Commands.Commands)
+			commands[0].Reads = true
+			now.Kits[i].Commands.Commands = commands
+		}
+	}
+	passes := func(context.Context, string, workspace.RunInput) (container.Result, error) {
+		return container.Result{}, nil
+	}
+	for command, want := range map[string]string{"count": route.Judged, "check": route.Executed} {
+		store, id, _ := newCourse(t, true)
+		folder := store.Folder(id)
+		read := func() Set {
+			t.Helper()
+			entries, err := store.Entries(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			set, err := For(folder, Execution{Run: passes}, now, entries, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return set
+		}
+		tools := read().Tools
+		use := func(name, input string) string {
+			t.Helper()
+			text, failed := byName(t, tools, name).Run(context.Background(), json.RawMessage(input))
+			if failed {
+				t.Fatalf("%s = %q", name, text)
+			}
+			call, err := store.Append(id, journal.Model, widget.TypeTool, widget.ToolCall{Call: 1, Name: name, Input: json.RawMessage(input)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Append(id, journal.Gradus, widget.TypeResult, widget.Result{Call: 1, Tool: call.Seq, Text: text}); err != nil {
+				t.Fatal(err)
+			}
+			return text
+		}
+		use(route.Name, `{"reason":"r","add":[{"node":"a","title":"A"}]}`)
+		use(lesson.Name, `{"node":"a","title":"T","dir":"one","theory":"Теория","task":"Задача"}`)
+		_, ran, _ := strings.Cut(use(workspace.RunName, `{"command":["abacus","`+command+`","."],"dir":"one"}`), "Run ")
+		run, _, _ := strings.Cut(ran, ":")
+		if text := use(lesson.VerdictName, `{"passed":true,"runs":["`+run+`"]}`); !strings.Contains(text, "right, "+want+".") {
+			t.Errorf("the verdict on %s = %q, want it %s", command, text, want)
+		}
+		if got := read().Lessons.Verdicts()["a"]; !got.Passed || got.Mark != want {
+			t.Errorf("the next call reads the verdict on %s as %+v, want it %s", command, got, want)
+		}
+	}
+}
+
 // In gradus mcp run asks gradus's own API to run the command, and says what it answered: how the
 // command ended, or why it did not run.
 func TestRunInTheMCPServerAsksGradus(t *testing.T) {

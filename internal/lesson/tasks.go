@@ -1,10 +1,8 @@
 package lesson
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/route"
 )
@@ -17,7 +15,7 @@ import (
 
 // Progress is how far the learner has come through the tasks of a lesson: one mark a task, whether a
 // verdict found it right, Done, and whether the learner skipped it, Skipped — none for a lesson of no
-// steps —; and whether a verdict that a task is right rested on runs.
+// steps —; and whether a verdict that a task is right was executed.
 type Progress struct {
 	Done     []bool
 	Skipped  []bool
@@ -75,7 +73,7 @@ type Given struct {
 // A verdict on the lesson whole is the node's, and closes the lesson when it is right. A verdict on
 // a task that is wrong is the node's too, and leaves the task current; one that is right marks the
 // task done, and on the last task left closes the lesson: right when no task was skipped, and the
-// node takes it then, executed if a verdict that a task is right rested on runs, judged if none did;
+// node takes it then, executed if a verdict that a task is right was, judged if none was;
 // skipped when one was, and the node takes nothing from it.
 func take(p *Progress, n int, g Given, marks []bool) (string, *route.Verdict) {
 	v := g.Verdict
@@ -137,16 +135,10 @@ const onTask = ", on its task %d of %d:"
 // VerdictTask is the task the result of a verdict kept is on, by its number from 1, and how many
 // the lesson has: a verdict on the lesson whole, or a result of an earlier gradus, names none.
 func VerdictTask(result string) (task, of int, ok bool) {
-	rest, ok := strings.CutPrefix(result, keptOn)
+	_, after, ok := afterFolder(result)
 	if !ok {
 		return 0, 0, false
 	}
-	decoder := json.NewDecoder(strings.NewReader(rest))
-	var dir string
-	if decoder.Decode(&dir) != nil {
-		return 0, 0, false
-	}
-	after := rest[decoder.InputOffset():]
 	if _, err := fmt.Sscanf(after, onTask, &task, &of); err != nil || task < 1 || task > of {
 		return 0, 0, false
 	}

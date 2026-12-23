@@ -24,7 +24,7 @@ func verdict(passed bool, runs ...string) json.RawMessage {
 }
 
 // ran are the runs of a call: run-a in the lesson's folder a, run-deep below it, run-b in b, run-ab
-// in a folder whose name begins as a's.
+// in a folder whose name begins as a's, run-read in a, of a command that only reads.
 func ran(id string) (workspace.Run, bool) {
 	run, ok := map[string]workspace.Run{
 		"run-a":    {ID: "run-a", Dir: "a", Code: 1},
@@ -32,6 +32,7 @@ func ran(id string) (workspace.Run, bool) {
 		"run-b":    {ID: "run-b", Dir: "b"},
 		"run-ab":   {ID: "run-ab", Dir: "ab"},
 		"run-root": {ID: "run-root", Dir: "."},
+		"run-read": {ID: "run-read", Dir: "a", Reads: true},
 	}[id]
 	return run, ok
 }
@@ -68,6 +69,11 @@ func TestAVerdictIsMarkedByItsRuns(t *testing.T) {
 		{verdict(false, "run-a"), route.Verdict{Passed: false, Mark: route.Executed}, true, "wrong, executed. The lesson stays open."},
 		{verdict(true), route.Verdict{Passed: true, Mark: route.Judged}, false, "right, judged"},
 		{verdict(false), route.Verdict{Passed: false, Mark: route.Judged}, true, "wrong, judged"},
+		// A run of a command that only reads checks nothing; one that checks beside it does.
+		{verdict(true, "run-read"), route.Verdict{Passed: true, Mark: route.Judged}, false, "right, judged. The lesson is closed."},
+		{verdict(false, "run-read"), route.Verdict{Passed: false, Mark: route.Judged}, true, "wrong, judged. The lesson stays open."},
+		{verdict(true, "run-read", "run-a"), route.Verdict{Passed: true, Mark: route.Executed}, false, "right, executed"},
+		{verdict(true, "run-a", "run-read"), route.Verdict{Passed: true, Mark: route.Executed}, false, "right, executed"},
 	} {
 		l := opened(t)
 		text, failed := l.VerdictTool(ran).Run(context.Background(), c.input)
@@ -512,5 +518,65 @@ func TestALessonHasTheSummaryTheNextOneGaveOfIt(t *testing.T) {
 	l := &Lessons{graph: graph(t)}
 	if text, failed := l.Tool(t.TempDir()).Run(context.Background(), summarising("sync", "g", strings.Repeat("я", 2001))); !failed || !strings.Contains(text, "previous is longer than 2000") {
 		t.Errorf("a summary past its bound gives %q, %v", text, failed)
+	}
+}
+
+// The journal holds the runs a verdict names, not whether their commands only read: the mark is the one
+// the verdict's result says, so that a verdict is read as it was given.
+func TestAVerdictIsReadWithTheMarkItWasGiven(t *testing.T) {
+	for _, runs := range [][]string{{}, {"run-a"}, {"run-read"}, {"run-read", "run-a"}} {
+		l := opened(t)
+		text, failed := l.VerdictTool(ran).Run(context.Background(), verdict(true, runs...))
+		if failed {
+			t.Fatalf("the verdict on %q is refused: %s", runs, text)
+		}
+		entries := ordered(t, journalOf(t, buildRoute, call{Name, start("memory", "a"), false}),
+			entry{name: VerdictName, input: verdict(true, runs...)}, entry{tool: 6, text: text})
+		read := project(t, entries).Verdicts()["memory"]
+		if given := l.Verdicts()["memory"]; read.Mark != given.Mark || read.Passed != given.Passed {
+			t.Errorf("the verdict on %q is given as %+v and read as %+v", runs, given, read)
+		}
+	}
+	// On a lesson of tasks, the node is proven by a task checked by running, not by one read.
+	for run, want := range map[string]string{"run-read": route.Judged, "run-a": route.Executed} {
+		l := &Lessons{graph: graph(t)}
+		if _, failed := l.Tool(t.TempDir()).Run(context.Background(), startWithSteps("memory", "a", "один", "два")); failed {
+			t.Fatal("the lesson is refused")
+		}
+		entries := journalOf(t, buildRoute, call{Name, startWithSteps("memory", "a", "один", "два"), false})
+		for _, input := range []json.RawMessage{verdict(true, run), verdict(true, "run-read")} {
+			text, _ := l.VerdictTool(ran).Run(context.Background(), input)
+			entries = ordered(t, entries, entry{name: VerdictName, input: input}, entry{tool: int64(len(entries) + 1), text: text})
+		}
+		if given, read := l.Verdicts()["memory"], project(t, entries).Verdicts()["memory"]; given.Mark != want || read.Mark != want {
+			t.Errorf("with %s on the first task the node is given %+v and read %+v, want %s", run, given, read, want)
+		}
+	}
+}
+
+func TestVerdictMark(t *testing.T) {
+	for text, want := range map[string]string{
+		`The verdict is kept on the lesson in the folder "a": the solution is right, judged. The lesson is closed.`:                            route.Judged,
+		`The verdict is kept on the lesson in the folder "a", on its task 1 of 3: the solution is wrong, executed. The task stays current.`:    route.Executed,
+		`The verdict is kept on the lesson in the folder "the solution is right, executed.": the solution is wrong, judged. The lesson stays…`: route.Judged,
+		"The verdict is kept: the solution is right, executed. The lesson is closed.":                                                          route.Executed, // an earlier gradus's
+		"The verdict is kept: the solution is right.":                                                                                          "",
+		"The verdict is kept on the lesson in the folder a: the solution is right, judged.":                                                    "",
+		"No verdict is given: the solution is right, judged.":                                                                                  "",
+		"…": "",
+	} {
+		if mark, ok := VerdictMark(text); ok != (want != "") || (ok && mark != want) {
+			t.Errorf("VerdictMark(%q) = %q, %v; want %q", text, mark, ok, want)
+		}
+	}
+	// A result that says no mark: by whether the verdict names runs, as every gradus marked it then.
+	for _, c := range []struct {
+		runs []string
+		want string
+	}{{nil, route.Judged}, {[]string{"run-x"}, route.Executed}} {
+		l := project(t, journalOf(t, buildRoute, call{Name, start("memory", "a"), false}, call{VerdictName, verdict(true, c.runs...), false}))
+		if got := l.Verdicts()["memory"].Mark; got != c.want {
+			t.Errorf("a verdict on %q whose result says no mark is read as %q, want %q", c.runs, got, c.want)
+		}
 	}
 }

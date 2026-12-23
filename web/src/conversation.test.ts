@@ -31,6 +31,7 @@ import {
     shareOf,
     turnAfter,
     turnsOf,
+    verdictExecuted,
     verdictFolder,
     verdictTask,
     writesKits,
@@ -889,6 +890,38 @@ describe('a check of a lesson', () => {
         expect(run([...withTasks, entry(13, 'lesson.skipped', { lesson: 7 }, 'learner')]).skipped).toEqual([7]);
     });
 
+    it('reads whether a verdict was checked by a run from its result, and by its runs when it does not say', () => {
+        const head = 'The verdict is kept on the lesson in the folder ';
+        expect(verdictExecuted(`${head}"a": the solution is right, executed. The lesson is closed.`)).toBe(true);
+        expect(verdictExecuted(`${head}"a \\" b", on its task 1 of 2: the solution is wrong, judged. The`)).toBe(false);
+        expect(verdictExecuted('The verdict is kept: the solution is right, executed. The lesson is closed.')).toBe(
+            true,
+        );
+        expect(verdictExecuted(`${head}": the solution is right, executed.": the solution is right, judged. T`)).toBe(
+            false,
+        );
+        for (const none of ['The verdict is kept', `${head}a: the solution is right, judged.`, 'No verdict is given']) {
+            expect(verdictExecuted(none)).toBeNull();
+        }
+        const named = (runs: string[], text: string) =>
+            keptVerdict(
+                run([
+                    ...checked,
+                    entry(19, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs } }, 'model'),
+                    entry(20, 'call.result', { call: 14, tool: 19, text, failed: false }),
+                ]),
+                19,
+            )?.executed;
+        // A run of a command that only reads is named, and checks nothing.
+        expect(named(['run-0a'], `${head}"lessons/01": the solution is right, judged. The lesson is closed.`)).toBe(
+            false,
+        );
+        expect(named(['run-0a'], `${head}"lessons/01": the solution is right, executed. The lesson is closed.`)).toBe(
+            true,
+        );
+        expect([named(['run-0a'], 'The verdict is kept'), named([], 'The verdict is kept')]).toEqual([true, false]);
+    });
+
     it('reads the task of a verdict from its result', () => {
         const head = 'The verdict is kept on the lesson in the folder ';
         expect(verdictTask(`${head}"a", on its task 2 of 3: the solution is right, executed.`)).toEqual({
@@ -1020,6 +1053,7 @@ describe('a check of a lesson', () => {
             passed: true,
             runs: ['run-0b', 'run-0a'],
             kept: true,
+            executed: true,
             lesson: 7,
             task: 0,
             of: 0,
