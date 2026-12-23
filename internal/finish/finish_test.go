@@ -63,13 +63,51 @@ func (c *course) confirm(tool int64) int64 {
 	return c.add(journal.Learner, TypeConfirmed, Confirmed{Tool: tool})
 }
 
+// read is the finishes of the journal, once Upto is seen to give, for every point of it at once, what
+// a reading of the journal up to that point gives.
 func (c *course) read() *Finishes {
 	c.t.Helper()
 	f, err := Read(c.entries)
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	seqs := []int64{0}
+	for _, entry := range c.entries {
+		seqs = append(seqs, entry.Seq)
+	}
+	points, err := Upto(c.entries, seqs...)
+	if err != nil || len(points) != len(seqs) {
+		c.t.Fatalf("Upto gives %d points of %d, %v", len(points), len(seqs), err)
+	}
+	for _, seq := range seqs {
+		before := c.entries
+		if seq > 0 {
+			before = c.entries[:seq]
+		}
+		graph, err := route.Read(before)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		lessons, err := lesson.Read(before, graph)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		if !reflect.DeepEqual(points[seq], Point{Route: graph, Lessons: lessons}) {
+			c.t.Errorf("up to the entry %d the route is %+v, the lessons %+v; want %+v and %+v", seq,
+				points[seq].Route.Nodes(), points[seq].Lessons.All(), graph.Nodes(), lessons.All())
+		}
+	}
 	return f
+}
+
+// upto is the one point of the journal at the entry numbered seq.
+func (c *course) upto(seq int64) (*route.Graph, *lesson.Lessons) {
+	c.t.Helper()
+	points, err := Upto(c.entries, seq)
+	if err != nil || len(points) != 1 {
+		c.t.Fatalf("Upto %d gives %d points, %v", seq, len(points), err)
+	}
+	return points[seq].Route, points[seq].Lessons
 }
 
 const buildRoute = `{"reason":"r","add":[{"node":"race","title":"Гонки"},{"node":"mutex","title":"Mutex","after":["race"]}]}`
@@ -249,10 +287,7 @@ func TestUptoTheFinishIsTheRouteAtIt(t *testing.T) {
 	if !ok {
 		t.Fatal("no finish")
 	}
-	graph, lessons, err := Upto(c.entries, done.Seq)
-	if err != nil {
-		t.Fatal(err)
-	}
+	graph, lessons := c.upto(done.Seq)
 	if len(lessons.Verdicts()) != 0 {
 		t.Errorf("a verdict after the finish is known at it: %+v", lessons.Verdicts())
 	}
@@ -267,8 +302,21 @@ func TestUptoTheFinishIsTheRouteAtIt(t *testing.T) {
 		t.Error("the lesson open at the finish is not")
 	}
 	// Past the journal, and at 0, the whole journal knows them.
-	if graph, lessons, err := Upto(c.entries, 1000); err != nil || len(lessons.Verdicts()) != 1 || !graph.Nodes()[1].Said {
-		t.Errorf("Then past the journal = %v", err)
+	if graph, lessons := c.upto(1000); len(lessons.Verdicts()) != 1 || !graph.Nodes()[1].Said {
+		t.Errorf("past the journal the route is %+v, the verdicts %+v", graph.Nodes(), lessons.Verdicts())
+	}
+	// A change of the route that removes the open lesson's node closes the lesson from then on, not
+	// before.
+	c.call(lesson.Name, `{"node":"mutex","title":"t","dir":"b","theory":"т","task":"з"}`, false)
+	open := int64(len(c.entries))
+	c.call(route.Name, `{"reason":"r","remove":["mutex"]}`, false)
+	c.call(lesson.Name, `{"node":"race","title":"t","dir":"c","theory":"т","task":"з"}`, false)
+	c.read()
+	if _, lessons := c.upto(open); lessons.All()[1].Closed != "" {
+		t.Errorf("before its node was removed the lesson is closed: %+v", lessons.All()[1])
+	}
+	if _, lessons := c.upto(0); lessons.All()[1].Closed != lesson.ClosedRoute {
+		t.Errorf("the lesson whose node was removed is closed by %q", lessons.All()[1].Closed)
 	}
 }
 
@@ -305,11 +353,30 @@ func TestCardsSayWhichRouteEachShows(t *testing.T) {
 		t.Errorf("the cards are %+v, want %+v", got, want)
 	}
 	// Upto 0 is the journal as it stands.
-	if graph, _, err := Upto(c.entries, 0); err != nil || len(graph.Nodes()) != 2 {
-		t.Errorf("Upto 0 = %v", err)
+	if graph, _ := c.upto(0); len(graph.Nodes()) != 2 {
+		t.Errorf("Upto 0 = %+v", graph.Nodes())
 	}
-	if graph, _, err := Upto(c.entries, 1); err != nil || len(graph.Nodes()) != 0 {
-		t.Errorf("Upto 1 = %v", err)
+	if graph, _ := c.upto(1); len(graph.Nodes()) != 0 {
+		t.Errorf("Upto 1 = %+v", graph.Nodes())
+	}
+}
+
+// An entry that cannot be read fails the points after it alone: the journal is read no further than
+// the last point asked for.
+func TestUptoReadsNoFurtherThanItsLastPoint(t *testing.T) {
+	c := newCourse(t)
+	c.call(route.Name, buildRoute, false)
+	c.add(journal.Learner, lesson.TypeSkipped, []int{})
+	last := c.add(journal.Model, widget.TypeTool, []int{})
+	if graph, _ := c.upto(last - 2); len(graph.Nodes()) != 2 {
+		t.Errorf("the route before the entries that cannot be read is %+v", graph.Nodes())
+	}
+	if _, err := Upto(c.entries, 1, 0); err == nil || !strings.Contains(err.Error(), "entry 4") {
+		t.Errorf("the journal as it stands with a skip that cannot be read: %v", err)
+	}
+	c.entries = append(c.entries[:3], c.entries[4])
+	if _, err := Upto(c.entries, 1, last); err == nil || !strings.Contains(err.Error(), "entry 5") {
+		t.Errorf("a point past a call that cannot be read: %v", err)
 	}
 }
 
@@ -339,10 +406,7 @@ func TestACardReplacedShowsItsCallWhole(t *testing.T) {
 	if len(cards) != 2 || cards[0].Tool != proposal || cards[0].Upto != ended {
 		t.Fatalf("the cards are %+v, want the first up to %d", cards, ended)
 	}
-	_, lessons, err := Upto(c.entries, cards[0].Upto)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, lessons := c.upto(cards[0].Upto)
 	if _, ok := lessons.Verdicts()["race"]; !ok {
 		t.Errorf("the verdict of the proposal's call is not known on its card: %+v", lessons.Verdicts())
 	}

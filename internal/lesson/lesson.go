@@ -168,6 +168,15 @@ type Opened struct {
 	previous string
 }
 
+// clone is o with slices of its own.
+func (o Opened) clone() Opened {
+	o.Verdicts = slices.Clone(o.Verdicts)
+	o.Steps = slices.Clone(o.Steps)
+	o.Progress = o.Progress.clone()
+	o.node = slices.Clone(o.node)
+	return o
+}
+
 // Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
 // progress through its tasks, the folders of all, the last verdict on the lessons of each node, and
 // the lessons of the journal with their history. It is safe to use from several goroutines.
@@ -202,57 +211,90 @@ type Lessons struct {
 // that removes a lesson's node, closes the lesson in its history, whichever of the two results comes
 // first.
 func Read(entries []journal.Entry, graph *route.Graph) (*Lessons, error) {
-	l := &reading{Lessons: &Lessons{graph: graph}, removed: map[string]bool{}, pending: map[string][]given{}}
-	calls := map[int64]widget.ToolCall{}
+	r := NewReader(graph.Applied)
 	for _, entry := range entries {
-		switch entry.Type {
-		case widget.TypeTool:
-			var data widget.ToolCall
-			if err := decode(entry, &data); err != nil {
-				return nil, err
-			}
-			if data.Name == Name || data.Name == VerdictName || data.Name == route.Name {
-				calls[entry.Seq] = data
-			}
-		case widget.TypeResult:
-			var data widget.Result
-			if err := decode(entry, &data); err != nil {
-				return nil, err
-			}
-			call, ok := calls[data.Tool]
-			delete(calls, data.Tool)
-			if !ok || data.Failed {
-				continue
-			}
-			l.replay(data.Tool, call, data.Text, entry.At)
-		case TypeSkipped:
-			var data Skipped
-			if err := decode(entry, &data); err != nil {
-				return nil, err
-			}
-			l.skip(data.Lesson, data.Step)
+		if err := r.Add(entry); err != nil {
+			return nil, err
 		}
 	}
+	return r.Lessons(graph), nil
+}
+
+// Reader reads the lessons entry by entry, as Read reads a journal whole, for the lessons as the
+// journal left them at several points of it: one walk of the journal gives them all.
+type Reader struct {
+	l *reading
+	// calls are the calls of the tools the lessons are read from whose results are not read yet.
+	calls map[int64]widget.ToolCall
+}
+
+// NewReader is a reader before the first entry of a journal. applied says whether a call of
+// change_route changed the route, as route.Graph.Applied does; it is asked at the result of the
+// call, so a route.Reader that gives it reads each entry before this reader does.
+func NewReader(applied func(seq int64) bool) *Reader {
+	l := &reading{Lessons: &Lessons{}, applied: applied, removed: map[string]bool{}, pending: map[string][]given{}}
+	return &Reader{l: l, calls: map[int64]widget.ToolCall{}}
+}
+
+// Add reads the next entry of the journal. After an error the reader is not used again.
+func (r *Reader) Add(entry journal.Entry) error {
+	switch entry.Type {
+	case widget.TypeTool:
+		var data widget.ToolCall
+		if err := decode(entry, &data); err != nil {
+			return err
+		}
+		if data.Name == Name || data.Name == VerdictName || data.Name == route.Name {
+			r.calls[entry.Seq] = data
+		}
+	case widget.TypeResult:
+		var data widget.Result
+		if err := decode(entry, &data); err != nil {
+			return err
+		}
+		call, ok := r.calls[data.Tool]
+		delete(r.calls, data.Tool)
+		if ok && !data.Failed {
+			r.l.replay(data.Tool, call, data.Text, entry.At)
+		}
+	case TypeSkipped:
+		var data Skipped
+		if err := decode(entry, &data); err != nil {
+			return err
+		}
+		r.l.skip(data.Lesson, data.Step)
+	}
+	return nil
+}
+
+// Lessons are the lessons as the entries read so far leave them, on graph, the route the same
+// entries leave, a copy of their own: the entries read after them do not change them.
+func (r *Reader) Lessons(graph *route.Graph) *Lessons {
+	l := &Lessons{graph: graph, last: r.l.last, closed: r.l.closed, dirs: slices.Clone(r.l.dirs)}
+	l.history = make([]Opened, len(r.l.history))
 	// The last verdict the lessons of each node gave it, in the order of the lessons and of their
 	// verdicts.
 	l.verdicts = map[string]route.Verdict{}
-	for _, h := range l.history {
+	for i, h := range r.l.history {
+		l.history[i] = h.clone()
 		for _, v := range h.node {
 			l.verdicts[h.Node] = v
 		}
 	}
 	// The last lesson opened is the last of the history.
 	if n := len(l.history); n > 0 {
-		l.progress = l.history[n-1].clone()
+		l.progress = l.history[n-1].Progress.clone()
 	}
-	return l.Lessons, nil
+	return l
 }
 
-// reading is the lessons as Read reads them, with what it keeps while it reads: the keys of the
-// nodes that the changes of the route applied so far removed, and the verdicts whose results named
-// the folder of a lesson whose own result is not read yet, by the folder.
+// reading is the lessons as a Reader reads them, on no route, with what it keeps while it reads:
+// which changes of the route were applied, the keys of the nodes that those read so far removed, and
+// the verdicts whose results named the folder of a lesson whose own result is not read yet, by the
+// folder.
 type reading struct {
 	*Lessons
+	applied func(seq int64) bool
 	removed map[string]bool
 	pending map[string][]given
 }
@@ -310,7 +352,7 @@ func (l *reading) replay(seq int64, call widget.ToolCall, text string, at time.T
 		}
 	case route.Name:
 		brief, err := route.BriefOf(call.Input)
-		if err != nil || !l.graph.Applied(seq) {
+		if err != nil || !l.applied(seq) {
 			return
 		}
 		for _, key := range brief.Remove {
@@ -390,10 +432,7 @@ func (l *Lessons) All() []Opened {
 	defer l.mu.Unlock()
 	out := make([]Opened, len(l.history))
 	for i, h := range l.history {
-		h.Verdicts = slices.Clone(h.Verdicts)
-		h.Steps = slices.Clone(h.Steps)
-		h.Progress = h.clone()
-		h.node = slices.Clone(h.node)
+		h = h.clone()
 		if h.Closed == "" && h.removed {
 			h.Closed = ClosedRoute
 		}
@@ -413,7 +452,7 @@ func (l *Lessons) ProgressOf(seq int64) Progress {
 	defer l.mu.Unlock()
 	for _, h := range l.history {
 		if h.Seq == seq {
-			return h.clone()
+			return h.Progress.clone()
 		}
 	}
 	return Progress{}

@@ -3,6 +3,7 @@ package lesson
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -213,15 +214,32 @@ func journalOf(t *testing.T, calls ...call) []journal.Entry {
 	return out
 }
 
+// project is the lessons of the journal, as Read reads them, once a Reader is seen to give what Read
+// gives at every point of it.
 func project(t *testing.T, entries []journal.Entry) *Lessons {
 	t.Helper()
-	g, err := route.Read(entries)
-	if err != nil {
-		t.Fatal(err)
+	routes := route.NewReader()
+	reader := NewReader(routes.Applied)
+	points := []*Lessons{reader.Lessons(routes.Graph())}
+	for _, entry := range entries {
+		if err := errors.Join(routes.Add(entry), reader.Add(entry)); err != nil {
+			t.Fatal(err)
+		}
+		points = append(points, reader.Lessons(routes.Graph()))
 	}
-	l, err := Read(entries, g)
-	if err != nil {
-		t.Fatal(err)
+	// Compared once the walk is over: what is read after a point does not change it.
+	var l *Lessons
+	for i, got := range points {
+		g, err := route.Read(entries[:i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l, err = Read(entries[:i], g); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, l) {
+			t.Errorf("after %d entries the reader gives %+v, a reading of them %+v", i, got.All(), l.All())
+		}
 	}
 	return l
 }
@@ -264,7 +282,7 @@ func TestReadIsTheProjection(t *testing.T) {
 }
 
 func TestReadFailsOnAnEntryItCannotRead(t *testing.T) {
-	for _, typ := range []string{widget.TypeTool, widget.TypeResult} {
+	for _, typ := range []string{widget.TypeTool, widget.TypeResult, TypeSkipped} {
 		entries := []journal.Entry{{Seq: 1, Type: typ, Data: json.RawMessage(`[]`)}}
 		if _, err := Read(entries, route.New()); err == nil || !strings.Contains(err.Error(), "entry 1") {
 			t.Errorf("%s that cannot be read: %v", typ, err)
