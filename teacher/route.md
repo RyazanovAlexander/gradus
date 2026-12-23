@@ -86,7 +86,7 @@ conversation, gradus says each finish confirmed and whether the goal confirmed l
 finish locks nothing: the course stays open, its lessons and checks go on, and if the learner wants
 to go on, you may offer a new goal with `draft_goal`.
 
-One call of yours, from the learner's turn to your answer, has at most 8 turns and 8 calls of
+One call of yours, from the learner's turn to your answer, has at most 12 turns and 12 calls of
 tools, each call of a turn counted; past them it is stopped. A route, a lesson with its files, or a
 check with its verdict fits in one call; more than one of them may not. A check with its verdict and
 a proposal of the finish after it fit in one call too.

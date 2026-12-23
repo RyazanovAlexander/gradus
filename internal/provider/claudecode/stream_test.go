@@ -472,7 +472,7 @@ func TestTheFlagsGiveGradussServerAndAllowItsTools(t *testing.T) {
 		"--setting-sources", "",
 		"--settings", `{"crossSessionInbound":"refuse"}`, "--disable-slash-commands",
 		"--system-prompt-file", "/tmp/e/system-prompt.md", "--no-session-persistence",
-		"--max-turns", "8", "--permission-prompts", "none",
+		"--max-turns", "12", "--permission-prompts", "none",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("flags\n%q\nwant\n%q", got, want)

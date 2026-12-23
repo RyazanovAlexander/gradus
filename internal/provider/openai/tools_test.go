@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
@@ -200,19 +202,19 @@ func TestARequestWithNoToolSendsNone(t *testing.T) {
 }
 
 func TestACallThatKeepsCallingRunsOutOfItsTurns(t *testing.T) {
-	streams := make([]string, 8)
+	streams := make([]string, api.MaxTurns)
 	for i := range streams {
 		streams[i] = fixture(t, "whole-calls.sse")
 	}
 	server, bodies := turnsServer(t, streams...)
 	events, err := callTools(t, New(Config{BaseURL: server.URL, Model: "m"}), toolsRequest())
-	if !errors.Is(err, provider.ErrTurns) || len(*bodies) != 8 {
+	if !errors.Is(err, provider.ErrTurns) || len(*bodies) != api.MaxTurns {
 		t.Errorf("ended with %v after %d requests", err, len(*bodies))
 	}
 	if _, ok := events[len(events)-1].(provider.ToolResult); !ok {
 		t.Errorf("the last event is %#v", events[len(events)-1])
 	}
-	if ids := read(t, (*bodies)[7]).Messages; ids[len(ids)-1]["tool_call_id"] != "gradus_7_2" {
+	if ids := read(t, (*bodies)[api.MaxTurns-1]).Messages; ids[len(ids)-1]["tool_call_id"] != fmt.Sprintf("gradus_%d_2", api.MaxTurns-1) {
 		t.Errorf("the last result given back is %v", ids[len(ids)-1])
 	}
 }

@@ -1852,6 +1852,27 @@ was built:**
   which Claude Code and every process of its group are killed. A call is
   stopped otherwise only when gradus stops: there is no button to stop it,
   and a tab closed does not end it.
+  **Amended on 2026-12-23**, by the agent, the orchestrator of the epic
+  deciding: 12 turns, not 8, and one number for every provider — Claude
+  Code's `--max-turns`, the calls of tools of Codex, the requests of an
+  API's loop —, which a test holds them to, and the prompt to it. Of six
+  lessons of a probe of 2026-12-22 four took 8 calls of tools, the most the
+  prompt told of. On the new limit, on Claude Code 2.1.354 and
+  `claude-opus-5-6`, four lessons took 2, 6, 8 and 11 calls: the two
+  ordinary ones 2 and 6, those asked for as large ones 8 — five files, a
+  page and a note — and 11 — seven files of three packages, a run, a change
+  of the route and a note —, which Codex under a limit of 8 stops at the
+  ninth. The minutes stay 5: those lessons took 39 to 196 seconds and the
+  longest in the journals before them 161, a draft of a kit 206, nearly all
+  of it the model writing, some 130 tokens a second, so 5 minutes hold
+  about 39 000 tokens, and the largest lesson wrote 25 600. A model several
+  times slower meets the minutes first, whatever the turns. `--max-turns`
+  counts the model's requests, not its calls: five calls in one message are
+  one turn, checked by hand, and the lesson of 11 calls was 5 requests;
+  Codex's limit is the stricter one, each call counted. Rejected:
+  `write_file` of several files in a call, as `write_kit` is, which changes
+  the tool of every lesson to save calls the new limit has; it stays the
+  way back if lessons reach 12.
 - **The empty directory** is a new temporary one for every call, `0700`,
   removed after it: above it lie only the folder of the call, the system's
   temporary folder and the root, with no settings, MCP servers or
@@ -1988,10 +2009,11 @@ messages was built:**
 **Decided since by the owner, on 2026-12-08, when the tools of an API were
 built:**
 
-- **The loop of an API**: a call makes 8 requests at most, one a turn of
+- **The loop of an API**: a call makes 8 requests at most — 12 since
+  2026-12-23, above —, one a turn of
   the model, as many as an engine's turns. A turn that calls tools has its
   calls run and their results sent with the next request; a turn that calls
-  none ends the call. If the eighth turn still calls tools, they are run —
+  none ends the call. If the last turn still calls tools, they are run —
   their results are in the journal, the widgets shown — and the call ends
   `turns`. Rejected: a limit of 4, which a model that a schema refuses
   twice may spend; 16, unlike the engine's.
@@ -2136,7 +2158,7 @@ gradus's tools, less tightly than Claude Code, and is built.
   the model without its being used is not seen. A pre-release of 0.174.0
   is older than it.
 - **The limit of turns**: `codex exec` has none. gradus allows 8 calls of
-  tools: the ninth stops the call, `turns`, before its `ToolUse` is written.
+  tools, 12 since 2026-12-23, above: the next one stops the call, `turns`, before its `ToolUse` is written.
   The time limit is the engine's, 5 minutes.
 - **The environment** passes `PATH`, `HOME`, `CODEX_HOME`, the locale, the
   proxy in both cases, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
@@ -3334,7 +3356,7 @@ differ"). It amends entry 27 for what the tools of a call share.
   finish is shown; the far topics as large ones keep it from claiming a
   precision it lacks.
 - One tool for a change: a first route has ten nodes and more, and Codex
-  allows 8 calls of tools in one call of the model (entry 27); a tool for
+  allows 12 calls of tools in one call of the model (entry 27); a tool for
   each operation would not build it. One change checked whole never leaves
   the graph half changed. Keys the model gives let new nodes in one change
   refer to each other, which numbers given by gradus after the call could
@@ -3372,7 +3394,7 @@ differ"). It amends entry 27 for what the tools of a call share.
   (decided since by entry 34).
 - «Продолжить урок» as a trigger: the next lesson is a learner's step, and a
   verdict followed by a route changed and a lesson written in one call would
-  pass Codex's 8 calls of tools.
+  pass Codex's limit of calls of tools (entry 27).
 
 **Rejected.**
 
@@ -3725,8 +3747,8 @@ and the lesson was written:**
   screen, not a ready reply, which would send a message; to run what
   would show the solution wrong, not only what shows it works; nothing
   written over the learner's files, a test of the model's own in a file of
-  its own; and the limits of a call — 8 turns and 8 calls of tools, the
-  fewest of the providers (entry 27) — with what fits in one. A test holds
+  its own; and the limits of a call — 12 turns and 12 calls of tools, one
+  number for every provider (entry 27) — with what fits in one. A test holds
   the numbers to the code's.
 - **The subject's part, `go.md`**, holds what is Go's alone: a task's
   `go.mod` with no `require` and the standard library, moved from
@@ -4372,7 +4394,7 @@ was never split.
   subscription's quota is shared with the learner's own work; the learner
   may write to the tutor. No trigger is added (entry 7): the model proposes
   the finish in any call once a goal is confirmed, after a verdict among
-  them, within the 8 calls of tools of entry 27 — a check takes 3 to 4,
+  them, within the calls of tools of entry 27 — a check takes 3 to 4,
   the proposal one more.
 - **The projection**: the course is at its finish when its latest
   `finish.confirmed` comes after its latest `goal.confirmed`. It lives in
@@ -9575,7 +9597,8 @@ model changed (below, "Settled in the task of the probe").
   not shown. The contract of a kit's folder is told by the tools, when a kit
   is written, not by the prompt of every course, which gains a few facts at
   most (entry 38). Their names and schemas are their task's.
-  - **The limits of a call stay**, 8 turns and 5 minutes (entry 27). The
+  - **The limits of a call stay** those of every call (entry 27): 8 turns,
+    12 since 2026-12-23, and 5 minutes. The
     draft is on the disk and outlives the call: one that ended at a limit
     leaves what it wrote, and the learner's next message goes on from
     there.
@@ -10150,7 +10173,7 @@ real model through Claude Code 2.1.354.
 - **Each file is written or refused by itself**, and the result says which, what
   the draft holds, what of it is still as in a kit of the list, and what gradus
   finds wrong in it, a fault for each part of the kit and not the first alone:
-  a call has 8 turns. Past the bounds of a kit's folder the whole call is
+  a call has 12 turns (entry 27). Past the bounds of a kit's folder the whole call is
   refused, with nothing written: which of the files to leave out is not
   gradus's to choose. What is written is read back by the very reading of an own
   kit. A draft is changed in memory first, then on the disk, file by file, each

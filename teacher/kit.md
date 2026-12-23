@@ -13,5 +13,5 @@ beside an example that failed, one that runs it again. They may also give you a 
 a turn of theirs, and after it gradus says what failed and gives the end of its output. A draft you
 write then begins as the kit they confirmed, and a card and their confirmation follow it as before. A
 kit the learner confirmed changes the same way: its draft, a card, their confirmation again.
-A call of yours has at most 8 turns, 8 calls of tools and 5 minutes, and past them it is stopped.
+A call of yours has at most 12 turns, 12 calls of tools and 5 minutes, and past them it is stopped.
 What `write_kit` wrote stays, and your next call goes on from it.

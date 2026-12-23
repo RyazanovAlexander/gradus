@@ -65,9 +65,14 @@ func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 }
 
 // The limits of a call the teacher's part tells the model are those of its providers (entry 27):
-// the fewest turns of an engine or an API's loop, and the calls of tools Codex allows. A limit
-// changed in code and not in the prompt would have the model plan a lesson that is stopped.
+// one number for all, the turns of an engine or of an API's loop and the calls of tools Codex allows. A
+// limit changed in code and not in the prompt would have the model plan a lesson that is stopped.
 func TestTheRoutesPartSaysTheLimitsOfACall(t *testing.T) {
+	for name, limit := range map[string]int{claudecode.Name: claudecode.DefaultMaxTurns, codex.Name: codex.DefaultMaxCalls} {
+		if limit != api.MaxTurns {
+			t.Errorf("the limit of %s is %d, that of the API %d: want one for all", name, limit, api.MaxTurns)
+		}
+	}
 	limit := fmt.Sprintf("at most %d turns and %d calls of tools", min(api.MaxTurns, claudecode.DefaultMaxTurns), codex.DefaultMaxCalls)
 	if !strings.Contains(strings.Join(strings.Fields(teacher.Route), " "), limit) {
 		t.Errorf("the teacher's part for the route does not say %q", limit)
