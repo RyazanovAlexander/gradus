@@ -587,6 +587,11 @@ describe('startIDE, buildEnvironment and runExample', () => {
             };
             answer(409, notBuilt);
             await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
+            // Another in Docker's place: which.
+            for (const cause of ['podman', 'rootless']) {
+                answer(409, { state: 'unsupported', cause });
+                await expect(act()).resolves.toEqual({ status: 409, state: { state: 'unsupported', cause } });
+            }
             // No image to start a container from, or Docker missing: the state of the image.
             answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
             await expect(act()).resolves.toEqual({
@@ -616,6 +621,7 @@ describe('startIDE, buildEnvironment and runExample', () => {
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
             { state: 'crashed', cause: 'network' },
+            { state: 'unsupported', cause: 'containerd' },
             { state: 'no-limits', lacks: 'memory' },
             { state: 'no-limits', lacks: ['cpu'] },
             { state: 'running', address: 1 },

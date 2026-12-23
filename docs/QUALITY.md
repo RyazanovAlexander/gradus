@@ -71,7 +71,7 @@ against `Lesson.dc.html` at 1440 × 944: the same course's lesson, a question
 asked in its chat, with the chat shown and hidden, and the board's drawing of
 code-server's workbench in its iframe. The lesson with the IDE in each of its
 states, against the board that draws it at 1440 × 944 — Docker missing, out
-of reach, with no limits, the image not built, building, failed, the container starting and
+of reach, Podman in its place, with no limits, the image not built, building, failed, the container starting and
 fallen —: the same lesson, its gradus started again before each snapshot,
 its Docker in that state; and the IDE running on a Docker with no limit of swap,
 against `LessonNoSwapLimit.dc.html`. The lesson on a kit of the learner's own that waits

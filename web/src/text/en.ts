@@ -518,6 +518,15 @@ export const en = {
         noDockerText:
             'The lesson’s IDE and the tutor’s checks run in the course’s container, and Docker runs the container. gradus did not find Docker on this machine, or its service does not answer.',
         noDockerDo: 'Install Docker and start its service. A command in the terminal shows whether it works:',
+        podman: 'Podman is here in place of Docker',
+        podmanText:
+            'Podman stands behind the docker command on this machine. The lesson’s IDE and the tutor’s checks run in the course’s container, and gradus runs it in Docker alone.',
+        podmanDo: 'Install Docker and start its service. The docker command itself shows what stands behind it:',
+        rootless: 'Docker runs without root',
+        rootlessText:
+            'Docker on this machine runs without root (rootless). The programs of a container get another user’s number in it and cannot write files in the course’s folder, so gradus does not start the course’s container.',
+        rootlessDo:
+            'Start the service of ordinary Docker and switch to it by the command below. If the variable DOCKER_HOST chooses Docker, remove it and start gradus again.',
         noLimits: 'Docker does not limit containers',
         noLimitsOf: {
             memory: {

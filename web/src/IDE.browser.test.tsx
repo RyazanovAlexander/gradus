@@ -106,6 +106,25 @@ describe('IDE, the cards of its states', () => {
         expect(card().queryByText(/память/)).toBeNull();
     });
 
+    it('says what stands in Docker’s place, and has it asked again at the learner’s word', async () => {
+        const start = vi.fn<StartIDE>(async () => ({
+            status: 409,
+            state: { state: 'unsupported', cause: 'rootless' },
+        }));
+        renderIDE({ state: 'unsupported', cause: 'podman', error: 'the docker program here is Podman’s' }, { start });
+        expect(heading().textContent).toBe('Вместо Docker здесь Podman');
+        expect(card().getByText(/gradus запускает его только в Docker/)).not.toBeNull();
+        expect(card().getByText('docker version').tagName).toBe('CODE');
+        expect(card().queryByText(/the docker program/)).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        await act(async () => card().getByRole('button', { name: 'Проверить снова' }).click());
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+        // The answer finds another in its place.
+        expect(heading().textContent).toBe('Docker работает без прав root');
+        expect(card().getByText('docker context use default').tagName).toBe('CODE');
+        expect(card().getByRole('button', { name: 'Проверить снова' })).not.toBeNull();
+    });
+
     it('says what to do with no access to Docker, and that its group is root on the machine', () => {
         renderIDE({ state: 'no-access' });
         expect(heading().textContent).toBe('Нет доступа к Docker');
@@ -653,6 +672,8 @@ describe('IDE in English', () => {
         const states: [IDEState, string][] = [
             [{ state: 'no-docker' }, 'Docker is needed'],
             [{ state: 'no-access' }, 'No access to Docker'],
+            [{ state: 'unsupported', cause: 'podman' }, 'Podman is here in place of Docker'],
+            [{ state: 'unsupported', cause: 'rootless' }, 'Docker runs without root'],
             [{ state: 'no-limits', lacks: ['memory', 'pids'] }, 'Docker does not limit containers'],
             [{ state: 'no-limits', lacks: ['memory'] }, 'Docker does not limit containers'],
             [{ state: 'no-limits', lacks: ['pids'] }, 'Docker does not limit containers'],

@@ -389,8 +389,8 @@ mockup-test:
 # the courses, the course's chat, the course's page, the lesson with its IDE and each state of the
 # IDE, the finish, the kits and the page of a kit, and the settings — against draft/mockup/Start.dc.html,
 # Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Lesson.dc.html and the
-# boards of its states, LessonNoDocker, LessonNoAccess, LessonNoLimits, LessonNoSwapLimit, LessonNoImage, LessonBuilding,
-# LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
+# boards of its states, LessonNoDocker, LessonNoAccess, LessonPodman, LessonNoLimits,
+# LessonNoSwapLimit, LessonNoImage, LessonBuilding, LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
 # LessonKitWaits and LessonKitLives, and that failed, LessonKitFailed and LessonKitFallen,
 # FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, Kits.dc.html, KitsOwn.dc.html,
 # Kit.dc.html, KitOwn.dc.html and KitOwnFailed.dc.html, the dialog that deletes a kit with the sheet of

@@ -956,7 +956,7 @@ describe('KitPage in the browser', () => {
     });
 
     it('says the image is not built in any other state than built, with no check', async () => {
-        for (const state of ['not-built', 'building', 'failed', 'no-docker', 'no-access']) {
+        for (const state of ['not-built', 'building', 'failed', 'no-docker', 'no-access', 'unsupported']) {
             renderKit({ readEnvironment: async (): Promise<IDEState> => ({ state }) });
             const environment = await screen.findByRole('region', { name: 'Среда набора' });
             const chip = await within(environment).findByText('Образ ещё не собран');

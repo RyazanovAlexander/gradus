@@ -369,7 +369,7 @@ func TestTheIDEIsStartedByTheLessonsPage(t *testing.T) {
 	}
 
 	// With no image to start from nothing starts, and the page is told the image's state.
-	for _, state := range []string{image.NotBuilt, image.Building, image.Failed, image.NoDocker, image.NoAccess} {
+	for _, state := range []string{image.NotBuilt, image.Building, image.Failed, image.NoDocker, image.NoAccess, image.Unsupported} {
 		ide.onStart = image.State{State: state, Image: testImage}
 		got = ideState{}
 		answer(t, postTo(t, handler, path, `{}`, nil), http.StatusConflict, &got)

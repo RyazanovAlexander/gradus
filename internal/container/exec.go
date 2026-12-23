@@ -59,8 +59,8 @@ type Result struct {
 }
 
 // NotReadyError is a command refused because the course's container does not run and cannot be
-// started now: Docker missing or refusing, the image not built, building or failed, or the
-// container crashed, or not started with no limits. State is the course's state.
+// started now: Docker missing or refusing, or one gradus runs no container on, the image not built, building
+// or failed, or the container crashed, or not started with no limits. State is the course's state.
 type NotReadyError struct {
 	State image.State
 }
@@ -84,6 +84,8 @@ func (e *NotReadyError) Error() string {
 			why += " (" + e.State.Error + ")"
 		}
 		why += ", and the learner starts it again, not a command"
+	case image.Unsupported:
+		why = e.State.Error
 	case NoLimits:
 		why = e.State.Error + "; the learner has Docker asked again, not a command"
 	case image.Built:
@@ -357,9 +359,8 @@ func notRun(code int, output string) bool {
 		strings.HasPrefix(output, "Error response from daemon") || strings.Contains(output, "OCI runtime exec failed")
 }
 
-// crashed is the state of the course's container of the kit if it crashed, or was not started for want
-// of Docker's limits, and true: one of another
-// kit, or of another version of it, is no more the course's.
+// crashed is the state of the course's container of the kit if it crashed, or was not started for what
+// Docker here is, and true: one of another kit, or of another version of it, is no more the course's.
 func (m *Manager) crashed(id string, kit kits.Kit) (image.State, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

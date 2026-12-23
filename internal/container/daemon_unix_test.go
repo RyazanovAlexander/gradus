@@ -12,11 +12,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/image"
 )
 
 // dockerThat is what `docker info` of a Docker of 8 GiB says, by the limits it holds.
 func dockerThat(memory, swap, pids bool) string {
-	return fmt.Sprintf(`{"ID":"x","MemTotal":8589934592,"MemoryLimit":%t,"SwapLimit":%t,"PidsLimit":%t,"SecurityOptions":["name=rootless"]}`, memory, swap, pids)
+	return fmt.Sprintf(`{"ID":"x","MemTotal":8589934592,"MemoryLimit":%t,"SwapLimit":%t,"PidsLimit":%t,"SecurityOptions":["name=seccomp,profile=builtin","name=cgroupns"]}`, memory, swap, pids)
 }
 
 func ran(m *managed) bool {
@@ -35,7 +38,7 @@ func TestNoContainerStartsWithoutItsLimits(t *testing.T) {
 		lacks []string
 		says  string
 	}{
-		{"a rootless Docker with no cgroups", dockerThat(false, false, false), []string{"memory", "pids"}, "cannot limit the memory and the number of processes of a container"},
+		{"both", dockerThat(false, false, false), []string{"memory", "pids"}, "cannot limit the memory and the number of processes of a container"},
 		{"memory", dockerThat(false, false, true), []string{"memory"}, "cannot limit the memory of a container"},
 		{"processes", dockerThat(true, true, false), []string{"pids"}, "cannot limit the number of processes of a container"},
 	} {
@@ -75,6 +78,76 @@ func TestNoContainerStartsWithoutItsLimits(t *testing.T) {
 				t.Errorf("the container that runs says %+v", state)
 			}
 		})
+	}
+}
+
+// TestNoContainerStartsOnARootlessDocker: whatever limits it holds, its containers cannot write in the course's workspace
+// (DECISIONS.md, entry 35); its state says so, a command of the model is refused by it, and the learner's
+// start on an ordinary Docker starts the container.
+func TestNoContainerStartsOnARootlessDocker(t *testing.T) {
+	for _, limits := range []bool{true, false} {
+		m := manager(t, time.Minute)
+		release := m.Hold(testCourse)
+		m.docker.write("info", strings.Replace(dockerThat(limits, limits, limits), "name=cgroupns", "name=rootless", 1))
+		folder := t.TempDir()
+		_, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"beads"}, time.Second)
+		if refused := new(NotReadyError); !errors.As(err, &refused) || refused.State.State != image.Unsupported || !strings.Contains(err.Error(), "Docker here is rootless") || !strings.Contains(err.Error(), "so no command runs") {
+			t.Errorf("a command gave %v", err)
+		}
+		state := m.until(t, image.Unsupported)
+		if state.Cause != docker.CauseRootless || state.Lacks != nil || state.Image != testTag || state.StartedAt.IsZero() {
+			t.Errorf("the state is %+v", state)
+		}
+		if _, _, lives := m.Living(testCourse, testKit.ID); lives {
+			t.Error("a container that did not start lives")
+		}
+		if ran(m) {
+			t.Errorf("docker was asked %q", m.docker.lines("calls"))
+		}
+		m.docker.write("info", dockerThat(true, true, true))
+		if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
+			t.Fatal(err)
+		}
+		if state := m.until(t, Running); state.Cause != "" || state.Error != "" {
+			t.Errorf("the container that runs says %+v", state)
+		}
+		release()
+	}
+}
+
+// TestAnotherDockerWithNoImageIsSeen: the learner turns from a Docker gradus starts no container on to one
+// that has no image of the kit yet. What the first was is over: the course's state is the image's, whose build
+// the learner follows, and a command is told of the image.
+func TestAnotherDockerWithNoImageIsSeen(t *testing.T) {
+	rootless := strings.Replace(dockerThat(true, true, true), "name=cgroupns", "name=rootless", 1)
+	for was, info := range map[string]string{image.Unsupported: rootless, NoLimits: dockerThat(false, false, false)} {
+		m := manager(t, time.Minute)
+		folder := t.TempDir()
+		release := m.Hold(testCourse)
+		m.docker.write("info", info)
+		if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
+			t.Fatal(err)
+		}
+		m.until(t, was)
+		m.docker.write("info", dockerThat(true, true, true))
+		m.images.set(image.State{State: image.NotBuilt})
+		if state, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil || state.State != image.NotBuilt {
+			t.Fatalf("%s: the start gave %+v, %v", was, state, err)
+		}
+		m.images.set(image.State{State: image.Building})
+		if state := m.State(context.Background(), testCourse, testKit); state.State != image.Building {
+			t.Errorf("%s: the state is %+v while the image builds", was, state)
+		}
+		_, err := m.Exec(context.Background(), testCourse, testKit, folder, ".", []string{"beads"}, time.Second)
+		if refused := new(NotReadyError); !errors.As(err, &refused) || refused.State.State != image.Building {
+			t.Errorf("%s: a command gave %v", was, err)
+		}
+		m.images.set(image.State{State: image.Built, Image: testTag})
+		if _, err := m.Start(context.Background(), testCourse, testKit, folder); err != nil {
+			t.Fatal(err)
+		}
+		m.until(t, Running)
+		release()
 	}
 }
 

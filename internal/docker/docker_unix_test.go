@@ -34,13 +34,50 @@ func fake(t *testing.T, body string) (CLI, string) {
 	return CLI{Binary: binary, Environ: func() []string { return []string{"PATH=" + os.Getenv("PATH"), "DOCKER_HOST=unix:///learner.sock"} }}, out
 }
 
+// What `docker version --format '{{json .}}'` gave on 2026-12-23, cut short: Docker's program and daemon,
+// Podman's program — 4.9.3, of Ubuntu's podman-docker, and 6.2.1 —, and Docker's program that reaches
+// Podman's service.
+const (
+	dockers     = `{"Client":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.10.1","ApiVersion":"1.57","BuildTime":"Tue Nov 24 19:47:54 2026","Context":"default"},"Server":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.10.1","Components":[{"Name":"Engine","Version":"29.10.1","Details":{"ApiVersion":"1.57"}},{"Name":"containerd","Version":"v2.4.2"},{"Name":"runc","Version":"1.5.3"}]}}`
+	podman4     = `{"Client":{"APIVersion":"4.9.3","Version":"4.9.3","GoVersion":"go1.22.2","GitCommit":"","BuiltTime":"Thu Jan  1 00:00:00 1970","Built":0,"OsArch":"linux/amd64","Os":"linux"}}`
+	podman6     = `{"Client":{"APIVersion":"6.2.1","Version":"6.2.1","GoVersion":"go1.27.4-X:nodwarf5","GitCommit":"3471162efb28760529d852706c493c29245def6d","BuiltTime":"Tue Nov 24 00:00:00 2026","Built":1795478400,"BuildOrigin":"Fedora Project","OsArch":"linux/amd64","Os":"linux"}}`
+	podmansSock = `{"Client":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.10.1","ApiVersion":"1.41","BuildTime":"Tue Nov 24 19:47:54 2026","Context":"default"},"Server":{"Platform":{"Name":"linux/amd64/ubuntu-24.04"},"Version":"4.9.3","Components":[{"Name":"Podman Engine","Version":"4.9.3","Details":{"APIVersion":"4.9.3"}},{"Name":"Conmon","Version":"conmon version 2.1.10, commit: unknown"}]}}`
+)
+
+// Podman answers as Docker does, and is told by its answer: its own program by the name docker, whose
+// package says on stderr that it is not Docker's, and its service behind Docker's program.
+func TestPodmanInDockersPlaceIsUnsupported(t *testing.T) {
+	for name, said := range map[string]string{"4.9.3": podman4, "6.2.1": podman6, "its service": podmansSock} {
+		cli, _ := fake(t, `echo 'Emulate Docker CLI using podman. Create /etc/containers/nodocker to quiet msg.' >&2; echo '`+said+`'`)
+		if got := cli.Probe(context.Background()); got.Status != Unsupported || got.Cause != CausePodman || !strings.Contains(got.Detail, "Podman") {
+			t.Errorf("%s: the probe found %+v", name, got)
+		}
+	}
+}
+
+func TestARootlessDockerIsAskedFor(t *testing.T) {
+	for body, want := range map[string]bool{
+		`[ "$*" = "info --format {{json .SecurityOptions}}" ] && echo '["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]'`: true,
+		`echo '["name=seccomp,profile=builtin","name=cgroupns"]'`:                                                                         false,
+		`echo null`:                        false,
+		`echo what`:                        false,
+		`echo '["name=rootless"]'; exit 1`: false,
+	} {
+		cli, _ := fake(t, body)
+		if got := cli.Rootless(context.Background()); got != want {
+			t.Errorf("%s: rootless is %v", body, got)
+		}
+	}
+}
+
 func TestAProbeTellsTheStateOfDocker(t *testing.T) {
 	cases := []struct {
 		body   string
 		status Status
 		detail string
 	}{
-		{`[ "$*" = "version --format {{.Server.Version}}" ] && echo 29.10.1`, OK, ""},
+		{`[ "$*" = "version --format {{json .}}" ] && echo '` + dockers + `'`, OK, ""},
+		{`echo 29.10.1`, OK, ""},
 		{`echo 'permission denied while trying to connect to the docker API at unix:///var/run/docker.sock' >&2; exit 1`, NoAccess, "permission denied while trying"},
 		{`echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1`, NoDocker, "Cannot connect to the Docker daemon"},
 	}
@@ -232,7 +269,7 @@ func TestADaemonThatAnswersWithAnErrorSaysWhat(t *testing.T) {
 		t.Errorf("the probe found %+v, want what the daemon said", got)
 	}
 	cli, _ = fake(t, `exit 1`)
-	if got := cli.Probe(context.Background()); got.Status != NoDocker || got.Detail != "docker version --format {{.Server.Version}} exited with 1" {
+	if got := cli.Probe(context.Background()); got.Status != NoDocker || got.Detail != "docker version --format {{json .}} exited with 1" {
 		t.Errorf("a docker that said nothing: %+v", got)
 	}
 }

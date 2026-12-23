@@ -61,7 +61,7 @@ const CauseProfile = "profile"
 
 // over says whether a container of the state is no more, or never was: a start starts it again.
 func over(state string) bool {
-	return state == Crashed || state == NoLimits
+	return state == Crashed || state == NoLimits || state == image.Unsupported
 }
 
 // The labels of a course's container: what it is, the uid of the gradus that started it, its pid,
@@ -396,8 +396,8 @@ func Name(uid int, id string) string {
 }
 
 // State is the state of the container of the course, whose kit is kit: starting, running or
-// crashed, or no-limits; or, with no container of that very version of the kit, the state of the kit's image, as
-// package image says it — built, when a start would start one —; or NoKit, for a course of no kit, the
+// crashed, no-limits or unsupported; or, with no container of that very version of the kit, the state of
+// the kit's image, as package image says it — built, when a start would start one —; or NoKit, for a course of no kit, the
 // zero kit, which has none.
 func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.State {
 	m.mu.Lock()
@@ -454,6 +454,7 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	// Docker is asked outside the lock: it may take its time.
 	state := m.images.State(ctx, kit)
 	if state.State != image.Built {
+		m.reconsider(id)
 		return state, nil
 	}
 	tag := m.images.Image(kit)
@@ -507,6 +508,18 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	go m.run(c, b, previous, tag, workspacePath)
 	c.notify()
 	return b.state, nil
+}
+
+// reconsider lets go of a container that did not start for what Docker was, once Docker asked anew has no
+// image to start it from: the state of the course is then the image's, whose build the learner follows. One
+// that crashed stays, with its log.
+func (m *Manager) reconsider(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.ended && over(c.box.state.State) && c.box.state.State != Crashed {
+		m.retire(c)
+		m.forget(c)
+	}
 }
 
 // current is the state of the course's container if it starts or runs, of the kit, and true; an
@@ -629,8 +642,9 @@ func (m *Manager) refuse(c *course, b *box, reason string) {
 }
 
 // run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
-// before left; Docker asked whether it holds the container's limits (limits); the folder of its workspace/ made, with that of the IDE's settings in it, so that Docker does not make them as root, and the
-// volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
+// before left; Docker asked whether it is rootless and whether it holds the container's limits (limits);
+// the folder of its workspace/ made, with that of the IDE's settings in it, so that Docker does not make them
+// as root, and the volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
 // for the kit's web interface, if it has one. A
 // stop meanwhile ends the waits; a daemon that does not answer in its time is a crash, which a start
 // starts again.
@@ -683,13 +697,13 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	}
 	stopping := b.stopping
 	m.mu.Unlock()
-	lacking := new(limitsError)
+	unsuited := new(unsuitedError)
 	switch failed := new(docker.Error); {
 	case stopping:
 		m.end(c, b, nil)
 		return
-	case errors.As(err, &lacking):
-		m.unlimited(c, b, lacking)
+	case errors.As(err, &unsuited):
+		m.unsuited(c, b, unsuited)
 		return
 	case whose != "":
 		// A gradus that stops ends it itself, as it does one that crashes then (crash).
@@ -949,11 +963,13 @@ func (m *Manager) crashOutside(c *course, b *box, reason string) {
 	m.crash(c, b, nil, reason)
 }
 
-// unlimited ends the container, never started, as one Docker holds no limits for. One stopped on purpose
-// meanwhile keeps its state (end).
-func (m *Manager) unlimited(c *course, b *box, lacking *limitsError) {
+// unsuited ends the container, never started, as one gradus starts none of on this Docker. One stopped on
+// purpose meanwhile keeps its state (end).
+func (m *Manager) unsuited(c *course, b *box, found *unsuitedError) {
+	state := found.state
 	m.mu.Lock()
-	state := image.State{State: NoLimits, Image: b.state.Image, StartedAt: b.state.StartedAt, Error: lacking.Error(), Lacks: lacking.lacks}
+	b.created = false // Docker was not asked to run it, so nothing is to be removed.
+	state.Image, state.StartedAt = b.state.Image, b.state.StartedAt
 	m.mu.Unlock()
 	m.end(c, b, &state)
 }

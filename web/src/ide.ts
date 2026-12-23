@@ -10,14 +10,16 @@ import { kitPath, kitsPath, ownFolder } from './paths';
 
 /**
  * What stands in the IDE's place: Docker missing or not answering, the learner's user not in its
- * group, Docker not able to hold the container's limits (DECISIONS.md, entry 44), the image not built, building, failed; the container starting — or about to be, the image
- * built —, the IDE running, the container fallen; that gradus may not use the course's kit now
- * (DECISIONS.md, entry 45); nothing while the state is not known.
+ * group, Podman or a rootless Docker in its place (DECISIONS.md, entry 35), Docker not able to hold the
+ * container's limits (entry 44), the image not built, building, failed; the container starting — or about
+ * to be, the image built —, the IDE running, the container fallen; that gradus may not use the course's kit
+ * now (entry 45); nothing while the state is not known.
  */
 export type View =
     | 'kit'
     | 'no-docker'
     | 'no-access'
+    | 'unsupported'
     | 'no-limits'
     | 'not-built'
     | 'building'
@@ -39,6 +41,7 @@ export function viewOf(state: IDEState | null): View {
     switch (state?.state) {
         case 'no-docker':
         case 'no-access':
+        case 'unsupported':
         case 'no-limits':
         case 'not-built':
         case 'building':
@@ -97,6 +100,21 @@ export function noDockerSaid(say: Text['ide']): DockerSaid {
 }
 
 /**
+ * What the card says of what stands in Docker's place, on which gradus starts no container: Podman, or a
+ * rootless Docker, by the cause of the state, in the words given (DECISIONS.md, entry 35).
+ */
+export function unsupportedSaid(cause: IDEState['cause'], say: Text['ide']): DockerSaid {
+    return cause === 'rootless'
+        ? {
+              title: say.rootless,
+              text: say.rootlessText,
+              remedy: say.rootlessDo,
+              command: 'docker context use default',
+          }
+        : { title: say.podman, text: say.podmanText, remedy: say.podmanDo, command: 'docker version' };
+}
+
+/**
  * What the card says of a Docker that cannot hold the limits a course's container does not start without,
  * memory and processes, those it lacks named: in the words given (DECISIONS.md, entry 44).
  */
@@ -113,12 +131,12 @@ export function noLimitsSaid(lacks: Limit[], say: Text['ide']): DockerSaid {
 
 /**
  * Whether the state, given in the server's answer to a start or a build, is one the course's stream
- * may not give: Docker asked anew — it was missing, refused or is back —, an image found built, or
+ * may not give: Docker asked anew — it was missing, refused, another in its place or is back —, an image found built, or
  * none to build on this system. The stream gives a build, a start and a crash itself, each when it
  * changes, and an answer of the server may come after a later one of them: those it is left to.
  */
 export function comesAlone(state: IDEState): boolean {
-    return ['no-docker', 'no-access', 'not-built', 'built', 'failed'].includes(state.state);
+    return ['no-docker', 'no-access', 'unsupported', 'not-built', 'built', 'failed'].includes(state.state);
 }
 
 /** The step a build is at, in the words given: its number, of how many, and its name if it has one. */
@@ -188,7 +206,7 @@ export function causeSaid(
     state: IDEState,
     say: Text['ide'],
 ): { text: string; lines: string[]; remedy: string; command: string } | null {
-    if (state.cause === undefined) {
+    if (state.cause !== 'profile') {
         return null;
     }
     return {

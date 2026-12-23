@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/docker"
+	"github.com/RyazanovAlexander/gradus/internal/image"
 )
 
 // The limits of a course's container Docker may be unable to hold (DECISIONS.md, entry 44), as
@@ -19,8 +20,8 @@ const (
 )
 
 // daemon is what gradus takes of `docker info` before each start of a container: the memory Docker has,
-// and which limits it can hold. A limit it cannot is dropped, and the container starts: with no cgroup of
-// its own to write to, as a rootless Docker outside systemd, `docker run` says nothing, and `docker
+// which limits it can hold, and whether it is rootless, among its SecurityOptions. A limit it cannot is
+// dropped, and the container starts: with no cgroup of its own to write to, as a rootless Docker outside systemd, `docker run` says nothing, and `docker
 // inspect` gives the limit that was asked for. `docker info` alone tells, measured (entry 44). A field it
 // does not say is nil.
 type daemon struct {
@@ -28,6 +29,8 @@ type daemon struct {
 	MemoryLimit *bool
 	SwapLimit   *bool
 	PidsLimit   *bool
+
+	SecurityOptions []string
 }
 
 // daemon asks Docker for it at each start, so that a change of the memory of Docker Desktop's virtual
@@ -78,9 +81,13 @@ func (m *Manager) limits(b *box) (int64, error) {
 	return memoryLimit(*d.MemTotal), nil
 }
 
-// refused is why no container starts on this Docker, nil if one may: with no limit of memory, or of
-// processes, a program run away in the container takes the learner's whole machine.
+// refused is why no container starts on this Docker, nil if one may: in a rootless one a container's
+// programs cannot write in the course's workspace (DECISIONS.md, entry 35), whatever its limits; with no
+// limit of memory, or of processes, a program run away in the container takes the learner's whole machine.
 func (d daemon) refused() error {
+	if docker.IsRootless(d.SecurityOptions) {
+		return &unsuitedError{image.State{State: image.Unsupported, Cause: docker.CauseRootless, Error: docker.RootlessDetail}}
+	}
 	var lacks []string
 	if !*d.MemoryLimit {
 		lacks = append(lacks, lacksMemory)
@@ -91,19 +98,20 @@ func (d daemon) refused() error {
 	if len(lacks) == 0 {
 		return nil
 	}
-	return &limitsError{lacks: lacks}
-}
-
-// limitsError is a start refused because Docker cannot hold the limits it names.
-type limitsError struct {
-	lacks []string
-}
-
-func (e *limitsError) Error() string {
 	of := map[string]string{lacksMemory: "the memory", lacksPids: "the number of processes"}
 	var named []string
-	for _, limit := range e.lacks {
+	for _, limit := range lacks {
 		named = append(named, of[limit])
 	}
-	return "Docker on this machine cannot limit " + strings.Join(named, " and ") + " of a container, and gradus starts none without that limit"
+	why := "Docker on this machine cannot limit " + strings.Join(named, " and ") + " of a container, and gradus starts none without that limit"
+	return &unsuitedError{image.State{State: NoLimits, Lacks: lacks, Error: why}}
+}
+
+// unsuitedError is a start refused because of what Docker here is: the state of the course says why.
+type unsuitedError struct {
+	state image.State
+}
+
+func (e *unsuitedError) Error() string {
+	return e.state.Error
 }

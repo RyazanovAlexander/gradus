@@ -506,7 +506,7 @@ func TestAProfileNotWrittenIsACrash(t *testing.T) {
 
 func TestNoContainerStartsWithoutTheImage(t *testing.T) {
 	m := manager(t, time.Minute)
-	for _, state := range []string{image.NoDocker, image.NoAccess, image.NotBuilt, image.Building, image.Failed} {
+	for _, state := range []string{image.NoDocker, image.NoAccess, image.Unsupported, image.NotBuilt, image.Building, image.Failed} {
 		m.images.set(image.State{State: state, Image: testTag})
 		got, err := m.Start(context.Background(), testCourse, testKit, t.TempDir())
 		if err != nil || got.State != state {

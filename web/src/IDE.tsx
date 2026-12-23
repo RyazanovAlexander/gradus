@@ -45,6 +45,7 @@ import {
     noDockerSaid,
     noLimitsSaid,
     tailOf,
+    unsupportedSaid,
     viewOf,
 } from './ide';
 import { Said, warned } from './KitCard';
@@ -243,6 +244,8 @@ function Area({
         }
         case 'no-docker':
             return docker(noDockerSaid(t.ide));
+        case 'unsupported':
+            return docker(unsupportedSaid(shown.cause, t.ide));
         case 'no-limits':
             return docker(noLimitsSaid(shown.lacks ?? [], t.ide));
         case 'no-access':

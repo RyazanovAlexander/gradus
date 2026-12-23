@@ -4663,7 +4663,9 @@ the IDE and its states (below, "What the lesson's screen chose, on
   and the learner's Claude Code or Codex stay on the machine, as entry 27
   has them.
 - **Docker is a requirement of the learner's machine.** Without it no lesson
-  opens, and gradus says to install it. Whether Podman will do is open.
+  opens, and gradus says to install it. Podman does not do, nor
+  does a rootless Docker, and gradus says so (below, "Decided in the task of
+  Podman").
 - **gradus builds the image on the learner's machine**, from a Dockerfile
   embedded in the binary, by `docker build`, once, on the learner's
   explicit action, and again when the files it is built from change.
@@ -5133,7 +5135,7 @@ each `docker exec` — and whose writes give the names of the DNS queries.
   not open, or the files of `workspace/` may not be the learner's. What
   brings it back: gradus is about to be run on macOS, or a learner asks for
   Windows; the probe of the container above is then repeated there. Podman
-  is not checked: a row of `run/DEBT.md` holds it.
+  was probed since, on 2026-12-23 (below, "Decided in the task of Podman").
 - The image is large: 2.03 GB on disk and 513 MB compressed for amd64, and
   about 80 MB more compressed with `gcc`; 375 MB of it is the Copilot the
   Dockerfile hides, which stays in the base's layer. A container holds about
@@ -5903,6 +5905,80 @@ and has a policy beside it that keeps the interface's requests to its own
 origin, while the second is gone; the frame has a sandbox. The image of
 the learner's own kit is built once they confirm its files, from the chat or
 the kit's page as well as from the lesson's.
+
+**Decided in the task of Podman**, on 2026-12-23, by the orchestrating
+agent, on the owner's commission, by the numbers of a probe:
+
+- **gradus does not support Podman.** It knows it and says so, in the IDE's
+  place, and builds nothing and starts nothing on it: the state
+  `unsupported`, with the `cause` `podman`. A command of the model is refused
+  with the same reason, and the example of a kit of the learner's own could
+  not be run, which is no fault of the kit.
+- **How it is known**: by `docker version --format '{{json .}}'`, the one
+  question gradus asked already, in another form. Podman's service behind
+  Docker's program names a component "Podman Engine"; Podman's own program
+  calls the time it was built at `BuiltTime`, which Docker's calls
+  `BuildTime`. An answer that cannot be read is taken for Docker's, as
+  before.
+- **A rootless Docker is refused too**, by the same card in other words: the
+  `cause` `rootless`, by `name=rootless` among the `SecurityOptions` of
+  `docker info`. It is asked before an image is built and at each start,
+  before the limits of entry 44: with or without them the lesson cannot
+  write its files. The card says to start the service of ordinary Docker and
+  to switch to it, by `docker context use default`, and to remove `DOCKER_HOST`
+  where it is set, which is stronger. A course refused so shows the state of the
+  image once the Docker turned to has none. What it left in that
+  Docker can still be deleted from gradus.
+- **Measured on Podman**, 4.9.3 of Ubuntu 24.04 with its `podman-docker` and
+  6.2.1 of Podman's own image, each rootless, the learner uid 1000, in
+  containers with no privilege, Linux 7.2.15:
+  - with gradus as it was no lesson opens: `docker info --format
+    '{{.MemTotal}}'` exits with 125, and an image that is not there is
+    "image not known", which gradus took for a fault of Docker;
+  - `--tmpfs` with `uid=` and `gid=` is refused, "unknown mount option", by
+    both, and through Docker's program too;
+  - by `--user 1000:1000` the container cannot write in `workspace/`,
+    "Permission denied". `--userns=keep-id` mends it by Podman's program,
+    and Docker's program refuses that flag;
+  - with no cgroup of its own to write to, 4.9.3 drops the limits in
+    silence: 150 processes ran under a limit of 100, and 400 MB went into 256
+    MiB, while `inspect` gives what was asked; 6.2.1 refuses the start. Podman's
+    service says `true` of the limits of memory and processes all the same;
+  - `volume create` of a volume that is there exits with 125; the short name
+    of the base's image, `codercom/code-server`, is not resolved;
+  - the rest holds: the image of the Go kit was built by 6.2.1 in 388
+    seconds, with a registry named for it and the host's network, and, with a
+    shim that translated the flags, the bridge to code-server answered in 0.8
+    to 2.3 seconds, `go test -race` passed, and gradus's rules of seccomp for
+    `namespaces` and `aslr` worked.
+- **Measured on a rootless Docker** 29.10.1, in `docker:29.10.1-dind-rootless`:
+  by `--user 1000:1000`, on a folder of the learner's with the mode 0755,
+  `touch` in `workspace/` is "Permission denied"; the uid 1000 of the
+  container is 100999 outside it. As root of the container it writes.
+- **Not checked**: Podman run by root; its limits with a cgroup that systemd
+  delegates; `/dev/net/tun`, the profile of `perf` and SELinux there; the empty
+  tmpfs over `workspace/.vscode`, which came after the probe; Podman
+  Desktop on macOS; the IDE in a browser, and a lesson from its start to
+  «Проверить», on Podman. On a rootless Docker, a course of gradus from end
+  to end, and `docker context use default` on a learner's machine. A Docker
+  of root's with `userns-remap` shifts the uids too, most likely with the same
+  refusal; it was not measured, and gradus does not look for it.
+- **Rejected**:
+  - **Podman supported now**: a second set of flags of the start, by which
+    program answers, since Docker's program refuses `keep-id`; the names of
+    the base images written whole in the kits, which changes the hash of
+    each and builds each anew; limits that hold or not by the version and by
+    the machine's cgroup, where the service says they hold; and a second
+    program for each test with Docker. No learner has asked. What brings it
+    back: a learner asks for Podman; the probe is then repeated, with what
+    was not checked.
+  - **Podman not told from Docker**, as it was: the learner reads that Docker
+    is needed where a `docker` command answers.
+  - **The container run as its root on a rootless Docker**, where that root
+    is the learner outside: the images of the kits, the commands of the model
+    and the folders of the container are all made for the learner's uid, and
+    would need a second form for one kind of Docker. That `touch` alone was
+    tried so.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
@@ -9631,7 +9707,8 @@ agent, to whom the owner had left the choices of the task:
   interface has no place for the strip, and there the log alone says it.
 - **Measured** on Docker 29.10.1 in the image `docker:29.10.1-dind-rootless`,
   Linux 7.2.15, cgroup v2, a rootless daemon with no systemd, so with no
-  cgroup of its own:
+  cgroup of its own — a kind of Docker gradus starts no container on since,
+  whatever its limits (entry 35, "Decided in the task of Podman"):
   - `docker info` says `false` of the three, and `CgroupDriver` `none`;
   - `docker run` with gradus's flags exits with 0 and writes nothing to
     stderr, and `docker inspect` gives the limits that were asked for;

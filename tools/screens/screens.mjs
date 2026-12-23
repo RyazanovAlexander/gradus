@@ -1060,6 +1060,14 @@ export const NO_ACCESS = ideState({
     title: 'Нет доступа к Docker',
 });
 
+/** The lesson with Podman in Docker's place: draft/mockup/LessonPodman.dc.html. */
+export const PODMAN = ideState({
+    name: 'Podman',
+    mockup: 'LessonPodman.dc.html',
+    mode: 'podman',
+    title: 'Вместо Docker здесь Podman',
+});
+
 /** The lesson with a Docker that cannot limit a container's memory and processes: draft/mockup/LessonNoLimits.dc.html. */
 export const NO_LIMITS = ideState({
     name: 'Docker with no limits',
@@ -2553,6 +2561,7 @@ export const SCREENS = [
     LESSON,
     NO_DOCKER,
     NO_ACCESS,
+    PODMAN,
     NO_LIMITS,
     NO_IMAGE,
     BUILDING,
@@ -2681,6 +2690,7 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
  *   and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs of it —,
  *   and so does the show of a file of the lesson in the IDE;
  * - `no-docker`: its daemon does not answer; `no-access`: it refuses the learner's user;
+ * - `podman`: it is Podman's program by that name;
  * - `not-built`: no image; `building`: no image, and a build writes the lines of `building.txt`
  *   beside it and goes on until gradus stops; `failed`: no image, and a build writes `failed.txt`
  *   and fails; but in each of them the image of a tag kept is there: `kept` beside it lists them, those asked
@@ -2714,8 +2724,9 @@ version)
     case "$mode" in
     no-docker) echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1 ;;
     no-access) echo 'permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock' >&2; exit 1 ;;
+    podman) echo '{"Client":{"APIVersion":"6.2.1","Version":"6.2.1","BuiltTime":"Tue Nov 24 00:00:00 2026","OsArch":"linux/amd64","Os":"linux"}}'; exit 0 ;;
     esac
-    echo 29.10.1 ;;
+    echo '{"Client":{"Version":"29.10.1","BuildTime":"Tue Nov 24 19:47:54 2026"},"Server":{"Version":"29.10.1","Components":[{"Name":"Engine","Version":"29.10.1"}]}}' ;;
 image)
     case "$mode" in
     not-built|building|failed)

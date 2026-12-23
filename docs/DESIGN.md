@@ -261,7 +261,8 @@ The agent loop is the only place where the model runs.
   open asks the LLM for one first. Until the IDE runs, and once it has
   fallen, a card of its state takes its place, with the chat working beside
   it, so that the lesson's page opens without the IDE: Docker missing or out
-  of the learner's reach, or not able to hold the container's limits of
+  of the learner's reach, Podman or a rootless Docker in its place (entry
+  35), or a Docker not able to hold the container's limits of
   memory and processes (entry 44), with «Проверить снова»; the image not built — what
   the course's environment is, how long its build takes, how much it
   downloads and from where —, with «Собрать среду», the learner's action and
@@ -770,9 +771,9 @@ The LLM decides how to verify. Three things make that work:
    command that checks and does not only read (entries 6 and 32). Only a
    verdict «верно» reached by running makes a node «подтверждено делом».
 
-Where `run` refuses — no container to run in: Docker missing, or not able to
-hold the container's limits, the image not built or building, a container that
-crashed (entry 35) — the model is told why, and a verdict it gives is `judged`.
+Where `run` refuses — no container to run in: Docker missing, rootless or
+Podman in its place, or not able to hold the container's limits, the image not
+built or building, a container that crashed (entry 35) — the model is told why, and a verdict it gives is `judged`.
 What «Проверить» does while there is no container stays open («Open
 questions», 7): today it calls the model as it does with one.
 
@@ -856,8 +857,11 @@ off; a done task moves to an archive under `docs/plan/`.
   the subject's toolchain alone, from an image built on the learner's
   machine.
 - Docker Desktop on macOS and Windows with Docker: not checked, Windows not
-  decided, and both accepted as a risk (entry 35). Podman: not checked.
-  Ubuntu's Docker of a snap: not checked; its `docker` program does not see
+  decided, and both accepted as a risk (entry 35).
+- Podman, and Docker without root: a course's container does not run on
+  them, probed on 2026-12-23; gradus knows them and says so on the card in the
+  IDE's place (entry 35). A learner who asks for Podman brings it back.
+- Ubuntu's Docker of a snap: not checked; its `docker` program does not see
   gradus's temporary files, and the card of the container says to start gradus
   with `TMPDIR` in the home folder (entry 44); whether its daemon reaches the
   default folder of courses, which is hidden, is not known (entry 30).

@@ -245,6 +245,15 @@
       "x": 10640,
       "y": 3540
     },
+    "LessonPodman.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5o · Урок: вместо Docker — Podman",
+      "w": 1440,
+      "x": 10640,
+      "y": 4640
+    },
     "LessonStarting.dc.html": {
       "expand": "fill",
       "h": 944,
@@ -326,6 +335,7 @@
     "LessonKitFallen.dc.html",
     "LessonNoLimits.dc.html",
     "LessonNoSwapLimit.dc.html",
+    "LessonPodman.dc.html",
     "ChatKit.dc.html",
     "Waiting.dc.html",
     "Start.dc.html",

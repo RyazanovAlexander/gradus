@@ -211,6 +211,7 @@ func TestABuildIsAnsweredByTheStateItLeaves(t *testing.T) {
 		{image.Built, http.StatusOK},
 		{image.NoDocker, http.StatusConflict},
 		{image.NoAccess, http.StatusConflict},
+		{image.Unsupported, http.StatusConflict},
 		{image.Failed, http.StatusConflict},
 	}
 	for _, c := range cases {

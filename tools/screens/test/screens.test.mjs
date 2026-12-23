@@ -46,6 +46,7 @@ import {
     offline,
     outputOf,
     PAGE,
+    PODMAN,
     QUOTA_STREAM,
     record,
     SCREENS,
@@ -323,7 +324,8 @@ test('the docker of the comparison answers as a Docker with the image built, and
     const fake = await fakeDocker();
     t.after(() => fake.close());
     const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
-    assert.match(await run(['version', '--format', '{{.Server.Version}}']), /^\d+\.\d+\.\d+\n$/);
+    const { Server } = JSON.parse(await run(['version', '--format', '{{json .}}']));
+    assert.deepEqual(Server.Components, [{ Name: 'Engine', Version: '29.10.1' }]);
     assert.match(await run(['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0']), /^sha256:/);
     assert.equal(await run(['volume', 'create', 'gradus-cache-1000']), 'gradus-cache-1000\n');
     assert.equal(await run(['ps', '--all']), '');
@@ -356,14 +358,18 @@ test('the docker of the comparison answers in each of its modes as such a Docker
         assert.match(error.stderr, said);
         return error;
     };
-    const version = ['version', '--format', '{{.Server.Version}}'];
+    const version = ['version', '--format', '{{json .}}'];
     const inspect = ['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0'];
     await fake.mode('no-docker');
     await fails(version, /Cannot connect to the Docker daemon/);
     await fake.mode('no-access');
     await fails(version, /permission denied/);
+    // Podman's program, told by the time it was built, which Docker's calls BuildTime.
+    await fake.mode('podman');
+    const { Client, Server } = JSON.parse(await run(version));
+    assert.deepEqual([typeof Client.BuiltTime, Client.BuildTime, Server], ['string', undefined, undefined]);
     await fake.mode('not-built');
-    assert.match(await run(version), /^\d/);
+    assert.equal(JSON.parse(await run(version)).Server.Version, '29.10.1');
     await fails(inspect, /No such image: gradus-course:1000-1000-0/);
     // A build that fails writes the board's lines of one, and one in progress those of one going on.
     await fake.mode('failed');
@@ -552,6 +558,7 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(KIT_WAITS.departures).length, 1);
     assert.equal(steps(NO_LIMITS.departures).length, 1);
+    assert.equal(steps(PODMAN.departures).length, 1);
     assert.equal(steps(NO_SWAP_LIMIT.departures).length, 2);
     assert.equal(steps(KIT_LIVES.departures).length, 2);
     assert.equal(steps(KIT_FAILED.departures).length, 1);

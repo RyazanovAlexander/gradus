@@ -817,7 +817,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * run, and beside a container of a course that crashed, of which `ran` says that its web interface had
  * answered: it fell later; and `previous`, beside a build that failed, is the
  * version that can be put back and used at once. `cause` is why a container did not start, where gradus knows
- * it: `profile`, Docker does not see the file it is to read the container's profile of seccomp from (entry 44).
+ * it: `profile`, Docker does not see the file it is to read the container's profile of seccomp from (entry 44);
+ * and what the `unsupported` in Docker's place is: `podman`, or a `rootless` Docker (entry 35).
  */
 export type IDEState = {
     state: string;
@@ -828,7 +829,7 @@ export type IDEState = {
     output?: string[];
     exitCode?: number;
     error?: string;
-    cause?: 'profile';
+    cause?: 'profile' | 'podman' | 'rootless';
     ran?: boolean;
     lacks?: Limit[];
     address?: string;
@@ -938,7 +939,7 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
-        (cause === undefined || cause === 'profile') &&
+        (cause === undefined || cause === 'profile' || cause === 'podman' || cause === 'rootless') &&
         (ran === undefined || typeof ran === 'boolean') &&
         (lacks === undefined || (Array.isArray(lacks) && lacks.every(isLimit))) &&
         (address === undefined || typeof address === 'string') &&

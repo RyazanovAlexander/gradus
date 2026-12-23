@@ -1,6 +1,6 @@
 // The build of the image of a kit of the learner's own (DECISIONS.md, entry 45), which is the learner's
 // action: what stands under its state — the step and the output while it builds, the last lines once it
-// failed (KitFailure.tsx), Docker missing or refusing —, with the action that builds it, builds it again or
+// failed (KitFailure.tsx), Docker missing or refusing, or another in its place —, with the action that builds it, builds it again or
 // asks Docker anew. On the page of the kit (OwnKit.tsx) and on the card of a draft confirmed in the chat (ChatKit.tsx).
 import './theme.css';
 import './ide.css';
@@ -10,7 +10,7 @@ import { Output, Progress } from './Building';
 import { useAction } from './environment';
 import { useText } from './i18n';
 import { FileOpenIcon } from './icons';
-import { tailOf, viewOf } from './ide';
+import { tailOf, unsupportedSaid, viewOf } from './ide';
 import { BuildFailed, type PutBackKit, type Telling } from './KitFailure';
 
 /** What the build asks of gradus's server, of the kit with the id. */
@@ -62,6 +62,7 @@ export function KitBuild({
         </button>
     );
     const output = tailOf(image.output);
+    const other = unsupportedSaid(image.cause, t.ide);
     return (
         <>
             {view === 'building' && (
@@ -105,6 +106,14 @@ export function KitBuild({
                     </p>
                     <p>{t.ide.noAccessDo}</p>
                     <code className="ide-command">sudo usermod -aG docker $USER</code>
+                    {action(t.ide.checkAgain, check)}
+                </>
+            )}
+            {view === 'unsupported' && (
+                <>
+                    <p>{other.text}</p>
+                    <p>{other.remedy}</p>
+                    <code className="ide-command">{other.command}</code>
                     {action(t.ide.checkAgain, check)}
                 </>
             )}

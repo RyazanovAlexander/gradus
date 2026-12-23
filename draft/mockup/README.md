@@ -58,6 +58,7 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonKitFallen.dc.html` | 5l · Урок: контейнер своего набора не запускается | the same with the container of the kit ending as it starts: «Отдать тьютору» and «Перезапустить» |
 | `LessonNoLimits.dc.html` | 5m · Урок: Docker не ограничивает контейнеры | the lesson with a Docker that cannot limit a container's memory and processes, in the IDE's place, and «Проверить снова» |
 | `LessonNoSwapLimit.dc.html` | 5n · Урок: Docker не ограничивает swap | the IDE running on a Docker that cannot limit swap alone: a strip over it |
+| `LessonPodman.dc.html` | 5o · Урок: вместо Docker — Podman | the lesson with Podman in Docker's place, on which gradus starts no container, in the IDE's place |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
 | `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, whose example did not pass, «Haskell», which waits for them, and a folder gradus cannot read |
@@ -1371,6 +1372,27 @@ names that one alone; both strips, of the kit and of swap, one under the other;
 and a kit with no web interface, whose container runs with no word of swap on the
 page.
 
+### The lesson on Podman, and on a rootless Docker — `LessonPodman.dc.html`
+
+Drawn on 2026-12-23 by entry 35 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+"Decided in the task of Podman", by the agent; it is of this folder, not of the
+owner's canvas. It is `LessonNoDocker.dc.html` in other words: «Вместо Docker
+здесь Podman»; «За командой docker на этой машине стоит Podman. IDE урока и
+проверки тьютора работают в контейнере курса, а gradus запускает его только в
+Docker.»; «Установите Docker и запустите его службу. Что стоит за командой
+docker, покажет она сама:», `docker version`; «Проверить снова»; «Чат с тьютором
+работает и без IDE.»
+
+**What no board draws**, in words: the same card on a rootless Docker. «Docker
+работает без прав root»; «Docker на этой машине запущен без прав root
+(rootless). Программы контейнера получают в нём номер другого пользователя и не
+могут записать файлы в папку курса, поэтому gradus не запускает контейнер
+курса.»; «Запустите службу обычного Docker и переключитесь на неё командой ниже.
+Если Docker выбран переменной DOCKER_HOST, уберите её и снова запустите
+gradus.», `docker context use default`. And both on the page of a kit of the
+learner's own and on its card in the chat, before a build: the text, what to do,
+the command and «Проверить снова», with no heading.
+
 ### The lesson on a kit gradus may not use now — `LessonKitWaits.dc.html`, `LessonKitLives.dc.html`
 
 Drawn on 2026-12-22 by entry 45 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
@@ -2028,9 +2050,9 @@ entry 7 holds.
       does while there is no container — no Docker, no image, a build
       running —, since the model's commands run in it: the boards of the
       states draw it as it is, and decide nothing of it. Both are in
-      [docs/DESIGN.md](../../docs/DESIGN.md), "Open questions", 7; Podman, Docker
-      Desktop on macOS and Windows, which a row of
-      [run/DEBT.md](../../run/DEBT.md) holds.
+      [docs/DESIGN.md](../../docs/DESIGN.md), "Open questions", 7; and Docker
+      Desktop on macOS and Windows, a risk entry 35 accepts. Podman it refuses
+      since 2026-12-23: `LessonPodman.dc.html`.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
     - Decided on 2026-12-08, entry 26: until the lesson gives the current

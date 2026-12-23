@@ -25,6 +25,9 @@ const (
 	NoDocker = string(docker.NoDocker)
 	// NoAccess: the daemon refuses the learner's user, who is not in Docker's group.
 	NoAccess = string(docker.NoAccess)
+	// Unsupported: what answers is Podman, or a rootless Docker, on which gradus runs no container; Cause
+	// says which.
+	Unsupported = string(docker.Unsupported)
 	// NotBuilt: Docker answers, and the image of these files for this uid is not there.
 	NotBuilt = "not-built"
 	// Building: the build runs, with its step and its output.
@@ -56,7 +59,9 @@ type State struct {
 	// Error says what failed: the error of the build, what docker said, or why there is no build.
 	Error string `json:"error,omitempty"`
 	// Cause names why a container of a course did not start, where gradus knows it and the screen says it
-	// in the learner's language: container.CauseProfile, with what docker said in Output. Of any other Error alone says it.
+	// in the learner's language: container.CauseProfile, with what docker said in Output; or why it starts none
+	// on what answers in Docker's place, docker.CausePodman and docker.CauseRootless. Of any other Error alone
+	// says it.
 	Cause string `json:"cause,omitempty"`
 	// Ran says of a container of a course that ended by itself that its web interface had answered: it
 	// started, and fell later. Of a kit with no web interface nobody knows, and nothing is said.
@@ -317,11 +322,12 @@ func (b *Builder) running() (State, bool) {
 }
 
 // docker probes Docker and looks for the image: the state if it is not one to build in — Docker
-// missing or refusing, the image there —, and false; or true, Docker ready and no image.
+// missing or refusing, Podman in its place, the image there —, and false; or true, Docker ready and no
+// image. Whether Docker is rootless is asked before a build alone: with the image there, the start of a container asks it.
 func (b *Builder) docker(ctx context.Context) (State, bool) {
 	probe := b.cli.Probe(ctx)
 	if probe.Status != docker.OK {
-		return State{State: string(probe.Status), Image: b.tag, Error: probe.Detail}, false
+		return State{State: string(probe.Status), Image: b.tag, Error: probe.Detail, Cause: probe.Cause}, false
 	}
 	exists, err := b.cli.ImageExists(ctx, b.tag)
 	if err != nil {
@@ -330,11 +336,14 @@ func (b *Builder) docker(ctx context.Context) (State, bool) {
 	if exists {
 		return State{State: Built, Image: b.tag}, false
 	}
+	if b.cli.Rootless(ctx) {
+		return State{State: Unsupported, Image: b.tag, Error: docker.RootlessDetail, Cause: docker.CauseRootless}, false
+	}
 	return State{}, true
 }
 
 // Build starts the build, the learner's explicit action, and gives the state it leaves: building,
-// and the build under way if one was; or, with no build started, Docker missing or refusing, the
+// and the build under way if one was; or, with no build started, Docker missing, refusing or unsupported, the
 // image built already, or no build on this system.
 func (b *Builder) Build(ctx context.Context) State {
 	if b.broken != nil {

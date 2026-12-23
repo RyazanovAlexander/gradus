@@ -17,6 +17,7 @@ import {
     stepOf,
     TAIL,
     tailOf,
+    unsupportedSaid,
     viewOf,
 } from './ide';
 
@@ -27,6 +28,7 @@ describe('viewOf', () => {
         for (const state of [
             'no-docker',
             'no-access',
+            'unsupported',
             'no-limits',
             'not-built',
             'building',
@@ -97,6 +99,23 @@ describe('a kit gradus may not use now', () => {
     });
 });
 
+describe('unsupportedSaid', () => {
+    it('says what stands in Docker’s place, by the cause, and what to do', () => {
+        expect(unsupportedSaid('podman', ru)).toEqual({
+            title: 'Вместо Docker здесь Podman',
+            text: 'За командой docker на этой машине стоит Podman. IDE урока и проверки тьютора работают в контейнере курса, а gradus запускает его только в Docker.',
+            remedy: 'Установите Docker и запустите его службу. Что стоит за командой docker, покажет она сама:',
+            command: 'docker version',
+        });
+        const rootless = unsupportedSaid('rootless', en);
+        expect(rootless.title).toBe('Docker runs without root');
+        expect(rootless.text).toMatch(/cannot write files in the course’s folder/);
+        // The variable is stronger than the context, and gradus holds the one it was started with.
+        expect(rootless.remedy).toMatch(/DOCKER_HOST.*start gradus again/);
+        expect(rootless.command).toBe('docker context use default');
+    });
+});
+
 describe('noLimitsSaid', () => {
     it('names the limits Docker cannot hold, those of them alone', () => {
         expect(noLimitsSaid(['memory', 'pids'], ru)).toEqual({
@@ -118,9 +137,11 @@ describe('noLimitsSaid', () => {
 
 describe('comesAlone', () => {
     it('takes from an answer the states the stream may not give, and leaves it a build, a start and a crash', () => {
-        expect(['no-docker', 'no-access', 'not-built', 'built', 'failed'].every((state) => comesAlone({ state }))).toBe(
-            true,
-        );
+        expect(
+            ['no-docker', 'no-access', 'unsupported', 'not-built', 'built', 'failed'].every((state) =>
+                comesAlone({ state }),
+            ),
+        ).toBe(true);
         expect(['building', 'starting', 'running', 'crashed', 'no-limits'].some((state) => comesAlone({ state }))).toBe(
             false,
         );
@@ -205,6 +226,7 @@ describe('causeSaid', () => {
 
     it('says nothing of a container that fell by any other cause', () => {
         expect(causeSaid(crashed, ru)).toBeNull();
+        expect(causeSaid({ state: 'unsupported', cause: 'podman' }, ru)).toBeNull();
     });
 });
 
@@ -227,7 +249,16 @@ describe('hasArea', () => {
     it('gives the IDE an area but in a course of no kit, and a kit of no web interface only while the learner acts', () => {
         expect(hasArea(null)).toBe(true);
         expect(hasArea({ state: 'no-kit' })).toBe(false);
-        for (const state of ['no-docker', 'no-access', 'no-limits', 'not-built', 'building', 'failed', 'crashed']) {
+        for (const state of [
+            'no-docker',
+            'no-access',
+            'unsupported',
+            'no-limits',
+            'not-built',
+            'building',
+            'failed',
+            'crashed',
+        ]) {
             expect(hasArea({ state })).toBe(true);
         }
         for (const state of ['built', 'starting', 'running']) {
