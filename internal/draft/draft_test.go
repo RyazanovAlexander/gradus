@@ -130,8 +130,9 @@ func TestTheToolsSayFacts(t *testing.T) {
 			t.Errorf("a description is %d bytes", len(text))
 		}
 	}
-	// The bound of an answer is that of the one adapter that names one.
-	holds(t, writeDescription, fmt.Sprintf("an answer is cut at %d,000 tokens", anthropic.MaxTokens/1000))
+	// The bounds of an answer are those of the one adapter that names any.
+	holds(t, writeDescription, fmt.Sprintf("through Anthropic's API is cut at %d,000 tokens", anthropic.MaxTokens/1000))
+	holds(t, writeDescription, fmt.Sprintf("through another server of its format at %d,000", anthropic.OtherMaxTokens/1000))
 	if len(contract) > 8<<10 {
 		t.Errorf("the contract is %d bytes", len(contract))
 	}

@@ -2083,10 +2083,11 @@ messages was built:**
 - **The request**: the key in `x-api-key`, never in `Authorization`;
   `anthropic-version: 2026-10-21`, the current version, which the request
   meets alike on the earlier one, since gradus sends no parameter of
-  sampling; `max_tokens` 16000, which the format requires: room for the
+  sampling; `max_tokens` 16000 — since 2026-12-23 64000 to Anthropic's own
+  API, below —, which the format requires: room for the
   thinking of today's models, which counts against it and cannot be
   switched off on some, and for a short turn of the tutor, well below what
-  any current model allows. Rejected: 64000, which Anthropic advises for a
+  any current model allows. Rejected then: 64000, which Anthropic advises for a
   stream, but a new key's limits may be measured by it; 8192, which a
   model's thinking may spend before the answer. The call's 5 minutes, not
   the tokens, bound a long turn: at the speed of a large model, 16000
@@ -2101,6 +2102,20 @@ messages was built:**
   answer; `max_tokens` and any other reason, `refusal` among them, end the
   call `failed` with the message written, as with the OpenAI-compatible
   format.
+
+**Amended on 2026-12-23** by the agent and the orchestrator of the work, after
+a probe on Anthropic's API: **`max_tokens` is 64000 to Anthropic's own API**,
+the base URL by default, and stays 16000 to another server of the format. A
+kit of the learner's own did not fit in 16000 (entry 45). By Anthropic's
+documentation, read that day, each model its API serves gives at least 64
+thousand tokens in an answer, `claude-opus-5-6` 128 thousand; a limit of
+output tokens a minute counts those generated, not `max_tokens`, so the
+reason 64000 was rejected for does not hold; and a large `max_tokens` asks for
+a stream, which gradus reads always. The call's 5 minutes end a long answer
+first: at the 120 tokens a second measured, about 36 thousand. Rejected:
+**64000 to every server** — a local model's whole context may be shorter, and a
+server may refuse such a request —; **128000** — not every model of the API
+allows it, and the time ends the answer long before.
 
 **Decided since by the owner, on 2026-12-08, when the tools of an API were
 built:**
@@ -4430,8 +4445,7 @@ the owner's calls, with tools, showed none.
   keeps carry none; each request marks its own. A local runtime of the
   format, at another base URL, is sent the system prompt as a text and no
   mark, as before: it keeps no cache of the kind and may refuse a field it
-  does not know. The marks are checked against a fake only (`run/DEBT.md`,
-  D9).
+  does not know. Measured on Anthropic's API, below.
 - **Today's date** leaves the head: an engine's stdin ends with it; an
   API's system prompt no longer has it, and a text of gradus's at the end of
   the last message says it. The OpenAI-compatible format sends no mark: a
@@ -4449,6 +4463,24 @@ are written again in each call, and grow with the lesson. Against 94,869
 before. Writes of a few thousand tokens would need the lesson's own
 turns read from the cache, which the probe shows Claude Code
 cannot do across calls.
+
+**Measured on Anthropic's own API**, on 2026-12-23, `claude-opus-5-6`, whose
+shortest prefix a cache takes is 512 tokens: a course whose request is six
+thousand characters, its goal confirmed, one lesson opened, then two short
+messages in its chat two seconds apart, each a call of one request. By
+`usage` in the journal:
+
+| Message | Read | Written | Neither |
+|---|---|---|---|
+| the first | 10,813 | 18,162 | 4 |
+| the second | 20,614 | 8,546 | 4 |
+
+The first read the tools and the system prompt and wrote the rest; the second
+read the 9,801 tokens of the turns before the lesson too. What it wrote is the
+lesson's own turns, written again in each call, as on Claude Code: the mark on
+the last message stands after the date, before which the next call puts new
+turns, so no later call finds what it wrote. A fourth mark, before the date,
+is put off (`run/DEBT.md`, D42).
 
 **Rejected.**
 
@@ -10673,11 +10705,30 @@ real model through Claude Code 2.1.354.
   of output, its thinking counted. Built by hand, its image was made at the
   first try and its example passed. A draft spoiled by hand was
   mended in 27 seconds. So the limits of a call stay. An answer through
-  Anthropic's API is cut at 16,000 tokens, its thinking counted
+  Anthropic's API was cut at 16,000 tokens, its thinking counted
   (`internal/provider/anthropic`), and a call of a tool cut so is not run:
-  `write_kit` tells it, and that a draft may take several calls. Not tried on
-  that API.
-  Rejected: **a higher bound of an answer there**, for this one tool.
+  `write_kit` tells the bound, and that a draft may take several calls.
+- **The probe on Anthropic's API**, on 2026-12-23, `claude-opus-5-6`, the same
+  request for a kit of Haskell twice. With the bound at 16,000 tokens the model
+  read the kit it chose to begin from, and its next answer was cut, though
+  `write_kit` told the bound: 136 seconds into the call, 16,473 tokens of
+  output in it, no draft — what of the answer was thinking and what the kit the
+  journal does not say —, and the learner is told that the call failed and to
+  write again. So the bound there is 64,000 (entry 27). With it
+  the card came in one call of the model, 235 of its 300 seconds, 5 requests,
+  32,509 tokens of output: the model wrote the kit in one `write_kit`, whose
+  `files` came as a text of broken JSON and were refused, then again in three
+  calls in one answer, 12 files with no fault. The kit was not confirmed nor
+  built.
+- **The time of a call is now the nearer bound there**, 65 seconds from that
+  probe's end: the first writing of the kit took 166 seconds and the second 61,
+  and another such refusal might not have fitted. The 5 minutes stay (entry
+  27). By the code and its tests, not a probe: a call the time ends after a
+  `write_kit` leaves the draft, which each `write_kit` puts on the disk before
+  its result, and the learner is told that the tutor was out of time, that the
+  draft is saved and that «Продолжай» goes on from it; one it ends within the
+  first writing leaves no draft, and the learner is told to write again, more
+  briefly.
 
 **Settled in the task of the showing**, on 2026-12-22, by the agent and the
 orchestrator of the work, after a probe on a real model through Claude Code

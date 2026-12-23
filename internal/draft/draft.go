@@ -54,8 +54,8 @@ const (
 		"as it is, with no from. Then remove takes files away, files writes files whole, and edits replaces a piece of " +
 		"a file: old, which the file holds exactly once, by new; several edits of a file go in their order. A draft " +
 		"with every file removed is gone, and the next write begins it again. A draft may take several calls, some of its " +
-		"files in each: through an API an answer is cut at 16,000 tokens, its thinking counted, and a call cut so writes " +
-		"nothing, while 20 KB of files fit. Each file is written or refused by itself, and the result says which, what the draft holds then, and every fault gradus " +
+		"files in each: an answer through Anthropic's API is cut at 64,000 tokens, its thinking counted, and through " +
+		"another server of its format at 16,000; a call cut so writes nothing, while 20 KB of files fit. Each file is written or refused by itself, and the result says which, what the draft holds then, and every fault gradus " +
 		"finds in it as a kit. Nothing of a draft is built or run. The contract of a kit's folder is given by read_kit."
 	showDescription = "Show the learner the draft of a kit, by its id, as a card: its picture and name, what it is for, the " +
 		"commands you will run in it, what its build downloads and from where, what widens the boundary of its container, and " +

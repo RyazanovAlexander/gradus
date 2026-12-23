@@ -31,10 +31,17 @@ const DefaultBaseURL = "https://api.anthropic.com"
 // parameters of sampling —, so an older server answers the request alike.
 const Version = "2026-10-21"
 
-// MaxTokens is the limit of tokens of an answer, which the format requires: room for a model's
-// thinking, which counts against it, and a short turn of the tutor, well below what any current
-// model allows.
-const MaxTokens = 16000
+// The limits of tokens of an answer, which the format requires; a model's thinking counts against
+// them (DECISIONS.md, entries 27 and 45).
+const (
+	// MaxTokens is the limit sent to Anthropic's own API: as much as every model there allows, so
+	// that the time of a call ends a long answer, a kit written in one call of a tool among them,
+	// and not the limit.
+	MaxTokens = 64000
+	// OtherMaxTokens is the limit sent to any other server of the format, whose model may have a
+	// context no longer than MaxTokens: room for thinking and a short turn of the tutor.
+	OtherMaxTokens = 16000
+)
 
 // Config is what a call is made with; a zero field takes its default.
 type Config = api.Config
@@ -42,10 +49,10 @@ type Config = api.Config
 // API is an API of Anthropic's messages as a provider.
 type API struct {
 	api.Adapter
-	// cached is whether the requests carry marks of the cache: to Anthropic's own API alone. A local
-	// runtime of the format may refuse a system prompt of blocks or a field it does not know, and
-	// keeps no cache of the kind.
-	cached bool
+	// own is whether the requests go to Anthropic's own API. They alone carry marks of the cache — a
+	// local runtime of the format may refuse a system prompt of blocks or a field it does not know, and
+	// keeps no cache of the kind —, and ask for an answer of up to MaxTokens.
+	own bool
 }
 
 var _ provider.Provider = (*API)(nil)
@@ -53,7 +60,7 @@ var _ provider.Provider = (*API)(nil)
 // New is the API as config reaches it.
 func New(config Config) *API {
 	base := strings.TrimSuffix(config.BaseURL, "/")
-	return &API{Adapter: api.NewAdapter(config, DefaultBaseURL, "/v1/messages"), cached: base == "" || base == DefaultBaseURL}
+	return &API{Adapter: api.NewAdapter(config, DefaultBaseURL, "/v1/messages"), own: base == "" || base == DefaultBaseURL}
 }
 
 // Name is "anthropic".
@@ -65,6 +72,14 @@ func (a *API) Name() string {
 // a turn of the model, in gradus's own loop, api.Loop.
 func (a *API) Call(ctx context.Context, req provider.Request, emit func(provider.Event)) error {
 	return a.Run(ctx, req, func(req provider.Request) api.Format { return a.conversation(req) }, emit)
+}
+
+// maxTokens is the limit of tokens of an answer the requests give.
+func (a *API) maxTokens() int {
+	if a.own {
+		return MaxTokens
+	}
+	return OtherMaxTokens
 }
 
 // messagesRequest is the body of a request: the model, the limit of tokens the format requires,
@@ -189,7 +204,7 @@ func messageOf(m api.Message) message {
 // reads all before its own. With the system prompt's, three marks of the four the format allows.
 // The messages the call keeps have none: each request marks its own.
 func (c *conversation) cached() []message {
-	if !c.api.cached {
+	if !c.api.own {
 		return c.messages
 	}
 	out := slices.Clone(c.messages)
@@ -235,7 +250,7 @@ func mark(m message) message {
 // systemPrompt is the system prompt of a request: to Anthropic's API one block marked for the cache,
 // the first of the request's marks; to another server of the format a text, as before the marks.
 func (c *conversation) systemPrompt() any {
-	if !c.api.cached {
+	if !c.api.own {
 		return c.system
 	}
 	return []textBlock{{Type: "text", Text: c.system, Cache: marked}}
@@ -254,7 +269,7 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 		URL:    a.URL,
 		Header: header,
 		Key:    a.Key,
-		Body:   messagesRequest{Model: a.Model, MaxTokens: MaxTokens, System: c.systemPrompt(), Messages: c.cached(), Tools: c.tools, Stream: true},
+		Body:   messagesRequest{Model: a.Model, MaxTokens: a.maxTokens(), System: c.systemPrompt(), Messages: c.cached(), Tools: c.tools, Stream: true},
 	})
 	if err != nil {
 		return api.Answer{}, err
