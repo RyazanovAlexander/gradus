@@ -19,10 +19,10 @@
     "texts": [
         {
             "name": "@tanstack/markdown",
-            "version": "1.2.2",
+            "version": "1.2.3",
             "license": "MIT",
             "file": "tools/licenses/texts/tanstack-markdown.txt",
-            "reason": "The package declares MIT in its package.json but ships no license file, and its repository, github.com/TanStack/markdown, holds none at v1.2.2: NOTICE gives the text of MIT as SPDX has it, with the holders named by the project (DECISIONS.md, entry 24; decided by the owner on 2026-12-14). Bound to this version: a later one may ship a text of its own, and is checked anew."
+            "reason": "The package declares MIT in its package.json but ships no license file, and its repository, github.com/TanStack/markdown, holds none at v1.2.3: NOTICE gives the text of MIT as SPDX has it, with the holders named by the project (DECISIONS.md, entry 24; decided by the owner on 2026-12-14). Bound to this version: a later one may ship a text of its own, and is checked anew."
         }
     ],
     "embedded": [

@@ -802,7 +802,7 @@ HTML of a string, no `innerHTML` —; the look is gradus's own,
 
 Code is highlighted since 2026-12-14, below. The subset grows as the tutor needs it: the
 pictures of the course's own workspace are a decision for later. The
-version is 1.2.2, though it was published the day it was chosen:
+version then was 1.2.2, though it was published the day it was chosen:
 Dependabot's three days hold its own pull requests, not the owner's
 choice. **The license**: the package declares MIT in its `package.json`
 and ships no text of it, and its repository holds none; `licenses.json`

@@ -171,60 +171,13 @@ its rules, never such a number. To find a task:
 
 | Статус | ID | Задача | Кто | План | Зависит от |
 |---|---|---|---|---|---|
-| [ ] | T168 | Обновления из PR Dependabot | агент | — | — |
+| [x] | T168 | Обновления из PR Dependabot | агент | — | — |
 | [ ] | T169 | Четвёртая метка кэша на API Anthropic | я + агент | да | — |
 | [ ] | T170 | SonarCloud: причины и замечания к PR эпика | я + агент | — | T168, T169 |
 
 **Почему такой порядок.** Зависимости первыми: новый Biome переформатирует файлы,
 и следующая задача пишет код уже на новых версиях. SonarCloud последней: ветку он
 анализирует только с открытия PR, и смотреть надо на весь код эпика.
-
-#### T168. Обновления из PR Dependabot
-
-**Цель.** Все обновления из открытых PR стоят в ветке эпика, `just check`
-зелёный.
-
-**Сделать.** Версии поднять в ветке эпика, а не сливать PR: часть их веток
-отстала от `main`.
-
-| PR | Что | Было → станет | Что известно |
-|---|---|---|---|
-| #14 | `github/codeql-action`, три шага, по SHA | 4.39.5 → 4.39.7 | зелёный |
-| #15 | `modelcontextprotocol/go-sdk` | 1.9.0 → 1.9.1 | падает `ci-web-licenses`: NOTICE устарел, нужен `just notice` |
-| #16 | `vite` | 8.4.1 → 8.4.4 | зелёный |
-| #17 | `@types/node` | 24.19.4 → 24.19.5 | зелёный |
-| #21 | `@types/react` | 19.3.3 → 19.3.4 | падает тест Go, которого обновление не касается (ниже) |
-| #22 | `typescript` | 7.0.2 → 7.1.2 | падают два теста `Frame.browser.test.tsx` (ниже) |
-| #23 | `@biomejs/biome` | 2.6.10 → 2.6.11 | новое форматирование в `Chat.tsx`, `CoursePage.tsx`, `OwnKit.tsx` |
-
-- Ещё `@tanstack/markdown` 1.2.2 → 1.2.3: PR на него нет, вероятно, потому что
-  npm занял все пять мест, которые Dependabot держит открытыми по умолчанию.
-- Перед началом посмотреть список PR ещё раз: Dependabot мог поднять версию. Брать
-  версию не моложе трёх дней, как `cooldown` в `.github/dependabot.yml`.
-- Прочитать, что изменилось в `go-sdk`, `typescript` и `@tanstack/markdown`: на
-  первом стоит `gradus mcp`, последний рисует слова тьютора.
-- Отдельным коммитом — тесты, упавшие на CI:
-  - `TestTheEndOfAnInterruptedCallThatIsNotWrittenIsSaid`
-    (`internal/tutor/delete_test.go`): «no event for 5 s» на первом же ожидании;
-  - «leaves Escape to the screen while the focus is outside the panel» и «opens on
-    the rail and still opens the panel with no storage to keep it in»
-    (`web/src/Frame.browser.test.tsx`): кнопка «Свернуть панель» не найдена.
-
-  Сначала выяснить причину: повторить под нагрузкой, тесты `Frame` — и на
-  TypeScript 7.0.2, и на 7.1.2. Если неустойчив тест, исправить тест; если ошибка
-  в коде, исправить код, начав с теста.
-
-**Не делать.** Не поднимать `@types/node` выше 24 и `playwright`: их ведут руками
-вместе с Node и образом браузера. Не закрывать PR Dependabot: он закроет их сам,
-когда эпик попадёт в `main`.
-
-**Как проверить.** `just check` зелёный. CI, запущенный на ветке руками
-(`gh workflow run ci.yml --ref e13-upkeep`), зелёный. `npm outdated` показывает
-только то, что задача не берёт, и версии моложе трёх дней. Упавшие тесты проходят
-много раз подряд под нагрузкой. Живой gradus: курс, чат, урок.
-
-**Разделы.** QUALITY.md, «CI», «Versions», «The Go module»; AGENTS.md, «Exact
-versions only».
 
 #### T169. Четвёртая метка кэша на API Anthropic
 

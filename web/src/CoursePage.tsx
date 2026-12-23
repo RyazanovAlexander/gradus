@@ -48,10 +48,7 @@ import { Unproven } from './Widgets';
 import type { GoalInput } from './widget';
 
 type State =
-    | { kind: 'loading' }
-    | { kind: 'ready'; course: Course; route: Route }
-    | { kind: 'missing' }
-    | { kind: 'failed' };
+    { kind: 'loading' } | { kind: 'ready'; course: Course; route: Route } | { kind: 'missing' } | { kind: 'failed' };
 
 /** Reads the course with the id, and its route; by default from gradus's server. */
 export type ReadCourse = (id: string) => Promise<Course>;
