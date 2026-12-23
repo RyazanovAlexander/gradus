@@ -41,6 +41,8 @@ import {
     LESSON,
     launch,
     NO_IMAGE,
+    NO_LIMITS,
+    NO_SWAP_LIMIT,
     offline,
     outputOf,
     PAGE,
@@ -390,6 +392,14 @@ test('the docker of the comparison answers in each of its modes as such a Docker
     await fake.mode('crashed');
     assert.equal(await run(['wait', 'x']), '137\n');
     assert.match(await run(inspect), /^sha256:/);
+    // What it says of the limits it holds.
+    const info = async () => JSON.parse(await run(['info', '--format', '{{json .}}']));
+    const all = { MemTotal: 8589934592, MemoryLimit: true, SwapLimit: true, PidsLimit: true };
+    assert.deepEqual(await info(), all);
+    await fake.mode('no-swap');
+    assert.deepEqual(await info(), { ...all, SwapLimit: false });
+    await fake.mode('no-limits');
+    assert.deepEqual(await info(), { ...all, MemoryLimit: false, SwapLimit: false, PidsLimit: false });
     // One that ends at once with 127, its words in its log, and nothing answers in it.
     await fake.says('broken', ['not found']);
     await fake.mode('broken');
@@ -541,6 +551,8 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(KIT_WAITS.departures).length, 1);
+    assert.equal(steps(NO_LIMITS.departures).length, 1);
+    assert.equal(steps(NO_SWAP_LIMIT.departures).length, 2);
     assert.equal(steps(KIT_LIVES.departures).length, 2);
     assert.equal(steps(KIT_FAILED.departures).length, 1);
     assert.equal(steps(KIT_FALLEN.departures).length, 1);
@@ -1148,6 +1160,9 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
         assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
         assert.ok(await differs(KIT_WAITS, KIT_WAITS.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(
+            await differs(NO_SWAP_LIMIT, NO_SWAP_LIMIT.states[0], { look: '.ide-strip { padding-left: 19px; }' }),
+        );
         assert.ok(await differs(KIT_LIVES, KIT_LIVES.states[0], { look: '.ide-strip { padding-left: 19px; }' }));
         assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
         assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));

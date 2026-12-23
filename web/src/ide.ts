@@ -4,13 +4,13 @@
 // how far it is; the last lines of its output; what a failed build and a fallen container say; what is
 // said of a kit gradus may not use now; and which states the screen takes from an answer of the
 // server, not only from the course's stream. This file holds no look.
-import type { IDEState, KitWhy } from './api';
+import type { IDEState, KitWhy, Limit } from './api';
 import type { Text } from './i18n';
 import { kitPath, kitsPath, ownFolder } from './paths';
 
 /**
  * What stands in the IDE's place: Docker missing or not answering, the learner's user not in its
- * group, the image not built, building, failed; the container starting — or about to be, the image
+ * group, Docker not able to hold the container's limits (DECISIONS.md, entry 44), the image not built, building, failed; the container starting — or about to be, the image
  * built —, the IDE running, the container fallen; that gradus may not use the course's kit now
  * (DECISIONS.md, entry 45); nothing while the state is not known.
  */
@@ -18,6 +18,7 @@ export type View =
     | 'kit'
     | 'no-docker'
     | 'no-access'
+    | 'no-limits'
     | 'not-built'
     | 'building'
     | 'failed'
@@ -38,6 +39,7 @@ export function viewOf(state: IDEState | null): View {
     switch (state?.state) {
         case 'no-docker':
         case 'no-access':
+        case 'no-limits':
         case 'not-built':
         case 'building':
         case 'failed':
@@ -81,6 +83,32 @@ export function kitSaid(why: KitWhy, kit: string, say: Text['ide']) {
                 href: kitsPath,
             };
     }
+}
+
+/**
+ * What the card of a Docker gradus starts no container on says: its heading, what is the matter, what to do
+ * about it, and the command that shows how it is.
+ */
+export type DockerSaid = { title: string; text: string; remedy: string; command: string };
+
+/** What the card says of a Docker that is not there, or does not answer, in the words given. */
+export function noDockerSaid(say: Text['ide']): DockerSaid {
+    return { title: say.noDocker, text: say.noDockerText, remedy: say.noDockerDo, command: 'docker info' };
+}
+
+/**
+ * What the card says of a Docker that cannot hold the limits a course's container does not start without,
+ * memory and processes, those it lacks named: in the words given (DECISIONS.md, entry 44).
+ */
+export function noLimitsSaid(lacks: Limit[], say: Text['ide']): DockerSaid {
+    const { memory, pids, both } = say.noLimitsOf;
+    const of = lacks.includes('memory') ? (lacks.includes('pids') ? both : memory) : pids;
+    return {
+        title: say.noLimits,
+        text: `${of.text} ${say.noLimitsText}`,
+        remedy: `${of.controllers} ${say.noLimitsDo}`,
+        command: 'docker info',
+    };
 }
 
 /**

@@ -8927,6 +8927,8 @@ more, by which a process turns off the randomization of its own addresses
 in the task of the hardware's counters: `perf`, a name more, by which a
 process counts the events of the hardware of the container's own
 processes (below, "Decided in the task of the hardware's counters").
+Amended on 2026-12-23: a container starts only on a Docker that holds its
+limits (below, "Decided in the task of the limits that hold").
 
 **Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
 Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
@@ -9479,6 +9481,56 @@ concurrency first, as the owner decided when that kit was planned
   - **A condition on `cpu`**: it stops `perf record`, measured.
   - **`EPERM` for the events refused**: measured, perf takes it for a
     fault and does not fall back.
+
+**Decided in the task of the limits that hold**, on 2026-12-23, by the
+agent, to whom the owner had left the choices of the task:
+
+- **Before each start gradus asks Docker whether it can hold the limits**,
+  by the `docker info` that gives the memory: `MemoryLimit`, `PidsLimit`
+  and `SwapLimit`. An answer that leaves one of them unsaid is a crash of
+  the start, as one with no number of memory is.
+- **With no limit of memory, or of processes, no container starts**, and
+  `docker run` is not called: a state of its own, `no-limits`, with what
+  Docker lacks. The card in the IDE's place says it and has Docker asked
+  again on the learner's action; a command of the model is refused with the
+  same reason and does not start the container; the example of a kit of the
+  learner's own could not be run, which is no fault of the kit.
+- **With no limit of swap alone the container starts**, and a strip over
+  the IDE says so, as a line of gradus's log does, once. A kit with no web
+  interface has no place for the strip, and there the log alone says it.
+- **Measured** on Docker 29.10.1 in the image `docker:29.10.1-dind-rootless`,
+  Linux 7.2.15, cgroup v2, a rootless daemon with no systemd, so with no
+  cgroup of its own:
+  - `docker info` says `false` of the three, and `CgroupDriver` `none`;
+  - `docker run` with gradus's flags exits with 0 and writes nothing to
+    stderr, and `docker inspect` gives the limits that were asked for;
+  - inside, the files of the cgroup are of the cgroup around the daemon:
+    `pids.max` 3,000 and `memory.max` 8 GiB, its own container's;
+  - a container of 256 MiB took 600 MB on its tmpfs, and one of 20
+    processes ran 60 more.
+
+  The rootful daemon of the dev container says `true` of the three, and
+  the cgroup of a container there holds what was asked. A rootless daemon
+  under systemd 257, its user's service with the controllers `cpu`,
+  `memory` and `pids`, says `true` of the three too; whether its limits
+  hold was not measured. Nor were a cgroup that delegates one controller of
+  the two, cgroup v1 and a kernel with no accounting of swap: the tests
+  give those answers by a docker of their own.
+- **Why**: a limit asked for and dropped in silence is the machine with no
+  limit, which this entry closed; swap slows the machine, and does not
+  take it. By the code of Docker 29, `SwapLimit` is whether a file of the
+  daemon's own cgroup is there, so a `false` there may be too much: a
+  refusal by it would keep a lesson that is well held.
+- **Rejected**:
+  - **`docker inspect` after the start**: it gives what was asked for,
+    measured.
+  - **The warning of `docker run` on stderr**: there is none, measured.
+  - **The files of the cgroup read inside the container**: gradus requires
+    no `cat` and no shell of an image (entry 41), and the numbers there
+    may be another cgroup's, measured.
+  - **A container started with no limit, and a warning**: the learner
+    would take a fork bomb of the lesson for the price of a strip.
+  - **A refusal with no limit of swap**: the memory is held.
 
 ## 45. The learner's own kits: outside the binary, built and run only once the learner confirms their very files — Accepted
 

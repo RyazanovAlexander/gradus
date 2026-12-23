@@ -34,7 +34,18 @@ import { Output, Progress } from './Building';
 import { useAction, useHeldFocus } from './environment';
 import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon, WaitsIcon } from './icons';
-import { comesAlone, crashedOf, factsOf, failedOf, kitSaid, tailOf, viewOf } from './ide';
+import {
+    comesAlone,
+    crashedOf,
+    type DockerSaid,
+    factsOf,
+    failedOf,
+    kitSaid,
+    noDockerSaid,
+    noLimitsSaid,
+    tailOf,
+    viewOf,
+} from './ide';
 import { Said, warned } from './KitCard';
 import {
     BuildFailed,
@@ -180,7 +191,8 @@ function Area({
             <section aria-label={t.ide.label} className="ide ide-running">
                 {/* There with nothing to say too: a reader of the screen says what comes into it. */}
                 <div role="status" className="ide-strip-place">
-                    {shown.why !== undefined && <Strip why={shown.why} kit={shown.kit ?? ''} />}
+                    {shown.why !== undefined && <KitStrip why={shown.why} kit={shown.kit ?? ''} />}
+                    {shown.lacks?.includes('swap') && <Strip words={t.ide.noSwapLimit} />}
                 </div>
                 <iframe
                     key={shown.address}
@@ -203,6 +215,17 @@ function Area({
             {label}
         </button>
     );
+    // A Docker no container starts on, for the reason said, which the learner has gradus ask again.
+    const docker = ({ title, text, remedy, command }: DockerSaid) => (
+        <Card icon={<EnvironmentWarningIcon />} title={title}>
+            <p className="ide-text">{text}</p>
+            <p className="ide-text">{remedy}</p>
+            <code className="ide-command">{command}</code>
+            {action(t.ide.checkAgain, () => void startContainer())}
+            {failed}
+            <p className="ide-note">{t.ide.chatWorks}</p>
+        </Card>
+    );
     switch (view) {
         case 'kit': {
             const why = shown.why ?? 'unconfirmed';
@@ -218,16 +241,9 @@ function Area({
             );
         }
         case 'no-docker':
-            return (
-                <Card icon={<EnvironmentWarningIcon />} title={t.ide.noDocker}>
-                    <p className="ide-text">{t.ide.noDockerText}</p>
-                    <p className="ide-text">{t.ide.noDockerDo}</p>
-                    <code className="ide-command">docker info</code>
-                    {action(t.ide.checkAgain, () => void startContainer())}
-                    {failed}
-                    <p className="ide-note">{t.ide.chatWorks}</p>
-                </Card>
-            );
+            return docker(noDockerSaid(t.ide));
+        case 'no-limits':
+            return docker(noLimitsSaid(shown.lacks ?? [], t.ide));
         case 'no-access':
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={t.ide.noAccess}>
@@ -447,15 +463,24 @@ function KitLink({ className, href, words }: { className: string; href: string; 
 }
 
 /** Over an IDE that runs: that gradus may not use the course's kit now, and the way to it. */
-function Strip({ why, kit }: { why: KitWhy; kit: string }) {
+function KitStrip({ why, kit }: { why: KitWhy; kit: string }) {
     const t = useText();
     const { title, action, href } = kitSaid(why, kit, t.ide);
     return (
-        <div className={why === 'unconfirmed' ? 'ide-strip' : 'ide-strip ide-strip-fault'}>
+        <Strip words={`${title}. ${t.ide.livesOn}`} fault={why !== 'unconfirmed'}>
+            <KitLink className="ide-strip-link" href={href} words={action} />
+        </Strip>
+    );
+}
+
+/** A line over an IDE that runs, of a fault or not, with the way to what it is of, if it has one. */
+function Strip({ words, fault = false, children }: { words: string; fault?: boolean; children?: ReactNode }) {
+    return (
+        <div className={fault ? 'ide-strip ide-strip-fault' : 'ide-strip'}>
             <WaitsIcon />
             <div className="ide-strip-words">
-                <span className="ide-strip-text">{`${title}. ${t.ide.livesOn}`}</span>
-                <KitLink className="ide-strip-link" href={href} words={action} />
+                <span className="ide-strip-text">{words}</span>
+                {children}
             </div>
         </div>
     );

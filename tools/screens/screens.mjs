@@ -1060,6 +1060,14 @@ export const NO_ACCESS = ideState({
     title: 'Нет доступа к Docker',
 });
 
+/** The lesson with a Docker that cannot limit a container's memory and processes: draft/mockup/LessonNoLimits.dc.html. */
+export const NO_LIMITS = ideState({
+    name: 'Docker with no limits',
+    mockup: 'LessonNoLimits.dc.html',
+    mode: 'no-limits',
+    title: 'Docker не ограничивает контейнеры',
+});
+
 /** The lesson with the image of the course's container not built: draft/mockup/LessonNoImage.dc.html. */
 export const NO_IMAGE = ideState({
     name: 'the environment not built',
@@ -1173,6 +1181,28 @@ export const KIT_LIVES = {
         await restart('running');
         await running(url);
         await changeCourseKit(courses);
+    },
+    departures: [...lessonDepartures('the lesson'), workbenchFramed('the lesson')],
+    states: [{ name: 'the lesson', act: async () => {} }],
+};
+
+/**
+ * The lesson whose container runs on a Docker that cannot limit its swap, draft/mockup/LessonNoSwapLimit.dc.html:
+ * the lesson with the IDE, the container started before each snapshot of gradus, and a strip over it.
+ */
+export const NO_SWAP_LIMIT = {
+    ...LESSON,
+    name: 'the lesson, Docker with no limit of swap',
+    mockup: 'LessonNoSwapLimit.dc.html',
+    clock: undefined,
+    timezone: undefined,
+    ready: async (page) => {
+        await LESSON.ready(page);
+        await page.getByText(/^Docker на этой машине не ограничивает swap/).waitFor();
+    },
+    reset: async ({ url, restart }) => {
+        await restart('no-swap');
+        await running(url);
     },
     departures: [...lessonDepartures('the lesson'), workbenchFramed('the lesson')],
     states: [{ name: 'the lesson', act: async () => {} }],
@@ -2523,12 +2553,14 @@ export const SCREENS = [
     LESSON,
     NO_DOCKER,
     NO_ACCESS,
+    NO_LIMITS,
     NO_IMAGE,
     BUILDING,
     BUILD_FAILED,
     STARTING,
     FALLEN,
     KIT_WAITS,
+    NO_SWAP_LIMIT,
     KIT_LIVES,
     KIT_FAILED,
     KIT_FALLEN,
@@ -2655,6 +2687,8 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
  *   for in the other modes, which `asked` lists;
  * - `starting`: as `running`, but code-server never answers;
  * - `crashed`: as `running`, but a container ends at once, with 137;
+ * - `no-limits`: as `running`, but it holds no limit of a container's memory, swap and processes; `no-swap`:
+ *   it holds none of swap alone;
  * - `broken`: as `running`, but a container ends at once, with 127, the lines of `broken.txt` its log, and
  *   nothing answers in it.
  *
@@ -2696,7 +2730,13 @@ build)
     failed) cat "$here/failed.txt"; exit 1 ;;
     esac ;;
 volume) echo "$3" ;;
-info) echo 8589934592 ;;
+info)
+    limits='"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true'
+    case "$mode" in
+    no-limits) limits='"MemoryLimit":false,"SwapLimit":false,"PidsLimit":false' ;;
+    no-swap) limits='"MemoryLimit":true,"SwapLimit":false,"PidsLimit":true' ;;
+    esac
+    echo '{"MemTotal":8589934592,'"$limits"'}' ;;
 run) echo 0000000000000000 ;;
 logs)
     if [ "$mode" = broken ]; then cat "$here/broken.txt"; exit 0; fi

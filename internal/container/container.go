@@ -1,7 +1,8 @@
 // Package container runs the container of a course (DECISIONS.md, entries 35 and 41): one for each
 // course, from the image of its kit, which package image builds and of which gradus requires
 // nothing; with no network, as the learner's uid, with no capability, no new privileges and a
-// read-only root, a limit of processes and of memory with no swap (entry 44), widened only by what
+// read-only root, a limit of processes and of memory with no swap, which Docker is asked for before the
+// start (daemon.go, entry 44), widened only by what
 // its kit names of gradus's short list — namespaces of the learner's own, the randomization of a
 // process's addresses turned off by itself and the hardware's counters of the container's own
 // processes, by gradus's profile of seccomp, and a TUN device (entry 44) —, its standard input
@@ -21,6 +22,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -48,7 +50,15 @@ const (
 	// Crashed: the container ended by itself, or could not be started, with its exit code, the tail of
 	// its log and what failed; it is removed, and a start starts it again.
 	Crashed = "crashed"
+	// NoLimits: the container was not started, since Docker cannot hold the limits image.State.Lacks
+	// names (DECISIONS.md, entry 44); a start asks Docker again.
+	NoLimits = "no-limits"
 )
+
+// over says whether a container of the state is no more, or never was: a start starts it again.
+func over(state string) bool {
+	return state == Crashed || state == NoLimits
+}
 
 // The labels of a course's container: what it is, the uid of the gradus that started it, its pid,
 // and its course. A gradus that starts removes the containers of the first two, its own uid's,
@@ -170,6 +180,9 @@ type Manager struct {
 	// dial opens a connection to code-server in the container, a relay by docker exec; a variable of
 	// the manager, so that a test can dial a server of its own.
 	dial func(ctx context.Context, b *box) (net.Conn, error)
+	// logf is gradus's log, where the manager says once that Docker holds no limit of swap.
+	logf     func(format string, args ...any)
+	swapSaid sync.Once
 	// cleaned is closed once the containers a gradus before this one left are removed: no container
 	// is started before.
 	cleaned chan struct{}
@@ -263,6 +276,7 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		theme:   cfg.Theme,
 		ctx:     ctx,
 		cleaned: make(chan struct{}),
+		logf:    log.Printf,
 		courses: map[string]*course{},
 		deleted: map[string]struct{}{},
 		stuck:   map[string]string{},
@@ -351,7 +365,7 @@ func Name(uid int, id string) string {
 }
 
 // State is the state of the container of the course, whose kit is kit: starting, running or
-// crashed; or, with no container of that very version of the kit, the state of the kit's image, as
+// crashed, or no-limits; or, with no container of that very version of the kit, the state of the kit's image, as
 // package image says it — built, when a start would start one —; or NoKit, for a course of no kit, the
 // zero kit, which has none.
 func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.State {
@@ -376,7 +390,7 @@ func (m *Manager) Living(id, kit string) (image.State, kits.Kit, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.courses[id]
-	if !ok || kit == "" || c.box == nil || c.box.kit.ID != kit || c.box.state.State == Crashed {
+	if !ok || kit == "" || c.box == nil || c.box.kit.ID != kit || over(c.box.state.State) {
 		return image.State{}, kits.Kit{}, false
 	}
 	return c.box.state, c.box.kit, true
@@ -435,7 +449,7 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	if c.box != nil && !c.box.kit.Is(kit) {
 		m.retire(c)
 	}
-	if c.box != nil && c.box.state.State != Crashed {
+	if c.box != nil && !over(c.box.state.State) {
 		return c.box.state, nil
 	}
 	previous := c.leaving
@@ -483,7 +497,7 @@ func (m *Manager) current(id string, kit kits.Kit) (image.State, bool, error) {
 		}
 		m.retire(c)
 	}
-	if ok && c.box != nil && c.box.state.State != Crashed {
+	if ok && c.box != nil && !over(c.box.state.State) {
 		return c.box.state, true, nil
 	}
 	return image.State{}, false, nil
@@ -578,7 +592,7 @@ func (m *Manager) take(c *course, b, previous *box) bool {
 }
 
 // run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
-// before left; the folder of its workspace/ made, so that Docker does not make it as root, and the
+// before left; Docker asked whether it holds the container's limits (limits); the folder of its workspace/ made, so that Docker does not make it as root, and the
 // volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
 // for the kit's web interface, if it has one. A
 // stop meanwhile ends the waits; a daemon that does not answer in its time is a crash, which a start
@@ -602,15 +616,15 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		}
 	}
 	err := b.ctx.Err()
+	var memory int64
+	if err == nil {
+		memory, err = m.limits(b)
+	}
 	if err == nil {
 		err = os.MkdirAll(workspacePath, 0o755)
 	}
 	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit))
-	}
-	var memory int64
-	if err == nil {
-		memory, err = m.memory(b.ctx)
 	}
 	if err == nil {
 		err = m.create(b, c.id, tag, workspacePath, memory)
@@ -625,9 +639,13 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	}
 	stopping := b.stopping
 	m.mu.Unlock()
+	lacking := new(limitsError)
 	switch failed := new(docker.Error); {
 	case stopping:
 		m.end(c, b, nil)
+		return
+	case errors.As(err, &lacking):
+		m.unlimited(c, b, lacking)
 		return
 	case nameTaken(err):
 		m.crashOutside(c, b, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
@@ -683,30 +701,6 @@ func (m *Manager) docker(ctx context.Context, limit time.Duration, args ...strin
 		return fmt.Errorf("the daemon did not answer docker %s %s in %v", args[0], args[1], limit)
 	}
 	return err
-}
-
-// memory asks Docker how much memory it has, `docker info`, at each start, so that a change of the
-// memory of Docker Desktop's virtual machine is taken at the next one, and gives the limit of a
-// course's container of it (memoryLimit); a daemon that does not answer with a number is an error.
-func (m *Manager) memory(ctx context.Context) (int64, error) {
-	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
-	defer cancel()
-	out, err := m.cli.Run(asked, "info", "--format", "{{.MemTotal}}")
-	switch {
-	case err != nil && ctx.Err() == nil && errors.Is(asked.Err(), context.DeadlineExceeded):
-		return 0, fmt.Errorf("the daemon did not say how much memory it has in %v", docker.Timeout)
-	case err != nil:
-		return 0, fmt.Errorf("the daemon did not say how much memory it has: %w", err)
-	}
-	said := strings.TrimSpace(string(out))
-	total, err := strconv.ParseInt(said, 10, 64)
-	switch {
-	case err != nil:
-		return 0, fmt.Errorf("the daemon said it has %q of memory, not a number of bytes", said)
-	case memoryLimit(total) <= 0:
-		return 0, fmt.Errorf("the daemon said it has %d bytes of memory, too little for a limit of a mebibyte", total)
-	}
-	return memoryLimit(total), nil
 }
 
 // pidsLimit is how many processes, threads counted, a course's container may have (DECISIONS.md,
@@ -901,6 +895,15 @@ func (m *Manager) crashOutside(c *course, b *box, reason string) {
 	b.outside = true
 	m.mu.Unlock()
 	m.crash(c, b, nil, reason)
+}
+
+// unlimited ends the container, never started, as one Docker holds no limits for. One stopped on purpose
+// meanwhile keeps its state (end).
+func (m *Manager) unlimited(c *course, b *box, lacking *limitsError) {
+	m.mu.Lock()
+	state := image.State{State: NoLimits, Image: b.state.Image, StartedAt: b.state.StartedAt, Error: lacking.Error(), Lacks: lacking.lacks}
+	m.mu.Unlock()
+	m.end(c, b, &state)
 }
 
 // ofImage says whether what docker run said is a fault of the image: it has no command, or the runtime

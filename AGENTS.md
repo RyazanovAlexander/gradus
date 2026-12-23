@@ -192,8 +192,8 @@ them, and the share of the subscription Claude Code reports, as in the
 chat's header: the
 lesson's theory, or its page in a frame of that sandbox, which a card of the
 chat opens too, or the IDE of the course's container in an iframe in the
-whole main area, or the card of its state in its place — Docker missing or
-out of reach, the image not built, building or failed, the container
+whole main area, or the card of its state in its place — Docker missing,
+out of reach or not able to hold the container's limits, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
 the learner's action, and, of a kit of the learner's own that failed, gives the failure to the
 tutor and puts its earlier version back, or, of a kit gradus may not use now — of the learner's
@@ -318,7 +318,9 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   image has `timeout` and `sh`, else by stopping the container once the
   limit has passed —; with no container it does not run
   (`docs/DECISIONS.md`, entries 35 and 41). Every course's container has a
-  limit of processes and of memory, with no swap (entry 44). A kit widens
+  limit of processes and of memory, with no swap, and starts only on a
+  Docker that says it holds the first two; with no limit of swap it starts,
+  and gradus says so (entry 44). A kit widens
   its boundary only by a name of gradus's short list, which its `kit.yaml`
   gives — user namespaces of the learner's own, the randomization of a
   process's addresses turned off by itself and the hardware's counters

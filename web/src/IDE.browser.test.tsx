@@ -86,6 +86,26 @@ describe('IDE, the cards of its states', () => {
         expect(card().getByText('Чат с тьютором работает и без IDE.')).not.toBeNull();
     });
 
+    it('says which limits Docker cannot hold, and has it asked again at the learner’s word', async () => {
+        const start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } }));
+        const { give } = renderIDE(
+            { state: 'no-limits', lacks: ['memory', 'pids'], error: 'Docker cannot' },
+            { start },
+        );
+        expect(heading().textContent).toBe('Docker не ограничивает контейнеры');
+        expect(card().getByText(/ни память контейнера, ни число процессов в нём/)).not.toBeNull();
+        expect(card().getByText(/контроллеры memory и pids ему здесь недоступны/)).not.toBeNull();
+        expect(card().getByText('docker info').tagName).toBe('CODE');
+        expect(card().queryByText('Docker cannot')).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        await act(async () => card().getByRole('button', { name: 'Проверить снова' }).click());
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+
+        give({ state: 'no-limits', lacks: ['pids'] });
+        expect(card().getByText(/не может ограничить число процессов в контейнере/)).not.toBeNull();
+        expect(card().queryByText(/память/)).toBeNull();
+    });
+
     it('says what to do with no access to Docker, and that its group is root on the machine', () => {
         renderIDE({ state: 'no-access' });
         expect(heading().textContent).toBe('Нет доступа к Docker');
@@ -484,6 +504,23 @@ describe('IDE of a kit gradus may not use now', () => {
         expect(card().queryByText(/Dockerfile/)).toBeNull();
     });
 
+    it('says over an IDE that runs that Docker holds no limit of swap, beside what it says of the kit', () => {
+        const { give } = renderIDE({ ...runs, lacks: ['swap'] });
+        const strip = card().getByRole('status');
+        const swap =
+            'Docker на этой машине не ограничивает swap: программа, которой не хватит памяти контейнера, займёт его и может замедлить всю машину.';
+        expect(strip.textContent).toBe(swap);
+        expect(within(strip).queryByRole('link')).toBeNull();
+        expect(getComputedStyle(strip.querySelector('svg') as Element).stroke).toBe('rgb(242, 184, 102)');
+        expect(screen.getByTitle('IDE урока')).not.toBeNull();
+        give({ ...runs, lacks: ['swap'], why: 'unconfirmed' });
+        expect(strip.textContent).toBe(
+            `Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой раньше, а тьютор пока не выполняет команды.Открыть набор${swap}`,
+        );
+        give(runs);
+        expect(strip.textContent).toBe('');
+    });
+
     it('says it over an IDE that runs, whose frame stays the same as the words come and go', async () => {
         const { give } = renderIDE(runs);
         const frame = screen.getByTitle('IDE урока') as HTMLIFrameElement;
@@ -594,6 +631,9 @@ describe('IDE in English', () => {
         const states: [IDEState, string][] = [
             [{ state: 'no-docker' }, 'Docker is needed'],
             [{ state: 'no-access' }, 'No access to Docker'],
+            [{ state: 'no-limits', lacks: ['memory', 'pids'] }, 'Docker does not limit containers'],
+            [{ state: 'no-limits', lacks: ['memory'] }, 'Docker does not limit containers'],
+            [{ state: 'no-limits', lacks: ['pids'] }, 'Docker does not limit containers'],
             [{ state: 'not-built' }, 'Build the course’s environment'],
             [
                 {
@@ -639,6 +679,10 @@ describe('IDE in English', () => {
         expect(screen.getByRole('status').textContent).toBe(
             'The course’s kit waits to be confirmed. The IDE runs on the version confirmed earlier, and the tutor runs no commands for now.Open the kit',
         );
+        noRussianWords();
+        cleanup();
+        renderIDE({ state: 'running', address: `/ide/${id}/`, lacks: ['swap'] });
+        expect(screen.getByRole('status').textContent).toMatch(/^Docker on this machine does not limit swap: /);
         noRussianWords();
     });
 });

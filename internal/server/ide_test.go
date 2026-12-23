@@ -283,6 +283,14 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 		}
 	}
 
+	// A container not started for want of Docker's limits has no address, and says which.
+	ide.set(id, image.State{State: container.NoLimits, Image: testImage, Error: "Docker cannot", Lacks: []string{"memory", "pids"}}, 0)
+	raw, err := io.ReadAll(getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/ide").Body)
+	if body := string(raw); err != nil || !strings.Contains(body, `"state":"no-limits"`) || !strings.Contains(body, `"lacks":["memory","pids"]`) || strings.Contains(body, `"address"`) {
+		t.Errorf("with no limits the IDE is %s", body)
+	}
+	ide.set(id, image.State{State: container.Running, Image: testImage}, 0)
+
 	// The port of the address is that the page was asked for at, whichever gradus's name.
 	for host, address := range map[string]string{
 		"localhost:9000": "http://" + id + ".localhost:9000/ide/" + id + "/",

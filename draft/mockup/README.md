@@ -56,6 +56,8 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonKitLives.dc.html` | 5j · Урок: IDE на прежней версии набора | the same while the container of the version confirmed earlier still runs: a strip over the IDE |
 | `LessonKitFailed.dc.html` | 5k · Урок: свой набор не собрался | the lesson of a course on a kit of the learner's own whose image did not build, in the IDE's place: «Отдать тьютору», «Собрать снова» and «Вернуть прежнюю версию» |
 | `LessonKitFallen.dc.html` | 5l · Урок: контейнер своего набора не запускается | the same with the container of the kit ending as it starts: «Отдать тьютору» and «Перезапустить» |
+| `LessonNoLimits.dc.html` | 5m · Урок: Docker не ограничивает контейнеры | the lesson with a Docker that cannot limit a container's memory and processes, in the IDE's place, and «Проверить снова» |
+| `LessonNoSwapLimit.dc.html` | 5n · Урок: Docker не ограничивает swap | the IDE running on a Docker that cannot limit swap alone: a strip over it |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
 | `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, whose example did not pass, «Haskell», which waits for them, and a folder gradus cannot read |
@@ -1339,6 +1341,30 @@ The comparison of the screens: all the kits, and the learner's own alone, their
 button pressed. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board
 follows by hand. No departure.
+
+### The lesson on a Docker that does not hold the limits — `LessonNoLimits.dc.html`, `LessonNoSwapLimit.dc.html`
+
+Drawn on 2026-12-23 by entry 44 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+"Decided in the task of the limits that hold", by the agent, in the look of the
+boards beside them; they are of this folder, not of the owner's canvas. All but
+the main area is the boards' of the lesson with the IDE.
+
+- **`LessonNoLimits.dc.html`**, the card of `LessonNoDocker.dc.html` in other
+  words: «Docker не ограничивает контейнеры»; «Docker на этой машине не может
+  ограничить ни память контейнера, ни число процессов в нём. Без этих пределов
+  программа урока, вышедшая из-под контроля, заняла бы всю машину, поэтому gradus
+  не запускает контейнер курса.»; «Пределы Docker ставит через cgroup, и
+  контроллеры memory и pids ему здесь недоступны. Строки о cgroup и
+  предупреждения покажет команда в терминале:», `docker info`; «Проверить
+  снова»; «Чат с тьютором работает и без IDE.»
+- **`LessonNoSwapLimit.dc.html`**, the strip of `LessonKitLives.dc.html` with no
+  link: «Docker на этой машине не ограничивает swap: программа, которой не
+  хватит памяти контейнера, займёт его и может замедлить всю машину.»
+
+**What no board draws**: a Docker that lacks one of the two limits, whose card
+names that one alone; both strips, of the kit and of swap, one under the other;
+and a kit with no web interface, whose container runs with no word of swap on the
+page.
 
 ### The lesson on a kit gradus may not use now — `LessonKitWaits.dc.html`, `LessonKitLives.dc.html`
 

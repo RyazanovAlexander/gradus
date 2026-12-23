@@ -58,6 +58,9 @@ type State struct {
 	// Ran says of a container of a course that ended by itself that its web interface had answered: it
 	// started, and fell later. Of a kit with no web interface nobody knows, and nothing is said.
 	Ran bool `json:"ran,omitempty"`
+	// Lacks are the limits Docker on this machine cannot hold for a container of a course: memory and
+	// pids, for which none was started, or swap, without which one starts and runs (DECISIONS.md, entry 44).
+	Lacks []string `json:"lacks,omitempty"`
 }
 
 // Step is a step of the build: the k-th of N, by its name — the mark the kit's Dockerfile gives it,

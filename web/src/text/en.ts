@@ -518,6 +518,29 @@ export const en = {
         noDockerText:
             'The lesson’s IDE and the tutor’s checks run in the course’s container, and Docker runs the container. gradus did not find Docker on this machine, or its service does not answer.',
         noDockerDo: 'Install Docker and start its service. A command in the terminal shows whether it works:',
+        noLimits: 'Docker does not limit containers',
+        noLimitsOf: {
+            memory: {
+                text: 'Docker on this machine cannot limit the memory of a container. Without that limit',
+                controllers:
+                    'Docker sets its limits through cgroups, and the memory controller is not available to it here.',
+            },
+            pids: {
+                text: 'Docker on this machine cannot limit the number of processes in a container. Without that limit',
+                controllers:
+                    'Docker sets its limits through cgroups, and the pids controller is not available to it here.',
+            },
+            both: {
+                text: 'Docker on this machine can limit neither the memory of a container nor the number of processes in it. Without these limits',
+                controllers:
+                    'Docker sets its limits through cgroups, and the memory and pids controllers are not available to it here.',
+            },
+        },
+        noLimitsText:
+            'a program of the lesson that runs away would take the whole machine, so gradus does not start the course’s container.',
+        noLimitsDo: 'A command in the terminal shows the lines on cgroups and the warnings:',
+        noSwapLimit:
+            'Docker on this machine does not limit swap: a program short of memory in the container will use it and may slow the whole machine.',
         noAccess: 'No access to Docker',
         noAccessText: 'Docker is on this machine, but gradus cannot reach it: your user is not in the group',
         noAccessDo: 'Add yourself to the group, sign in to the system again and start gradus again:',

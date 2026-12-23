@@ -261,7 +261,8 @@ The agent loop is the only place where the model runs.
   open asks the LLM for one first. Until the IDE runs, and once it has
   fallen, a card of its state takes its place, with the chat working beside
   it, so that the lesson's page opens without the IDE: Docker missing or out
-  of the learner's reach, with «Проверить снова»; the image not built — what
+  of the learner's reach, or not able to hold the container's limits of
+  memory and processes (entry 44), with «Проверить снова»; the image not built — what
   the course's environment is, how long its build takes, how much it
   downloads and from where —, with «Собрать среду», the learner's action and
   the only way the image is built; the image building, its step, its time
@@ -436,7 +437,9 @@ The agent loop is the only place where the model runs.
   `no-new-privileges`, a read-only root, only `workspace/`, gradus's cache
   and its own temporary folders writable, nothing of the learner's home
   (entry 35 of the decision log), at most 4,096 processes and three
-  quarters of the memory Docker has, with no swap (entry 44). A kit
+  quarters of the memory Docker has, with no swap (entry 44) — on a
+  Docker that cannot hold the limit of processes or of memory no container
+  starts, and one that cannot hold that of swap is said over the IDE —. A kit
   widens it only by a name of gradus's short list in its `kit.yaml`
   (entry 44) — user namespaces of the learner's own, where a network of
   their own is theirs, the randomization of a process's addresses
@@ -448,7 +451,8 @@ The agent loop is the only place where the model runs.
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
   on. A command starts the course's container if it does not run, and holds
   it while it runs, as an open page does; with no container to run in — no
-  Docker, the image not built, a container that crashed — `run` refuses,
+  Docker, or one that cannot limit it, the image not built, a container that
+  crashed — `run` refuses,
   saying why. In an API's loop `run` reaches the container in gradus itself;
   in `gradus mcp`, which an engine starts, it asks gradus's own API,
   `/api/courses/{id}/run`, which checks the command again. The list names
@@ -760,11 +764,11 @@ The LLM decides how to verify. Three things make that work:
    command that checks and does not only read (entries 6 and 32). Only a
    verdict «верно» reached by running makes a node «подтверждено делом».
 
-Where `run` refuses — no container to run in: Docker missing, the image not
-built or building, a container that crashed (entry 35) — the model is told
-why, and a verdict it gives is `judged`. What «Проверить» does while there is
-no container stays open («Open questions», 7): today it calls the model as
-it does with one.
+Where `run` refuses — no container to run in: Docker missing, or not able to
+hold the container's limits, the image not built or building, a container that
+crashed (entry 35) — the model is told why, and a verdict it gives is `judged`.
+What «Проверить» does while there is no container stays open («Open
+questions», 7): today it calls the model as it does with one.
 
 Where nothing can be executed (history, philosophy), nobody verifies the model
 and its mistakes are accepted. The cheap mitigation is asking the model for

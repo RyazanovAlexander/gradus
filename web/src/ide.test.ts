@@ -11,6 +11,7 @@ import {
     failedOf,
     hasArea,
     kitSaid,
+    noLimitsSaid,
     stepOf,
     TAIL,
     tailOf,
@@ -21,7 +22,16 @@ const { ru, en } = { ru: texts.ru.ide, en: texts.en.ide };
 
 describe('viewOf', () => {
     it('gives each state its card, the image built the container about to start, and nothing to one not known', () => {
-        for (const state of ['no-docker', 'no-access', 'not-built', 'building', 'failed', 'running', 'crashed']) {
+        for (const state of [
+            'no-docker',
+            'no-access',
+            'no-limits',
+            'not-built',
+            'building',
+            'failed',
+            'running',
+            'crashed',
+        ]) {
             expect(viewOf({ state })).toBe(state);
         }
         expect(viewOf({ state: 'built' })).toBe('starting');
@@ -85,12 +95,33 @@ describe('a kit gradus may not use now', () => {
     });
 });
 
+describe('noLimitsSaid', () => {
+    it('names the limits Docker cannot hold, those of them alone', () => {
+        expect(noLimitsSaid(['memory', 'pids'], ru)).toEqual({
+            title: 'Docker не ограничивает контейнеры',
+            text: 'Docker на этой машине не может ограничить ни память контейнера, ни число процессов в нём. Без этих пределов программа урока, вышедшая из-под контроля, заняла бы всю машину, поэтому gradus не запускает контейнер курса.',
+            remedy: 'Пределы Docker ставит через cgroup, и контроллеры memory и pids ему здесь недоступны. Строки о cgroup и предупреждения покажет команда в терминале:',
+            command: 'docker info',
+        });
+        const memory = noLimitsSaid(['memory'], en);
+        expect(memory.text).toMatch(
+            /^Docker on this machine cannot limit the memory of a container\. Without that limit a program/,
+        );
+        expect(memory.remedy).toMatch(/the memory controller is not available to it here\. A command/);
+        const pids = noLimitsSaid(['pids'], en);
+        expect(pids.text).toMatch(/^Docker on this machine cannot limit the number of processes in a container\. /);
+        expect(pids.remedy).toMatch(/the pids controller is not available/);
+    });
+});
+
 describe('comesAlone', () => {
     it('takes from an answer the states the stream may not give, and leaves it a build, a start and a crash', () => {
         expect(['no-docker', 'no-access', 'not-built', 'built', 'failed'].every((state) => comesAlone({ state }))).toBe(
             true,
         );
-        expect(['building', 'starting', 'running', 'crashed'].some((state) => comesAlone({ state }))).toBe(false);
+        expect(['building', 'starting', 'running', 'crashed', 'no-limits'].some((state) => comesAlone({ state }))).toBe(
+            false,
+        );
     });
 });
 
@@ -169,7 +200,7 @@ describe('hasArea', () => {
     it('gives the IDE an area but in a course of no kit, and a kit of no web interface only while the learner acts', () => {
         expect(hasArea(null)).toBe(true);
         expect(hasArea({ state: 'no-kit' })).toBe(false);
-        for (const state of ['no-docker', 'no-access', 'not-built', 'building', 'failed', 'crashed']) {
+        for (const state of ['no-docker', 'no-access', 'no-limits', 'not-built', 'building', 'failed', 'crashed']) {
             expect(hasArea({ state })).toBe(true);
         }
         for (const state of ['built', 'starting', 'running']) {

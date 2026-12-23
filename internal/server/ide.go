@@ -64,7 +64,8 @@ const idePrefix = "/ide/"
 
 // ideState is the state of the course's IDE as the screen takes it: that of its container —
 // starting, running, crashed —, with the address of its bridge, on the origin of the course's IDE,
-// which a kit with no web interface does not frame; or, with no container, the image's of the
+// which a kit with no web interface does not frame; or no-limits, with those Docker cannot hold, for one
+// not started for want of them (entry 44); or, with no container, the image's of the
 // course's kit, as GET /api/environment/{kit} gives it — Docker missing or refusing, the image not
 // built, building with its step and its output, failed, or built, when a start would start the
 // container —; or no-kit, for a course whose goal names no kit gradus may run, which has no IDE (DECISIONS.md, entry

@@ -828,6 +828,7 @@ export type IDEState = {
     exitCode?: number;
     error?: string;
     ran?: boolean;
+    lacks?: Limit[];
     address?: string;
     kit?: string;
     interface?: 'code-server' | 'web';
@@ -838,6 +839,16 @@ export type IDEState = {
     example?: ExampleState;
     previous?: { hash: string; standing: 'ready' };
 };
+
+/**
+ * A limit Docker on this machine cannot hold for a container of a course (DECISIONS.md, entry 44): with no
+ * limit of memory, or of its processes, none is started; with none of swap one starts and runs.
+ */
+export type Limit = 'memory' | 'pids' | 'swap';
+
+function isLimit(value: unknown): value is Limit {
+    return value === 'memory' || value === 'pids' || value === 'swap';
+}
 
 /**
  * The example of a kit of the learner's own as gradus runs it (DECISIONS.md, entry 45): under way, or how it
@@ -904,6 +915,7 @@ function isIDEState(value: unknown): value is IDEState {
         exitCode,
         error,
         ran,
+        lacks,
         address,
         kit,
         interface: iface,
@@ -924,6 +936,7 @@ function isIDEState(value: unknown): value is IDEState {
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
         (ran === undefined || typeof ran === 'boolean') &&
+        (lacks === undefined || (Array.isArray(lacks) && lacks.every(isLimit))) &&
         (address === undefined || typeof address === 'string') &&
         (kit === undefined || typeof kit === 'string') &&
         (iface === undefined || iface === 'code-server' || iface === 'web') &&

@@ -31,8 +31,8 @@ import (
 // down. Its `docker ps` lists what the file ps holds; `stop` ends the container's program; `run` writes its arguments down, copies the
 // profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
 // holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
-// into exit-<name>; `logs` gives the file logs; `info` gives the memory the file info holds, 8 GiB
-// with none, or fails with what info-fails holds; `exec` runs exec.sh of the folder, which the test
+// into exit-<name>; `logs` gives the file logs; `info` gives the file info, a Docker of
+// 8 GiB that holds every limit with none, or fails with what info-fails holds; `exec` runs exec.sh of the folder, which the test
 // writes.
 
 const fakeScript = `#!/bin/sh
@@ -43,7 +43,7 @@ ps) cat "$dir/ps" 2>/dev/null ;;
 rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
 info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
-    cat "$dir/info" 2>/dev/null || echo 8589934592 ;;
+    cat "$dir/info" 2>/dev/null || echo '{"MemTotal":8589934592,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}' ;;
 volume) echo "$3" ;;
 stop) echo "$4" >> "$dir/stopped"; touch "$dir/gone-$4" ;;
 run)
@@ -775,16 +775,18 @@ func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
 }
 
 // A container is not started with no limit of memory: a daemon that does not say how much it has, or
-// says what is no number of bytes, is a crash, and no `docker run` runs; a start once it answers
+// says what gradus cannot read, is a crash, and no `docker run` runs; a start once it answers
 // starts the container.
 func TestAContainerWhoseMemoryDockerDoesNotSayHasCrashed(t *testing.T) {
 	for _, tc := range []struct {
 		name, file, content, want string
 	}{
 		{"fails", "info-fails", "Cannot connect to the Docker daemon", "Cannot connect to the Docker daemon"},
-		{"no number", "info", "<no value>", `"<no value>" of memory`},
-		{"nothing", "info", "0", "0 bytes of memory, too little"},
-		{"less than a mebibyte", "info", "1048575", "1048575 bytes of memory, too little"},
+		{"no JSON", "info", "<no value>", "what `docker info` could not be read from"},
+		{"nothing said", "info", `{"host":{"memTotal":8589934592}}`, "did not say, in `docker info`, how much memory"},
+		{"no word of a limit", "info", `{"MemTotal":8589934592,"MemoryLimit":true,"SwapLimit":true}`, "did not say, in `docker info`"},
+		{"nothing", "info", `{"MemTotal":0,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}`, "0 bytes of memory, too little"},
+		{"less than a mebibyte", "info", `{"MemTotal":1048575,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}`, "1048575 bytes of memory, too little"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := manager(t, time.Minute)
