@@ -111,6 +111,13 @@ func TestAPageIsServedInItsSandboxToAFrame(t *testing.T) {
 			t.Errorf("the guard is not at the page's head: %q", body)
 		}
 	}
+	// However the address writes the number, the frame is led to the one gradus writes, once.
+	for _, written := range []string{"0", "+", "000"} {
+		response, to := framedPage(t, handler, "/pages/"+id+"/"+written+strconv.FormatInt(seq, 10)+"?a=b", "iframe")
+		if response.StatusCode != http.StatusOK || !strings.HasPrefix(to, path+"?a=b&key=") {
+			t.Errorf("the number after %q led to %s, which is %d", written, to, response.StatusCode)
+		}
+	}
 	// A browser that says no Sec-Fetch-Dest: gradus's frame asks with ?framed, and gets the page.
 	response, _ := framedPage(t, handler, path+"?framed", "")
 	headersAre(t, response, map[string]string{"X-Frame-Options": "SAMEORIGIN"})

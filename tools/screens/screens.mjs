@@ -2254,11 +2254,9 @@ async function toolOf({ courses }, id, count, name) {
 async function waitingCourse(gradus, wait) {
     const { ask: request, turns } = WAITS[wait];
     const { id } = await post(gradus.url, 'courses', { request });
-    if (turns.length > 1) {
-        const goal = await toolOf(gradus, id, 1, 'draft_goal');
-        if (wait === 'deletion') {
-            return id;
-        }
+    // The course of the deletion stops at the draft of its goal.
+    const goal = turns.length > 1 ? await toolOf(gradus, id, 1, 'draft_goal') : null;
+    if (goal !== null && wait !== 'deletion') {
         await post(gradus.url, `courses/${id}/goal`, { tool: goal });
         await toolOf(gradus, id, 2, 'change_route');
         await post(gradus.url, `courses/${id}/lesson`, {});

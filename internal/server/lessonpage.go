@@ -74,9 +74,9 @@ func routePages(mux *http.ServeMux, tu *tutor.Tutor, key token.Token) {
 			return
 		}
 		if !opensLessonPage(key, r) {
-			query := r.URL.Query()
-			query.Set(pageKeyParam, lessonPageKey(key, r))
-			http.Redirect(w, r, r.URL.EscapedPath()+"?"+query.Encode(), http.StatusSeeOther)
+			path, query := lessonPagePath(id, seq), r.URL.Query()
+			query.Set(pageKeyParam, key.Key(lessonPageName(path)))
+			http.Redirect(w, r, path+"?"+query.Encode(), http.StatusSeeOther)
 			return
 		}
 		w.Header().Set("Content-Security-Policy", pagePolicy)
@@ -88,26 +88,35 @@ func routePages(mux *http.ServeMux, tu *tutor.Tutor, key token.Token) {
 // pageKeyParam names the key of a lesson's page in its address.
 const pageKeyParam = "key"
 
-// lessonPageKey is the key of the page of a lesson at the path of the request.
-func lessonPageKey(key token.Token, r *http.Request) string {
-	return key.Key(lessonPageName(r))
+// lessonPages begins the path of every page of a lesson.
+const lessonPages = "/pages/"
+
+// lessonPagePath is the path of the page the call numbered seq made in the course with the id: the one
+// way gradus writes it, however the number was written in a request.
+func lessonPagePath(id string, seq int64) string {
+	return lessonPages + url.PathEscape(id) + "/" + strconv.FormatInt(seq, 10)
 }
 
-// lessonPageName names the page of a lesson at the path of the request for its key.
-func lessonPageName(r *http.Request) string {
-	return "page:" + r.URL.Path
+// lessonPageName names the page of a lesson at the path, as lessonPagePath writes it, for its key.
+func lessonPageName(path string) string {
+	return "page:" + path
 }
 
 // opensLessonPage says whether the address is of a page of a lesson and holds that page's key.
 func opensLessonPage(key token.Token, r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, "/pages/") &&
-		key.Opens(lessonPageName(r), r.URL.Query().Get(pageKeyParam))
+	below, ok := strings.CutPrefix(r.URL.Path, lessonPages)
+	if !ok {
+		return false
+	}
+	id, number, _ := strings.Cut(below, "/")
+	seq, err := strconv.ParseInt(number, 10, 64)
+	return err == nil && key.Opens(lessonPageName(lessonPagePath(id, seq)), r.URL.Query().Get(pageKeyParam))
 }
 
 // framed is gradus's frame of the page the call numbered seq made, for a tab of its own: the page
 // in a frame as wide and tall as the tab, sandboxed as the lesson's frame is, under its title.
 func framed(id string, seq int64, title string) string {
-	src := "/pages/" + url.PathEscape(id) + "/" + strconv.FormatInt(seq, 10) + "?framed"
+	src := lessonPagePath(id, seq) + "?framed"
 	return `<!doctype html>
 <html>
 <head>

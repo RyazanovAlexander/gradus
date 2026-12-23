@@ -136,7 +136,12 @@ describe('the formulas of the text', () => {
             expect(types(`${rule}\n$$\nx\n$$`)).toEqual(['thematicBreak', 'component']);
         }
         expect(types('Имя | Знач\n--- | ---\nx | 1\n\n$$x$$')).toEqual(['table', 'component']);
-        expect(types('Имя | Знач\n--- | ---\nx | 1\n$$x$$')[0]).toBe('table');
+        for (const line of ['--- | ---', ':-- | :-:', ' -|- ']) {
+            expect(types(`Имя | Знач\n${line}\nx | 1\n$$x$$`)[0]).toBe('table');
+        }
+        for (const line of ['---|', '--- | x', '-- - | ---', '--- || ---']) {
+            expect(types(`Имя | Знач\n${line}\n$$x$$`)).toEqual(['paragraph', 'component']);
+        }
         expect(types('$$\na\n$$ и\n---')).toEqual(['paragraph', 'thematicBreak']);
     });
 
@@ -180,6 +185,8 @@ describe('the formulas of the text', () => {
         ['brackets opened', '\\('.repeat(50000)],
         ['formulas opened on lines', '\\[\na\n'.repeat(25000)],
         ['blocks closed and opened on lines', 'a $$b\n$$ c\n'.repeat(12000)],
+        ['a line under the columns that is none', `a | b\n-|-${' '.repeat(100000)}x`],
+        ['a line of dashes under the columns', `a | b\n${'- '.repeat(50000)}|${'-'.repeat(50000)}x`],
         ['a line of blocks', '$$a$$ '.repeat(20000)],
         ['long words between dollars', `$$ ${'x'.repeat(3900)}$$`.repeat(25)],
         ['an amount and words', '$5 a'.repeat(30000)],

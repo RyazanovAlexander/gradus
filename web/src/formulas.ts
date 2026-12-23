@@ -114,13 +114,22 @@ const MARK = /^\s*([.,;:](?![.,;:]))?\s*/;
 /** A line that begins another block than a paragraph, a row of a table or a rule across the text among them. */
 const OTHER = /^\s*(?:`{3,}|~{3,}|#{1,6}(?:\s|$)|>|[-+*]\s|\d{1,9}[.)]\s|\||([-*_])(?:\s*\1){2,}\s*$)/;
 
-/** The line under the names of the columns of a table, which may be written with no bar at its sides. */
-const COLUMNS = /^\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/;
+/** A cell of the line under the names of the columns of a table. */
+const COLUMN = /^:?-+:?$/;
+
+/** Whether the line is the one under the names of the columns of a table, which may be written with no bar at its sides. */
+function isColumns(line: string): boolean {
+    const cells = line.split('|').map((cell) => cell.trim());
+    if (cells.length > 2 && cells.at(-1) === '') {
+        cells.pop();
+    }
+    return cells.length > 1 && cells.every((cell) => COLUMN.test(cell));
+}
 
 /** Whether another block than a paragraph begins at the line: no formula is looked for past it. */
 function isOther(lines: string[], index: number): boolean {
     const line = lines[index] ?? '';
-    return OTHER.test(line) || (line.includes('|') && COLUMNS.test(lines[index + 1] ?? ''));
+    return OTHER.test(line) || (line.includes('|') && isColumns(lines[index + 1] ?? ''));
 }
 
 /** A formula read from the lines: the words of its last line after it, and the index of that line. */
@@ -165,20 +174,23 @@ function readAt(lines: string[], index: number, text: string, writing: boolean):
 
 /** Where a formula between two dollars and two opens in the line that does not close it there, code passed by, or -1. */
 function unclosed(line: string): number {
-    for (let i = 0; i < line.length; i += 1) {
+    let i = 0;
+    while (i < line.length) {
         const char = line.charAt(i);
         if (char === '\\') {
-            i += 1;
+            i += 2;
         } else if (char === '`') {
             const end = line.indexOf('`', i + 1);
-            i = end === -1 ? i : end;
+            i = (end === -1 ? i : end) + 1;
         } else if (line.startsWith('$$', i)) {
             const end = closing(line, i + 2, line.length, '$$');
             if (end === -1) {
                 return i;
             }
             // The second mark of a sentence may open a formula.
-            i = isSentence(line.slice(i + 2, end)) ? i + 1 : end + 1;
+            i = isSentence(line.slice(i + 2, end)) ? i + 2 : end + 2;
+        } else {
+            i += 1;
         }
     }
     return -1;

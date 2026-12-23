@@ -80,11 +80,13 @@ func refererBelow(r *http.Request, prefix string) string {
 	if !own {
 		return ""
 	}
-	below := "http://" + r.Host + "/" + rest
-	if from.RawQuery != "" {
-		below += "?" + from.RawQuery
+	path, err := url.PathUnescape(rest)
+	if err != nil {
+		return ""
 	}
-	return below
+	// RawPath keeps the path escaped as it came.
+	below := url.URL{Scheme: "http", Host: r.Host, Path: "/" + path, RawPath: "/" + rest, RawQuery: from.RawQuery}
+	return below.String()
 }
 
 // The words of the page an IDE asked for without its key gets, in the lesson's frame or in a tab.
