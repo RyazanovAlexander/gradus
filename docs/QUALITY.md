@@ -234,6 +234,11 @@ repository, how many people review a change, a badge it has not applied for.
 Such an alert is the owner's to dismiss on GitHub, with its reason; an agent
 names it in its report and neither works around it nor dismisses it.
 
+A finding of SonarCloud's that is false on one line is silenced there, by
+`// NOSONAR` with the reason beside it: the script of a screen in
+`tools/mockup/runtime.js`, and in `web/src/KitCard.tsx` the box of a kit's
+file, which takes the focus so that the keyboard scrolls it (typescript:S6845).
+
 ## Versions
 
 Each version has one home, and is raised there.
@@ -281,6 +286,14 @@ the list of those files with the same sums, written as each is checked. The
 two judge the step apart: SonarCloud asks for `--only-binary :all:`, and
 Scorecard takes `:all:`, and any flag of the form `--name=value`, for a package
 with no pin, unless `--require-hashes` stands before it.
+The Go kit takes gopls and Delve by `go install module@version`. SonarCloud's
+rule docker:S8545 marks each such step, "Dependency versions are not
+predictable", and asks for a lock file. The finding is false here: the version
+is exact, the modules the program is built from are those its own `go.mod`
+names at that version, and the Go checksum database vouches for each of them;
+a `go.mod` and a `go.sum` of the kit's own beside the `Dockerfile` would
+repeat them and add a second home of the version. The step stays as it is, and
+the owner marks the finding "False positive" on SonarCloud with this reason.
 gradus itself requires nothing of a kit's image: the rule is the
 repository's.
 

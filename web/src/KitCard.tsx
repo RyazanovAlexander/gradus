@@ -365,9 +365,17 @@ function File({ file, mark, text }: { file: OwnKitFile; mark: string | null; tex
 /** The contents of a file, each character that is not seen by its code. */
 function Contents({ path, text }: { path: string; text: string }) {
     const chunks = useMemo(() => chunksOf(text).map(pieces), [text]);
+    // The contents scroll in a box of their own with nothing in it to focus, and the learner reads them
+    // before they confirm the kit, so the box takes the focus itself. Chromium and Firefox give it to
+    // such a box unasked, WebKit does not. SonarCloud's rule against it, typescript:S6845, is silenced
+    // on this line.
     return (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the contents scroll, and the keyboard reaches them
-        <section aria-label={path} className="kit-file-text" tabIndex={0}>
+        <section
+            aria-label={path}
+            className="kit-file-text"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the contents scroll, and the keyboard reaches them
+            tabIndex={0} // NOSONAR: the box scrolls, see above
+        >
             {chunks.map((chunk, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the pieces are of one text, drawn whole
                 <pre key={i}>
