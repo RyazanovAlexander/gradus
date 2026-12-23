@@ -207,7 +207,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	registry.Recover()
 	// The model is reached through the provider the learner chose (DECISIONS.md, entry 27). Its
 	// calls run in ctx: they end when gradus stops, not when a page goes.
-	tu := tutor.New(ctx, course.NewStore(dir), model, registry)
+	store := course.NewStore(dir)
+	// The courses this gradus acted in are its own until it ends (entry 30).
+	defer store.Close()
+	tu := tutor.New(ctx, store, model, registry)
 	// What the learner chooses on the page of the settings is written into its file and called from
 	// the next call on, over the flags (entry 27).
 	chooser := settings.NewKeeper(dir, chosen, kept, keyed, build, func(p provider.Provider) {
@@ -221,7 +224,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The container of a course runs from the image of its kit, started by the lesson's page or a command of
 	// the model and stopped once no page of the course is open and no command runs, and when gradus
 	// stops; those a gradus before left are removed.
-	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: images, Theme: chooser.Theme,
+	ides := container.NewManager(ctx, container.Config{Docker: docker.CLI{}, UID: os.Getuid(), GID: os.Getgid(), Images: images, Theme: chooser.Theme, Take: tu.Take,
 		Named: func(id string) kits.Named { return registry.Now().Named(id) }})
 	// The example of a kit of the learner's own runs in a container of the kit once its image is built,
 	// or they ask for it (entry 45).

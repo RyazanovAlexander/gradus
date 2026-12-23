@@ -13,9 +13,10 @@ import (
 )
 
 // Containers runs a command of the model in the container of the course with the id, from its
-// kit's image, on its workspace/, in the folder dir of it, for at most limit: *container.Manager is
-// it.
+// kit's image, on its workspace/, in the folder dir of it, for at most limit, and is told the kit of a
+// course taken for this gradus: *container.Manager is it.
 type Containers interface {
+	Rekit(id, kit string)
 	Exec(ctx context.Context, id string, kit kits.Kit, workspace, dir string, argv []string, limit time.Duration) (container.Result, error)
 }
 

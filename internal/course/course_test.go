@@ -321,6 +321,7 @@ func TestAJournalIsOpenedByTheFirstAppendOfAProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Another start of gradus over the same folder of courses.
+	s.Close()
 	again := NewStore(s.Dir())
 	entry, err := again.Append(course.ID, journal.Learner, TypeMessage, Message{Text: "два"})
 	if err != nil {
@@ -696,6 +697,7 @@ func TestACourseWhoseJournalWasCutOffOpensAndGoesOn(t *testing.T) {
 	}
 
 	// gradus started again.
+	s.Close()
 	s = NewStore(s.Dir())
 	var logged []string
 	s.logf = func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }

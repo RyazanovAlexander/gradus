@@ -37,6 +37,7 @@ import {
     TutorBusy,
 } from './api';
 import { CourseMenu, type DeleteCourse } from './CourseMenu';
+import { failureOf } from './failure';
 import { finishDate } from './finish';
 import { counts } from './graph';
 import { useText } from './i18n';
@@ -249,7 +250,7 @@ function LessonBlock({
                 go(lessonPath(id));
                 return;
             }
-            setFailure(error instanceof TutorBusy ? t.course.busy : t.course.askFailed);
+            setFailure(failureOf(error, t, { busy: t.course.busy, failed: t.course.askFailed }));
         } finally {
             busy.current = false;
         }

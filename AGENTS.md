@@ -34,7 +34,9 @@ language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
 from its next call, and `internal/language` the two languages of the
 interface, English and Russian, and `internal/theme` its two themes, dark and
-light; `internal/course` keeps the courses, one folder each, and `internal/journal`
+light; `internal/course` keeps the courses, one folder each, which the first action
+of a gradus in one takes for it until it ends, another gradus only reading it
+(entry 30), and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in

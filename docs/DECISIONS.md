@@ -2778,9 +2778,8 @@ written into the journal later without a change of the format.
 - Entries without an envelope, each type with fields of its own: every
   reader would have to know every type.
 
-**Not decided here.** Two processes of gradus over one folder of courses:
-the debt of the plan holds it. A journal cut off in the middle of an entry
-is decided below.
+**Not decided here.** Two processes of gradus over one folder of courses,
+and a journal cut off in the middle of an entry: both are decided below.
 
 **Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
 when a journal cut off on its last line was built; awaits the owner's
@@ -2848,6 +2847,38 @@ the window of a second failure as narrow as one append's.
   silence.
 - A line in the chat that says the last event was lost: the mockup draws
   none, and a crash with no line cut off is told nothing either.
+
+**Two graduses over one folder of courses**, decided on 2026-12-23 by the
+orchestrator of the work on the owner's behalf. A journal keeps the number of
+its last entry in the memory of its process, so two graduses — on two ports,
+say — gave two entries one number, and the journal no longer read.
+
+- **A course is of one gradus at a time.** The first action in it — any
+  entry of the journal, the start of its container, its deletion — takes the
+  system's lock of the course's folder, and gradus keeps it until it ends.
+  The system lets it go with the process, however that ends, so nothing is
+  left behind by a crash.
+- **Reading takes nothing.** Another gradus lists the course and shows it,
+  as its journal was when the page came: what the first writes meanwhile is
+  seen when the page is opened again. `gradus mcp` reads the journal alone,
+  and is not held up by the gradus that started it.
+- **An action in a course another gradus has is refused**, 409 with `why`,
+  `elsewhere`, and changes nothing; the screen says to go on there, or to
+  stop that gradus and try again. The IDE says it on the card of a container
+  that did not start (entry 35), and Docker is not asked.
+- **Once the other has ended**, the next action takes the course, and a page
+  open here is given first the entries it has not seen, and its IDE the kit
+  of the goal confirmed there.
+- **Accepted on Windows**, and on a file system with no such lock: nothing is
+  locked there, and two graduses that act in one course may still break its
+  journal. Whether gradus runs on Windows is not decided (entry 35); that
+  decision brings this back.
+
+Rejected: a lock for each entry, the journal read again before it — the
+numbers would hold, and two calls of the model would still be mixed in one
+course; letting a course go once its last page is closed — its call and its
+container outlive the page; one lock of the whole folder of courses — a second
+gradus could then do nothing at all.
 
 **Amended by the owner on 2026-12-15**, when the owner asked where gradus
 should keep the courses of other learners, by the practice of each system:
@@ -3294,8 +3325,8 @@ differ"). It amends entry 27 for what the tools of a call share.
   (entry 27).
 - The state of a call in `gradus mcp`, read from the journal: the checks
   need the course, and entry 27 rejected a relay to gradus over a socket; the
-  journal holds all the server needs, and one writer keeps it whole (the
-  debt of the plan: two processes writing one journal).
+  journal holds all the server needs, and one writer keeps it whole (entry
+  30).
 - A skip that closes the lesson: otherwise «Продолжить урок» would open the
   skipped lesson again, and only a message would move the learner on.
 - A verdict that a `said` does not override: a later route built on the
@@ -5251,9 +5282,11 @@ What the build chose besides, on the same day:
   containers of a second gradus of the same user — one on another port, or
   the tests of `cmd/gradus`, which run gradus beside the developer's own.
   A pid that another process has taken since keeps its container until the
-  next start, which is accepted. Two gradus on one course meet on the
-  container's name: the second's `docker run` fails on it, and its IDE has
-  crashed, saying that another gradus of the user runs the course.
+  next start, which is accepted. Two gradus on one course do not meet in
+  Docker: the start of the container takes the course first (entry 30), and
+  the IDE of the second has crashed, saying that another gradus is using the
+  course. Where the system has no such lock they meet on the container's
+  name, on which the second's `docker run` fails.
 
 **What the build of the model's commands chose, on 2026-12-10**, when `run`
 moved into the course's container and the sandbox of the OS was removed:
@@ -6017,7 +6050,9 @@ It decides what entry 28 left open and closes
   after «Проверить», or runs a command in the container, which the model
   does only within a call —, the deletion interrupts it: the call is
   cancelled, and gradus waits for its end and writes nothing of it.
-- **What gradus does, in order**: from the start of the deletion, it
+- **What gradus does, in order**: it takes the course, and where another
+  gradus has it refuses the deletion, nothing touched (entry 30); from the
+  start of the deletion, it
   refuses what would write into the course — a message, an answer, an
   action — as it refuses a course that is not there; it interrupts the call
   under way; it removes the course's container, whatever pages of the

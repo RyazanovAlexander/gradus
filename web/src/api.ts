@@ -1068,12 +1068,18 @@ function postEmpty(path: string): Promise<Response> {
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 }
 
-/** What the server refused or failed with: Missing for a 404, else its status and, for a refusal it names, why. */
+/**
+ * What the server refused or failed with: Missing for a 404, CourseElsewhere for a course another gradus is
+ * using, else its status and, for a refusal it names, why.
+ */
 function refusalOf(response: Response, body: unknown, Missing: new (message: string) => Error): Error {
     const { error, why } = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
     const said = typeof error === 'string' && error !== '' ? error : `the server answered ${response.status}`;
-    return response.status === 404
-        ? new Missing(said)
+    if (response.status === 404) {
+        return new Missing(said);
+    }
+    return why === elsewhere
+        ? new CourseElsewhere(response.status, said)
         : new ServerError(response.status, said, typeof why === 'string' ? why : '');
 }
 
@@ -1114,6 +1120,15 @@ function isNode(value: unknown): value is RouteNode {
  * is replaced or confirmed already.
  */
 export class TutorBusy extends ServerError {}
+
+/**
+ * The server refused, 409, and changed nothing: another gradus over the same folder of courses is using
+ * the course (DECISIONS.md, entry 30). It has no `why`, which names what became of a proposal or a kit.
+ */
+export class CourseElsewhere extends ServerError {}
+
+/** The word the server names that refusal by. */
+const elsewhere = 'elsewhere';
 
 /** Who wrote an entry of the journal (DECISIONS.md, entry 30). */
 export type Author = 'learner' | 'model' | 'gradus';
@@ -1253,12 +1268,7 @@ export async function deleteCourse(id: string): Promise<void> {
         return;
     }
     const answer: unknown = await response.json().catch(() => null);
-    const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
-    const message = said || `the server answered ${response.status}`;
-    if (response.status === 404) {
-        throw new CourseNotFound(message);
-    }
-    throw new ServerError(response.status, message);
+    throw refusalOf(response, answer, CourseNotFound);
 }
 
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */
@@ -1279,7 +1289,9 @@ async function post(id: string, path: string, body: unknown): Promise<Entry> {
         throw new CourseNotFound(message);
     }
     if (response.status === 409) {
-        throw new TutorBusy(response.status, message, why);
+        throw why === elsewhere
+            ? new CourseElsewhere(response.status, message)
+            : new TutorBusy(response.status, message, why);
     }
     throw new ServerError(response.status, message);
 }

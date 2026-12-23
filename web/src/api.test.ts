@@ -7,6 +7,7 @@ import {
     askLesson,
     buildEnvironment,
     ChoiceRefused,
+    CourseElsewhere,
     CourseNotFound,
     checkLesson,
     confirmDraft,
@@ -309,6 +310,14 @@ describe('sendMessage', () => {
         });
     });
 
+    it('says that another gradus is using the course, apart from the tutor still answering', async () => {
+        answer(409, { error: 'another gradus', why: 'elsewhere' });
+        const refused = sendMessage('x', 'Go');
+        await expect(refused).rejects.toBeInstanceOf(CourseElsewhere);
+        await expect(refused).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(refused).rejects.toMatchObject({ status: 409, message: 'another gradus', why: '' });
+    });
+
     it('says that the tutor is still answering, apart from other refusals', async () => {
         answer(409, { error: 'the tutor is still answering' });
         const busy = sendMessage('x', 'Go');
@@ -494,6 +503,8 @@ describe('deleteCourse', () => {
             status: 500,
             message: 'erase the course folder: permission denied',
         });
+        answer(409, { error: 'another gradus', why: 'elsewhere' });
+        await expect(deleteCourse('x')).rejects.toBeInstanceOf(CourseElsewhere);
         answer(503, 'not JSON');
         await expect(deleteCourse('x')).rejects.toMatchObject({ status: 503, message: 'the server answered 503' });
     });

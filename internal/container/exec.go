@@ -98,7 +98,8 @@ func (e *NotReadyError) Error() string {
 // workspace — relative to it, with slashes —, in the course's container, for at most limit, and
 // gives how it ended. A container that is not there is started from the image of kit, the course's,
 // on folder, the course's workspace/, as a page starts it, and waited for until it runs; with no
-// image to start it from, or one that crashed — which a command does not start again: the learner does —, the command is refused with
+// image to start it from, or one that crashed — which a command does not start again: the learner does, but
+// for one refused while another gradus had the course (Config.Take) —, the command is refused with
 // a *NotReadyError; and with ErrAnotherVersion where the kit is no longer the one the learner confirmed. A docker exec that never ran the command is an error, not a Result (notRun).
 // The command holds the container as an open page does: it is not stopped while the command runs,
 // and once nothing holds it, it stops after its grace, as a container whose last page went. Once
@@ -359,7 +360,7 @@ func notRun(code int, output string) bool {
 func (m *Manager) crashed(id string, kit kits.Kit) (image.State, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.Is(kit) && c.box.state.State == Crashed {
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.kit.Is(kit) && c.box.state.State == Crashed && !c.box.refused {
 		return c.box.state, true
 	}
 	return image.State{}, false

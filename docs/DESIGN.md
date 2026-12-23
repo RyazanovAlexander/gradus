@@ -688,7 +688,9 @@ The agent loop is the only place where the model runs.
   model can later re-evaluate the whole history, which makes today's LLM
   mistakes reversible. A last line cut off by a crash is set aside, never
   cut away: gradus ends it and appends an entry of its own that names it
-  (entry 30). «Удалить» erases a course's folder whole, with its journal,
+  (entry 30). One gradus at a time writes into a course: its first action
+  there takes the course until it ends, and another over the same folder of
+  courses only reads it (entry 30). «Удалить» erases a course's folder whole, with its journal,
   after the learner confirms it: the end of the course, not an edit of its
   journal (entry 37).
 - **The graph is a projection of the journal** (entry 32). The model does not

@@ -139,6 +139,10 @@ type Config struct {
 	// a kit of the learner's own is still the one confirmed; with none, no such kit starts. It is not
 	// asked of a kit of the binary, which has one version.
 	Named func(id string) kits.Named
+	// Take takes the course with the id for this gradus before anything of its container is touched, or
+	// says why it may not: another gradus has it, and the container of its name is that gradus's
+	// (tutor.Tutor.Take). With none, every course is this gradus's. It is asked outside the manager's lock.
+	Take func(id string) error
 	// Grace is how long a course's container stays once no page of the course is open; zero is
 	// DefaultGrace.
 	Grace time.Duration
@@ -157,6 +161,7 @@ type Manager struct {
 	pid    int
 	images Images
 	named  func(id string) kits.Named
+	takes  func(id string) error
 	grace  time.Duration
 	// theme is the theme of the interface in use, nil for the dark.
 	theme func() string
@@ -211,6 +216,9 @@ type box struct {
 	state image.State
 	// created is set once `docker run` has returned: the container may be there from then on.
 	created bool
+	// taken is set once the course is this gradus's (Config.Take): a container of the box's name is
+	// another's until then, and is not removed. refused is set when it is not: nothing is there to stop.
+	taken, refused bool
 	// stopping is set when the container is stopped on purpose: its end is no crash.
 	stopping bool
 	// ended is set when its end has begun: the container is removed by the one that set it.
@@ -250,6 +258,7 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		gid:     cfg.GID,
 		images:  cfg.Images,
 		named:   cfg.Named,
+		takes:   cfg.Take,
 		grace:   grace,
 		theme:   cfg.Theme,
 		ctx:     ctx,
@@ -468,7 +477,8 @@ func (m *Manager) replaced(kit kits.Kit) bool {
 // stops the container"): a container of another kit's image is stopped at once — the next start, by
 // the lesson's page or a command, is from kit's —, and the course's watchers are told, so that its
 // page takes the state of the new kit's IDE at once. One of another version of the same kit is left to
-// the next start, which stops it.
+// the next start, which stops it. It is said too when the course is taken for this gradus after another
+// had it, whose learner may have confirmed a goal there: a start refused for that other is forgotten.
 func (m *Manager) Rekit(id, kit string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -477,7 +487,7 @@ func (m *Manager) Rekit(id, kit string) {
 		// Nothing is kept of it: no container, and no page that watches.
 		return
 	}
-	if c.box != nil && c.box.kit.ID != kit && !m.ending() {
+	if c.box != nil && (c.box.kit.ID != kit || c.box.refused) && !m.ending() {
 		m.retire(c)
 	}
 	c.notify()
@@ -518,7 +528,34 @@ func (m *Manager) ending() bool {
 	return m.closed || m.ctx.Err() != nil
 }
 
-// run starts the container: once the one before it of the course is removed, and those a gradus
+// take takes the course of the box for this gradus, or ends the box with why it may not, once previous, the
+// one before it, is gone, which who waits for the box waits for (Remove); a container of
+// an example is always this gradus's.
+func (m *Manager) take(c *course, b, previous *box) bool {
+	var err error
+	if m.takes != nil && !isExample(c.id) {
+		err = m.takes(c.id)
+	}
+	if err != nil && previous != nil {
+		<-previous.gone
+		b.removeErr = previous.removeErr
+	}
+	m.mu.Lock()
+	b.taken, b.refused = err == nil, err != nil
+	// What refused it says nothing of the kit.
+	b.outside = b.outside || err != nil
+	crashed := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt}
+	m.mu.Unlock()
+	if err == nil {
+		return true
+	}
+	// No crash (crash): the log of the container of this name is another gradus's.
+	crashed.Error = "the container of this course did not start: " + err.Error()
+	m.end(c, b, &crashed)
+	return false
+}
+
+// run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
 // before left; the folder of its workspace/ made, so that Docker does not make it as root, and the
 // volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
 // for the kit's web interface, if it has one. A
@@ -526,6 +563,9 @@ func (m *Manager) ending() bool {
 // starts again.
 func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath string) {
 	defer m.running.Done()
+	if !m.take(c, b, previous) {
+		return
+	}
 	var gone <-chan struct{}
 	if previous != nil {
 		gone = previous.gone
@@ -883,9 +923,11 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 	}
 	b.transport.CloseIdleConnections()
 	m.mu.Lock()
-	if b.removeErr != nil {
+	switch {
+	case !created: // What is stuck is another's, if anything.
+	case b.removeErr != nil:
 		m.stuck[c.id] = b.kit.ID
-	} else if created {
+	default:
 		delete(m.stuck, c.id)
 	}
 	if c.leaving == b {
@@ -921,14 +963,16 @@ func (m *Manager) remove(name string) error {
 func (m *Manager) stop(c *course, b *box) {
 	m.mu.Lock()
 	b.stopping = true
-	created := b.created
+	created, taken, refused := b.created, b.taken, b.refused
 	m.mu.Unlock()
 	b.cancel()
-	if created {
+	if created || refused {
 		m.end(c, b, nil)
 		return
 	}
-	_ = m.remove(b.name)
+	if taken {
+		_ = m.remove(b.name)
+	}
 }
 
 // Remove removes the container of the course with the id, which is being deleted (DECISIONS.md,

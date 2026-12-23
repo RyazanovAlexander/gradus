@@ -7,7 +7,16 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { type Course, CourseNotFound, type Entry, type Route, ServerError, type StreamEvent, TutorBusy } from './api';
+import {
+    type Course,
+    CourseElsewhere,
+    CourseNotFound,
+    type Entry,
+    type Route,
+    ServerError,
+    type StreamEvent,
+    TutorBusy,
+} from './api';
 import { Chat, type LessonAct, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
@@ -574,6 +583,11 @@ describe('Chat in the browser', () => {
 
     for (const [name, error, said] of [
         ['the tutor still answers', new TutorBusy(409, 'busy'), 'Тьютор ещё отвечает: напишите, когда он закончит.'],
+        [
+            'another gradus has the course',
+            new CourseElsewhere(409, 'elsewhere'),
+            'Этот курс занят другим запущенным gradus. Продолжите там или остановите его (Ctrl+C) и попробуйте ещё раз.',
+        ],
         ['the message is too long', new ServerError(413, 'long'), 'Сообщение слишком длинное: сократите его.'],
         ['the server fails', new ServerError(500, 'disk'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],
         ['the network fails', new TypeError('Failed to fetch'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],

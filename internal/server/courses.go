@@ -280,7 +280,8 @@ const deleteTimeout = 30 * time.Second
 
 // deleteCourse deletes the course (DECISIONS.md, entry 37) — the button of the dialog that deletes
 // it —: the call of the model under way interrupted, the course's container removed and its folder
-// erased whole, and answers 204. A course that is not there is 404, and once gradus stops, 503. The
+// erased whole, and answers 204. A course that is not there is 404, one another gradus has taken 409, and
+// once gradus stops, 503. The
 // request has no body: a page of another site cannot send DELETE without a preflight this server
 // never allows, and CrossOriginProtection refuses what a browser marks as another site's besides.
 func deleteCourse(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
@@ -323,7 +324,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 }
 
 // refusals are the refusals, 409, that the answer names by a word, `why`, so that the screen says which it
-// is: of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
+// is: of any action in a course another gradus has taken (entry 30), of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
 // confirmed already, from another page, say, or a later goal was confirmed after it —, and of a kit by its
 // card (entry 45), where a later card replaced it, or it is confirmed already, and of a failure of a kit
 // given to the tutor (giveFailure).
@@ -331,6 +332,7 @@ var refusals = []struct {
 	err error
 	why string
 }{
+	{course.ErrElsewhere, "elsewhere"},
 	{finish.ErrNotLatest, "replaced"},
 	{finish.ErrConfirmed, "confirmed"},
 	{finish.ErrBeforeGoal, "before-goal"},

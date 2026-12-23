@@ -316,6 +316,7 @@ func TestAConfirmationWhoseEntryIsNotWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The journal is opened anew by a store of its own, and cannot be written.
+	s.tu.store.Close()
 	s.tu.store = course.NewStore(s.tu.store.Dir())
 	if os.Geteuid() == 0 {
 		t.Skip("root writes a file no one may write")

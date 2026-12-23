@@ -71,6 +71,8 @@ type Watch struct {
 
 	room   *room
 	events chan Event
+	// last is the seq of the last entry given; the room's lock is held.
+	last int64
 }
 
 // Watch is a watcher of the course with the id, given its entries after the one numbered after.
@@ -90,11 +92,12 @@ func (t *Tutor) Watch(id string, after int64) (*Watch, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Watch{room: r, events: make(chan Event, watchBuffer)}
+	w := &Watch{room: r, events: make(chan Event, watchBuffer), last: after}
 	w.Events = w.events
 	for _, entry := range entries {
 		if entry.Seq > after {
 			w.Backlog = append(w.Backlog, Entry{entry})
+			w.last = entry.Seq
 		}
 	}
 	w.Backlog = append(w.Backlog, Call{Call: r.call})
@@ -121,11 +124,40 @@ func (w *Watch) Close() {
 // r's lock is held.
 func (r *room) send(event Event) {
 	for w := range r.watchers {
-		select {
-		case w.events <- event:
-		default:
-			r.drop(w)
+		r.give(w, event)
+	}
+}
+
+// give gives the event to the watcher, or lets it go if it has no room for it, and says whether it was
+// given; r's lock is held.
+func (r *room) give(w *Watch, event Event) bool {
+	select {
+	case w.events <- event:
+	default:
+		r.drop(w)
+		return false
+	}
+	if entry, ok := event.(Entry); ok {
+		w.last = entry.Seq
+	}
+	return true
+}
+
+// catchUp gives the watcher the entries it has not been given, which another gradus wrote, and then that no
+// call is under way: one of that gradus's may have been cut off with it. r's lock is held.
+func (r *room) catchUp(w *Watch, entries []journal.Entry) {
+	missed := false
+	for _, entry := range entries {
+		if entry.Seq <= w.last {
+			continue
 		}
+		missed = true
+		if !r.give(w, Entry{entry}) {
+			return
+		}
+	}
+	if missed {
+		r.give(w, Call{})
 	}
 }
 

@@ -1,5 +1,11 @@
 package tutor
 
+import (
+	"errors"
+
+	"github.com/RyazanovAlexander/gradus/internal/course"
+)
+
 // Deleted is the course deleted: the last event its watchers are given before they are let go.
 type Deleted struct{}
 
@@ -14,8 +20,9 @@ func (Deleted) event() {}
 // A removal that failed gives the course back as it was: nothing of it is erased yet. An erasure
 // that failed leaves the course refused, since part of it may be gone; the deletion may be asked
 // again, and finds the course's watchers though its journal is erased already. A course that is not
-// there, with no folder left of it, is course.ErrNotFound. Once gradus stops, a deletion is
-// ErrStopping.
+// there, with no folder left of it, is course.ErrNotFound. One another gradus has taken is
+// course.ErrElsewhere, and nothing of it is touched: its call and its container are that gradus's, which
+// remove would not find. Once gradus stops, a deletion is ErrStopping.
 func (t *Tutor) Delete(id string, remove func() error) error {
 	if err := t.open(); err != nil {
 		return err
@@ -28,6 +35,10 @@ func (t *Tutor) Delete(id string, remove func() error) error {
 		r = t.room(id)
 	}
 	if r != nil {
+		// A course whose journal is erased already is taken by the erasure of the rest.
+		if err := t.takeToDelete(id, r); err != nil && !errors.Is(err, course.ErrNotFound) {
+			return err
+		}
 		t.interrupt(r)
 	}
 	if err := remove(); err != nil {
@@ -56,6 +67,13 @@ func (t *Tutor) Delete(id string, remove func() error) error {
 	}
 	t.mu.Unlock()
 	return nil
+}
+
+// takeToDelete is take for a deletion.
+func (t *Tutor) takeToDelete(id string, r *room) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return t.take(id, r)
 }
 
 // interrupt marks the course deleted, so that nothing more is written into it, and interrupts the

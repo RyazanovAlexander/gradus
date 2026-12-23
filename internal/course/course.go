@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/disk"
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
@@ -60,6 +61,8 @@ var (
 	ErrNoMessage   = errors.New("the message is empty")
 	ErrLongMessage = fmt.Errorf("the message is longer than %d bytes", MaxMessage)
 	ErrNotFound    = errors.New("there is no such course")
+	// ErrElsewhere is a course another gradus has taken (Store.Take).
+	ErrElsewhere = errors.New("another gradus running on this computer is using this course: go on there, or stop it and try again")
 )
 
 // CheckMessage trims a message of the learner of spaces, and refuses an empty one or one longer
@@ -102,10 +105,12 @@ type Course struct {
 // Store is the folder of courses. It makes the folder with the first course, not before.
 //
 // It keeps one journal.Journal for each course it has appended to: a Journal knows the number of
-// its last entry, and two of them over one file would give two entries the same number. Two
-// processes over one folder of courses still could: the debt of the plan holds it. A course's
+// its last entry, and two of them over one file would give two entries the same number. So that
+// another gradus over the same folder of courses gives none either, the store takes a course before
+// it first writes into it, and keeps it until Close or the end of the process (Take). A course's
 // journal is read and appended to under a lock of the course, so that a read never sees a line
-// half written.
+// half written by this gradus; one half written by another is a last line cut off, which is passed
+// over.
 type Store struct {
 	dir  string
 	now  func() time.Time
@@ -114,11 +119,14 @@ type Store struct {
 
 	mu      sync.Mutex
 	courses map[string]*held
+	closed  bool
 }
 
-// held is what the store keeps of a course: its lock, and its journal once it is open.
+// held is what the store keeps of a course: its lock, what lets the course go to another gradus once
+// this one has taken it, nil before, and its journal once it is open.
 type held struct {
 	mu      sync.RWMutex
+	release func()
 	journal *journal.Journal
 }
 
@@ -157,6 +165,84 @@ func (s *Store) held(id string) (*held, bool) {
 	return h, true
 }
 
+// errClosed is a course asked for once the store was closed.
+var errClosed = errors.New("gradus is stopping: nothing more is written into the courses")
+
+// Take takes the course with the id for this gradus, and says whether it took it now rather than
+// before: from then on, until Close or the end of the process, however it ends, no other gradus over
+// the same folder of courses writes into it (DECISIONS.md, entry 30). A course another gradus has is
+// ErrElsewhere, and one that is not there ErrNotFound. Reading a course takes nothing: whoever read it
+// before it was taken reads it again, since another gradus may have written since.
+//
+// The lock is of the course's folder, by disk.LockFolder, and is none where the system has none.
+func (s *Store) Take(id string) (bool, error) {
+	h, ok := s.held(id)
+	if !ok {
+		return false, ErrNotFound
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return s.take(id, h)
+}
+
+// take is Take of the course the store keeps as h, whose lock is held.
+func (s *Store) take(id string, h *held) (bool, error) {
+	if h.release != nil {
+		return false, nil
+	}
+	if err := s.lock(id, h); err != nil {
+		return false, err
+	}
+	// Another gradus may have deleted the course: a folder that is not there is locked by nobody.
+	if _, err := os.Stat(s.journalPath(id)); errors.Is(err, fs.ErrNotExist) {
+		h.letGo()
+		return false, ErrNotFound
+	}
+	return true, nil
+}
+
+// lock locks the course's folder for h, whose lock is held, whether or not its journal is there.
+func (s *Store) lock(id string, h *held) error {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return errClosed
+	}
+	release, free := disk.LockFolder(s.Folder(id), false)
+	if !free {
+		return ErrElsewhere
+	}
+	h.release = release
+	return nil
+}
+
+// letGo lets the course go, and forgets its journal, which another gradus may append to from then on;
+// h's lock is held.
+func (h *held) letGo() {
+	if h.release != nil {
+		h.release()
+	}
+	h.release, h.journal = nil, nil
+}
+
+// Close lets every course go to another gradus, once those who write into them have ended: nothing is
+// written into a course after it. The end of the process does the same.
+func (s *Store) Close() {
+	s.mu.Lock()
+	s.closed = true
+	all := make([]*held, 0, len(s.courses))
+	for _, h := range s.courses {
+		all = append(all, h)
+	}
+	s.mu.Unlock()
+	for _, h := range all {
+		h.mu.Lock()
+		h.letGo()
+		h.mu.Unlock()
+	}
+}
+
 // Has says whether there is a course with the id.
 func (s *Store) Has(id string) bool {
 	_, ok := s.held(id)
@@ -186,7 +272,7 @@ func WorkspacePath(folder string) string {
 
 // Create makes a course with the request: its folder, its state/ and its journal, whose first
 // entry is the request, the learner's. The request is trimmed of spaces; an empty one, or one
-// longer than MaxRequest, is refused.
+// longer than MaxRequest, is refused. The course is this gradus's from the start (Take).
 func (s *Store) Create(request string) (Course, error) {
 	request = strings.TrimSpace(request)
 	switch {
@@ -204,8 +290,15 @@ func (s *Store) Create(request string) (Course, error) {
 		return Course{}, err
 	}
 	folder := filepath.Join(s.dir, id)
+	// Nobody has the folder just made, whose journal is not there yet.
+	made := &held{}
+	if err := s.lock(id, made); err != nil {
+		_ = os.Remove(folder)
+		return Course{}, err
+	}
 	j, entry, err := start(folder, request)
 	if err != nil {
+		defer made.letGo()
 		// The folder is the one just made. It goes while its journal holds nothing; a journal the
 		// failed append left a line in stays, since no entry of a journal is ever deleted.
 		if empty(s.journalPath(id)) {
@@ -213,15 +306,14 @@ func (s *Store) Create(request string) (Course, error) {
 		}
 		return Course{}, err
 	}
-	// Its journal is kept for the appends to come. The course is new, but its id may be guessed
-	// before Create returns, and an append by it would have opened the journal already: that one
-	// knows the last entry, and is kept.
+	// Its journal is kept for the appends to come. The course is new, but its id may be guessed before
+	// Create returns: an append by it was ErrElsewhere, since the folder is locked already.
 	if h, ok := s.held(id); ok {
 		h.mu.Lock()
-		if h.journal == nil {
-			h.journal = j
-		}
+		h.release, h.journal = made.release, j
 		h.mu.Unlock()
+	} else {
+		made.letGo()
 	}
 	return Course{ID: id, Name: request, Created: entry.At}, nil
 }
@@ -230,28 +322,40 @@ func (s *Store) Create(request string) (Course, error) {
 // workspace/ (DECISIONS.md, entry 37). The id is checked by its shape, so no folder outside the
 // folder of courses is touched. workspace/ goes first and the journal last, so that an erasure that
 // fails half-way most likely leaves the course listed, to be deleted again; a folder left with no
-// journal is erased all the same. With no folder, the course is ErrNotFound. The course's lock is
+// journal is erased all the same. With no folder, the course is ErrNotFound; one another gradus has
+// taken is ErrElsewhere, and nothing of it is erased. The course's lock is
 // held over the erasure, and the store forgets the course only after it, so that no append or read
 // runs meanwhile: one that waited for it finds no journal.
 func (s *Store) Delete(id string) error {
 	if !idPattern.MatchString(id) {
 		return ErrNotFound
 	}
-	if h, ok := s.held(id); ok {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		defer func() {
-			_, err := os.Stat(s.journalPath(id))
-			s.mu.Lock()
-			if s.courses[id] == h && errors.Is(err, fs.ErrNotExist) {
-				delete(s.courses, id)
-			}
-			s.mu.Unlock()
-		}()
+	h, ok := s.held(id)
+	if !ok {
+		// What an erasure left with no journal, if anything.
+		h = &held{}
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	defer func() {
+		if _, err := os.Stat(s.journalPath(id)); !errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+		h.letGo()
+		s.mu.Lock()
+		if s.courses[id] == h {
+			delete(s.courses, id)
+		}
+		s.mu.Unlock()
+	}()
 	folder := s.Folder(id)
 	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
 		return ErrNotFound
+	}
+	if h.release == nil {
+		if err := s.lock(id, h); err != nil {
+			return err
+		}
 	}
 	for _, path := range []string{WorkspacePath(folder), folder} {
 		if err := os.RemoveAll(path); err != nil {
@@ -446,7 +550,8 @@ func (s *Store) Entries(id string) ([]journal.Entry, error) {
 }
 
 // Append writes an entry at the end of the journal of the course with the id, as journal.Append
-// does, and returns it; a course that is not there is ErrNotFound. The journal is opened, and so
+// does, and returns it; a course that is not there is ErrNotFound, and one another gradus has taken
+// ErrElsewhere: the first append takes it (Take). The journal is opened, and so
 // read, by the first append of the process. An append that fails lets it go: the next one opens it
 // again and goes on after what is in the file, whatever the failure left there, or fails to read
 // it and says so. A last line cut off, which the journal sets aside as it is opened, is said in
@@ -458,6 +563,9 @@ func (s *Store) Append(id string, by journal.Author, typ string, data any) (jour
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if _, err := s.take(id, h); err != nil {
+		return journal.Entry{}, err
+	}
 	if h.journal == nil {
 		j, err := journal.Open(s.journalPath(id))
 		if errors.Is(err, fs.ErrNotExist) {

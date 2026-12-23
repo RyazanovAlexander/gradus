@@ -87,8 +87,9 @@ const (
 	DirMode  fs.FileMode = 0o700
 )
 
-// Journal appends to the journal at its path. One Journal for one file in a process: it keeps the
-// number of the last entry, and its appends are taken one at a time.
+// Journal appends to the journal at its path. One Journal for one file: it keeps the
+// number of the last entry, and its appends are taken one at a time. Who opens it sees that no other
+// process does (course.Store.Take).
 type Journal struct {
 	path string
 	now  func() time.Time

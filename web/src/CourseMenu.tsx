@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 
 import { CourseNotFound, deleteCourse } from './api';
 import { DeleteDialog, DeleteMenu } from './DeleteMenu';
+import { failureOf } from './failure';
 import { useText } from './i18n';
 
 /** Deletes the course with the id; by default on gradus's server. */
@@ -30,17 +31,20 @@ export function CourseMenu({
     remove?: DeleteCourse;
 }) {
     const t = useText();
-    const [state, setState] = useState<'closed' | 'asking' | 'deleting' | 'failed'>('closed');
+    const [state, setState] = useState<'closed' | 'asking' | 'deleting'>('closed');
+    const [failure, setFailure] = useState<string | null>(null);
     const button = useRef<HTMLElement>(null);
     const confirm = () => {
         setState('deleting');
+        setFailure(null);
         remove(id).then(deleted, (error: unknown) => {
             // A course that is not there is deleted already: from another page, say.
             if (error instanceof CourseNotFound) {
                 deleted();
                 return;
             }
-            setState('failed');
+            setFailure(failureOf(error, t, { busy: t.deletion.failed, failed: t.deletion.failed }));
+            setState('asking');
         });
     };
     return (
@@ -49,6 +53,7 @@ export function CourseMenu({
                 label={t.deletion.actions(name)}
                 onDelete={(from) => {
                     button.current = from;
+                    setFailure(null);
                     setState('asking');
                 }}
             />
@@ -58,7 +63,7 @@ export function CourseMenu({
                     leave={t.deletion.cancel}
                     action={{ label: t.deletion.delete, running: t.deletion.deleting, run: confirm }}
                     busy={state === 'deleting'}
-                    failed={state === 'failed' ? t.deletion.failed : null}
+                    failed={failure}
                     closed={() => {
                         setState('closed');
                         button.current?.focus();

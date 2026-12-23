@@ -45,6 +45,7 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 	t.Cleanup(func() { builtin = saved })
 	builtin = kittest.Kits(t)
 	store := course.NewStore(t.TempDir())
+	defer store.Close()
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +185,14 @@ func chat() []string {
 }
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
-	s := serve(t, serverArgs(newCourse(t, false)))
+	folder, call := newCourse(t, false)
+	// The gradus that calls the model has the course, and its server, another process, reads it all the same.
+	store := course.NewStore(filepath.Dir(folder))
+	defer store.Close()
+	if _, err := store.Take(filepath.Base(folder)); err != nil {
+		t.Fatal(err)
+	}
+	s := serve(t, serverArgs(folder, call))
 	want := append(chat(), draft.ReadName, draft.WriteName, draft.ShowName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
@@ -427,6 +435,8 @@ func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 
 // ranContainers keep the commands run in them, each with its kit.
 type ranContainers struct{ ran []string }
+
+func (c *ranContainers) Rekit(string, string) {}
 
 func (c *ranContainers) Exec(_ context.Context, _ string, kit kits.Kit, _, _ string, argv []string, _ time.Duration) (container.Result, error) {
 	c.ran = append(c.ran, kit.ID+" "+strings.Join(argv, " "))

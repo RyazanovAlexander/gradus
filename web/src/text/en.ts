@@ -15,6 +15,9 @@ export const en = {
         kits: 'Kits',
         settings: 'Settings',
     },
+    /** Of any action in a course another gradus has taken. */
+    elsewhere:
+        'Another gradus running on this computer is using this course. Go on there, or stop it (Ctrl+C) and try again.',
     start: {
         title: 'What do you want to learn?',
         fieldLabel: 'What you want to learn and why',

@@ -67,7 +67,6 @@ import {
     ServerError,
     sendMessage,
     skipLesson,
-    TutorBusy,
     type Watch,
     watchCourse,
 } from './api';
@@ -95,6 +94,7 @@ import {
     reduce,
     runsOf,
 } from './conversation';
+import { failureOf } from './failure';
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
 import { SendIcon, SendSmallIcon } from './icons';
@@ -593,11 +593,10 @@ export function ChatColumn({
                 setUnsure({ after, text: text.trim(), field: fromField });
             }
             setFailure(
-                error instanceof TutorBusy
-                    ? t.chat.busy
-                    : error instanceof ServerError && error.status === 413
-                      ? t.chat.tooLong
-                      : t.chat.sendFailed,
+                failureOf(error, t, {
+                    busy: t.chat.busy,
+                    failed: error instanceof ServerError && error.status === 413 ? t.chat.tooLong : t.chat.sendFailed,
+                }),
             );
         } finally {
             busy.current = false;

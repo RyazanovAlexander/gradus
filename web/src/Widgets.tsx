@@ -26,6 +26,7 @@ import './theme.css';
 import './finish.css';
 import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } from './api';
 import { exitOf, type Run, type Shown, type Verdict } from './conversation';
+import { failureOf } from './failure';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
 import { type Text, useText } from './i18n';
@@ -211,11 +212,11 @@ function Answering<A extends Answer>({
                 setUnsure(before);
             }
             setFailure(
-                error instanceof TutorBusy
-                    ? t.widgets.busy
-                    : error instanceof ServerError && error.status === 413
-                      ? t.widgets.tooLong
-                      : t.widgets.sendFailed,
+                failureOf(error, t, {
+                    busy: t.widgets.busy,
+                    failed:
+                        error instanceof ServerError && error.status === 413 ? t.widgets.tooLong : t.widgets.sendFailed,
+                }),
             );
         } finally {
             busy.current = false;
@@ -417,7 +418,7 @@ export function GoalCard({
             setPending((await confirm()).seq);
         } catch (error) {
             setPending(null);
-            setFailure(error instanceof TutorBusy ? t.widgets.goalBusy : t.widgets.goalFailed);
+            setFailure(failureOf(error, t, { busy: t.widgets.goalBusy, failed: t.widgets.goalFailed }));
         } finally {
             busy.current = false;
         }
@@ -706,9 +707,9 @@ export function LessonCard({
 /** What the card says when the check or the skip failed. */
 function failed(what: 'check' | 'skip', error: unknown, t: Text): string {
     if (what === 'check') {
-        return error instanceof TutorBusy ? t.widgets.checkBusy : t.widgets.checkFailed;
+        return failureOf(error, t, { busy: t.widgets.checkBusy, failed: t.widgets.checkFailed });
     }
-    return error instanceof TutorBusy ? t.widgets.skipBusy : t.widgets.skipFailed;
+    return failureOf(error, t, { busy: t.widgets.skipBusy, failed: t.widgets.skipFailed });
 }
 
 /**
@@ -797,13 +798,10 @@ export function VerdictCard({ verdict, runs }: { verdict: Verdict; runs: Run[] }
 /**
  * What the card of a proposal says when the confirmation of the finish failed: each refusal of the
  * server by what it names (DECISIONS.md, entry 34) — a later proposal, a finish confirmed already,
- * a later goal —, or the tutor still answering, or a failure.
+ * a later goal —, or the tutor still answering, the course used by another gradus, or a failure.
  */
 function finishFailure(error: unknown, t: Text): string {
-    if (!(error instanceof TutorBusy)) {
-        return t.widgets.finishFailed;
-    }
-    switch (error.why) {
+    switch (error instanceof TutorBusy ? error.why : '') {
         case 'replaced':
             return t.widgets.finishReplaced;
         case 'confirmed':
@@ -811,7 +809,7 @@ function finishFailure(error: unknown, t: Text): string {
         case 'before-goal':
             return t.widgets.finishBeforeGoal;
     }
-    return t.widgets.finishBusy;
+    return failureOf(error, t, { busy: t.widgets.finishBusy, failed: t.widgets.finishFailed });
 }
 
 /** What a proposal of the finish is now: conversation.ts, finishMarkOf. */

@@ -212,7 +212,8 @@ func (t *Tutor) Create(request string) (course.Course, error) {
 
 // Send writes the learner's message into the course's journal and calls the model on it. The
 // message is trimmed, and refused as course.CheckMessage says; it is refused with ErrBusy while a
-// call of the course runs, and then not written. Once the message is written, it is returned: a
+// call of the course runs, and with course.ErrElsewhere in a course another gradus has taken, as every
+// action of the learner's in a course is, and then not written. Once the message is written, it is returned: a
 // call that could not be started is said on the log, and the next message calls the model.
 func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 	text, err := course.CheckMessage(text)
@@ -232,6 +233,9 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 		return journal.Entry{}, ErrBusy
 	}
 	if err := t.open(); err != nil {
+		return journal.Entry{}, err
+	}
+	if err := t.take(id, r); err != nil {
 		return journal.Entry{}, err
 	}
 	entry, err := t.append(id, r, journal.Learner, course.TypeMessage, course.Message{Text: text})
@@ -529,6 +533,10 @@ func (t *Tutor) record(id string, calls bool, entryOf func([]journal.Entry, *wid
 	if err := t.open(); err != nil {
 		return journal.Entry{}, err
 	}
+	// Taken before it is read: what another gradus wrote is in what the action is checked against.
+	if err := t.take(id, r); err != nil {
+		return journal.Entry{}, err
+	}
 	entries, err := t.store.Entries(id)
 	if err != nil {
 		return journal.Entry{}, err
@@ -576,6 +584,47 @@ func (t *Tutor) startOrSay(id string, r *room, cause int64) {
 		}
 		r.send(Call{})
 	}
+}
+
+// Take takes the course with the id for this gradus, as the learner's actions in it do (course.Store.Take):
+// for what acts in the course and writes nothing into its journal, as the start of its container. A course
+// another gradus has is course.ErrElsewhere.
+func (t *Tutor) Take(id string) error {
+	if !t.store.Has(id) {
+		return course.ErrNotFound
+	}
+	r := t.room(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.deleted {
+		return course.ErrNotFound
+	}
+	return t.take(id, r)
+}
+
+// take takes the course for this gradus, unless it has it, and gives its watchers what another gradus
+// wrote into it since they came, and the containers its kit, which may be another by now; r's lock is held.
+func (t *Tutor) take(id string, r *room) error {
+	taken, err := t.store.Take(id)
+	if err != nil || !taken {
+		return err
+	}
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		// What reads the journal next says why; the watchers come again for what they missed.
+		for w := range r.watchers {
+			r.drop(w)
+		}
+		return nil
+	}
+	for w := range r.watchers {
+		r.catchUp(w, entries)
+	}
+	if widgets, err := widget.Read(entries); err == nil && t.containers != nil {
+		kit, _ := widgets.Kit()
+		t.containers.Rekit(id, kit)
+	}
+	return nil
 }
 
 // open says whether a call may still be started.
